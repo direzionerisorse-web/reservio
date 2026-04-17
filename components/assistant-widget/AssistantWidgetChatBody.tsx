@@ -75,9 +75,10 @@ export default function AssistantWidgetChatBody({
   onScrollToBottomAction,
 }: Props) {
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col bg-[linear-gradient(180deg,rgba(5,10,20,0.38),rgba(255,255,255,0.02))] px-3 py-3">
-      <div className="pointer-events-none absolute inset-x-3 top-3 h-20 rounded-[24px] bg-[radial-gradient(circle_at_top,rgba(103,232,249,0.085),transparent_70%)] blur-2xl" />
-      <div className="pointer-events-none absolute inset-3 rounded-[26px] border border-white/[0.03]" />
+    <div className="relative flex min-h-0 flex-1 flex-col bg-[linear-gradient(180deg,rgba(9,15,22,0.12),rgba(255,248,239,0.035))] px-3 py-3">
+      <div className="pointer-events-none absolute inset-x-3 top-3 h-24 rounded-[26px] bg-[radial-gradient(circle_at_top,rgba(221,197,158,0.12),transparent_72%)] blur-2xl" />
+      <div className="pointer-events-none absolute inset-3 rounded-[26px] border border-[#f0dfc5]/8" />
+      <div className="pointer-events-none absolute inset-3 opacity-[0.045] [background-image:radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.78)_1px,transparent_0)] [background-size:22px_22px]" />
 
       <div
         ref={scrollRef}
@@ -143,10 +144,10 @@ export default function AssistantWidgetChatBody({
 
         {loading && (
           <div className="flex justify-start">
-            <div className="inline-flex items-center gap-2 rounded-[24px] rounded-bl-[10px] border border-cyan-300/20 bg-[linear-gradient(180deg,rgba(16,29,57,0.99),rgba(10,18,38,0.99))] px-3.5 py-2.5 text-[13px] text-cyan-50/98 shadow-[0_16px_34px_rgba(14,165,233,0.13)] backdrop-blur-md">
+            <div className="inline-flex items-center gap-2 rounded-[24px] rounded-bl-[10px] border border-[#d9c2a4]/30 bg-[linear-gradient(180deg,rgba(241,233,219,0.94),rgba(225,239,229,0.92))] px-3.5 py-2.5 text-[13px] text-slate-700 shadow-[0_16px_34px_rgba(0,0,0,0.10)] backdrop-blur-md">
               <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-70" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-200" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-70" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
               </span>
               <span>Sto preparando la risposta…</span>
             </div>
@@ -157,7 +158,7 @@ export default function AssistantWidgetChatBody({
           <button
             type="button"
             onClick={onScrollToBottomAction}
-            className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-white/16 bg-black/56 px-3 py-1.5 text-[11px] text-white shadow-[0_18px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl transition-all hover:bg-black/68"
+            className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-[#ead7bd]/26 bg-[rgba(17,24,32,0.82)] px-3 py-1.5 text-[11px] text-[#f4e9d8] shadow-[0_18px_50px_rgba(0,0,0,0.28)] backdrop-blur-xl transition-all hover:bg-[rgba(17,24,32,0.92)]"
             title="Vai all’ultima risposta"
           >
             <span className="inline-flex items-center gap-2">

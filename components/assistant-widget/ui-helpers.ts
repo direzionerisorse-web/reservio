@@ -445,33 +445,33 @@ function headerButtonClass(
 ) {
   if (tone === "danger") {
     return active
-      ? "border-rose-300/52 bg-rose-400/24 text-rose-50 shadow-[0_0_28px_rgba(244,63,94,0.30)]"
-      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-rose-300/24 hover:bg-rose-400/10 hover:text-white";
+      ? "border-rose-300/44 bg-rose-300/18 text-rose-50 shadow-[0_0_28px_rgba(244,63,94,0.18)]"
+      : "border-[#f0dfc5]/12 bg-white/[0.04] text-[#f3e8d7]/76 hover:border-rose-300/24 hover:bg-rose-300/10 hover:text-white";
   }
   if (tone === "voice") {
     return active
-      ? "border-violet-300/52 bg-violet-400/24 text-violet-50 shadow-[0_0_28px_rgba(167,139,250,0.30)]"
-      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-violet-300/24 hover:bg-violet-400/10 hover:text-white";
+      ? "border-[#d9c2a4]/44 bg-[#d9c2a4]/18 text-[#fff4e2] shadow-[0_0_28px_rgba(217,194,164,0.16)]"
+      : "border-[#f0dfc5]/12 bg-white/[0.04] text-[#f3e8d7]/76 hover:border-[#d9c2a4]/26 hover:bg-[#d9c2a4]/10 hover:text-white";
   }
   if (tone === "listen") {
     return active
-      ? "border-emerald-300/52 bg-emerald-400/24 text-emerald-50 shadow-[0_0_28px_rgba(52,211,153,0.30)]"
-      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-emerald-300/24 hover:bg-emerald-400/10 hover:text-white";
+      ? "border-emerald-300/40 bg-emerald-300/18 text-emerald-50 shadow-[0_0_28px_rgba(52,211,153,0.18)]"
+      : "border-[#f0dfc5]/12 bg-white/[0.04] text-[#f3e8d7]/76 hover:border-emerald-300/24 hover:bg-emerald-300/10 hover:text-white";
   }
   if (tone === "layout") {
     return active
-      ? "border-cyan-300/52 bg-cyan-400/24 text-cyan-50 shadow-[0_0_28px_rgba(56,189,248,0.30)]"
-      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-cyan-300/24 hover:bg-cyan-400/10 hover:text-white";
+      ? "border-[#b9d4be]/40 bg-[#b9d4be]/18 text-[#f0fbf2] shadow-[0_0_28px_rgba(185,212,190,0.16)]"
+      : "border-[#f0dfc5]/12 bg-white/[0.04] text-[#f3e8d7]/76 hover:border-[#b9d4be]/24 hover:bg-[#b9d4be]/10 hover:text-white";
   }
   if (tone === "utility") {
     return active
-      ? "border-amber-300/52 bg-amber-400/24 text-amber-50 shadow-[0_0_28px_rgba(251,191,36,0.30)]"
-      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-amber-300/24 hover:bg-amber-400/10 hover:text-white";
+      ? "border-[#e2c79e]/44 bg-[#e2c79e]/18 text-[#fff4e3] shadow-[0_0_28px_rgba(226,199,158,0.16)]"
+      : "border-[#f0dfc5]/12 bg-white/[0.04] text-[#f3e8d7]/76 hover:border-[#e2c79e]/24 hover:bg-[#e2c79e]/10 hover:text-white";
   }
 
   return active
-    ? "border-white/20 bg-white/[0.12] text-white shadow-[0_0_20px_rgba(255,255,255,0.08)]"
-    : "border-white/10 bg-white/[0.045] text-white/74 hover:border-white/18 hover:bg-white/[0.09] hover:text-white";
+    ? "border-[#f0dfc5]/18 bg-white/[0.10] text-white shadow-[0_0_20px_rgba(255,255,255,0.05)]"
+    : "border-[#f0dfc5]/12 bg-white/[0.04] text-[#f3e8d7]/76 hover:border-[#f0dfc5]/18 hover:bg-white/[0.08] hover:text-white";
 }
 
 export {

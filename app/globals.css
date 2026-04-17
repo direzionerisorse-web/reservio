@@ -63,6 +63,14 @@ body {
   color: #eaf7ff;
 }
 
+.nora-ui-sans {
+  font-family: var(--font-nora-ui-sans), "Segoe UI", sans-serif;
+}
+
+.nora-ui-serif {
+  font-family: var(--font-nora-ui-serif), Georgia, serif;
+}
+
 /* CARD FUTURISTICA */
 .neon-card {
   background: var(--glass-bg);

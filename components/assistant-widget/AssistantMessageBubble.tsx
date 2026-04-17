@@ -28,11 +28,11 @@ export interface MessageBubbleProps {
 export function TimeDivider({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3 py-1">
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-      <div className="rounded-full border border-white/10 bg-[rgba(9,14,27,0.86)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/56 backdrop-blur-md">
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#ebd7bb]/20 to-transparent" />
+      <div className="rounded-full border border-[#f0dec5]/16 bg-[rgba(16,22,30,0.84)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#f2e6d3]/58 backdrop-blur-md">
         {label}
       </div>
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#ebd7bb]/20 to-transparent" />
     </div>
   );
 }
@@ -61,10 +61,12 @@ export function MessageBubble({
   if (isSystem) {
     return (
       <div className="flex justify-center py-1.5">
-        <div className="max-w-[70%] rounded-[16px] border border-white/[0.06] bg-[rgba(14,20,32,0.80)] px-4 py-2.5 text-center text-[13px] leading-5 text-white/80 shadow-[0_6px_18px_rgba(0,0,0,0.10)] backdrop-blur-sm">
+        <div className="max-w-[72%] rounded-[18px] border border-[#f0dec4]/16 bg-[linear-gradient(180deg,rgba(34,42,52,0.84),rgba(17,23,31,0.88))] px-4 py-2.5 text-center text-[13px] leading-5 text-[#f2e8d8]/82 shadow-[0_10px_28px_rgba(0,0,0,0.14)] backdrop-blur-sm">
           <div>{renderedContent}</div>
           {timeLabel ? (
-            <div className="mt-1.5 text-[10px] text-white/34">{timeLabel}</div>
+            <div className="mt-1.5 text-[10px] text-[#f2e8d8]/36">
+              {timeLabel}
+            </div>
           ) : null}
         </div>
       </div>
@@ -73,65 +75,77 @@ export function MessageBubble({
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className={isUser ? "max-w-[72%]" : "max-w-[67%]"}>
-        {!isUser && (
-  <div className="mb-1.5 pl-0.5">
-    <NoraAvatar className="h-[32px] w-[32px] shrink-0" />
-  </div>
-)}
-
+      <div className={isUser ? "max-w-[72%]" : "max-w-[74%]"}>
         <div
-          className={`px-4 py-3 text-[14px] leading-[1.8] shadow-[0_6px_16px_rgba(0,0,0,0.10)] ${
-            isUser
-              ? "rounded-[18px] rounded-br-[5px] bg-[linear-gradient(180deg,rgba(52,211,153,0.98),rgba(16,185,129,0.94))] text-slate-950"
-              : "rounded-[18px] rounded-bl-[5px] border border-white/[0.035] bg-[rgba(12,18,31,0.90)] text-white/92"
+          className={`flex items-end gap-2.5 ${
+            isUser ? "justify-end" : "justify-start"
           }`}
         >
-          <div className="whitespace-pre-wrap break-words">{renderedContent}</div>
+          {!isUser ? (
+            <div className="mb-1 shrink-0">
+              <NoraAvatar className="h-[36px] w-[36px] shrink-0 rounded-full ring-1 ring-[#f4dfc2]/20 shadow-[0_10px_22px_rgba(0,0,0,0.16)]" />
+            </div>
+          ) : null}
 
           <div
-            className={`mt-2.5 flex items-end ${
-              !isUser && !!ctaLabel && typeof onCtaClick === "function"
-                ? "justify-between gap-3"
-                : "justify-end"
+            className={`relative px-4 py-3 text-[14px] leading-[1.8] shadow-[0_12px_24px_rgba(0,0,0,0.10)] ${
+              isUser
+                ? "rounded-[20px] rounded-br-[6px] bg-[linear-gradient(180deg,rgba(52,211,153,0.98),rgba(16,185,129,0.94))] text-slate-950"
+                : "rounded-[20px] rounded-bl-[6px] border border-[#d9c2a4]/34 bg-[linear-gradient(180deg,rgba(241,233,219,0.98),rgba(225,239,229,0.96))] text-slate-800"
             }`}
           >
-            {!isUser && !!ctaLabel && typeof onCtaClick === "function" ? (
-              <button
-                type="button"
-                onClick={onCtaClick}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.035] px-2.5 py-1 text-[10px] font-medium text-white/62 transition-all hover:bg-white/[0.07] hover:text-white/86"
-                title={ctaLabel}
-              >
-                <ArrowRight className="h-3 w-3" />
-                <span>{ctaLabel}</span>
-              </button>
-            ) : (
-              <span />
-            )}
-
-            {timeLabel ? (
-              <div
-                className={`shrink-0 text-[10px] ${
-                  isUser ? "text-slate-900/50" : "text-white/32"
-                }`}
-              >
-                {timeLabel}
-              </div>
+            {!isUser ? (
+              <div className="pointer-events-none absolute left-[-6px] top-[22px] h-3.5 w-3.5 rotate-45 border-b border-l border-[#d9c2a4]/34 bg-[rgba(233,238,226,0.96)]" />
             ) : null}
+
+            <div className="whitespace-pre-wrap break-words">
+              {renderedContent}
+            </div>
+
+            <div
+              className={`mt-2.5 flex items-end ${
+                !isUser && !!ctaLabel && typeof onCtaClick === "function"
+                  ? "justify-between gap-3"
+                  : "justify-end"
+              }`}
+            >
+              {!isUser && !!ctaLabel && typeof onCtaClick === "function" ? (
+                <button
+                  type="button"
+                  onClick={onCtaClick}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#cdb79c]/60 bg-white/38 px-2.5 py-1 text-[10px] font-semibold text-slate-700 transition-all hover:bg-white/62 hover:text-slate-900"
+                  title={ctaLabel}
+                >
+                  <ArrowRight className="h-3 w-3" />
+                  <span>{ctaLabel}</span>
+                </button>
+              ) : (
+                <span />
+              )}
+
+              {timeLabel ? (
+                <div
+                  className={`shrink-0 text-[10px] ${
+                    isUser ? "text-slate-900/50" : "text-slate-500/78"
+                  }`}
+                >
+                  {timeLabel}
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
 
         {showFeedback && !isUser && (
-          <div className="mt-1.5 flex items-center justify-end gap-1.5 pr-1">
+          <div className="mt-1.5 flex items-center justify-start gap-1.5 pl-11">
             <button
               type="button"
               onClick={() => onFeedback?.(1)}
               title="Utile"
               className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all ${
                 feedbackValue === 1
-                  ? "border-emerald-300/24 bg-emerald-400/12 text-emerald-100"
-                  : "border-white/8 bg-white/[0.04] text-white/54 hover:bg-white/[0.08] hover:text-white/84"
+                  ? "border-emerald-400/30 bg-emerald-500/12 text-emerald-700"
+                  : "border-[#e0cdb4]/40 bg-[rgba(255,249,241,0.26)] text-slate-500 hover:bg-[rgba(255,249,241,0.5)] hover:text-slate-700"
               }`}
             >
               <ThumbsUp className="h-3.5 w-3.5" />
@@ -143,8 +157,8 @@ export function MessageBubble({
               title="Non utile"
               className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all ${
                 feedbackValue === -1
-                  ? "border-rose-300/24 bg-rose-400/12 text-rose-100"
-                  : "border-white/8 bg-white/[0.04] text-white/54 hover:bg-white/[0.08] hover:text-white/84"
+                  ? "border-rose-400/30 bg-rose-500/12 text-rose-700"
+                  : "border-[#e0cdb4]/40 bg-[rgba(255,249,241,0.26)] text-slate-500 hover:bg-[rgba(255,249,241,0.5)] hover:text-slate-700"
               }`}
             >
               <ThumbsDown className="h-3.5 w-3.5" />
@@ -155,7 +169,7 @@ export function MessageBubble({
                 type="button"
                 onClick={() => onFeedback?.(0)}
                 title="Annulla"
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-white/8 bg-white/[0.04] px-2 text-[10px] text-white/66 transition-all hover:bg-white/[0.08] hover:text-white/88"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-[#e0cdb4]/40 bg-[rgba(255,249,241,0.26)] px-2 text-[10px] text-slate-600 transition-all hover:bg-[rgba(255,249,241,0.5)] hover:text-slate-800"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>Annulla</span>

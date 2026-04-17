@@ -2141,6 +2141,7 @@ export default function AssistantWidget() {
       navigate,
       speakIfEnabled,
       logInteraction,
+      persistAssistantSession,
       pathname,
       focusInput,
       clearVoiceAutoSendTimer,
@@ -2898,15 +2899,17 @@ export default function AssistantWidget() {
             transition={{ type: "spring", stiffness: 250, damping: 24 }}
           >
             <div className={panelShellClass}>
-              <div className="relative flex h-full flex-col overflow-hidden rounded-[32px] border border-white/12 bg-[linear-gradient(180deg,rgba(6,10,18,0.985)_0%,rgba(5,9,16,0.992)_38%,rgba(4,8,15,0.996)_72%,rgba(5,10,16,1)_100%)] text-slate-50 shadow-[0_28px_90px_rgba(0,0,0,0.48)] backdrop-blur-xl">
-                <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.018),transparent_16%,transparent_84%,rgba(255,255,255,0.012))]" />
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/10" />
-                <div className="pointer-events-none absolute inset-y-0 left-0 w-px bg-white/[0.04]" />
-                <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-white/[0.04]" />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-white/[0.05]" />
-                <div className="pointer-events-none absolute left-[-10%] top-[-18%] h-44 w-44 rounded-full bg-emerald-300/[0.045] blur-3xl" />
-                <div className="pointer-events-none absolute bottom-[-12%] right-[4%] h-48 w-48 rounded-full bg-emerald-300/[0.035] blur-3xl" />
-                <div className="pointer-events-none absolute inset-x-0 top-[86px] h-px bg-white/[0.045]" />
+              <div className="nora-ui-sans relative flex h-full flex-col overflow-hidden rounded-[34px] border border-[#f1dcc0]/28 bg-[linear-gradient(180deg,rgba(9,14,22,0.985)_0%,rgba(10,16,24,0.992)_34%,rgba(12,19,28,0.996)_68%,rgba(8,13,21,1)_100%)] text-slate-50 shadow-[0_36px_110px_rgba(4,8,15,0.58)] backdrop-blur-xl">
+                <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,248,239,0.032),transparent_18%,transparent_82%,rgba(255,255,255,0.012))]" />
+                <div className="pointer-events-none absolute inset-0 opacity-[0.06] [background-image:radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.72)_1px,transparent_0)] [background-size:20px_20px]" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[#f3dfc4]/40" />
+                <div className="pointer-events-none absolute inset-y-0 left-0 w-px bg-white/[0.05]" />
+                <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-white/[0.05]" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-[#efe1ca]/14" />
+                <div className="pointer-events-none absolute left-[-10%] top-[-18%] h-52 w-52 rounded-full bg-[#dfc59a]/[0.09] blur-3xl" />
+                <div className="pointer-events-none absolute right-[8%] top-[10%] h-36 w-36 rounded-full bg-emerald-200/[0.05] blur-3xl" />
+                <div className="pointer-events-none absolute bottom-[-12%] right-[4%] h-56 w-56 rounded-full bg-[#b2c9b7]/[0.06] blur-3xl" />
+                <div className="pointer-events-none absolute inset-x-0 top-[96px] h-px bg-[#f1dcc0]/10" />
 
                 <AssistantWidgetHeader
                   title={assistantHeaderTitle}

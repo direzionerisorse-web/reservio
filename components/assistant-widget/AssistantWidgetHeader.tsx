@@ -67,51 +67,53 @@ function categoryTone(category: QuickCategoryKey) {
   switch (category) {
     case "reservations":
       return {
-        tabActive: "text-cyan-200 border-b border-cyan-400",
-        tabIdle: "text-white/42 border-b border-transparent hover:text-cyan-100",
+        tabActive: "text-[#f8e6ca] border-b border-[#d6b483]",
+        tabIdle:
+          "text-white/42 border-b border-transparent hover:text-[#f3dfc4]",
         chipActive:
-          "border-cyan-400/34 bg-cyan-500/18 text-cyan-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_8px_20px_rgba(34,211,238,0.10)]",
+          "border-[#d7b486]/38 bg-[#d9c3a2]/18 text-[#fff4e3] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_24px_rgba(214,180,131,0.12)]",
         chipIdle:
-          "border-cyan-400/20 bg-cyan-500/[0.08] text-cyan-50 hover:border-cyan-300/32 hover:bg-cyan-400/[0.14] hover:text-white",
+          "border-[#d7b486]/20 bg-[#d9c3a2]/[0.08] text-[#f5ead8] hover:border-[#d7b486]/34 hover:bg-[#d9c3a2]/[0.14] hover:text-white",
       };
     case "service":
       return {
-        tabActive: "text-amber-200 border-b border-amber-400",
-        tabIdle: "text-white/42 border-b border-transparent hover:text-amber-100",
+        tabActive: "text-[#f8e6ca] border-b border-[#d6b483]",
+        tabIdle:
+          "text-white/42 border-b border-transparent hover:text-[#f3dfc4]",
         chipActive:
-          "border-amber-400/34 bg-amber-500/18 text-amber-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_8px_20px_rgba(245,158,11,0.10)]",
+          "border-emerald-200/30 bg-emerald-300/16 text-emerald-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_24px_rgba(110,231,183,0.10)]",
         chipIdle:
-          "border-amber-400/20 bg-amber-500/[0.08] text-amber-50 hover:border-amber-300/32 hover:bg-amber-400/[0.14] hover:text-white",
+          "border-emerald-200/16 bg-emerald-300/[0.08] text-[#eaf8f0] hover:border-emerald-200/28 hover:bg-emerald-300/[0.14] hover:text-white",
       };
     case "control":
       return {
-        tabActive: "text-emerald-200 border-b border-emerald-400",
+        tabActive: "text-[#f8e6ca] border-b border-[#d6b483]",
         tabIdle:
-          "text-white/42 border-b border-transparent hover:text-emerald-100",
+          "text-white/42 border-b border-transparent hover:text-[#f3dfc4]",
         chipActive:
-          "border-emerald-400/34 bg-emerald-500/18 text-emerald-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_8px_20px_rgba(16,185,129,0.10)]",
+          "border-[#e2d2bc]/34 bg-white/[0.08] text-[#fff6eb] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_24px_rgba(255,255,255,0.06)]",
         chipIdle:
-          "border-emerald-400/20 bg-emerald-500/[0.08] text-emerald-50 hover:border-emerald-300/32 hover:bg-emerald-400/[0.14] hover:text-white",
+          "border-white/[0.10] bg-white/[0.03] text-[#f3e8d7] hover:border-white/[0.16] hover:bg-white/[0.06] hover:text-white",
       };
     case "staff":
       return {
-        tabActive: "text-violet-200 border-b border-violet-400",
+        tabActive: "text-[#f8e6ca] border-b border-[#d6b483]",
         tabIdle:
-          "text-white/42 border-b border-transparent hover:text-violet-100",
+          "text-white/42 border-b border-transparent hover:text-[#f3dfc4]",
         chipActive:
-          "border-violet-400/34 bg-violet-500/18 text-violet-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_8px_20px_rgba(139,92,246,0.10)]",
+          "border-[#b9d4be]/34 bg-[#b9d4be]/16 text-[#eff8f1] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_24px_rgba(185,212,190,0.10)]",
         chipIdle:
-          "border-violet-400/20 bg-violet-500/[0.08] text-violet-50 hover:border-violet-300/32 hover:bg-violet-400/[0.14] hover:text-white",
+          "border-[#b9d4be]/20 bg-[#b9d4be]/[0.08] text-[#eff8f1] hover:border-[#b9d4be]/32 hover:bg-[#b9d4be]/[0.14] hover:text-white",
       };
     case "events":
       return {
-        tabActive: "text-fuchsia-200 border-b border-fuchsia-400",
+        tabActive: "text-[#f8e6ca] border-b border-[#d6b483]",
         tabIdle:
-          "text-white/42 border-b border-transparent hover:text-fuchsia-100",
+          "text-white/42 border-b border-transparent hover:text-[#f3dfc4]",
         chipActive:
-          "border-fuchsia-400/34 bg-fuchsia-500/18 text-fuchsia-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_8px_20px_rgba(217,70,239,0.10)]",
+          "border-[#e4c6b6]/34 bg-[#e4c6b6]/18 text-[#fff2ea] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_24px_rgba(228,198,182,0.10)]",
         chipIdle:
-          "border-fuchsia-400/20 bg-fuchsia-500/[0.08] text-fuchsia-50 hover:border-fuchsia-300/32 hover:bg-fuchsia-400/[0.14] hover:text-white",
+          "border-[#e4c6b6]/20 bg-[#e4c6b6]/[0.08] text-[#fff2ea] hover:border-[#e4c6b6]/32 hover:bg-[#e4c6b6]/[0.14] hover:text-white",
       };
     default:
       return {
@@ -158,27 +160,27 @@ export default function AssistantWidgetHeader({
   const restaurantLabel = titleParts.restaurant || subtitle || "";
 
   return (
-    <header className="relative overflow-hidden border-b border-white/[0.05] bg-[linear-gradient(180deg,rgba(5,10,18,0.99),rgba(7,12,22,0.94))] px-5 pb-3 pt-4">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.05),transparent_24%),radial-gradient(circle_at_top_right,rgba(59,130,246,0.04),transparent_22%)]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/10" />
+    <header className="relative overflow-hidden border-b border-[#f0dfc5]/10 bg-[linear-gradient(180deg,rgba(10,16,25,0.99),rgba(11,17,26,0.95))] px-5 pb-3 pt-4">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(223,197,158,0.10),transparent_24%),radial-gradient(circle_at_top_right,rgba(176,210,188,0.08),transparent_24%)]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[#f0dfc5]/28" />
 
       <div className="relative flex items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4.5">
-        <div className={`relative shrink-0 ${accentRingClass || ""}`}>
-  <div className="absolute inset-[-16px] rounded-[32px] bg-emerald-400/10 blur-2xl" />
-  <NoraAvatar className="relative h-[84px] w-[84px] shrink-0 p-0 shadow-none" />
-</div>
+          <div className={`relative shrink-0 ${accentRingClass || ""}`}>
+            <div className="absolute inset-[-18px] rounded-[32px] bg-[#dfc59a]/14 blur-2xl" />
+            <NoraAvatar className="relative h-[84px] w-[84px] shrink-0 p-0 shadow-none" />
+          </div>
 
           <div className="min-w-0 pt-1">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="shrink-0 text-[13px] font-semibold tracking-[0.08em] text-white/90">
+              <span className="nora-ui-serif shrink-0 text-[24px] font-semibold leading-none tracking-[0.02em] text-[#fff4e4]">
                 {assistantLabel}
               </span>
 
               {restaurantLabel ? (
                 <>
-                  <span className="text-white/18">•</span>
-                  <span className="min-w-0 truncate text-[17px] font-medium tracking-[-0.01em] text-white/78">
+                  <span className="text-[#f1dfc6]/24">•</span>
+                  <span className="min-w-0 truncate text-[17px] font-medium tracking-[0.01em] text-[#f4e9d8]/84">
                     {restaurantLabel}
                   </span>
                 </>
@@ -186,18 +188,18 @@ export default function AssistantWidgetHeader({
             </div>
 
             <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-[13px]">
-              <span className="text-white/38">Ora sei in</span>
-              <span className="inline-flex items-center rounded-full border border-emerald-400/16 bg-emerald-400/[0.08] px-2.5 py-0.5 font-semibold text-emerald-300">
+              <span className="text-[#efe3cf]/46">Ora sei in</span>
+              <span className="inline-flex items-center rounded-full border border-[#b9d4be]/28 bg-[#b9d4be]/12 px-2.5 py-0.5 font-semibold text-[#ebf7ee]">
                 {currentPageLabel}
               </span>
 
               {viewMode === "focus" ? (
-                <span className="text-white/22">· focus</span>
+                <span className="text-[#efe3cf]/24">· focus</span>
               ) : null}
             </div>
 
             {voiceHint ? (
-              <div className="mt-1.5 max-w-[460px] truncate text-[11px] text-white/24">
+              <div className="mt-1.5 max-w-[460px] truncate text-[11px] text-[#efe3cf]/34">
                 {voiceHint}
               </div>
             ) : null}
@@ -242,7 +244,7 @@ export default function AssistantWidgetHeader({
       </div>
 
       {showUtilityBar ? (
-        <div className="mt-4 border-t border-white/[0.04] pt-3">
+        <div className="mt-4 border-t border-[#f0dfc5]/10 pt-3">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-0.5">
             {QUICK_CATEGORY_ORDER.map((key) => {
               const openCat = activeQuickCategory === key;

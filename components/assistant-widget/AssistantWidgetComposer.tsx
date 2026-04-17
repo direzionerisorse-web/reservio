@@ -43,16 +43,16 @@ export default function AssistantWidgetComposer({
   const canSend = !loading && !!input.trim();
 
   const micButtonClass = !voiceRuntime.listenSupported
-    ? "cursor-not-allowed border-white/[0.05] bg-white/[0.02] text-white/24"
+    ? "cursor-not-allowed border-[#f0dfc5]/10 bg-white/[0.03] text-[#f0e3d0]/24"
     : autoListen
       ? voiceSessionActive
-        ? "border-emerald-300/16 bg-emerald-300/[0.10] text-emerald-50"
-        : "border-cyan-300/16 bg-cyan-300/[0.10] text-cyan-50"
-      : "border-white/[0.08] bg-white/[0.03] text-white/72 hover:border-white/[0.14] hover:bg-white/[0.05] hover:text-white";
+        ? "border-emerald-300/26 bg-emerald-300/[0.14] text-emerald-50"
+        : "border-[#d9c2a4]/24 bg-[#d9c2a4]/[0.12] text-[#fff2df]"
+      : "border-[#f0dfc5]/12 bg-white/[0.04] text-[#f4e9d8]/78 hover:border-[#f0dfc5]/22 hover:bg-white/[0.06] hover:text-white";
 
   const sendButtonClass = canSend
     ? "border-emerald-400/16 bg-[linear-gradient(180deg,rgba(38,211,120,0.96),rgba(20,184,90,0.94))] text-slate-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_10px_20px_rgba(22,163,74,0.18)] hover:brightness-110"
-    : "cursor-not-allowed border-white/[0.06] bg-white/[0.03] text-white/28 shadow-none";
+    : "cursor-not-allowed border-[#f0dfc5]/10 bg-white/[0.03] text-[#f0e3d0]/28 shadow-none";
 
   const helperText = autoListen
     ? voiceSessionActive
@@ -73,10 +73,10 @@ export default function AssistantWidgetComposer({
     : restaurantFooterLabel;
 
   return (
-    <footer className="relative border-t border-white/[0.05] bg-[linear-gradient(180deg,rgba(255,255,255,0.006),rgba(255,255,255,0.016))] px-4 pb-4 pt-3">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-[linear-gradient(180deg,rgba(255,255,255,0.012),transparent)]" />
+    <footer className="relative border-t border-[#f0dfc5]/10 bg-[linear-gradient(180deg,rgba(255,248,239,0.02),rgba(255,248,239,0.05))] px-4 pb-4 pt-3">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-[linear-gradient(180deg,rgba(255,248,239,0.05),transparent)]" />
 
-      <div className="rounded-[30px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.028),rgba(255,255,255,0.012))] px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.02),0_12px_28px_rgba(0,0,0,0.14)]">
+      <div className="rounded-[30px] border border-[#f0dfc5]/14 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.02))] px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_12px_28px_rgba(0,0,0,0.14)]">
         <div className="flex items-end gap-2.5">
           <button
             type="button"
@@ -115,7 +115,7 @@ export default function AssistantWidgetComposer({
                   : "Scrivi a Nora cosa ti serve adesso"
               }
               rows={1}
-              className="min-h-[46px] max-h-[132px] w-full resize-none border-0 bg-transparent px-2 py-[10px] text-[15px] leading-6 text-white placeholder:text-white/34 outline-none"
+              className="nora-ui-sans min-h-[46px] max-h-[132px] w-full resize-none border-0 bg-transparent px-2 py-[10px] text-[15px] leading-6 text-[#fff5e9] placeholder:text-[#efe3cf]/40 outline-none"
               aria-label="Input chat"
             />
           </div>
@@ -136,13 +136,15 @@ export default function AssistantWidgetComposer({
 
         <div className="mt-1.5 flex items-start justify-between gap-3 px-2">
           <div className="min-w-0">
-            <div className="truncate text-[10px] text-white/50">{secondaryText}</div>
-            <div className="mt-0.5 text-[11px] leading-4 text-white/34">
+            <div className="truncate text-[10px] text-[#efe3cf]/54">
+              {secondaryText}
+            </div>
+            <div className="mt-0.5 text-[11px] leading-4 text-[#efe3cf]/38">
               {helperText}
             </div>
           </div>
 
-          <div className="shrink-0 pt-[1px] text-[10px] text-white/24">
+          <div className="shrink-0 pt-[1px] text-[10px] text-[#efe3cf]/28">
             Enter per inviare
           </div>
         </div>

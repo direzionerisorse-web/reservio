@@ -1,9 +1,23 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { Cormorant_Garamond, Manrope } from "next/font/google";
 
 import "./globals.css";
 
 import AppShell from "@/components/AppShell";
+
+const noraUiSans = Manrope({
+  subsets: ["latin"],
+  variable: "--font-nora-ui-sans",
+  display: "swap",
+});
+
+const noraUiSerif = Cormorant_Garamond({
+  subsets: ["latin"],
+  variable: "--font-nora-ui-serif",
+  weight: ["500", "600", "700"],
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "WePax Restaurant",
@@ -20,7 +34,9 @@ export default function RootLayout({
 }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="it">
-      <body className="bg-dark text-white">
+      <body
+        className={`${noraUiSans.variable} ${noraUiSerif.variable} bg-dark text-white`}
+      >
         <AppShell>{children}</AppShell>
       </body>
     </html>
