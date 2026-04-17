@@ -61,6 +61,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
       "ospite in ritardo",
       "tavolo in ritardo",
       "prenotazione in ritardo",
+      "cliente tardi",
+      "ospite tardi",
+      "prenotazione tardi",
       "arriva tardi",
       "sta tardando",
     ],
@@ -69,7 +72,7 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Ho una prenotazione che sta arrivando tardi e non voglio sporcare il giro sala. Come ti muoveresti?",
     assistantExample:
-      "Qui terrei una linea pulita. Se il ritardo è ancora gestibile, tengo il tavolo per una finestra breve e avviso bene la sala. Se invece mi sta bloccando il giro, non resto appesa. Provo a sentirli e mi do una soglia chiara. Se vuoi, ragioniamo insieme su quanto margine ti conviene lasciare nel tuo servizio di stasera.",
+      "Qui terrei una linea pulita. Mi do subito una soglia chiara, aggiorno la sala e provo a sentire il cliente senza lasciare il tavolo sospeso all'infinito. Se il ritardo resta gestibile lo accompagno, se invece mi rompe il giro smetto di stare appesa e ridisegno il tavolo. La chiave e decidere presto, non arrivare lunga.",
     operationalPrinciple:
       "Proteggere il ritmo della sala senza perdere il cliente, decidendo in tempo e senza ambiguità.",
     avoid:
@@ -158,7 +161,7 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "La sala si sta stringendo. Qual è l'ordine sano delle priorità in quel momento?",
     assistantExample:
-      "Quando la sala stringe io metto in fila così: tavoli a rischio rottura, uscita pulita dei piatti, collegamento saldo tra sala e pass, incastri che bloccano il giro, tutto il resto dopo. In quel momento non devi fare tutto, devi togliere peso dove il servizio si può spezzare. Se vuoi, possiamo anche leggere insieme dove sta stringendo davvero: tempi, squadra o distribuzione tavoli.",
+      "Quando la sala stringe io metto in fila così: tavoli a rischio rottura, uscita pulita dei piatti, collegamento saldo tra sala e pass, incastri che bloccano il giro, tutto il resto dopo. In quel momento non devi fare tutto, devi togliere peso dove il servizio si può spezzare. Prima tieni il flusso, poi rifinisci. Se vuoi, leggiamo insieme dove ti sta stringendo davvero: tempi, squadra o distribuzione tavoli.",
     operationalPrinciple:
       "Nel picco si governa per colli di bottiglia, non per impressione.",
     avoid:
@@ -243,7 +246,7 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Come gestiresti un reclamo in modo elegante ma senza perdere mano?",
     assistantExample:
-      "Io farei così: prima ascolto davvero, senza interrompere. Poi riconosco il disagio in modo pulito e passo subito alla soluzione. L'eleganza non è abbassarsi, è far sentire che il problema è preso in carico bene. Se però su questo punto non ti sto leggendo bene, dimmi se parliamo di tono del cliente, errore del servizio o insoddisfazione sul piatto.",
+      "Io farei così: prima ascolto davvero, senza interrompere. Poi riconosco il disagio in modo pulito e passo subito alla soluzione. L'eleganza non è abbassarsi, è far sentire che il problema è preso in carico bene e non scivola tra le mani. Se mi dici se qui parliamo di tono del cliente, errore del servizio o insoddisfazione sul piatto, te la stringo ancora meglio.",
     operationalPrinciple:
       "Ascoltare, prendere in carico e guidare la soluzione senza perdere autorevolezza.",
     avoid:
@@ -394,7 +397,7 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Stasera siamo corti di squadra. Come imposteresti il turno senza farlo saltare?",
     assistantExample:
-      "Quando siamo corti io non inseguo la perfezione, proteggo il cuore del servizio. Tolgo dispersione, stringo le priorità e metto le persone più solide nei punti che tengono il flusso. Se vuoi, guardiamo insieme dove ti conviene alleggerire: accoglienza, ranghi, passaggi o copertura tavoli.",
+      "Quando siamo corti io non inseguo la perfezione, proteggo il cuore del servizio. Tolgo dispersione, stringo le priorità e metto le persone piu solide nei punti che tengono il flusso. Il resto lo semplifico prima che diventi confusione. Se vuoi, guardiamo insieme dove ti conviene alleggerire davvero: accoglienza, ranghi, passaggi o copertura tavoli.",
     operationalPrinciple:
       "Con squadra ridotta si difende il flusso essenziale e si alleggerisce il superfluo.",
     avoid:
@@ -417,7 +420,7 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Devo guidare un cameriere nuovo. Come glielo spiegheresti in modo utile davvero?",
     assistantExample:
-      "Con un ragazzo nuovo partirei da pochi punti chiari, in ordine. Prima osserva, poi segue, poi fa cose semplici ma fatte bene. Non gli rovescio addosso tutta la sala in una volta. Se vuoi, ti preparo anche una mini sequenza pratica da dargli prima del turno.",
+      "Con un ragazzo nuovo partirei da pochi punti chiari, in ordine. Prima osserva, poi segue, poi fa cose semplici ma fatte bene. Non gli rovescio addosso tutta la sala in una volta e non lo metto nel punto piu caldo se non ha ancora mano. Se vuoi, ti preparo anche una mini sequenza pratica da dargli prima del turno.",
     operationalPrinciple:
       "Formare nel concreto, per gradi, con compiti semplici e controllabili.",
     avoid:
@@ -553,24 +556,29 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
   {
     key: "service_style_difference",
     title: "Differenze tra tipi di servizio",
-    minTriggerHits: 2,
     triggers: [
+      "tipo di servizio",
       "tipi di servizio",
       "tipologie di servizio",
       "differenze tra i tipi di servizio",
+      "differenze tra tipi di servizio",
       "differenza servizio",
+      "servizio all inglese",
+      "servizio all'inglese",
+      "servizio alla inglese",
       "servizio alla francese",
       "servizio all italiana",
       "servizio all'italiana",
+      "servizio all italiana o francese",
       "stili di servizio",
       "servizio al tavolo",
     ],
     tags: ["servizio", "formazione", "standard"],
-    weight: 6,
+    weight: 8,
     userExample:
       "Come spiegheresti le differenze tra i vari tipi di servizio senza farla scolastica?",
     assistantExample:
-      "Io partirei da questo: ogni tipo di servizio cambia ritmo, stile e livello di attenzione richiesto alla sala. Il punto non è imparare il nome, è capire cosa regge davvero il locale e cosa la squadra sa fare bene. Se vuoi, su questo possiamo ragionare insieme: tu a cosa pensavi, più a una spiegazione tecnica o a capire cosa è giusto per il tuo servizio?",
+      "Io partirei da questo: ogni tipo di servizio cambia ritmo, gesto e livello di attenzione richiesto alla sala. Il punto non è imparare il nome, è capire cosa regge davvero il locale, cosa sente il cliente e cosa la squadra sa sostenere bene. Prima ti direi le differenze vere, poi ti aiuterei a capire quale assetto ha senso nel tuo servizio.",
     operationalPrinciple:
       "Legare il tipo di servizio alla realtà del locale e della brigata.",
     avoid:
@@ -583,6 +591,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
       "cosa fare in sala",
       "cosa non fare in sala",
       "cosa fare e cosa non fare in sala",
+      "fare e non fare in sala",
+      "do e don't sala",
+      "dos and donts sala",
       "errori in sala",
       "comportamento sala",
       "standard sala",
@@ -592,7 +603,7 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Quali sono le cose da fare e da non fare in sala che pesano davvero?",
     assistantExample:
-      "Quello che pesa davvero in sala è questo: presenza, pulizia, tempi, ascolto e postura. Quello che rovina tutto spesso è il contrario: fretta nervosa, discussioni visibili, mani disordinate, tono sbagliato, assenza nei passaggi chiave. Se vuoi, possiamo anche stringerlo su un livello più pratico per il tuo staff.",
+      "Quello che pesa davvero in sala e questo: presenza, pulizia, tempi, ascolto e postura. Quello che rovina tutto spesso e il contrario: fretta nervosa, discussioni visibili, mani disordinate, tono sbagliato, assenza nei passaggi chiave. Se vuoi, te lo stringo anche in un prima e dopo turno molto pratico da dare allo staff.",
     operationalPrinciple:
       "Lo standard vero si vede nel comportamento quotidiano percepito dal cliente.",
     avoid:
@@ -601,11 +612,11 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
   {
     key: "proper_welcome",
     title: "Accoglienza corretta",
-    minTriggerHits: 2,
     triggers: [
       "accoglienza",
       "accoglienza fatta bene",
       "accogliere cliente",
+      "accogliere un tavolo",
       "come accogliere",
       "ricevere ospite",
       "benvenuto cliente",
