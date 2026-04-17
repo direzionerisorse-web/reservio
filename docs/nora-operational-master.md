@@ -10,19 +10,21 @@
 - `C:\Users\Pc2\Desktop\WEPAX\NORA BRAIN AI PIPELINE.docx`
 - `C:\Users\Pc2\Desktop\WEPAX\PIPELINE 8.docx`
 - `C:\Users\Pc2\Desktop\WEPAX\PIPELINE E MAPPA AL 12.docx`
+- `C:\Users\Pc2\Desktop\WEPAX\vecchie pipeline\ultime pipeline\PIPELINE UNICA DEFINITIVA V6 MASTER.docx`
 - `C:\Users\Pc2\Desktop\WEPAX\WEPAX SYSTEM ARCHITECTURE BIBLE.docx`
 - Sintesi stabile estratta da queste fonti:
 - Nora non deve diventare un chatbot generico
 - Nora deve convergere verso una direttrice operativa digitale del ristorante
 - Deve ricordare il lavoro aperto e tenere il filo tra i moduli
 - Deve restare `grounded`, `tenant-safe` e `deterministic-first`
+- La continuita deve pesare anche nella lane finale, non solo nel ricordo passivo
 - Dopo ogni step vanno sempre riallineati `Pipeline Unica`, `Mappa Operativa`, `Pipeline Nora Brain AI`, `Prompt Unico di continuazione`
 
 ## Contesto Stabile
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit reale pushato noto: `37fd950`
+- Ultimo commit reale pushato noto: `8717a65`
 
 ## Regole Vive
 - Uno step alla volta
@@ -103,6 +105,7 @@
 - il widget salva ora anche intento corrente, priorita aperta, micro-obiettivo e ultima direzione Nora
 - il server legge questi segnali solo se freschi e li usa come continuita breve fail-closed
 - il brain riceve un blocco corto di continuita operativa client senza trasformarlo in memoria pesante
+- la continuita client puo anche spostare Nora fuori da docs/generico quando il filo operativo vivo basta gia
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile

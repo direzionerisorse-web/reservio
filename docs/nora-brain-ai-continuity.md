@@ -5,7 +5,7 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit reale noto in continuita: `37fd950`
+- Ultimo commit reale noto in continuita: `8717a65`
 - Step corrente: `N.memory.2`
 - Stato step: avanzato, con memoria breve allargata senza refactor distruttivi
 - File vivi confermati:
@@ -30,6 +30,7 @@
 - Il layer operativo recupera questi segnali solo se sono freschi
 - Le corsie locali di follow-up e recovery riprendono il filo gia aperto invece di ripartire da zero
 - Il brain riceve un blocco corto di continuita operativa client come bias leggero, non come memoria pesante
+- Se il contesto operativo vivo basta gia, questa continuita puo pesare anche contro una caduta prematura nei docs o nel generico
 - Prossimo punto da valutare dopo verifica reale:
 - capire se serve una passata mirata sulla qualita del riaggancio tra moduli diversi, soprattutto staff, director e prenotazioni
 

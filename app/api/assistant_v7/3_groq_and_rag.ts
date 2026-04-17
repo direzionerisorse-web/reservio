@@ -2754,9 +2754,25 @@ export async function processUserMessageWithGroqBrain(
     consumedClarification: clarificationContinuationBias.laneBiasInput,
   });
 
+  const clientOperationalLaneBias =
+    !isReservationIntentNow &&
+    !!clientOperationalContinuityPromptBlock &&
+    !taskStateContinuationBias?.shouldBiasLane &&
+    !lightOperationalLaneBias?.shouldBiasLane &&
+    (unified.responseLaneDecision.lane === "docs_help_reply" ||
+      unified.responseLaneDecision.lane === "llm_general_reply") &&
+    (operationalSituationalQuestion || brainDecision.shouldPreferOperationalReply)
+      ? {
+          preferredLane: "local_operational_reply" as const,
+          reason:
+            "client_operational_continuity_bias_against_docs_fallback",
+        }
+      : null;
+
   const effectiveOperationalResponseLane =
     taskStateContinuationBias?.preferredLane ||
     lightOperationalLaneBias?.preferredLane ||
+    clientOperationalLaneBias?.preferredLane ||
     unified.responseLaneDecision.lane;
 
   const effectiveOperationalResponseLaneReason =
@@ -2764,6 +2780,8 @@ export async function processUserMessageWithGroqBrain(
       ? `${unified.responseLaneDecision.reason} + ${taskStateContinuationBias.reason}`
       : lightOperationalLaneBias?.meta.biasApplied
         ? `${unified.responseLaneDecision.reason} + ${lightOperationalLaneBias.meta.biasReason}`
+        : clientOperationalLaneBias?.reason
+          ? `${unified.responseLaneDecision.reason} + ${clientOperationalLaneBias.reason}`
       : unified.responseLaneDecision.reason;
 
   const shouldForceGroundedOperationalAnswer =
@@ -2787,6 +2805,7 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldDeEmphasizeDocsForLightOperationalFollowUp =
     !!lightOperationalFollowUpContext?.shouldForceContinuity ||
+    !!clientOperationalLaneBias ||
     clarificationContinuationBias.shouldDeEmphasizeDocs ||
     !!taskStateContinuationBias?.shouldDeEmphasizeDocs ||
     taskStateDetourShieldActive;
@@ -3259,6 +3278,9 @@ export async function processUserMessageWithGroqBrain(
       opts?.clientRecentTurn?.currentPriority || null,
     clientOperationalContinuityIntent:
       opts?.clientRecentTurn?.currentIntent || null,
+    clientOperationalLaneBiasApplied: !!clientOperationalLaneBias,
+    clientOperationalLaneBiasReason:
+      clientOperationalLaneBias?.reason || null,
     ragChunksUsed: unified.ragChunks.length,
     operationalPriority: unified.operationalPriority,
     operationalPriorityReason: unified.operationalPriorityReason,
