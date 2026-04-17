@@ -10,6 +10,18 @@ export type MemoryContextItem = {
   service_date: string | null;
 };
 
+export type ServiceStartMemorySummary = {
+  openingStatus: "regolare" | "con_anomalie" | null;
+  completedChecks: number;
+  totalChecks: number;
+  answeredTools: number;
+  totalTools: number;
+  toolKoCount: number;
+  openingChecklistStatus: string | null;
+  missingAssetCount: number;
+  outOfRangeAssetCount: number;
+};
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -22,72 +34,104 @@ function readNumericField(source: Record<string, unknown> | null, key: string) {
   return Number.isFinite(value) ? value : 0;
 }
 
-function buildStructuredMemorySummary(item: MemoryContextItem): string | null {
-  const evidence = asRecord(item.evidence);
+export function extractServiceStartMemorySummary(
+  item: MemoryContextItem | null | undefined,
+): ServiceStartMemorySummary | null {
+  if (String(item?.kind || "").trim().toLowerCase() !== "shift_opened") {
+    return null;
+  }
+
+  const evidence = asRecord(item?.evidence);
   if (!evidence) return null;
 
-  if (String(item.kind || "").trim().toLowerCase() === "shift_opened") {
-    const directorChecks = asRecord(evidence.director_checks);
-    const toolChecks = asRecord(evidence.tool_checks);
-    const haccp = asRecord(evidence.haccp);
-    const opening = asRecord(evidence.opening);
+  const directorChecks = asRecord(evidence.director_checks);
+  const toolChecks = asRecord(evidence.tool_checks);
+  const haccp = asRecord(evidence.haccp);
+  const opening = asRecord(evidence.opening);
 
-    const completedChecks = readNumericField(directorChecks, "completed");
-    const totalChecks = readNumericField(directorChecks, "total");
-    const answeredTools = readNumericField(toolChecks, "answered");
-    const totalTools = readNumericField(toolChecks, "total");
-    const toolKoCount = readNumericField(toolChecks, "ko_count");
-    const missingAssetCount = readNumericField(haccp, "missing_asset_count");
-    const outOfRangeAssetCount = readNumericField(
-      haccp,
-      "out_of_range_asset_count",
-    );
-    const openingChecklistStatus =
+  const openingStatusRaw = opening?.status;
+  const openingStatus =
+    openingStatusRaw === "regolare" || openingStatusRaw === "con_anomalie"
+      ? openingStatusRaw
+      : null;
+
+  return {
+    openingStatus,
+    completedChecks: readNumericField(directorChecks, "completed"),
+    totalChecks: readNumericField(directorChecks, "total"),
+    answeredTools: readNumericField(toolChecks, "answered"),
+    totalTools: readNumericField(toolChecks, "total"),
+    toolKoCount: readNumericField(toolChecks, "ko_count"),
+    openingChecklistStatus:
       typeof haccp?.opening_checklist_status === "string"
         ? haccp.opening_checklist_status
-        : null;
-    const openingStatus =
-      typeof opening?.status === "string" ? opening.status : null;
+        : null,
+    missingAssetCount: readNumericField(haccp, "missing_asset_count"),
+    outOfRangeAssetCount: readNumericField(haccp, "out_of_range_asset_count"),
+  };
+}
 
+export function pickLatestServiceStartMemorySummary(
+  items: MemoryContextItem[],
+): ServiceStartMemorySummary | null {
+  for (const item of items || []) {
+    const summary = extractServiceStartMemorySummary(item);
+    if (summary) return summary;
+  }
+  return null;
+}
+
+function buildStructuredMemorySummary(item: MemoryContextItem): string | null {
+  const serviceStartSummary = extractServiceStartMemorySummary(item);
+  if (serviceStartSummary) {
     const parts: string[] = [];
 
-    if (openingStatus === "con_anomalie") {
+    if (serviceStartSummary.openingStatus === "con_anomalie") {
       parts.push("apertura con anomalie");
-    } else if (openingStatus === "regolare") {
+    } else if (serviceStartSummary.openingStatus === "regolare") {
       parts.push("apertura regolare");
     }
 
-    if (totalChecks > 0) {
-      parts.push(`controlli direzione ${completedChecks}/${totalChecks}`);
-    }
-
-    if (totalTools > 0) {
-      parts.push(`strumenti ${answeredTools}/${totalTools}`);
-    }
-
-    if (toolKoCount > 0) {
+    if (serviceStartSummary.totalChecks > 0) {
       parts.push(
-        toolKoCount === 1 ? "1 criticita strumenti" : `${toolKoCount} criticita strumenti`,
+        `controlli direzione ${serviceStartSummary.completedChecks}/${serviceStartSummary.totalChecks}`,
       );
     }
 
-    if (openingChecklistStatus && openingChecklistStatus !== "completed") {
+    if (serviceStartSummary.totalTools > 0) {
+      parts.push(
+        `strumenti ${serviceStartSummary.answeredTools}/${serviceStartSummary.totalTools}`,
+      );
+    }
+
+    if (serviceStartSummary.toolKoCount > 0) {
+      parts.push(
+        serviceStartSummary.toolKoCount === 1
+          ? "1 criticita strumenti"
+          : `${serviceStartSummary.toolKoCount} criticita strumenti`,
+      );
+    }
+
+    if (
+      serviceStartSummary.openingChecklistStatus &&
+      serviceStartSummary.openingChecklistStatus !== "completed"
+    ) {
       parts.push("HACCP da chiudere");
     }
 
-    if (missingAssetCount > 0) {
+    if (serviceStartSummary.missingAssetCount > 0) {
       parts.push(
-        missingAssetCount === 1
+        serviceStartSummary.missingAssetCount === 1
           ? "1 temperatura mancante"
-          : `${missingAssetCount} temperature mancanti`,
+          : `${serviceStartSummary.missingAssetCount} temperature mancanti`,
       );
     }
 
-    if (outOfRangeAssetCount > 0) {
+    if (serviceStartSummary.outOfRangeAssetCount > 0) {
       parts.push(
-        outOfRangeAssetCount === 1
+        serviceStartSummary.outOfRangeAssetCount === 1
           ? "1 asset fuori range"
-          : `${outOfRangeAssetCount} asset fuori range`,
+          : `${serviceStartSummary.outOfRangeAssetCount} asset fuori range`,
       );
     }
 

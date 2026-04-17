@@ -66,7 +66,10 @@ import {
   buildUserPromptForGroq,
   type AssistantUiContext,
 } from "./assistant_nora_prompt";
-import { type MemoryContextItem } from "./assistant_memory_context";
+import {
+  pickLatestServiceStartMemorySummary,
+  type MemoryContextItem,
+} from "./assistant_memory_context";
 
 import {
   readLocalOperationalVoiceMemory,
@@ -2665,6 +2668,9 @@ export async function processUserMessageWithGroqBrain(
       todayStatus: unified.todayStatus,
       uiContext,
       voiceMemory: localOperationalVoiceMemory,
+      serviceStartSummary: pickLatestServiceStartMemorySummary(
+        unified.memoryContextItems,
+      ),
     });
 
   const clarificationContinuationBias = buildClarificationContinuationBias({

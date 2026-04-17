@@ -11,6 +11,7 @@ import type {
   NoraServiceLoad,
 } from "./assistant_operational_signals";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
+import type { ServiceStartMemorySummary } from "./assistant_memory_context";
 
 export type NoraOperationalAnswerPriorityLevel =
   | "stable"
@@ -340,8 +341,15 @@ function buildStableConcreteCheck(args: {
   primaryArea: NoraOperationalAreaPressure | null;
   todayStatus?: TodayOperationalStatusLike;
   uiContext?: AssistantUiContext | null;
+  serviceStartSummary?: ServiceStartMemorySummary | null;
 }) {
-  const { serviceLoad, primaryArea, todayStatus, uiContext } = args;
+  const {
+    serviceLoad,
+    primaryArea,
+    todayStatus,
+    uiContext,
+    serviceStartSummary,
+  } = args;
 
   const waitingCount = asNumber(todayStatus?.waitingCount);
   const specialNotes = Array.isArray(todayStatus?.specialNotes)
@@ -351,6 +359,36 @@ function buildStableConcreteCheck(args: {
 
   const moduleKey = safeLower(uiContext?.moduleKey);
   const pageKey = safeLower(uiContext?.pageKey);
+
+  if (moduleKey === "service_start" || pageKey === "service_start") {
+    if (serviceStartSummary?.toolKoCount && serviceStartSummary.toolKoCount > 0) {
+      return serviceStartSummary.toolKoCount === 1
+        ? "chiudere la criticita strumenti rimasta aperta prima di allargarti al resto"
+        : `chiudere le ${serviceStartSummary.toolKoCount} criticita strumenti rimaste aperte prima di allargarti al resto`;
+    }
+
+    if (
+      serviceStartSummary?.openingChecklistStatus &&
+      serviceStartSummary.openingChecklistStatus !== "completed"
+    ) {
+      return "chiudere bene la checklist HACCP di apertura prima di considerare pulita la partenza";
+    }
+
+    if (serviceStartSummary?.missingAssetCount && serviceStartSummary.missingAssetCount > 0) {
+      return serviceStartSummary.missingAssetCount === 1
+        ? "recuperare la temperatura HACCP mancante prima di partire davvero"
+        : `recuperare le ${serviceStartSummary.missingAssetCount} temperature HACCP mancanti prima di partire davvero`;
+    }
+
+    if (
+      serviceStartSummary?.outOfRangeAssetCount &&
+      serviceStartSummary.outOfRangeAssetCount > 0
+    ) {
+      return serviceStartSummary.outOfRangeAssetCount === 1
+        ? "verificare subito l'asset HACCP fuori range prima di allargarti ad altro"
+        : `verificare subito i ${serviceStartSummary.outOfRangeAssetCount} asset HACCP fuori range prima di allargarti ad altro`;
+    }
+  }
 
   if (waitingCount > 0) {
     return waitingCount >= 3
@@ -391,12 +429,14 @@ function buildStableNextAction(
   primaryArea: NoraOperationalAreaPressure | null,
   todayStatus?: TodayOperationalStatusLike,
   uiContext?: AssistantUiContext | null,
+  serviceStartSummary?: ServiceStartMemorySummary | null,
 ) {
   const concreteCheck = buildStableConcreteCheck({
     serviceLoad,
     primaryArea,
     todayStatus,
     uiContext,
+    serviceStartSummary,
   });
 
   const moduleKey = safeLower(uiContext?.moduleKey);
@@ -419,6 +459,8 @@ function buildRiskLine(args: {
   operationalSignals: NoraOperationalSignals;
   primaryArea: NoraOperationalAreaPressure | null;
   todayStatus?: TodayOperationalStatusLike;
+  uiContext?: AssistantUiContext | null;
+  serviceStartSummary?: ServiceStartMemorySummary | null;
 }) {
   const {
     focusKind,
@@ -426,9 +468,35 @@ function buildRiskLine(args: {
     operationalSignals,
     primaryArea,
     todayStatus,
+    uiContext,
+    serviceStartSummary,
   } = args;
+  const moduleKey = safeLower(uiContext?.moduleKey);
+  const pageKey = safeLower(uiContext?.pageKey);
 
   if (priorityLevel === "stable") {
+    if (moduleKey === "service_start" || pageKey === "service_start") {
+      if (serviceStartSummary?.toolKoCount && serviceStartSummary.toolKoCount > 0) {
+        return serviceStartSummary.toolKoCount === 1
+          ? "Il rischio adesso è lasciare una criticità strumenti aperta e trovartela addosso appena il servizio accelera."
+          : "Il rischio adesso è lasciare aperte criticità strumenti che sembrano piccole e poi ti rallentano appena il servizio accelera.";
+      }
+
+      if (
+        serviceStartSummary?.openingChecklistStatus &&
+        serviceStartSummary.openingChecklistStatus !== "completed"
+      ) {
+        return "Il rischio adesso è considerare chiusa la partenza con HACCP ancora aperto e rincorrere il problema dopo.";
+      }
+
+      if (
+        (serviceStartSummary?.missingAssetCount || 0) > 0 ||
+        (serviceStartSummary?.outOfRangeAssetCount || 0) > 0
+      ) {
+        return "Il rischio adesso è partire con un controllo HACCP ancora sporco e accorgertene quando il turno è già entrato nel vivo.";
+      }
+    }
+
     const waitingCount = asNumber(todayStatus?.waitingCount);
     const specialNotesCount = Array.isArray(todayStatus?.specialNotes)
       ? todayStatus?.specialNotes.length
@@ -484,8 +552,16 @@ function buildAfterThisLine(args: {
   primaryArea: NoraOperationalAreaPressure | null;
   todayStatus?: TodayOperationalStatusLike;
   uiContext?: AssistantUiContext | null;
+  serviceStartSummary?: ServiceStartMemorySummary | null;
 }) {
-  const { focusKind, serviceLoad, primaryArea, todayStatus, uiContext } = args;
+  const {
+    focusKind,
+    serviceLoad,
+    primaryArea,
+    todayStatus,
+    uiContext,
+    serviceStartSummary,
+  } = args;
   const moduleKey = safeLower(uiContext?.moduleKey);
   const pageKey = safeLower(uiContext?.pageKey);
 
@@ -506,6 +582,15 @@ function buildAfterThisLine(args: {
   }
 
   if (moduleKey === "service_start" || pageKey === "service_start") {
+    if (
+      serviceStartSummary?.toolKoCount === 0 &&
+      serviceStartSummary?.openingChecklistStatus === "completed" &&
+      (serviceStartSummary?.missingAssetCount || 0) === 0 &&
+      (serviceStartSummary?.outOfRangeAssetCount || 0) === 0
+    ) {
+      return "Subito dopo, passa a sala e briefing e verifica che la partenza resti pulita anche quando il pre-servizio si muove davvero.";
+    }
+
     return "Subito dopo, passa al controllo successivo di apertura e verifica se il quadro resta pulito anche sul resto del pre-servizio.";
   }
 
@@ -1247,12 +1332,14 @@ export function buildOperationalAnswerGrounding(args: {
   todayStatus?: TodayOperationalStatusLike;
   uiContext?: AssistantUiContext | null;
   voiceMemory?: NoraOperationalVoiceMemory | null;
+  serviceStartSummary?: ServiceStartMemorySummary | null;
 }): NoraOperationalAnswerGrounding {
   const brainDecision = args.brainDecision ?? null;
   const operationalSignalsInput = args.operationalSignals ?? null;
   const todayStatus = args.todayStatus ?? null;
   const uiContext = args.uiContext ?? null;
   const voiceMemory = args.voiceMemory ?? null;
+  const serviceStartSummary = args.serviceStartSummary ?? null;
 
   const fallback: NoraOperationalAnswerGrounding = {
     shouldUse: false,
@@ -1318,6 +1405,7 @@ export function buildOperationalAnswerGrounding(args: {
             primaryArea,
             todayStatus,
             uiContext,
+            serviceStartSummary,
           );
       break;
 
@@ -1352,6 +1440,7 @@ export function buildOperationalAnswerGrounding(args: {
             primaryArea,
             todayStatus,
             uiContext,
+            serviceStartSummary,
           );
       break;
 
@@ -1367,6 +1456,7 @@ export function buildOperationalAnswerGrounding(args: {
         primaryArea,
         todayStatus,
         uiContext,
+        serviceStartSummary,
       );
       break;
   }
@@ -1377,6 +1467,8 @@ export function buildOperationalAnswerGrounding(args: {
     operationalSignals,
     primaryArea,
     todayStatus,
+    uiContext,
+    serviceStartSummary,
   });
 
   const afterThisLine = buildAfterThisLine({
@@ -1385,6 +1477,7 @@ export function buildOperationalAnswerGrounding(args: {
     primaryArea,
     todayStatus,
     uiContext,
+    serviceStartSummary,
   });
 
   const moduleContextLine = buildModuleContextLine(uiContext);
