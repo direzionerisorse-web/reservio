@@ -188,6 +188,10 @@ type AssistantRecentTurn = {
   lastAssistantLead?: string;
   lastModuleKey?: string;
   lastPageKey?: string;
+  currentIntent?: string;
+  currentPriority?: string;
+  lastMicroGoal?: string;
+  lastRecommendedNextStep?: string;
   updatedAt?: number;
 };
 
@@ -253,16 +257,111 @@ function compactAssistantCarryText(input: string, max = 220) {
   return String(line || cleaned).replace(/\s+/g, " ").trim().slice(0, max);
 }
 
+function compactThreadCarryText(input: unknown, max = 220) {
+  return String(input || "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function prettifyAssistantThreadLabel(input: unknown) {
+  return compactThreadCarryText(input, 120).replace(/[_-]+/g, " ");
+}
+
+function readAssistantIntentLabel(meta?: Record<string, unknown> | null) {
+  const parsedIntent = compactThreadCarryText(meta?.parsedIntent, 80);
+  if (parsedIntent) return prettifyAssistantThreadLabel(parsedIntent);
+
+  const flowSuggested =
+    meta?.flowSuggested && typeof meta.flowSuggested === "object"
+      ? (meta.flowSuggested as Record<string, unknown>)
+      : null;
+  const flowType = compactThreadCarryText(flowSuggested?.type, 80);
+  if (flowType) return prettifyAssistantThreadLabel(flowType);
+
+  const intent =
+    meta?.intent && typeof meta.intent === "object"
+      ? (meta.intent as Record<string, unknown>)
+      : null;
+  const intentType = compactThreadCarryText(intent?.type, 80);
+  if (intentType) return prettifyAssistantThreadLabel(intentType);
+
+  return "";
+}
+
+function deriveAssistantPriorityLabel(args: {
+  intentLabel?: string;
+  uiContext: AssistantUiContext;
+}) {
+  const intent = normalizeOperationalText(args.intentLabel || "");
+  const moduleKey = normalizeOperationalText(args.uiContext.moduleKey || "");
+  const pageKey = normalizeOperationalText(args.uiContext.pageKey || "");
+  const location = moduleKey || pageKey;
+
+  if (intent.includes("reservation") || intent.includes("prenot")) {
+    return "Chiudere bene la prenotazione aperta";
+  }
+
+  if (intent.includes("duplicate") || intent.includes("doppion")) {
+    return "Controllare subito i possibili doppioni";
+  }
+
+  if (intent.includes("anomaly") || intent.includes("anom")) {
+    return "Verificare subito le prenotazioni sospette";
+  }
+
+  if (intent.includes("status") || intent.includes("today")) {
+    return "Leggere bene la situazione operativa del momento";
+  }
+
+  if (location.includes("director") || location.includes("cockpit")) {
+    return "Mettere a fuoco la priorita operativa del turno";
+  }
+
+  if (location.includes("staff")) {
+    return "Sbloccare il punto operativo dello staff";
+  }
+
+  if (location.includes("docs")) {
+    return "Chiarire il passaggio operativo aperto";
+  }
+
+  if (location.includes("reservations") || location.includes("prenotazioni")) {
+    return "Restare sul lavoro aperto delle prenotazioni";
+  }
+
+  return "";
+}
+
 function buildAssistantRecentTurn(args: {
   userMessage: string;
   assistantMessage: string;
   uiContext: AssistantUiContext;
+  meta?: Record<string, unknown> | null;
+  previousTurn?: AssistantRecentTurn | null;
 }): AssistantRecentTurn {
+  const intentLabel =
+    readAssistantIntentLabel(args.meta) ||
+    compactThreadCarryText(args.previousTurn?.currentIntent, 80);
+  const priorityLabel =
+    deriveAssistantPriorityLabel({
+      intentLabel,
+      uiContext: args.uiContext,
+    }) ||
+    compactThreadCarryText(args.previousTurn?.currentPriority, 160);
+  const lastMicroGoal =
+    compactAssistantCarryText(args.userMessage, 180) ||
+    compactThreadCarryText(args.previousTurn?.lastMicroGoal, 180);
+  const lastRecommendedNextStep =
+    compactAssistantCarryText(args.assistantMessage, 220) ||
+    compactThreadCarryText(args.previousTurn?.lastRecommendedNextStep, 220);
+
   return {
     lastUserMessage: String(args.userMessage || "").trim().slice(0, 320),
     lastAssistantLead: compactAssistantCarryText(args.assistantMessage, 220),
     lastModuleKey: String(args.uiContext.moduleKey || "").trim() || "",
     lastPageKey: String(args.uiContext.pageKey || "").trim() || "",
+    currentIntent: intentLabel,
+    currentPriority: priorityLabel,
+    lastMicroGoal,
+    lastRecommendedNextStep,
     updatedAt: Date.now(),
   };
 }
@@ -2015,6 +2114,11 @@ export default function AssistantWidget() {
             userMessage: trimmed,
             assistantMessage: aiContent,
             uiContext,
+            meta:
+              data?.meta && typeof data.meta === "object"
+                ? (data.meta as Record<string, unknown>)
+                : null,
+            previousTurn: threadStateRef.current.recentTurn,
           }),
         };
 
@@ -2112,6 +2216,7 @@ export default function AssistantWidget() {
             userMessage: trimmed,
             assistantMessage: errorMsg,
             uiContext,
+            previousTurn: threadStateRef.current.recentTurn,
           }),
         };
 

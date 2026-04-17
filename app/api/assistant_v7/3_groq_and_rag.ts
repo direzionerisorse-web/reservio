@@ -357,6 +357,56 @@ function buildMemoryContinuityPromptBlock(
   ].join("\n");
 }
 
+function buildClientOperationalContinuityPromptBlock(
+  recentTurn?: {
+    lastUserMessage?: string;
+    lastAssistantLead?: string;
+    lastModuleKey?: string;
+    lastPageKey?: string;
+    currentIntent?: string;
+    currentPriority?: string;
+    lastMicroGoal?: string;
+    lastRecommendedNextStep?: string;
+  } | null,
+) {
+  if (!recentTurn || typeof recentTurn !== "object") return "";
+
+  const currentPriority = String(recentTurn.currentPriority || "").trim();
+  const currentIntent = String(recentTurn.currentIntent || "").trim();
+  const lastMicroGoal = String(recentTurn.lastMicroGoal || "").trim();
+  const lastRecommendedNextStep = String(
+    recentTurn.lastRecommendedNextStep || "",
+  ).trim();
+  const lastAssistantLead = String(recentTurn.lastAssistantLead || "").trim();
+  const lastUserMessage = String(recentTurn.lastUserMessage || "").trim();
+  const lastModuleKey = String(recentTurn.lastModuleKey || "").trim();
+  const lastPageKey = String(recentTurn.lastPageKey || "").trim();
+
+  const lines = [
+    currentPriority ? `- Priorita aperta: ${currentPriority}` : "",
+    currentIntent ? `- Intento in corso: ${currentIntent}` : "",
+    lastMicroGoal ? `- Micro-obiettivo dichiarato: ${lastMicroGoal}` : "",
+    lastRecommendedNextStep
+      ? `- Ultima direzione data da Nora: ${lastRecommendedNextStep}`
+      : "",
+    !lastRecommendedNextStep && lastAssistantLead
+      ? `- Ultima direzione data da Nora: ${lastAssistantLead}`
+      : "",
+    lastUserMessage ? `- Ultimo messaggio utile utente: ${lastUserMessage}` : "",
+    lastModuleKey ? `- Modulo aperto prima: ${lastModuleKey}` : "",
+    lastPageKey ? `- Schermata aperta prima: ${lastPageKey}` : "",
+  ].filter(Boolean);
+
+  if (!lines.length) return "";
+
+  return [
+    "CONTINUITA_OPERATIVA_BREVE_CLIENT",
+    "- Se il messaggio attuale e coerente con questi segnali, riprendi il filo senza rifare domande gia chiarite.",
+    "- Usa questo blocco solo come memoria breve di continuita, non come verita assoluta.",
+    ...lines,
+  ].join("\n");
+}
+
 // ============================================================
 // AREE REALI DA SUPABASE (tenant-aware)
 // ============================================================
@@ -1469,6 +1519,17 @@ export async function processUserMessageWithGroqBrain(
     sessionId?: string | null;
     uiContext?: AssistantUiContext | null;
     previousUserMessage?: string | null;
+    clientRecentTurn?: {
+      lastUserMessage?: string;
+      lastAssistantLead?: string;
+      lastModuleKey?: string;
+      lastPageKey?: string;
+      currentIntent?: string;
+      currentPriority?: string;
+      lastMicroGoal?: string;
+      lastRecommendedNextStep?: string;
+      ageMs?: number | null;
+    } | null;
   },
 ): Promise<GroqBrainResult> {
   const t0 = Date.now();
@@ -1483,6 +1544,8 @@ export async function processUserMessageWithGroqBrain(
     String(opts?.previousUserMessage || "").trim() ||
     conversationState.lastUserMessage ||
     "";
+  const clientOperationalContinuityPromptBlock =
+    buildClientOperationalContinuityPromptBlock(opts?.clientRecentTurn ?? null);
 
   let activeFlowAtStart = getActiveFlow(
     restaurantId ?? null,
@@ -2762,6 +2825,7 @@ export async function processUserMessageWithGroqBrain(
       unified.responseLaneDecision.lane,
       unified.memoryContextItems,
     ),
+    clientOperationalContinuityPromptBlock,
     lightOperationalFollowUpContext?.promptBlock || "",
     targetedOperationalClarificationPromptBlock,
     clarificationContinuationBias.promptBlock,
@@ -3190,6 +3254,11 @@ export async function processUserMessageWithGroqBrain(
 
   const meta: Record<string, any> = {
     parsedIntent: parsed,
+    clientOperationalContinuityUsed: !!clientOperationalContinuityPromptBlock,
+    clientOperationalContinuityPriority:
+      opts?.clientRecentTurn?.currentPriority || null,
+    clientOperationalContinuityIntent:
+      opts?.clientRecentTurn?.currentIntent || null,
     ragChunksUsed: unified.ragChunks.length,
     operationalPriority: unified.operationalPriority,
     operationalPriorityReason: unified.operationalPriorityReason,
@@ -3782,6 +3851,7 @@ export async function processUserMessageWithGroqBrain(
     ragContext: [
       unified.responseLanePromptDirective,
       lightOperationalFollowUpContext?.promptBlock || "",
+      clientOperationalContinuityPromptBlock,
       lightOperationalContinuationPromptBlock,
       operationalAnswerGrounding.promptBlock,
       operationalAnswerGrounding.voiceLeadLine

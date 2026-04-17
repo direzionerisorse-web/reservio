@@ -97,6 +97,10 @@ export interface OperatorExecutionOptions {
       lastAssistantLead?: string;
       lastModuleKey?: string;
       lastPageKey?: string;
+      currentIntent?: string;
+      currentPriority?: string;
+      lastMicroGoal?: string;
+      lastRecommendedNextStep?: string;
       updatedAt?: number;
     } | null;
   } | null;
@@ -180,21 +184,116 @@ function readClientRecentTurn(args: {
     recentTurn.lastAssistantLead,
     220,
   );
+  const currentIntent = normalizeClientThreadCarryText(
+    recentTurn.currentIntent,
+    80,
+  );
+  const currentPriority = normalizeClientThreadCarryText(
+    recentTurn.currentPriority,
+    180,
+  );
+  const lastMicroGoal = normalizeClientThreadCarryText(
+    recentTurn.lastMicroGoal,
+    180,
+  );
+  const lastRecommendedNextStep = normalizeClientThreadCarryText(
+    recentTurn.lastRecommendedNextStep,
+    220,
+  );
   const ageMs =
     typeof recentTurn.updatedAt === "number" && Number.isFinite(recentTurn.updatedAt)
       ? Math.max(0, Date.now() - recentTurn.updatedAt)
       : null;
 
   if (ageMs != null && ageMs > 45 * 60 * 1000) return null;
-  if (!lastUserMessage && !lastAssistantLead) return null;
+  if (
+    !lastUserMessage &&
+    !lastAssistantLead &&
+    !currentIntent &&
+    !currentPriority &&
+    !lastMicroGoal &&
+    !lastRecommendedNextStep
+  ) {
+    return null;
+  }
 
   return {
     lastUserMessage,
     lastAssistantLead,
     lastModuleKey: normalizeClientThreadCarryText(recentTurn.lastModuleKey, 80),
     lastPageKey: normalizeClientThreadCarryText(recentTurn.lastPageKey, 120),
+    currentIntent,
+    currentPriority,
+    lastMicroGoal,
+    lastRecommendedNextStep,
     ageMs,
   };
+}
+
+function buildClientContinuityLead(args: {
+  recentTurn?: ReturnType<typeof readClientRecentTurn>;
+  tone?: "followup" | "recovery";
+}) {
+  const recentTurn = args.recentTurn;
+  if (!recentTurn) return "";
+
+  const priority = normalizeClientThreadCarryText(recentTurn.currentPriority, 160);
+  const microGoal = normalizeClientThreadCarryText(recentTurn.lastMicroGoal, 180);
+  const nextStep = normalizeClientThreadCarryText(
+    recentTurn.lastRecommendedNextStep,
+    220,
+  );
+
+  if (args.tone === "followup") {
+    if (priority) {
+      return `Restiamo su ${priority.toLowerCase()}.`;
+    }
+    if (microGoal) {
+      return `Ripartiamo da quello che stavamo chiudendo: ${microGoal}.`;
+    }
+    return "";
+  }
+
+  if (priority && nextStep) {
+    return `Riprendo il filo: ${priority.toLowerCase()}. ${nextStep}`;
+  }
+
+  if (priority) {
+    return `Riprendo il filo: ${priority.toLowerCase()}.`;
+  }
+
+  if (microGoal) {
+    return `Riprendo il filo da qui: ${microGoal}.`;
+  }
+
+  return "";
+}
+
+function applyClientContinuityToLocalAnswer(args: {
+  answer: string;
+  recentTurn?: ReturnType<typeof readClientRecentTurn>;
+  tone?: "followup" | "recovery";
+}) {
+  const answer = String(args.answer || "").trim();
+  if (!answer) return answer;
+
+  const lead = buildClientContinuityLead({
+    recentTurn: args.recentTurn,
+    tone: args.tone,
+  });
+  if (!lead) return answer;
+
+  const normalizedAnswer = answer.toLowerCase();
+  const normalizedLead = lead.toLowerCase();
+  if (
+    normalizedAnswer.includes(normalizedLead) ||
+    normalizedAnswer.includes("riprendo il filo") ||
+    normalizedAnswer.includes("restiamo su")
+  ) {
+    return answer;
+  }
+
+  return `${lead} ${answer}`.trim();
 }
 
 // ============================================================
@@ -1065,7 +1164,11 @@ export async function runAssistantOperatorV7(
   const previousUserMessage =
     conversationState.lastUserMessage ||
     clientRecentTurn?.lastUserMessage ||
+    clientRecentTurn?.lastMicroGoal ||
     "";
+  if (!conversationState.lastAIMessage && clientRecentTurn?.lastAssistantLead) {
+    conversationState.lastAIMessage = clientRecentTurn.lastAssistantLead;
+  }
   conversationState.lastUserMessage = normalizedUserMessage;
   conversationState.lastUpdated = new Date().toISOString();
 
@@ -1246,7 +1349,12 @@ export async function runAssistantOperatorV7(
     });
 
     if (pendingReply) {
-      const reply = buildReply(pendingReply.answer, { type: "none" }, {
+      const answer = applyClientContinuityToLocalAnswer({
+        answer: pendingReply.answer,
+        recentTurn: clientRecentTurn,
+        tone: "followup",
+      });
+      const reply = buildReply(answer, { type: "none" }, {
         intent: localParsed,
         uiContext: effective.uiContext
           ? {
@@ -1317,8 +1425,13 @@ export async function runAssistantOperatorV7(
               previousUserMessage,
             })?.answer ||
             "Va bene, riallineamoci da qui. Dimmi solo il punto operativo su cui vuoi che ti guidi adesso.";
+    const continuityAwareAnswer = applyClientContinuityToLocalAnswer({
+      answer,
+      recentTurn: clientRecentTurn,
+      tone: "recovery",
+    });
 
-    const reply = buildReply(answer, { type: "none" }, {
+    const reply = buildReply(continuityAwareAnswer, { type: "none" }, {
       intent: localParsed,
       uiContext: effective.uiContext
         ? {
@@ -1455,6 +1568,7 @@ export async function runAssistantOperatorV7(
     sessionId: effective.sessionId ?? null,
     uiContext: effective.uiContext ?? null,
     previousUserMessage,
+    clientRecentTurn: clientRecentTurn ?? null,
   });
 
   const parsed: ParsedIntent = brain.parsedIntent;

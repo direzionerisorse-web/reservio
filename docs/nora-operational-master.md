@@ -22,7 +22,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit reale gia pushato noto prima di questo step: `fe28be8`
+- Ultimo commit reale pushato noto: `37fd950`
 
 ## Regole Vive
 - Uno step alla volta
@@ -42,11 +42,14 @@
 - `fe28be8` Nora: refine hospitality training guidance
 - `661234a` Nora: humanize fallback guidance and add continuity master
 - `9ba0eed` Nora: add short continuity memory across turns
-- Step locale appena lavorato e pronto a chiusura:
+- `37fd950` Nora: restyle assistant widget 2050
+- Step locale appena chiuso:
 - restyling completo Nora UI 2050
 - bolla Nora stile chat reale, non piu box tecnico
 - header, body e composer piu hospitality-premium
 - tipografia Nora piu leggibile e meno robotica
+- Prossimo step operativo:
+- memoria Nora piu ampia e piu umana oltre il filo corto gia attivo
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -54,6 +57,7 @@
 - training staff e lettura del turno piu utili
 - fallback dashboard e staff meno freddi e piu orientati all'azione
 - continuita corta tra ultimo messaggio utente, risposta Nora e modulo aperto
+- UI Nora 2050 piu leggibile, piu calda e piu conversazionale
 - Gap adesso piu importante:
 - memoria conversazionale piu ampia e priorita persistenti oltre il filo breve
 - Gap subito dopo:
@@ -69,31 +73,41 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.ui.2050.1` Restyling completo Nora con font piu leggibile, tono visivo meno robotico e look moderno 2050
-- Fase successiva consigliata:
 - `N.memory.2` Memoria operativa piu larga con priorita, intent e filo aperto tra moduli
+- Fase successiva consigliata:
+- Nora deve ricordare meglio:
+- priorita appena aperta
+- intento operativo in corso
+- schermata o modulo gia coinvolto
+- ultimo micro-obiettivo dichiarato dall'utente
 - Fase dopo ancora:
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.ui.2050.1`
-- Obiettivo: far parlare anche la UI di Nora come presenza operativa premium e non come pannello tecnico
+- Nome blocco: `N.memory.2`
+- Obiettivo: fare in modo che Nora non perda il filo operativo dopo uno o due scambi e non riparta ogni volta da zero
 - Bersagli:
-- bolla Nora stile chat reale e ritmo conversazionale piu naturale
-- shell 2050 piu elegante e meno neon-tech
-- font piu leggibile con identita Nora piu calda
+- priorita operativa corrente
+- intento dell'utente
+- continuita tra modulo aperto e richiesta successiva
+- recupero corto ma utile di ultimo obiettivo e ultimo consiglio dato
 - Criterio di riuscita:
-- il verde del ristoratore resta forte
-- Nora ha una bolla coerente e leggibile
-- header, body e composer sembrano parte di una sola presenza visiva matura
+- Nora evita di fare domande gia risolte un messaggio prima
+- Nora riprende meglio il lavoro aperto
+- Nora sembra piu presente e meno stateless
 - Passo tecnico appena entrato:
-- font Manrope + Cormorant agganciati al layout
-- shell Nora scaldata con palette notte, champagne e salvia
-- bubble, header, chat body e composer riallineati a un linguaggio hospitality 2050
+- verificare dove vive oggi il thread state breve
+- estendere senza allargare il runtime in modo distruttivo
+- tenere separati memoria breve, few-shot, sapere operativo e fallback
+- Implementazione locale in corso su questo step:
+- il widget salva ora anche intento corrente, priorita aperta, micro-obiettivo e ultima direzione Nora
+- il server legge questi segnali solo se freschi e li usa come continuita breve fail-closed
+- il brain riceve un blocco corto di continuita operativa client senza trasformarlo in memoria pesante
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
 - Quando mancano fonti forti, non deve gelarsi: deve restare utile, contestuale e guidare bene il prossimo passo
 - La UI di Nora deve tenere il verde ristoratore e dare a Nora una grammatica visiva da chat umana elegante
-- Il prossimo step tecnico da eseguire dopo questo blocco e memoria/continuita piu ampia, non un altro refactor UI grosso
+- Il prossimo step tecnico da eseguire e memoria/continuita piu ampia, non un altro refactor UI grosso
+- In `N.memory.2` la memoria breve deve restare corta, fail-closed e separata da sapere stabile, docs, few-shot e normativa
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale
