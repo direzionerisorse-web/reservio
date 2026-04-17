@@ -17,6 +17,150 @@ export type OperationalPriorityDecision = {
   reason: string;
 };
 
+type ClientRecentTurnPrioritySignal = {
+  lastModuleKey?: string;
+  lastPageKey?: string;
+  currentIntent?: string;
+  currentPriority?: string;
+  lastMicroGoal?: string;
+  lastRecommendedNextStep?: string;
+} | null;
+
+function normalizePriorityText(input: unknown) {
+  return String(input || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function inferPriorityDomain(args: {
+  pageKey?: string | null;
+  moduleKey?: string | null;
+}) {
+  const pageKey = normalizePriorityText(args.pageKey);
+  const moduleKey = normalizePriorityText(args.moduleKey);
+  const combined = [pageKey, moduleKey].filter(Boolean).join(" ");
+
+  if (!combined) return "generic";
+  if (
+    combined.includes("reservation") ||
+    combined.includes("prenot") ||
+    combined.includes("calendar") ||
+    combined.includes("calendario") ||
+    combined.includes("checkin") ||
+    combined.includes("customer") ||
+    combined.includes("cliente") ||
+    combined.includes("table") ||
+    combined.includes("tavoli")
+  ) {
+    return "front_of_house";
+  }
+
+  if (
+    combined.includes("setup") ||
+    combined.includes("settings") ||
+    combined.includes("config") ||
+    combined.includes("anagrafica") ||
+    combined.includes("team access") ||
+    combined.includes("access")
+  ) {
+    return "setup";
+  }
+
+  if (
+    combined.includes("staff") ||
+    combined.includes("service") ||
+    combined.includes("cockpit") ||
+    combined.includes("briefing") ||
+    combined.includes("debrief") ||
+    combined.includes("reorder")
+  ) {
+    return "operations";
+  }
+
+  if (combined.includes("director")) return "director";
+  if (combined.includes("doc") || combined.includes("manuale")) return "docs";
+  if (combined.includes("analytic")) return "analytics";
+  if (combined.includes("event")) return "events";
+  if (combined.includes("haccp")) return "haccp";
+
+  return "generic";
+}
+
+function looksLikeShortOperationalFollowUp(message: string) {
+  const text = normalizePriorityText(message);
+  if (!text) return false;
+
+  const tokens = text.split(" ").filter(Boolean);
+  if (text.length <= 72 || tokens.length <= 11) return true;
+
+  return (
+    /\b(ok|okay|va bene|perfetto|si|sì|vai|procedi|continua|andiamo|fallo|fai tu|esatto|giusto|bene|ora|adesso)\b/.test(
+      text,
+    ) ||
+    /\b(non|anzi|correggo|riparti|riprendiamo|da qui|come detto|quello di prima|quella di prima)\b/.test(
+      text,
+    )
+  );
+}
+
+function resolveClientContinuityPriority(args: {
+  userMessage: string;
+  uiContext?: AssistantUiContext | null;
+  clientRecentTurn?: ClientRecentTurnPrioritySignal;
+}) {
+  const recentTurn = args.clientRecentTurn ?? null;
+  if (!recentTurn) return null;
+  if (!looksLikeShortOperationalFollowUp(args.userMessage)) return null;
+
+  const continuityAnchorCount = [
+    recentTurn.currentIntent,
+    recentTurn.currentPriority,
+    recentTurn.lastMicroGoal,
+    recentTurn.lastRecommendedNextStep,
+  ]
+    .map((item) => String(item || "").trim())
+    .filter(Boolean).length;
+
+  if (continuityAnchorCount < 2 && !String(recentTurn.currentPriority || "").trim()) {
+    return null;
+  }
+
+  const previousDomain = inferPriorityDomain({
+    pageKey: recentTurn.lastPageKey || null,
+    moduleKey: recentTurn.lastModuleKey || null,
+  });
+  const currentDomain = inferPriorityDomain({
+    pageKey: args.uiContext?.pageKey || null,
+    moduleKey: args.uiContext?.moduleKey || null,
+  });
+
+  const uiMayDistractFromThread =
+    currentDomain === "docs" ||
+    currentDomain === "analytics" ||
+    currentDomain === "generic";
+  const crossDomainShift =
+    previousDomain !== "generic" &&
+    currentDomain !== "generic" &&
+    previousDomain !== currentDomain;
+
+  if (!uiMayDistractFromThread && !crossDomainShift) return null;
+
+  return {
+    priority:
+      previousDomain === "director"
+        ? ("director_first" as const)
+        : ("local_operational" as const),
+    reason:
+      previousDomain === "director"
+        ? "client_continuity_restores_director_priority"
+        : "client_continuity_restores_operational_priority",
+  };
+}
+
 function looksLikeMemoryOrContinuityNeed(message: string) {
   const m = String(message || "").toLowerCase().trim();
 
@@ -157,10 +301,20 @@ export function resolveOperationalKnowledgePriority(args: {
   parsed: ParsedIntent;
   userMessage: string;
   uiContext?: AssistantUiContext | null;
+  clientRecentTurn?: ClientRecentTurnPrioritySignal;
 }): OperationalPriorityDecision {
   const parsed = args.parsed;
   const userMessage = String(args.userMessage || "");
   const uiContext = args.uiContext ?? null;
+  const clientContinuityPriority = resolveClientContinuityPriority({
+    userMessage,
+    uiContext,
+    clientRecentTurn: args.clientRecentTurn ?? null,
+  });
+
+  if (clientContinuityPriority) {
+    return clientContinuityPriority;
+  }
 
   if (looksLikeSystemSetupNeed(userMessage, uiContext)) {
     return {

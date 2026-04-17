@@ -38,6 +38,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - continuita breve allargata con intento, priorita, micro-obiettivo e ultima direzione
 - continuita breve usata anche nelle corsie locali di follow-up e recovery
 - continuita client usata anche per non cadere troppo presto nei docs
+- continuita client ora capace di proteggere meglio il filo operativo anche quando l'utente cambia schermata o modulo tra uno scambio e il successivo
+- continuita client ora usata anche per ribilanciare la priorita operativa se la schermata nuova rischia di leggere male un follow-up breve
+- continuita client ora usata anche per riseminare un task agenda coerente tra setup, staff, prenotazioni e tavoli quando il follow-up breve continua il blocco aperto
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`

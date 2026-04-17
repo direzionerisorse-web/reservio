@@ -37,10 +37,14 @@
 - Le corsie locali di follow-up e recovery riprendono il filo gia aperto invece di ripartire da zero
 - Il brain riceve un blocco corto di continuita operativa client come bias leggero, non come memoria pesante
 - Se il contesto operativo vivo basta gia, questa continuita puo pesare anche contro una caduta prematura nei docs o nel generico
+- Se l'utente cambia schermata o modulo ma il messaggio e un follow-up corto e coerente, la continuita breve puo ancora proteggere il filo operativo aperto
+- Questo vale soprattutto quando il nuovo contesto rischia di far rientrare Nora nei docs, nell'analytics o in una lettura troppo generica
+- La continuita breve puo ora pesare anche nella scelta della priorita operativa di base, cosi il brain non si fa guidare troppo presto dalla schermata nuova
+- La continuita breve puo ora anche seminare di nuovo un'agenda operativa coerente se il follow-up corto arriva dopo cambio modulo e il flow attivo non basta a proteggere il lavoro aperto
 - Nora riceve ora anche un contesto nativo WePAX con dominio del momento e mappa operativa collegata
 - setup del locale e agenda/task state sono stati riallineati sul topic `setup`
 - Prossimo punto da valutare dopo verifica reale:
-- capire se serve una passata mirata sulla qualita del riaggancio tra moduli diversi, soprattutto setup, staff, director e prenotazioni
+- capire se serve una passata mirata ancora piu fine sul riaggancio tra moduli diversi, soprattutto setup, staff, director e prenotazioni, dopo questo primo scudo cross-modulo
 
 ## Prompt Unico Di Continuazione
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`

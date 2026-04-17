@@ -232,6 +232,14 @@ export function decideNoraBrainDecision(args: {
   uiContext?: AssistantUiContext | null;
   activeFlowType?: string | null;
   operationalSignals?: NoraOperationalSignals | null;
+  clientRecentTurn?: {
+    lastModuleKey?: string;
+    lastPageKey?: string;
+    currentIntent?: string;
+    currentPriority?: string;
+    lastMicroGoal?: string;
+    lastRecommendedNextStep?: string;
+  } | null;
 }): NoraBrainDecision {
   const parsed = args.parsed;
   const userMessage = String(args.userMessage || "");
@@ -253,6 +261,7 @@ export function decideNoraBrainDecision(args: {
     parsed,
     userMessage,
     uiContext,
+    clientRecentTurn: args.clientRecentTurn ?? null,
   });
 
   const isOperationalLocal = isOperationalLocalIntent(

@@ -85,6 +85,15 @@ export type TaskAgendaDecision = {
   reason: string;
 };
 
+type ClientRecentTurnAgendaSeed = {
+  lastModuleKey?: string;
+  lastPageKey?: string;
+  currentIntent?: string;
+  currentPriority?: string;
+  lastMicroGoal?: string;
+  lastRecommendedNextStep?: string;
+} | null;
+
 function normalizeAgendaText(input: unknown) {
   return String(input || "")
     .normalize("NFD")
@@ -96,6 +105,179 @@ function normalizeAgendaText(input: unknown) {
 
 function normalizeAgendaUi(value?: string | null) {
   return String(value || "").trim().toLowerCase();
+}
+
+function buildAgendaContinuityText(seed?: ClientRecentTurnAgendaSeed) {
+  if (!seed) return "";
+
+  return normalizeAgendaText(
+    [
+      seed.currentIntent,
+      seed.currentPriority,
+      seed.lastMicroGoal,
+      seed.lastRecommendedNextStep,
+      seed.lastPageKey,
+      seed.lastModuleKey,
+    ]
+      .filter(Boolean)
+      .join(" "),
+  );
+}
+
+function hasAgendaSeedEnoughSignals(seed?: ClientRecentTurnAgendaSeed) {
+  if (!seed) return false;
+
+  const count = [
+    seed.currentIntent,
+    seed.currentPriority,
+    seed.lastMicroGoal,
+    seed.lastRecommendedNextStep,
+  ]
+    .map((item) => String(item || "").trim())
+    .filter(Boolean).length;
+
+  return count >= 2 || !!String(seed.currentPriority || "").trim();
+}
+
+function isAgendaSeedShortFollowUpMessage(text: string) {
+  if (!text) return false;
+
+  const tokens = text.split(" ").filter(Boolean);
+  if (text.length <= 72 || tokens.length <= 11) return true;
+
+  return (
+    /\b(ok|okay|va bene|perfetto|si|sì|vai|procedi|continua|andiamo|fallo|fai tu|esatto|giusto|bene|ora|adesso)\b/.test(
+      text,
+    ) ||
+    /\b(non|anzi|correggo|riparti|riprendiamo|da qui|come detto|quello di prima|quella di prima|restiamo li|restiamo qui)\b/.test(
+      text,
+    )
+  );
+}
+
+function inferSetupStepFromSeed(seedText: string): TaskAgendaStep {
+  const setupScope = readRestaurantSetupScope(seedText);
+  if (setupScope === "identity") return "awaiting_setup_identity";
+  if (setupScope === "areas_tables") return "awaiting_setup_areas_tables";
+  if (setupScope === "booking_rules") return "awaiting_setup_booking_rules";
+  if (setupScope === "team_access") return "awaiting_setup_team_access";
+  return "awaiting_setup_scope";
+}
+
+function inferStaffPlanningAgendaFromSeed(seedText: string): TaskAgenda {
+  const timeframe = readTimeframe(seedText);
+  const planningBasis = hasPlanningBasisBooked(seedText)
+    ? "booked"
+    : hasPlanningBasisStandard(seedText)
+      ? "standard"
+      : undefined;
+  const serviceMoment = readServiceMoment(seedText);
+  const department = readStaffPlanningDepartment(seedText) || undefined;
+  const timeRange = readStaffPlanningTimeRange(seedText) || undefined;
+
+  const step: TaskAgendaStep =
+    timeframe && planningBasis && serviceMoment
+      ? "ready_to_prepare"
+      : timeframe && planningBasis
+        ? "awaiting_service_moment"
+        : timeframe
+          ? timeframe === "week"
+            ? "awaiting_planning_basis"
+            : "awaiting_service_moment"
+          : "awaiting_time_scope";
+
+  return {
+    kind: "staff_planning",
+    step,
+    topic: "staff",
+    timeframe: timeframe || undefined,
+    planningBasis,
+    serviceMoment: serviceMoment || undefined,
+    department,
+    timeRange,
+  };
+}
+
+function inferReservationAgendaFromSeed(seedText: string): TaskAgenda {
+  const timeframe = readTimeframe(seedText);
+  const reservationFocus = readReservationManagementFocus(seedText) || undefined;
+  const serviceMoment = readServiceMoment(seedText) || undefined;
+
+  return {
+    kind: "reservation_management",
+    step:
+      timeframe || reservationFocus === "checkin" || reservationFocus === "customers"
+        ? "ready_to_prepare"
+        : "awaiting_time_scope",
+    topic: "reservations",
+    timeframe: timeframe || undefined,
+    reservationFocus,
+    serviceMoment: serviceMoment || undefined,
+  };
+}
+
+function inferAgendaFromClientRecentTurn(args: {
+  clientRecentTurn?: ClientRecentTurnAgendaSeed;
+  userText: string;
+}): TaskAgenda | null {
+  const seed = args.clientRecentTurn ?? null;
+  const userText = normalizeAgendaText(args.userText);
+  if (!seed || !userText) return null;
+  if (!isAgendaSeedShortFollowUpMessage(userText)) return null;
+  if (!hasAgendaSeedEnoughSignals(seed)) return null;
+
+  const seedText = buildAgendaContinuityText(seed);
+  const pageKey = normalizeAgendaUi(seed.lastPageKey || null);
+  const moduleKey = normalizeAgendaUi(seed.lastModuleKey || null);
+  const combined = [pageKey, moduleKey, seedText].filter(Boolean).join(" ");
+
+  if (!combined) return null;
+
+  const looksLikeSetup =
+    pageKey === "setup" ||
+    moduleKey === "setup" ||
+    /(?:settings|config|anagrafica|sale|tavoli|orari e prenotazioni|team e accessi|impostazioni iniziali)/.test(
+      combined,
+    );
+  if (looksLikeSetup) {
+    return {
+      kind: "restaurant_setup",
+      step: inferSetupStepFromSeed(seedText),
+      topic: "setup",
+    };
+  }
+
+  const looksLikeStaff =
+    pageKey === "admin__staff__schedule" ||
+    moduleKey === "staff_schedule" ||
+    /(?:turni|staff|squadra|copertura|reparto|cucina|sala|bar|accoglienza)/.test(
+      combined,
+    );
+  if (looksLikeStaff) {
+    return inferStaffPlanningAgendaFromSeed(seedText);
+  }
+
+  const looksLikeReservations =
+    /(?:reservations|prenotazioni|reservation_form|calendar|calendario|checkin|customers|cliente|clienti|booking)/.test(
+      combined,
+    );
+  if (looksLikeReservations) {
+    return inferReservationAgendaFromSeed(seedText);
+  }
+
+  const looksLikeTables =
+    /(?:tables|tavoli|floorplan|table_management|sala e tavoli|mappa tavoli)/.test(
+      combined,
+    );
+  if (looksLikeTables) {
+    return {
+      kind: "table_management",
+      step: "ready_to_prepare",
+      topic: "operations",
+    };
+  }
+
+  return null;
 }
 
 function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
@@ -1474,6 +1656,7 @@ export function detectTaskAgendaDecision(args: {
   userMessage: string;
   activeFlow?: ActiveFlow | null;
   uiContext?: AssistantUiContext | null;
+  clientRecentTurn?: ClientRecentTurnAgendaSeed;
 }): TaskAgendaDecision {
   const text = normalizeAgendaText(args.userMessage);
   const existingTaskState = readTaskState(args.activeFlow);
@@ -1482,6 +1665,10 @@ export function detectTaskAgendaDecision(args: {
     inferAgendaFromTaskState(existingTaskState) ||
     inferAgendaFromPendingContract(args.activeFlow) ||
     inferAgendaFromActiveFlow(args.activeFlow) ||
+    inferAgendaFromClientRecentTurn({
+      clientRecentTurn: args.clientRecentTurn ?? null,
+      userText: text,
+    }) ||
     inferAgendaFromUiContext(args.uiContext);
 
   const timeframeFromMessage = readTimeframe(text);

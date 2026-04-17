@@ -402,9 +402,183 @@ function buildClientOperationalContinuityPromptBlock(
   return [
     "CONTINUITA_OPERATIVA_BREVE_CLIENT",
     "- Se il messaggio attuale e coerente con questi segnali, riprendi il filo senza rifare domande gia chiarite.",
+    "- Se il pathname o il modulo attuale cambiano ma il messaggio sembra prosecuzione, non lasciare che la schermata nuova cancelli il filo operativo gia vivo.",
     "- Usa questo blocco solo come memoria breve di continuita, non come verita assoluta.",
     ...lines,
   ].join("\n");
+}
+
+function normalizeClientContinuityText(input: unknown) {
+  return String(input || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function inferClientContinuityDomain(args: {
+  pageKey?: string | null;
+  moduleKey?: string | null;
+}) {
+  const pageKey = normalizeClientContinuityText(args.pageKey);
+  const moduleKey = normalizeClientContinuityText(args.moduleKey);
+  const combined = [pageKey, moduleKey].filter(Boolean).join(" ");
+
+  if (!combined) return "generic";
+  if (
+    combined.includes("reservation") ||
+    combined.includes("prenot") ||
+    combined.includes("calendar") ||
+    combined.includes("calendario") ||
+    combined.includes("checkin") ||
+    combined.includes("customer") ||
+    combined.includes("cliente") ||
+    combined.includes("table") ||
+    combined.includes("tavoli")
+  ) {
+    return "front_of_house";
+  }
+
+  if (
+    combined.includes("setup") ||
+    combined.includes("settings") ||
+    combined.includes("config") ||
+    combined.includes("anagrafica") ||
+    combined.includes("team access") ||
+    combined.includes("access")
+  ) {
+    return "setup";
+  }
+
+  if (
+    combined.includes("staff") ||
+    combined.includes("service") ||
+    combined.includes("cockpit") ||
+    combined.includes("briefing") ||
+    combined.includes("debrief") ||
+    combined.includes("reorder")
+  ) {
+    return "operations";
+  }
+
+  if (combined.includes("director")) return "director";
+  if (combined.includes("doc") || combined.includes("manuale")) return "docs";
+  if (combined.includes("analytic")) return "analytics";
+  if (combined.includes("event")) return "events";
+  if (combined.includes("haccp")) return "haccp";
+
+  return "generic";
+}
+
+function isClientContinuityFollowUpMessage(input: unknown) {
+  const text = normalizeClientContinuityText(input);
+  if (!text) return false;
+
+  const tokens = text.split(" ").filter(Boolean);
+  if (text.length <= 72 || tokens.length <= 11) return true;
+
+  return (
+    /\b(ok|okay|va bene|perfetto|si|sì|vai|procedi|continua|andiamo|fallo|fai tu|esatto|giusto|bene|ora|adesso)\b/.test(
+      text,
+    ) ||
+    /\b(non|anzi|correggo|riparti|riprendiamo|da qui|come detto|quello di prima|quella di prima)\b/.test(
+      text,
+    )
+  );
+}
+
+function buildClientOperationalLaneBias(args: {
+  recentTurn?: {
+    currentIntent?: string;
+    currentPriority?: string;
+    lastMicroGoal?: string;
+    lastRecommendedNextStep?: string;
+    lastModuleKey?: string;
+    lastPageKey?: string;
+  } | null;
+  uiContext?: AssistantUiContext | null;
+  userMessage: string;
+  currentLane: string;
+  operationalSituationalQuestion: boolean;
+  shouldPreferOperationalReply: boolean;
+  isReservationIntentNow: boolean;
+  taskStateLaneActive: boolean;
+  lightOperationalLaneActive: boolean;
+  hasClientContinuityPromptBlock: boolean;
+}) {
+  if (
+    args.isReservationIntentNow ||
+    args.taskStateLaneActive ||
+    args.lightOperationalLaneActive ||
+    !args.hasClientContinuityPromptBlock
+  ) {
+    return null;
+  }
+
+  if (
+    args.currentLane !== "docs_help_reply" &&
+    args.currentLane !== "llm_general_reply"
+  ) {
+    return null;
+  }
+
+  const recentTurn = args.recentTurn;
+  if (!recentTurn || typeof recentTurn !== "object") return null;
+
+  const continuityAnchorCount = [
+    recentTurn.currentPriority,
+    recentTurn.currentIntent,
+    recentTurn.lastMicroGoal,
+    recentTurn.lastRecommendedNextStep,
+  ]
+    .map((item) => String(item || "").trim())
+    .filter(Boolean).length;
+
+  if (continuityAnchorCount < 2 && !String(recentTurn.currentPriority || "").trim()) {
+    return null;
+  }
+
+  const currentDomain = inferClientContinuityDomain({
+    pageKey: args.uiContext?.pageKey || null,
+    moduleKey: args.uiContext?.moduleKey || null,
+  });
+  const previousDomain = inferClientContinuityDomain({
+    pageKey: recentTurn.lastPageKey || null,
+    moduleKey: recentTurn.lastModuleKey || null,
+  });
+  const followUpLike = isClientContinuityFollowUpMessage(args.userMessage);
+  const crossDomainShift =
+    currentDomain !== "generic" &&
+    previousDomain !== "generic" &&
+    currentDomain !== previousDomain;
+  const uiMayDistractFromThread =
+    currentDomain === "docs" ||
+    currentDomain === "analytics" ||
+    currentDomain === "generic";
+
+  const shouldBias =
+    args.operationalSituationalQuestion ||
+    args.shouldPreferOperationalReply ||
+    (followUpLike && uiMayDistractFromThread) ||
+    (followUpLike && crossDomainShift);
+
+  if (!shouldBias) return null;
+
+  const reason =
+    followUpLike && crossDomainShift
+      ? "client_operational_continuity_bias_cross_module_followup"
+      : followUpLike && uiMayDistractFromThread
+        ? "client_operational_continuity_bias_against_ui_drift"
+        : "client_operational_continuity_bias_against_docs_fallback";
+
+  return {
+    preferredLane: "local_operational_reply" as const,
+    reason,
+    currentDomain,
+    previousDomain,
+  };
 }
 
 // ============================================================
@@ -1581,6 +1755,7 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     uiContext,
     activeFlowType: activeFlowAtStart?.type || null,
+    clientRecentTurn: opts?.clientRecentTurn ?? null,
   });
   const pendingFollowUpDecision = detectPendingFollowUpContract({
     userMessage: normalizedUserMessage,
@@ -1709,6 +1884,7 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     uiContext,
     activeFlowType: activeFlowAtStart?.type || null,
+    clientRecentTurn: opts?.clientRecentTurn ?? null,
   });
   brainDecision = applyTaskRuntimeBrainBias({
     brainDecision,
@@ -1805,6 +1981,7 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     activeFlow: activeFlowAtStart,
     uiContext,
+    clientRecentTurn: opts?.clientRecentTurn ?? null,
   });
 
   if (taskAgendaDecision.detected && taskAgendaDecision.answer && taskAgendaDecision.agenda) {
@@ -2718,6 +2895,7 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       activeFlowType: activeFlowAtStart?.type || null,
       operationalSignals: unified.operationalSignals,
+      clientRecentTurn: opts?.clientRecentTurn ?? null,
     });
     operationalSituationalQuestion =
       brainDecision.operationalSituationalQuestion;
@@ -2754,20 +2932,18 @@ export async function processUserMessageWithGroqBrain(
     consumedClarification: clarificationContinuationBias.laneBiasInput,
   });
 
-  const clientOperationalLaneBias =
-    !isReservationIntentNow &&
-    !!clientOperationalContinuityPromptBlock &&
-    !taskStateContinuationBias?.shouldBiasLane &&
-    !lightOperationalLaneBias?.shouldBiasLane &&
-    (unified.responseLaneDecision.lane === "docs_help_reply" ||
-      unified.responseLaneDecision.lane === "llm_general_reply") &&
-    (operationalSituationalQuestion || brainDecision.shouldPreferOperationalReply)
-      ? {
-          preferredLane: "local_operational_reply" as const,
-          reason:
-            "client_operational_continuity_bias_against_docs_fallback",
-        }
-      : null;
+  const clientOperationalLaneBias = buildClientOperationalLaneBias({
+    recentTurn: opts?.clientRecentTurn ?? null,
+    uiContext,
+    userMessage: normalizedUserMessage,
+    currentLane: unified.responseLaneDecision.lane,
+    operationalSituationalQuestion,
+    shouldPreferOperationalReply: brainDecision.shouldPreferOperationalReply,
+    isReservationIntentNow,
+    taskStateLaneActive: !!taskStateContinuationBias?.shouldBiasLane,
+    lightOperationalLaneActive: !!lightOperationalLaneBias?.shouldBiasLane,
+    hasClientContinuityPromptBlock: !!clientOperationalContinuityPromptBlock,
+  });
 
   const effectiveOperationalResponseLane =
     taskStateContinuationBias?.preferredLane ||

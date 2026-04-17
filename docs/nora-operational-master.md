@@ -56,6 +56,11 @@
 - bolla Nora stile chat reale, non piu box tecnico
 - header, body e composer piu hospitality-premium
 - tipografia Nora piu leggibile e meno robotica
+- Micro-step chiuso adesso in `N.memory.2`:
+- la continuita breve client puo pesare anche se l'utente cambia schermata o modulo
+- se il nuovo contesto rischia di spingere Nora verso docs o generico, il filo operativo recente resta prioritario quando il messaggio e una prosecuzione coerente
+- la continuita breve client pesa ora anche nella scelta della priorita operativa, non solo nella lane finale di risposta
+- la continuita breve client puo ora anche ricostruire meglio un task agenda vivo quando il follow-up e corto ma il flow attivo non basta piu
 - Prossimo step operativo:
 - memoria Nora piu ampia e piu umana oltre il filo corto gia attivo
 
@@ -121,6 +126,9 @@
 - il server legge questi segnali solo se freschi e li usa come continuita breve fail-closed
 - il brain riceve un blocco corto di continuita operativa client senza trasformarlo in memoria pesante
 - la continuita client puo anche spostare Nora fuori da docs/generico quando il filo operativo vivo basta gia
+- la continuita client ora puo difendere meglio anche i follow-up cross-modulo, cosi pathname e schermata nuova non schiacciano subito il lavoro aperto
+- la continuita client ora puo anche ripristinare una priorita operativa piu coerente quando la nuova schermata rischia di far leggere male il messaggio breve successivo
+- task agenda ora puo riagganciarsi anche da segnali recenti client per setup, staff planning, prenotazioni operative e tavoli quando il messaggio nuovo e una prosecuzione breve coerente
 - Nora riceve ora un contesto WePAX piu proprietario:
 - ecosistema nativo WePAX
 - dominio vivo del momento
