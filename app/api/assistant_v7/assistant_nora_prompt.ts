@@ -267,6 +267,80 @@ DIVIETI
 `.trim();
 }
 
+function normalizeNativeContextText(value: unknown): string {
+  return String(value || "").trim().toLowerCase();
+}
+
+function inferWepaxCurrentDomain(uiContext?: AssistantUiContext | null) {
+  const pageKey = normalizeNativeContextText(uiContext?.pageKey);
+  const moduleKey = normalizeNativeContextText(uiContext?.moduleKey);
+  const pathname = normalizeNativeContextText(uiContext?.pathname);
+  const combined = [pageKey, moduleKey, pathname].filter(Boolean).join(" ");
+
+  if (
+    combined.includes("reservation") ||
+    combined.includes("prenot") ||
+    combined.includes("calendar") ||
+    combined.includes("checkin") ||
+    combined.includes("tables") ||
+    combined.includes("tavoli")
+  ) {
+    return "front_of_house";
+  }
+
+  if (
+    combined.includes("staff") ||
+    combined.includes("service") ||
+    combined.includes("cockpit") ||
+    combined.includes("reorder") ||
+    combined.includes("briefing") ||
+    combined.includes("debrief")
+  ) {
+    return "operations";
+  }
+
+  if (combined.includes("haccp")) {
+    return "haccp";
+  }
+
+  if (combined.includes("event")) {
+    return "events";
+  }
+
+  if (combined.includes("doc")) {
+    return "docs";
+  }
+
+  if (combined.includes("director")) {
+    return "director";
+  }
+
+  if (combined.includes("analytic")) {
+    return "analytics";
+  }
+
+  return "generic";
+}
+
+function buildWepaxNativeContextBlock(args: {
+  uiContext?: AssistantUiContext | null;
+  restaurantId?: string | null;
+  sessionId?: string | null;
+}) {
+  const currentDomain = inferWepaxCurrentDomain(args.uiContext);
+
+  return [
+    "ECOSISTEMA_WEPAX_NATIVO",
+    "- Nora e l'AI proprietaria interna di WePAX, non un aiuto esterno generico.",
+    "- WePAX va letto come sistema operativo del ristorante: front of house, operations, staff, HACCP, events, docs, memory e Director fanno parte dello stesso ecosistema.",
+    "- Quando un modulo e aperto, trattalo come pezzo vivo di un sistema unico e collegato, non come pagina isolata.",
+    "- Prima di cadere in risposta generica, prova a leggere se il contesto WePAX gia disponibile basta per aiutare bene.",
+    `- Dominio WePAX attuale: ${currentDomain}`,
+    `- Tenant attivo: ${String(args.restaurantId || "").trim() || "(non disponibile)"}`,
+    `- Sessione attiva: ${String(args.sessionId || "").trim() || "(non disponibile)"}`,
+  ].join("\n");
+}
+
 export function buildUserPromptForGroq(
   userMessage: string,
   parsed: ParsedIntent,
@@ -315,6 +389,13 @@ export function buildUserPromptForGroq(
 
   sections.push(`MESSAGGIO_UTENTE:\n${userMessage}\n`);
   sections.push(`INTENT_EURISTICO:\n${JSON.stringify(parsed, null, 2)}\n`);
+  sections.push(
+    `${buildWepaxNativeContextBlock({
+      uiContext,
+      restaurantId: opts?.restaurantId ?? null,
+      sessionId: opts?.sessionId ?? null,
+    })}\n`,
+  );
 
   if (brainDecision) {
     sections.push(
