@@ -726,19 +726,108 @@ function buildManualContext(ranked: AskDocsDocRow[], context: AskDocsContext | n
   return ["CONTESTO OPERATIVO", ...ctxHead, "", "ESTRATTI DEL MANUALE", docsText].join("\n");
 }
 
-function buildNoSourcesAnswer(context: AskDocsContext | null) {
-  const moduleLabel = safeText(context?.moduleKey, 80) || "modulo corrente";
-  const pageLabel = safeText(context?.pageKey, 120) || "pagina corrente";
+function humanModuleLabel(moduleKey: string) {
+  switch (moduleKey) {
+    case "dashboard":
+      return "dashboard";
+    case "cockpit_live":
+      return "centro di controllo";
+    case "director":
+      return "Director";
+    case "staff_hub":
+      return "Staff Hub";
+    case "staff_schedule":
+      return "turni staff";
+    case "staff":
+      return "staff";
+    case "reservations":
+    case "prenotazioni":
+      return "prenotazioni";
+    case "reservation_form":
+      return "scheda prenotazione";
+    case "tables":
+      return "sala tavoli";
+    case "service_start":
+      return "inizio servizio";
+    case "service_end":
+      return "fine servizio";
+    case "analytics":
+    case "ai_analytics":
+      return "analisi";
+    case "events":
+      return "eventi";
+    case "haccp":
+      return "HACCP";
+    default:
+      return moduleKey || "schermata aperta";
+  }
+}
+
+function buildNoSourcesAnswer(question: string, context: AskDocsContext | null) {
+  const q = safeText(question, 400).toLowerCase();
+  const moduleKey = safeText(context?.moduleKey, 80).toLowerCase();
+  const moduleLabel = humanModuleLabel(moduleKey);
+  const asksGenericHelp =
+    !q ||
+    q.includes("in cosa puoi aiutarmi") ||
+    q.includes("come puoi aiutarmi") ||
+    q.includes("cosa puoi fare") ||
+    q.includes("da dove parto");
+  const asksSummary =
+    q.includes("riepilogo") ||
+    q.includes("resoconto") ||
+    q.includes("situazione") ||
+    q.includes("fotografia");
+  const asksPriority =
+    q.includes("priorita") ||
+    q.includes("priorità") ||
+    q.includes("cosa faccio") ||
+    q.includes("cosa devo fare") ||
+    q.includes("cosa controllare");
+
+  if (moduleKey === "dashboard" || moduleKey === "cockpit_live") {
+    return [
+      asksGenericHelp
+        ? "Certo. Da qui ti sono utile soprattutto per leggere la situazione operativa e portarti subito sul punto giusto."
+        : "Su questa richiesta non ti lascio nel vago: da qui ti conviene stringere sulla lettura operativa della schermata aperta.",
+      "",
+      "Possiamo fare una di queste tre cose adesso:",
+      "1. capire dove il servizio sta stringendo davvero",
+      "2. vedere cosa controllare per primo tra sala, prenotazioni e squadra",
+      "3. individuare la schermata giusta dove intervenire subito",
+      "",
+      asksSummary
+        ? "Se vuoi un riepilogo, scrivimi: fammi una fotografia operativa di questa schermata."
+        : asksPriority
+          ? "Se vuoi una priorità netta, scrivimi: dimmi il primo controllo da fare qui."
+          : "Se vuoi, partiamo da una richiesta semplice: dimmi cosa controllare prima da qui.",
+    ].join("\n");
+  }
+
+  if (moduleKey === "staff_hub" || moduleKey === "staff_schedule" || moduleKey === "staff") {
+    return [
+      asksGenericHelp
+        ? "Sì. In questa area posso aiutarti a leggere pressione squadra, priorità del turno e punto più scoperto da presidiare."
+        : "Qui ti conviene stringere sul lavoro vero del turno, non su una risposta generica.",
+      "",
+      "Possiamo fare subito una di queste cose:",
+      "1. capire dove la squadra è più scoperta",
+      "2. leggere qual è la priorità del capo sala o del reparto",
+      "3. vedere quale passaggio del turno va rimesso in ordine adesso",
+      "",
+      "Se vuoi, scrivimi direttamente: leggimi il turno da questa schermata.",
+    ].join("\n");
+  }
 
   return [
-    "Su questo punto non ho ancora abbastanza elementi utili per risponderti bene da qui.",
+    asksGenericHelp
+      ? `Certo. Da ${moduleLabel} posso aiutarti a capire cosa guardare, cosa fare prima e dove conviene intervenire adesso.`
+      : `Su questo punto non ho ancora un appiglio abbastanza forte dal manuale, ma da ${moduleLabel} ti posso comunque guidare in modo pratico.`,
     "",
-    `Sto usando il contesto di ${moduleLabel}${pageLabel ? ` (${pageLabel})` : ""}.`,
-    "",
-    "Se vuoi, stringiamo su una di queste cose:",
-    "1. cosa fare adesso",
-    "2. cosa controllare prima",
-    "3. dove intervenire nella schermata aperta",
+    "Possiamo stringere subito su una di queste cose:",
+    "1. il primo controllo da fare adesso",
+    "2. la priorità più utile nella schermata aperta",
+    "3. il punto preciso dove entrare per non perdere tempo",
   ].join("\n");
 }
 
@@ -840,7 +929,7 @@ export async function POST(req: Request) {
     if (ranked.length === 0 || bestScore < 6) {
       return NextResponse.json({
         ok: true,
-        answer: buildNoSourcesAnswer(context),
+        answer: buildNoSourcesAnswer(question, context),
         sources: [],
         tenantIdUsed: tenantId || null,
         contextUsed: context,

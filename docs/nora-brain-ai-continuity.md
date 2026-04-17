@@ -1,5 +1,8 @@
 # WEPAX / RESERVIO
 
+> Documento canonico di continuita adesso: `docs/nora-operational-master.md`
+> Questo file resta come snapshot leggero, ma la sorgente principale da aggiornare a ogni step Nora e il master unico.
+
 ## Pipeline Unica
 - Branch di continuità: `main`
 - Ultimo commit reale noto in continuità: `6096c80`
@@ -30,6 +33,8 @@
 - Nessun allargamento del perimetro runtime o del meccanismo di matching
 - Focus attuale: esempi più naturali, più pratici e più credibili in pressione sala
 - Stato dopo questa passata: coperti anche ingresso turno, briefing, attesa lunga e standard base di sala
+- Step aperto nuovo: riduzione dei fallback freddi su widget Nora quando manca una fonte manuale forte
+- Obiettivo di questo giro: Nora deve restare utile e umana anche quando il manuale non basta, soprattutto su dashboard e area staff
 - Prossimo punto da valutare dopo verifica: eventuale terza passata solo se emergono gap reali su explainability Director o casi di coaching staff ancora freddi
 
 ## Prompt Unico Di Continuazione

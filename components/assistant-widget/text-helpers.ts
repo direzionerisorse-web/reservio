@@ -151,6 +151,86 @@ export function buildContextAwareFallback(
     q.includes("da dove parto") ||
     q.includes("cosa guardo") ||
     q.includes("cosa controllare");
+  const asksGenericHelp =
+    q.includes("in cosa puoi aiutarmi") ||
+    q.includes("come puoi aiutarmi") ||
+    q.includes("cosa puoi fare");
+
+  if (moduleKey === "dashboard" || moduleKey === "cockpit_live") {
+    if (asksGenericHelp) {
+      return compactOperationalReply({
+        intro:
+          "Da qui ti aiuto a leggere il quadro operativo senza farti perdere tempo.",
+        priority:
+          "capire dove oggi c'è più pressione tra sala, prenotazioni e squadra",
+        action:
+          "posso darti un riepilogo operativo, dirti il primo controllo da fare o portarti sulla schermata giusta",
+        note:
+          "se vuoi partire bene, chiedimi: cosa controllare prima da questa dashboard",
+      });
+    }
+
+    if (asksForSummary || asksForPriority) {
+      return compactOperationalReply({
+        intro: "Sei sulla dashboard operativa.",
+        priority:
+          "leggere subito il segnale che cambia davvero il prossimo passo",
+        action:
+          "controlla prima pressione sala, carico prenotazioni e tenuta della squadra",
+        note:
+          "appena mi stringi il punto che ti interessa, ti rispondo in modo molto più preciso",
+      });
+    }
+
+    return guidedScreenReply({
+      intro: "Ti accompagno dalla dashboard.",
+      readNow: [
+        "guarda dove oggi il servizio è più sotto pressione",
+        "verifica se il nodo è prenotazioni, sala o squadra",
+        "stringi poi su un solo fronte per decidere bene",
+      ],
+      nextStep: "chiedimi il primo controllo da fare qui",
+      goal: "trasformare la dashboard in una decisione utile adesso",
+    });
+  }
+
+  if (moduleKey === "staff_hub" || moduleKey === "staff_schedule" || moduleKey === "staff") {
+    if (asksGenericHelp) {
+      return compactOperationalReply({
+        intro:
+          "Qui ti sono utile soprattutto per leggere il turno come farebbe una responsabile di sala.",
+        priority:
+          "capire scoperture, priorità del reparto e punto che può sporcare il servizio",
+        action:
+          "posso aiutarti a leggere la squadra, stringere le priorità o individuare il reparto più delicato",
+        note:
+          "se vuoi partire subito, chiedimi: leggimi il turno da questa schermata",
+      });
+    }
+
+    if (asksForSummary || asksForPriority) {
+      return compactOperationalReply({
+        intro: "Sei nell'area staff.",
+        priority:
+          "capire dove la squadra regge e dove rischia di scoprirsi",
+        action:
+          "controlla prima presenza reale, copertura dei reparti e punto più caldo del turno",
+        note:
+          "prima trovi il reparto più sensibile, poi sistemi il resto",
+      });
+    }
+
+    return guidedScreenReply({
+      intro: "Ti accompagno nella lettura staff.",
+      readNow: [
+        "guarda chi è presente davvero",
+        "verifica quale reparto è più stretto",
+        "controlla se c'è un passaggio del turno da presidiare subito",
+      ],
+      nextStep: "stringi il reparto o il turno che ti preoccupa di più",
+      goal: "tenere la squadra leggibile e governabile",
+    });
+  }
 
   if (moduleKey === "haccp" || pathname.includes("/admin/haccp")) {
     if (
