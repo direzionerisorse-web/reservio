@@ -103,6 +103,56 @@ function looksLikeDirectorNeed(message: string, ui?: AssistantUiContext | null) 
   return false;
 }
 
+function looksLikeSystemSetupNeed(
+  message: string,
+  ui?: AssistantUiContext | null,
+) {
+  const s = buildOperationalContextSignals({
+    userMessage: message,
+    uiContext: ui,
+  });
+
+  const hints = [
+    "team e accessi",
+    "chi puo usare",
+    "chi può usare",
+    "ruoli",
+    "permessi",
+    "accessi",
+    "inviti",
+    "anagrafica locale",
+    "sale e tavoli",
+    "orari e prenotazioni",
+    "configurazione",
+    "impostazioni",
+    "settings",
+  ];
+
+  const setupPages = [
+    "settings",
+    "areas",
+    "staff_config",
+    "team_access",
+    "restaurant_form",
+    "restaurant_settings",
+  ];
+
+  if (hints.some((x) => s.message.includes(x))) return true;
+
+  if (
+    setupPages.includes(s.pageKey) ||
+    setupPages.includes(s.moduleKey) ||
+    s.pathname.includes("/admin/settings") ||
+    s.pathname.includes("/admin/areas") ||
+    s.pathname.includes("/admin/select-restaurant") ||
+    s.pathname.includes("/admin/form")
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 export function resolveOperationalKnowledgePriority(args: {
   parsed: ParsedIntent;
   userMessage: string;
@@ -111,6 +161,13 @@ export function resolveOperationalKnowledgePriority(args: {
   const parsed = args.parsed;
   const userMessage = String(args.userMessage || "");
   const uiContext = args.uiContext ?? null;
+
+  if (looksLikeSystemSetupNeed(userMessage, uiContext)) {
+    return {
+      priority: "local_operational",
+      reason: "wepax_system_setup_context_is_enough",
+    };
+  }
 
   if (isProceduralIntent(parsed, userMessage, uiContext)) {
     return {
