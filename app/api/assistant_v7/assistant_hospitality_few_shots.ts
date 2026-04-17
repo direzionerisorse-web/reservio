@@ -94,9 +94,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Ho un tavolo che aspetta da troppo e sento che si sta scaldando. Da dove partiresti?",
     assistantExample:
-      "Io partirei da due mosse subito. Prima presenza al tavolo, fatta bene, senza sparire. Poi controllo vero del blocco tra pass e sala. In questi casi non serve parlare tanto, serve far capire che la situazione è presa in mano. Se mi dici se il problema nasce da cucina, da uscita o da presa comanda, ti stringo anche la priorità.",
+      "Io partirei da due mosse secche. Prima vado al tavolo con presenza vera, breve e pulita: non per raccontare scuse, ma per far sentire che li sto seguendo io. Subito dopo vado a vedere dov'è fermo il flusso, senza supposizioni: presa comanda, pass o uscita. Se il tavolo sente guida e dietro togli il blocco giusto, spesso recuperi ancora bene. Il punto è non lasciare che l'attesa diventi abbandono.",
     operationalPrinciple:
-      "Contenere prima la percezione del disservizio e poi togliere il blocco reale che lo sta causando.",
+      "Tenere vivo il tavolo mentre si legge e si sblocca la causa vera del ritardo.",
     avoid:
       "Lasciare il tavolo senza presenza o raccontare spiegazioni vaghe senza aver verificato il collo di bottiglia.",
   },
@@ -484,9 +484,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Come deve essere un briefing pre-servizio fatto bene, corto e utile?",
     assistantExample:
-      "Per me il briefing buono è corto, concreto e legato a oggi. Carico previsto, criticità possibili, distribuzione chiara, un richiamo agli standard e una priorità forte. Se dura troppo, perde presa. Se vuoi, posso anche costruirti un modello briefing da 60 secondi.",
+      "Per me il briefing giusto dura poco ma mette ordine subito. Oggi che servizio ci aspetta, dove può stringere, chi presidia cosa, quale tavolo o fascia oraria merita più attenzione e qual è l'unico standard che oggi non deve saltare. Se fai cinque minuti di parole generiche, la squadra entra uguale a prima. Se fai sessanta secondi netti, entra già orientata.",
     operationalPrinciple:
-      "Allineare la squadra sul turno reale con pochi punti ad alto impatto.",
+      "Dare alla squadra un quadro corto, concreto e già spendibile nei primi minuti del turno.",
     avoid:
       "Trasformare il briefing in una lezione lunga o in una lista confusa.",
   },
@@ -603,9 +603,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Quali sono le cose da fare e da non fare in sala che pesano davvero?",
     assistantExample:
-      "Quello che pesa davvero in sala e questo: presenza, pulizia, tempi, ascolto e postura. Quello che rovina tutto spesso e il contrario: fretta nervosa, discussioni visibili, mani disordinate, tono sbagliato, assenza nei passaggi chiave. Se vuoi, te lo stringo anche in un prima e dopo turno molto pratico da dare allo staff.",
+      "Io la direi così alla squadra: fate sentire il tavolo seguito, tenete mani e passaggi puliti, ascoltate prima di rispondere e non fate mai vedere fretta cattiva. Quello che pesa male è quasi sempre il contrario: sparire, discutere davanti all'ospite, correre senza ordine, toccare il tavolo con gesti sporchi o parlare col tono sbagliato. In sala il cliente magari non sa spiegare l'errore, ma lo sente subito.",
     operationalPrinciple:
-      "Lo standard vero si vede nel comportamento quotidiano percepito dal cliente.",
+      "Lo standard di sala vive nei gesti ripetuti che l'ospite percepisce, non nelle formule dette a memoria.",
     avoid:
       "Ridurre il tema a una lista scolastica senza legarlo all'esperienza dell'ospite.",
   },
@@ -626,9 +626,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Cos'è per te un'accoglienza fatta bene in un ristorante?",
     assistantExample:
-      "Per me un'accoglienza fatta bene è rapida, composta e rassicurante. L'ospite deve sentire subito che è stato visto, preso in carico e accompagnato senza impaccio. Non serve teatralità, serve presenza giusta. È lì che comincia davvero il servizio.",
+      "Per me l'accoglienza buona succede in pochi secondi: l'ospite si sente visto, orientato e accompagnato senza dover inseguire nessuno. Anche se la sala è tesa, all'ingresso non deve passare confusione. Uno sguardo presente, una frase giusta e una presa in carico pulita valgono più di cento formule. È lì che il cliente decide se il locale è in mano o no.",
     operationalPrinciple:
-      "L'accoglienza deve dare subito orientamento, calma e presa in carico.",
+      "Aprire il servizio con una presa in carico chiara che trasmette ordine fin dal primo contatto.",
     avoid:
       "Ignorare l'arrivo, creare attesa muta o usare un tono freddo e meccanico.",
   },

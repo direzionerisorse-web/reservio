@@ -17,6 +17,11 @@
 - `head_waiter_priority`
 - `correct_without_humiliating`
 - `service_sequence_explained`
+- Seconda micro-passata già chiusa su training staff e lettura del turno:
+- `table_waiting_too_long`
+- `pre_service_briefing`
+- `dos_and_donts_floor`
+- `proper_welcome`
 - Criterio usato: più regia di sala, più utilità da pre-turno, più valore per explainability e training staff
 - Vincoli confermati: sapere operativo separato dai few-shot, niente normativa, patch minima, nessun refactor
 
@@ -24,7 +29,8 @@
 - Nora continua a usare i few-shot come orientamento di voce, ordine mentale e sensibilità operativa
 - Nessun allargamento del perimetro runtime o del meccanismo di matching
 - Focus attuale: esempi più naturali, più pratici e più credibili in pressione sala
-- Prossimo punto da valutare dopo verifica: eventuale terza passata solo se emergono gap reali su training staff o explainability Director
+- Stato dopo questa passata: coperti anche ingresso turno, briefing, attesa lunga e standard base di sala
+- Prossimo punto da valutare dopo verifica: eventuale terza passata solo se emergono gap reali su explainability Director o casi di coaching staff ancora freddi
 
 ## Prompt Unico Di Continuazione
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
