@@ -278,12 +278,26 @@ function inferWepaxCurrentDomain(uiContext?: AssistantUiContext | null) {
   const combined = [pageKey, moduleKey, pathname].filter(Boolean).join(" ");
 
   if (
+    combined.includes("settings") ||
+    combined.includes("config") ||
+    combined.includes("select-restaurant") ||
+    combined.includes("areas") ||
+    combined.includes("team_access") ||
+    combined.includes("access") ||
+    combined.includes("anagrafica") ||
+    combined.includes("admin/form")
+  ) {
+    return "system_setup";
+  }
+
+  if (
     combined.includes("reservation") ||
     combined.includes("prenot") ||
     combined.includes("calendar") ||
     combined.includes("checkin") ||
     combined.includes("tables") ||
-    combined.includes("tavoli")
+    combined.includes("tavoli") ||
+    combined.includes("customers")
   ) {
     return "front_of_house";
   }
@@ -324,6 +338,13 @@ function inferWepaxCurrentDomain(uiContext?: AssistantUiContext | null) {
 
 function buildWepaxDomainActionMap(domain: string) {
   switch (domain) {
+    case "system_setup":
+      return [
+        "- Moduli vivi collegati: anagrafica locale, settings, sale e tavoli, orari e prenotazioni, team e accessi, selezione ristorante.",
+        "- Segnali da leggere insieme: chi puo usare WePAX, quali basi del locale sono gia chiuse, quali configurazioni mancano per lavorare bene.",
+        "- Obiettivo tipico del dominio: distinguere configurazione del sistema da operativita del turno, cosi Nora non confonde accessi e staff vivo.",
+      ].join("\n");
+
     case "front_of_house":
       return [
         "- Moduli vivi collegati: reservations, calendar, check-in, tavoli, customers.",
