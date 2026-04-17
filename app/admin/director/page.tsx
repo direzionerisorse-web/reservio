@@ -51,6 +51,7 @@ type DirectorSearchParams = {
   prio?: string; // ✅ nuovo filtro priorità (u/w/i)
   view?: string; // ✅ preset vista (es: "watch")
   ok?: string;
+  bulk?: string;
   err?: string;
 };
 
@@ -134,6 +135,35 @@ function statusBadgeClass(value: string): string {
   if (v === "done") return "bg-slate-500/15 text-slate-100 ring-1 ring-slate-500/30";
   if (v === "dismissed") return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
   return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
+}
+
+type DirectorCardFamily = "shift_open_briefing" | "event_inquiry_confirmed";
+
+function getDirectorCardFamily(card: DirectorCard | null | undefined): DirectorCardFamily | null {
+  const dedupKey = safeStr(card?.dedup_key).trim().toLowerCase();
+  if (dedupKey.startsWith("card:shift:open-briefing:")) return "shift_open_briefing";
+  if (dedupKey.startsWith("card:inquiry:confirmed:")) return "event_inquiry_confirmed";
+  return null;
+}
+
+function directorCardMatchesFamily(
+  card: DirectorCard | null | undefined,
+  family: DirectorCardFamily,
+): boolean {
+  if (!card) return false;
+  if (family === "shift_open_briefing") {
+    return safeStr(card.dedup_key).trim().toLowerCase().startsWith("card:shift:open-briefing:");
+  }
+  if (family === "event_inquiry_confirmed") {
+    return safeStr(card.dedup_key).trim().toLowerCase().startsWith("card:inquiry:confirmed:");
+  }
+  return false;
+}
+
+function directorCardFamilyLabel(family: DirectorCardFamily): string {
+  if (family === "shift_open_briefing") return "briefing di avvio turno";
+  if (family === "event_inquiry_confirmed") return "preventivi confermati";
+  return family;
 }
 
 function buildOriginFromHeaders(h: Headers): string {
@@ -223,6 +253,53 @@ async function patchCardStatus(
     }
 
     return { ok: true };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Operazione non riuscita";
+    return { ok: false, error: msg };
+  }
+}
+
+async function patchCardsBulkStatus(
+  origin: string,
+  cookieHeader: string,
+  family: DirectorCardFamily,
+  status: "dismissed",
+): Promise<{ ok: true; updated: number } | { ok: false; error: string }> {
+  const url = `${origin}/api/director/cards/bulk`;
+
+  try {
+    const res = await fetch(url, {
+      method: "PATCH",
+      headers: {
+        "content-type": "application/json",
+        ...(cookieHeader ? { cookie: cookieHeader } : {}),
+      },
+      cache: "no-store",
+      body: JSON.stringify({ family, status }),
+    });
+
+    const text = await res.text();
+    let json: unknown = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    if (!res.ok) {
+      const message =
+        json && typeof json === "object" && "error" in (json as any)
+          ? safeStr((json as any).error) || `Operazione non riuscita (codice ${res.status})`
+          : `Operazione non riuscita (codice ${res.status})`;
+      return { ok: false, error: message };
+    }
+
+    const updated =
+      json && typeof json === "object" && "updated" in (json as any)
+        ? clampInt(asNumber((json as any).updated), 0, 1_000_000)
+        : 0;
+
+    return { ok: true, updated };
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Operazione non riuscita";
     return { ok: false, error: msg };
@@ -337,8 +414,39 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
     redirect(`/admin/director?card=${encodeURIComponent(cardId)}&ok=1`);
   }
 
+  async function actionBulkDismissFamily(formData: FormData) {
+    "use server";
+
+    const family = safeStr(formData.get("family")).trim() as DirectorCardFamily;
+    const currentCardId = safeStr(formData.get("card_id")).trim();
+
+    if (family !== "shift_open_briefing" && family !== "event_inquiry_confirmed") {
+      redirect(currentCardId ? `/admin/director?card=${encodeURIComponent(currentCardId)}` : "/admin/director");
+    }
+
+    const ckS = await cookies();
+    const ckH = ckS.toString();
+    const hh = await headers();
+    const org = buildOriginFromHeaders(hh);
+
+    const result = await patchCardsBulkStatus(org, ckH, family, "dismissed");
+    if (!result.ok) {
+      const url = currentCardId
+        ? `/admin/director?card=${encodeURIComponent(currentCardId)}&err=${encodeURIComponent(result.error)}`
+        : `/admin/director?err=${encodeURIComponent(result.error)}`;
+      redirect(url);
+    }
+
+    const params = new URLSearchParams();
+    params.set("ok", "1");
+    params.set("bulk", String(result.updated));
+    if (currentCardId) params.set("card", currentCardId);
+    redirect(`/admin/director?${params.toString()}`);
+  }
+
   const okMsg = safeStr(sp?.ok);
   const errMsg = safeStr(sp?.err);
+  const bulkUpdated = clampInt(asNumber(sp?.bulk), 0, 1_000_000);
 
   const listRes = await fetchJSON<any>(origin, cookieHeader, `/api/director/cards`);
   const itemsRaw = listRes.ok ? (listRes.data as any) : null;
@@ -409,6 +517,16 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
   const selected = detailRes && detailRes.ok ? (detailRes.data as DirectorCard) : null;
 
   const filtersAreCombined = view !== "watch" && !!statusFilter && !!prioFilter;
+  const selectedFamily = getDirectorCardFamily(selected);
+  const activeFamilyCount = selectedFamily
+    ? cards.filter((card) => {
+        const status = safeStr(card.status).trim().toLowerCase();
+        return (
+          directorCardMatchesFamily(card, selectedFamily) &&
+          (status === "open" || status === "ack")
+        );
+      }).length
+    : 0;
 
   // Tendine più leggibili
   const selectCls =
@@ -438,7 +556,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
 
         {okMsg ? (
           <div className="mt-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-100">
-            Aggiornamento salvato.
+            {bulkUpdated > 0 ? `Aggiornamento salvato. Card archiviate in blocco: ${bulkUpdated}.` : "Aggiornamento salvato."}
           </div>
         ) : null}
 
@@ -632,10 +750,28 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                           Archiviato
                         </button>
                       </form>
+
+                      {selectedFamily && activeFamilyCount > 0 ? (
+                        <form action={actionBulkDismissFamily}>
+                          <input type="hidden" name="card_id" value={safeStr(selected.id)} />
+                          <input type="hidden" name="family" value={selectedFamily} />
+                          <button
+                            type="submit"
+                            className="rounded-xl border border-amber-400/25 bg-amber-500/12 px-3 py-2 text-sm font-medium text-amber-100 hover:bg-amber-500/18"
+                          >
+                            Archivia tutti i {directorCardFamilyLabel(selectedFamily)} ({activeFamilyCount})
+                          </button>
+                        </form>
+                      ) : null}
                     </div>
                     <div className="mt-2 text-xs text-white/60">
                       “Preso in carico” quando lo prendi tu, “Risolto” quando chiudi, “Archiviato” quando non serve più tenerlo in vista.
                     </div>
+                    {selectedFamily ? (
+                      <div className="mt-2 text-xs text-white/50">
+                        Azione bulk disponibile solo per tipologie riconosciute dal server. In questa fase è attiva sui {directorCardFamilyLabel(selectedFamily)}.
+                      </div>
+                    ) : null}
                   </div>
                 </div>
 

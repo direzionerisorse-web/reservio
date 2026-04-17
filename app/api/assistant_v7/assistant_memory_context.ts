@@ -4,9 +4,98 @@ export type MemoryContextItem = {
   kind: string | null;
   title: string;
   summary: string | null;
+  details: string | null;
+  evidence: unknown | null;
   created_at: string | null;
   service_date: string | null;
 };
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function readNumericField(source: Record<string, unknown> | null, key: string) {
+  if (!source) return 0;
+  const value = Number(source[key]);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function buildStructuredMemorySummary(item: MemoryContextItem): string | null {
+  const evidence = asRecord(item.evidence);
+  if (!evidence) return null;
+
+  if (String(item.kind || "").trim().toLowerCase() === "shift_opened") {
+    const directorChecks = asRecord(evidence.director_checks);
+    const toolChecks = asRecord(evidence.tool_checks);
+    const haccp = asRecord(evidence.haccp);
+    const opening = asRecord(evidence.opening);
+
+    const completedChecks = readNumericField(directorChecks, "completed");
+    const totalChecks = readNumericField(directorChecks, "total");
+    const answeredTools = readNumericField(toolChecks, "answered");
+    const totalTools = readNumericField(toolChecks, "total");
+    const toolKoCount = readNumericField(toolChecks, "ko_count");
+    const missingAssetCount = readNumericField(haccp, "missing_asset_count");
+    const outOfRangeAssetCount = readNumericField(
+      haccp,
+      "out_of_range_asset_count",
+    );
+    const openingChecklistStatus =
+      typeof haccp?.opening_checklist_status === "string"
+        ? haccp.opening_checklist_status
+        : null;
+    const openingStatus =
+      typeof opening?.status === "string" ? opening.status : null;
+
+    const parts: string[] = [];
+
+    if (openingStatus === "con_anomalie") {
+      parts.push("apertura con anomalie");
+    } else if (openingStatus === "regolare") {
+      parts.push("apertura regolare");
+    }
+
+    if (totalChecks > 0) {
+      parts.push(`controlli direzione ${completedChecks}/${totalChecks}`);
+    }
+
+    if (totalTools > 0) {
+      parts.push(`strumenti ${answeredTools}/${totalTools}`);
+    }
+
+    if (toolKoCount > 0) {
+      parts.push(
+        toolKoCount === 1 ? "1 criticita strumenti" : `${toolKoCount} criticita strumenti`,
+      );
+    }
+
+    if (openingChecklistStatus && openingChecklistStatus !== "completed") {
+      parts.push("HACCP da chiudere");
+    }
+
+    if (missingAssetCount > 0) {
+      parts.push(
+        missingAssetCount === 1
+          ? "1 temperatura mancante"
+          : `${missingAssetCount} temperature mancanti`,
+      );
+    }
+
+    if (outOfRangeAssetCount > 0) {
+      parts.push(
+        outOfRangeAssetCount === 1
+          ? "1 asset fuori range"
+          : `${outOfRangeAssetCount} asset fuori range`,
+      );
+    }
+
+    return parts.length ? parts.join(", ") : null;
+  }
+
+  return null;
+}
 
 const SUPABASE_URL =
   process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -73,10 +162,12 @@ export function buildMemoryContextText(items: MemoryContextItem[]) {
       kind: String(x.kind || "").trim() || null,
       title: String(x.title || "").trim(),
       summary: x.summary ? String(x.summary).trim() : null,
+      details: x.details ? String(x.details).trim() : null,
+      evidence: x.evidence ?? null,
       created_at: x.created_at ? String(x.created_at).trim() : null,
       service_date: x.service_date ? String(x.service_date).trim() : null,
     }))
-    .filter((x) => x.title || x.summary);
+    .filter((x) => x.title || x.summary || x.details);
 
   if (!rows.length) return "";
 
@@ -90,7 +181,7 @@ export function buildMemoryContextText(items: MemoryContextItem[]) {
         ? row.service_date.slice(5)
         : "";
     const title = row.title;
-    const summary = row.summary;
+    const summary = buildStructuredMemorySummary(row) || row.summary || row.details;
     const merged =
       title && summary && title.toLowerCase() !== summary.toLowerCase()
         ? `${title} — ${summary}`
@@ -132,7 +223,7 @@ export async function fetchMemoryContextSoft(opts: {
 
     const { data, error } = await sb
       .from("ops_memory_items")
-      .select("kind,title,summary,created_at,service_date")
+      .select("kind,title,summary,details,evidence,created_at,service_date")
       .eq("restaurant_id", restaurantId)
       .lte("service_date", serviceDate)
       .neq("kind", "briefing")
@@ -151,10 +242,12 @@ export async function fetchMemoryContextSoft(opts: {
         kind: row?.kind ? String(row.kind) : null,
         title: String(row?.title || "").trim(),
         summary: row?.summary ? String(row.summary).trim() : null,
+        details: row?.details ? String(row.details).trim() : null,
+        evidence: row?.evidence ?? null,
         created_at: row?.created_at ? String(row.created_at) : null,
         service_date: row?.service_date ? String(row.service_date) : null,
       }))
-      .filter((row) => row.title || row.summary);
+      .filter((row) => row.title || row.summary || row.details);
   } catch (err) {
     console.warn("fetchMemoryContextSoft error (ignored):", err);
     return [];

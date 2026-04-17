@@ -56,6 +56,19 @@ type AudioSignalSummary = {
   latestAt: string | null;
 };
 
+type ServiceStartStructuredSummary = {
+  hasSignal: boolean;
+  openingStatus: "regolare" | "con_anomalie" | null;
+  completedDirectorChecks: number;
+  totalDirectorChecks: number;
+  answeredToolChecks: number;
+  totalToolChecks: number;
+  toolKoCount: number;
+  haccpChecklistStatus: string | null;
+  haccpMissingAssetCount: number;
+  haccpOutOfRangeAssetCount: number;
+};
+
 type HaccpMemorySummary = {
   alertsCount: number;
   overridesCount: number;
@@ -137,6 +150,18 @@ function formatTimeItalian(dateIso: string | null) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function readNumericField(source: Record<string, unknown> | null, key: string) {
+  if (!source) return 0;
+  const value = Number(source[key]);
+  return Number.isFinite(value) ? value : 0;
 }
 
 function deriveSectionStatus(facts: string[]): "ready" | "partial" | "missing" {
@@ -569,6 +594,71 @@ async function tryOpsAudioSignalSummary(
   };
 }
 
+async function tryServiceStartStructuredSummary(
+  supabase: ReturnType<typeof makeSupabase>,
+  restaurant_id: string,
+  service_date: string,
+): Promise<ServiceStartStructuredSummary> {
+  const { data, error } = await supabase
+    .from("ops_memory_items")
+    .select("evidence")
+    .eq("restaurant_id", restaurant_id)
+    .eq("service_date", service_date)
+    .eq("kind", "shift_opened")
+    .eq("source", "service_start_page")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error || !data?.evidence) {
+    return {
+      hasSignal: false,
+      openingStatus: null,
+      completedDirectorChecks: 0,
+      totalDirectorChecks: 0,
+      answeredToolChecks: 0,
+      totalToolChecks: 0,
+      toolKoCount: 0,
+      haccpChecklistStatus: null,
+      haccpMissingAssetCount: 0,
+      haccpOutOfRangeAssetCount: 0,
+    };
+  }
+
+  const evidence = asRecord(data.evidence);
+  const directorChecks = asRecord(evidence?.director_checks);
+  const toolChecks = asRecord(evidence?.tool_checks);
+  const haccp = asRecord(evidence?.haccp);
+  const opening = asRecord(evidence?.opening);
+
+  const openingStatusRaw = opening?.status;
+  const openingStatus =
+    openingStatusRaw === "regolare" || openingStatusRaw === "con_anomalie"
+      ? openingStatusRaw
+      : null;
+
+  const haccpChecklistStatus =
+    typeof haccp?.opening_checklist_status === "string"
+      ? haccp.opening_checklist_status
+      : null;
+
+  return {
+    hasSignal: true,
+    openingStatus,
+    completedDirectorChecks: readNumericField(directorChecks, "completed"),
+    totalDirectorChecks: readNumericField(directorChecks, "total"),
+    answeredToolChecks: readNumericField(toolChecks, "answered"),
+    totalToolChecks: readNumericField(toolChecks, "total"),
+    toolKoCount: readNumericField(toolChecks, "ko_count"),
+    haccpChecklistStatus,
+    haccpMissingAssetCount: readNumericField(haccp, "missing_asset_count"),
+    haccpOutOfRangeAssetCount: readNumericField(
+      haccp,
+      "out_of_range_asset_count",
+    ),
+  };
+}
+
 function estimateNeed(expectedPax: number) {
   return expectedPax <= 120
     ? 6
@@ -650,6 +740,7 @@ export async function GET(req: Request) {
       haccpMemory,
       briefingSummary,
       debriefSummary,
+      serviceStartSummary,
     ] = await Promise.all([
       supabase
         .from("service_shift_assignments")
@@ -665,6 +756,7 @@ export async function GET(req: Request) {
       tryHaccpMemorySummary(supabase, tenantId, service_date),
       tryOpsAudioSignalSummary(supabase, tenantId, service_date, "briefing"),
       tryOpsAudioSignalSummary(supabase, tenantId, service_date, "debrief"),
+      tryServiceStartStructuredSummary(supabase, tenantId, service_date),
     ]);
 
     const assignedCount = assigns?.length ?? 0;
@@ -719,6 +811,25 @@ export async function GET(req: Request) {
     const haccpSignal = deriveHaccpDirectorSignal(haccpMemory);
 
     const preServiceFacts: string[] = [];
+    if (serviceStartSummary.hasSignal) {
+      if (serviceStartSummary.openingStatus === "con_anomalie") {
+        preServiceFacts.push("Start Wizard chiuso con anomalie dichiarate");
+      } else if (serviceStartSummary.openingStatus === "regolare") {
+        preServiceFacts.push("Start Wizard chiuso regolarmente");
+      }
+
+      if (serviceStartSummary.totalDirectorChecks > 0) {
+        preServiceFacts.push(
+          `Controlli avvio chiusi: ${serviceStartSummary.completedDirectorChecks}/${serviceStartSummary.totalDirectorChecks}`,
+        );
+      }
+
+      if (serviceStartSummary.totalToolChecks > 0) {
+        preServiceFacts.push(
+          `Verifiche strumenti: ${serviceStartSummary.answeredToolChecks}/${serviceStartSummary.totalToolChecks}`,
+        );
+      }
+    }
     if (briefingSummary.hasSignal) {
       preServiceFacts.push("Briefing pre-servizio disponibile");
     }
@@ -746,6 +857,33 @@ export async function GET(req: Request) {
     }
 
     const liveServiceFacts: string[] = [];
+    if (serviceStartSummary.toolKoCount > 0) {
+      liveServiceFacts.push(
+        serviceStartSummary.toolKoCount === 1
+          ? "1 criticità strumenti ancora tracciata in avvio"
+          : `${serviceStartSummary.toolKoCount} criticità strumenti ancora tracciate in avvio`,
+      );
+    }
+    if (
+      serviceStartSummary.haccpChecklistStatus &&
+      serviceStartSummary.haccpChecklistStatus !== "completed"
+    ) {
+      liveServiceFacts.push("Checklist HACCP di apertura non ancora chiusa");
+    }
+    if (serviceStartSummary.haccpMissingAssetCount > 0) {
+      liveServiceFacts.push(
+        serviceStartSummary.haccpMissingAssetCount === 1
+          ? "1 temperatura HACCP ancora mancante"
+          : `${serviceStartSummary.haccpMissingAssetCount} temperature HACCP ancora mancanti`,
+      );
+    }
+    if (serviceStartSummary.haccpOutOfRangeAssetCount > 0) {
+      liveServiceFacts.push(
+        serviceStartSummary.haccpOutOfRangeAssetCount === 1
+          ? "1 asset HACCP ancora fuori range"
+          : `${serviceStartSummary.haccpOutOfRangeAssetCount} asset HACCP ancora fuori range`,
+      );
+    }
     if (order.tasksTotal > 0) {
       liveServiceFacts.push(`Service Orders: ${order.tasksTotal} task`);
     }

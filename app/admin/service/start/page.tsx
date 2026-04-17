@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import type { Database } from "@/lib/supabase/database.types";
 import { useRestaurantStore } from "@/lib/store";
 import ServiceStartHeader from "./_components/ServiceStartHeader";
 import ServiceStartStepContent from "./_components/ServiceStartStepContent";
@@ -30,6 +31,8 @@ import type {
   ToolCheckState,
   ToolChecksRecord,
 } from "./_components/serviceStartTypes";
+
+type OpsMemoryInsert = Database["public"]["Tables"]["ops_memory_items"]["Insert"];
 
 function getRomeISODate() {
   try {
@@ -177,6 +180,68 @@ function buildToolChecksSummary(toolChecks: ToolChecksRecord) {
       return `${label}: ${statusLabel}.${note}`;
     })
     .join("\n");
+}
+
+function countCompletedDirectorChecks(
+  directorChecks: Record<DirectorCheckKey, boolean>,
+) {
+  return (Object.values(directorChecks) || []).filter(Boolean).length;
+}
+
+function buildServiceStartEvidence(args: {
+  serviceDate: string;
+  openingStatus: OpeningStatus;
+  directorChecks: Record<DirectorCheckKey, boolean>;
+  toolChecks: ToolChecksRecord;
+  toolAnsweredCount: number;
+  toolKoCount: number;
+  openingNote: string;
+  briefingNote: string;
+  haccpOverrideEnabled: boolean;
+  haccpOverrideNote: string;
+  haccpOpeningBridge: HaccpOpeningBridgeState;
+}) {
+  const toolIssueKeys = ([
+    "cash",
+    "pos",
+    "devices",
+    "printers",
+    "materials",
+  ] as ToolCheckKey[]).filter((key) => args.toolChecks[key].status === "ko");
+
+  return {
+    schema_version: "service_start_wizard_v1",
+    bridge_targets: ["director", "assistant", "memory", "nora"],
+    source_flow: "service_start_page",
+    service_date: args.serviceDate,
+    opening: {
+      status: args.openingStatus,
+      note: args.openingNote || null,
+      briefing_note: args.briefingNote || null,
+    },
+    director_checks: {
+      total: 6,
+      completed: countCompletedDirectorChecks(args.directorChecks),
+      values: args.directorChecks,
+    },
+    tool_checks: {
+      total: 5,
+      answered: args.toolAnsweredCount,
+      ko_count: args.toolKoCount,
+      values: args.toolChecks,
+      issue_keys: toolIssueKeys,
+    },
+    haccp: {
+      opening_checklist_status: args.haccpOpeningBridge.openingChecklistStatus,
+      asset_count: args.haccpOpeningBridge.assetCount,
+      logged_asset_count: args.haccpOpeningBridge.loggedAssetCount,
+      missing_asset_count: args.haccpOpeningBridge.missingAssetCount,
+      out_of_range_asset_count: args.haccpOpeningBridge.outOfRangeAssetCount,
+      corrective_action_count: args.haccpOpeningBridge.correctiveActionCount,
+      override_enabled: args.haccpOverrideEnabled,
+      override_note: args.haccpOverrideNote || null,
+    },
+  };
 }
 
 export default function ServiceStartPage() {
@@ -515,21 +580,21 @@ export default function ServiceStartPage() {
         .filter(Boolean)
         .join("\n");
 
-      const memoryRows: Array<{
-        restaurant_id: string;
-        shift_id: string;
-        service_date: string;
-        kind: string;
-        category: string;
-        scope: string;
-        source: string;
-        title: string;
-        summary: string;
-        details: string;
-        entity_type: string;
-        entity_id: string;
-        entity_label: string;
-      }> = [
+      const startEvidence = buildServiceStartEvidence({
+        serviceDate,
+        openingStatus,
+        directorChecks,
+        toolChecks,
+        toolAnsweredCount,
+        toolKoCount,
+        openingNote: cleanOpeningNote,
+        briefingNote: cleanBriefingNote,
+        haccpOverrideEnabled,
+        haccpOverrideNote: cleanOverrideNote,
+        haccpOpeningBridge,
+      });
+
+      const memoryRows: OpsMemoryInsert[] = [
         {
           restaurant_id: restaurantId,
           shift_id: shift.id,
@@ -544,6 +609,7 @@ export default function ServiceStartPage() {
           entity_type: "service_shift",
           entity_id: shift.id,
           entity_label: serviceDate,
+          evidence: startEvidence,
         },
       ];
 
@@ -565,35 +631,13 @@ export default function ServiceStartPage() {
           entity_type: "service_shift",
           entity_id: shift.id,
           entity_label: serviceDate,
-        });
-      }
-
-      if (toolIssueLines.length > 0) {
-        memoryRows.push({
-          restaurant_id: restaurantId,
-          shift_id: shift.id,
-          service_date: serviceDate,
-          kind: "service_issue",
-          category: "operations",
-          scope: "service_start_tools",
-          source: "service_start_page",
-          title: "Criticità strumenti di servizio in apertura",
-          summary:
-            toolIssueLines.length === 1
-              ? "Rilevata 1 criticità negli strumenti di servizio in apertura."
-              : `Rilevate ${toolIssueLines.length} criticità negli strumenti di servizio in apertura.`,
-          details: [
-            `Controlli strumenti completati: ${toolAnsweredCount}/5.`,
-            `Criticità strumenti rilevate: ${toolIssueLines.length}.`,
-            ...toolIssueLines,
-            cleanOpeningNote ? `Nota responsabile collegata: ${cleanOpeningNote}` : "",
-            cleanBriefingNote ? `Briefing collegato: ${cleanBriefingNote}` : "",
-          ]
-            .filter(Boolean)
-            .join("\n"),
-          entity_type: "service_shift",
-          entity_id: shift.id,
-          entity_label: serviceDate,
+          evidence: {
+            schema_version: "service_start_briefing_v1",
+            bridge_targets: ["director", "assistant", "memory", "nora"],
+            source_flow: "service_start_page",
+            service_date: serviceDate,
+            briefing_note: cleanBriefingNote,
+          },
         });
       }
 
@@ -643,6 +687,11 @@ export default function ServiceStartPage() {
           entity_type: "service_shift",
           entity_id: shift.id,
           entity_label: serviceDate,
+          evidence: {
+            ...startEvidence,
+            schema_version: "service_start_haccp_alert_v1",
+            tool_issue_lines: toolIssueLines,
+          },
         });
 
         memoryRows.push({
@@ -685,6 +734,11 @@ export default function ServiceStartPage() {
           entity_type: "service_shift",
           entity_id: shift.id,
           entity_label: serviceDate,
+          evidence: {
+            ...startEvidence,
+            schema_version: "service_start_haccp_followup_v1",
+            tool_issue_lines: toolIssueLines,
+          },
         });
 
         if (haccpOverrideEnabled) {
@@ -729,6 +783,11 @@ export default function ServiceStartPage() {
             entity_type: "service_shift",
             entity_id: shift.id,
             entity_label: serviceDate,
+            evidence: {
+              ...startEvidence,
+              schema_version: "service_start_haccp_override_v1",
+              tool_issue_lines: toolIssueLines,
+            },
           });
         }
       }
@@ -750,18 +809,8 @@ export default function ServiceStartPage() {
     }
   }, [
     briefingNote,
-    directorChecks.briefing,
-    directorChecks.departments,
-    directorChecks.dining,
-    directorChecks.haccp,
-    directorChecks.staff,
-    directorChecks.tools,
-    haccpOpeningBridge.assetCount,
-    haccpOpeningBridge.correctiveActionCount,
-    haccpOpeningBridge.loggedAssetCount,
-    haccpOpeningBridge.missingAssetCount,
-    haccpOpeningBridge.openingChecklistStatus,
-    haccpOpeningBridge.outOfRangeAssetCount,
+    directorChecks,
+    haccpOpeningBridge,
     haccpOverrideEnabled,
     haccpOverrideNote,
     openingNote,
