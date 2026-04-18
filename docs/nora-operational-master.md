@@ -79,11 +79,15 @@
 - seconda estrazione reale completata nello stesso step
 - i blocchi `buildInterlocutorMeta`, `buildRestaurantStandardsMeta` e `buildMemoryContinuityPromptBlock` sono stati spostati in `app/api/assistant_v7/assistant_groq_context_blocks.ts`
 - `3_groq_and_rag.ts` e sceso ancora a circa 3451 righe
+- terza estrazione reale completata nello stesso step
+- il blocco di hardening prenotazioni tenant-safe e stato spostato in `app/api/assistant_v7/assistant_groq_reservation_hardening.ts`
+- estratti fuori normalizzazione draft, merge patch sicuro, area normalization tenant-aware, criterio candidatura flow e shaping risposta di chiarimento prenotazione
+- `3_groq_and_rag.ts` e sceso ancora a circa 2759 righe
 - Prossimo step operativo:
 - continuare `N.arch.1` con una seconda estrazione sostanziosa fuori da `3_groq_and_rag.ts`
 - candidati migliori: gestione prompt blocks memoria/contesto, bias locali di lane, oppure blocchi di logging/meta non core per l'orchestrazione
 - prossimo candidato migliore adesso:
-- estrarre fuori dal monolite anche helper di config/runtime leggeri o altri prompt/context builders che non sono regia pura
+- estrarre fuori dal monolite anche helper di config/runtime leggeri o altri blocchi non-core rimasti nella testa del file
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
