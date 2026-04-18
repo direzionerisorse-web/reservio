@@ -38,6 +38,7 @@
 - Ogni evoluzione Nora va pensata anche in chiave Assistant, Director, Docs, Memory e training staff
 - I controlli finali vanno passati all'utente come comandi pronti da eseguire
 - Il push si fa solo dopo conferma esplicita utente con esito verde
+- Basta micro-step cosmetici o troppo sottili: da qui in poi priorita a step seri, anche grandi, ma con perimetro chiaro e chiusura end-to-end
 
 ## Pipeline Unica
 - Stato attuale: Nora sta uscendo dalla fase di sola utility e si sta spostando verso una presenza operativa piu umana, piu continua e piu leggibile
@@ -58,7 +59,7 @@
 - bolla Nora stile chat reale, non piu box tecnico
 - header, body e composer piu hospitality-premium
 - tipografia Nora piu leggibile e meno robotica
-- Micro-step chiuso adesso in `N.memory.2`:
+- Step serio chiuso adesso in `N.memory.2`:
 - la continuita breve client puo pesare anche se l'utente cambia schermata o modulo
 - se il nuovo contesto rischia di spingere Nora verso docs o generico, il filo operativo recente resta prioritario quando il messaggio e una prosecuzione coerente
 - la continuita breve client pesa ora anche nella scelta della priorita operativa, non solo nella lane finale di risposta
@@ -69,8 +70,15 @@
 - se il blocco risulta fermo o incartato e il follow-up e corto, Nora puo ora cambiare tattica localmente: stringe sul nodo ancora aperto o sulla prossima mossa utile invece di allargare la risposta
 - la manovra di sblocco ora distingue meglio setup, staff e prenotazioni
 - se il follow-up corto arriva in Director ma il blocco aperto e su setup, staff o prenotazioni, Nora usa Director come regia e non cambia binario operativo
+- Step architetturale serio aperto adesso:
+- `N.arch.1`
+- prima estrazione reale da `app/api/assistant_v7/3_groq_and_rag.ts` completata
+- il blocco continuita client e stato spostato in `app/api/assistant_v7/assistant_client_operational_continuity.ts`
+- estratti fuori prompt block continuita breve, prompt block snapshot operativo, recovery locale snapshot e lane bias di continuita
+- `3_groq_and_rag.ts` e sceso da circa 3957 righe a circa 3563 righe mantenendo intatta la regia principale
 - Prossimo step operativo:
-- verificare se serve un ulteriore affinamento della scelta manovra tra staff, prenotazioni e Director nei casi piu ibridi o ambigui
+- continuare `N.arch.1` con una seconda estrazione sostanziosa fuori da `3_groq_and_rag.ts`
+- candidati migliori: gestione prompt blocks memoria/contesto, bias locali di lane, oppure blocchi di logging/meta non core per l'orchestrazione
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -85,6 +93,9 @@
 - agenda e task state setup riallineati sul topic `setup` invece di restare confusi dentro `operations`
 - Gap adesso piu importante:
 - memoria conversazionale piu ampia e priorita persistenti oltre il filo breve
+- Gap architetturale diventato urgente:
+- `app/api/assistant_v7/3_groq_and_rag.ts` e troppo pesante e va alleggerito con estrazioni mirate, senza rompere la regia Nora
+- Primo alleggerimento reale gia fatto, ma il file resta ancora sopra 3500 righe: serve continuare senza fermarsi a un solo taglio
 - Gap subito dopo:
 - tuning fine del nuovo look 2050 Nora dopo prova reale su widget
 

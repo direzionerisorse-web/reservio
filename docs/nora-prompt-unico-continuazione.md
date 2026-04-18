@@ -34,6 +34,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Prima lint/typecheck mirati, poi full lint/build quando il blocco e pronto
 - I check finali vanno passati all'utente come comandi pronti
 - Push solo dopo verde scritto dall'utente
+- Non scegliere piu micro-step di poco peso solo per avanzare a piccoli tick
+- Preferire step seri anche grandi, con confine chiaro, verifica reale e chiusura completa
 
 ### Stato Nora gia chiuso
 - continuita breve allargata con intento, priorita, micro-obiettivo e ultima direzione
@@ -72,7 +74,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `docs/nora-brain-ai-continuity.md`
 
 ### Prossimo focus consigliato
-- continuare `N.memory.2`
+- continuare `N.arch.1`
 - rinforzare Nora come AI proprietaria WePAX senza allargare pesantemente il runtime
 - far evolvere Nora da sola continuita di blocco a scelta piu intenzionale della manovra di sblocco quando il task resta fermo
 - migliorare il riaggancio tra:
@@ -81,11 +83,15 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prenotazioni
 - director
 - evitare che il pathname o il modulo aperto schiaccino una continuita operativa piu utile
+- aprire appena possibile uno step architetturale serio su `app/api/assistant_v7/3_groq_and_rag.ts`
+- alleggerire il file estraendo fuori le logiche locali non centrali di orchestrazione
+- prima estrazione gia fatta: recovery snapshot, prompt blocks client e bias locali spostati in `assistant_client_operational_continuity.ts`
+- prossima estrazione consigliata: prompt/context helpers o blocchi meta/logging non core
 
 ### Istruzione operativa per il prossimo terminale
 - rileggi solo i file chiave vivi
 - verifica cosa esiste gia davvero
-- scegli un micro-step utile e chiudilo end-to-end
+- scegli uno step serio utile e chiudilo end-to-end
 - aggiorna sempre:
 - `docs/nora-operational-master.md`
 - `docs/nora-brain-ai-continuity.md`

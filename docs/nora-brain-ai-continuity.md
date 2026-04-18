@@ -6,8 +6,11 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit reale noto in continuita: `d4064a8`
-- Step corrente: `N.memory.2`
-- Stato step: avanzato, con memoria breve allargata e manovra di sblocco piu mirata senza refactor distruttivi
+- Step corrente: `N.arch.1`
+- Stato step: aperto, con primo alleggerimento reale del monolite Groq senza cambiare la regia Nora
+- Protocollo di esecuzione aggiornato:
+- non lavorare piu per micro-step troppo sottili
+- privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
 - File vivi confermati:
 - `components/AssistantWidget.tsx`
 - `app/api/assistant_v7/4_operations.ts`
@@ -50,6 +53,13 @@
 - setup: non salta su altro modulo finche il pezzo aperto non si chiude
 - staff: resta sulla squadra e, se il follow-up passa in Director, tratta Director solo come regia
 - prenotazioni: resta sulle prenotazioni aperte e usa Director solo per leggere la pressione del turno
+- Debito tecnico ormai esplicito:
+- `app/api/assistant_v7/3_groq_and_rag.ts` e arrivato a circa 3957 righe e non puo continuare a crescere come orchestratore monolitico
+- il prossimo step serio puo e deve essere uno switch architetturale di alleggerimento con estrazioni piccole ma sostanziose
+- Prima estrazione reale fatta:
+- nuovo file: `app/api/assistant_v7/assistant_client_operational_continuity.ts`
+- spostati fuori dal monolite i blocchi di continuita client che non erano core orchestrator
+- `app/api/assistant_v7/3_groq_and_rag.ts` sceso a circa 3563 righe
 - Nora riceve ora anche un contesto nativo WePAX con dominio del momento e mappa operativa collegata
 - setup del locale e agenda/task state sono stati riallineati sul topic `setup`
 - Protocollo operativo aggiornato:
