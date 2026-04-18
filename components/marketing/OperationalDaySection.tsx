@@ -15,15 +15,15 @@ const dayBlocks = [
 
 export default function OperationalDaySection() {
   return (
-    <section className="mt-12">
+    <section className="mt-14">
       <div className="max-w-3xl">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.26em] text-white/40">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.26em] text-[#9a7a43]">
           Come funziona ogni giorno
         </div>
-        <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-[3.5rem]">
+        <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#171713] sm:text-[3.5rem]">
           Prima. Durante. Dopo.
         </h2>
-        <p className="mt-4 text-[16px] leading-8 text-white/68">
+        <p className="mt-4 text-[16px] leading-8 text-[#5d554a]">
           WEPAX accompagna il ristorante in tutto il ciclo operativo del
           servizio, dal momento in cui ci si prepara fino a quando si chiude e
           si rilegge la giornata.
@@ -34,19 +34,29 @@ export default function OperationalDaySection() {
         {dayBlocks.map((block, index) => (
           <article
             key={block.title}
-            className={`relative overflow-hidden rounded-[2.3rem] px-6 py-8 shadow-[0_24px_60px_rgba(0,0,0,0.18)] ${
-              index === 1
-                ? "bg-[radial-gradient(circle_at_top_right,rgba(205,176,120,0.16),transparent_24%),linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.025))]"
-                : "bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.02))]"
+            className={`relative overflow-hidden rounded-[2.3rem] px-6 py-8 shadow-[0_22px_58px_rgba(84,68,43,0.12)] ${
+              index === 1 ? "bg-[#2b2924]" : "bg-white/65"
             }`}
           >
-            <div className="text-[10px] uppercase tracking-[0.22em] text-white/34">
+            <div
+              className={`text-[10px] uppercase tracking-[0.22em] ${
+                index === 1 ? "text-[#d8bd87]" : "text-[#9a7a43]"
+              }`}
+            >
               0{index + 1}
             </div>
-            <div className="mt-5 text-[1.45rem] font-semibold text-white">
+            <div
+              className={`mt-5 text-[1.45rem] font-semibold ${
+                index === 1 ? "text-[#fbf7ef]" : "text-[#171713]"
+              }`}
+            >
               {block.title}
             </div>
-            <p className="mt-4 max-w-[360px] text-[16px] leading-8 text-white/74">
+            <p
+              className={`mt-4 max-w-[360px] text-[16px] leading-8 ${
+                index === 1 ? "text-[#f3e7d5]" : "text-[#5d554a]"
+              }`}
+            >
               {block.body}
             </p>
           </article>
