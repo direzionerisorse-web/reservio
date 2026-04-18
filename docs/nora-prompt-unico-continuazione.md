@@ -43,6 +43,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - continuita client ora usata anche per riseminare un task agenda coerente tra setup, staff, prenotazioni e tavoli quando il follow-up breve continua il blocco aperto
 - continuita client ora arricchita anche con snapshot operativo strutturato leggero del blocco aperto, utile per step, vincoli, prossima azione e rischio vivo
 - shaping finale Nora ora usa anche questo snapshot operativo per risposte piu aderenti al blocco aperto, non solo per il routing
+- snapshot operativo Nora ora traccia anche se il blocco aperto avanza o si incarta, cosi il tono finale puo stringere meglio sul collo di bottiglia vivo
+- se il blocco aperto risulta fermo o incartato e il nuovo messaggio e solo un follow-up breve, Nora puo ora deviare localmente su una manovra di sblocco piu decisa senza allargarsi ad altro
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`

@@ -44,6 +44,8 @@
 - Il client porta ora anche uno snapshot operativo leggero del blocco aperto con step, prossima azione, domanda pendente, vincoli e rischio, separato da docs e sapere stabile
 - Questo snapshot puo aiutare sia il prompt Nora sia il riaggancio di agenda e priorita quando il follow-up e corto ma il blocco resta vivo
 - Questo snapshot puo ora aiutare anche la forma finale della risposta, cosi Nora non solo resta nel blocco giusto ma ci parla con piu precisione operativa
+- Lo snapshot traccia ora anche il movimento del blocco nel tempo con stato leggero di avanzamento o stallo, utile per capire quando Nora deve stringere il focus invece di allargarsi
+- Se lo snapshot segnala un blocco fermo o incartato e arriva un follow-up breve, Nora puo ora usare questo segnale anche per cambiare strategia locale di risposta e riportare l'attenzione sul nodo pendente o sulla prossima azione utile
 - Nora riceve ora anche un contesto nativo WePAX con dominio del momento e mappa operativa collegata
 - setup del locale e agenda/task state sono stati riallineati sul topic `setup`
 - Prossimo punto da valutare dopo verifica reale:

@@ -415,6 +415,8 @@ function buildClientOperationalSnapshotPromptBlock(
     agendaTopic?: string;
     taskKind?: string;
     taskDomain?: string;
+    motionState?: string;
+    motionTurns?: number;
     currentStep?: string;
     nextUsefulAction?: string;
     primaryPendingQuestion?: string;
@@ -433,6 +435,10 @@ function buildClientOperationalSnapshotPromptBlock(
   const lines = [
     snapshot.taskKind ? `- Blocco operativo aperto: ${snapshot.taskKind}` : "",
     snapshot.taskDomain ? `- Dominio aperto: ${snapshot.taskDomain}` : "",
+    snapshot.motionState ? `- Stato del blocco: ${snapshot.motionState}` : "",
+    typeof snapshot.motionTurns === "number"
+      ? `- Turni senza sblocco: ${snapshot.motionTurns}`
+      : "",
     snapshot.currentStep ? `- Step corrente: ${snapshot.currentStep}` : "",
     snapshot.nextUsefulAction
       ? `- Prossima azione utile: ${snapshot.nextUsefulAction}`
@@ -546,6 +552,93 @@ function isClientContinuityFollowUpMessage(input: unknown) {
       text,
     )
   );
+}
+
+function buildClientOperationalSnapshotRecoveryDecision(args: {
+  userMessage: string;
+  snapshot?: {
+    motionState?: string;
+    motionTurns?: number;
+    taskKind?: string;
+    taskDomain?: string;
+    currentStep?: string;
+    nextUsefulAction?: string;
+    primaryPendingQuestion?: string;
+    riskLabel?: string;
+  } | null;
+  activeFlowType?: string | null;
+  existingData?: Record<string, unknown> | null;
+}) {
+  const snapshot = args.snapshot;
+  if (!snapshot || typeof snapshot !== "object") return null;
+  if (!isClientContinuityFollowUpMessage(args.userMessage)) return null;
+
+  const motionState = normalizeClientContinuityText(snapshot.motionState);
+  if (motionState !== "stalled" && motionState !== "stuck") return null;
+
+  const pendingQuestion = String(snapshot.primaryPendingQuestion || "").trim();
+  const nextUsefulAction = String(snapshot.nextUsefulAction || "").trim();
+  const riskLabel = String(snapshot.riskLabel || "").trim();
+  const currentStep = String(snapshot.currentStep || "").trim();
+  const taskKind = String(snapshot.taskKind || "").trim();
+  const taskDomain = String(snapshot.taskDomain || "").trim();
+  const motionTurns =
+    typeof snapshot.motionTurns === "number" && Number.isFinite(snapshot.motionTurns)
+      ? Math.max(0, snapshot.motionTurns)
+      : 0;
+
+  if (!pendingQuestion && !nextUsefulAction) return null;
+
+  const domainLead =
+    taskKind || taskDomain
+      ? `Restiamo dentro ${taskKind || taskDomain} senza cambiare binario.`
+      : "Restiamo sul blocco operativo gia aperto senza cambiare binario.";
+  const stepLead = currentStep ? `Lo step vivo e ${currentStep}.` : "";
+  const riskLead = riskLabel
+    ? `Il rischio da tenere vivo qui e ${riskLabel}.`
+    : "";
+  const stuckLead =
+    motionState === "stuck"
+      ? motionTurns >= 4
+        ? `Qui siamo fermi sullo stesso punto da ${motionTurns} passaggi.`
+        : "Qui ci stiamo incartando sullo stesso punto."
+      : "Qui il blocco non si sta sbloccando da solo.";
+
+  const answer = pendingQuestion
+    ? [
+        stuckLead,
+        domainLead,
+        stepLead,
+        `Chiudiamo prima questo nodo: ${pendingQuestion}`,
+        riskLead,
+        "Appena mi dai questo pezzo, ripartiamo senza allargare il perimetro.",
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : [
+        stuckLead,
+        domainLead,
+        stepLead,
+        `Non allarghiamo adesso: facciamo solo questa mossa: ${nextUsefulAction}`,
+        riskLead,
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+  return {
+    answer,
+    action: { type: "none" } as AssistantAction,
+    flowSuggested:
+      args.activeFlowType && args.existingData
+        ? {
+            type: args.activeFlowType,
+            data: args.existingData,
+          }
+        : undefined,
+    reason: pendingQuestion
+      ? `client_operational_snapshot_${motionState}_pending_question`
+      : `client_operational_snapshot_${motionState}_next_action`,
+  };
 }
 
 function buildClientOperationalLaneBias(args: {
@@ -1769,6 +1862,8 @@ export async function processUserMessageWithGroqBrain(
       agendaTopic?: string;
       taskKind?: string;
       taskDomain?: string;
+      motionState?: string;
+      motionTurns?: number;
       currentStep?: string;
       nextUsefulAction?: string;
       primaryPendingQuestion?: string;
@@ -2563,6 +2658,70 @@ export async function processUserMessageWithGroqBrain(
         parsedIntent: parsed,
         task_state_continuation: true,
         task_state_reason: taskStateContinuationDecision.reason,
+        restaurantId,
+        sessionId,
+        ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+        latency_ms: Date.now() - t0,
+      },
+      {
+        restaurant_id: rid,
+        session_id: sid,
+        latency_ms: Date.now() - t0,
+      },
+    );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
+
+  const clientOperationalSnapshotRecoveryDecision =
+    buildClientOperationalSnapshotRecoveryDecision({
+      userMessage: normalizedUserMessage,
+      snapshot: opts?.clientOperationalSnapshot ?? null,
+      activeFlowType: activeFlowAtStart?.type || null,
+      existingData:
+        activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
+          ? (activeFlowAtStart.data as Record<string, unknown>)
+          : null,
+    });
+
+  if (clientOperationalSnapshotRecoveryDecision) {
+    const reply = buildReply(
+      clientOperationalSnapshotRecoveryDecision.answer,
+      clientOperationalSnapshotRecoveryDecision.action,
+      {
+        intent: parsed,
+        restaurantId,
+        sessionId,
+        uiContext: compactUiContextForMeta(uiContext),
+        flowSuggested: clientOperationalSnapshotRecoveryDecision.flowSuggested,
+      },
+    );
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        client_operational_snapshot_recovery: true,
+        client_operational_snapshot_recovery_reason:
+          clientOperationalSnapshotRecoveryDecision.reason,
         restaurantId,
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),

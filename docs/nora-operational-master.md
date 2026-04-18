@@ -63,6 +63,8 @@
 - la continuita breve client puo ora anche ricostruire meglio un task agenda vivo quando il follow-up e corto ma il flow attivo non basta piu
 - la continuita breve client porta ora anche uno snapshot operativo strutturato del blocco aperto: step, prossima azione, vincoli vivi, domini protetti e segnale di rischio
 - lo snapshot operativo strutturato entra ora anche nel shaping finale della risposta, cosi Nora parla piu dal blocco vivo e meno da un contesto generico
+- lo snapshot operativo strutturato traccia ora anche il movimento del blocco aperto: se sta avanzando, tenendo il punto o si sta incartando sullo stesso passaggio
+- se il blocco risulta fermo o incartato e il follow-up e corto, Nora puo ora cambiare tattica localmente: stringe sul nodo ancora aperto o sulla prossima mossa utile invece di allargare la risposta
 - Prossimo step operativo:
 - memoria Nora piu ampia e piu umana oltre il filo corto gia attivo
 
@@ -133,6 +135,8 @@
 - task agenda ora puo riagganciarsi anche da segnali recenti client per setup, staff planning, prenotazioni operative e tavoli quando il messaggio nuovo e una prosecuzione breve coerente
 - il brain riceve ora anche uno stato operativo strutturato client e lo puo usare per restare sul blocco giusto con piu precisione, non solo con un riassunto testuale
 - il layer finale di risposta puo ora usare meglio step, prossima azione e rischio del blocco aperto per dare indicazioni piu aderenti tra setup, staff, prenotazioni e operations
+- Nora puo ora riconoscere meglio quando un blocco non si sblocca da piu passaggi e rispondere in modo piu diretto sul collo di bottiglia, invece di allargare la risposta
+- quando questo stallo resta vivo e il messaggio nuovo e solo un follow-up breve, Nora puo ora forzare una manovra di recupero locale sul punto pendente o sulla prossima azione utile
 - Nora riceve ora un contesto WePAX piu proprietario:
 - ecosistema nativo WePAX
 - dominio vivo del momento

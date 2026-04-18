@@ -29,6 +29,8 @@ import {
 type ClientOperationalSnapshotShaping = {
   taskKind?: string;
   taskDomain?: string;
+  motionState?: string;
+  motionTurns?: number;
   currentStep?: string;
   nextUsefulAction?: string;
   primaryPendingQuestion?: string;
@@ -787,7 +789,26 @@ function buildClientOperationalSnapshotLead(
   const pendingQuestion = ensureSentence(snapshot.primaryPendingQuestion);
   const riskLabel = ensureSentence(snapshot.riskLabel);
   const taskDomain = normalizeOperationalAnswerText(snapshot.taskDomain);
+  const motionState = normalizeOperationalAnswerText(snapshot.motionState);
+  const motionTurns =
+    typeof snapshot.motionTurns === "number" && Number.isFinite(snapshot.motionTurns)
+      ? Math.max(0, snapshot.motionTurns)
+      : 0;
   const currentStep = String(snapshot.currentStep || "").trim();
+
+  if (motionState === "stuck" && pendingQuestion) {
+    return motionTurns >= 4
+      ? `Siamo ancora incastrati su questo punto da ${motionTurns} passaggi: ${pendingQuestion}`
+      : `Qui ci stiamo incartando sullo stesso punto: ${pendingQuestion}`;
+  }
+
+  if (motionState === "stalled" && nextAction) {
+    return `Restiamo su questo blocco senza allargarci: ${nextAction}`;
+  }
+
+  if (motionState === "advancing" && nextAction) {
+    return `Qui il blocco si sta muovendo: ${nextAction}`;
+  }
 
   if (taskDomain === "setup") {
     const setupScope = String(snapshot.setupScope || "").trim();

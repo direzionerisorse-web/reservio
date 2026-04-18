@@ -201,6 +201,8 @@ type AssistantOperationalSnapshot = {
   agendaTopic?: string;
   taskKind?: string;
   taskDomain?: string;
+  motionState?: string;
+  motionTurns?: number;
   currentStep?: string;
   nextUsefulAction?: string;
   primaryPendingQuestion?: string;
@@ -459,58 +461,109 @@ function buildAssistantOperationalSnapshot(args: {
     typeof collectedFacts.directorStaffingRisk === "object"
       ? (collectedFacts.directorStaffingRisk as Record<string, unknown>)
       : null;
+  const previousSnapshot = args.previousSnapshot || null;
+
+  const nextUsefulActionLabel =
+    compactThreadCarryText(nextUsefulAction?.label, 220) ||
+    compactThreadCarryText(previousSnapshot?.nextUsefulAction, 220);
+  const currentStepLabel = compactThreadCarryText(taskState?.currentStep, 120);
+  const pendingQuestionLabel =
+    primaryPendingQuestion ||
+    compactThreadCarryText(previousSnapshot?.primaryPendingQuestion, 220);
+  const riskLabel =
+    compactThreadCarryText(
+      directorStaffingRisk?.riskLine ||
+        directorStaffingRisk?.label ||
+        directorStaffingRisk?.reason,
+      180,
+    ) || compactThreadCarryText(previousSnapshot?.riskLabel, 180);
+  const taskKindLabel = compactThreadCarryText(taskState?.taskKind, 80);
+  const taskDomainLabel = compactThreadCarryText(taskState?.domain, 80);
+  const sameTaskBlock =
+    !!previousSnapshot &&
+    taskKindLabel &&
+    taskDomainLabel &&
+    taskKindLabel === compactThreadCarryText(previousSnapshot.taskKind, 80) &&
+    taskDomainLabel === compactThreadCarryText(previousSnapshot.taskDomain, 80);
+  const changedStep =
+    sameTaskBlock &&
+    currentStepLabel &&
+    currentStepLabel !== compactThreadCarryText(previousSnapshot?.currentStep, 120);
+  const changedAction =
+    sameTaskBlock &&
+    nextUsefulActionLabel &&
+    nextUsefulActionLabel !==
+      compactThreadCarryText(previousSnapshot?.nextUsefulAction, 220);
+  const changedQuestion =
+    sameTaskBlock &&
+    pendingQuestionLabel &&
+    pendingQuestionLabel !==
+      compactThreadCarryText(previousSnapshot?.primaryPendingQuestion, 220);
+  const previousMotionTurns =
+    typeof previousSnapshot?.motionTurns === "number" &&
+    Number.isFinite(previousSnapshot.motionTurns)
+      ? Math.max(0, previousSnapshot.motionTurns)
+      : 0;
+  const motionTurns = !sameTaskBlock
+    ? 0
+    : changedStep || changedAction || changedQuestion
+      ? 0
+      : previousMotionTurns + 1;
+  const motionState = !previousSnapshot
+    ? "fresh"
+    : !sameTaskBlock
+      ? "shifted"
+      : changedStep || changedAction || changedQuestion
+        ? "advancing"
+        : motionTurns >= 4
+          ? "stuck"
+          : motionTurns >= 2
+            ? "stalled"
+            : "holding";
 
   const snapshot: AssistantOperationalSnapshot = {
     flowType: compactThreadCarryText(flowSuggested?.type, 80),
     agendaKind: compactThreadCarryText(taskAgenda?.kind, 80),
     agendaTopic: compactThreadCarryText(taskAgenda?.topic, 80),
-    taskKind: compactThreadCarryText(taskState?.taskKind, 80),
-    taskDomain: compactThreadCarryText(taskState?.domain, 80),
-    currentStep: compactThreadCarryText(taskState?.currentStep, 120),
-    nextUsefulAction:
-      compactThreadCarryText(nextUsefulAction?.label, 220) ||
-      compactThreadCarryText(args.previousSnapshot?.nextUsefulAction, 220),
-    primaryPendingQuestion:
-      primaryPendingQuestion ||
-      compactThreadCarryText(args.previousSnapshot?.primaryPendingQuestion, 220),
+    taskKind: taskKindLabel,
+    taskDomain: taskDomainLabel,
+    motionState,
+    motionTurns,
+    currentStep: currentStepLabel,
+    nextUsefulAction: nextUsefulActionLabel,
+    primaryPendingQuestion: pendingQuestionLabel,
     protectedDomains:
       protectedDomains.length > 0
         ? protectedDomains
-        : args.previousSnapshot?.protectedDomains || [],
+        : previousSnapshot?.protectedDomains || [],
     constraintLabels:
       constraintLabels.length > 0
         ? constraintLabels
-        : args.previousSnapshot?.constraintLabels || [],
+        : previousSnapshot?.constraintLabels || [],
     timeframe:
       compactThreadCarryText(
         taskAgenda?.timeframe || entityRef?.timeframe,
         40,
-      ) || compactThreadCarryText(args.previousSnapshot?.timeframe, 40),
+      ) || compactThreadCarryText(previousSnapshot?.timeframe, 40),
     serviceMoment:
       compactThreadCarryText(
         taskAgenda?.serviceMoment || entityRef?.serviceMoment,
         40,
-      ) || compactThreadCarryText(args.previousSnapshot?.serviceMoment, 40),
+      ) || compactThreadCarryText(previousSnapshot?.serviceMoment, 40),
     reservationFocus:
       compactThreadCarryText(
         taskAgenda?.reservationFocus || entityRef?.reservationFocus,
         60,
-      ) || compactThreadCarryText(args.previousSnapshot?.reservationFocus, 60),
+      ) || compactThreadCarryText(previousSnapshot?.reservationFocus, 60),
     department:
       compactThreadCarryText(
         taskAgenda?.department || entityRef?.department,
         60,
-      ) || compactThreadCarryText(args.previousSnapshot?.department, 60),
+      ) || compactThreadCarryText(previousSnapshot?.department, 60),
     setupScope:
       compactThreadCarryText(collectedFacts?.setupScope, 60) ||
-      compactThreadCarryText(args.previousSnapshot?.setupScope, 60),
-    riskLabel:
-      compactThreadCarryText(
-        directorStaffingRisk?.riskLine ||
-          directorStaffingRisk?.label ||
-          directorStaffingRisk?.reason,
-        180,
-      ) || compactThreadCarryText(args.previousSnapshot?.riskLabel, 180),
+      compactThreadCarryText(previousSnapshot?.setupScope, 60),
+    riskLabel,
     updatedAt: Date.now(),
   };
 

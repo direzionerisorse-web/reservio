@@ -109,6 +109,8 @@ export interface OperatorExecutionOptions {
       agendaTopic?: string;
       taskKind?: string;
       taskDomain?: string;
+      motionState?: string;
+      motionTurns?: number;
       currentStep?: string;
       nextUsefulAction?: string;
       primaryPendingQuestion?: string;
@@ -277,6 +279,11 @@ function readClientOperationalSnapshot(args: {
     agendaTopic: toText(snapshot.agendaTopic, 80),
     taskKind: toText(snapshot.taskKind, 80),
     taskDomain: toText(snapshot.taskDomain, 80),
+    motionState: toText(snapshot.motionState, 40),
+    motionTurns:
+      typeof snapshot.motionTurns === "number" && Number.isFinite(snapshot.motionTurns)
+        ? Math.max(0, snapshot.motionTurns)
+        : 0,
     currentStep: toText(snapshot.currentStep, 120),
     nextUsefulAction: toText(snapshot.nextUsefulAction, 220),
     primaryPendingQuestion: toText(snapshot.primaryPendingQuestion, 220),
@@ -292,7 +299,7 @@ function readClientOperationalSnapshot(args: {
   };
 
   const hasSignal = Object.entries(normalized).some(([key, value]) => {
-    if (key === "ageMs") return false;
+    if (key === "ageMs" || key === "motionTurns") return false;
     if (Array.isArray(value)) return value.length > 0;
     return Boolean(String(value || "").trim());
   });
