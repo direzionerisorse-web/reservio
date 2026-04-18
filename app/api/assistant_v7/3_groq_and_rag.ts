@@ -9,7 +9,6 @@ import {
 } from "./assistant_interlocutor_adaptation";
 
 import {
-  AssistantReply,
   AssistantAction,
   ReservationDraft,
   buildReply,
@@ -99,6 +98,10 @@ import { callGroqChat } from "./assistant_groq_chat";
 import {
   buildGroundedOperationalNaturalAnswer,
 } from "./assistant_operational_answer_shaping";
+import {
+  answerWithoutLLM,
+  buildContextAwareAdvancedMotorFailureAnswer,
+} from "./assistant_groq_fallback_helpers";
 import {
   buildInterlocutorMeta,
   buildMemoryContinuityPromptBlock,
@@ -274,229 +277,6 @@ async function fetchAreasFromDB(
 // ============================================================
 // RISPOSTE BASE SENZA LLM
 // ============================================================
-
-function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
-  const parsedType = String(parsed?.type || "").trim().toLowerCase();
-
-  if (parsedType === "help") {
-    const answer = [
-      "Posso darti una mano sulla gestione del locale in modo pratico e veloce.",
-      "",
-      "Richieste utili:",
-      '• "oggi" → lettura operativa della giornata',
-      '• "domani 20:30 ristorante 4 pax a nome Luca 333..." → preparo la prenotazione',
-      '• "/tavoli" → apro la gestione tavoli',
-      '• "inizio servizio" → apro l’apertura del turno',
-      '• "passaggio consegne" → ti porto nel punto giusto per chiudere bene il turno',
-      '• "ordini di servizio reparti" → apro il lavoro dei reparti',
-    ].join("\n");
-
-    return buildReply(answer, { type: "none" }, { intent: parsed });
-  }
-
-  if (parsedType === "smalltalk") {
-    return buildReply(
-      "Ciao. Dimmi pure se vuoi controllare la giornata, preparare una prenotazione, sistemare i tavoli, aprire il turno o chiudere il servizio.",
-      { type: "none" },
-      { intent: parsed },
-    );
-  }
-
-  return null;
-}
-
-function buildContextAwareAdvancedMotorFailureAnswer(args: {
-  userMessage: string;
-  parsed: ParsedIntent;
-  uiContext?: AssistantUiContext | null;
-  docsContextText?: string;
-}): string {
-  const userMessage = String(args.userMessage || "").trim().toLowerCase();
-  const uiContext = sanitizeUiContext(args.uiContext ?? null);
-
-  const moduleKey = String(uiContext?.moduleKey || "").trim().toLowerCase();
-  const pageKey = String(uiContext?.pageKey || "").trim().toLowerCase();
-  const pathname = String(uiContext?.pathname || "").trim().toLowerCase();
-  const source = String(uiContext?.source || "").trim().toLowerCase();
-
-  const onHaccp =
-    moduleKey === "haccp" ||
-    pageKey === "haccp" ||
-    pathname.includes("/admin/haccp");
-
-  const onServiceStart =
-    moduleKey === "service_start" ||
-    pageKey === "service_start" ||
-    pathname.includes("/admin/service/start");
-
-  const onServiceEnd =
-    moduleKey === "service_end" ||
-    pageKey === "service_end" ||
-    pathname.includes("/admin/service/end");
-
-  const onDirector =
-    moduleKey === "director" ||
-    pageKey === "director" ||
-    pathname.includes("/admin/director");
-
-  const onCockpit =
-    moduleKey === "cockpit_live" ||
-    pageKey === "cockpit_live" ||
-    pathname.includes("/admin/cockpit-live");
-
-  const onDocs =
-    moduleKey === "docs" ||
-    pageKey === "docs" ||
-    pathname.includes("/admin/docs") ||
-    source === "docs";
-
-  if (onHaccp) {
-    if (
-      userMessage.includes("manca") ||
-      userMessage.includes("mancanti") ||
-      userMessage.includes("cosa manca")
-    ) {
-      return [
-        "In questo momento Nora non riesce a usare il motore avanzato, ma ti aiuto con la pagina HACCP aperta.",
-        "",
-        "1. Guarda prima il riquadro **Mancanti** nel quadro del giorno.",
-        "2. Controlla poi il **Percorso HACCP** per vedere quali fasi risultano ancora incomplete.",
-        "3. Apri la **fase attiva** per capire cosa richiede intervento subito.",
-        "",
-        "Cosa controllare:",
-        "• registrazioni del giorno",
-        "• elementi mancanti",
-        "• fasi ancora aperte o incomplete",
-      ].join("\n");
-    }
-
-    if (
-      userMessage.includes("fuori range") ||
-      userMessage.includes("asset") ||
-      userMessage.includes("temperature")
-    ) {
-      return [
-        "In questo momento Nora non riesce a usare il motore avanzato, ma ti aiuto con la pagina HACCP aperta.",
-        "",
-        "1. Vai alla fase **Temperature** nel percorso HACCP del giorno.",
-        "2. Controlla il riepilogo del giorno per vedere se ci sono anomalie o punti da verificare.",
-        "3. Se la pagina mostra asset attivi e stato rapido, usa quei blocchi per individuare subito dove serve intervento.",
-        "",
-        "Cosa controllare:",
-        "• registrazioni mancanti",
-        "• asset con anomalie o fuori attenzione",
-        "• fase Temperature aperta ma incompleta",
-      ].join("\n");
-    }
-
-    if (userMessage.includes("fase attiva") || userMessage.includes("1/7")) {
-      return [
-        "In questa pagina **Fase attiva 1/7** indica che sei nella prima fase del percorso HACCP del giorno.",
-        "",
-        "1. Il contatore 1/7 ti dice a che punto sei nel flusso HACCP della giornata.",
-        "2. In questo momento la fase aperta è **Stato del giorno**.",
-        "3. Le altre fasi del percorso, come Temperature e Checklist, vengono dopo e si completano una alla volta.",
-        "",
-        "Cosa controllare:",
-        "• nome della fase attiva",
-        "• stato della fase",
-        "• avanzamento del percorso HACCP",
-      ].join("\n");
-    }
-
-    if (
-      userMessage.includes("inizio servizio") ||
-      userMessage.includes("bridge") ||
-      userMessage.includes("passo rapidamente")
-    ) {
-      return [
-        "Nella pagina HACCP puoi usare il blocco **Bridge operativo** per passare rapidamente al servizio.",
-        "",
-        "1. Cerca il riquadro con il collegamento rapido al servizio.",
-        "2. Usa il pulsante **Inizio servizio** se devi aprire il flusso operativo collegato.",
-        "3. Torna poi su HACCP per chiudere eventuali anomalie residue.",
-        "",
-        "Cosa controllare:",
-        "• data lavoro corretta",
-        "• fase attiva del percorso",
-        "• eventuali mancanti prima di passare al servizio",
-      ].join("\n");
-    }
-
-    return [
-      "In questo momento Nora non riesce a usare il motore avanzato, ma ti aiuto con la pagina HACCP aperta.",
-      "",
-      "1. Parti dal quadro del giorno per capire cosa è già pronto.",
-      "2. Guarda **Registrazioni**, **Mancanti** e **Fase attiva** nella parte alta.",
-      "3. Usa il percorso HACCP per entrare nella fase che richiede davvero intervento.",
-      "",
-      "Cosa controllare:",
-      "• stato del giorno",
-      "• fasi incomplete",
-      "• eventuali anomalie residue",
-    ].join("\n");
-  }
-
-  if (onServiceStart) {
-    return [
-      "In questo momento Nora non riesce a usare il motore avanzato, ma sei nella pagina di Inizio servizio.",
-      "",
-      "1. Controlla prima il carico della giornata.",
-      "2. Verifica squadra, tavoli e controlli collegati.",
-      "3. Apri i blocchi operativi uno alla volta prima di confermare l’avvio.",
-    ].join("\n");
-  }
-
-  if (onServiceEnd) {
-    return [
-      "In questo momento Nora non riesce a usare il motore avanzato, ma sei nella pagina di Fine servizio.",
-      "",
-      "1. Controlla cosa resta aperto.",
-      "2. Chiudi note, consegne e controlli residui.",
-      "3. Lascia il turno pulito per il passaggio successivo.",
-    ].join("\n");
-  }
-
-  if (onDirector) {
-    return [
-      "In questo momento Nora non riesce a usare il motore avanzato, ma sei nella pagina Direttore.",
-      "",
-      "1. Parti dalle segnalazioni nuove o più urgenti.",
-      "2. Controlla cosa richiede intervento subito e cosa può aspettare.",
-      "3. Apri prima le schede che impattano il servizio in corso.",
-    ].join("\n");
-  }
-
-  if (onCockpit) {
-    return [
-      "In questo momento Nora non riesce a usare il motore avanzato, ma sei nel **Centro di controllo**.",
-      "",
-      "1. Guarda le aree sotto pressione.",
-      "2. Controlla tavoli, arrivi e punti critici del servizio.",
-      "3. Usa il pannello laterale o i filtri per entrare subito nel punto operativo giusto.",
-    ].join("\n");
-  }
-
-  if (onDocs && String(args.docsContextText || "").trim()) {
-    return [
-      "In questo momento Nora non riesce a usare il motore avanzato, ma hai già del contesto manuale collegato.",
-      "",
-      "1. Rileggi la sezione del manuale più vicina alla domanda.",
-      "2. Controlla i passaggi operativi e i blocchi della schermata aperta.",
-      "3. Se il punto non è ancora chiaro, ripeti la domanda in modo più specifico sul modulo aperto.",
-    ].join("\n");
-  }
-
-  return [
-    "In questo momento Nora non riesce a usare il motore avanzato.",
-    "",
-    "Posso comunque aiutarti con la schermata aperta:",
-    `• modulo: ${uiContext?.moduleKey || "corrente"}`,
-    `• percorso: ${uiContext?.pathname || "non disponibile"}`,
-    "",
-    "Riprova tra poco oppure usa uno dei comandi rapidi per entrare nel flusso giusto.",
-  ].join("\n");
-}
 
 // ============================================================
 // ENTRYPOINT: MOTORE COMPLETO

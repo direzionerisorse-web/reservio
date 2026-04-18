@@ -68,6 +68,10 @@
 - nuovo file: `app/api/assistant_v7/assistant_groq_reservation_hardening.ts`
 - spostato fuori dal monolite il blocco di hardening prenotazioni deterministic-first e tenant-safe
 - `app/api/assistant_v7/3_groq_and_rag.ts` sceso a circa 2759 righe
+- Quarta estrazione reale fatta:
+- nuovo file: `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
+- spostati fuori dal monolite i fallback helper non-core del motore
+- `app/api/assistant_v7/3_groq_and_rag.ts` sceso a circa 2548 righe
 - Nora riceve ora anche un contesto nativo WePAX con dominio del momento e mappa operativa collegata
 - setup del locale e agenda/task state sono stati riallineati sul topic `setup`
 - Protocollo operativo aggiornato:

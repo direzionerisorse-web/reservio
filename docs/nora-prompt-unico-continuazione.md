@@ -88,7 +88,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prima estrazione gia fatta: recovery snapshot, prompt blocks client e bias locali spostati in `assistant_client_operational_continuity.ts`
 - seconda estrazione gia fatta: prompt/context helpers e meta blocks spostati in `assistant_groq_context_blocks.ts`
 - terza estrazione gia fatta: hardening prenotazioni spostato in `assistant_groq_reservation_hardening.ts`
-- prossima estrazione consigliata: altri helper di contesto o runtime leggero che non appartengono alla regia principale
+- quarta estrazione gia fatta: fallback helper spostati in `assistant_groq_fallback_helpers.ts`
+- dopo questo alleggerimento il focus consigliato torna sull'intelligenza Nora, non su altri tagli immediati
 
 ### Istruzione operativa per il prossimo terminale
 - rileggi solo i file chiave vivi
