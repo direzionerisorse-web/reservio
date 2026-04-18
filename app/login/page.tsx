@@ -1,9 +1,11 @@
-// app/login/page.tsx
-"use client";
-
 export const dynamic = "force-dynamic";
 
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
+
+import { getCanonicalAppUrl, getRequestHost, isAppHost } from "@/lib/server/host";
+
 import LoginInner from "./pageInner";
 
 function LoadingScreen() {
@@ -16,7 +18,14 @@ function LoadingScreen() {
   );
 }
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const requestHeaders = await headers();
+  const host = getRequestHost(requestHeaders);
+
+  if (!isAppHost(host)) {
+    redirect(getCanonicalAppUrl("/login"));
+  }
+
   return (
     <Suspense fallback={<LoadingScreen />}>
       <LoginInner />

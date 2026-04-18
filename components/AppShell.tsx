@@ -13,7 +13,7 @@ type Props = {
 
 function isPublicLightRoute(pathname: string | null) {
   if (!pathname) return false;
-  return pathname.startsWith("/r/") || pathname.startsWith("/d/");
+  return pathname === "/" || pathname.startsWith("/r/") || pathname.startsWith("/d/");
 }
 
 export default function AppShell({ children }: Props) {
