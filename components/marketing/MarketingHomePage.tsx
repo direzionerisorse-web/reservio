@@ -12,7 +12,6 @@ const proofBadges = [
   "Eventi",
   "Ordine operativo",
   "Criticità visibili",
-  "Decisioni più chiare",
 ];
 
 export default function MarketingHomePage() {
@@ -57,7 +56,7 @@ export default function MarketingHomePage() {
         </header>
 
         <section className="mt-6 overflow-hidden rounded-[3.2rem] bg-[radial-gradient(circle_at_top_right,rgba(214,178,114,0.28),transparent_28%),linear-gradient(135deg,#fffaf2,#eee5d7)] px-5 py-10 shadow-[0_34px_100px_rgba(84,68,43,0.16)] sm:px-8 sm:py-14 xl:px-10">
-          <div className="grid gap-12 xl:grid-cols-[minmax(0,1.02fr)_520px]">
+          <div className="grid gap-12 xl:grid-cols-[minmax(0,0.6fr)_minmax(420px,0.4fr)]">
             <div className="flex flex-col justify-center">
               <div className="text-[11px] font-semibold uppercase tracking-[0.34em] text-[#9a7a43]">
                 Hospitality flagship
