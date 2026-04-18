@@ -60,6 +60,10 @@
 - nuovo file: `app/api/assistant_v7/assistant_client_operational_continuity.ts`
 - spostati fuori dal monolite i blocchi di continuita client che non erano core orchestrator
 - `app/api/assistant_v7/3_groq_and_rag.ts` sceso a circa 3563 righe
+- Seconda estrazione reale fatta:
+- nuovo file: `app/api/assistant_v7/assistant_groq_context_blocks.ts`
+- spostati fuori dal monolite meta interlocutore, meta standards e prompt block della memory continuity
+- `app/api/assistant_v7/3_groq_and_rag.ts` sceso a circa 3451 righe
 - Nora riceve ora anche un contesto nativo WePAX con dominio del momento e mappa operativa collegata
 - setup del locale e agenda/task state sono stati riallineati sul topic `setup`
 - Protocollo operativo aggiornato:

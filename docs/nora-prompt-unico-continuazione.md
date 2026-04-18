@@ -86,7 +86,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - aprire appena possibile uno step architetturale serio su `app/api/assistant_v7/3_groq_and_rag.ts`
 - alleggerire il file estraendo fuori le logiche locali non centrali di orchestrazione
 - prima estrazione gia fatta: recovery snapshot, prompt blocks client e bias locali spostati in `assistant_client_operational_continuity.ts`
-- prossima estrazione consigliata: prompt/context helpers o blocchi meta/logging non core
+- seconda estrazione gia fatta: prompt/context helpers e meta blocks spostati in `assistant_groq_context_blocks.ts`
+- prossima estrazione consigliata: altri helper di contesto o runtime leggero che non appartengono alla regia principale
 
 ### Istruzione operativa per il prossimo terminale
 - rileggi solo i file chiave vivi
