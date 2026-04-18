@@ -22,6 +22,32 @@ export type ServiceStartMemorySummary = {
   outOfRangeAssetCount: number;
 };
 
+export type MemoryContextSplit = {
+  continuityItems: MemoryContextItem[];
+  operationalDayItems: MemoryContextItem[];
+  continuityText: string;
+  operationalDayText: string;
+};
+
+export type OperationalDayMemoryRiskPriority = "attention" | "urgent";
+
+export type OperationalDayMemoryRiskFocus = "issues" | "special_notes";
+
+export type OperationalDayMemoryRiskPromotion = {
+  shouldPromote: boolean;
+  priorityLevel: OperationalDayMemoryRiskPriority;
+  focusKind: OperationalDayMemoryRiskFocus;
+  sourceKind: string | null;
+  sourceTitle: string | null;
+  sourceServiceDate: string | null;
+  sourceSummary: string | null;
+  reasonLine: string;
+  riskLine: string;
+  nextActionLine: string;
+  promptLine: string;
+  facts: string[];
+};
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -32,6 +58,189 @@ function readNumericField(source: Record<string, unknown> | null, key: string) {
   if (!source) return 0;
   const value = Number(source[key]);
   return Number.isFinite(value) ? value : 0;
+}
+
+function safeLower(value: unknown) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function normalizeCompactText(value: unknown) {
+  return String(value || "").replace(/\s+/g, " ").trim();
+}
+
+function buildMemorySourceSummary(item: MemoryContextItem) {
+  const structured = buildStructuredMemorySummary(item);
+  const title = normalizeCompactText(item.title);
+  const summary =
+    structured ||
+    normalizeCompactText(item.summary) ||
+    normalizeCompactText(item.details);
+  const merged =
+    title && summary && safeLower(title) !== safeLower(summary)
+      ? `${title} - ${summary}`
+      : title || summary || "";
+
+  return normalizeCompactText(merged);
+}
+
+function isSameServiceDate(
+  item: MemoryContextItem,
+  referenceServiceDate?: string | null,
+) {
+  const reference = String(referenceServiceDate || "").trim();
+  const current = String(item.service_date || "").trim();
+
+  if (!reference) return true;
+  if (!current) return false;
+
+  return current === reference;
+}
+
+function hasAnyKeyword(text: string, keywords: string[]) {
+  return keywords.some((keyword) => text.includes(keyword));
+}
+
+function hasResolvedSignal(text: string) {
+  return hasAnyKeyword(text, [
+    "chius",
+    "risolt",
+    "completat",
+    "rientrat",
+    "sistemat",
+    "confermato",
+    "confermata",
+  ]);
+}
+
+function classifyOperationalDayMemoryRisk(
+  item: MemoryContextItem,
+): OperationalDayMemoryRiskPromotion | null {
+  const kind = safeLower(item.kind);
+  const compactSummary = buildMemorySourceSummary(item);
+  const text = safeLower(
+    [compactSummary, item.summary, item.details].filter(Boolean).join(" "),
+  );
+
+  if (!text || hasResolvedSignal(text)) return null;
+
+  const sourceTitle = compactSummary || normalizeCompactText(item.title) || null;
+  const sourceKind = kind || null;
+  const sourceServiceDate = normalizeCompactText(item.service_date) || null;
+
+  if (
+    kind === "haccp_alert" ||
+    text.includes("alert haccp") ||
+    text.includes("fuori range") ||
+    text.includes("contamin")
+  ) {
+    const sourceLabel = sourceTitle || "alert HACCP del giorno";
+    return {
+      shouldPromote: true,
+      priorityLevel: "urgent",
+      focusKind: "special_notes",
+      sourceKind,
+      sourceTitle,
+      sourceServiceDate,
+      sourceSummary: compactSummary || null,
+      reasonLine: `Dal diario operativo di oggi risulta un punto sensibile ancora aperto: ${sourceLabel}.`,
+      riskLine:
+        "Se lo lasci sullo sfondo rischi di sporcare il servizio o lasciare scoperto un passaggio sensibile del turno.",
+      nextActionLine:
+        "Verifica subito se il punto sensibile e ancora aperto, riallinea il reparto coinvolto e chiudilo prima di riallargarti.",
+      promptLine: `PROMOZIONE_MEMORIA_GIORNO: rischio sensibile da riprendere subito (${sourceLabel}).`,
+      facts: [
+        "memory_day_risk=yes",
+        "memory_day_risk_priority=urgent",
+        "memory_day_risk_focus=special_notes",
+        sourceKind ? `memory_day_risk_source_kind=${sourceKind}` : "",
+        sourceTitle ? `memory_day_risk_source=${sourceTitle}` : "",
+      ].filter(Boolean),
+    };
+  }
+
+  if (
+    kind === "haccp_override" ||
+    kind === "ops_rule_execution" ||
+    hasAnyKeyword(text, [
+      "temperatur",
+      "mancant",
+      "criticit",
+      "blocc",
+      "saltat",
+      "ritard",
+      "guast",
+      "fermo",
+      "assenz",
+    ])
+  ) {
+    const sourceLabel = sourceTitle || "criticita del giorno";
+    const focusKind =
+      kind === "haccp_override" || text.includes("temperatur")
+        ? ("special_notes" as const)
+        : ("issues" as const);
+
+    return {
+      shouldPromote: true,
+      priorityLevel: "attention",
+      focusKind,
+      sourceKind,
+      sourceTitle,
+      sourceServiceDate,
+      sourceSummary: compactSummary || null,
+      reasonLine:
+        focusKind === "special_notes"
+          ? `Dal diario operativo di oggi emerge un presidio sensibile che merita verifica adesso: ${sourceLabel}.`
+          : `Dal diario operativo di oggi emerge una criticita che puo essere ancora viva sul turno: ${sourceLabel}.`,
+      riskLine:
+        focusKind === "special_notes"
+          ? "Se resta solo come sfondo, rischi di perdere un dettaglio sensibile che poi rientra nel servizio nel momento peggiore."
+          : "Se resta appesa come semplice storico, rischia di rientrare nel turno come nodo latente invece che come punto gia chiuso.",
+      nextActionLine:
+        focusKind === "special_notes"
+          ? "Controlla subito se il presidio sensibile e ancora aperto e rimetti tutti allineati prima di andare oltre."
+          : "Verifica se la criticita e ancora aperta, chiarisci il proprietario del punto e chiudila prima di cambiare fronte.",
+      promptLine:
+        focusKind === "special_notes"
+          ? `PROMOZIONE_MEMORIA_GIORNO: presidio sensibile del giorno da verificare adesso (${sourceLabel}).`
+          : `PROMOZIONE_MEMORIA_GIORNO: criticita del giorno da riprendere adesso (${sourceLabel}).`,
+      facts: [
+        "memory_day_risk=yes",
+        "memory_day_risk_priority=attention",
+        `memory_day_risk_focus=${focusKind}`,
+        sourceKind ? `memory_day_risk_source_kind=${sourceKind}` : "",
+        sourceTitle ? `memory_day_risk_source=${sourceTitle}` : "",
+      ].filter(Boolean),
+    };
+  }
+
+  return null;
+}
+
+export function buildOperationalDayMemoryRiskPromotion(args: {
+  items: MemoryContextItem[];
+  serviceDate?: string | null;
+}): OperationalDayMemoryRiskPromotion | null {
+  const items = Array.isArray(args.items) ? args.items : [];
+  const serviceDate = String(args.serviceDate || "").trim();
+
+  let fallbackCandidate: OperationalDayMemoryRiskPromotion | null = null;
+
+  for (const item of items) {
+    if (!isSameServiceDate(item, serviceDate)) continue;
+
+    const candidate = classifyOperationalDayMemoryRisk(item);
+    if (!candidate?.shouldPromote) continue;
+
+    if (candidate.priorityLevel === "urgent") {
+      return candidate;
+    }
+
+    if (!fallbackCandidate) {
+      fallbackCandidate = candidate;
+    }
+  }
+
+  return fallbackCandidate;
 }
 
 export function extractServiceStartMemorySummary(
@@ -253,6 +462,74 @@ export function buildMemoryContextText(items: MemoryContextItem[]) {
   return lines.join("\n");
 }
 
+function isContinuityMemoryKind(kind?: string | null) {
+  const normalized = String(kind || "").trim().toLowerCase();
+  return (
+    normalized === "handover_note" ||
+    normalized === "briefing" ||
+    normalized === "debrief" ||
+    normalized === "shift_opened" ||
+    normalized === "shift_closed" ||
+    normalized === "haccp_followup"
+  );
+}
+
+export function buildMemoryContinuityContextText(items: MemoryContextItem[]) {
+  const continuityItems = (items || []).filter((item) =>
+    isContinuityMemoryKind(item.kind),
+  );
+  if (!continuityItems.length) return "";
+
+  const lines: string[] = ["MEMORIA_CONTINUITA_OPERATIVA"];
+  const seen = new Set<string>();
+
+  for (const row of continuityItems.slice(0, 4)) {
+    const label = normalizeMemoryKindLabel(row.kind);
+    const dateLabel =
+      row.service_date && /^\d{4}-\d{2}-\d{2}$/.test(row.service_date)
+        ? row.service_date.slice(5)
+        : "";
+    const title = String(row.title || "").trim();
+    const summary = buildStructuredMemorySummary(row) || row.summary || row.details;
+    const merged =
+      title && summary && title.toLowerCase() !== summary.toLowerCase()
+        ? `${title} — ${summary}`
+        : title || summary || "";
+    const clean = merged.replace(/\s+/g, " ").trim();
+    if (!clean) continue;
+
+    const dedupeKey = `${label}::${clean}`.toLowerCase();
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    lines.push(dateLabel ? `- [${label} ${dateLabel}] ${clean}` : `- [${label}] ${clean}`);
+  }
+
+  if (lines.length === 1) return "";
+
+  lines.push("USA_QUESTO_CONTESTO");
+  lines.push("- Usalo solo per riprendere un filo operativo gia aperto o un passaggio di consegne utile.");
+  lines.push("- Se il presente dice altro, il live del momento resta davanti.");
+
+  return lines.join("\n");
+}
+
+export function splitMemoryContext(items: MemoryContextItem[]): MemoryContextSplit {
+  const continuityItems = (items || []).filter((item) =>
+    isContinuityMemoryKind(item.kind),
+  );
+  const operationalDayItems = (items || []).filter(
+    (item) => !isContinuityMemoryKind(item.kind),
+  );
+
+  return {
+    continuityItems,
+    operationalDayItems,
+    continuityText: buildMemoryContinuityContextText(continuityItems),
+    operationalDayText: buildMemoryContextText(operationalDayItems),
+  };
+}
+
 export async function fetchMemoryContextSoft(opts: {
   restaurantId?: string | null;
   serviceDate?: string | null;
@@ -270,8 +547,6 @@ export async function fetchMemoryContextSoft(opts: {
       .select("kind,title,summary,details,evidence,created_at,service_date")
       .eq("restaurant_id", restaurantId)
       .lte("service_date", serviceDate)
-      .neq("kind", "briefing")
-      .neq("kind", "debrief")
       .order("service_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(12);

@@ -11,7 +11,10 @@ import type {
   NoraServiceLoad,
 } from "./assistant_operational_signals";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
-import type { ServiceStartMemorySummary } from "./assistant_memory_context";
+import type {
+  OperationalDayMemoryRiskPromotion,
+  ServiceStartMemorySummary,
+} from "./assistant_memory_context";
 
 export type NoraOperationalAnswerPriorityLevel =
   | "stable"
@@ -74,6 +77,8 @@ export type NoraOperationalAnswerGrounding = {
   voiceMemoryHit: boolean;
   leadRotationApplied: boolean;
   leadRotationReason: string | null;
+  memoryDayRiskUsed: boolean;
+  memoryDayRiskSource: string | null;
   groundedSummary: string;
   groundedAnswer: string;
   groundingFacts: string[];
@@ -665,6 +670,55 @@ function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
   return null;
 }
 
+function rankPriorityLevel(level: NoraOperationalAnswerPriorityLevel) {
+  switch (level) {
+    case "urgent":
+      return 3;
+    case "attention":
+      return 2;
+    default:
+      return 1;
+  }
+}
+
+function shouldPromoteMemoryDayRiskIntoGrounding(args: {
+  livePriorityLevel: NoraOperationalAnswerPriorityLevel;
+  liveFocusKind: NoraOperationalGroundingFocusKind;
+  memoryRisk?: OperationalDayMemoryRiskPromotion | null;
+}) {
+  const memoryRisk = args.memoryRisk ?? null;
+  if (!memoryRisk?.shouldPromote) return false;
+
+  const liveRank = rankPriorityLevel(args.livePriorityLevel);
+  const memoryRank = rankPriorityLevel(memoryRisk.priorityLevel);
+
+  if (memoryRank > liveRank) return true;
+
+  return (
+    liveRank <= 2 &&
+    (args.liveFocusKind === "stability" || args.liveFocusKind === "service_load")
+  );
+}
+
+function mergeRiskLineWithMemoryDayRisk(args: {
+  liveRiskLine: string | null;
+  memoryRisk?: OperationalDayMemoryRiskPromotion | null;
+  overrideLiveRisk: boolean;
+}) {
+  const memoryRisk = args.memoryRisk ?? null;
+  if (!memoryRisk?.shouldPromote) return args.liveRiskLine;
+  if (args.overrideLiveRisk || !args.liveRiskLine) return memoryRisk.riskLine;
+
+  const sourceProbe = safeLower(
+    memoryRisk.sourceTitle || memoryRisk.sourceKind || "",
+  );
+  if (sourceProbe && safeLower(args.liveRiskLine).includes(sourceProbe)) {
+    return args.liveRiskLine;
+  }
+
+  return `${args.liveRiskLine} Nota dal diario di oggi: ${memoryRisk.riskLine}`;
+}
+
 function resolvePriorityFromSignals(args: {
   operationalSignals: NoraOperationalSignals;
   primaryArea: NoraOperationalAreaPressure | null;
@@ -1174,6 +1228,7 @@ function buildGroundingFacts(args: {
   voiceMemoryHit: boolean;
   leadRotationApplied: boolean;
   leadRotationReason: string | null;
+  memoryDayRisk?: OperationalDayMemoryRiskPromotion | null;
 }) {
   const {
     operationalSignals,
@@ -1185,6 +1240,7 @@ function buildGroundingFacts(args: {
     voiceMemoryHit,
     leadRotationApplied,
     leadRotationReason,
+    memoryDayRisk,
   } = args;
   const facts: string[] = [];
 
@@ -1243,6 +1299,10 @@ function buildGroundingFacts(args: {
     facts.push(`lead_rotation_reason=${leadRotationReason}`);
   }
 
+  if (memoryDayRisk?.shouldPromote) {
+    facts.push(...memoryDayRisk.facts);
+  }
+
   return facts;
 }
 
@@ -1258,6 +1318,7 @@ function buildPromptBlock(args: {
   voiceLeadLine: string | null;
   leadRotationApplied: boolean;
   leadRotationReason: string | null;
+  memoryDayRisk?: OperationalDayMemoryRiskPromotion | null;
   groundingFacts: string[];
 }) {
   const lines: string[] = [];
@@ -1316,6 +1377,11 @@ function buildPromptBlock(args: {
     lines.push(`DOPO_QUESTO: ${args.afterThisLine}`);
   }
 
+  if (args.memoryDayRisk?.shouldPromote) {
+    lines.push("MEMORY_DAY_RISK_USED: yes");
+    lines.push(`MEMORY_DAY_RISK_NOTE: ${args.memoryDayRisk.promptLine}`);
+  }
+
   if (args.groundingFacts.length) {
     lines.push("FACTS");
     for (const fact of args.groundingFacts) {
@@ -1333,6 +1399,7 @@ export function buildOperationalAnswerGrounding(args: {
   uiContext?: AssistantUiContext | null;
   voiceMemory?: NoraOperationalVoiceMemory | null;
   serviceStartSummary?: ServiceStartMemorySummary | null;
+  operationalDayMemoryRisk?: OperationalDayMemoryRiskPromotion | null;
 }): NoraOperationalAnswerGrounding {
   const brainDecision = args.brainDecision ?? null;
   const operationalSignalsInput = args.operationalSignals ?? null;
@@ -1340,6 +1407,7 @@ export function buildOperationalAnswerGrounding(args: {
   const uiContext = args.uiContext ?? null;
   const voiceMemory = args.voiceMemory ?? null;
   const serviceStartSummary = args.serviceStartSummary ?? null;
+  const operationalDayMemoryRisk = args.operationalDayMemoryRisk ?? null;
 
   const fallback: NoraOperationalAnswerGrounding = {
     shouldUse: false,
@@ -1359,6 +1427,8 @@ export function buildOperationalAnswerGrounding(args: {
     voiceMemoryHit: false,
     leadRotationApplied: false,
     leadRotationReason: null,
+    memoryDayRiskUsed: false,
+    memoryDayRiskSource: null,
     groundedSummary: "",
     groundedAnswer: "",
     groundingFacts: [],
@@ -1378,15 +1448,26 @@ export function buildOperationalAnswerGrounding(args: {
   const operationalSignals: NoraOperationalSignals = operationalSignalsInput;
 
   const primaryArea = pickPrimaryAreaPressure(operationalSignals.areaPressure);
-  const focusKind = resolveFocusKind({
+  const liveFocusKind = resolveFocusKind({
     operationalSignals,
     primaryArea,
   });
 
-  const priorityLevel = resolvePriorityFromSignals({
+  const livePriorityLevel = resolvePriorityFromSignals({
     operationalSignals,
     primaryArea,
   });
+  const shouldPromoteMemoryDayRisk = shouldPromoteMemoryDayRiskIntoGrounding({
+    livePriorityLevel,
+    liveFocusKind,
+    memoryRisk: operationalDayMemoryRisk,
+  });
+  const focusKind = shouldPromoteMemoryDayRisk
+    ? operationalDayMemoryRisk?.focusKind || liveFocusKind
+    : liveFocusKind;
+  const priorityLevel = shouldPromoteMemoryDayRisk
+    ? operationalDayMemoryRisk?.priorityLevel || livePriorityLevel
+    : livePriorityLevel;
 
   let primaryFocus: string | null;
   let reasonLine: string | null;
@@ -1416,15 +1497,33 @@ export function buildOperationalAnswerGrounding(args: {
       break;
 
     case "issues":
-      primaryFocus = "criticità aperte";
-      reasonLine = buildIssuesReason(operationalSignals.openIssues);
-      nextActionLine = buildNextActionForIssues();
+      primaryFocus =
+        operationalDayMemoryRisk?.shouldPromote && shouldPromoteMemoryDayRisk
+          ? operationalDayMemoryRisk.sourceTitle || "criticita del giorno"
+          : "criticità aperte";
+      reasonLine =
+        operationalDayMemoryRisk?.shouldPromote && shouldPromoteMemoryDayRisk
+          ? operationalDayMemoryRisk.reasonLine
+          : buildIssuesReason(operationalSignals.openIssues);
+      nextActionLine =
+        operationalDayMemoryRisk?.shouldPromote && shouldPromoteMemoryDayRisk
+          ? operationalDayMemoryRisk.nextActionLine
+          : buildNextActionForIssues();
       break;
 
     case "special_notes":
-      primaryFocus = "note sensibili";
-      reasonLine = buildSpecialNotesReason(todayStatus);
-      nextActionLine = buildNextActionForSpecialNotes(todayStatus);
+      primaryFocus =
+        operationalDayMemoryRisk?.shouldPromote && shouldPromoteMemoryDayRisk
+          ? operationalDayMemoryRisk.sourceTitle || "punto sensibile del giorno"
+          : "note sensibili";
+      reasonLine =
+        operationalDayMemoryRisk?.shouldPromote && shouldPromoteMemoryDayRisk
+          ? operationalDayMemoryRisk.reasonLine
+          : buildSpecialNotesReason(todayStatus);
+      nextActionLine =
+        operationalDayMemoryRisk?.shouldPromote && shouldPromoteMemoryDayRisk
+          ? operationalDayMemoryRisk.nextActionLine
+          : buildNextActionForSpecialNotes(todayStatus);
       break;
 
     case "service_load":
@@ -1461,7 +1560,7 @@ export function buildOperationalAnswerGrounding(args: {
       break;
   }
 
-  const riskLine = buildRiskLine({
+  const liveRiskLine = buildRiskLine({
     focusKind,
     priorityLevel,
     operationalSignals,
@@ -1469,6 +1568,11 @@ export function buildOperationalAnswerGrounding(args: {
     todayStatus,
     uiContext,
     serviceStartSummary,
+  });
+  const riskLine = mergeRiskLineWithMemoryDayRisk({
+    liveRiskLine,
+    memoryRisk: operationalDayMemoryRisk,
+    overrideLiveRisk: shouldPromoteMemoryDayRisk,
   });
 
   const afterThisLine = buildAfterThisLine({
@@ -1515,6 +1619,7 @@ export function buildOperationalAnswerGrounding(args: {
     voiceMemoryHit: leadRotation.voiceMemoryHit,
     leadRotationApplied: leadRotation.rotationApplied,
     leadRotationReason: leadRotation.rotationReason,
+    memoryDayRisk: operationalDayMemoryRisk,
   });
 
   const groundedSummary = [
@@ -1555,6 +1660,7 @@ export function buildOperationalAnswerGrounding(args: {
     voiceLeadLine,
     leadRotationApplied: leadRotation.rotationApplied,
     leadRotationReason: leadRotation.rotationReason,
+    memoryDayRisk: operationalDayMemoryRisk,
     groundingFacts,
   });
 
@@ -1576,6 +1682,11 @@ export function buildOperationalAnswerGrounding(args: {
     voiceMemoryHit: leadRotation.voiceMemoryHit,
     leadRotationApplied: leadRotation.rotationApplied,
     leadRotationReason: leadRotation.rotationReason,
+    memoryDayRiskUsed: !!operationalDayMemoryRisk?.shouldPromote,
+    memoryDayRiskSource:
+      operationalDayMemoryRisk?.sourceTitle ||
+      operationalDayMemoryRisk?.sourceKind ||
+      null,
     groundedSummary,
     groundedAnswer,
     groundingFacts,

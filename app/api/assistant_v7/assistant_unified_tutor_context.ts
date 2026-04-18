@@ -22,8 +22,8 @@ import {
   getDirectorContextDate,
 } from "./assistant_director_context";
 import {
-  buildMemoryContextText,
   fetchMemoryContextSoft,
+  splitMemoryContext,
 } from "./assistant_memory_context";
 import {
   sanitizeUiContext,
@@ -74,6 +74,9 @@ export type UnifiedTutorContext = {
   memoryContextItems: MemoryContextItem[];
   memoryContextText: string;
   memoryContextUsed: boolean;
+  memoryDayContextItems: MemoryContextItem[];
+  memoryDayContextText: string;
+  memoryDayContextUsed: boolean;
   routingDecision: RagGateDecision;
   contextSufficiencyScore: number;
   ragAttempted: boolean;
@@ -173,8 +176,11 @@ export async function fetchUnifiedTutorContext(opts: {
   const operationalSignals = buildOperationalSignalsFromTodayStatus(todayStatus);
   const operationalSignalsUsed = !!operationalSignals;
 
-  const memoryContextText = buildMemoryContextText(memoryItems);
+  const memoryContextSplit = splitMemoryContext(memoryItems);
+  const memoryContextText = memoryContextSplit.continuityText;
   const memoryContextUsed = memoryContextText.trim().length > 0;
+  const memoryDayContextText = memoryContextSplit.operationalDayText;
+  const memoryDayContextUsed = memoryDayContextText.trim().length > 0;
 
   const docsContextText = docsAssist.contextText || "";
   const docsUsed = docsContextText.trim().length > 0;
@@ -300,9 +306,12 @@ export async function fetchUnifiedTutorContext(opts: {
     todayStatusUsed: !!todayStatus,
     operationalSignals,
     operationalSignalsUsed,
-    memoryContextItems: memoryItems,
+    memoryContextItems: memoryContextSplit.continuityItems,
     memoryContextText,
     memoryContextUsed,
+    memoryDayContextItems: memoryContextSplit.operationalDayItems,
+    memoryDayContextText,
+    memoryDayContextUsed,
     operationalPriority: operationalPriorityDecision.priority,
     operationalPriorityReason: operationalPriorityDecision.reason,
     routingDecision,

@@ -5,9 +5,9 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit reale noto in continuita: `7615e67`
-- Step corrente: `N.memory.3`
-- Stato step: aperto lato intelligenza Nora, con memoria operativa locale server-side corta appena introdotta sopra `N.brain.1`
+- Ultimo commit reale noto in continuita: `d013c14`
+- Step corrente: `N.memory.5`
+- Stato step: aperto lato intelligenza Nora, con promozione fail-closed dei rischi del giorno dentro il grounding operativo
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -86,6 +86,18 @@
 - la memoria locale deriva snapshot anche dal `taskState`, cosi la continuita non dipende solo dal browser
 - il merge con il client resta fail-closed: i segnali freschi del client restano davanti, la memoria locale entra solo come fallback
 - la memoria locale tiene anche un segnale leggero di movimento del blocco: `advancing`, `stalled`, `stuck`
+- Step serio chiuso adesso:
+- la memoria DB del giorno viene ora divisa in:
+- continuita operativa vera
+- day context operativo secondario
+- la lane memory e il relativo prompt block leggono ora solo la continuita vera
+- briefing e debrief tornano disponibili dentro la continuita e non vengono piu filtrati via dal fetch
+- il day context resta disponibile ma separato, cosi Nora non tratta piu tutto il passato come stesso tipo di memoria
+- Step serio chiuso adesso:
+- la memoria del giorno puo ora promuovere un rischio operativo presente solo quando vede segnali forti e ancora vivi della stessa giornata
+- la promozione e piccola e deterministica: non allarga il runtime e non trasforma tutto lo storico in continuita
+- alert HACCP, override sensibili e alcune criticita del giorno possono ora entrare nel grounding come motivo, rischio e prossima mossa
+- il live del turno resta davanti: la memoria promossa non scavalca un quadro gia urgente e gia chiaro
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -94,5 +106,5 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Regole vive: uno step alla volta, prima verifica reale, patch minima, fail-closed, linguaggio da ristoratore
-- In `N.memory.3` la memoria locale del blocco deve restare corta, fail-closed e deterministica: niente memoria pesante travestita, niente miscela tra contesto vivo e sapere stabile
+- In `N.memory.5` il day context puo promuovere solo rischi forti e della stessa giornata: niente storico vecchio spacciato per urgenza presente
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050

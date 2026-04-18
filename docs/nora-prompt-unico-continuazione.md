@@ -55,6 +55,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - il lead task-state apre ora prima dal punto bloccante, poi dalla prossima mossa utile
 - Nora ha ora anche una memoria operativa locale server-side corta per conversazione, usata solo come fallback quando il client arriva piu scarico
 - questa memoria locale puo derivare continuita anche dal task state e tiene un movimento leggero del blocco: advancing, stalled, stuck
+- Nora separa ora meglio anche la memoria DB del giorno:
+- continuita operativa vera
+- storico operativo del giorno
+- briefing e debrief rientrano di nuovo nella corsia giusta di continuita
+- Nora puo ora promuovere in modo fail-closed alcuni rischi del giorno dentro il grounding operativo, senza trasformare tutto lo storico in continuita
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`
@@ -85,6 +90,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - far evolvere Nora da sola continuita di blocco a scelta piu intenzionale della manovra di sblocco quando il task resta fermo
 - spingere memoria/continuita piu persistente oltre snapshot breve e task-state locale
 - separare meglio continuita locale conversazione e memoria operativa del giorno
+- affinare quando una memoria del giorno promossa deve restare rinforzo e quando deve diventare vera regia di turno
 - migliorare il riaggancio tra:
 - setup
 - staff

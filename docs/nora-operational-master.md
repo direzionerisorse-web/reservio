@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit reale pushato noto: `7615e67`
+- Ultimo commit reale pushato noto: `d013c14`
 
 ## Regole Vive
 - Uno step alla volta
@@ -107,6 +107,28 @@
 - `3_groq_and_rag.ts` legge ora questa memoria locale all'inizio, la usa nelle stesse corsie gia vive e la riscrive solo quando il blocco operativo ha abbastanza sostanza
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_local_operational_memory.ts app/api/assistant_v7/3_groq_and_rag.ts`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.memory.4`:
+- la memoria Nora del giorno da DB e ora separata meglio dalla memoria di continuita vera
+- `assistant_memory_context.ts` distingue ora tra:
+- memoria continuita operativa: briefing, debrief, passaggi consegne, apertura/chiusura e follow-up operativi
+- memoria operativa del giorno: contesto storico utile ma non da trattare come filo aperto di default
+- la lane `memory_continuity_reply` e il relativo prompt block si appoggiano ora solo sugli item di continuita davvero utili
+- il contesto operativo del giorno resta ancora disponibile nel prompt, ma come corsia separata e secondaria
+- briefing e debrief non vengono piu esclusi dal fetch DB, quindi Nora puo usarli quando servono davvero a riprendere il filo
+- `assistant_unified_tutor_context.ts` esporta ora separatamente memoria continuita e memoria day context
+- `3_groq_and_rag.ts` logga e passa entrambe le corsie senza mischiarle
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_memory_context.ts app/api/assistant_v7/assistant_unified_tutor_context.ts app/api/assistant_v7/3_groq_and_rag.ts`
+- verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.memory.5`:
+- la memoria operativa del giorno puo ora promuovere in modo fail-closed un rischio presente solo quando vede segnali forti e della stessa giornata
+- la promozione non riapre una lane memory generica: estrae solo pochi segnali deterministici da usare nel grounding operativo
+- Nora puo quindi riprendere alert HACCP, override sensibili o criticita del giorno anche quando il live del momento non le sta ancora spingendo abbastanza
+- il live resta davanti: la memoria del giorno non ribalta un quadro gia urgente o gia chiaro, ma puo alzare un quadro troppo neutro o troppo generico
+- `assistant_memory_context.ts` costruisce ora una promozione piccola, leggibile e tenant-safe del rischio day context
+- `assistant_operational_answer_grounding.ts` usa questa promozione per rinforzare o promuovere priorita, motivo, rischio e prossima mossa
+- `3_groq_and_rag.ts` passa il segnale al grounding e lo rende visibile anche nel meta Nora
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_memory_context.ts app/api/assistant_v7/assistant_operational_answer_grounding.ts app/api/assistant_v7/3_groq_and_rag.ts`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -123,6 +145,8 @@
 - continuita task-state ora parla piu da direttrice operativa del locale: prima nodo da chiudere, poi passo utile, senza riaprire panoramiche piatte
 - Nora puo ora tenere il filo del singolo locale anche se al turno dopo manca parte della continuita client, finche la conversazione resta fresca e coerente
 - la continuita non vive piu solo nel browser: esiste anche una memoria locale server-side corta che protegge il blocco operativo vivo
+- la memoria DB del giorno non pesa piu come continuita indistinta: continuita vera e memoria del giorno sono ora due strati separati
+- briefing, debrief e passaggi consegne rientrano ora nella corsia giusta di continuita operativa
 - Gap adesso piu importante:
 - memoria conversazionale piu ampia e priorita persistenti oltre il filo breve
 - Gap architetturale diventato urgente:
@@ -141,7 +165,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.memory.3` Continuita operativa locale server-side corta, proprietaria e fail-closed
+- `N.memory.5` Promozione fail-closed del rischio presente dalla memoria del giorno
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -157,6 +181,9 @@
 - memoria operativa del giorno da DB
 - stato vivo del task
 - segnali live del turno
+- Nora deve imparare ancora meglio:
+- quando il passato serve solo come sfondo del giorno
+- quando il passato e davvero continuita utile da riprendere
 - Nora deve capire sempre meglio anche cosa e WePAX come sistema del locale:
 - setup del prodotto
 - dominio operativo vivo
@@ -166,29 +193,27 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.memory.3`
-- Obiettivo: fare in modo che Nora tenga il blocco operativo del locale anche senza dipendere ogni volta dallo snapshot client del browser
+- Nome blocco: `N.memory.5`
+- Obiettivo: fare in modo che Nora capisca quando uno storico del giorno smette di essere sfondo e diventa rischio operativo presente
 - Bersagli:
-- continuita locale server-side della conversazione
-- merge fail-closed tra segnali client e segnali locali Nora
-- step, prossima mossa, domanda bloccante e domini protetti
-- movimento del blocco: avanzamento, stallo, incastro
+- promozione fail-closed dei rischi del giorno solo su segnali forti
+- uso della promozione dentro il grounding, non come memoria vaga
+- live ancora prioritario rispetto al passato
+- nessuna caduta in memory continuity generica per colpa del day context
 - Criterio di riuscita:
-- Nora non perde subito il blocco del locale quando al turno dopo il client manda meno contesto
-- Nora riprende meglio il lavoro aperto anche con continuita browser incompleta ma conversazione ancora fresca
-- Nora sembra piu proprietaria del locale e meno dipendente dal modulo aperto del momento
+- Nora non tratta il day context come lane di continuita
+- Nora sa pero promuovere un alert o una criticita del giorno quando il quadro live e troppo neutro
+- il rischio promosso entra in priorita, motivo, rischio e prossima mossa del grounding
 - Implementazione locale chiusa in questo step:
-- nuovo file `assistant_local_operational_memory.ts` con TTL corto per conversazione `restaurantId::sessionId`
-- la memoria locale salva recent turn e snapshot operativo solo se il blocco ha abbastanza sostanza
-- la memoria locale puo derivare snapshot anche dal `taskState`, non solo dal payload client
-- `3_groq_and_rag.ts` legge questa memoria all'inizio, fonde i segnali col client e li riusa su brain, agenda, snapshot recovery, lane bias e shaping
-- la memoria locale tiene anche `motionState` e `motionTurns` con logica minima di stallo
+- `assistant_memory_context.ts` estrae ora una promozione piccola di rischio dal day context
+- `assistant_operational_answer_grounding.ts` integra questa promozione in modo deterministico e fail-closed
+- `3_groq_and_rag.ts` passa il segnale al grounding e lo rende visibile anche nel meta finale
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
 - Quando mancano fonti forti, non deve gelarsi: deve restare utile, contestuale e guidare bene il prossimo passo
 - La UI di Nora deve tenere il verde ristoratore e dare a Nora una grammatica visiva da chat umana elegante
-- Il prossimo step tecnico da eseguire e separare meglio memoria locale conversazione e memoria operativa del giorno, non un altro refactor UI grosso
-- In `N.memory.3` la memoria locale deve restare corta, fail-closed e separata da docs, few-shot, sapere stabile e memoria DB del giorno
+- Il prossimo step tecnico da eseguire e affinare quando questo rischio promosso del giorno deve restare semplice rinforzo e quando deve diventare vera regia di turno
+- In `N.memory.5` memoria continuita e memoria del giorno restano separate, corte e fail-closed, ma il day context puo promuovere solo segnali forti della stessa giornata
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale

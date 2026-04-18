@@ -66,6 +66,7 @@ import {
   type AssistantUiContext,
 } from "./assistant_nora_prompt";
 import {
+  buildOperationalDayMemoryRiskPromotion,
   pickLatestServiceStartMemorySummary,
   type MemoryContextItem,
 } from "./assistant_memory_context";
@@ -1685,6 +1686,10 @@ export async function processUserMessageWithGroqBrain(
       serviceStartSummary: pickLatestServiceStartMemorySummary(
         unified.memoryContextItems,
       ),
+      operationalDayMemoryRisk: buildOperationalDayMemoryRiskPromotion({
+        items: unified.memoryDayContextItems,
+        serviceDate: unified.directorContextDate,
+      }),
     });
 
   const clarificationContinuationBias = buildClarificationContinuationBias({
@@ -1789,6 +1794,7 @@ export async function processUserMessageWithGroqBrain(
       unified.responseLaneDecision.lane,
       unified.memoryContextItems,
     ),
+    unified.memoryDayContextText,
     clientOperationalContinuityPromptBlock,
     clientOperationalSnapshotPromptBlock,
     lightOperationalFollowUpContext?.promptBlock || "",
@@ -1947,6 +1953,8 @@ export async function processUserMessageWithGroqBrain(
         directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
         memoryContextUsed: unified.memoryContextUsed,
         memoryContextCount: unified.memoryContextItems.length,
+        memoryDayContextUsed: unified.memoryDayContextUsed,
+        memoryDayContextCount: unified.memoryDayContextItems.length,
         memoryDriven:
           unified.responseLaneDecision.lane === "memory_continuity_reply" &&
           unified.memoryContextUsed,
@@ -2077,6 +2085,8 @@ export async function processUserMessageWithGroqBrain(
         director_context: compactDirectorContextForMeta(unified.directorSnapshot),
         memory_context_used: unified.memoryContextUsed,
         memory_context_count: unified.memoryContextItems.length,
+        memory_day_context_used: unified.memoryDayContextUsed,
+        memory_day_context_count: unified.memoryDayContextItems.length,
         memory_driven:
           unified.responseLaneDecision.lane === "memory_continuity_reply" &&
           unified.memoryContextUsed,
@@ -2618,6 +2628,38 @@ export async function processUserMessageWithGroqBrain(
       })
       .filter(Boolean);
   }
+  if (unified.memoryDayContextUsed) {
+    meta.memoryDayContextKinds = Array.from(
+      new Set(
+        unified.memoryDayContextItems
+          .map((x: MemoryContextItem) => String(x.kind || "").trim())
+          .filter(Boolean),
+      ),
+    );
+    meta.memoryDayContextLead = unified.memoryDayContextItems
+      .slice(0, 2)
+      .map((x: MemoryContextItem) => {
+        const kind = String(x.kind || "").trim();
+        const date =
+          typeof x.service_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.service_date)
+            ? x.service_date.slice(5)
+            : "";
+        const title = String(x.title || "").trim();
+        const summary = String(x.summary || "").trim();
+        const merged =
+          title && summary && title.toLowerCase() !== summary.toLowerCase()
+            ? `${title} - ${summary}`
+            : title || summary;
+        const compact = merged.replace(/\s+/g, " ").trim();
+        if (!compact) return null;
+        return [kind || "memory", date, compact].filter(Boolean).join(": ");
+      })
+      .filter(Boolean);
+  }
+  if (operationalAnswerGrounding.memoryDayRiskUsed) {
+    meta.memoryDayRiskUsed = true;
+    meta.memoryDayRiskSource = operationalAnswerGrounding.memoryDayRiskSource;
+  }
 
   if (modelJson.flow?.type) {
     if (isLightOperationalFlowType(modelJson.flow.type)) {
@@ -2722,6 +2764,8 @@ export async function processUserMessageWithGroqBrain(
       director_context: compactDirectorContextForMeta(unified.directorSnapshot),
       memory_context_used: unified.memoryContextUsed,
       memory_context_count: unified.memoryContextItems.length,
+      memory_day_context_used: unified.memoryDayContextUsed,
+      memory_day_context_count: unified.memoryDayContextItems.length,
       operational_signals_used: unified.operationalSignalsUsed,
       operational_signals_summary:
         unified.operationalSignals?.shortSummary || null,
