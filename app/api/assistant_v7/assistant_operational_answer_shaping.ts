@@ -795,14 +795,55 @@ function buildClientOperationalSnapshotLead(
       ? Math.max(0, snapshot.motionTurns)
       : 0;
   const currentStep = String(snapshot.currentStep || "").trim();
+  const setupScope = String(snapshot.setupScope || "").trim();
+  const dept = String(snapshot.department || "").trim();
+  const reservationFocus = String(snapshot.reservationFocus || "").trim();
+  const scopeTime = String(snapshot.timeframe || "").trim();
+  const scopeService = String(snapshot.serviceMoment || "").trim();
+  const staffScope = [dept, scopeTime, scopeService].filter(Boolean).join(" ");
+  const reservationScope = [reservationFocus, scopeTime, scopeService]
+    .filter(Boolean)
+    .join(" ");
 
   if (motionState === "stuck" && pendingQuestion) {
-    return motionTurns >= 4
-      ? `Siamo ancora incastrati su questo punto da ${motionTurns} passaggi: ${pendingQuestion}`
-      : `Qui ci stiamo incartando sullo stesso punto: ${pendingQuestion}`;
+    const stuckLead =
+      motionTurns >= 4
+        ? `Siamo ancora incastrati su questo punto da ${motionTurns} passaggi`
+        : "Qui ci stiamo incartando sullo stesso punto";
+    if (taskDomain === "setup") {
+      return setupScope
+        ? `${stuckLead}: chiudiamo prima ${setupScope}: ${pendingQuestion}`
+        : `${stuckLead}: chiudiamo prima questo pezzo del setup: ${pendingQuestion}`;
+    }
+    if (taskDomain === "staff") {
+      return staffScope
+        ? `${stuckLead}: stringiamo sulla squadra ${staffScope}: ${pendingQuestion}`
+        : `${stuckLead}: stringiamo sulla squadra: ${pendingQuestion}`;
+    }
+    if (taskDomain === "reservations") {
+      return reservationScope
+        ? `${stuckLead}: chiudiamo prima ${reservationScope}: ${pendingQuestion}`
+        : `${stuckLead}: chiudiamo prima il nodo prenotazioni aperto: ${pendingQuestion}`;
+    }
+    return `${stuckLead}: ${pendingQuestion}`;
   }
 
   if (motionState === "stalled" && nextAction) {
+    if (taskDomain === "setup") {
+      return setupScope
+        ? `Restiamo su ${setupScope} senza saltare ad altro: ${nextAction}`
+        : `Restiamo sul setup aperto senza saltare ad altro: ${nextAction}`;
+    }
+    if (taskDomain === "staff") {
+      return staffScope
+        ? `Restiamo sulla squadra ${staffScope} senza cambiare binario: ${nextAction}`
+        : `Restiamo sulla squadra senza cambiare binario: ${nextAction}`;
+    }
+    if (taskDomain === "reservations") {
+      return reservationScope
+        ? `Restiamo su ${reservationScope} senza riaprire altro: ${nextAction}`
+        : `Restiamo sulle prenotazioni aperte senza riaprire altro: ${nextAction}`;
+    }
     return `Restiamo su questo blocco senza allargarci: ${nextAction}`;
   }
 
@@ -811,7 +852,6 @@ function buildClientOperationalSnapshotLead(
   }
 
   if (taskDomain === "setup") {
-    const setupScope = String(snapshot.setupScope || "").trim();
     if (nextAction) {
       return setupScope
         ? `Restiamo su ${setupScope}: ${nextAction}`
@@ -825,9 +865,7 @@ function buildClientOperationalSnapshotLead(
   }
 
   if (taskDomain === "staff") {
-    const dept = String(snapshot.department || "").trim();
-    const when = String(snapshot.timeframe || "").trim();
-    const scope = [dept, when].filter(Boolean).join(" ");
+    const scope = [dept, scopeTime].filter(Boolean).join(" ");
     if (nextAction) {
       return scope
         ? `Restiamo sul piano staff ${scope}: ${nextAction}`
@@ -836,10 +874,7 @@ function buildClientOperationalSnapshotLead(
   }
 
   if (taskDomain === "reservations") {
-    const focus = String(snapshot.reservationFocus || "").trim();
-    const when = String(snapshot.timeframe || "").trim();
-    const service = String(snapshot.serviceMoment || "").trim();
-    const scope = [focus, when, service].filter(Boolean).join(" ");
+    const scope = [reservationFocus, scopeTime, scopeService].filter(Boolean).join(" ");
     if (nextAction) {
       return scope
         ? `Restiamo su ${scope}: ${nextAction}`

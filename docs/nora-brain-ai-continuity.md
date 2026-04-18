@@ -5,9 +5,9 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit reale noto in continuita: `6d48c03`
+- Ultimo commit reale noto in continuita: `d4064a8`
 - Step corrente: `N.memory.2`
-- Stato step: avanzato, con memoria breve allargata senza refactor distruttivi
+- Stato step: avanzato, con memoria breve allargata e manovra di sblocco piu mirata senza refactor distruttivi
 - File vivi confermati:
 - `components/AssistantWidget.tsx`
 - `app/api/assistant_v7/4_operations.ts`
@@ -46,10 +46,15 @@
 - Questo snapshot puo ora aiutare anche la forma finale della risposta, cosi Nora non solo resta nel blocco giusto ma ci parla con piu precisione operativa
 - Lo snapshot traccia ora anche il movimento del blocco nel tempo con stato leggero di avanzamento o stallo, utile per capire quando Nora deve stringere il focus invece di allargarsi
 - Se lo snapshot segnala un blocco fermo o incartato e arriva un follow-up breve, Nora puo ora usare questo segnale anche per cambiare strategia locale di risposta e riportare l'attenzione sul nodo pendente o sulla prossima azione utile
+- Questa manovra locale ora distingue meglio i domini:
+- setup: non salta su altro modulo finche il pezzo aperto non si chiude
+- staff: resta sulla squadra e, se il follow-up passa in Director, tratta Director solo come regia
+- prenotazioni: resta sulle prenotazioni aperte e usa Director solo per leggere la pressione del turno
 - Nora riceve ora anche un contesto nativo WePAX con dominio del momento e mappa operativa collegata
 - setup del locale e agenda/task state sono stati riallineati sul topic `setup`
-- Prossimo punto da valutare dopo verifica reale:
-- capire se serve una passata mirata ancora piu fine sul riaggancio tra moduli diversi, soprattutto setup, staff, director e prenotazioni, dopo questo primo scudo cross-modulo
+- Protocollo operativo aggiornato:
+- i controlli finali vengono passati come comandi pronti all'utente
+- il push parte solo dopo risposta utente `verde`
 
 ## Prompt Unico Di Continuazione
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`

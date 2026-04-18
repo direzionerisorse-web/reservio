@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit reale pushato noto: `6d48c03`
+- Ultimo commit reale pushato noto: `d4064a8`
 
 ## Regole Vive
 - Uno step alla volta
@@ -36,6 +36,8 @@
 - Nessun cross-tenant leak
 - Linguaggio da ristoratore, non da sviluppatore
 - Ogni evoluzione Nora va pensata anche in chiave Assistant, Director, Docs, Memory e training staff
+- I controlli finali vanno passati all'utente come comandi pronti da eseguire
+- Il push si fa solo dopo conferma esplicita utente con esito verde
 
 ## Pipeline Unica
 - Stato attuale: Nora sta uscendo dalla fase di sola utility e si sta spostando verso una presenza operativa piu umana, piu continua e piu leggibile
@@ -65,8 +67,10 @@
 - lo snapshot operativo strutturato entra ora anche nel shaping finale della risposta, cosi Nora parla piu dal blocco vivo e meno da un contesto generico
 - lo snapshot operativo strutturato traccia ora anche il movimento del blocco aperto: se sta avanzando, tenendo il punto o si sta incartando sullo stesso passaggio
 - se il blocco risulta fermo o incartato e il follow-up e corto, Nora puo ora cambiare tattica localmente: stringe sul nodo ancora aperto o sulla prossima mossa utile invece di allargare la risposta
+- la manovra di sblocco ora distingue meglio setup, staff e prenotazioni
+- se il follow-up corto arriva in Director ma il blocco aperto e su setup, staff o prenotazioni, Nora usa Director come regia e non cambia binario operativo
 - Prossimo step operativo:
-- memoria Nora piu ampia e piu umana oltre il filo corto gia attivo
+- verificare se serve un ulteriore affinamento della scelta manovra tra staff, prenotazioni e Director nei casi piu ibridi o ambigui
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:

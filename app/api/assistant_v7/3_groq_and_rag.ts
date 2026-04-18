@@ -565,9 +565,15 @@ function buildClientOperationalSnapshotRecoveryDecision(args: {
     nextUsefulAction?: string;
     primaryPendingQuestion?: string;
     riskLabel?: string;
+    timeframe?: string;
+    serviceMoment?: string;
+    reservationFocus?: string;
+    department?: string;
+    setupScope?: string;
   } | null;
   activeFlowType?: string | null;
   existingData?: Record<string, unknown> | null;
+  uiContext?: AssistantUiContext | null;
 }) {
   const snapshot = args.snapshot;
   if (!snapshot || typeof snapshot !== "object") return null;
@@ -581,7 +587,12 @@ function buildClientOperationalSnapshotRecoveryDecision(args: {
   const riskLabel = String(snapshot.riskLabel || "").trim();
   const currentStep = String(snapshot.currentStep || "").trim();
   const taskKind = String(snapshot.taskKind || "").trim();
-  const taskDomain = String(snapshot.taskDomain || "").trim();
+  const taskDomain = normalizeClientContinuityText(snapshot.taskDomain);
+  const timeframe = normalizeClientContinuityText(snapshot.timeframe);
+  const serviceMoment = normalizeClientContinuityText(snapshot.serviceMoment);
+  const reservationFocus = normalizeClientContinuityText(snapshot.reservationFocus);
+  const department = normalizeClientContinuityText(snapshot.department);
+  const setupScope = normalizeClientContinuityText(snapshot.setupScope);
   const motionTurns =
     typeof snapshot.motionTurns === "number" && Number.isFinite(snapshot.motionTurns)
       ? Math.max(0, snapshot.motionTurns)
@@ -597,6 +608,55 @@ function buildClientOperationalSnapshotRecoveryDecision(args: {
   const riskLead = riskLabel
     ? `Il rischio da tenere vivo qui e ${riskLabel}.`
     : "";
+  const pathname = normalizeClientContinuityText(args.uiContext?.pathname);
+  const pageKey = normalizeClientContinuityText(args.uiContext?.pageKey);
+  const moduleKey = normalizeClientContinuityText(args.uiContext?.moduleKey);
+  const uiIsDirector =
+    pathname.includes("/admin/director") ||
+    pageKey.includes("director") ||
+    moduleKey.includes("director");
+  const staffScope = [department, timeframe, serviceMoment].filter(Boolean).join(" ");
+  const reservationScope = [reservationFocus, timeframe, serviceMoment]
+    .filter(Boolean)
+    .join(" ");
+  const setupScopeLabel =
+    setupScope === "identity"
+      ? "anagrafica del locale"
+      : setupScope === "areas_tables"
+        ? "sale e tavoli"
+        : setupScope === "booking_rules"
+          ? "regole prenotazioni"
+          : setupScope === "team_access"
+            ? "accessi squadra"
+            : "";
+  const maneuverLead =
+    taskDomain === "setup"
+      ? uiIsDirector
+        ? setupScopeLabel
+          ? `Dal Director teniamo il quadro, ma la manovra vera resta su ${setupScopeLabel}.`
+          : "Dal Director teniamo il quadro, ma la manovra vera resta sul setup aperto."
+        : setupScopeLabel
+          ? `Restiamo su ${setupScopeLabel} senza saltare ad altro.`
+          : "Restiamo sul setup aperto senza saltare ad altro."
+      : taskDomain === "staff"
+        ? uiIsDirector
+          ? staffScope
+            ? `Il Director qui ci serve solo come regia: la mossa vera resta sulla squadra ${staffScope}.`
+            : "Il Director qui ci serve solo come regia: la mossa vera resta sulla squadra."
+          : staffScope
+            ? `Restiamo sulla squadra ${staffScope} senza cambiare binario.`
+            : "Restiamo sulla squadra senza cambiare binario."
+        : taskDomain === "reservations"
+          ? uiIsDirector
+            ? reservationScope
+              ? `Il Director qui ci aiuta a leggere la pressione, ma la mossa vera resta su ${reservationScope}.`
+              : "Il Director qui ci aiuta a leggere la pressione, ma la mossa vera resta sulle prenotazioni aperte."
+            : reservationScope
+              ? `Restiamo su ${reservationScope} senza riaprire altri moduli.`
+              : "Restiamo sulle prenotazioni aperte senza riaprire altri moduli."
+          : taskDomain === "operations" && uiIsDirector
+            ? "Usiamo il Director solo per tenere il polso, ma chiudiamo prima il blocco operativo aperto."
+            : domainLead;
   const stuckLead =
     motionState === "stuck"
       ? motionTurns >= 4
@@ -607,7 +667,7 @@ function buildClientOperationalSnapshotRecoveryDecision(args: {
   const answer = pendingQuestion
     ? [
         stuckLead,
-        domainLead,
+        maneuverLead,
         stepLead,
         `Chiudiamo prima questo nodo: ${pendingQuestion}`,
         riskLead,
@@ -617,7 +677,7 @@ function buildClientOperationalSnapshotRecoveryDecision(args: {
         .join(" ")
     : [
         stuckLead,
-        domainLead,
+        maneuverLead,
         stepLead,
         `Non allarghiamo adesso: facciamo solo questa mossa: ${nextUsefulAction}`,
         riskLead,
@@ -2693,6 +2753,7 @@ export async function processUserMessageWithGroqBrain(
       userMessage: normalizedUserMessage,
       snapshot: opts?.clientOperationalSnapshot ?? null,
       activeFlowType: activeFlowAtStart?.type || null,
+      uiContext,
       existingData:
         activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
           ? (activeFlowAtStart.data as Record<string, unknown>)
