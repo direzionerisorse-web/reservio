@@ -61,6 +61,14 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
 
   const currentStep = String(taskState.currentStep || "").trim();
   const nextAction = String(taskState.nextUsefulAction.label || "").trim();
+  const blockingQuestion = String(
+    taskState.pendingQuestions.find((question) => question.required)?.question || "",
+  ).trim();
+  const protectedDomains = Array.isArray(taskState.antiCollisionHints?.protectedDomains)
+    ? taskState.antiCollisionHints.protectedDomains
+        .map((item) => String(item || "").trim())
+        .filter(Boolean)
+    : [];
   const docTitle = String(taskState.sourceContext.ui?.docTitle || "").trim();
   const docSection = String(taskState.sourceContext.ui?.docSection || "").trim();
   const pageLabel = humanizeUi(String(taskState.sourceContext.ui?.pageKey || ""));
@@ -74,7 +82,11 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
     "CONTINUITA_LAVORO_APERTO:",
     `- lavoro_aperto: ${taskSummary}`,
     currentStep ? `- step_corrente: ${currentStep}` : "",
+    blockingQuestion ? `- nodo_da_chiudere_prima: ${blockingQuestion}` : "",
     nextAction ? `- prossimo_passo_utile: ${nextAction}` : "",
+    protectedDomains.length
+      ? `- domini_da_non_mischiare: ${protectedDomains.join(", ")}`
+      : "",
     docTitle ? `- pagina_reale_aperta: ${docTitle}` : "",
     docTitle && docSection ? `- sezione_reale_aperta: ${docSection}` : "",
     !docTitle && pageLabel ? `- pagina_reale_aperta: ${pageLabel}` : "",
@@ -93,13 +105,20 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
 
 function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
   const nextAction = String(taskState.nextUsefulAction.label || "").trim();
+  const blockingQuestion = String(
+    taskState.pendingQuestions.find((question) => question.required)?.question || "",
+  ).trim();
   const nextActionLead = nextAction
     ? `Restiamo sul filo gia aperto: ${nextAction}`
+    : "";
+  const blockingLead = blockingQuestion
+    ? `Prima chiudiamo questo punto: ${blockingQuestion}`
     : "";
   const currentStep = String(taskState.currentStep || "").trim();
 
   if (taskState.taskKind === "staff_planning") {
     return (
+      blockingLead ||
       nextActionLead ||
       "Restando sul piano staff già aperto, chiudiamo il passo utile adesso."
     );
@@ -114,7 +133,11 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
       return "La base del setup e gia in ordine, quindi portiamo avanti il locale dal blocco dopo.";
     }
 
-    return nextActionLead || "Siamo nel pezzo giusto del setup: chiudiamo quello che manca senza ripartire da zero.";
+    return (
+      blockingLead ||
+      nextActionLead ||
+      "Siamo nel pezzo giusto del setup: chiudiamo quello che manca senza ripartire da zero."
+    );
   }
 
   if (taskState.taskKind === "reservation_management") {
@@ -122,6 +145,7 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
       taskState.entityRef?.reservationFocus || taskState.collectedFacts.reservationFocus;
 
     return (
+      blockingLead ||
       nextActionLead ||
       (reservationFocus === "calendar"
         ? "Restando sul calendario prenotazioni, chiudiamo il prossimo passo utile senza allargarci."
@@ -135,6 +159,7 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
 
   if (taskState.taskKind === "table_management") {
     return (
+      blockingLead ||
       nextActionLead ||
       "Restando su sala e tavoli, chiudiamo il prossimo passo utile senza perdere il filo."
     );
@@ -142,12 +167,14 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
 
   if (taskState.taskKind === "staff_add_member") {
     return (
+      blockingLead ||
       nextActionLead ||
       "Restando sull'inserimento staff già aperto, chiudiamo il prossimo passo utile."
     );
   }
 
   return (
+    blockingLead ||
     nextActionLead ||
     "Restando sul lavoro operativo gia aperto, chiudiamo il prossimo passo utile."
   );

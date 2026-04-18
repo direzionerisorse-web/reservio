@@ -49,6 +49,12 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - snapshot operativo Nora ora traccia anche se il blocco aperto avanza o si incarta, cosi il tono finale puo stringere meglio sul collo di bottiglia vivo
 - se il blocco aperto risulta fermo o incartato e il nuovo messaggio e solo un follow-up breve, Nora puo ora deviare localmente su una manovra di sblocco piu decisa senza allargarsi ad altro
 - la manovra di sblocco ora distingue meglio setup, staff e prenotazioni e non lascia che Director rubi il binario operativo quando serve solo come regia
+- la priorita Nora puo ora usare anche uno snapshot operativo client forte per riprendersi il blocco vivo del locale
+- se il blocco aperto ha nodo pendente, prossima mossa e domini protetti, un follow-up corto non cade piu facilmente in docs o generico
+- il bias task-state espone ora anche nodo da chiudere prima e domini da non mischiare
+- il lead task-state apre ora prima dal punto bloccante, poi dalla prossima mossa utile
+- Nora ha ora anche una memoria operativa locale server-side corta per conversazione, usata solo come fallback quando il client arriva piu scarico
+- questa memoria locale puo derivare continuita anche dal task state e tiene un movimento leggero del blocco: advancing, stalled, stuck
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`
@@ -74,17 +80,18 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `docs/nora-brain-ai-continuity.md`
 
 ### Prossimo focus consigliato
-- continuare `N.arch.1`
+- tenere fermo per ora `N.arch.1`
 - rinforzare Nora come AI proprietaria WePAX senza allargare pesantemente il runtime
 - far evolvere Nora da sola continuita di blocco a scelta piu intenzionale della manovra di sblocco quando il task resta fermo
+- spingere memoria/continuita piu persistente oltre snapshot breve e task-state locale
+- separare meglio continuita locale conversazione e memoria operativa del giorno
 - migliorare il riaggancio tra:
 - setup
 - staff
 - prenotazioni
 - director
 - evitare che il pathname o il modulo aperto schiaccino una continuita operativa piu utile
-- aprire appena possibile uno step architetturale serio su `app/api/assistant_v7/3_groq_and_rag.ts`
-- alleggerire il file estraendo fuori le logiche locali non centrali di orchestrazione
+- riaprire `N.arch.1` solo dopo un altro passo reale lato intelligenza Nora
 - prima estrazione gia fatta: recovery snapshot, prompt blocks client e bias locali spostati in `assistant_client_operational_continuity.ts`
 - seconda estrazione gia fatta: prompt/context helpers e meta blocks spostati in `assistant_groq_context_blocks.ts`
 - terza estrazione gia fatta: hardening prenotazioni spostato in `assistant_groq_reservation_hardening.ts`

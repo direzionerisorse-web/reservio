@@ -241,9 +241,18 @@ export function decideNoraBrainDecision(args: {
     lastRecommendedNextStep?: string;
   } | null;
   clientOperationalSnapshot?: {
+    flowType?: string;
+    agendaKind?: string;
+    agendaTopic?: string;
+    taskKind?: string;
     taskDomain?: string;
+    motionState?: string;
+    motionTurns?: number;
     currentStep?: string;
+    nextUsefulAction?: string;
+    primaryPendingQuestion?: string;
     protectedDomains?: string[];
+    constraintLabels?: string[];
     timeframe?: string;
     serviceMoment?: string;
     reservationFocus?: string;

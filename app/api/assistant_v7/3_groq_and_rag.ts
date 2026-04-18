@@ -114,6 +114,11 @@ import {
   buildClientOperationalSnapshotRecoveryDecision,
 } from "./assistant_client_operational_continuity";
 import {
+  mergeOperationalContinuitySignals,
+  readLocalOperationalMemory,
+  writeLocalOperationalMemory,
+} from "./assistant_local_operational_memory";
+import {
   type AreaFromDB,
   buildReservationHardeningAnswer,
   cleanReservationMergePatch,
@@ -335,12 +340,21 @@ export async function processUserMessageWithGroqBrain(
     String(opts?.previousUserMessage || "").trim() ||
     conversationState.lastUserMessage ||
     "";
+  const localOperationalMemory = readLocalOperationalMemory({
+    restaurantId,
+    sessionId,
+  });
+  const effectiveOperationalContinuity = mergeOperationalContinuitySignals({
+    clientRecentTurn: opts?.clientRecentTurn ?? null,
+    clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
+    localMemory: localOperationalMemory,
+  });
+  const effectiveClientRecentTurn = effectiveOperationalContinuity.recentTurn;
+  const effectiveClientOperationalSnapshot = effectiveOperationalContinuity.snapshot;
   const clientOperationalContinuityPromptBlock =
-    buildClientOperationalContinuityPromptBlock(opts?.clientRecentTurn ?? null);
+    buildClientOperationalContinuityPromptBlock(effectiveClientRecentTurn);
   const clientOperationalSnapshotPromptBlock =
-    buildClientOperationalSnapshotPromptBlock(
-      opts?.clientOperationalSnapshot ?? null,
-    );
+    buildClientOperationalSnapshotPromptBlock(effectiveClientOperationalSnapshot);
 
   let activeFlowAtStart = getActiveFlow(
     restaurantId ?? null,
@@ -376,8 +390,8 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     uiContext,
     activeFlowType: activeFlowAtStart?.type || null,
-    clientRecentTurn: opts?.clientRecentTurn ?? null,
-    clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
+    clientRecentTurn: effectiveClientRecentTurn,
+    clientOperationalSnapshot: effectiveClientOperationalSnapshot,
   });
   const pendingFollowUpDecision = detectPendingFollowUpContract({
     userMessage: normalizedUserMessage,
@@ -506,8 +520,8 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     uiContext,
     activeFlowType: activeFlowAtStart?.type || null,
-    clientRecentTurn: opts?.clientRecentTurn ?? null,
-    clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
+    clientRecentTurn: effectiveClientRecentTurn,
+    clientOperationalSnapshot: effectiveClientOperationalSnapshot,
   });
   brainDecision = applyTaskRuntimeBrainBias({
     brainDecision,
@@ -604,30 +618,31 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     activeFlow: activeFlowAtStart,
     uiContext,
-    clientRecentTurn: opts?.clientRecentTurn ?? null,
-    clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
+    clientRecentTurn: effectiveClientRecentTurn,
+    clientOperationalSnapshot: effectiveClientOperationalSnapshot,
   });
 
   if (taskAgendaDecision.detected && taskAgendaDecision.answer && taskAgendaDecision.agenda) {
+    const taskAgendaFlowSuggested = buildTaskAgendaFlowSuggested({
+      activeFlowType:
+        taskAgendaDecision.activeFlowType ||
+        activeFlowAtStart?.type ||
+        "generic_operational_support",
+      existingData:
+        activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
+          ? (activeFlowAtStart.data as Record<string, unknown>)
+          : {},
+      agenda: taskAgendaDecision.agenda,
+      uiContext,
+      userMessage: normalizedUserMessage,
+      restaurantId,
+    });
     const reply = buildReply(taskAgendaDecision.answer, taskAgendaDecision.action || { type: "none" }, {
       intent: parsed,
       restaurantId,
       sessionId,
       uiContext: compactUiContextForMeta(uiContext),
-      flowSuggested: buildTaskAgendaFlowSuggested({
-        activeFlowType:
-          taskAgendaDecision.activeFlowType ||
-          activeFlowAtStart?.type ||
-          "generic_operational_support",
-        existingData:
-          activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
-            ? (activeFlowAtStart.data as Record<string, unknown>)
-            : {},
-        agenda: taskAgendaDecision.agenda,
-        uiContext,
-        userMessage: normalizedUserMessage,
-        restaurantId,
-      }),
+      flowSuggested: taskAgendaFlowSuggested,
     });
 
     await safeLogInteraction(
@@ -647,6 +662,22 @@ export async function processUserMessageWithGroqBrain(
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
     );
+    writeLocalOperationalMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      userMessage: normalizedUserMessage,
+      answer: reply.answer,
+      activeFlowType: taskAgendaFlowSuggested.type,
+      operationalPriority: brainDecision.operationalPriority,
+      clientRecentTurn: effectiveClientRecentTurn,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: readTaskState({
+        type: taskAgendaFlowSuggested.type,
+        step: 1,
+        data: taskAgendaFlowSuggested.data,
+      }),
+    });
 
     return {
       reply,
@@ -871,6 +902,18 @@ export async function processUserMessageWithGroqBrain(
       activeFlowType: activeFlowAtStart?.type || null,
       adaptation: interlocutorAdaptation,
     });
+    writeLocalOperationalMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      userMessage: normalizedUserMessage,
+      answer: reply.answer,
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      clientRecentTurn: effectiveClientRecentTurn,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: activeTaskState,
+    });
 
     return {
       reply,
@@ -907,6 +950,18 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       activeFlowType: activeFlowAtStart?.type || null,
       adaptation: interlocutorAdaptation,
+    });
+    writeLocalOperationalMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      userMessage: normalizedUserMessage,
+      answer: reply.answer,
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      clientRecentTurn: effectiveClientRecentTurn,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: activeTaskState,
     });
 
     return {
@@ -1053,6 +1108,18 @@ export async function processUserMessageWithGroqBrain(
       activeFlowType: activeFlowAtStart?.type || null,
       adaptation: interlocutorAdaptation,
     });
+    writeLocalOperationalMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      userMessage: normalizedUserMessage,
+      answer: reply.answer,
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      clientRecentTurn: effectiveClientRecentTurn,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: activeTaskState,
+    });
 
     return {
       reply,
@@ -1135,7 +1202,7 @@ export async function processUserMessageWithGroqBrain(
   const clientOperationalSnapshotRecoveryDecision =
     buildClientOperationalSnapshotRecoveryDecision({
       userMessage: normalizedUserMessage,
-      snapshot: opts?.clientOperationalSnapshot ?? null,
+      snapshot: effectiveClientOperationalSnapshot,
       activeFlowType: activeFlowAtStart?.type || null,
       uiContext,
       existingData:
@@ -1187,6 +1254,18 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       activeFlowType: activeFlowAtStart?.type || null,
       adaptation: interlocutorAdaptation,
+    });
+    writeLocalOperationalMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      userMessage: normalizedUserMessage,
+      answer: reply.answer,
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      clientRecentTurn: effectiveClientRecentTurn,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: activeTaskState,
     });
 
     return {
@@ -1584,8 +1663,8 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       activeFlowType: activeFlowAtStart?.type || null,
       operationalSignals: unified.operationalSignals,
-      clientRecentTurn: opts?.clientRecentTurn ?? null,
-      clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
+      clientRecentTurn: effectiveClientRecentTurn,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
     });
     operationalSituationalQuestion =
       brainDecision.operationalSituationalQuestion;
@@ -1623,7 +1702,7 @@ export async function processUserMessageWithGroqBrain(
   });
 
   const clientOperationalLaneBias = buildClientOperationalLaneBias({
-    recentTurn: opts?.clientRecentTurn ?? null,
+    recentTurn: effectiveClientRecentTurn,
     uiContext,
     userMessage: normalizedUserMessage,
     currentLane: unified.responseLaneDecision.lane,
@@ -2142,9 +2221,9 @@ export async function processUserMessageWithGroqBrain(
     parsedIntent: parsed,
     clientOperationalContinuityUsed: !!clientOperationalContinuityPromptBlock,
     clientOperationalContinuityPriority:
-      opts?.clientRecentTurn?.currentPriority || null,
+      effectiveClientRecentTurn?.currentPriority || null,
     clientOperationalContinuityIntent:
-      opts?.clientRecentTurn?.currentIntent || null,
+      effectiveClientRecentTurn?.currentIntent || null,
     clientOperationalLaneBiasApplied: !!clientOperationalLaneBias,
     clientOperationalLaneBiasReason:
       clientOperationalLaneBias?.reason || null,
@@ -2469,7 +2548,7 @@ export async function processUserMessageWithGroqBrain(
           ? clarificationContinuationBias.shapingInput
           : null,
       taskStateLead: taskStateContinuationBias?.shapingLead || null,
-      clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
       taskRuntimeAction: taskRuntimeActionHint,
       isReservationIntentNow,
       userMessage: normalizedUserMessage,
@@ -2498,7 +2577,7 @@ export async function processUserMessageWithGroqBrain(
       allowDocsStyle: effectiveOperationalResponseLane === "docs_help_reply",
       postClarificationConsume: null,
       taskStateLead: taskStateContinuationBias?.shapingLead || null,
-      clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
       taskRuntimeAction: taskRuntimeActionHint,
       isReservationIntentNow,
       userMessage: normalizedUserMessage,
@@ -2591,6 +2670,31 @@ export async function processUserMessageWithGroqBrain(
       grounding: operationalAnswerGrounding,
     });
   }
+  writeLocalOperationalMemory({
+    restaurantId,
+    sessionId,
+    uiContext,
+    userMessage: normalizedUserMessage,
+    answer: reply.answer,
+    activeFlowType:
+      taskRuntimeActionPrecision.flowSuggested?.type || activeFlowAtStart?.type || null,
+    operationalPriority: brainDecision.operationalPriority,
+    clientRecentTurn: effectiveClientRecentTurn,
+    clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+    taskState: taskRuntimeActionPrecision.flowSuggested
+      ? readTaskState({
+          type:
+            String(taskRuntimeActionPrecision.flowSuggested.type || "").trim() ||
+            "generic_operational_support",
+          step: 1,
+          data:
+            taskRuntimeActionPrecision.flowSuggested.data &&
+            typeof taskRuntimeActionPrecision.flowSuggested.data === "object"
+              ? taskRuntimeActionPrecision.flowSuggested.data
+              : {},
+        })
+      : activeTaskState,
+  });
 
   await safeLogInteraction(
     normalizedUserMessage,

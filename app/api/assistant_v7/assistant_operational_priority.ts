@@ -27,9 +27,18 @@ type ClientRecentTurnPrioritySignal = {
 } | null;
 
 type ClientOperationalSnapshotPrioritySignal = {
+  flowType?: string;
+  agendaKind?: string;
+  agendaTopic?: string;
+  taskKind?: string;
   taskDomain?: string;
+  motionState?: string;
+  motionTurns?: number;
   currentStep?: string;
+  nextUsefulAction?: string;
+  primaryPendingQuestion?: string;
   protectedDomains?: string[];
+  constraintLabels?: string[];
   timeframe?: string;
   serviceMoment?: string;
   reservationFocus?: string;
@@ -185,6 +194,129 @@ function resolveClientContinuityPriority(args: {
   };
 }
 
+function inferSnapshotPriorityDomain(
+  snapshot?: ClientOperationalSnapshotPrioritySignal,
+) {
+  const taskDomain = normalizePriorityText(snapshot?.taskDomain);
+  if (
+    taskDomain === "setup" ||
+    taskDomain === "staff" ||
+    taskDomain === "reservations" ||
+    taskDomain === "operations"
+  ) {
+    return taskDomain;
+  }
+
+  const protectedDomain = normalizePriorityText(snapshot?.protectedDomains?.[0]);
+  if (protectedDomain.includes("restaurant_setup")) return "setup";
+  if (protectedDomain.includes("staff_planning")) return "staff";
+  if (
+    protectedDomain.includes("reservation_management") ||
+    protectedDomain.includes("table_management")
+  ) {
+    return "reservations";
+  }
+
+  const agendaTopic = normalizePriorityText(snapshot?.agendaTopic);
+  if (
+    agendaTopic === "setup" ||
+    agendaTopic === "staff" ||
+    agendaTopic === "reservations" ||
+    agendaTopic === "operations"
+  ) {
+    return agendaTopic;
+  }
+
+  return "generic";
+}
+
+function hasStrongOperationalSnapshot(
+  snapshot?: ClientOperationalSnapshotPrioritySignal,
+) {
+  if (!snapshot) return false;
+
+  const strongAnchors = [
+    snapshot.taskKind,
+    snapshot.taskDomain,
+    snapshot.currentStep,
+    snapshot.nextUsefulAction,
+    snapshot.primaryPendingQuestion,
+    snapshot.riskLabel,
+    snapshot.setupScope,
+    snapshot.reservationFocus,
+    snapshot.department,
+  ]
+    .map((item) => String(item || "").trim())
+    .filter(Boolean).length;
+
+  const protectedDomainsCount = Array.isArray(snapshot.protectedDomains)
+    ? snapshot.protectedDomains.map((item) => String(item || "").trim()).filter(Boolean)
+        .length
+    : 0;
+  const constraintLabelsCount = Array.isArray(snapshot.constraintLabels)
+    ? snapshot.constraintLabels.map((item) => String(item || "").trim()).filter(Boolean)
+        .length
+    : 0;
+  const motionState = normalizePriorityText(snapshot.motionState);
+  const motionTurns =
+    typeof snapshot.motionTurns === "number" && Number.isFinite(snapshot.motionTurns)
+      ? Math.max(0, snapshot.motionTurns)
+      : 0;
+
+  return (
+    strongAnchors >= 2 ||
+    protectedDomainsCount > 0 ||
+    constraintLabelsCount > 0 ||
+    motionState === "stalled" ||
+    motionState === "stuck" ||
+    motionTurns >= 2
+  );
+}
+
+function resolveClientOperationalSnapshotPriority(args: {
+  userMessage: string;
+  uiContext?: AssistantUiContext | null;
+  clientOperationalSnapshot?: ClientOperationalSnapshotPrioritySignal;
+}) {
+  const snapshot = args.clientOperationalSnapshot ?? null;
+  if (!snapshot) return null;
+  if (!hasStrongOperationalSnapshot(snapshot)) return null;
+
+  const userMessage = normalizePriorityText(args.userMessage);
+  if (!userMessage) return null;
+
+  const shortFollowUp = looksLikeShortOperationalFollowUp(args.userMessage);
+  const situationalFollowUp =
+    /\b(cosa faccio|che faccio|come mi muovo|da dove parto|quale chiudo|quale faccio|restiamo qui|andiamo avanti|procedi|vai|ok|va bene|continua|e ora|adesso|ora)\b/.test(
+      userMessage,
+    );
+  if (!shortFollowUp && !situationalFollowUp) return null;
+
+  const snapshotDomain = inferSnapshotPriorityDomain(snapshot);
+  if (snapshotDomain === "generic") return null;
+
+  const currentDomain = inferPriorityDomain({
+    pageKey: args.uiContext?.pageKey || null,
+    moduleKey: args.uiContext?.moduleKey || null,
+  });
+  const uiLooksDirector =
+    currentDomain === "director" ||
+    normalizePriorityText(args.uiContext?.pathname).includes("/admin/director");
+  const snapshotNeedsDirectorRegia =
+    snapshotDomain === "operations" &&
+    (uiLooksDirector ||
+      /\b(priorita|regia|quadro|pressione|criticita|criticità)\b/.test(userMessage));
+
+  return {
+    priority: snapshotNeedsDirectorRegia
+      ? ("director_first" as const)
+      : ("local_operational" as const),
+    reason: snapshotNeedsDirectorRegia
+      ? "client_operational_snapshot_restores_director_regia"
+      : "client_operational_snapshot_restores_local_block",
+  };
+}
+
 function looksLikeMemoryOrContinuityNeed(message: string) {
   const m = String(message || "").toLowerCase().trim();
 
@@ -331,6 +463,16 @@ export function resolveOperationalKnowledgePriority(args: {
   const parsed = args.parsed;
   const userMessage = String(args.userMessage || "");
   const uiContext = args.uiContext ?? null;
+  const clientOperationalSnapshotPriority =
+    resolveClientOperationalSnapshotPriority({
+      userMessage,
+      uiContext,
+      clientOperationalSnapshot: args.clientOperationalSnapshot ?? null,
+    });
+  if (clientOperationalSnapshotPriority) {
+    return clientOperationalSnapshotPriority;
+  }
+
   const clientContinuityPriority = resolveClientContinuityPriority({
     userMessage,
     uiContext,

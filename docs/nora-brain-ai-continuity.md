@@ -5,9 +5,9 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit reale noto in continuita: `d4064a8`
-- Step corrente: `N.arch.1`
-- Stato step: aperto, con primo alleggerimento reale del monolite Groq senza cambiare la regia Nora
+- Ultimo commit reale noto in continuita: `7615e67`
+- Step corrente: `N.memory.3`
+- Stato step: aperto lato intelligenza Nora, con memoria operativa locale server-side corta appena introdotta sopra `N.brain.1`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -74,6 +74,18 @@
 - `app/api/assistant_v7/3_groq_and_rag.ts` sceso a circa 2548 righe
 - Nora riceve ora anche un contesto nativo WePAX con dominio del momento e mappa operativa collegata
 - setup del locale e agenda/task state sono stati riallineati sul topic `setup`
+- Step serio chiuso adesso:
+- la priorita Nora usa ora anche lo snapshot operativo forte del client come continuita proprietaria del singolo locale
+- se il blocco aperto ha step, nodo pendente, prossima mossa o domini protetti, un follow-up corto puo tenere il binario locale senza cadere in docs o generico
+- se il blocco aperto e su operations e il contesto e di regia, Director viene usato come regia del locale e non come deviazione dal lavoro vivo
+- il bias task-state porta ora nel prompt anche il nodo da chiudere prima e i domini da non mischiare
+- il lead di continuita task-state parte ora prima dalla domanda bloccante e poi dalla mossa utile
+- Step serio chiuso adesso:
+- Nora salva ora anche una memoria operativa locale breve della conversazione, keyed su `restaurantId::sessionId`
+- questa memoria puo riempire i buchi quando il client non rimanda piu tutto il blocco aperto ma la conversazione e ancora fresca
+- la memoria locale deriva snapshot anche dal `taskState`, cosi la continuita non dipende solo dal browser
+- il merge con il client resta fail-closed: i segnali freschi del client restano davanti, la memoria locale entra solo come fallback
+- la memoria locale tiene anche un segnale leggero di movimento del blocco: `advancing`, `stalled`, `stuck`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -82,5 +94,5 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Regole vive: uno step alla volta, prima verifica reale, patch minima, fail-closed, linguaggio da ristoratore
-- In `N.memory.2` la memoria deve restare corta, utile e operativa: niente memoria pesante travestita, niente miscela tra contesto vivo e sapere stabile
+- In `N.memory.3` la memoria locale del blocco deve restare corta, fail-closed e deterministica: niente memoria pesante travestita, niente miscela tra contesto vivo e sapere stabile
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050

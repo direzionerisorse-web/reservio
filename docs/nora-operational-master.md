@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit reale pushato noto: `d4064a8`
+- Ultimo commit reale pushato noto: `7615e67`
 
 ## Regole Vive
 - Uno step alla volta
@@ -87,12 +87,26 @@
 - i fallback helper di base sono stati spostati in `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
 - estratti fuori `answerWithoutLLM` e `buildContextAwareAdvancedMotorFailureAnswer`
 - `3_groq_and_rag.ts` e sceso ancora a circa 2548 righe
-- Prossimo step operativo:
-- continuare `N.arch.1` con una seconda estrazione sostanziosa fuori da `3_groq_and_rag.ts`
-- candidati migliori: gestione prompt blocks memoria/contesto, bias locali di lane, oppure blocchi di logging/meta non core per l'orchestrazione
-- prossimo candidato migliore adesso:
-- estrarre fuori dal monolite anche helper di config/runtime leggeri o altri blocchi non-core rimasti nella testa del file
-- dopo questo quarto alleggerimento si puo fermare `N.arch.1` e tornare a spingere l'intelligenza Nora su una base piu leggibile
+- `N.arch.1` fermato qui per scelta: alleggerimento architetturale sufficiente per tornare a spingere l'intelligenza Nora su base piu leggibile
+- Step serio chiuso adesso in `N.brain.1`:
+- la priorita operativa Nora riconosce ora anche uno snapshot operativo client forte come segnale proprietario WePAX del locale, non solo la continuita breve testuale
+- se esiste un blocco vivo con step, prossima mossa, nodo pendente, domini protetti o rischio, un follow-up corto non cade piu facilmente in docs o generico
+- se il blocco vivo e operativo e il messaggio chiede la prossima mossa, Nora puo riprendersi il binario del locale anche senza dipendere solo dal modulo aperto
+- se il contesto e di regia operativa del turno e lo snapshot vivo e su operations, Director viene trattato come regia del locale e non come cambio di mestiere
+- il bias task-state espone ora meglio il nodo da chiudere prima e i domini da non mischiare, cosi il prompting stringe di piu sul blocco giusto
+- il lead di continuita task-state apre ora prima dal punto bloccante, non da una ripartenza generica, soprattutto su setup, prenotazioni, tavoli e staff
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_operational_priority.ts app/api/assistant_v7/assistant_brain_core.ts app/api/assistant_v7/assistant_task_state_continuation.ts`
+- verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.memory.3`:
+- Nora ha ora una memoria operativa locale di conversazione, corta e fail-closed, che sopravvive anche quando il client al turno dopo non rimanda piu uno snapshot ricco
+- nuova corsia locale: `app/api/assistant_v7/assistant_local_operational_memory.ts`
+- la memoria locale unisce solo segnali vivi del blocco aperto: taskKind, dominio, step, prossima mossa, domanda bloccante, domini protetti e vincoli principali
+- se il client arriva scarico ma la conversazione e ancora fresca, Nora puo riprendere il binario del locale con merge fallback server-side invece di scivolare nel generico
+- la memoria locale tiene anche un movimento leggero del blocco: advancing, stalled, stuck, cosi Nora puo stringere meglio sul collo di bottiglia senza allargare
+- il merge resta fail-closed: i segnali client reali restano prioritari e la memoria locale entra solo come supporto breve di continuita
+- `3_groq_and_rag.ts` legge ora questa memoria locale all'inizio, la usa nelle stesse corsie gia vive e la riscrive solo quando il blocco operativo ha abbastanza sostanza
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_local_operational_memory.ts app/api/assistant_v7/3_groq_and_rag.ts`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -105,13 +119,17 @@
 - mappa del dominio vivo WePAX ora piu leggibile tra `system_setup`, `front_of_house`, `operations`, `haccp`, `events`, `docs`, `director`, `analytics`
 - setup del locale trattato meglio come pezzo del sistema WePAX e non come docs generici
 - agenda e task state setup riallineati sul topic `setup` invece di restare confusi dentro `operations`
+- priorita Nora ora piu proprietaria sul singolo locale quando esiste gia un blocco operativo vivo con prossima mossa o domanda bloccante
+- continuita task-state ora parla piu da direttrice operativa del locale: prima nodo da chiudere, poi passo utile, senza riaprire panoramiche piatte
+- Nora puo ora tenere il filo del singolo locale anche se al turno dopo manca parte della continuita client, finche la conversazione resta fresca e coerente
+- la continuita non vive piu solo nel browser: esiste anche una memoria locale server-side corta che protegge il blocco operativo vivo
 - Gap adesso piu importante:
 - memoria conversazionale piu ampia e priorita persistenti oltre il filo breve
 - Gap architetturale diventato urgente:
 - `app/api/assistant_v7/3_groq_and_rag.ts` e troppo pesante e va alleggerito con estrazioni mirate, senza rompere la regia Nora
-- Primo alleggerimento reale gia fatto, ma il file resta ancora sopra 3500 righe: serve continuare senza fermarsi a un solo taglio
+- Primo alleggerimento reale gia fatto e fermato consapevolmente a questo punto: per ora priorita all'intelligenza Nora, non a un nuovo taglio del monolite
 - Gap subito dopo:
-- tuning fine del nuovo look 2050 Nora dopo prova reale su widget
+- memoria conversazionale piu ampia e piu persistente oltre snapshot breve e task-state locale
 
 ## Pipeline Nora Brain AI
 - Obiettivo di identita:
@@ -123,13 +141,22 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.memory.2` Memoria operativa piu larga con priorita, intent e filo aperto tra moduli
+- `N.memory.3` Continuita operativa locale server-side corta, proprietaria e fail-closed
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
 - schermata o modulo gia coinvolto
 - ultimo micro-obiettivo dichiarato dall'utente
+- Nora deve consolidare ancora meglio:
+- quando restare in regia Director
+- quando restare nel blocco locale del ristorante
+- quando chiudere prima il nodo bloccante senza riaprire orientamenti larghi
+- Nora deve separare ancora meglio:
+- memoria locale di conversazione
+- memoria operativa del giorno da DB
+- stato vivo del task
+- segnali live del turno
 - Nora deve capire sempre meglio anche cosa e WePAX come sistema del locale:
 - setup del prodotto
 - dominio operativo vivo
@@ -139,45 +166,29 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.memory.2`
-- Obiettivo: fare in modo che Nora non perda il filo operativo dopo uno o due scambi e non riparta ogni volta da zero
+- Nome blocco: `N.memory.3`
+- Obiettivo: fare in modo che Nora tenga il blocco operativo del locale anche senza dipendere ogni volta dallo snapshot client del browser
 - Bersagli:
-- priorita operativa corrente
-- intento dell'utente
-- continuita tra modulo aperto e richiesta successiva
-- recupero corto ma utile di ultimo obiettivo e ultimo consiglio dato
+- continuita locale server-side della conversazione
+- merge fail-closed tra segnali client e segnali locali Nora
+- step, prossima mossa, domanda bloccante e domini protetti
+- movimento del blocco: avanzamento, stallo, incastro
 - Criterio di riuscita:
-- Nora evita di fare domande gia risolte un messaggio prima
-- Nora riprende meglio il lavoro aperto
-- Nora sembra piu presente e meno stateless
-- Passo tecnico appena entrato:
-- verificare dove vive oggi il thread state breve
-- estendere senza allargare il runtime in modo distruttivo
-- tenere separati memoria breve, few-shot, sapere operativo e fallback
-- Implementazione locale in corso su questo step:
-- il widget salva ora anche intento corrente, priorita aperta, micro-obiettivo e ultima direzione Nora
-- il server legge questi segnali solo se freschi e li usa come continuita breve fail-closed
-- il brain riceve un blocco corto di continuita operativa client senza trasformarlo in memoria pesante
-- la continuita client puo anche spostare Nora fuori da docs/generico quando il filo operativo vivo basta gia
-- la continuita client ora puo difendere meglio anche i follow-up cross-modulo, cosi pathname e schermata nuova non schiacciano subito il lavoro aperto
-- la continuita client ora puo anche ripristinare una priorita operativa piu coerente quando la nuova schermata rischia di far leggere male il messaggio breve successivo
-- task agenda ora puo riagganciarsi anche da segnali recenti client per setup, staff planning, prenotazioni operative e tavoli quando il messaggio nuovo e una prosecuzione breve coerente
-- il brain riceve ora anche uno stato operativo strutturato client e lo puo usare per restare sul blocco giusto con piu precisione, non solo con un riassunto testuale
-- il layer finale di risposta puo ora usare meglio step, prossima azione e rischio del blocco aperto per dare indicazioni piu aderenti tra setup, staff, prenotazioni e operations
-- Nora puo ora riconoscere meglio quando un blocco non si sblocca da piu passaggi e rispondere in modo piu diretto sul collo di bottiglia, invece di allargare la risposta
-- quando questo stallo resta vivo e il messaggio nuovo e solo un follow-up breve, Nora puo ora forzare una manovra di recupero locale sul punto pendente o sulla prossima azione utile
-- Nora riceve ora un contesto WePAX piu proprietario:
-- ecosistema nativo WePAX
-- dominio vivo del momento
-- mappa operativa del dominio
-- separazione piu netta tra setup WePAX e operativita del turno
-- agenda e task state setup ora parlano con topic `setup` coerente end-to-end
+- Nora non perde subito il blocco del locale quando al turno dopo il client manda meno contesto
+- Nora riprende meglio il lavoro aperto anche con continuita browser incompleta ma conversazione ancora fresca
+- Nora sembra piu proprietaria del locale e meno dipendente dal modulo aperto del momento
+- Implementazione locale chiusa in questo step:
+- nuovo file `assistant_local_operational_memory.ts` con TTL corto per conversazione `restaurantId::sessionId`
+- la memoria locale salva recent turn e snapshot operativo solo se il blocco ha abbastanza sostanza
+- la memoria locale puo derivare snapshot anche dal `taskState`, non solo dal payload client
+- `3_groq_and_rag.ts` legge questa memoria all'inizio, fonde i segnali col client e li riusa su brain, agenda, snapshot recovery, lane bias e shaping
+- la memoria locale tiene anche `motionState` e `motionTurns` con logica minima di stallo
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
 - Quando mancano fonti forti, non deve gelarsi: deve restare utile, contestuale e guidare bene il prossimo passo
 - La UI di Nora deve tenere il verde ristoratore e dare a Nora una grammatica visiva da chat umana elegante
-- Il prossimo step tecnico da eseguire e memoria/continuita piu ampia, non un altro refactor UI grosso
-- In `N.memory.2` la memoria breve deve restare corta, fail-closed e separata da sapere stabile, docs, few-shot e normativa
+- Il prossimo step tecnico da eseguire e separare meglio memoria locale conversazione e memoria operativa del giorno, non un altro refactor UI grosso
+- In `N.memory.3` la memoria locale deve restare corta, fail-closed e separata da docs, few-shot, sapere stabile e memoria DB del giorno
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale
