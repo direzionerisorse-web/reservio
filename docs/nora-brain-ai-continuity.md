@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `6f7aa6a`
+- Ultimo commit Nora pushato noto in continuita: `15e66a1`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.brain.3`
-- Stato step: chiuso localmente, non pushato; priorita persistenti vive agganciate alla bussola temporale Nora
+- Step corrente: `N.memory.7`
+- Stato step: chiuso localmente, non pushato; carryover memoria persistente agganciato al fetch memoria Nora
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -119,6 +119,12 @@
 - se il segnale esiste, il prompt `NORA_TEMPORAL_OPERATIONAL_INTELLIGENCE` riceve `PRIORITA_PERSISTENTE_VIVA` e una riga di prossimo controllo
 - `3_groq_and_rag.ts` espone nei meta/log `noraTemporalPersistentPriorityKind`, `noraTemporalPersistentPriorityLine`, `noraTemporalPersistentPriorityNextLine`
 - questo fa pesare eventi, staff, riordini, consegne e handover oltre il messaggio singolo, senza riaprire refactor architetturali
+- Step serio chiuso adesso:
+- `assistant_memory_context.ts` mantiene il fetch base degli ultimi item memoria, ma aggiunge un carryover operativo persistente
+- il carryover recupera solo kind espliciti e utili oltre il turno: eventi confermati, ordini staff, riordini, handover, follow-up HACCP, chiusure e debrief
+- la finestra e piccola e leggibile: da 2 giorni prima a 21 giorni dopo la data servizio
+- il carryover resta filtrato per `restaurant_id`, deduplicato e soft-fail
+- cosi `N.brain.3` puo vedere meglio cosa resta vivo nel futuro utile anche se non cade nei primi 12 item memoria base
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -131,9 +137,10 @@
 - In `N.memory.6` quel rischio promosso non ribalta sempre la risposta: puo restare rinforzo oppure diventare regia del turno secondo criteri deterministici
 - In `N.brain.2` Nora deve ragionare sempre con tre tempi operativi: cosa fare adesso, cosa presidiare nel turno, cosa lasciare pronto per dopo
 - In `N.brain.3` il futuro utile puo ora agganciare una priorita persistente viva del locale, se emerge da memoria tenant-safe gia caricata
+- In `N.memory.7` Nora riceve una memoria DB piu adatta al futuro operativo: piccoli carryover per eventi, staff, riordini e handover
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.brain.3` come base
-- prossimo step consigliato: `N.memory.7`, memoria piu persistente oltre gli item del giorno gia caricati
-- focus naturale: testare casi vivi su eventi, staff, riordini, consegne e passaggio consegne, poi decidere cosa rendere memoria stabile del turno dopo
+- usare `N.memory.7` come base
+- prossimo step consigliato: testare casi vivi e poi valutare `N.memory.8` / `N.brain.4`
+- focus naturale: salvare esplicitamente cio che Nora decide debba restare vivo, non solo recuperarlo da memoria esistente

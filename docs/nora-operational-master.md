@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `6f7aa6a`
+- Ultimo commit Nora pushato noto: `15e66a1`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -160,6 +160,15 @@
 - `3_groq_and_rag.ts` passa questi item alla bussola temporale ed espone nei meta/log `noraTemporalPersistentPriorityKind`, `noraTemporalPersistentPriorityLine`, `noraTemporalPersistentPriorityNextLine`
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_temporal_operational_intelligence.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.memory.7`:
+- la memoria DB caricata per Nora non resta piu solo sugli ultimi item fino alla data servizio
+- `assistant_memory_context.ts` mantiene il fetch base invariato, ma aggiunge una finestra carryover piccola e deterministica per memoria persistente operativa
+- la finestra guarda da 2 giorni prima a 21 giorni dopo la data servizio, solo per kind esplicitamente operativi: eventi confermati, ordini staff, riordini, handover, follow-up HACCP, chiusure e debrief
+- il carryover resta tenant-safe per `restaurant_id`, soft-fail e deduplicato con il fetch base
+- se il carryover fallisce, Nora continua con la memoria base senza rompere la risposta
+- `N.brain.3` puo ora vedere meglio eventi/staff/riordini/consegne/passaggi consegne anche quando non rientrano nei primi 12 item base
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_memory_context.ts app/api/assistant_v7/assistant_temporal_operational_intelligence.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -181,8 +190,9 @@
 - la promozione del rischio day context ora ha una modalita esplicita: rinforzo quando il live e gia leggibile, regia di turno solo quando il rischio e piu forte o il live e troppo neutro
 - Nora ora ha anche una bussola temporale di risposta: adesso, turno in corso e futuro utile, cosi puo guidare meglio senza perdersi in risposta singola
 - la bussola temporale ora aggancia anche priorita persistenti vive da memoria: eventi, staff, riordini, consegne, handover e prossimo turno
+- la memoria DB ora porta a Nora un carryover operativo breve per eventi/staff/riordini/handover oltre il taglio base degli ultimi item
 - Gap adesso piu importante:
-- memoria conversazionale piu ampia e persistenza piu lunga oltre gli item del giorno gia caricati
+- memoria conversazionale piu ampia e possibile salvataggio esplicito di cio che Nora decide debba restare vivo
 - Gap architetturale diventato urgente:
 - `app/api/assistant_v7/3_groq_and_rag.ts` e troppo pesante e va alleggerito con estrazioni mirate, senza rompere la regia Nora
 - Primo alleggerimento reale gia fatto e fermato consapevolmente a questo punto: per ora priorita all'intelligenza Nora, non a un nuovo taglio del monolite
@@ -199,7 +209,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.brain.3` Priorita persistenti vive dentro la bussola temporale proprietaria Nora
+- `N.memory.7` Carryover memoria persistente per futuro operativo proprietario Nora
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -227,28 +237,27 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.brain.3`
-- Obiettivo: far capire a Nora cosa deve restare vivo oltre il messaggio e oltre il turno immediato, senza inventare forecast
+- Nome blocco: `N.memory.7`
+- Obiettivo: rendere visibili a Nora priorita operative persistenti anche quando non cadono nei primi item memoria del giorno
 - Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
-- usare la bussola temporale di `N.brain.2` come base, senza riaprire `N.arch.1`
-- riconoscere priorita persistenti solo da memoria gia disponibile e tenant-safe
-- collegare futuro utile a eventi, staff, riordini, consegne, handover e prossimo turno
-- rendere visibile nei meta/log quale priorita persistente ha guidato il futuro utile
+- non riaprire `N.arch.1`
+- non introdurre nuova tabella o memoria pesante
+- allargare in modo controllato il fetch memoria solo per kind persistenti operativi
+- lasciare il fetch base e le regole di split memoria/day context compatibili con `N.memory.4-6`
 - Criterio di riuscita:
-- se la memoria contiene un evento vivo, Nora lascia un prossimo controllo su evento/reparto/staff
-- se la memoria contiene riordino o consegna, Nora non la perde come sfondo generico
-- se c'e handover o turno dopo, Nora parla di consegna operativa concreta e non solo di risposta isolata
-- se non ci sono segnali forti, Nora resta sul futuro utile generico e non inventa priorita
+- se un evento o ordine staff futuro e fuori dagli ultimi 12 item base, puo comunque entrare nella memoria Nora
+- se un riordino o handover appena passato deve restare vivo, puo rientrare nel carryover
+- se il carryover non trova nulla o fallisce, Nora resta sulla memoria base senza errore
+- nessun cross-tenant leak: tutte le query restano filtrate per `restaurant_id`
 - Implementazione locale chiusa in questo step:
-- `assistant_temporal_operational_intelligence.ts` classifica priorita persistenti da memoria continuita + day context
-- il prompt block `NORA_TEMPORAL_OPERATIONAL_INTELLIGENCE` contiene ora `PRIORITA_PERSISTENTE_VIVA` quando serve
-- `3_groq_and_rag.ts` passa gli item memoria alla bussola temporale
-- meta/log espongono kind, linea e prossimo controllo della priorita persistente
+- `assistant_memory_context.ts` aggiunge `PERSISTENT_OPERATIONAL_MEMORY_KINDS`
+- `fetchMemoryContextSoft` fa ora fetch base + fetch carryover persistente, poi deduplica e limita a 24 item
+- finestra carryover: `serviceDate - 2 giorni` fino a `serviceDate + 21 giorni`
+- nessun cambio necessario in `3_groq_and_rag.ts`: il payload esistente riceve memoria piu completa
 - Prossimo passo consigliato:
-- dopo verde e push, valutare `N.memory.7` per rendere piu persistente la memoria oltre gli item gia caricati
-- non riaprire ancora `N.arch.1`
-- testare casi vivi su eventi, staff, riordini, consegne e passaggio consegne
+- dopo verde e push, valutare un passo `N.memory.8` o `N.brain.4` per salvare esplicitamente le decisioni di Nora che devono restare vive
+- testare casi veri su evento futuro, ordine staff, riordino appena mandato e passaggio consegne
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -259,6 +268,7 @@
 - In `N.memory.6` questa promozione ha ora una modalita esplicita: `reinforcement` o `turn_regia`
 - In `N.brain.2` Nora riceve un prompt operativo temporale: breve termine, presente del turno, futuro utile
 - In `N.brain.3` Nora aggancia al futuro utile una priorita persistente viva quando la memoria del locale mostra eventi, staff, riordini, consegne o passaggi consegne
+- In `N.memory.7` la memoria caricata include ora un carryover operativo breve e tenant-safe per far vedere a Nora priorita che attraversano il turno
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

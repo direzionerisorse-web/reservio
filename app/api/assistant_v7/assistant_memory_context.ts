@@ -358,6 +358,16 @@ const SUPABASE_SERVICE =
   process.env.SUPABASE_SERVICE_ROLE ||
   "";
 
+const PERSISTENT_OPERATIONAL_MEMORY_KINDS = [
+  "event_inquiry_confirmed",
+  "staff_service_order_v2",
+  "reorder_dispatched",
+  "handover_note",
+  "haccp_followup",
+  "shift_closed",
+  "debrief",
+];
+
 function sbAdmin() {
   if (!SUPABASE_URL) throw new Error("Missing SUPABASE_URL");
   if (!SUPABASE_SERVICE) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY");
@@ -368,6 +378,71 @@ function sbAdmin() {
       detectSessionInUrl: false,
     },
   });
+}
+
+function normalizeMemoryRow(row: any): MemoryContextItem {
+  return {
+    kind: row?.kind ? String(row.kind) : null,
+    title: String(row?.title || "").trim(),
+    summary: row?.summary ? String(row.summary).trim() : null,
+    details: row?.details ? String(row.details).trim() : null,
+    evidence: row?.evidence ?? null,
+    created_at: row?.created_at ? String(row.created_at) : null,
+    service_date: row?.service_date ? String(row.service_date) : null,
+  };
+}
+
+function memoryItemDedupeKey(item: MemoryContextItem) {
+  return [
+    item.kind || "",
+    item.service_date || "",
+    item.created_at || "",
+    item.title || "",
+    item.summary || "",
+  ]
+    .join("::")
+    .toLowerCase();
+}
+
+function addDaysToISODate(date: string, days: number) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
+
+  const [year, month, day] = date.split("-").map(Number);
+  if (!year || !month || !day) return "";
+
+  const d = new Date(Date.UTC(year, month - 1, day));
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function buildPersistentOperationalMemoryWindow(serviceDate: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate)) {
+    return { from: "", to: "" };
+  }
+
+  return {
+    from: addDaysToISODate(serviceDate, -2),
+    to: addDaysToISODate(serviceDate, 21),
+  };
+}
+
+function mergeMemoryItems(
+  baseItems: MemoryContextItem[],
+  carryoverItems: MemoryContextItem[],
+) {
+  const seen = new Set<string>();
+  const out: MemoryContextItem[] = [];
+
+  for (const item of [...baseItems, ...carryoverItems]) {
+    if (!item.title && !item.summary && !item.details) continue;
+
+    const key = memoryItemDedupeKey(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+
+  return out.slice(0, 24);
 }
 
 export function normalizeMemoryKindLabel(kind?: string | null) {
@@ -541,8 +616,9 @@ export async function fetchMemoryContextSoft(opts: {
 
   try {
     const sb = sbAdmin();
+    const persistentWindow = buildPersistentOperationalMemoryWindow(serviceDate);
 
-    const { data, error } = await sb
+    const baseMemoryPromise = sb
       .from("ops_memory_items")
       .select("kind,title,summary,details,evidence,created_at,service_date")
       .eq("restaurant_id", restaurantId)
@@ -551,22 +627,48 @@ export async function fetchMemoryContextSoft(opts: {
       .order("created_at", { ascending: false })
       .limit(12);
 
-    if (error) {
-      console.warn("fetchMemoryContextSoft error (ignored):", error.message);
+    const persistentCarryoverPromise =
+      persistentWindow.from && persistentWindow.to
+        ? sb
+            .from("ops_memory_items")
+            .select("kind,title,summary,details,evidence,created_at,service_date")
+            .eq("restaurant_id", restaurantId)
+            .in("kind", PERSISTENT_OPERATIONAL_MEMORY_KINDS)
+            .gte("service_date", persistentWindow.from)
+            .lte("service_date", persistentWindow.to)
+            .order("service_date", { ascending: true })
+            .order("created_at", { ascending: false })
+            .limit(10)
+        : Promise.resolve({ data: [], error: null });
+
+    const [baseMemory, persistentCarryover] = await Promise.all([
+      baseMemoryPromise,
+      persistentCarryoverPromise,
+    ]);
+
+    if (baseMemory.error) {
+      console.warn(
+        "fetchMemoryContextSoft error (ignored):",
+        baseMemory.error.message,
+      );
       return [];
     }
 
-    return ((data || []) as any[])
-      .map((row) => ({
-        kind: row?.kind ? String(row.kind) : null,
-        title: String(row?.title || "").trim(),
-        summary: row?.summary ? String(row.summary).trim() : null,
-        details: row?.details ? String(row.details).trim() : null,
-        evidence: row?.evidence ?? null,
-        created_at: row?.created_at ? String(row.created_at) : null,
-        service_date: row?.service_date ? String(row.service_date) : null,
-      }))
+    if (persistentCarryover.error) {
+      console.warn(
+        "fetchMemoryContextSoft carryover error (ignored):",
+        persistentCarryover.error.message,
+      );
+    }
+
+    const baseItems = ((baseMemory.data || []) as any[])
+      .map(normalizeMemoryRow)
       .filter((row) => row.title || row.summary || row.details);
+    const carryoverItems = ((persistentCarryover.data || []) as any[])
+      .map(normalizeMemoryRow)
+      .filter((row) => row.title || row.summary || row.details);
+
+    return mergeMemoryItems(baseItems, carryoverItems);
   } catch (err) {
     console.warn("fetchMemoryContextSoft error (ignored):", err);
     return [];
