@@ -1,0 +1,493 @@
+WEPAX DIRECTOR AI
+ARCHITECTURE BIBLE V2
+Libro architetturale ufficiale del 
+Restaurant
+ Operating System
+Edizione
+ 
+italiana
+ 
+professionale
+ • Whitepaper / Investor / Product Architecture
+Sistema operativo del ristorante • Visione Enterprise 2030 → Director 2050
+Indice
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:hyperlink w:anchor="_Toc224484573" w:history="1"><w:r w:rsidR="00BB7BC5" w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>1. WEPAX DIRECTOR AI STRATEGIC ADVANTAGE
+</w:r><w:r w:rsidR="00BB7BC5"><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r w:rsidR="00BB7BC5"><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484573 \h </w:instrText></w:r><w:r w:rsidR="00BB7BC5"><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r w:rsidR="00BB7BC5"><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r w:rsidR="00BB7BC5"><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484574" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>1.1 I limiti dei software attuali
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484574 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484575" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>1.2 Il problema operativo
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484575 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484576" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>1.3 La nascita del Restaurant Operating System
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484576 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484577" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>1.4 Cosa cambia per investitori e partner
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484577 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484578" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>2. WEPAX SYSTEM MAP
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484578 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484579" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>2.1 Dall’esterno verso l’interno
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484579 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484580" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>2.2 Il cuore operativo
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484580 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484581" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>2.3 Dal dato al giudizio operativo
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484581 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484582" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>3. PLATFORM CORE
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484582 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484583" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>3.1 Identità e multi-tenancy
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484583 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484584" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>3.2 Configurazione centrale
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484584 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484585" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>3.3 Standard enterprise
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484585 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484586" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>4. FRONT OF HOUSE E RESERVATION ENGINE
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484586 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484587" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>4.1 Dalla richiesta al calendario
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484587 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484588" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>4.2 Check-in e assegnazione tavolo
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484588 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484589" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>4.3 Perché conta
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484589 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484590" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>5. EVENTS SYSTEM
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484590 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484591" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>5.1 Lead, preventivo, scheda
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484591 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484592" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>5.2 Menu builder e servizio
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484592 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484593" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>5.3 Beneficio manageriale
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484593 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484594" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>6. OPERATIONS SYSTEM
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484594 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484595" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>6.1 I moduli chiave
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484595 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484596" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>6.2 Service orders come lingua comune
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484596 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484597" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>6.3 HACCP e disciplina di esecuzione
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484597 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484598" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>7. DATA ARCHITECTURE
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484598 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484599" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>7.1 Perché il modello dati conta
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484599 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484600" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>7.2 Entità centrali
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484600 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484601" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>7.3 Valore analitico
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484601 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484602" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>8. SIGNAL SYSTEM
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484602 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484603" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>8.1 Dall’evento al segnale
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484603 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484604" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>8.2 Segnali semplici e segnali composti
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484604 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484605" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>8.3 Uso operativo
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484605 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484606" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>9. MEMORY LAYER
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484606 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484607" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>9.1 Cosa viene ricordato
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484607 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484608" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>9.2 Perché è diversa da un archivio
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484608 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484609" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>9.3 Impatto sul Director AI
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484609 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484610" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>10. DIRECTOR AI COGNITIVE ARCHITECTURE
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484610 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484611" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>10.1 Data Input Layer
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484611 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484612" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>10.2 Signal Interpretation Layer
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484612 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484613" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>10.3 Memory + Analysis Engine
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484613 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484614" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>10.4 Decision Engine
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484614 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484615" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>10.5 Action Layer e Assistant Interface
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484615 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484616" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>11. DIRECTOR AI DECISION LOOP
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484616 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484617" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>11.1 Dal dato all’azione
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484617 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484618" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>11.2 Explainability
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484618 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484619" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>11.3 Governance
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484619 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484620" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>12. FORECAST ENGINE E SERVICE RADAR
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484620 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484621" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>12.1 Forecast Engine
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484621 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484622" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>12.2 Service Radar
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484622 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484623" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>12.3 Vantaggio operativo
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484623 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484624" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>13. FLOWS: PRENOTAZIONI, EVENTI, SERVIZIO
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484624 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484625" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>13.1 Reservation Flow
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484625 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484626" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>13.2 Event Flow
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484626 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484627" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>13.3 Service Flow
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484627 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484628" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>14. OPERATIONAL DAY MAP
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484628 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484629" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>14.1 Inizio giornata
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484629 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484630" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>14.2 Durante il servizio
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484630 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484631" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>14.3 Dopo il servizio
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484631 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484632" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>15. CONFIGURAZIONE INIZIALE DEL SISTEMA
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484632 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484633" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>15.1 Profilo del locale
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484633 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484634" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>15.2 Branding e pagina pubblica
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484634 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484635" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>15.3 Aperture, orari, slot, aree e tavoli
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484635 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484636" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>15.4 Team, ruoli e go-live
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484636 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484637" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>16. ROADMAP ENTERPRISE 2030 → DIRECTOR 2050
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484637 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484638" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>16.1 Enterprise 2030
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484638 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484639" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>16.2 Director 2050
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484639 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484640" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>16.3 Lettura SaaS enterprise
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484640 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484641" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>17. CONCLUSIONI
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484641 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484642" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>17.1 Una piattaforma che connette
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484642 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484643" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>17.2 Una piattaforma che osserva
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484643 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484644" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>17.3 Una piattaforma che cresce
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484644 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484645" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>A. CHECKLIST DI GO-LIVE
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484645 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484646" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>A.1 Prontezza minima
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484646 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+<w:tab w:val="right" w:leader="dot" w:pos="9962"/></w:tabs><w:rPr><w:noProof/></w:rPr></w:pPr><w:hyperlink w:anchor="_Toc224484647" w:history="1"><w:r w:rsidRPr="00FE734B"><w:rPr><w:rStyle w:val="Collegamentoipertestuale"/><w:noProof/></w:rPr><w:t>A.2 Prontezza avanzata
+</w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:instrText xml:space="preserve"> PAGEREF _Toc224484647 \h </w:instrText></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr><w:t>1
+Nota: l’indice si aggiorna automaticamente all’apertura del file in Microsoft Word.
+<w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid><w:gridCol w:w="9972"/></w:tblGrid><w:tr w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w14:paraId="3D8C3C56" w14:textId="77777777"><w:tc><w:tcPr><w:tcW w:w="9972" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="0F2747"/></w:tcPr><w:p w14:paraId="69635C76" w14:textId="77777777" w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w:rsidRDefault="00000000"><w:pPr><w:jc w:val="center"/><w:rPr><w:lang w:val="it-IT"/></w:rPr></w:pPr><w:r w:rsidRPr="00BB7BC5"><w:rPr><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="40"/><w:lang w:val="it-IT"/></w:rPr><w:lastRenderedPageBreak/><w:t>SEZIONE 1 • VISIONE STRATEGICA
+Perché WEPAX è una nuova categoria software per la ristorazione
+1. WEPAX DIRECTOR AI STRATEGIC ADVANTAGE
+WEPAX non nasce come semplice software di prenotazione. Nasce per diventare il sistema operativo del ristorante, capace di collegare front of house, eventi, operazioni, dati e intelligenza decisionale.
+Schema sintetico del capitolo
+1.1 I limiti dei software attuali
+Nel ristorante contemporaneo convivono troppi strumenti separati: software prenotazioni, POS, fogli di calcolo, gruppi chat, applicazioni per turni, CRM e procedure HACCP scollegate. Ogni isola tecnologica richiede lavoro manuale, controlli umani e ricostruzione continua del contesto operativo.
+Il risultato è un’organizzazione che registra dati ma fatica a trasformarli in coordinamento. Le informazioni arrivano in momenti diversi, con linguaggi diversi, su interfacce diverse. Il direttore del locale vede frammenti, non il sistema.
+1.2 Il problema operativo
+La vera complessità del ristorante non è inserire una prenotazione. È governare il flusso di arrivi, tavoli, turni, preparazioni, richieste speciali, eventi, criticità e capacità produttiva mentre il servizio è in corso.
+Quando gli strumenti non dialogano, il ristoratore è costretto a fare da middleware umano. Questa attività assorbe energie, aumenta l’errore e riduce la qualità dell’esperienza cliente.
+1.3 La nascita del 
+Restaurant
+ Operating System
+WEPAX introduce un modello unificato: ogni azione operativa genera dati, ogni dato produce segnali, ogni segnale viene interpretato in un contesto comune. Il sistema non si limita a registrare. Osserva, connette, suggerisce.
+Questo spostamento di paradigma trasforma il software da archivio passivo a piattaforma operativa viva, capace di accompagnare decisioni quotidiane e crescita del locale.
+1.4 Cosa cambia per investitori e partner
+Dal punto di vista strategico, WEPAX sposta il baricentro dal singolo modulo al valore della piattaforma. Ogni nuovo modulo rafforza gli altri, perché condivide segnali, memoria, workflow e modello dati.
+L’effetto combinato è tipico dei SaaS 
+enterprise
+ maturi: maggiore 
+stickiness
+, maggiore profondità d’uso, incremento del valore per account e costruzione di un vantaggio competitivo difficile da replicare con prodotti verticali isolati.
+2. WEPAX SYSTEM MAP
+La System 
+Map
+ è la tavola che mostra il viaggio del dato dal cliente alla decisione operativa.
+Schema sintetico del capitolo
+2.1 Dall’esterno verso l’interno
+Il sistema inizia dai canali esterni: pagina pubblica, richieste clienti, prenotazioni, contatti e lead evento. Qui nasce il flusso. Da questo punto il dato non si perde più e non viene duplicato in archivi separati.
+L’ingresso ordinato del dato permette al ristorante di costruire una regia comune tra commerciale, accoglienza, sala e operazioni.
+2.2 Il cuore operativo
+Reservation
+ Engine, Front of House, Events System e Operations System costituiscono il cuore transazionale della piattaforma. Sono i moduli che trasformano richieste in pianificazione, persone in tavoli, eventi in schede operative e attività interne in procedure eseguibili.
+Nel modello WEPAX questi moduli non sono silos. Condividono lessico, stato e identità del ristorante.
+2.3 Dal dato al giudizio operativo
+Data Core, Signal System e Memory Layer sono il ponte tra operatività e intelligenza. Qui i fatti vengono normalizzati, letti come segnali, confrontati con la memoria e inviati agli strati analitici.
+Director AI e Assistant Interface sono quindi la conseguenza naturale di un’architettura coerente: la decisione emerge perché il sistema ha finalmente un quadro leggibile del locale.
+<w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid><w:gridCol w:w="9972"/></w:tblGrid><w:tr w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w14:paraId="64D2E2F7" w14:textId="77777777"><w:tc><w:tcPr><w:tcW w:w="9972" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="0F2747"/></w:tcPr><w:p w14:paraId="5CCB7EC6" w14:textId="77777777" w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w:rsidRDefault="00000000"><w:pPr><w:jc w:val="center"/><w:rPr><w:lang w:val="it-IT"/></w:rPr></w:pPr><w:r w:rsidRPr="00BB7BC5"><w:rPr><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="40"/><w:lang w:val="it-IT"/></w:rPr><w:t>SEZIONE 2 • ARCHITETTURA DI PIATTAFORMA
+Il disegno dei moduli che governano ristorante, servizio e operazioni
+3. PLATFORM CORE
+Il Platform Core stabilisce identità del ristorante, regole di accesso, branding, configurazioni e coerenza di 
+tenant
+.
+3.1 Identità e multi-
+tenancy
+Ogni ristorante esiste come spazio applicativo autonomo: dati, permessi, impostazioni, branding e flussi sono isolati e governati in modo 
+fail-closed
+. Questo approccio è la base per un SaaS 
+enterprise
+ affidabile.
+La multi-
+tenancy
+ non è un dettaglio infrastrutturale. È la condizione che permette di scalare senza perdere controllo, sicurezza e personalizzazione.
+3.2 Configurazione centrale
+Nel Platform Core vivono il profilo del locale, il nome commerciale, i contatti, il logo, la copertina, la mappa, i canali di contatto, le policy del servizio e la struttura delle aree. Tutto ciò che definisce il ristorante viene governato qui.
+Questa centralità riduce l’attrito di setup e rende coerente ogni punto dell’esperienza, dalla pagina pubblica al back office.
+3.3 Standard 
+enterprise
+Il core stabilisce convenzioni, sicurezza, ruoli e standard UI. In pratica, WEPAX si comporta come una piattaforma e non come una somma di schermate scollegate.
+Per il management questo significa 
+rollout
+ più puliti, minore dipendenza da 
+workaround
+ e governance più forte nel tempo.
+4. FRONT OF HOUSE E RESERVATION ENGINE
+Il front of house è il volto esecutivo del sistema. È il punto in cui una prenotazione smette di essere un dato e diventa esperienza reale.
+Schema sintetico del capitolo
+4.1 Dalla richiesta al calendario
+Il 
+Reservation
+ Engine organizza slot, disponibilità, capienza, canali e regole di accettazione. La sua funzione non è solo registrare prenotazioni, ma distribuire correttamente domanda e capacità del locale.
+La qualità della pianificazione influenza direttamente attese, ritmo della sala e percezione del cliente.
+4.2 Check-in e assegnazione tavolo
+Nel front of house l’arrivo del cliente aggiorna lo stato del ristorante in tempo reale. La prenotazione diventa presenza, la presenza diventa tavolo, il tavolo diventa servizio attivo.
+WEPAX trasforma quindi ogni passaggio in segnale operativo utile per la regia del servizio.
+4.3 Perché conta
+Una sala ben orchestrata non dipende solo dall’esperienza del maître. Dipende da strumenti che rendono visibile la situazione. Tavoli, ritardi, no-show, flussi orari e note cliente diventano parte della stessa interfaccia decisionale.
+5. EVENTS SYSTEM
+Gli eventi sono uno dei punti in cui la ristorazione perde più facilmente controllo. WEPAX li tratta come un flusso completo, dal lead alla delivery.
+Schema sintetico del capitolo
+5.1 Lead, preventivo, scheda
+La richiesta evento entra nel sistema come opportunità commerciale, ma viene rapidamente tradotta in oggetto operativo: date, numero invitati, obiettivi, menu, esigenze logistiche e stato di avanzamento.
+Il passaggio da preventivo a scheda evento elimina i punti ciechi tra commerciale e servizio.
+5.2 Menu builder e servizio
+Il menu evento non è un allegato disperso. È parte della stessa regia che coordina reparti, preparazioni, carichi di lavoro e comunicazione interna.
+Questo allineamento riduce fraintendimenti e rende l’evento governabile come processo, non come eccezione.
+5.3 Beneficio manageriale
+Con un Events System strutturato, il direttore sa sempre cosa è stato promesso, cosa va preparato, chi deve fare cosa e quale impatto l’evento avrà sul servizio ordinario.
+6. OPERATIONS SYSTEM
+Le operazioni interne sono il secondo motore del locale. Se il front of house governa il cliente, l’Operations System governa la macchina.
+Schema sintetico del capitolo
+6.1 I moduli chiave
+Staff, service 
+orders
+, HACCP, riordini, stock e task sono collegati in un unico spazio operativo. Questo consente di coordinare persone, procedure e materiali senza saltare tra strumenti diversi.
+L’obiettivo non è accumulare check-list, ma mettere il locale in condizione di lavorare con meno attrito e più visibilità.
+6.2 Service 
+orders
+ come lingua comune
+Gli ordini di servizio traducono bisogni interni in richieste tracciabili tra reparti. Il sistema sa cosa è stato chiesto, a chi, con quale urgenza e con quale esito.
+In un contesto 
+enterprise
+, questa tracciabilità è uno strato fondamentale di accountability operativa.
+6.3 HACCP e disciplina di esecuzione
+Le procedure di controllo non restano documenti statici. Possono diventare task, segnali e storico. In questo modo compliance e operatività non vivono più in universi separati.
+<w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid><w:gridCol w:w="9972"/></w:tblGrid><w:tr w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w14:paraId="2DB2DB24" w14:textId="77777777"><w:tc><w:tcPr><w:tcW w:w="9972" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="0F2747"/></w:tcPr><w:p w14:paraId="3F696675" w14:textId="77777777" w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w:rsidRDefault="00000000"><w:pPr><w:jc w:val="center"/><w:rPr><w:lang w:val="it-IT"/></w:rPr></w:pPr><w:r w:rsidRPr="00BB7BC5"><w:rPr><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="40"/><w:lang w:val="it-IT"/></w:rPr><w:t>SEZIONE 3 • DATA, SIGNALS, MEMORY
+Il motore invisibile che rende possibile il giudizio operativo
+7. DATA ARCHITECTURE
+WEPAX mette ordine nei dati del ristorante: persone, prenotazioni, eventi, servizi, staff e operazioni entrano in una grammatica comune.
+Schema sintetico del capitolo
+7.1 Perché il modello dati conta
+In molte piattaforme la logica operativa viene costruita sopra dati incoerenti. WEPAX fa il contrario: costruisce prima coerenza semantica e poi usa quella base per orchestrazione, report e AI.
+Un buon modello dati non si vede in dashboard spettacolari. Si vede nella facilità con cui il sistema riesce a connettere fatti diversi senza perdere significato.
+7.2 Entità centrali
+Clienti, prenotazioni, eventi, tavoli, turni, ordini di servizio, checklist e segnali costituiscono il lessico minimo del sistema. Ogni entità ha relazioni chiare con le altre.
+Questo rende possibile una visione realmente trasversale del locale.
+7.3 Valore analitico
+Quando il dato è strutturato in modo corretto, forecast e suggerimenti smettono di essere promesse astratte. Diventano capacità concreta di leggere il ristorante con continuità.
+8. SIGNAL SYSTEM
+Ogni evento del ristorante genera un segnale. La forza di WEPAX è trattare questi segnali come materia viva per la decisione.
+Schema sintetico del capitolo
+8.1 Dall’evento al segnale
+Una prenotazione non è solo una riga. È un segnale di domanda. Un check-in è un segnale di presenza. Un ritardo cucina è un segnale di stress operativo. Un ordine interno urgente è un segnale di squilibrio tra reparti.
+Con questa lettura il sistema smette di guardare solo record e inizia a leggere dinamiche.
+8.2 Segnali semplici e segnali composti
+I segnali più utili spesso emergono da combinazioni: tavoli pieni più ritardo medio più staff ridotto; evento imminente più preparazioni in ritardo; coperti elevati più HACCP mancanti. Il valore non è nel singolo fatto ma nella sua composizione.
+Questo è il passaggio che prepara l’architettura cognitiva del Director AI.
+8.3 Uso operativo
+Il Signal System alimenta dashboard, radar di servizio, notifiche e suggerimenti. In pratica, rende il ristorante più leggibile mentre il servizio accade.
+9. MEMORY LAYER
+La memoria operativa è lo strato che impedisce al sistema di vivere in un eterno presente.
+Schema sintetico del capitolo
+9.1 Cosa viene ricordato
+Servizi, eventi, errori, decisioni, esiti, pattern ricorrenti e feedback costituiscono la base della memoria. Non si tratta di una semplice cronologia, ma di uno spazio in cui il sistema organizza esperienza utile.
+La memoria consente di confrontare l’oggi con ciò che è già accaduto e di riconoscere configurazioni ricorrenti.
+9.2 Perché è diversa da un archivio
+Un archivio conserva. Una memoria aiuta a interpretare. Nel modello WEPAX la memoria serve a dare profondità ai segnali e a rendere spiegabili le raccomandazioni future.
+Questo approccio è essenziale per passare da 
+analytics
+ descrittivo a 
+decision
+ support reale.
+9.3 Impatto sul Director AI
+Senza memoria il sistema può segnalare un picco. Con la memoria può dire se quel picco somiglia a un caso già visto, quali azioni hanno funzionato e con quali risultati.
+<w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid><w:gridCol w:w="9972"/></w:tblGrid><w:tr w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w14:paraId="086CCDBF" w14:textId="77777777"><w:tc><w:tcPr><w:tcW w:w="9972" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="0F2747"/></w:tcPr><w:p w14:paraId="394E9F01" w14:textId="77777777" w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w:rsidRDefault="00000000"><w:pPr><w:jc w:val="center"/><w:rPr><w:lang w:val="it-IT"/></w:rPr></w:pPr><w:r w:rsidRPr="00BB7BC5"><w:rPr><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="40"/><w:lang w:val="it-IT"/></w:rPr><w:t>SEZIONE 4 • ARCHITETTURA COGNITIVA E AI
+Il punto in cui i dati si trasformano in orientamento operativo
+10. DIRECTOR AI COGNITIVE ARCHITECTURE
+Il Director AI è il cervello operativo di WEPAX. Non sostituisce il direttore. Ne amplifica capacità di lettura, priorità e coordinamento.
+Schema sintetico del capitolo
+10.1 Data Input Layer
+Il primo strato raccoglie prenotazioni, eventi, servizio, staff, operazioni e segnali real-time. È la superficie sensoriale del ristorante digitale. La qualità di questo strato determina la precisione di tutto ciò che avviene sopra.
+In un’architettura matura, l’input non è solo abbondante. È ordinato, contestualizzato e affidabile.
+10.2 Signal 
+Interpretation
+ Layer
+Qui il sistema legge tavoli pieni, ritardi cucina, picchi di arrivi, carenza staff, eventi imminenti e attriti interni come configurazioni operative e non come episodi isolati.
+L’interpretazione dei segnali è il punto in cui WEPAX inizia a comportarsi da osservatore del locale.
+10.3 Memory + Analysis Engine
+L’Analysis Engine mette insieme storico, segnali attuali, forecast, disponibilità operativa e contesto del servizio. Questa combinazione produce letture più robuste di quelle ottenibili con dashboard statiche.
+La memoria rende l’analisi meno reattiva e più intelligente: non vede solo ciò che sta succedendo, ma quanto è normale, quanto è anomalo e a cosa potrebbe portare.
+10.4 
+Decision
+ Engine
+Il 
+Decision
+ Engine genera 
+decision
+ cards, alert, suggerimenti di servizio e raccomandazioni operative. Non produce output generici: li ancora allo stato del locale, ai limiti di capacità, ai pattern appresi e alle priorità reali del turno.
+La qualità del Director AI si misura proprio qui: nella capacità di suggerire poche azioni utili, non molte frasi decorative.
+10.5 Action Layer e Assistant Interface
+Lo strato d’azione traduce la raccomandazione in comportamento: rinforzare un reparto, anticipare una preparazione, riallocare tavoli, sollecitare un ordine di servizio, modificare la cadenza del front of house.
+L’Assistant rende queste indicazioni accessibili a direttore e staff tramite chat, comandi vocali, pannelli operativi e spiegazioni leggibili.
+<w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid><w:gridCol w:w="9972"/></w:tblGrid><w:tr w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w14:paraId="05832E02" w14:textId="77777777"><w:tc><w:tcPr><w:tcW w:w="9972" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="EBF4FF"/></w:tcPr><w:p w14:paraId="129F54C1" w14:textId="77777777" w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w:rsidRDefault="00000000"><w:pPr><w:rPr><w:lang w:val="it-IT"/></w:rPr></w:pPr><w:r w:rsidRPr="00BB7BC5"><w:rPr><w:b/><w:color w:val="0F2747"/><w:lang w:val="it-IT"/></w:rPr><w:t>Perché questa sezione è decisiva
+<w:tc><w:tcPr><w:tcW w:w="9972" w:type="dxa"/></w:tcPr><w:p w14:paraId="1488B78E" w14:textId="77777777" w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w:rsidRDefault="00000000"><w:pPr><w:ind w:left="113"/><w:rPr><w:lang w:val="it-IT"/></w:rPr></w:pPr><w:r w:rsidRPr="00BB7BC5"><w:rPr><w:sz w:val="20"/><w:lang w:val="it-IT"/></w:rPr><w:t>• Spiega agli investitori che WEPAX non è un semplice software verticale.
+<w:tc><w:tcPr><w:tcW w:w="9972" w:type="dxa"/></w:tcPr><w:p w14:paraId="196F71BD" w14:textId="77777777" w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w:rsidRDefault="00000000"><w:pPr><w:ind w:left="113"/><w:rPr><w:lang w:val="it-IT"/></w:rPr></w:pPr><w:r w:rsidRPr="00BB7BC5"><w:rPr><w:sz w:val="20"/><w:lang w:val="it-IT"/></w:rPr><w:t>• Mostra come il sistema analizza, interpreta, apprende e suggerisce.
+<w:tc><w:tcPr><w:tcW w:w="9972" w:type="dxa"/></w:tcPr><w:p w14:paraId="1D0F1FCC" w14:textId="77777777" w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w:rsidRDefault="00000000"><w:pPr><w:ind w:left="113"/><w:rPr><w:lang w:val="it-IT"/></w:rPr></w:pPr><w:r w:rsidRPr="00BB7BC5"><w:rPr><w:sz w:val="20"/><w:lang w:val="it-IT"/></w:rPr><w:t>• Collega la promessa di prodotto con un’architettura comprensibile e difendibile.
+11. DIRECTOR AI DECISION LOOP
+Il loop decisionale è il meccanismo con cui il sistema osserva, propone e migliora.
+Schema sintetico del capitolo
+11.1 Dal dato all’azione
+Il percorso dati → segnali → analisi → decisione → azione → risultato → apprendimento chiarisce che il sistema non si ferma all’alert. Cerca un effetto operativo e ne registra l’esito.
+Questo approccio consente un miglioramento progressivo della qualità delle raccomandazioni.
+11.2 
+Explainability
+In un contesto 
+enterprise
+ non basta suggerire. Bisogna spiegare perché. WEPAX deve poter mostrare quali dati sono stati usati, quali segnali hanno pesato e quale 
+outcome
+ è atteso.
+La 
+spiegabilità
+ aumenta fiducia, adozione interna e qualità del feedback umano.
+11.3 Governance
+Il 
+decision
+ loop permette anche di costruire policy, audit 
+trail
+ e cicli di apprendimento controllati. Questo è un requisito chiave per partner 
+enterprise
+ e gruppi multi-location.
+12. FORECAST ENGINE E SERVICE RADAR
+La capacità predittiva di WEPAX si esprime in due forme complementari: previsione e visibilità real-time.
+Schema sintetico del capitolo
+12.1 Forecast Engine
+Il Forecast Engine stima coperti previsti, carico sala, picchi operativi e fabbisogno staff. L’obiettivo non è produrre numeri astratti, ma migliorare preparazione, assegnazioni e qualità del servizio.
+Un buon forecast riduce decisioni tardive e aiuta il locale a entrare nel servizio con la giusta postura.
+12.2 Service Radar
+Il Service Radar rende leggibile il presente: tavoli occupati, coperti attesi, staff presente, criticità aperte, service 
+orders
+ attivi e checklist mancanti. È il quadro strumenti della giornata.
+La sua utilità cresce quando i dati arrivano da moduli realmente integrati e non da aggiornamenti manuali.
+12.3 Vantaggio operativo
+Previsione e radar, insieme, permettono al direttore di vedere prima e governare meglio. Questo è uno dei tratti più distintivi della visione Director 2050.
+Service Radar - dashboard operativa real-time
+<w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid><w:gridCol w:w="9972"/></w:tblGrid><w:tr w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w14:paraId="1AC5A809" w14:textId="77777777"><w:tc><w:tcPr><w:tcW w:w="9972" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="0F2747"/></w:tcPr><w:p w14:paraId="373890FF" w14:textId="77777777" w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w:rsidRDefault="00000000"><w:pPr><w:jc w:val="center"/><w:rPr><w:lang w:val="it-IT"/></w:rPr></w:pPr><w:r w:rsidRPr="00BB7BC5"><w:rPr><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="40"/><w:lang w:val="it-IT"/></w:rPr><w:t>SEZIONE 5 • FLUSSI OPERATIVI E ONBOARDING
+Dal setup del ristorante alla giornata tipo del servizio
+13. FLOWS: PRENOTAZIONI, EVENTI, SERVIZIO
+I flussi sono il punto in cui l’architettura incontra il lavoro reale del ristorante.
+Schema sintetico del capitolo
+13.1 
+Reservation
+ Flow
+Il flusso prenotazioni accompagna il cliente dal contatto iniziale alla gestione del servizio. La continuità del dato riduce frizioni, errori di trascrizione e perdita di contesto.
+Ogni passaggio alimenta il calendario, il check-in e la regia della sala.
+13.2 Event Flow
+Il flusso eventi collega commerciale, menu, preparazioni e delivery. È ciò che impedisce che una promessa commerciale si trasformi in complessità ingestibile il giorno dell’evento.
+13.3 Service Flow
+Il flusso di servizio rende espliciti stato del tavolo, momenti del turno, assegnazioni e chiusura. 
+Questa 
+tracciabilità
+ 
+abilita
+ 
+sia
+ controllo che apprendimento.
+Flusso prenotazioni
+Flusso eventi
+14. OPERATIONAL DAY MAP
+Una piattaforma 
+enterprise
+ non deve solo descrivere moduli. Deve mostrare come il ristorante vive dall’apertura alla chiusura.
+Schema sintetico del capitolo
+14.1 Inizio giornata
+La mattina il sistema supporta controlli di apertura, briefing staff, verifica prenotazioni, controllo eventi del giorno, stato HACCP, disponibilità tavoli e livello di preparazione dei reparti.
+Il focus è portare il locale in uno stato di prontezza misurabile prima dell’arrivo del primo ospite.
+14.2 Durante il servizio
+Durante pranzo e cena la priorità si sposta su arrivi, check-in, saturazione slot, criticità, service 
+orders
+ interni e riallocazione di risorse. WEPAX deve aiutare a leggere il ritmo, non a complicarlo.
+Il direttore usa il sistema come torre di controllo: vede, interviene, verifica.
+14.3 Dopo il servizio
+A fine turno il sistema chiude tavoli, consolida esiti, raccoglie note, aggiorna lo storico, mostra criticità aperte e abilita 
+debrief
+ e analisi Director AI. Qui nasce il materiale che farà migliorare il servizio successivo.
+15. CONFIGURAZIONE INIZIALE DEL SISTEMA
+Il valore di WEPAX aumenta enormemente quando il setup iniziale è guidato con precisione. 
+L’onboarding
+ 
+deve
+ 
+portare
+ il ristorante da identità a operatività.
+Schema sintetico del capitolo
+15.1 Profilo del locale
+Nome, luogo, telefono, email, descrizione, canali di contatto, link social e coordinate operative formano la carta d’identità del ristorante. Questa base non è solo anagrafica: alimenta pagina pubblica, comunicazioni e interfacce interne.
+Un setup povero genera attrito ovunque. Un setup completo aumenta qualità percepita e precisione operativa.
+15.2 Branding e pagina pubblica
+Logo, palette, 
+hero
+ image, testi principali, mappa, policy e call to action costruiscono il volto digitale del locale. La pagina pubblica deve essere coerente con il posizionamento del brand e con il tono dell’esperienza in presenza.
+La pagina pubblica non è un accessorio marketing. È il primo punto del flusso operativo.
+15.3 Aperture, orari, slot, aree e tavoli
+Il sistema deve guidare configurazione giorni di apertura, fasce orarie, slot prenotabili, limiti di coperti, aree, tavoli e capacità per fascia. Qui si decide la qualità della pianificazione futura.
+Una buona configurazione distribuisce domanda e riduce stress di servizio. Una configurazione frettolosa lo amplifica.
+15.4 Team, ruoli e go-live
+Nell’ultima fase si configurano ruoli, permessi, reparti, procedure e stato di go-live. Solo dopo questo passaggio il ristorante entra davvero in WEPAX come sistema operativo e non come semplice software installato.
+<w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid><w:gridCol w:w="9972"/></w:tblGrid><w:tr w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w14:paraId="0BB27198" w14:textId="77777777"><w:tc><w:tcPr><w:tcW w:w="9972" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="0F2747"/></w:tcPr><w:p w14:paraId="287920B8" w14:textId="77777777" w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w:rsidRDefault="00000000"><w:pPr><w:jc w:val="center"/><w:rPr><w:lang w:val="it-IT"/></w:rPr></w:pPr><w:r w:rsidRPr="00BB7BC5"><w:rPr><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="40"/><w:lang w:val="it-IT"/></w:rPr><w:t>SEZIONE 6 • ROADMAP, GOVERNANCE, EXECUTION
+Come il prodotto cresce verso una piattaforma Director-grade
+16. ROADMAP ENTERPRISE 2030 → DIRECTOR 2050
+La roadmap definisce il passaggio da piattaforma modulare robusta a sistema di regia predittivo e multi-location.
+16.1 Enterprise 2030
+In questa fase il focus è su stabilità, sicurezza, modularità, zero warning, coerenza multi-
+tenant
+, UX operativa, osservabilità e affidabilità delle procedure di base. È il livello in cui il sistema diventa degno di essere adottato come piattaforma core.
+Senza questa base, ogni ambizione AI rischia di diventare cosmetica.
+16.2 Director 2050
+La visione Director estende WEPAX verso 
+decision
+ support avanzato, 
+explainability
+, 
+prediction
+ 
+layer
+, future 
+context
+ 
+engine
+, orchestrazione multi-location, tutor adattivo e regia operativa continua.
+Il prodotto smette di essere solo un sistema di lavoro e diventa un sistema che aiuta a lavorare meglio.
+16.3 Lettura SaaS 
+enterprise
+La maturità del prodotto si misura nella combinazione di profondità operativa, standardizzazione, integrazione modulare e capacità analitica. Questo è il terreno su cui WEPAX può differenziarsi da software verticali e suite frammentate.
+17. CONCLUSIONI
+WEPAX DIRECTOR AI rappresenta una tesi forte: il ristorante moderno ha bisogno di un sistema operativo, non di una collezione di strumenti scollegati.
+17.1 Una piattaforma che connette
+Prenotazioni, eventi, sala, operazioni, dati e AI formano un ecosistema unico. La forza del progetto non è in un singolo modulo, ma nella coerenza complessiva del sistema.
+17.2 Una piattaforma che osserva
+Signal System, Memory Layer e Director AI spostano il prodotto in una categoria più ambiziosa: non solo software gestionale, ma infrastruttura cognitiva per il ristorante.
+17.3 Una piattaforma che cresce
+Con una direzione 
+enterprise
+ chiara e una visione Director 2050 coerente, WEPAX può evolvere verso uno standard nuovo per la ristorazione moderna.
+<w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid><w:gridCol w:w="9972"/></w:tblGrid><w:tr w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w14:paraId="4559BCFE" w14:textId="77777777"><w:tc><w:tcPr><w:tcW w:w="9972" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="0F2747"/></w:tcPr><w:p w14:paraId="3605115D" w14:textId="77777777" w:rsidR="00937C35" w:rsidRPr="00BB7BC5" w:rsidRDefault="00000000"><w:pPr><w:jc w:val="center"/><w:rPr><w:lang w:val="it-IT"/></w:rPr></w:pPr><w:r w:rsidRPr="00BB7BC5"><w:rPr><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="40"/><w:lang w:val="it-IT"/></w:rPr><w:t>APPENDICI OPERATIVE
+Checklist e riferimenti rapidi per 
+onboarding
+ e adozione
+A. CHECKLIST DI GO-LIVE
+Una piattaforma chiara aiuta anche l’esecuzione. Questa checklist sintetizza gli elementi da verificare prima del lancio operativo.
+A.1 Prontezza minima
+Profilo locale completo, branding caricato, pagina pubblica verificata, slot testati, aree e tavoli configurati, utenti attivi, procedure HACCP iniziali presenti e service 
+orders
+ di test completati.
+La checklist di go-live impedisce che il ristorante entri in produzione con configurazioni mancanti o incoerenti.
+A.2 Prontezza avanzata
+Radar di servizio attivo, modelli evento pronti, storico iniziale disponibile, alert di base configurati, rituali di briefing e 
+debrief
+ definiti. In questo stato WEPAX smette di essere un software installato e diventa routine operativa.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { getTableOccupancy, getOccupancyStats } from "@/lib/supabase-tables";
@@ -29,7 +29,7 @@ export default function TableFloorPlan({
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchTableData = async () => {
+  const fetchTableData = useCallback(async () => {
     setLoading(true);
     try {
       const { occupancy, error } = await getTableOccupancy(areaId);
@@ -44,7 +44,7 @@ export default function TableFloorPlan({
     } finally {
       setLoading(false);
     }
-  };
+  }, [areaId]);
 
   useEffect(() => {
     fetchTableData();
@@ -62,7 +62,7 @@ export default function TableFloorPlan({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [areaId]);
+  }, [fetchTableData]);
 
   const getTableColor = (table: Table): string => {
     switch (table.status) {

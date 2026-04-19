@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Clock, Users, TrendingUp, Printer } from "lucide-react";
 import {
   getOccupancyStats,
@@ -30,7 +30,7 @@ export default function OccupancyDashboard({
   >([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
       const { stats: occupancyStats } = await getOccupancyStats(areaId);
       setStats(occupancyStats);
@@ -49,13 +49,13 @@ export default function OccupancyDashboard({
     } finally {
       setLoading(false);
     }
-  };
+  }, [areaId]);
 
   useEffect(() => {
     fetchStats();
     const interval = setInterval(fetchStats, 30000); // Aggiorna ogni 30 secondi
     return () => clearInterval(interval);
-  }, [areaId]);
+  }, [fetchStats]);
 
   const getDurationDisplay = (checkInTime: string): string => {
     const duration = Math.floor(

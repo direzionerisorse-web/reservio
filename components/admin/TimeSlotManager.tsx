@@ -181,7 +181,10 @@ export default function TimeSlotManager() {
     return map;
   }, [slots]);
 
-  const activeList = slotsByDay.get(activeDay) || [];
+  const activeList = useMemo(
+    () => slotsByDay.get(activeDay) || [],
+    [activeDay, slotsByDay],
+  );
 
   const newOverlaps = useMemo(() => {
     const ns = newSlot.start_time;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { ApexOptions } from "apexcharts";
 import { createClient } from "@supabase/supabase-js";
@@ -42,7 +42,7 @@ export default function RotationTables() {
     );
   });
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       let q = supabase
@@ -129,7 +129,7 @@ export default function RotationTables() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [restaurantId, today]);
 
   useEffect(() => {
     fetchData();
@@ -151,7 +151,7 @@ export default function RotationTables() {
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [today, restaurantId]);
+  }, [fetchData, restaurantId, today]);
 
   if (loading)
     return (

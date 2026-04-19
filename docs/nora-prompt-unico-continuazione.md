@@ -10,6 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
+- Ultimo commit Nora pushato noto: `4fc9e6d`
 
 ### Direzione vera del ramo
 - Nora deve diventare AI proprietaria di WePAX e del singolo ristorante
@@ -60,6 +61,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - storico operativo del giorno
 - briefing e debrief rientrano di nuovo nella corsia giusta di continuita
 - Nora puo ora promuovere in modo fail-closed alcuni rischi del giorno dentro il grounding operativo, senza trasformare tutto lo storico in continuita
+- Nora distingue ora se quel rischio promosso dal diario del giorno resta rinforzo operativo o diventa vera regia del turno
+- la modalita `turn_regia` scatta solo quando il rischio del diario batte il live, e urgente su live non urgente, oppure il live e stabile/neutro e il diario mostra un rischio ancora vivo
+- quando il live ha gia una priorita specifica forte, la memoria del giorno resta `reinforcement` e non ribalta focus o priorita
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`
@@ -90,7 +94,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - far evolvere Nora da sola continuita di blocco a scelta piu intenzionale della manovra di sblocco quando il task resta fermo
 - spingere memoria/continuita piu persistente oltre snapshot breve e task-state locale
 - separare meglio continuita locale conversazione e memoria operativa del giorno
-- affinare quando una memoria del giorno promossa deve restare rinforzo e quando deve diventare vera regia di turno
+- dopo `N.memory.6`, il prossimo passo utile e testare casi vivi Nora/Director e poi spingere priorita persistenti piu proprietarie del singolo locale senza riaprire l'alleggerimento architetturale
 - migliorare il riaggancio tra:
 - setup
 - staff

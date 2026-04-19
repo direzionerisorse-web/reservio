@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit reale pushato noto: `d013c14`
+- Ultimo commit Nora pushato noto: `4fc9e6d`
 
 ## Regole Vive
 - Uno step alla volta
@@ -129,6 +129,15 @@
 - `3_groq_and_rag.ts` passa il segnale al grounding e lo rende visibile anche nel meta Nora
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_memory_context.ts app/api/assistant_v7/assistant_operational_answer_grounding.ts app/api/assistant_v7/3_groq_and_rag.ts`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.memory.6`:
+- il rischio forte del diario operativo del giorno non e piu trattato come booleano unico
+- `assistant_operational_answer_grounding.ts` distingue ora tre stati: `none`, `reinforcement`, `turn_regia`
+- il rischio del giorno diventa vera regia del turno solo quando batte il live per priorita, quando e urgente su quadro live non urgente, o quando il live e stabile/neutro e il diario mostra un punto ancora vivo
+- se il live sta gia guidando bene una priorita specifica, il rischio del giorno resta rinforzo operativo: entra nel rischio/prompt/facts senza ribaltare focus e priorita
+- il prompt grounding dice esplicitamente a Nora quando usare la memoria come rinforzo e quando partire da quella come primo punto di regia
+- `3_groq_and_rag.ts` espone ora `memoryDayRiskGroundingMode` nei meta e nei log, cosi il comportamento e verificabile senza indovinare dalla risposta finale
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_operational_answer_grounding.ts app/api/assistant_v7/3_groq_and_rag.ts`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -147,6 +156,7 @@
 - la continuita non vive piu solo nel browser: esiste anche una memoria locale server-side corta che protegge il blocco operativo vivo
 - la memoria DB del giorno non pesa piu come continuita indistinta: continuita vera e memoria del giorno sono ora due strati separati
 - briefing, debrief e passaggi consegne rientrano ora nella corsia giusta di continuita operativa
+- la promozione del rischio day context ora ha una modalita esplicita: rinforzo quando il live e gia leggibile, regia di turno solo quando il rischio e piu forte o il live e troppo neutro
 - Gap adesso piu importante:
 - memoria conversazionale piu ampia e priorita persistenti oltre il filo breve
 - Gap architetturale diventato urgente:
@@ -165,7 +175,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.memory.5` Promozione fail-closed del rischio presente dalla memoria del giorno
+- `N.memory.6` Scelta fail-closed tra rinforzo e regia del turno per i rischi promossi dal diario del giorno
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -193,27 +203,29 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.memory.5`
-- Obiettivo: fare in modo che Nora capisca quando uno storico del giorno smette di essere sfondo e diventa rischio operativo presente
+- Nome blocco: `N.memory.6`
+- Obiettivo: far decidere a Nora quando un rischio promosso dal diario del giorno resta rinforzo e quando diventa vera regia del turno
+- Stato: chiuso localmente, in attesa di verifica utente e push solo dopo `verde`
 - Bersagli:
-- promozione fail-closed dei rischi del giorno solo su segnali forti
-- uso della promozione dentro il grounding, non come memoria vaga
-- live ancora prioritario rispetto al passato
-- nessuna caduta in memory continuity generica per colpa del day context
+- scelta deterministica `none` / `reinforcement` / `turn_regia`
+- live ancora prioritario quando sta gia guidando bene una criticita concreta
+- regia del diario solo quando il rischio e piu forte o il live e troppo neutro
+- meta e log leggibili per verificare il comportamento
 - Criterio di riuscita:
-- Nora non tratta il day context come lane di continuita
-- Nora sa pero promuovere un alert o una criticita del giorno quando il quadro live e troppo neutro
-- il rischio promosso entra in priorita, motivo, rischio e prossima mossa del grounding
+- un alert HACCP urgente della stessa giornata puo prendere la regia se il live e stabile o generico
+- una criticita del diario resta rinforzo se il live ha gia una priorita urgente o specifica
+- Nora parla da direttrice operativa del locale: prima presidio, poi riallargamento
 - Implementazione locale chiusa in questo step:
-- `assistant_memory_context.ts` estrae ora una promozione piccola di rischio dal day context
-- `assistant_operational_answer_grounding.ts` integra questa promozione in modo deterministico e fail-closed
-- `3_groq_and_rag.ts` passa il segnale al grounding e lo rende visibile anche nel meta finale
+- `assistant_operational_answer_grounding.ts` risolve `memoryDayRiskGroundingMode`
+- il prompt grounding riceve una regola diversa per rinforzo e regia
+- `3_groq_and_rag.ts` espone la modalita nei meta e nei log
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
 - Quando mancano fonti forti, non deve gelarsi: deve restare utile, contestuale e guidare bene il prossimo passo
 - La UI di Nora deve tenere il verde ristoratore e dare a Nora una grammatica visiva da chat umana elegante
-- Il prossimo step tecnico da eseguire e affinare quando questo rischio promosso del giorno deve restare semplice rinforzo e quando deve diventare vera regia di turno
+- Lo step appena chiuso affina quando il rischio promosso del giorno resta semplice rinforzo e quando diventa vera regia di turno
 - In `N.memory.5` memoria continuita e memoria del giorno restano separate, corte e fail-closed, ma il day context puo promuovere solo segnali forti della stessa giornata
+- In `N.memory.6` questa promozione ha ora una modalita esplicita: `reinforcement` o `turn_regia`
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale

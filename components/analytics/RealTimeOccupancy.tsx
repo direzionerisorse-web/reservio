@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -83,7 +83,7 @@ export default function RealTimeOccupancy() {
   }, [restaurantId]);
 
   // 2) Fetch prenotazioni e aggrego per areaLabel (mai UUID)
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       let q = supabase
@@ -139,7 +139,7 @@ export default function RealTimeOccupancy() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [areaNameById, restaurantId, today]);
 
   useEffect(() => {
     fetchData();
@@ -161,8 +161,7 @@ export default function RealTimeOccupancy() {
     return () => {
       supabase.removeChannel(ch);
     };
-    // ricalcola quando cambia la mappa aree (es: RLS ok o rinomina area)
-  }, [today, restaurantId, Object.keys(areaNameById).length]);
+  }, [fetchData, restaurantId, today]);
 
   if (loading)
     return (

@@ -2020,6 +2020,8 @@ export async function processUserMessageWithGroqBrain(
           operationalAnswerGrounding.leadRotationApplied,
         operationalGroundingLeadRotationReason:
           operationalAnswerGrounding.leadRotationReason || null,
+        memoryDayRiskGroundingMode:
+          operationalAnswerGrounding.memoryDayRiskGroundingMode,
         contextLayersUsed,
         operationalPriority: unified.operationalPriority,
         operationalPriorityReason: unified.operationalPriorityReason,
@@ -2153,6 +2155,8 @@ export async function processUserMessageWithGroqBrain(
           operationalAnswerGrounding.leadRotationApplied,
         operational_grounding_lead_rotation_reason:
           operationalAnswerGrounding.leadRotationReason || null,
+        memory_day_risk_grounding_mode:
+          operationalAnswerGrounding.memoryDayRiskGroundingMode,
         forced_grounded_operational_answer:
           shouldForceGroundedOperationalAnswer,
         context_layers_used: routingLogMeta.contextLayersUsed,
@@ -2659,6 +2663,8 @@ export async function processUserMessageWithGroqBrain(
   if (operationalAnswerGrounding.memoryDayRiskUsed) {
     meta.memoryDayRiskUsed = true;
     meta.memoryDayRiskSource = operationalAnswerGrounding.memoryDayRiskSource;
+    meta.memoryDayRiskGroundingMode =
+      operationalAnswerGrounding.memoryDayRiskGroundingMode;
   }
 
   if (modelJson.flow?.type) {
@@ -2807,6 +2813,8 @@ export async function processUserMessageWithGroqBrain(
         operationalAnswerGrounding.leadRotationApplied,
       operational_grounding_lead_rotation_reason:
         operationalAnswerGrounding.leadRotationReason || null,
+      memory_day_risk_grounding_mode:
+        operationalAnswerGrounding.memoryDayRiskGroundingMode,
       forced_grounded_operational_answer:
         shouldForceGroundedOperationalAnswer,
       should_prefer_operational_reply_from_brain:

@@ -219,7 +219,7 @@ export function supabaseBrowser(): SupabaseClient<Database> {
     const p: Promise<BufferedResponse> = fetch(input as any, nextInit).then(
       async (res) => {
         // Buffer body as bytes to allow multiple Response clones
-        let bodyBytes = new Uint8Array();
+        let bodyBytes: Uint8Array;
         try {
           const ab = await res.clone().arrayBuffer();
           bodyBytes = new Uint8Array(ab);

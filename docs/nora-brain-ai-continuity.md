@@ -5,9 +5,9 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit reale noto in continuita: `d013c14`
-- Step corrente: `N.memory.5`
-- Stato step: aperto lato intelligenza Nora, con promozione fail-closed dei rischi del giorno dentro il grounding operativo
+- Ultimo commit Nora pushato noto in continuita: `4fc9e6d`
+- Step corrente: `N.memory.6`
+- Stato step: chiuso localmente lato intelligenza Nora, con scelta fail-closed tra rischio del giorno come rinforzo e rischio del giorno come regia del turno
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -98,6 +98,12 @@
 - la promozione e piccola e deterministica: non allarga il runtime e non trasforma tutto lo storico in continuita
 - alert HACCP, override sensibili e alcune criticita del giorno possono ora entrare nel grounding come motivo, rischio e prossima mossa
 - il live del turno resta davanti: la memoria promossa non scavalca un quadro gia urgente e gia chiaro
+- Step serio chiuso adesso:
+- Nora distingue ora se il rischio promosso dal diario del giorno e solo `reinforcement` oppure vera `turn_regia`
+- `turn_regia` scatta solo con criteri stretti: rischio piu forte del live, rischio urgente su live non urgente, oppure live stabile/neutro con rischio del giorno ancora vivo
+- quando il live ha gia una priorita specifica e leggibile, il day context resta rinforzo operativo e non ribalta focus o priorita
+- la modalita viene passata nel prompt grounding e nei meta/log come `memoryDayRiskGroundingMode`
+- questo rende verificabile se Nora sta usando il diario come nota di presidio o come primo punto di regia del turno
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -107,4 +113,5 @@
 - Timezone progetto: `Europe/Rome`
 - Regole vive: uno step alla volta, prima verifica reale, patch minima, fail-closed, linguaggio da ristoratore
 - In `N.memory.5` il day context puo promuovere solo rischi forti e della stessa giornata: niente storico vecchio spacciato per urgenza presente
+- In `N.memory.6` quel rischio promosso non ribalta sempre la risposta: puo restare rinforzo oppure diventare regia del turno secondo criteri deterministici
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050

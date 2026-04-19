@@ -168,7 +168,6 @@ export function KPISkeleton({ rows = 4, className }: KPISkeletonProps) {
         <div className="space-y-3">
           {items.map((_, i) => (
             <div
-              // eslint-disable-next-line react/no-array-index-key
               key={i}
               className="flex items-center justify-between"
             >
