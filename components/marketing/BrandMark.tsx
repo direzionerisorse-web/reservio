@@ -7,22 +7,23 @@ type BrandMarkProps = {
 export default function BrandMark({ compact = false }: BrandMarkProps) {
   if (compact) {
     return (
-      <div className="flex items-center gap-5">
-        <div className="h-[92px] w-[74px] overflow-hidden rounded-[1.35rem] bg-[#f7f1e8] shadow-[0_18px_44px_rgba(64,52,36,0.18)]">
+      <div className="flex items-center gap-4 sm:gap-5">
+        <div className="flex h-[76px] w-[76px] items-center justify-center rounded-[1.45rem] bg-[#fbf7f0] p-3 shadow-[0_16px_40px_rgba(84,68,43,0.12)]">
           <Image
             src="/brand/wepax-director-ai-logo.svg"
             alt="WEPAX Director AI"
             width={420}
             height={520}
-            className="h-full w-full object-cover object-top"
+            className="h-full w-full object-contain"
             priority
           />
         </div>
-        <div>
-          <div className="text-[1.45rem] font-semibold tracking-[0.28em] text-[#171713]">
+
+        <div className="min-w-0">
+          <div className="text-[1.02rem] font-semibold tracking-[0.32em] text-[#171713] sm:text-[1.1rem]">
             WEPAX
           </div>
-          <div className="mt-1 text-[11px] uppercase tracking-[0.28em] text-[#8d744b]">
+          <div className="mt-1 text-[10px] uppercase tracking-[0.28em] text-[#8d744b]">
             Director AI
           </div>
         </div>
@@ -31,14 +32,17 @@ export default function BrandMark({ compact = false }: BrandMarkProps) {
   }
 
   return (
-    <div className="w-full max-w-[250px] overflow-hidden rounded-[2.2rem] bg-[#f7f1e8] shadow-[0_26px_80px_rgba(84,68,43,0.17)]">
-      <Image
-        src="/brand/wepax-director-ai-logo.svg"
-        alt="WEPAX Director AI"
-        width={420}
-        height={520}
-        className="h-auto w-full"
-      />
+    <div className="w-full max-w-[220px] rounded-[2rem] bg-[#fbf7f0] p-4 shadow-[0_22px_60px_rgba(84,68,43,0.12)]">
+      <div className="overflow-hidden rounded-[1.4rem] bg-white/45 p-3">
+        <Image
+          src="/brand/wepax-director-ai-logo.svg"
+          alt="WEPAX Director AI"
+          width={420}
+          height={520}
+          className="h-auto w-full object-contain"
+          priority
+        />
+      </div>
     </div>
   );
 }
