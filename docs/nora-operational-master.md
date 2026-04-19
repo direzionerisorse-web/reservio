@@ -24,7 +24,8 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `4fc9e6d`
+- Ultimo commit Nora pushato noto: `6f7aa6a`
+- Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
 - Uno step alla volta
@@ -218,7 +219,7 @@
 ## Step Nora Aperto Ora
 - Nome blocco: `N.brain.2`
 - Obiettivo: portare Nora verso una lettura piu umana e proprietaria del tempo operativo: breve termine, presente del turno e futuro utile
-- Stato: chiuso localmente, in attesa di verifica utente e push solo dopo `verde`
+- Stato: chiuso e pushato su `main` con commit `6f7aa6a`
 - Bersagli:
 - costruire una bussola temporale deterministica senza chiamate extra e senza refactor del monolite
 - aiutare Nora a partire dal punto giusto: urgenza immediata, regia del turno o preparazione futura
@@ -232,6 +233,10 @@
 - `assistant_temporal_operational_intelligence.ts` costruisce focus, linee operative e prompt block
 - `3_groq_and_rag.ts` passa il prompt block al payload Nora
 - meta/log espongono focus temporale e linee breve/presente/futuro
+- Prossimo passo consigliato:
+- ripartire da `N.brain.3` o `N.memory.7` senza riaprire `N.arch.1`
+- collegare meglio priorita persistenti e futuro operativo: eventi, staff, riordini, consegne e memoria del turno dopo
+- usare la bussola temporale appena introdotta come base per far ricordare a Nora non solo cosa e aperto, ma cosa deve restare vivo piu avanti
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -242,4 +247,10 @@
 - In `N.memory.6` questa promozione ha ora una modalita esplicita: `reinforcement` o `turn_regia`
 - In `N.brain.2` Nora riceve un prompt operativo temporale: breve termine, presente del turno, futuro utile
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
+- Prompt operativo per il prossimo terminale:
+- riparti dai tre canonici aggiornati
+- verifica prima i file vivi Nora
+- non toccare home marketing, routing, login, middleware o admin salvo richiesta esplicita
+- continua sul brain Nora: memoria viva, priorita persistenti, eventi/staff/riordini/consegne e futuro operativo
+- chiudi uno step serio end-to-end, aggiorna sempre questi tre documenti, controlli finali come comandi, push solo dopo `verde`
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale

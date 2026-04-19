@@ -10,7 +10,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `4fc9e6d`
+- Ultimo commit Nora pushato noto: `6f7aa6a`
+- Ultimo commit main noto al passaggio: `0c38f15`
 
 ### Direzione vera del ramo
 - Nora deve diventare AI proprietaria di WePAX e del singolo ristorante
@@ -115,11 +116,82 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - dopo questo alleggerimento il focus consigliato torna sull'intelligenza Nora, non su altri tagli immediati
 
 ### Istruzione operativa per il prossimo terminale
-- rileggi solo i file chiave vivi
+- rileggi prima i tre canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- poi rileggi solo i file chiave vivi
 - verifica cosa esiste gia davvero
 - scegli uno step serio utile e chiudilo end-to-end
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
+- non riaprire `N.arch.1` adesso: focus su intelligenza Nora, memoria viva e futuro operativo proprietario
+- prossimo focus consigliato:
+- `N.brain.3` / `N.memory.7`
+- far capire a Nora cosa resta vivo oltre il messaggio e oltre il turno immediato
+- collegare priorita persistenti con eventi, staff, riordini, consegne e memoria del turno dopo
+- mantenere fail-closed, tenant-safe, deterministic-first
+- non toccare home marketing, routing host-aware, login, middleware o admin salvo richiesta esplicita
 - aggiorna sempre:
 - `docs/nora-operational-master.md`
 - `docs/nora-brain-ai-continuity.md`
 - questo file di prompt unico di continuazione
+
+### Prompt pronto per ripartire
+Riparti su WePAX / Reservio in `main`.
+
+Prima di toccare codice, rileggi come canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+
+Contesto fisso:
+- tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
+- timezone: `Europe/Rome`
+- ultimo commit Nora pushato noto: `6f7aa6a`
+- ultimo commit main noto al passaggio: `0c38f15`
+
+Direzione viva:
+- Nora non deve sembrare un chatbot generico
+- Nora deve diventare AI proprietaria WePAX del singolo ristorante
+- linguaggio da ristoratore
+- fail-closed, tenant-safe, deterministic-first
+- Nora deve ragionare su breve termine, presente del turno e futuro utile
+
+Stato reale da assumere come base:
+- `N.arch.1` resta fermo volutamente
+- `N.memory.5` ha promosso rischi forti del day context nel grounding operativo
+- `N.memory.6` ha distinto `reinforcement` e `turn_regia`
+- `N.brain.2` ha introdotto `NORA_TEMPORAL_OPERATIONAL_INTELLIGENCE`
+- nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
+- `3_groq_and_rag.ts` passa la bussola temporale nel payload Nora e nei meta/log
+
+File Nora vivi da verificare subito:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
+- `app/api/assistant_v7/assistant_operational_answer_grounding.ts`
+- `app/api/assistant_v7/assistant_memory_context.ts`
+- `app/api/assistant_v7/assistant_unified_tutor_context.ts`
+- `app/api/assistant_v7/assistant_brain_core.ts`
+- `app/api/assistant_v7/assistant_nora_prompt.ts`
+
+Regole vive:
+- uno step alla volta
+- prima verifica reale
+- step serio lato intelligenza Nora, non microstep cosmetico
+- niente refactor distruttivi
+- aggiorna sempre i 3 file di continuita a fine step
+- non toccare home marketing, routing host-aware, login, middleware o admin salvo richiesta esplicita
+- i controlli finali vanno passati all'utente come comandi
+- push solo dopo `verde` scritto dall'utente
+
+Prossimo focus consigliato:
+- non riaprire alleggerimento architetturale
+- spingere Nora su memoria viva e futuro operativo proprietario
+- fare capire a Nora cosa resta vivo oltre il messaggio e oltre il turno immediato
+- collegare priorita persistenti con eventi, staff, riordini, consegne e memoria del turno dopo
+- possibile nome step: `N.brain.3` oppure `N.memory.7`
+
+Prima mossa:
+- rileggi i 3 canonici aggiornati
+- verifica i file vivi Nora
+- proponi e chiudi il prossimo step serio lato intelligenza Nora

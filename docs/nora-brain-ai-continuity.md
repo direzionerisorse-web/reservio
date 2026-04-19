@@ -5,9 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `4fc9e6d`
+- Ultimo commit Nora pushato noto in continuita: `6f7aa6a`
+- Ultimo commit main noto al passaggio: `0c38f15`
 - Step corrente: `N.brain.2`
-- Stato step: chiuso localmente lato intelligenza Nora, con bussola temporale breve/presente/futuro dentro il prompt operativo Nora
+- Stato step: chiuso e pushato su `main`, con bussola temporale breve/presente/futuro dentro il prompt operativo Nora
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -123,3 +124,8 @@
 - In `N.memory.6` quel rischio promosso non ribalta sempre la risposta: puo restare rinforzo oppure diventare regia del turno secondo criteri deterministici
 - In `N.brain.2` Nora deve ragionare sempre con tre tempi operativi: cosa fare adesso, cosa presidiare nel turno, cosa lasciare pronto per dopo
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
+- Prossimo terminale:
+- non ripartire da refactor architetturale
+- usare `N.brain.2` come base
+- prossimo step consigliato: priorita persistenti e futuro operativo del locale oltre il turno immediato
+- focus naturale: eventi, staff, riordini, consegne, memoria del turno dopo, e come Nora decide cosa resta vivo nel futuro utile
