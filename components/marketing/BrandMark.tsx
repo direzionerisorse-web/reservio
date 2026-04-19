@@ -7,21 +7,22 @@ type BrandMarkProps = {
 export default function BrandMark({ compact = false }: BrandMarkProps) {
   if (compact) {
     return (
-      <div className="flex items-center gap-4">
-        <div className="h-16 w-14 overflow-hidden rounded-[1rem] bg-[#f7f1e8] shadow-[0_14px_34px_rgba(64,52,36,0.16)]">
+      <div className="flex items-center gap-5">
+        <div className="h-[92px] w-[74px] overflow-hidden rounded-[1.35rem] bg-[#f7f1e8] shadow-[0_18px_44px_rgba(64,52,36,0.18)]">
           <Image
             src="/brand/wepax-director-ai-logo.svg"
             alt="WEPAX Director AI"
             width={420}
             height={520}
             className="h-full w-full object-cover object-top"
+            priority
           />
         </div>
         <div>
-          <div className="text-xl font-semibold tracking-[0.26em] text-[#171713]">
+          <div className="text-[1.45rem] font-semibold tracking-[0.28em] text-[#171713]">
             WEPAX
           </div>
-          <div className="text-[10px] uppercase tracking-[0.26em] text-[#8d744b]">
+          <div className="mt-1 text-[11px] uppercase tracking-[0.28em] text-[#8d744b]">
             Director AI
           </div>
         </div>
@@ -30,7 +31,7 @@ export default function BrandMark({ compact = false }: BrandMarkProps) {
   }
 
   return (
-    <div className="w-full max-w-[220px] overflow-hidden rounded-[2rem] bg-[#f7f1e8] shadow-[0_24px_70px_rgba(84,68,43,0.16)]">
+    <div className="w-full max-w-[250px] overflow-hidden rounded-[2.2rem] bg-[#f7f1e8] shadow-[0_26px_80px_rgba(84,68,43,0.17)]">
       <Image
         src="/brand/wepax-director-ai-logo.svg"
         alt="WEPAX Director AI"
