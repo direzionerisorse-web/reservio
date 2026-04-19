@@ -1702,6 +1702,10 @@ export async function processUserMessageWithGroqBrain(
       brainDecision,
       operationalSignals: unified.operationalSignals,
       grounding: operationalAnswerGrounding,
+      memoryItems: [
+        ...unified.memoryContextItems,
+        ...unified.memoryDayContextItems,
+      ],
     });
 
   const clarificationContinuationBias = buildClarificationContinuationBias({
@@ -2041,6 +2045,12 @@ export async function processUserMessageWithGroqBrain(
           temporalOperationalIntelligence.presentLine,
         noraTemporalFutureLine:
           temporalOperationalIntelligence.futureLine,
+        noraTemporalPersistentPriorityKind:
+          temporalOperationalIntelligence.persistentPriorityKind,
+        noraTemporalPersistentPriorityLine:
+          temporalOperationalIntelligence.persistentPriorityLine,
+        noraTemporalPersistentPriorityNextLine:
+          temporalOperationalIntelligence.persistentPriorityNextLine,
         memoryDayRiskGroundingMode:
           operationalAnswerGrounding.memoryDayRiskGroundingMode,
         contextLayersUsed,
@@ -2184,6 +2194,12 @@ export async function processUserMessageWithGroqBrain(
           temporalOperationalIntelligence.presentLine,
         nora_temporal_future_line:
           temporalOperationalIntelligence.futureLine,
+        nora_temporal_persistent_priority_kind:
+          temporalOperationalIntelligence.persistentPriorityKind,
+        nora_temporal_persistent_priority_line:
+          temporalOperationalIntelligence.persistentPriorityLine,
+        nora_temporal_persistent_priority_next_line:
+          temporalOperationalIntelligence.persistentPriorityNextLine,
         memory_day_risk_grounding_mode:
           operationalAnswerGrounding.memoryDayRiskGroundingMode,
         forced_grounded_operational_answer:
@@ -2704,6 +2720,12 @@ export async function processUserMessageWithGroqBrain(
     temporalOperationalIntelligence.presentLine;
   meta.noraTemporalFutureLine =
     temporalOperationalIntelligence.futureLine;
+  meta.noraTemporalPersistentPriorityKind =
+    temporalOperationalIntelligence.persistentPriorityKind;
+  meta.noraTemporalPersistentPriorityLine =
+    temporalOperationalIntelligence.persistentPriorityLine;
+  meta.noraTemporalPersistentPriorityNextLine =
+    temporalOperationalIntelligence.persistentPriorityNextLine;
 
   if (modelJson.flow?.type) {
     if (isLightOperationalFlowType(modelJson.flow.type)) {
@@ -2859,6 +2881,12 @@ export async function processUserMessageWithGroqBrain(
         temporalOperationalIntelligence.presentLine,
       nora_temporal_future_line:
         temporalOperationalIntelligence.futureLine,
+      nora_temporal_persistent_priority_kind:
+        temporalOperationalIntelligence.persistentPriorityKind,
+      nora_temporal_persistent_priority_line:
+        temporalOperationalIntelligence.persistentPriorityLine,
+      nora_temporal_persistent_priority_next_line:
+        temporalOperationalIntelligence.persistentPriorityNextLine,
       memory_day_risk_grounding_mode:
         operationalAnswerGrounding.memoryDayRiskGroundingMode,
       forced_grounded_operational_answer:

@@ -70,6 +70,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - presente del turno: cosa presidiare mentre il locale lavora
 - futuro utile: cosa lasciare pronto per consegna, follow-up, evento, turno o controllo successivo
 - il prompt block `NORA_TEMPORAL_OPERATIONAL_INTELLIGENCE` entra nel payload Nora e deve aiutare la risposta a sembrare piu umana, continua e da direttrice operativa del locale
+- Nora aggancia ora alla bussola temporale anche una priorita persistente viva, quando la memoria tenant-safe gia caricata mostra evento, staff/copertura, riordino/scorte, consegna a reparto, passaggio consegne o prossimo turno
+- questa priorita persistente entra come `PRIORITA_PERSISTENTE_VIVA` e resta fail-closed: se il segnale non c'e, Nora non inventa futuro operativo
+- meta/log espongono `noraTemporalPersistentPriorityKind`, `noraTemporalPersistentPriorityLine`, `noraTemporalPersistentPriorityNextLine`
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`
@@ -102,6 +105,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - separare meglio continuita locale conversazione e memoria operativa del giorno
 - dopo `N.memory.6`, il prossimo passo utile e testare casi vivi Nora/Director e poi spingere priorita persistenti piu proprietarie del singolo locale senza riaprire l'alleggerimento architetturale
 - dopo `N.brain.2`, il passo successivo utile e collegare meglio priorita persistenti e futuro operativo: eventi, staff, riordini, consegne e memoria del turno dopo
+- dopo `N.brain.3`, il passo successivo naturale e `N.memory.7`: rendere piu persistente cio che deve restare vivo oltre gli item del giorno gia caricati
 - migliorare il riaggancio tra:
 - setup
 - staff
@@ -126,9 +130,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
 - non riaprire `N.arch.1` adesso: focus su intelligenza Nora, memoria viva e futuro operativo proprietario
 - prossimo focus consigliato:
-- `N.brain.3` / `N.memory.7`
-- far capire a Nora cosa resta vivo oltre il messaggio e oltre il turno immediato
-- collegare priorita persistenti con eventi, staff, riordini, consegne e memoria del turno dopo
+- `N.memory.7`
+- rendere piu persistente cio che resta vivo oltre gli item memoria gia caricati
+- testare casi vivi con eventi, staff, riordini, consegne e passaggio consegne
 - mantenere fail-closed, tenant-safe, deterministic-first
 - non toccare home marketing, routing host-aware, login, middleware o admin salvo richiesta esplicita
 - aggiorna sempre:
@@ -162,8 +166,9 @@ Stato reale da assumere come base:
 - `N.memory.5` ha promosso rischi forti del day context nel grounding operativo
 - `N.memory.6` ha distinto `reinforcement` e `turn_regia`
 - `N.brain.2` ha introdotto `NORA_TEMPORAL_OPERATIONAL_INTELLIGENCE`
+- `N.brain.3` ha collegato priorita persistenti vive al futuro utile di Nora
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
-- `3_groq_and_rag.ts` passa la bussola temporale nel payload Nora e nei meta/log
+- `3_groq_and_rag.ts` passa la bussola temporale nel payload Nora e nei meta/log, inclusi i meta della priorita persistente
 
 File Nora vivi da verificare subito:
 - `app/api/assistant_v7/3_groq_and_rag.ts`
@@ -186,10 +191,10 @@ Regole vive:
 
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
-- spingere Nora su memoria viva e futuro operativo proprietario
-- fare capire a Nora cosa resta vivo oltre il messaggio e oltre il turno immediato
-- collegare priorita persistenti con eventi, staff, riordini, consegne e memoria del turno dopo
-- possibile nome step: `N.brain.3` oppure `N.memory.7`
+- spingere Nora su memoria viva piu persistente
+- consolidare cosa resta vivo oltre gli item memoria gia caricati
+- testare casi veri su eventi, staff, riordini, consegne e memoria del turno dopo
+- possibile nome step: `N.memory.7`
 
 Prima mossa:
 - rileggi i 3 canonici aggiornati

@@ -151,6 +151,15 @@
 - questo non sostituisce il grounding operativo: lo completa, cosi Nora parla meno da risposta isolata e piu da direttrice che tiene il filo tra adesso, servizio vivo e dopo
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_temporal_operational_intelligence.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.brain.3`:
+- Nora ora distingue dentro la bussola temporale anche una priorita persistente viva del locale, quando la memoria gia caricata mostra segnali concreti
+- la priorita persistente viene classificata in modo deterministico e fail-closed tra: evento, staff/copertura, riordino/scorte, consegna a reparto, passaggio consegne, prossimo turno
+- Nora non trasforma questi segnali in urgenze inventate: li usa per non far cadere dal turno cio che deve restare vivo oltre il messaggio
+- il futuro utile non e piu solo generico: se esiste un evento, un riordino, una consegna, un ordine staff o un handover, la risposta riceve una linea concreta di prossimo controllo
+- `assistant_temporal_operational_intelligence.ts` legge ora anche gli item memoria continuita + day context gia tenant-safe e produce `PRIORITA_PERSISTENTE_VIVA`
+- `3_groq_and_rag.ts` passa questi item alla bussola temporale ed espone nei meta/log `noraTemporalPersistentPriorityKind`, `noraTemporalPersistentPriorityLine`, `noraTemporalPersistentPriorityNextLine`
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_temporal_operational_intelligence.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -171,8 +180,9 @@
 - briefing, debrief e passaggi consegne rientrano ora nella corsia giusta di continuita operativa
 - la promozione del rischio day context ora ha una modalita esplicita: rinforzo quando il live e gia leggibile, regia di turno solo quando il rischio e piu forte o il live e troppo neutro
 - Nora ora ha anche una bussola temporale di risposta: adesso, turno in corso e futuro utile, cosi puo guidare meglio senza perdersi in risposta singola
+- la bussola temporale ora aggancia anche priorita persistenti vive da memoria: eventi, staff, riordini, consegne, handover e prossimo turno
 - Gap adesso piu importante:
-- memoria conversazionale piu ampia e priorita persistenti oltre il filo breve
+- memoria conversazionale piu ampia e persistenza piu lunga oltre gli item del giorno gia caricati
 - Gap architetturale diventato urgente:
 - `app/api/assistant_v7/3_groq_and_rag.ts` e troppo pesante e va alleggerito con estrazioni mirate, senza rompere la regia Nora
 - Primo alleggerimento reale gia fatto e fermato consapevolmente a questo punto: per ora priorita all'intelligenza Nora, non a un nuovo taglio del monolite
@@ -189,7 +199,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.brain.2` Bussola temporale breve/presente/futuro per risposta operativa piu umana e proprietaria
+- `N.brain.3` Priorita persistenti vive dentro la bussola temporale proprietaria Nora
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -217,26 +227,28 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.brain.2`
-- Obiettivo: portare Nora verso una lettura piu umana e proprietaria del tempo operativo: breve termine, presente del turno e futuro utile
-- Stato: chiuso e pushato su `main` con commit `6f7aa6a`
+- Nome blocco: `N.brain.3`
+- Obiettivo: far capire a Nora cosa deve restare vivo oltre il messaggio e oltre il turno immediato, senza inventare forecast
+- Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
-- costruire una bussola temporale deterministica senza chiamate extra e senza refactor del monolite
-- aiutare Nora a partire dal punto giusto: urgenza immediata, regia del turno o preparazione futura
-- evitare risposte isolate che chiudono solo il messaggio senza lasciare presidio o continuita
-- rendere visibile nei meta/log quale orizzonte ha guidato la risposta
+- usare la bussola temporale di `N.brain.2` come base, senza riaprire `N.arch.1`
+- riconoscere priorita persistenti solo da memoria gia disponibile e tenant-safe
+- collegare futuro utile a eventi, staff, riordini, consegne, handover e prossimo turno
+- rendere visibile nei meta/log quale priorita persistente ha guidato il futuro utile
 - Criterio di riuscita:
-- se l'utente chiede cosa fare adesso, Nora stringe sul breve termine
-- se l'utente chiede quadro/regia, Nora tiene il presente del turno
-- se l'utente parla di eventi, turni, domani o settimana, Nora porta dentro futuro utile senza inventare forecast
+- se la memoria contiene un evento vivo, Nora lascia un prossimo controllo su evento/reparto/staff
+- se la memoria contiene riordino o consegna, Nora non la perde come sfondo generico
+- se c'e handover o turno dopo, Nora parla di consegna operativa concreta e non solo di risposta isolata
+- se non ci sono segnali forti, Nora resta sul futuro utile generico e non inventa priorita
 - Implementazione locale chiusa in questo step:
-- `assistant_temporal_operational_intelligence.ts` costruisce focus, linee operative e prompt block
-- `3_groq_and_rag.ts` passa il prompt block al payload Nora
-- meta/log espongono focus temporale e linee breve/presente/futuro
+- `assistant_temporal_operational_intelligence.ts` classifica priorita persistenti da memoria continuita + day context
+- il prompt block `NORA_TEMPORAL_OPERATIONAL_INTELLIGENCE` contiene ora `PRIORITA_PERSISTENTE_VIVA` quando serve
+- `3_groq_and_rag.ts` passa gli item memoria alla bussola temporale
+- meta/log espongono kind, linea e prossimo controllo della priorita persistente
 - Prossimo passo consigliato:
-- ripartire da `N.brain.3` o `N.memory.7` senza riaprire `N.arch.1`
-- collegare meglio priorita persistenti e futuro operativo: eventi, staff, riordini, consegne e memoria del turno dopo
-- usare la bussola temporale appena introdotta come base per far ricordare a Nora non solo cosa e aperto, ma cosa deve restare vivo piu avanti
+- dopo verde e push, valutare `N.memory.7` per rendere piu persistente la memoria oltre gli item gia caricati
+- non riaprire ancora `N.arch.1`
+- testare casi vivi su eventi, staff, riordini, consegne e passaggio consegne
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -246,6 +258,7 @@
 - In `N.memory.5` memoria continuita e memoria del giorno restano separate, corte e fail-closed, ma il day context puo promuovere solo segnali forti della stessa giornata
 - In `N.memory.6` questa promozione ha ora una modalita esplicita: `reinforcement` o `turn_regia`
 - In `N.brain.2` Nora riceve un prompt operativo temporale: breve termine, presente del turno, futuro utile
+- In `N.brain.3` Nora aggancia al futuro utile una priorita persistente viva quando la memoria del locale mostra eventi, staff, riordini, consegne o passaggi consegne
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
