@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `15e66a1`
+- Ultimo commit Nora pushato noto: `2717e1d`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -169,6 +169,15 @@
 - `N.brain.3` puo ora vedere meglio eventi/staff/riordini/consegne/passaggi consegne anche quando non rientrano nei primi 12 item base
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_memory_context.ts app/api/assistant_v7/assistant_temporal_operational_intelligence.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.brain.4`:
+- Nora non si limita piu a vedere una priorita persistente viva: ora riceve anche una decisione di regia sul peso da darle
+- nuovo helper: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
+- la decisione resta deterministica e fail-closed: se non c'e priorita persistente viva, il blocco non entra nel prompt
+- modi decisionali introdotti: `close_now`, `keep_under_watch`, `handover`, `schedule`, `background`
+- Nora puo distinguere se un evento va programmato, se staff/riordino/consegna vanno presidiati, se un handover va lasciato al turno dopo, o se un punto resta solo sfondo
+- `3_groq_and_rag.ts` passa il prompt block `NORA_PERSISTENT_OPERATIONAL_DECISION` nel payload e logga modo, decisione, proprietario operativo e prossimo controllo
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_persistent_operational_decision.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -191,8 +200,9 @@
 - Nora ora ha anche una bussola temporale di risposta: adesso, turno in corso e futuro utile, cosi puo guidare meglio senza perdersi in risposta singola
 - la bussola temporale ora aggancia anche priorita persistenti vive da memoria: eventi, staff, riordini, consegne, handover e prossimo turno
 - la memoria DB ora porta a Nora un carryover operativo breve per eventi/staff/riordini/handover oltre il taglio base degli ultimi item
+- Nora ora decide anche che peso operativo dare alla priorita persistente: chiudere, presidiare, consegnare, programmare o lasciare sullo sfondo
 - Gap adesso piu importante:
-- memoria conversazionale piu ampia e possibile salvataggio esplicito di cio che Nora decide debba restare vivo
+- salvataggio esplicito e controllato delle decisioni Nora che devono restare vive
 - Gap architetturale diventato urgente:
 - `app/api/assistant_v7/3_groq_and_rag.ts` e troppo pesante e va alleggerito con estrazioni mirate, senza rompere la regia Nora
 - Primo alleggerimento reale gia fatto e fermato consapevolmente a questo punto: per ora priorita all'intelligenza Nora, non a un nuovo taglio del monolite
@@ -209,7 +219,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.memory.7` Carryover memoria persistente per futuro operativo proprietario Nora
+- `N.brain.4` Policy decisionale sulle priorita persistenti Nora
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -237,26 +247,26 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.memory.7`
-- Obiettivo: rendere visibili a Nora priorita operative persistenti anche quando non cadono nei primi item memoria del giorno
+- Nome blocco: `N.brain.4`
+- Obiettivo: far decidere a Nora che peso operativo dare alle priorita persistenti vive, non solo mostrarle nel futuro utile
 - Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
 - non riaprire `N.arch.1`
-- non introdurre nuova tabella o memoria pesante
-- allargare in modo controllato il fetch memoria solo per kind persistenti operativi
-- lasciare il fetch base e le regole di split memoria/day context compatibili con `N.memory.4-6`
+- non scrivere ancora nuova memoria
+- costruire una policy decisionale corta e verificabile
+- distinguere tra chiudere ora, presidiare, handover, programmare e sfondo
+- rendere la decisione visibile in prompt, meta e log
 - Criterio di riuscita:
-- se un evento o ordine staff futuro e fuori dagli ultimi 12 item base, puo comunque entrare nella memoria Nora
-- se un riordino o handover appena passato deve restare vivo, puo rientrare nel carryover
-- se il carryover non trova nulla o fallisce, Nora resta sulla memoria base senza errore
-- nessun cross-tenant leak: tutte le query restano filtrate per `restaurant_id`
+- se la priorita persistente e evento, Nora tende a programmarla o presidiarla senza inventare urgenza
+- se la priorita e staff/riordino/consegna sotto pressione, Nora puo chiuderla prima di aprire altro
+- se la priorita e handover o prossimo turno, Nora orienta la risposta su consegna operativa
+- se manca priorita persistente, il blocco resta spento
 - Implementazione locale chiusa in questo step:
-- `assistant_memory_context.ts` aggiunge `PERSISTENT_OPERATIONAL_MEMORY_KINDS`
-- `fetchMemoryContextSoft` fa ora fetch base + fetch carryover persistente, poi deduplica e limita a 24 item
-- finestra carryover: `serviceDate - 2 giorni` fino a `serviceDate + 21 giorni`
-- nessun cambio necessario in `3_groq_and_rag.ts`: il payload esistente riceve memoria piu completa
+- `assistant_persistent_operational_decision.ts` costruisce decision mode, decision line, owner line e checkpoint line
+- `3_groq_and_rag.ts` include il prompt block nel payload Nora
+- meta/log espongono `noraPersistentOperationalDecisionMode`, decisione, owner e prossimo controllo
 - Prossimo passo consigliato:
-- dopo verde e push, valutare un passo `N.memory.8` o `N.brain.4` per salvare esplicitamente le decisioni di Nora che devono restare vive
+- dopo verde e push, valutare `N.memory.8`: salvare esplicitamente solo decisioni Nora forti e verificabili che devono restare vive
 - testare casi veri su evento futuro, ordine staff, riordino appena mandato e passaggio consegne
 
 ## Prompt Unico Di Continuazione
@@ -269,6 +279,7 @@
 - In `N.brain.2` Nora riceve un prompt operativo temporale: breve termine, presente del turno, futuro utile
 - In `N.brain.3` Nora aggancia al futuro utile una priorita persistente viva quando la memoria del locale mostra eventi, staff, riordini, consegne o passaggi consegne
 - In `N.memory.7` la memoria caricata include ora un carryover operativo breve e tenant-safe per far vedere a Nora priorita che attraversano il turno
+- In `N.brain.4` Nora riceve una policy decisionale per scegliere se chiudere, presidiare, consegnare, programmare o lasciare sullo sfondo una priorita persistente
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

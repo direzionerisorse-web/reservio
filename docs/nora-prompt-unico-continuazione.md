@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `15e66a1`
+- Ultimo commit Nora pushato noto: `2717e1d`
 - Ultimo commit main noto al passaggio: `0c38f15`
 
 ### Direzione vera del ramo
@@ -75,6 +75,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - meta/log espongono `noraTemporalPersistentPriorityKind`, `noraTemporalPersistentPriorityLine`, `noraTemporalPersistentPriorityNextLine`
 - la memoria DB caricata da Nora ora include anche un carryover operativo breve per kind persistenti: eventi confermati, ordini staff, riordini, handover, follow-up HACCP, chiusure e debrief
 - il carryover guarda da 2 giorni prima a 21 giorni dopo la data servizio, resta filtrato per tenant e fallisce senza rompere la risposta
+- Nora riceve ora anche una policy decisionale per priorita persistenti: `close_now`, `keep_under_watch`, `handover`, `schedule`, `background`
+- questa policy entra come `NORA_PERSISTENT_OPERATIONAL_DECISION` e serve a far decidere a Nora se chiudere, presidiare, lasciare in consegna, programmare o tenere sullo sfondo
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`
@@ -109,6 +111,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - dopo `N.brain.2`, il passo successivo utile e collegare meglio priorita persistenti e futuro operativo: eventi, staff, riordini, consegne e memoria del turno dopo
 - dopo `N.brain.3`, il passo successivo naturale e `N.memory.7`: rendere piu persistente cio che deve restare vivo oltre gli item del giorno gia caricati
 - dopo `N.memory.7`, il passo successivo naturale e testare casi vivi e poi valutare salvataggio esplicito delle decisioni Nora che devono restare vive
+- dopo `N.brain.4`, il passo successivo naturale e testare la policy decisionale e poi valutare `N.memory.8`
 - migliorare il riaggancio tra:
 - setup
 - staff
@@ -133,9 +136,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
 - non riaprire `N.arch.1` adesso: focus su intelligenza Nora, memoria viva e futuro operativo proprietario
 - prossimo focus consigliato:
-- `N.memory.8` / `N.brain.4`
+- `N.memory.8`
 - testare casi vivi con eventi, staff, riordini, consegne e passaggio consegne
-- valutare come salvare esplicitamente cio che Nora decide debba restare vivo
+- salvare esplicitamente solo decisioni Nora forti, verificabili e utili al turno dopo
 - mantenere fail-closed, tenant-safe, deterministic-first
 - non toccare home marketing, routing host-aware, login, middleware o admin salvo richiesta esplicita
 - aggiorna sempre:
@@ -171,8 +174,11 @@ Stato reale da assumere come base:
 - `N.brain.2` ha introdotto `NORA_TEMPORAL_OPERATIONAL_INTELLIGENCE`
 - `N.brain.3` ha collegato priorita persistenti vive al futuro utile di Nora
 - `N.memory.7` ha aggiunto un carryover DB breve per memoria persistente operativa
+- `N.brain.4` ha introdotto la policy decisionale sulle priorita persistenti
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
+- nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
 - `3_groq_and_rag.ts` passa la bussola temporale nel payload Nora e nei meta/log, inclusi i meta della priorita persistente
+- `3_groq_and_rag.ts` passa anche la decisione persistente nel payload Nora e nei meta/log
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 
 File Nora vivi da verificare subito:
@@ -198,7 +204,7 @@ Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - testare casi veri su eventi, staff, riordini, consegne e memoria del turno dopo
 - poi spingere Nora verso salvataggio esplicito delle decisioni da tenere vive
-- possibile nome step: `N.memory.8` oppure `N.brain.4`
+- possibile nome step: `N.memory.8`
 
 Prima mossa:
 - rileggi i 3 canonici aggiornati

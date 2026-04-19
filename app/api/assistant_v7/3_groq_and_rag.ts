@@ -36,6 +36,9 @@ import {
 import {
   buildNoraTemporalOperationalIntelligence,
 } from "./assistant_temporal_operational_intelligence";
+import {
+  buildNoraPersistentOperationalDecision,
+} from "./assistant_persistent_operational_decision";
 
 import {
   ModelPlannedReply,
@@ -1708,6 +1711,16 @@ export async function processUserMessageWithGroqBrain(
       ],
     });
 
+  const persistentOperationalDecision =
+    buildNoraPersistentOperationalDecision({
+      userMessage: normalizedUserMessage,
+      uiContext,
+      brainDecision,
+      grounding: operationalAnswerGrounding,
+      operationalSignals: unified.operationalSignals,
+      temporalIntelligence: temporalOperationalIntelligence,
+    });
+
   const clarificationContinuationBias = buildClarificationContinuationBias({
     consumedClarification: consumedOperationalClarification,
     isReservationIntentNow,
@@ -1820,6 +1833,7 @@ export async function processUserMessageWithGroqBrain(
     taskStateContinuationBias?.promptBlock || "",
     lightOperationalContinuationPromptBlock,
     temporalOperationalIntelligence.promptBlock,
+    persistentOperationalDecision.promptBlock,
     operationalAnswerGrounding.promptBlock,
     ...rightHemispherePromptPayload.promptRagBlocks,
     promptRagContextText,
@@ -2051,6 +2065,16 @@ export async function processUserMessageWithGroqBrain(
           temporalOperationalIntelligence.persistentPriorityLine,
         noraTemporalPersistentPriorityNextLine:
           temporalOperationalIntelligence.persistentPriorityNextLine,
+        noraPersistentOperationalDecisionUsed:
+          persistentOperationalDecision.shouldUse,
+        noraPersistentOperationalDecisionMode:
+          persistentOperationalDecision.mode,
+        noraPersistentOperationalDecisionLine:
+          persistentOperationalDecision.decisionLine,
+        noraPersistentOperationalOwnerLine:
+          persistentOperationalDecision.ownerLine,
+        noraPersistentOperationalCheckpointLine:
+          persistentOperationalDecision.checkpointLine,
         memoryDayRiskGroundingMode:
           operationalAnswerGrounding.memoryDayRiskGroundingMode,
         contextLayersUsed,
@@ -2200,6 +2224,16 @@ export async function processUserMessageWithGroqBrain(
           temporalOperationalIntelligence.persistentPriorityLine,
         nora_temporal_persistent_priority_next_line:
           temporalOperationalIntelligence.persistentPriorityNextLine,
+        nora_persistent_operational_decision_used:
+          persistentOperationalDecision.shouldUse,
+        nora_persistent_operational_decision_mode:
+          persistentOperationalDecision.mode,
+        nora_persistent_operational_decision_line:
+          persistentOperationalDecision.decisionLine,
+        nora_persistent_operational_owner_line:
+          persistentOperationalDecision.ownerLine,
+        nora_persistent_operational_checkpoint_line:
+          persistentOperationalDecision.checkpointLine,
         memory_day_risk_grounding_mode:
           operationalAnswerGrounding.memoryDayRiskGroundingMode,
         forced_grounded_operational_answer:
@@ -2726,6 +2760,16 @@ export async function processUserMessageWithGroqBrain(
     temporalOperationalIntelligence.persistentPriorityLine;
   meta.noraTemporalPersistentPriorityNextLine =
     temporalOperationalIntelligence.persistentPriorityNextLine;
+  meta.noraPersistentOperationalDecisionUsed =
+    persistentOperationalDecision.shouldUse;
+  meta.noraPersistentOperationalDecisionMode =
+    persistentOperationalDecision.mode;
+  meta.noraPersistentOperationalDecisionLine =
+    persistentOperationalDecision.decisionLine;
+  meta.noraPersistentOperationalOwnerLine =
+    persistentOperationalDecision.ownerLine;
+  meta.noraPersistentOperationalCheckpointLine =
+    persistentOperationalDecision.checkpointLine;
 
   if (modelJson.flow?.type) {
     if (isLightOperationalFlowType(modelJson.flow.type)) {
@@ -2887,6 +2931,16 @@ export async function processUserMessageWithGroqBrain(
         temporalOperationalIntelligence.persistentPriorityLine,
       nora_temporal_persistent_priority_next_line:
         temporalOperationalIntelligence.persistentPriorityNextLine,
+      nora_persistent_operational_decision_used:
+        persistentOperationalDecision.shouldUse,
+      nora_persistent_operational_decision_mode:
+        persistentOperationalDecision.mode,
+      nora_persistent_operational_decision_line:
+        persistentOperationalDecision.decisionLine,
+      nora_persistent_operational_owner_line:
+        persistentOperationalDecision.ownerLine,
+      nora_persistent_operational_checkpoint_line:
+        persistentOperationalDecision.checkpointLine,
       memory_day_risk_grounding_mode:
         operationalAnswerGrounding.memoryDayRiskGroundingMode,
       forced_grounded_operational_answer:

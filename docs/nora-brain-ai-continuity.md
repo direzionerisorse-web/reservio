@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `15e66a1`
+- Ultimo commit Nora pushato noto in continuita: `2717e1d`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.memory.7`
-- Stato step: chiuso localmente, non pushato; carryover memoria persistente agganciato al fetch memoria Nora
+- Step corrente: `N.brain.4`
+- Stato step: chiuso localmente, non pushato; policy decisionale per priorita persistenti agganciata al payload Nora
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -125,6 +125,13 @@
 - la finestra e piccola e leggibile: da 2 giorni prima a 21 giorni dopo la data servizio
 - il carryover resta filtrato per `restaurant_id`, deduplicato e soft-fail
 - cosi `N.brain.3` puo vedere meglio cosa resta vivo nel futuro utile anche se non cade nei primi 12 item memoria base
+- Step serio chiuso adesso:
+- Nora riceve ora un blocco `NORA_PERSISTENT_OPERATIONAL_DECISION`
+- questo blocco decide il peso della priorita persistente viva: `close_now`, `keep_under_watch`, `handover`, `schedule`, `background`
+- la decisione resta deterministica e si spegne se non esiste una priorita persistente vera
+- per ogni decisione Nora riceve una riga di regia, un proprietario operativo generico e un prossimo controllo
+- `3_groq_and_rag.ts` espone nei meta/log modo decisionale, decisione, owner e checkpoint
+- questo sposta Nora da memoria passiva a regia: non solo vede cosa resta vivo, ma capisce come trattarlo
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -138,9 +145,10 @@
 - In `N.brain.2` Nora deve ragionare sempre con tre tempi operativi: cosa fare adesso, cosa presidiare nel turno, cosa lasciare pronto per dopo
 - In `N.brain.3` il futuro utile puo ora agganciare una priorita persistente viva del locale, se emerge da memoria tenant-safe gia caricata
 - In `N.memory.7` Nora riceve una memoria DB piu adatta al futuro operativo: piccoli carryover per eventi, staff, riordini e handover
+- In `N.brain.4` Nora decide il peso operativo della priorita persistente: chiudere ora, presidiare, handover, programmare o sfondo
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.memory.7` come base
-- prossimo step consigliato: testare casi vivi e poi valutare `N.memory.8` / `N.brain.4`
-- focus naturale: salvare esplicitamente cio che Nora decide debba restare vivo, non solo recuperarlo da memoria esistente
+- usare `N.brain.4` come base
+- prossimo step consigliato: testare casi vivi e poi valutare `N.memory.8`
+- focus naturale: salvare esplicitamente solo decisioni Nora forti, verificabili e utili al turno dopo
