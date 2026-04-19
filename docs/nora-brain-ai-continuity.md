@@ -6,8 +6,8 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `4fc9e6d`
-- Step corrente: `N.memory.6`
-- Stato step: chiuso localmente lato intelligenza Nora, con scelta fail-closed tra rischio del giorno come rinforzo e rischio del giorno come regia del turno
+- Step corrente: `N.brain.2`
+- Stato step: chiuso localmente lato intelligenza Nora, con bussola temporale breve/presente/futuro dentro il prompt operativo Nora
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -104,6 +104,13 @@
 - quando il live ha gia una priorita specifica e leggibile, il day context resta rinforzo operativo e non ribalta focus o priorita
 - la modalita viene passata nel prompt grounding e nei meta/log come `memoryDayRiskGroundingMode`
 - questo rende verificabile se Nora sta usando il diario come nota di presidio o come primo punto di regia del turno
+- Step serio chiuso adesso:
+- Nora riceve ora un blocco `NORA_TEMPORAL_OPERATIONAL_INTELLIGENCE`
+- questo blocco tiene insieme breve termine, presente del turno e futuro utile
+- il focus temporale viene scelto in modo deterministico tra `immediate`, `present_turn` e `future_preparation`
+- la risposta puo cosi partire dalla prossima mossa, dalla regia del servizio o dalla preparazione futura senza confondere i piani
+- il grounding operativo resta davanti: la bussola temporale lo completa e lo traduce in una risposta piu umana, continua e da direttrice del locale
+- meta e log espongono `noraTemporalHorizonFocus` e le linee operative di breve/presente/futuro
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -114,4 +121,5 @@
 - Regole vive: uno step alla volta, prima verifica reale, patch minima, fail-closed, linguaggio da ristoratore
 - In `N.memory.5` il day context puo promuovere solo rischi forti e della stessa giornata: niente storico vecchio spacciato per urgenza presente
 - In `N.memory.6` quel rischio promosso non ribalta sempre la risposta: puo restare rinforzo oppure diventare regia del turno secondo criteri deterministici
+- In `N.brain.2` Nora deve ragionare sempre con tre tempi operativi: cosa fare adesso, cosa presidiare nel turno, cosa lasciare pronto per dopo
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050

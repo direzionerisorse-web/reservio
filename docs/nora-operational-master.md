@@ -138,6 +138,18 @@
 - `3_groq_and_rag.ts` espone ora `memoryDayRiskGroundingMode` nei meta e nei log, cosi il comportamento e verificabile senza indovinare dalla risposta finale
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_operational_answer_grounding.ts app/api/assistant_v7/3_groq_and_rag.ts`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.brain.2`:
+- Nora riceve ora una bussola temporale proprietaria breve/presente/futuro prima della risposta finale
+- nuovo file: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
+- la bussola decide in modo deterministico se il focus della risposta deve partire da `immediate`, `present_turn` o `future_preparation`
+- la risposta operativa viene orientata su tre tempi:
+- breve termine: cosa sbloccare o proteggere adesso
+- presente del turno: cosa presidiare mentre il locale lavora
+- futuro utile: cosa lasciare pronto per consegna, follow-up, evento, turno o controllo successivo
+- `3_groq_and_rag.ts` passa il prompt block `NORA_TEMPORAL_OPERATIONAL_INTELLIGENCE` dentro il payload Nora e logga `noraTemporalHorizonFocus` con le tre linee operative
+- questo non sostituisce il grounding operativo: lo completa, cosi Nora parla meno da risposta isolata e piu da direttrice che tiene il filo tra adesso, servizio vivo e dopo
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_temporal_operational_intelligence.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -157,6 +169,7 @@
 - la memoria DB del giorno non pesa piu come continuita indistinta: continuita vera e memoria del giorno sono ora due strati separati
 - briefing, debrief e passaggi consegne rientrano ora nella corsia giusta di continuita operativa
 - la promozione del rischio day context ora ha una modalita esplicita: rinforzo quando il live e gia leggibile, regia di turno solo quando il rischio e piu forte o il live e troppo neutro
+- Nora ora ha anche una bussola temporale di risposta: adesso, turno in corso e futuro utile, cosi puo guidare meglio senza perdersi in risposta singola
 - Gap adesso piu importante:
 - memoria conversazionale piu ampia e priorita persistenti oltre il filo breve
 - Gap architetturale diventato urgente:
@@ -175,7 +188,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.memory.6` Scelta fail-closed tra rinforzo e regia del turno per i rischi promossi dal diario del giorno
+- `N.brain.2` Bussola temporale breve/presente/futuro per risposta operativa piu umana e proprietaria
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -203,22 +216,22 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.memory.6`
-- Obiettivo: far decidere a Nora quando un rischio promosso dal diario del giorno resta rinforzo e quando diventa vera regia del turno
+- Nome blocco: `N.brain.2`
+- Obiettivo: portare Nora verso una lettura piu umana e proprietaria del tempo operativo: breve termine, presente del turno e futuro utile
 - Stato: chiuso localmente, in attesa di verifica utente e push solo dopo `verde`
 - Bersagli:
-- scelta deterministica `none` / `reinforcement` / `turn_regia`
-- live ancora prioritario quando sta gia guidando bene una criticita concreta
-- regia del diario solo quando il rischio e piu forte o il live e troppo neutro
-- meta e log leggibili per verificare il comportamento
+- costruire una bussola temporale deterministica senza chiamate extra e senza refactor del monolite
+- aiutare Nora a partire dal punto giusto: urgenza immediata, regia del turno o preparazione futura
+- evitare risposte isolate che chiudono solo il messaggio senza lasciare presidio o continuita
+- rendere visibile nei meta/log quale orizzonte ha guidato la risposta
 - Criterio di riuscita:
-- un alert HACCP urgente della stessa giornata puo prendere la regia se il live e stabile o generico
-- una criticita del diario resta rinforzo se il live ha gia una priorita urgente o specifica
-- Nora parla da direttrice operativa del locale: prima presidio, poi riallargamento
+- se l'utente chiede cosa fare adesso, Nora stringe sul breve termine
+- se l'utente chiede quadro/regia, Nora tiene il presente del turno
+- se l'utente parla di eventi, turni, domani o settimana, Nora porta dentro futuro utile senza inventare forecast
 - Implementazione locale chiusa in questo step:
-- `assistant_operational_answer_grounding.ts` risolve `memoryDayRiskGroundingMode`
-- il prompt grounding riceve una regola diversa per rinforzo e regia
-- `3_groq_and_rag.ts` espone la modalita nei meta e nei log
+- `assistant_temporal_operational_intelligence.ts` costruisce focus, linee operative e prompt block
+- `3_groq_and_rag.ts` passa il prompt block al payload Nora
+- meta/log espongono focus temporale e linee breve/presente/futuro
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -227,5 +240,6 @@
 - Lo step appena chiuso affina quando il rischio promosso del giorno resta semplice rinforzo e quando diventa vera regia di turno
 - In `N.memory.5` memoria continuita e memoria del giorno restano separate, corte e fail-closed, ma il day context puo promuovere solo segnali forti della stessa giornata
 - In `N.memory.6` questa promozione ha ora una modalita esplicita: `reinforcement` o `turn_regia`
+- In `N.brain.2` Nora riceve un prompt operativo temporale: breve termine, presente del turno, futuro utile
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale

@@ -64,6 +64,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Nora distingue ora se quel rischio promosso dal diario del giorno resta rinforzo operativo o diventa vera regia del turno
 - la modalita `turn_regia` scatta solo quando il rischio del diario batte il live, e urgente su live non urgente, oppure il live e stabile/neutro e il diario mostra un rischio ancora vivo
 - quando il live ha gia una priorita specifica forte, la memoria del giorno resta `reinforcement` e non ribalta focus o priorita
+- Nora riceve ora una bussola temporale operativa:
+- breve termine: cosa sbloccare o proteggere adesso
+- presente del turno: cosa presidiare mentre il locale lavora
+- futuro utile: cosa lasciare pronto per consegna, follow-up, evento, turno o controllo successivo
+- il prompt block `NORA_TEMPORAL_OPERATIONAL_INTELLIGENCE` entra nel payload Nora e deve aiutare la risposta a sembrare piu umana, continua e da direttrice operativa del locale
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`
@@ -95,6 +100,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - spingere memoria/continuita piu persistente oltre snapshot breve e task-state locale
 - separare meglio continuita locale conversazione e memoria operativa del giorno
 - dopo `N.memory.6`, il prossimo passo utile e testare casi vivi Nora/Director e poi spingere priorita persistenti piu proprietarie del singolo locale senza riaprire l'alleggerimento architetturale
+- dopo `N.brain.2`, il passo successivo utile e collegare meglio priorita persistenti e futuro operativo: eventi, staff, riordini, consegne e memoria del turno dopo
 - migliorare il riaggancio tra:
 - setup
 - staff
@@ -112,6 +118,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - rileggi solo i file chiave vivi
 - verifica cosa esiste gia davvero
 - scegli uno step serio utile e chiudilo end-to-end
+- prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
 - aggiorna sempre:
 - `docs/nora-operational-master.md`
 - `docs/nora-brain-ai-continuity.md`

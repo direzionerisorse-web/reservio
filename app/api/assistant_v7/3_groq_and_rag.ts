@@ -33,6 +33,9 @@ import {
   buildOperationalAnswerGrounding,
   type NoraOperationalAnswerGrounding,
 } from "./assistant_operational_answer_grounding";
+import {
+  buildNoraTemporalOperationalIntelligence,
+} from "./assistant_temporal_operational_intelligence";
 
 import {
   ModelPlannedReply,
@@ -1692,6 +1695,15 @@ export async function processUserMessageWithGroqBrain(
       }),
     });
 
+  const temporalOperationalIntelligence =
+    buildNoraTemporalOperationalIntelligence({
+      userMessage: normalizedUserMessage,
+      uiContext,
+      brainDecision,
+      operationalSignals: unified.operationalSignals,
+      grounding: operationalAnswerGrounding,
+    });
+
   const clarificationContinuationBias = buildClarificationContinuationBias({
     consumedClarification: consumedOperationalClarification,
     isReservationIntentNow,
@@ -1803,6 +1815,7 @@ export async function processUserMessageWithGroqBrain(
     taskStateDecisionBias?.promptBlock || "",
     taskStateContinuationBias?.promptBlock || "",
     lightOperationalContinuationPromptBlock,
+    temporalOperationalIntelligence.promptBlock,
     operationalAnswerGrounding.promptBlock,
     ...rightHemispherePromptPayload.promptRagBlocks,
     promptRagContextText,
@@ -2020,6 +2033,14 @@ export async function processUserMessageWithGroqBrain(
           operationalAnswerGrounding.leadRotationApplied,
         operationalGroundingLeadRotationReason:
           operationalAnswerGrounding.leadRotationReason || null,
+        noraTemporalHorizonFocus:
+          temporalOperationalIntelligence.horizonFocus,
+        noraTemporalImmediateLine:
+          temporalOperationalIntelligence.immediateLine,
+        noraTemporalPresentLine:
+          temporalOperationalIntelligence.presentLine,
+        noraTemporalFutureLine:
+          temporalOperationalIntelligence.futureLine,
         memoryDayRiskGroundingMode:
           operationalAnswerGrounding.memoryDayRiskGroundingMode,
         contextLayersUsed,
@@ -2155,6 +2176,14 @@ export async function processUserMessageWithGroqBrain(
           operationalAnswerGrounding.leadRotationApplied,
         operational_grounding_lead_rotation_reason:
           operationalAnswerGrounding.leadRotationReason || null,
+        nora_temporal_horizon_focus:
+          temporalOperationalIntelligence.horizonFocus,
+        nora_temporal_immediate_line:
+          temporalOperationalIntelligence.immediateLine,
+        nora_temporal_present_line:
+          temporalOperationalIntelligence.presentLine,
+        nora_temporal_future_line:
+          temporalOperationalIntelligence.futureLine,
         memory_day_risk_grounding_mode:
           operationalAnswerGrounding.memoryDayRiskGroundingMode,
         forced_grounded_operational_answer:
@@ -2667,6 +2696,15 @@ export async function processUserMessageWithGroqBrain(
       operationalAnswerGrounding.memoryDayRiskGroundingMode;
   }
 
+  meta.noraTemporalHorizonFocus =
+    temporalOperationalIntelligence.horizonFocus;
+  meta.noraTemporalImmediateLine =
+    temporalOperationalIntelligence.immediateLine;
+  meta.noraTemporalPresentLine =
+    temporalOperationalIntelligence.presentLine;
+  meta.noraTemporalFutureLine =
+    temporalOperationalIntelligence.futureLine;
+
   if (modelJson.flow?.type) {
     if (isLightOperationalFlowType(modelJson.flow.type)) {
       meta.lightOperationalFlowSuggestionIgnored = true;
@@ -2813,6 +2851,14 @@ export async function processUserMessageWithGroqBrain(
         operationalAnswerGrounding.leadRotationApplied,
       operational_grounding_lead_rotation_reason:
         operationalAnswerGrounding.leadRotationReason || null,
+      nora_temporal_horizon_focus:
+        temporalOperationalIntelligence.horizonFocus,
+      nora_temporal_immediate_line:
+        temporalOperationalIntelligence.immediateLine,
+      nora_temporal_present_line:
+        temporalOperationalIntelligence.presentLine,
+      nora_temporal_future_line:
+        temporalOperationalIntelligence.futureLine,
       memory_day_risk_grounding_mode:
         operationalAnswerGrounding.memoryDayRiskGroundingMode,
       forced_grounded_operational_answer:
