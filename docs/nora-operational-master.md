@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `5d6e243`
+- Ultimo commit Nora pushato noto: `756a3fa`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -262,6 +262,17 @@
 - `3_groq_and_rag.ts` espone `noraConversationFewShotsUsed` nei meta/log, cosi e verificabile quando Nora riceve esempi di dialogo vivo
 - questo step spinge Nora verso dialogo stile ChatGPT, ma tenuto dentro WePAX, ristorazione concreta, dati reali e tenant
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_conversational_few_shots.ts app/api/assistant_v7/assistant_conversational_intelligence.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- Step serio chiuso adesso in `N.restaurant.1`:
+- Nora riceve ora un sapere operativo pratico di ristorazione piu ampio della sola sala/hospitality
+- nuovo helper: `app/api/assistant_v7/assistant_restaurant_operations_core.ts`
+- nuovo router: `app/api/assistant_v7/assistant_restaurant_operations_router.ts`
+- la base copre cucina/pass, menu engineering, marginalita, food cost, sprechi, scorte, riordini, staff, turni, coperti, eventi, delivery, reclami, reputazione, briefing, handover, igiene operativa e formazione
+- il blocco `CONOSCENZA_OPERATIVA_RISTORANTE_WEPAX` entra nel payload dell'emisfero destro solo quando la richiesta riguarda davvero mestiere ristorativo o conoscenza ampia di ristorazione
+- il sapere resta pratico e non normativo: non inventa leggi, CCNL, HACCP ufficiale o obblighi se non presenti in fonti/procedure del tenant
+- quando esistono dati WePAX, standard del locale, memoria o segnali live, questi restano davanti al sapere generale
+- `3_groq_and_rag.ts` espone `noraRestaurantOperationsKnowledgeUsed` nei meta/log, cosi e verificabile quando Nora usa il nuovo blocco
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_operations_core.ts app/api/assistant_v7/assistant_restaurant_operations_router.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -294,6 +305,7 @@
 - Nora ora conferma una memoria persistente solo se il writer riesce anche a rileggerla per `restaurant_id + dedup_key`
 - Nora ora ha una prima regia conversazionale esplicita: non solo tono umano, ma scelta del tipo di dialogo da tenere con il ristoratore
 - Nora ora riceve anche esempi conversazionali WePAX selezionati sulla postura del dialogo, non solo esempi di sala/hospitality
+- Nora ora ha anche una base di mestiere ristorativo piu ampia: cucina, pass, menu, margini, scorte, staff, eventi, delivery, reputazione, briefing e gestione del locale
 - Gap adesso piu importante:
 - testare casi vivi end-to-end usando contract memoria e regia conversazionale: evento, staff, riordino, consegna, handover e domande strategiche del ristoratore
 - verificare nel DB che dedupe, verifica post-write e recupero turno dopo corrispondano ai contract esposti
@@ -314,7 +326,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.conversation.2` Few-shot conversazionali WePAX per dialogo vivo
+- `N.restaurant.1` Sapere operativo ristorazione generale collegato a WePAX e tenant
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -342,30 +354,32 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.conversation.2`
-- Obiettivo: dare a Nora esempi concreti di dialogo vivo per parlare come interlocutrice WePAX su ristorazione, tenant e decisioni operative
+- Nome blocco: `N.restaurant.1`
+- Obiettivo: ampliare il sapere pratico di Nora sulla ristorazione generale e farlo convergere nel ristorante WePAX senza diventare chatbot generico o consulente normativo
 - Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
 - non riaprire `N.arch.1`
 - non toccare UI, routing, middleware, login o admin
 - non cambiare i contratti memoria gia chiusi
 - non cambiare la regia conversazionale gia chiusa in `N.conversation.1`
-- aggiungere esempi concreti, selettivi e verificabili per ogni postura conversazionale forte
-- coprire ristorazione generale, strategia del locale, crisi di turno, cliente difficile, formazione staff e decisioni del ristoratore
-- mantenere gli esempi come guida di voce/postura, non come testo da copiare
+- non cambiare i few-shot conversazionali gia chiusi in `N.conversation.2`
+- aggiungere sapere pratico ristorativo ampio, selettivo e verificabile nel payload
+- coprire cucina/pass, menu, margini, food cost, scorte, staff, coperti, eventi, delivery, reputazione, briefing e formazione
+- mantenere questo sapere come mestiere generale subordinato a dati WePAX, standard locale, memoria e segnali live
+- non usare questo blocco per inventare normativa, procedure ufficiali, obblighi HACCP o CCNL
 - Criterio di riuscita:
-- il payload dell'emisfero destro include `ESEMPI_CONVERSAZIONALI_NORA_WEPAX` quando il messaggio lo richiede
-- gli esempi sono selezionati da input e conversation mode
-- meta/log espongono `noraConversationFewShotsUsed`
-- Nora riceve modelli di risposta per co-thinking, restaurant strategy, calm reorder, teaching explanation, single clarification e operative command
-- gli esempi ribadiscono che Nora deve prendere posizione, chiedere una sola cosa quando serve e riportare il ragionamento al ristorante reale
+- il payload dell'emisfero destro include `CONOSCENZA_OPERATIVA_RISTORANTE_WEPAX` quando il messaggio lo richiede
+- i topic sono selezionati in modo deterministico dal messaggio
+- meta/log espongono `noraRestaurantOperationsKnowledgeUsed`
+- Nora riceve base pratica su ristorante intero, non solo sala
+- ogni risposta deve riportare il sapere generale al tenant: controllo adesso, presidio del turno, futuro utile
 - Implementazione locale chiusa in questo step:
-- `assistant_conversational_few_shots.ts` definisce e seleziona esempi conversazionali Nora/WePAX
-- `assistant_right_hemisphere_runtime.ts` porta gli esempi nel prompt RAG dell'emisfero destro
-- `3_groq_and_rag.ts` rende osservabile l'uso degli esempi conversazionali
+- `assistant_restaurant_operations_core.ts` definisce il core operativo ristorazione
+- `assistant_restaurant_operations_router.ts` accende il blocco solo per richieste pertinenti
+- `assistant_right_hemisphere_runtime.ts` porta il blocco nel prompt RAG dell'emisfero destro
+- `3_groq_and_rag.ts` rende osservabile l'uso della conoscenza ristorativa generale
 - Prossimo passo consigliato:
-- dopo verde e push, spingere `N.restaurant.1`: ampliare il sapere pratico di ristorazione oltre sala/hospitality verso cucina, marginalita, turni, eventi, reclami, organizzazione e gestione del locale
-- poi `N.tenant.1`: far pesare di piu standard, abitudini, memoria e modo di lavorare del singolo ristorante
+- dopo verde e push, spingere `N.restaurant.2` o `N.tenant.1`: collegare ancora meglio questo sapere generale a standard, abitudini, memoria, menu e modo di lavorare del singolo ristorante
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -387,11 +401,13 @@
 - In `N.memory.13` Nora conferma solo memorie persistenti rileggibili dopo write/dedupe per `restaurant_id + dedup_key`
 - In `N.conversation.1` Nora riceve una regia conversazionale esplicita per scegliere come interloquire, non solo cosa rispondere
 - In `N.conversation.2` Nora riceve few-shot conversazionali WePAX per dare carne, postura e ritmo al dialogo vivo
+- In `N.restaurant.1` Nora riceve un core pratico di ristorazione generale piu ampio della sala, subordinato a dati WePAX e tenant
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
 - verifica prima i file vivi Nora
 - non toccare home marketing, routing, login, middleware o admin salvo richiesta esplicita
 - continua sul brain Nora: memoria viva, priorita persistenti, eventi/staff/riordini/consegne e futuro operativo
+- continua su sapere ristorativo proprietario: fonti controllate, standard tenant, menu, costi, staff, eventi, reputazione e procedure operative del locale
 - chiudi uno step serio end-to-end, aggiorna sempre questi tre documenti, controlli finali come comandi, push solo dopo `verde`
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale

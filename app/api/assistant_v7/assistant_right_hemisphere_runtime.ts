@@ -3,6 +3,7 @@ import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots"
 import { buildNoraConversationalFewShotsText } from "./assistant_conversational_few_shots";
 import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
+import { buildRestaurantOperationsKnowledgeBlock } from "./assistant_restaurant_operations_router";
 import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
 import type { NoraConversationalIntelligence } from "./assistant_conversational_intelligence";
 import {
@@ -84,12 +85,16 @@ export function buildRightHemispherePromptPayload(args: {
     mode: args.conversationalIntelligence?.mode ?? null,
     limit: 3,
   });
+  const restaurantOperationsKnowledgeBlock =
+    buildRestaurantOperationsKnowledgeBlock(args.userMessage);
 
   return {
     rightHemisphereMode,
     conversationalFewShotsUsed: !!conversationalFewShotsBlock,
+    restaurantOperationsKnowledgeUsed: !!restaurantOperationsKnowledgeBlock,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
+      restaurantOperationsKnowledgeBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
       buildHospitalityFewShotsText(args.userMessage, 3),

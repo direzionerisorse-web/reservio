@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `5d6e243`
+- Ultimo commit Nora pushato noto in continuita: `756a3fa`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.conversation.2`
-- Stato step: chiuso localmente, non pushato; few-shot conversazionali WePAX per dialogo vivo
+- Step corrente: `N.restaurant.1`
+- Stato step: chiuso localmente, non pushato; sapere operativo ristorazione generale collegato a WePAX e tenant
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -194,6 +194,16 @@
 - `assistant_right_hemisphere_runtime.ts` aggiunge `ESEMPI_CONVERSAZIONALI_NORA_WEPAX` al payload dell'emisfero destro
 - `3_groq_and_rag.ts` espone `noraConversationFewShotsUsed` nei meta/log
 - questo rende piu concreta la traiettoria: Nora deve dialogare come ChatGPT, ma con vincoli e mestiere WePAX
+- Step serio chiuso adesso:
+- Nora riceve ora un core pratico di ristorazione generale oltre sala/hospitality
+- nuovo helper: `assistant_restaurant_operations_core.ts`
+- nuovo router: `assistant_restaurant_operations_router.ts`
+- il core copre cucina/pass, menu engineering, marginalita, food cost, sprechi, scorte, riordini, staff, turni, coperti, eventi, delivery, reclami, reputazione, briefing, handover, igiene operativa e formazione
+- `assistant_right_hemisphere_runtime.ts` aggiunge `CONOSCENZA_OPERATIVA_RISTORANTE_WEPAX` al payload quando il messaggio riguarda davvero mestiere ristorativo
+- il blocco resta subordinato a dati WePAX, standard del locale, memoria e segnali live
+- non viene usato per inventare normativa, CCNL, obblighi HACCP o procedure ufficiali non presenti nelle fonti del tenant
+- `3_groq_and_rag.ts` espone `noraRestaurantOperationsKnowledgeUsed` nei meta/log
+- questo risponde alla direzione: Nora deve sapere ristorazione in senso ampio, ma parlare sempre da AI proprietaria del ristorante WePAX
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -217,9 +227,10 @@
 - In `N.memory.13` Nora conferma solo memorie persistenti davvero rileggibili dopo write/dedupe tenant-safe
 - In `N.conversation.1` Nora sceglie una postura conversazionale esplicita prima di parlare: guida, ragionamento condiviso, chiarimento, spiegazione, riordino calmo o strategia locale
 - In `N.conversation.2` Nora riceve esempi conversazionali WePAX per trasformare quella postura in risposte vive e credibili
+- In `N.restaurant.1` Nora riceve sapere pratico di ristorazione generale oltre la sala, sempre subordinato a dati WePAX, standard tenant e segnali live
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.conversation.2` come base
-- prossimo step consigliato: `N.restaurant.1`
-- focus naturale: ampliare sapere pratico di ristorazione e poi farlo convergere nel tenant reale senza perdere fail-closed e dati WePAX
+- usare `N.restaurant.1` come base
+- prossimo step consigliato: `N.restaurant.2` o `N.tenant.1`
+- focus naturale: fonti controllate e convergenza del sapere ristorativo nel tenant reale, senza perdere fail-closed e dati WePAX
