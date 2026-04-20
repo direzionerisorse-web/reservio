@@ -4,6 +4,10 @@ import { buildNoraConversationalFewShotsText } from "./assistant_conversational_
 import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import { buildRestaurantOperationsKnowledgeBlock } from "./assistant_restaurant_operations_router";
+import {
+  buildNoraTenantRestaurantConvergence,
+  type TenantRestaurantMemoryItem,
+} from "./assistant_tenant_restaurant_convergence";
 import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
 import type { NoraConversationalIntelligence } from "./assistant_conversational_intelligence";
 import {
@@ -58,6 +62,11 @@ export function buildRightHemispherePromptPayload(args: {
   restaurantStandardsContext?: RestaurantStandardsContext | null;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
   conversationalIntelligence?: NoraConversationalIntelligence | null;
+  restaurantId?: string | null;
+  memoryContextItems?: TenantRestaurantMemoryItem[] | null;
+  memoryDayContextItems?: TenantRestaurantMemoryItem[] | null;
+  directorContextUsed?: boolean;
+  operationalSignalsUsed?: boolean;
 }) {
   const rightHemisphereMode = resolveRightHemisphereMode({
     interlocutorAdaptation: args.interlocutorAdaptation,
@@ -87,14 +96,29 @@ export function buildRightHemispherePromptPayload(args: {
   });
   const restaurantOperationsKnowledgeBlock =
     buildRestaurantOperationsKnowledgeBlock(args.userMessage);
+  const tenantRestaurantConvergence = buildNoraTenantRestaurantConvergence({
+    userMessage: args.userMessage,
+    restaurantId: args.restaurantId,
+    restaurantStandardsContext: args.restaurantStandardsContext,
+    restaurantOperationsKnowledgeUsed: !!restaurantOperationsKnowledgeBlock,
+    memoryContextItems: args.memoryContextItems,
+    memoryDayContextItems: args.memoryDayContextItems,
+    directorContextUsed: args.directorContextUsed,
+    operationalSignalsUsed: args.operationalSignalsUsed,
+  });
 
   return {
     rightHemisphereMode,
     conversationalFewShotsUsed: !!conversationalFewShotsBlock,
     restaurantOperationsKnowledgeUsed: !!restaurantOperationsKnowledgeBlock,
+    tenantRestaurantConvergenceUsed: tenantRestaurantConvergence.shouldUse,
+    tenantRestaurantConvergenceMode: tenantRestaurantConvergence.mode,
+    tenantRestaurantConvergenceReason: tenantRestaurantConvergence.reason,
+    tenantRestaurantConvergenceAnchors: tenantRestaurantConvergence.anchors,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
+      tenantRestaurantConvergence.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
       buildHospitalityFewShotsText(args.userMessage, 3),

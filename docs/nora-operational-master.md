@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `756a3fa`
+- Ultimo commit Nora pushato noto: `0a2d4ab`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -273,6 +273,17 @@
 - `3_groq_and_rag.ts` espone `noraRestaurantOperationsKnowledgeUsed` nei meta/log, cosi e verificabile quando Nora usa il nuovo blocco
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_operations_core.ts app/api/assistant_v7/assistant_restaurant_operations_router.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.tenant.1`:
+- Nora riceve ora una regia esplicita di convergenza tra sapere ristorativo generale e ristorante tenant
+- nuovo helper: `app/api/assistant_v7/assistant_tenant_restaurant_convergence.ts`
+- il blocco `NORA_TENANT_RESTAURANT_CONVERGENCE` entra nel payload quando la risposta deve atterrare sul singolo locale, soprattutto se si usa il core ristorazione generale
+- la gerarchia diventa esplicita: segnali live/Director > standard del locale > memoria continuita > day context > sapere generale di ristorazione
+- se ci sono standard/procedure del locale, Nora li tratta come fonte di coerenza operativa e non li contraddice con teoria generale
+- se mancano dati tenant, Nora non inventa menu, prezzi, fornitori, margini, organico o procedure: indica cosa verificare nel locale
+- la risposta deve tradurre sempre il sapere generale in tenant: controllo adesso, presidio del turno o cosa lasciare vivo per dopo
+- `3_groq_and_rag.ts` espone `noraTenantRestaurantConvergenceUsed`, mode, reason e anchors nei meta/log
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_tenant_restaurant_convergence.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -306,6 +317,7 @@
 - Nora ora ha una prima regia conversazionale esplicita: non solo tono umano, ma scelta del tipo di dialogo da tenere con il ristoratore
 - Nora ora riceve anche esempi conversazionali WePAX selezionati sulla postura del dialogo, non solo esempi di sala/hospitality
 - Nora ora ha anche una base di mestiere ristorativo piu ampia: cucina, pass, menu, margini, scorte, staff, eventi, delivery, reputazione, briefing e gestione del locale
+- Nora ora ha una regia di convergenza tenant che fa prevalere live, standard e memoria del locale sul sapere generale
 - Gap adesso piu importante:
 - testare casi vivi end-to-end usando contract memoria e regia conversazionale: evento, staff, riordino, consegna, handover e domande strategiche del ristoratore
 - verificare nel DB che dedupe, verifica post-write e recupero turno dopo corrispondano ai contract esposti
@@ -326,7 +338,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.restaurant.1` Sapere operativo ristorazione generale collegato a WePAX e tenant
+- `N.tenant.1` Convergenza tra sapere ristorazione generale e ristorante tenant
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -354,8 +366,8 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.restaurant.1`
-- Obiettivo: ampliare il sapere pratico di Nora sulla ristorazione generale e farlo convergere nel ristorante WePAX senza diventare chatbot generico o consulente normativo
+- Nome blocco: `N.tenant.1`
+- Obiettivo: far atterrare il sapere ristorativo generale nel singolo ristorante tenant, facendo prevalere standard, memoria e segnali live sui saperi generali
 - Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
 - non riaprire `N.arch.1`
@@ -363,23 +375,22 @@
 - non cambiare i contratti memoria gia chiusi
 - non cambiare la regia conversazionale gia chiusa in `N.conversation.1`
 - non cambiare i few-shot conversazionali gia chiusi in `N.conversation.2`
-- aggiungere sapere pratico ristorativo ampio, selettivo e verificabile nel payload
-- coprire cucina/pass, menu, margini, food cost, scorte, staff, coperti, eventi, delivery, reputazione, briefing e formazione
-- mantenere questo sapere come mestiere generale subordinato a dati WePAX, standard locale, memoria e segnali live
-- non usare questo blocco per inventare normativa, procedure ufficiali, obblighi HACCP o CCNL
+- non aggiungere ulteriore teoria ristorativa in questo step
+- costruire una regia che spieghi a Nora come usare sapere generale, standard, memoria e live context insieme
+- mantenere dati WePAX, standard locale, memoria e segnali live davanti al sapere generale
+- impedire invenzioni su menu, prezzi, fornitori, margini, organico o procedure non presenti nel tenant
 - Criterio di riuscita:
-- il payload dell'emisfero destro include `CONOSCENZA_OPERATIVA_RISTORANTE_WEPAX` quando il messaggio lo richiede
-- i topic sono selezionati in modo deterministico dal messaggio
-- meta/log espongono `noraRestaurantOperationsKnowledgeUsed`
-- Nora riceve base pratica su ristorante intero, non solo sala
-- ogni risposta deve riportare il sapere generale al tenant: controllo adesso, presidio del turno, futuro utile
+- il payload dell'emisfero destro include `NORA_TENANT_RESTAURANT_CONVERGENCE` quando serve atterrare sul tenant
+- il blocco espone mode, reason e anchors della convergenza
+- meta/log espongono `noraTenantRestaurantConvergenceUsed`, mode, reason e anchors
+- Nora sa quale fonte pesa di piu prima di parlare del locale
+- ogni risposta che usa sapere generale deve dichiarare cosa verificare nel locale se mancano dati tenant
 - Implementazione locale chiusa in questo step:
-- `assistant_restaurant_operations_core.ts` definisce il core operativo ristorazione
-- `assistant_restaurant_operations_router.ts` accende il blocco solo per richieste pertinenti
+- `assistant_tenant_restaurant_convergence.ts` costruisce la regia tenant tra live, standard, memoria e sapere generale
 - `assistant_right_hemisphere_runtime.ts` porta il blocco nel prompt RAG dell'emisfero destro
-- `3_groq_and_rag.ts` rende osservabile l'uso della conoscenza ristorativa generale
+- `3_groq_and_rag.ts` rende osservabile l'uso della convergenza tenant
 - Prossimo passo consigliato:
-- dopo verde e push, spingere `N.restaurant.2` o `N.tenant.1`: collegare ancora meglio questo sapere generale a standard, abitudini, memoria, menu e modo di lavorare del singolo ristorante
+- dopo verde e push, spingere `N.restaurant.2`: fonti controllate per sapere ristorativo aggiornabile, distinguendo sapere pratico stabile da normativa/procedure ufficiali
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -402,6 +413,7 @@
 - In `N.conversation.1` Nora riceve una regia conversazionale esplicita per scegliere come interloquire, non solo cosa rispondere
 - In `N.conversation.2` Nora riceve few-shot conversazionali WePAX per dare carne, postura e ritmo al dialogo vivo
 - In `N.restaurant.1` Nora riceve un core pratico di ristorazione generale piu ampio della sala, subordinato a dati WePAX e tenant
+- In `N.tenant.1` Nora riceve una regia di convergenza tenant: live, standard e memoria del locale battono il sapere generale
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
@@ -409,5 +421,6 @@
 - non toccare home marketing, routing, login, middleware o admin salvo richiesta esplicita
 - continua sul brain Nora: memoria viva, priorita persistenti, eventi/staff/riordini/consegne e futuro operativo
 - continua su sapere ristorativo proprietario: fonti controllate, standard tenant, menu, costi, staff, eventi, reputazione e procedure operative del locale
+- prossimo passo naturale: trasformare parte del sapere ristorativo in fonti/procedure controllate e interrogabili, senza inventare normativa
 - chiudi uno step serio end-to-end, aggiorna sempre questi tre documenti, controlli finali come comandi, push solo dopo `verde`
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale

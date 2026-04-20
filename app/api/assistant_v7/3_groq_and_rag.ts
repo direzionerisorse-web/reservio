@@ -1830,9 +1830,14 @@ export async function processUserMessageWithGroqBrain(
 
   const rightHemispherePromptPayload = buildRightHemispherePromptPayload({
     userMessage: normalizedUserMessage,
+    restaurantId,
     restaurantStandardsContext,
     interlocutorAdaptation,
     conversationalIntelligence,
+    memoryContextItems: unified.memoryContextItems,
+    memoryDayContextItems: unified.memoryDayContextItems,
+    directorContextUsed: unified.directorContextUsed,
+    operationalSignalsUsed: unified.operationalSignalsUsed,
   });
 
   const lightOperationalContinuationPromptBlock =
@@ -2441,6 +2446,14 @@ export async function processUserMessageWithGroqBrain(
       rightHemispherePromptPayload.conversationalFewShotsUsed,
     noraRestaurantOperationsKnowledgeUsed:
       rightHemispherePromptPayload.restaurantOperationsKnowledgeUsed,
+    noraTenantRestaurantConvergenceUsed:
+      rightHemispherePromptPayload.tenantRestaurantConvergenceUsed,
+    noraTenantRestaurantConvergenceMode:
+      rightHemispherePromptPayload.tenantRestaurantConvergenceMode,
+    noraTenantRestaurantConvergenceReason:
+      rightHemispherePromptPayload.tenantRestaurantConvergenceReason,
+    noraTenantRestaurantConvergenceAnchors:
+      rightHemispherePromptPayload.tenantRestaurantConvergenceAnchors,
     docsAssistUsed: unified.docsUsed,
     docsAssistSources: unified.docsSources,
         restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
@@ -3024,6 +3037,14 @@ export async function processUserMessageWithGroqBrain(
         rightHemispherePromptPayload.conversationalFewShotsUsed,
       nora_restaurant_operations_knowledge_used:
         rightHemispherePromptPayload.restaurantOperationsKnowledgeUsed,
+      nora_tenant_restaurant_convergence_used:
+        rightHemispherePromptPayload.tenantRestaurantConvergenceUsed,
+      nora_tenant_restaurant_convergence_mode:
+        rightHemispherePromptPayload.tenantRestaurantConvergenceMode,
+      nora_tenant_restaurant_convergence_reason:
+        rightHemispherePromptPayload.tenantRestaurantConvergenceReason,
+      nora_tenant_restaurant_convergence_anchors:
+        rightHemispherePromptPayload.tenantRestaurantConvergenceAnchors,
       docs_assist_used: unified.docsUsed,
       docs_assist_sources: unified.docsSources,
             restaurant_standards_used: restaurantStandardsContext.hasStandards,

@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `756a3fa`
+- Ultimo commit Nora pushato noto: `0a2d4ab`
 - Ultimo commit main noto al passaggio: `0c38f15`
 
 ### Direzione vera del ramo
@@ -98,6 +98,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Nora riceve ora anche un core pratico di ristorazione generale oltre sala/hospitality: cucina/pass, menu, margini, food cost, scorte, staff, eventi, delivery, reputazione, briefing, handover e formazione
 - `CONOSCENZA_OPERATIVA_RISTORANTE_WEPAX` entra nel payload dell'emisfero destro solo quando la richiesta riguarda davvero mestiere ristorativo
 - questo sapere resta subordinato a dati WePAX, standard del locale, memoria e segnali live, e non deve inventare normativa, CCNL, obblighi HACCP o procedure ufficiali
+- Nora riceve ora anche una regia di convergenza tenant: live/Director, standard del locale e memoria operativa prevalgono sul sapere ristorativo generale
+- `NORA_TENANT_RESTAURANT_CONVERGENCE` entra nel payload quando serve atterrare il sapere sul singolo locale
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`
@@ -145,6 +147,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - dopo `N.conversation.1`, il passo successivo naturale e `N.conversation.2`: esempi/few-shot conversazionali per far parlare Nora come interlocutrice WePAX su ristorazione, tenant e decisioni operative
 - dopo `N.conversation.2`, il passo successivo naturale e `N.restaurant.1`: ampliare sapere pratico di ristorazione oltre hospitality/sala verso cucina, margini, turni, eventi, reclami e gestione del locale
 - dopo `N.restaurant.1`, il passo successivo naturale e `N.restaurant.2` o `N.tenant.1`: fonti controllate e convergenza sul singolo ristorante, con menu, standard, abitudini, memoria e procedure locali
+- dopo `N.tenant.1`, il passo successivo naturale e `N.restaurant.2`: fonti controllate per sapere ristorativo aggiornabile e procedure tenant
 - migliorare il riaggancio tra:
 - setup
 - staff
@@ -169,10 +172,10 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
 - non riaprire `N.arch.1` adesso: focus su intelligenza Nora, memoria viva e futuro operativo proprietario
 - prossimo focus consigliato:
-- `N.restaurant.2` o `N.tenant.1`
-- collegare il sapere ristorativo generale a fonti controllate, standard reali, menu, memoria e abitudini del tenant
-- farle usare il sapere generale come mestiere di base, ma far prevalere sempre dati WePAX e contesto del locale
-- esporre nei meta/log quando la conoscenza ristorativa e usata
+- `N.restaurant.2`
+- collegare il sapere ristorativo a fonti controllate e procedure tenant, distinguendo pratica stabile da normativa/procedure ufficiali
+- farle usare il sapere generale come mestiere di base, ma far prevalere sempre dati WePAX, standard, memoria e contesto del locale
+- esporre nei meta/log quando la convergenza tenant e usata
 - mantenere fail-closed, tenant-safe, deterministic-first
 - non toccare home marketing, routing host-aware, login, middleware o admin salvo richiesta esplicita
 - aggiorna sempre:
@@ -191,7 +194,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `756a3fa`
+- ultimo commit Nora pushato noto: `0a2d4ab`
 - ultimo commit main noto al passaggio: `0c38f15`
 
 Direzione viva:
@@ -219,6 +222,7 @@ Stato reale da assumere come base:
 - `N.conversation.1` ha introdotto regia conversazionale deterministica per scegliere come Nora deve interloquire
 - `N.conversation.2` ha introdotto few-shot conversazionali WePAX selezionati per postura e messaggio
 - `N.restaurant.1` ha introdotto sapere operativo ristorazione generale oltre hospitality/sala, subordinato a dati WePAX e tenant
+- `N.tenant.1` ha introdotto la regia di convergenza tenant tra live, standard, memoria e sapere generale
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts`
@@ -234,10 +238,12 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` espone ora anche mode/reason/postura della regia conversazionale Nora
 - `3_groq_and_rag.ts` espone ora anche `noraConversationFewShotsUsed`
 - `3_groq_and_rag.ts` espone ora anche `noraRestaurantOperationsKnowledgeUsed`
+- `3_groq_and_rag.ts` espone ora anche `noraTenantRestaurantConvergenceUsed`, mode, reason e anchors
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_few_shots.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_operations_core.ts`
 - nuovo router vivo: `app/api/assistant_v7/assistant_restaurant_operations_router.ts`
+- nuovo helper vivo: `app/api/assistant_v7/assistant_tenant_restaurant_convergence.ts`
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 - `assistant_memory_context.ts` include ora anche `nora_persistent_operational_decision` nel carryover
 - `assistant_memory_context.ts` tratta ora `nora_persistent_operational_decision` come continuita operativa
@@ -253,6 +259,7 @@ File Nora vivi da verificare subito:
 - `app/api/assistant_v7/assistant_nora_prompt.ts`
 - `app/api/assistant_v7/assistant_restaurant_operations_core.ts`
 - `app/api/assistant_v7/assistant_restaurant_operations_router.ts`
+- `app/api/assistant_v7/assistant_tenant_restaurant_convergence.ts`
 
 Regole vive:
 - uno step alla volta
@@ -267,8 +274,8 @@ Regole vive:
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - testare casi veri su eventi, staff, riordini, consegne e memoria del turno dopo
-- convergere il sapere pratico di ristorazione dentro il tenant reale: menu, standard, abitudini, procedure, memoria e dati WePAX
-- possibile nome step: `N.restaurant.2` oppure `N.tenant.1`
+- costruire fonti controllate per sapere ristorativo aggiornabile e procedure tenant: menu, standard, abitudini, normativa/procedure ufficiali solo se fontate
+- possibile nome step: `N.restaurant.2`
 
 Prima mossa:
 - rileggi i 3 canonici aggiornati
