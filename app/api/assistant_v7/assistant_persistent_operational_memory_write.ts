@@ -21,6 +21,18 @@ export type NoraPersistentOperationalMemoryWriteResult = {
   warning: string | null;
 };
 
+export type NoraPersistentOperationalMemoryUserConfirmationAudit = {
+  contract:
+    | "confirmed_saved"
+    | "duplicate_no_user_confirmation"
+    | "skipped_no_user_confirmation"
+    | "failed_no_user_confirmation";
+  confirmationAllowed: boolean;
+  confirmationEmitted: boolean;
+  recoverableMemory: boolean;
+  reason: string;
+};
+
 export function buildNoraPersistentOperationalMemoryConfirmationLine(args: {
   write: NoraPersistentOperationalMemoryWriteResult;
   candidate: NoraPersistentOperationalMemoryCandidate;
@@ -40,6 +52,53 @@ export function buildNoraPersistentOperationalMemoryConfirmationLine(args: {
     default:
       return "L'ho lasciato in memoria operativa del locale, cosi possiamo riprenderlo quando serve.";
   }
+}
+
+export function buildNoraPersistentOperationalMemoryUserConfirmationAudit(args: {
+  write: NoraPersistentOperationalMemoryWriteResult;
+  confirmationLine: string | null;
+}): NoraPersistentOperationalMemoryUserConfirmationAudit {
+  const confirmationEmitted = !!args.confirmationLine;
+
+  if (args.write.saved) {
+    return {
+      contract: "confirmed_saved",
+      confirmationAllowed: true,
+      confirmationEmitted,
+      recoverableMemory: true,
+      reason: confirmationEmitted
+        ? "saved_memory_confirmed_to_user"
+        : "saved_memory_without_user_confirmation",
+    };
+  }
+
+  if (args.write.duplicate) {
+    return {
+      contract: "duplicate_no_user_confirmation",
+      confirmationAllowed: false,
+      confirmationEmitted,
+      recoverableMemory: true,
+      reason: "duplicate_existing_memory_not_announced_as_new_save",
+    };
+  }
+
+  if (args.write.warning || args.write.reason === "write_failed") {
+    return {
+      contract: "failed_no_user_confirmation",
+      confirmationAllowed: false,
+      confirmationEmitted,
+      recoverableMemory: false,
+      reason: args.write.warning || "memory_write_failed",
+    };
+  }
+
+  return {
+    contract: "skipped_no_user_confirmation",
+    confirmationAllowed: false,
+    confirmationEmitted,
+    recoverableMemory: false,
+    reason: args.write.reason || "memory_write_skipped",
+  };
 }
 
 const SUPABASE_URL =

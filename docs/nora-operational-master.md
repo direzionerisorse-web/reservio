@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `a769621`
+- Ultimo commit Nora pushato noto: `ad14f23`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -230,6 +230,15 @@
 - la conferma non sostituisce la risposta operativa: viene aggiunta solo come nota finale sobria e solo quando non e gia presente una frase sulla memoria operativa
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_persistent_operational_memory_write.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.memory.12`:
+- Nora espone ora un contratto end-to-end verificabile per salvataggio, conferma, duplicato, skip e fallimento soft della memoria persistente
+- `assistant_persistent_operational_memory_write.ts` aggiunge `buildNoraPersistentOperationalMemoryUserConfirmationAudit`
+- il contratto distingue `confirmed_saved`, `duplicate_no_user_confirmation`, `skipped_no_user_confirmation`, `failed_no_user_confirmation`
+- ogni esito dichiara se la conferma utente era ammessa, se e stata emessa, se la memoria e recuperabile e il motivo operativo
+- `3_groq_and_rag.ts` porta in meta/log contract, allowed, emitted, recoverable e reason
+- questo permette test reali su casi vivi senza leggere solo la risposta: saved deve confermare, duplicate deve restare recuperabile ma non annunciato come nuovo salvataggio, skipped/failed non devono confermare
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_persistent_operational_memory_write.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -258,9 +267,10 @@
 - Nora ora puo salvare davvero in memoria DB solo quei candidati calibrati, con dedupe e soft-fail
 - Nora puo ora recuperare le decisioni salvate come continuita vera e non come semplice storico del giorno
 - Nora puo ora confermare il salvataggio solo quando il sistema ha scritto davvero la memoria
+- Nora espone ora un contratto verificabile per capire se conferma, duplicato, skip o fallimento stanno rispettando la policy
 - Gap adesso piu importante:
-- testare casi vivi end-to-end: salvataggio, conferma, dedupe e recupero della decisione Nora nel turno dopo
-- verificare che i duplicati e i fallimenti soft non producano mai conferme visibili
+- testare casi vivi end-to-end usando il contratto meta/log: evento, staff, riordino, consegna e handover
+- verificare nel DB che dedupe e recupero turno dopo corrispondano ai contract esposti
 - Gap architetturale diventato urgente:
 - `app/api/assistant_v7/3_groq_and_rag.ts` e troppo pesante e va alleggerito con estrazioni mirate, senza rompere la regia Nora
 - Primo alleggerimento reale gia fatto e fermato consapevolmente a questo punto: per ora priorita all'intelligenza Nora, non a un nuovo taglio del monolite
@@ -277,7 +287,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.memory.11` Conferma utente solo dopo salvataggio memoria riuscito
+- `N.memory.12` Contratto end-to-end verificabile per memoria Nora persistente
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -305,28 +315,29 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.memory.11`
-- Obiettivo: far confermare a Nora il salvataggio memoria solo quando il writer ha davvero `saved=true`
+- Nome blocco: `N.memory.12`
+- Obiettivo: rendere testabile end-to-end la catena salvataggio, conferma, duplicato, skip/fail e recupero memoria
 - Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
 - non riaprire `N.arch.1`
 - non cambiare il gate dei candidati
-- anticipare la scrittura prima del `buildReply`
-- allegare conferma solo su `saved=true`
-- non confermare su duplicate, skipped, warning o write_failed
-- tenere una frase corta, operativa e da ristoratore
-- rendere il comportamento verificabile in meta/log
+- non cambiare la scrittura DB
+- aggiungere audit deterministico sugli esiti gia prodotti dal writer
+- rendere verificabili conferma consentita, conferma emessa, memoria recuperabile e motivo
+- rendere chiaro il caso duplicato: memoria recuperabile ma nessuna nuova conferma di salvataggio
+- rendere chiari skip e fail: nessuna conferma e nessuna memoria recuperabile
 - Criterio di riuscita:
-- la risposta puo dire che il punto e stato lasciato in memoria solo se il writer ha salvato davvero
-- se il writer non salva, la risposta resta operativa ma senza promessa di memoria
-- `reply.answer`, memoria locale e log vedono la stessa risposta finale con eventuale conferma
-- meta/log espongono la frase `noraPersistentOperationalMemoryUserConfirmation`
+- meta/log espongono `noraPersistentOperationalMemoryConfirmationContract`
+- `confirmed_saved` consente ed emette conferma quando esiste confirmation line
+- `duplicate_no_user_confirmation` non consente conferma ma marca memoria recuperabile
+- `skipped_no_user_confirmation` e `failed_no_user_confirmation` non consentono conferma
+- i test vivi possono verificare il comportamento senza interpretare a occhio la risposta
 - Implementazione locale chiusa in questo step:
-- `assistant_persistent_operational_memory_write.ts` espone la conferma deterministica post-save
-- `3_groq_and_rag.ts` scrive prima di creare il reply, aggiorna meta, allega la conferma solo su save reale e logga il risultato
+- `assistant_persistent_operational_memory_write.ts` espone il contract audit della conferma memoria
+- `3_groq_and_rag.ts` registra contract, allowed, emitted, recoverable e reason nei meta/log
 - Prossimo passo consigliato:
 - dopo verde e push, testare casi veri su evento futuro, ordine staff, riordino appena mandato e passaggio consegne
-- poi valutare `N.memory.12`: test/strumentazione mirata su salvataggio, duplicate e recupero turno dopo
+- poi valutare `N.memory.13`: query o pannello interno di verifica memoria Nora per tenant test, senza toccare UI pubblica
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -344,6 +355,7 @@
 - In `N.memory.9` Nora scrive davvero in DB solo candidati calibrati high/medium, deduplicati e tenant-safe
 - In `N.memory.10` Nora recupera le decisioni salvate come continuita operativa confermata dal sistema
 - In `N.memory.11` Nora conferma all'utente la memoria lasciata viva solo dopo `saved=true`
+- In `N.memory.12` Nora espone un contratto meta/log per test end-to-end di salvataggio, conferma, dedupe e recupero
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

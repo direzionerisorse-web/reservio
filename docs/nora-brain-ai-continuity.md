@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `a769621`
+- Ultimo commit Nora pushato noto in continuita: `ad14f23`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.memory.11`
-- Stato step: chiuso localmente, non pushato; conferma utente solo dopo salvataggio memoria riuscito
+- Step corrente: `N.memory.12`
+- Stato step: chiuso localmente, non pushato; contratto end-to-end verificabile per memoria Nora persistente
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -168,6 +168,12 @@
 - duplicate, skipped, warning o write_failed non generano conferma visibile
 - la frase di conferma e deterministica, corta e tarata sul modo decisionale: handover, schedule, close_now o presidio
 - meta/log espongono `noraPersistentOperationalMemoryUserConfirmation`
+- Step serio chiuso adesso:
+- la catena memoria Nora espone ora un contratto verificabile nei meta/log
+- contract possibili: `confirmed_saved`, `duplicate_no_user_confirmation`, `skipped_no_user_confirmation`, `failed_no_user_confirmation`
+- il contract dichiara se la conferma utente era ammessa, se e stata emessa, se la memoria e recuperabile e il motivo
+- il duplicato resta recuperabile ma non viene annunciato come nuovo salvataggio
+- skip e fail restano senza conferma visibile e senza memoria recuperabile
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -187,9 +193,10 @@
 - In `N.memory.9` Nora salva davvero solo candidati high/medium con dedupe, tenant-safety e soft-fail
 - In `N.memory.10` Nora recupera le decisioni salvate come continuita operativa confermata
 - In `N.memory.11` Nora conferma il salvataggio all'utente solo se il sistema ha davvero salvato
+- In `N.memory.12` Nora espone un contratto meta/log per testare salvataggio, conferma, dedupe e fail-soft
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.memory.11` come base
-- prossimo step consigliato: testare casi reali e valutare `N.memory.12`
-- focus naturale: test end-to-end su salvataggio, duplicate, conferma e recupero turno dopo
+- usare `N.memory.12` come base
+- prossimo step consigliato: testare casi reali e valutare `N.memory.13`
+- focus naturale: verifica DB/tenant test dei contract memoria Nora senza toccare UI pubblica

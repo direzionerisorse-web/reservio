@@ -44,6 +44,7 @@ import {
 } from "./assistant_persistent_operational_memory_candidate";
 import {
   buildNoraPersistentOperationalMemoryConfirmationLine,
+  buildNoraPersistentOperationalMemoryUserConfirmationAudit,
   writeNoraPersistentOperationalMemoryCandidateSoft,
 } from "./assistant_persistent_operational_memory_write";
 
@@ -2891,8 +2892,23 @@ export async function processUserMessageWithGroqBrain(
       write: persistentOperationalMemoryWrite,
       candidate: persistentOperationalMemoryCandidate,
     });
+  const persistentOperationalMemoryConfirmationAudit =
+    buildNoraPersistentOperationalMemoryUserConfirmationAudit({
+      write: persistentOperationalMemoryWrite,
+      confirmationLine: persistentOperationalMemoryConfirmationLine,
+    });
   meta.noraPersistentOperationalMemoryUserConfirmation =
     persistentOperationalMemoryConfirmationLine;
+  meta.noraPersistentOperationalMemoryConfirmationContract =
+    persistentOperationalMemoryConfirmationAudit.contract;
+  meta.noraPersistentOperationalMemoryConfirmationAllowed =
+    persistentOperationalMemoryConfirmationAudit.confirmationAllowed;
+  meta.noraPersistentOperationalMemoryConfirmationEmitted =
+    persistentOperationalMemoryConfirmationAudit.confirmationEmitted;
+  meta.noraPersistentOperationalMemoryRecoverable =
+    persistentOperationalMemoryConfirmationAudit.recoverableMemory;
+  meta.noraPersistentOperationalMemoryConfirmationReason =
+    persistentOperationalMemoryConfirmationAudit.reason;
 
   if (
     persistentOperationalMemoryConfirmationLine &&
@@ -3070,6 +3086,16 @@ export async function processUserMessageWithGroqBrain(
         persistentOperationalMemoryWrite.warning,
       nora_persistent_operational_memory_user_confirmation:
         persistentOperationalMemoryConfirmationLine,
+      nora_persistent_operational_memory_confirmation_contract:
+        persistentOperationalMemoryConfirmationAudit.contract,
+      nora_persistent_operational_memory_confirmation_allowed:
+        persistentOperationalMemoryConfirmationAudit.confirmationAllowed,
+      nora_persistent_operational_memory_confirmation_emitted:
+        persistentOperationalMemoryConfirmationAudit.confirmationEmitted,
+      nora_persistent_operational_memory_recoverable:
+        persistentOperationalMemoryConfirmationAudit.recoverableMemory,
+      nora_persistent_operational_memory_confirmation_reason:
+        persistentOperationalMemoryConfirmationAudit.reason,
       memory_day_risk_grounding_mode:
         operationalAnswerGrounding.memoryDayRiskGroundingMode,
       forced_grounded_operational_answer:
