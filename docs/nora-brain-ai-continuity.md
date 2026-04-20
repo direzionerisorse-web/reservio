@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `f355fe8`
+- Ultimo commit Nora pushato noto in continuita: `f8ec09d`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.memory.9`
-- Stato step: chiuso localmente, non pushato; scrittura DB reale dei candidati memoria calibrati
+- Step corrente: `N.memory.10`
+- Stato step: chiuso localmente, non pushato; recupero operativo delle decisioni Nora salvate
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -156,6 +156,12 @@
 - ogni insert crea un job `ops_memory_jobs` con `source_type=nora.persistent_operational_decision`
 - il nuovo kind `nora_persistent_operational_decision` entra nel carryover memoria, cosi il turno dopo puo rivedere decisioni Nora davvero salvate
 - meta/log espongono attempted, saved, skipped, duplicate, memory item id, source job id, dedup key e warning
+- Step serio chiuso adesso:
+- `nora_persistent_operational_decision` ora viene trattato come continuita operativa vera e non come semplice day context
+- il prompt `MEMORIA_CONTINUITA_OPERATIVA` spiega che queste decisioni sono memoria gia salvata dal sistema, da usare senza dire che e stata appena salvata
+- la bussola temporale legge `evidence.priority_kind` delle decisioni Nora salvate per recuperare il dominio originale
+- le decisioni salvate da Nora ricevono un boost controllato nella scelta della priorita persistente
+- meta/log espongono `noraTemporalPersistentPrioritySavedByNora`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -173,9 +179,10 @@
 - In `N.memory.8` Nora prepara candidati memoria per decisioni persistenti forti, senza salvarli ancora
 - In `N.memory.8.check` i candidati memoria sono stati calibrati con confidence e gate piu stretto
 - In `N.memory.9` Nora salva davvero solo candidati high/medium con dedupe, tenant-safety e soft-fail
+- In `N.memory.10` Nora recupera le decisioni salvate come continuita operativa confermata
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.memory.9` come base
-- prossimo step consigliato: testare casi reali e valutare `N.memory.10`
-- focus naturale: conferma/visibilita utente della memoria salvata e recupero nel turno successivo
+- usare `N.memory.10` come base
+- prossimo step consigliato: testare casi reali e valutare `N.memory.11`
+- focus naturale: conferma/visibilita utente solo quando il salvataggio e confermato dal sistema

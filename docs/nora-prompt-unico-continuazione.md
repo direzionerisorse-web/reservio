@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `f355fe8`
+- Ultimo commit Nora pushato noto: `f8ec09d`
 - Ultimo commit main noto al passaggio: `0c38f15`
 
 ### Direzione vera del ramo
@@ -83,6 +83,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Nora scrive ora davvero in `ops_memory_items` solo candidati high/medium, con dedupe stabile e soft-fail
 - il salvataggio reale passa da `assistant_persistent_operational_memory_write.ts` e non deve rompere la risposta Nora in caso di errore
 - il nuovo kind `nora_persistent_operational_decision` rientra nel carryover memoria, cosi Nora puo rivedere decisioni operative salvate nei turni successivi
+- `nora_persistent_operational_decision` ora viene trattato come continuita operativa vera, non come storico generico del giorno
+- la bussola temporale recupera il dominio della decisione Nora salvata da `evidence.priority_kind`
+- meta/log mostrano quando una priorita persistente arriva da memoria Nora gia salvata
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`
@@ -121,6 +124,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - dopo `N.memory.8`, il passo successivo naturale e testare i candidati e valutare una scrittura DB reale con dedupe
 - dopo `N.memory.8.check`, il passo successivo naturale e `N.memory.9` con scrittura DB reale solo per candidati ad alta/media confidenza
 - dopo `N.memory.9`, il passo successivo naturale e testare casi vivi e poi valutare `N.memory.10`: conferma/visibilita all'utente e recupero della memoria salvata nel turno dopo
+- dopo `N.memory.10`, il passo successivo naturale e testare recupero reale e poi valutare `N.memory.11`: conferma esplicita all'utente solo dopo salvataggio confermato
 - migliorare il riaggancio tra:
 - setup
 - staff
@@ -166,7 +170,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `f355fe8`
+- ultimo commit Nora pushato noto: `f8ec09d`
 - ultimo commit main noto al passaggio: `0c38f15`
 
 Direzione viva:
@@ -187,6 +191,7 @@ Stato reale da assumere come base:
 - `N.memory.8` ha introdotto candidati memoria per decisioni persistenti, senza scrittura DB automatica
 - `N.memory.8.check` ha calibrato i candidati con confidence e gate piu stretto
 - `N.memory.9` ha introdotto la scrittura DB reale dei candidati high/medium, deduplicata e soft-fail
+- `N.memory.10` ha spostato il recupero delle decisioni Nora salvate nella continuita operativa vera
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts`
@@ -198,6 +203,8 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` scrive la memoria candidata dopo risposta riuscita solo se high/medium e logga esito write/duplicate/warning
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 - `assistant_memory_context.ts` include ora anche `nora_persistent_operational_decision` nel carryover
+- `assistant_memory_context.ts` tratta ora `nora_persistent_operational_decision` come continuita operativa
+- `assistant_temporal_operational_intelligence.ts` legge ora `evidence.priority_kind` dalle decisioni Nora salvate
 
 File Nora vivi da verificare subito:
 - `app/api/assistant_v7/3_groq_and_rag.ts`
@@ -222,7 +229,7 @@ Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - testare casi veri su eventi, staff, riordini, consegne e memoria del turno dopo
 - verificare salvataggio DB reale, dedupe e recupero nel carryover
-- possibile nome step: `N.memory.10`
+- possibile nome step: `N.memory.11`
 
 Prima mossa:
 - rileggi i 3 canonici aggiornati

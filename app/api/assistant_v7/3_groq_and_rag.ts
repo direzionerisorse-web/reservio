@@ -2078,6 +2078,8 @@ export async function processUserMessageWithGroqBrain(
           temporalOperationalIntelligence.persistentPriorityLine,
         noraTemporalPersistentPriorityNextLine:
           temporalOperationalIntelligence.persistentPriorityNextLine,
+        noraTemporalPersistentPrioritySavedByNora:
+          temporalOperationalIntelligence.persistentPrioritySavedByNora,
         noraPersistentOperationalDecisionUsed:
           persistentOperationalDecision.shouldUse,
         noraPersistentOperationalDecisionMode:
@@ -2247,6 +2249,8 @@ export async function processUserMessageWithGroqBrain(
           temporalOperationalIntelligence.persistentPriorityLine,
         nora_temporal_persistent_priority_next_line:
           temporalOperationalIntelligence.persistentPriorityNextLine,
+        nora_temporal_persistent_priority_saved_by_nora:
+          temporalOperationalIntelligence.persistentPrioritySavedByNora,
         nora_persistent_operational_decision_used:
           persistentOperationalDecision.shouldUse,
         nora_persistent_operational_decision_mode:
@@ -2793,6 +2797,8 @@ export async function processUserMessageWithGroqBrain(
     temporalOperationalIntelligence.persistentPriorityLine;
   meta.noraTemporalPersistentPriorityNextLine =
     temporalOperationalIntelligence.persistentPriorityNextLine;
+  meta.noraTemporalPersistentPrioritySavedByNora =
+    temporalOperationalIntelligence.persistentPrioritySavedByNora;
   meta.noraPersistentOperationalDecisionUsed =
     persistentOperationalDecision.shouldUse;
   meta.noraPersistentOperationalDecisionMode =
@@ -3006,6 +3012,8 @@ export async function processUserMessageWithGroqBrain(
         temporalOperationalIntelligence.persistentPriorityLine,
       nora_temporal_persistent_priority_next_line:
         temporalOperationalIntelligence.persistentPriorityNextLine,
+      nora_temporal_persistent_priority_saved_by_nora:
+        temporalOperationalIntelligence.persistentPrioritySavedByNora,
       nora_persistent_operational_decision_used:
         persistentOperationalDecision.shouldUse,
       nora_persistent_operational_decision_mode:

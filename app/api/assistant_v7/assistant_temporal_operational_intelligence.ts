@@ -17,6 +17,7 @@ export type NoraTemporalOperationalIntelligence = {
   persistentPriorityKind: NoraPersistentOperationalPriorityKind | null;
   persistentPriorityLine: string | null;
   persistentPriorityNextLine: string | null;
+  persistentPrioritySavedByNora: boolean;
   promptBlock: string;
   facts: string[];
 };
@@ -38,10 +39,17 @@ type NoraPersistentOperationalPriority = {
   nextKeepAliveLine: string;
   facts: string[];
   score: number;
+  savedByNora: boolean;
 };
 
 function safeLower(value: unknown) {
   return String(value || "").trim().toLowerCase();
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 function includesAny(text: string, tokens: string[]) {
@@ -80,8 +88,26 @@ function classifyPersistentPriorityKind(
 ): NoraPersistentOperationalPriorityKind | null {
   const kind = safeLower(item.kind);
   const text = safeLower(compactItemText(item));
+  const evidence = asRecord(item.evidence);
+  const evidencePriorityKind = safeLower(evidence?.priority_kind);
 
   if (!text || hasResolvedPersistentSignal(text)) return null;
+
+  if (kind === "nora_persistent_operational_decision") {
+    if (
+      evidencePriorityKind === "event" ||
+      evidencePriorityKind === "staff" ||
+      evidencePriorityKind === "reorder" ||
+      evidencePriorityKind === "delivery" ||
+      evidencePriorityKind === "handover" ||
+      evidencePriorityKind === "next_turn"
+    ) {
+      return evidencePriorityKind;
+    }
+
+    const decisionMode = safeLower(evidence?.decision_mode);
+    if (decisionMode === "handover") return "handover";
+  }
 
   if (
     kind === "event_inquiry_confirmed" ||
@@ -259,8 +285,13 @@ function buildPersistentOperationalPriority(args: {
         compactText(item.title) ||
         compactText(item.summary) ||
         persistentPriorityLabel(kind);
+      const sourceKind = safeLower(item.kind);
+      const evidence = asRecord(item.evidence);
+      const savedByNora =
+        sourceKind === "nora_persistent_operational_decision";
 
       let score = 10 - Math.min(index, 6);
+      if (savedByNora) score += 4;
       if (kind === messageBias) score += 8;
       if (kind === uiBias) score += 5;
       if (kind === "handover" || kind === "next_turn") score += 2;
@@ -286,8 +317,13 @@ function buildPersistentOperationalPriority(args: {
           `persistent_priority_label=${persistentPriorityLabel(kind)}`,
           `persistent_priority_source=${sourceTitle}`,
           item.service_date ? `persistent_priority_service_date=${item.service_date}` : "",
+          savedByNora ? "persistent_priority_saved_by_nora=yes" : "",
+          savedByNora && evidence?.decision_mode
+            ? `persistent_priority_saved_decision_mode=${String(evidence.decision_mode)}`
+            : "",
         ].filter(Boolean),
         score,
+        savedByNora,
       } satisfies NoraPersistentOperationalPriority;
     })
     .filter((x): x is NoraPersistentOperationalPriority => !!x);
@@ -526,6 +562,7 @@ export function buildNoraTemporalOperationalIntelligence(args: {
     "- Il presente e cio che va presidiato mentre il locale lavora.",
     "- Il futuro utile e cio che va lasciato pronto: consegna, follow-up, turno, evento, reparto o controllo successivo.",
     "- Se PRIORITA_PERSISTENTE_VIVA e presente, falla pesare come memoria proprietaria del locale: non trasformarla in urgenza inventata, ma non lasciarla cadere dal turno.",
+    "- Se la priorita arriva da una decisione Nora salvata, trattala come continuita confermata dal sistema, non come nuovo salvataggio appena avvenuto.",
     "- Collega il futuro utile a eventi, staff, riordini, consegne o passaggio al turno dopo solo quando il segnale e davvero presente nei contesti.",
     "- Se i dati non bastano, non fare previsioni: chiedi un solo chiarimento mirato.",
   ]
@@ -540,6 +577,7 @@ export function buildNoraTemporalOperationalIntelligence(args: {
     persistentPriorityKind: persistentPriority?.kind || null,
     persistentPriorityLine: persistentPriority?.reasonLine || null,
     persistentPriorityNextLine: persistentPriority?.nextKeepAliveLine || null,
+    persistentPrioritySavedByNora: persistentPriority?.savedByNora || false,
     promptBlock,
     facts,
   };

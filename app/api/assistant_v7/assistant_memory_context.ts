@@ -548,7 +548,16 @@ function isContinuityMemoryKind(kind?: string | null) {
     normalized === "debrief" ||
     normalized === "shift_opened" ||
     normalized === "shift_closed" ||
-    normalized === "haccp_followup"
+    normalized === "haccp_followup" ||
+    normalized === "nora_persistent_operational_decision"
+  );
+}
+
+function hasNoraPersistentDecisionMemory(items: MemoryContextItem[]) {
+  return (items || []).some(
+    (item) =>
+      String(item.kind || "").trim().toLowerCase() ===
+      "nora_persistent_operational_decision",
   );
 }
 
@@ -588,6 +597,14 @@ export function buildMemoryContinuityContextText(items: MemoryContextItem[]) {
   lines.push("USA_QUESTO_CONTESTO");
   lines.push("- Usalo solo per riprendere un filo operativo gia aperto o un passaggio di consegne utile.");
   lines.push("- Se il presente dice altro, il live del momento resta davanti.");
+  if (hasNoraPersistentDecisionMemory(continuityItems)) {
+    lines.push(
+      "- Le decisioni Nora qui presenti sono memoria gia salvata dal sistema: puoi riprenderle come punti aperti, ma non dire che le hai appena salvate ora.",
+    );
+    lines.push(
+      "- Se l'utente chiede cosa resta vivo, parti da queste decisioni solo quando sono coerenti con ristorante, data e modulo attuale.",
+    );
+  }
 
   return lines.join("\n");
 }
