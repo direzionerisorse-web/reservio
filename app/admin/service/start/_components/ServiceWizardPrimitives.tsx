@@ -51,24 +51,6 @@ function getStepRailLabel(label: string) {
   return label;
 }
 
-function getIntroEyebrowTone(eyebrow: string) {
-  const text = eyebrow.toLowerCase();
-
-  if (text.includes("haccp")) {
-    return "border-amber-400/20 bg-amber-500/10 text-amber-100";
-  }
-
-  if (text.includes("conferma")) {
-    return "border-emerald-400/20 bg-emerald-500/10 text-emerald-100";
-  }
-
-  if (text.includes("quadro")) {
-    return "border-cyan-400/20 bg-cyan-500/10 text-cyan-100";
-  }
-
-  return "border-sky-400/20 bg-sky-500/10 text-sky-100";
-}
-
 export function ActionChip(props: {
   icon: ActionChipIcon;
   label: string;
@@ -116,42 +98,37 @@ export function WizardStepsNav<K extends string>(props: {
     activeIndex >= 0 ? ((activeIndex + 1) / totalSteps) * 100 : 0;
 
   return (
-    <section className="rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.025))] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur sm:rounded-[28px] sm:p-5 lg:p-6">
-      <div className="flex flex-col gap-4 sm:gap-5">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+    <section className="rounded-2xl border border-white/10 bg-white/[0.025] px-3 py-3 sm:px-4 sm:py-4 lg:px-5">
+      <div className="flex flex-col gap-3 sm:gap-4">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
           <div className="max-w-4xl min-w-0">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-100/75 sm:text-[11px] sm:tracking-[0.22em]">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-100/70 sm:text-[11px] sm:tracking-[0.18em]">
               Percorso servizio
             </div>
-            <div className="mt-2 text-lg font-semibold text-white sm:text-xl lg:text-2xl">
+            <div className="mt-1.5 text-base font-semibold text-white sm:text-lg">
               {props.title}
             </div>
-            <div className="mt-1 text-sm leading-6 text-white/60">
+            <div className="mt-1 max-w-3xl text-sm leading-6 text-white/60">
               {props.description}
             </div>
           </div>
 
-          <div className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 sm:w-auto sm:min-w-[180px]">
-            <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 sm:text-[11px] sm:tracking-[0.18em]">
-              Avanzamento
-            </div>
-            <div className="mt-1 text-sm font-semibold text-white">
-              {activeIndex >= 0
-                ? `Step ${activeIndex + 1} di ${totalSteps}`
-                : "Percorso"}
-            </div>
+          <div className="text-sm font-semibold text-white/80">
+            {activeIndex >= 0
+              ? `Step ${activeIndex + 1} di ${totalSteps}`
+              : "Percorso"}
           </div>
         </div>
 
-        <div className="h-2 overflow-hidden rounded-full bg-white/10">
+        <div className="h-px overflow-hidden rounded-full bg-white/10">
           <div
-            className="h-full rounded-full bg-cyan-400 transition-all duration-300"
+            className="h-full rounded-full bg-cyan-300 transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
 
         <div className="-mx-1 overflow-x-auto pb-1">
-          <div className="flex min-w-max gap-2 px-1 xl:grid xl:min-w-0 xl:grid-cols-8">
+          <div className="flex min-w-max gap-1.5 px-1 xl:grid xl:min-w-0 xl:grid-cols-8">
             {props.steps.map((step) => {
               const isActive = step.key === props.activeStepKey;
               const railLabel = getStepRailLabel(step.label);
@@ -162,10 +139,10 @@ export function WizardStepsNav<K extends string>(props: {
                   type="button"
                   onClick={() => props.onChangeAction(step.key)}
                   aria-current={isActive ? "step" : undefined}
-                  className={`inline-flex min-h-[44px] items-center justify-center rounded-2xl border px-4 py-3 text-sm font-medium transition xl:w-full ${
+                  className={`inline-flex min-h-[38px] items-center justify-center rounded-xl border px-3 py-2 text-sm font-medium transition xl:w-full ${
                     isActive
-                      ? "border-cyan-400/30 bg-cyan-500/15 text-white shadow-[0_8px_24px_rgba(34,211,238,0.16)]"
-                      : "border-white/10 bg-white/5 text-white/72 hover:bg-white/10 hover:text-white"
+                      ? "border-cyan-300/35 bg-cyan-400/10 text-white"
+                      : "border-transparent bg-transparent text-white/60 hover:bg-white/5 hover:text-white/90"
                   }`}
                 >
                   {railLabel}
@@ -184,20 +161,16 @@ export function WizardStepIntro(props: {
   title: string;
   subtitle: string;
 }) {
-  const eyebrowTone = getIntroEyebrowTone(props.eyebrow);
-
   return (
-    <section className="rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.025))] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur sm:rounded-[28px] sm:p-5 lg:p-6">
-      <div className="min-w-0">
-        <div
-          className={`inline-flex max-w-full rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] sm:text-[11px] sm:tracking-[0.22em] ${eyebrowTone}`}
-        >
+    <section className="px-1 py-1 sm:px-2">
+      <div className="min-w-0 border-l border-cyan-300/45 pl-4 sm:pl-5">
+        <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-100/70 sm:text-[11px] sm:tracking-[0.18em]">
           <span className="truncate">{props.eyebrow}</span>
         </div>
-        <h2 className="mt-3 max-w-5xl text-xl font-semibold tracking-tight text-white sm:mt-4 sm:text-2xl lg:text-[2rem]">
+        <h2 className="mt-2 max-w-5xl text-xl font-semibold tracking-tight text-white sm:text-2xl lg:text-[1.9rem]">
           {props.title}
         </h2>
-        <p className="mt-2 max-w-4xl text-sm leading-6 text-white/65">
+        <p className="mt-2 max-w-4xl text-sm leading-6 text-white/60">
           {props.subtitle}
         </p>
       </div>
@@ -220,11 +193,11 @@ export function WizardStepFooter<K extends string>(props: {
       : null;
 
   return (
-    <section className="rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.025))] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur sm:rounded-[28px] sm:p-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="text-sm leading-6 text-white/60">
+    <section className="border-t border-white/10 pt-4 sm:pt-5">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="text-sm leading-6 text-white/50">
           Passo attivo:{" "}
-          <span className="font-semibold text-white">
+          <span className="font-semibold text-white/80">
             {props.steps[currentIndex]?.label ?? "Percorso"}
           </span>
         </div>
@@ -236,7 +209,7 @@ export function WizardStepFooter<K extends string>(props: {
               previousStep && props.onChangeAction(previousStep.key)
             }
             disabled={!previousStep}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-white/10 bg-transparent px-4 py-2.5 text-sm font-medium text-white/70 transition hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
           >
             <ChevronLeft className="h-4 w-4" />
             Indietro
@@ -246,7 +219,7 @@ export function WizardStepFooter<K extends string>(props: {
             type="button"
             onClick={() => nextStep && props.onChangeAction(nextStep.key)}
             disabled={!nextStep}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Avanti
             <ChevronRight className="h-4 w-4" />
@@ -282,9 +255,9 @@ export function StepPanel(props: {
           : "border-white/10 bg-white/5 text-white/70";
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur sm:p-5 lg:p-6">
+    <section className="rounded-2xl border border-white/10 bg-white/[0.025] p-4 sm:p-5 lg:p-6">
       <div className="flex items-start gap-3 sm:gap-4">
-        <div className="rounded-2xl bg-cyan-500/15 p-3 text-cyan-300">
+        <div className="rounded-xl bg-cyan-500/10 p-2.5 text-cyan-300">
           <Icon className="h-5 w-5" />
         </div>
 
@@ -295,7 +268,7 @@ export function StepPanel(props: {
             </h3>
             {props.statusLabel ? (
               <span
-                className={`inline-flex w-fit rounded-full border px-2.5 py-1 text-[11px] font-medium ${statusClasses}`}
+                className={`inline-flex w-fit rounded-md border px-2 py-0.5 text-[11px] font-medium ${statusClasses}`}
               >
                 {props.statusLabel}
               </span>
@@ -312,7 +285,7 @@ export function StepPanel(props: {
           {props.bullets.map((item) => (
             <div
               key={item}
-              className="flex items-start gap-3 rounded-2xl border border-white/6 bg-black/20 px-3 py-2.5 sm:px-4"
+              className="flex items-start gap-3 border-l border-white/10 bg-white/[0.015] px-3 py-2.5 sm:px-4"
             >
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-white/45" />
               <span className="text-sm text-white/80">{item}</span>
@@ -357,7 +330,7 @@ export function StepChecklistToggle(props: {
   hint: string;
 }) {
   return (
-    <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4 sm:p-5">
+    <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/15 p-4 sm:p-5">
       <input
         type="checkbox"
         checked={props.checked}
@@ -380,16 +353,16 @@ export function OverviewCard(props: {
 }) {
   const toneClasses =
     props.tone === "ok"
-      ? "border-emerald-400/20 bg-emerald-500/10"
+      ? "border-emerald-300/25"
       : props.tone === "warn"
-        ? "border-amber-400/20 bg-amber-500/10"
+        ? "border-amber-300/25"
         : props.tone === "critical"
-          ? "border-rose-400/20 bg-rose-500/10"
-          : "border-white/10 bg-black/20";
+          ? "border-rose-300/25"
+          : "border-white/10";
 
   return (
-    <div className={`rounded-2xl border p-4 sm:p-5 ${toneClasses}`}>
-      <div className="text-[11px] uppercase tracking-wide text-white/45">
+    <div className={`border-l px-3 py-1.5 ${toneClasses}`}>
+      <div className="text-[11px] font-medium uppercase tracking-wide text-white/40">
         {props.title}
       </div>
       <div className="mt-1 text-base font-semibold text-white sm:text-lg">
@@ -405,6 +378,7 @@ export function ServiceOpeningRadar(props: {
   departmentsLoading: boolean;
   departmentsError: string | null;
   haccpState: HaccpOpeningBridgeState;
+  children?: ReactNode;
 }) {
   const haccpTone = getHaccpReadinessTone(props.haccpState);
 
@@ -430,9 +404,9 @@ export function ServiceOpeningRadar(props: {
           : "warn";
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-4 shadow-[0_20px_80px_rgba(0,0,0,0.32)] sm:p-5 lg:p-6">
+    <section className="rounded-2xl border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.02))] p-4 sm:p-5 lg:p-6">
       <div className="flex items-start gap-3 sm:gap-4">
-        <div className="rounded-2xl bg-cyan-500/15 p-3 text-cyan-300">
+        <div className="rounded-xl bg-cyan-500/10 p-2.5 text-cyan-300">
           <Radar className="h-5 w-5" />
         </div>
 
@@ -441,10 +415,10 @@ export function ServiceOpeningRadar(props: {
             Quadro rapido del pre-servizio
           </h2>
           <p className="mt-1 text-sm text-white/60">
-            Guarda lo stato del locale e poi passa subito al primo controllo.
+            Leggi il minimo utile e poi passa subito al primo controllo.
           </p>
 
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
             <OverviewCard
               title="Percorso"
               value="Giro direttivo"
@@ -477,6 +451,12 @@ export function ServiceOpeningRadar(props: {
               tone="ok"
             />
           </div>
+
+          {props.children ? (
+            <div className="mt-5 border-t border-white/10 pt-4">
+              {props.children}
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

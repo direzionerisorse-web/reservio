@@ -104,24 +104,24 @@ function StepFocusStrip(props: {
 }) {
   const toneClasses =
     props.tone === "ok"
-      ? "border-emerald-400/20 bg-emerald-500/10"
+      ? "border-emerald-300/30"
       : props.tone === "warn"
-        ? "border-amber-400/20 bg-amber-500/10"
+        ? "border-amber-300/30"
         : props.tone === "critical"
-          ? "border-rose-400/20 bg-rose-500/10"
-          : "border-white/10 bg-white/[0.03]";
+          ? "border-rose-300/30"
+          : "border-cyan-300/35";
 
   return (
     <section
-      className={`rounded-3xl border p-4 shadow-[0_16px_50px_rgba(0,0,0,0.22)] backdrop-blur sm:p-5 lg:p-6 ${toneClasses}`}
+      className={`border-l px-4 py-1.5 sm:px-5 ${toneClasses}`}
     >
-      <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40 sm:text-[11px] sm:tracking-[0.2em]">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40 sm:text-[11px] sm:tracking-[0.18em]">
         {props.kicker}
       </div>
-      <h3 className="mt-2 text-sm font-semibold text-white sm:text-base lg:text-lg">
+      <h3 className="mt-2 text-sm font-semibold text-white sm:text-base">
         {props.title}
       </h3>
-      <p className="mt-1 max-w-4xl text-sm leading-6 text-white/65">
+      <p className="mt-1 max-w-4xl text-sm leading-6 text-white/60">
         {props.summary}
       </p>
     </section>
@@ -417,18 +417,18 @@ export default function ServiceStartStepContent(
             departmentsLoading={props.departmentsLoading}
             departmentsError={props.departmentsError}
             haccpState={props.haccpOpeningBridge}
-          />
-
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur sm:p-5 lg:p-6">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+          >
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
               <div className="max-w-3xl">
-                <div className="text-sm font-semibold text-white">
-                  Primo passaggio consigliato
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/70">
+                  Ora fai questo
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white">
+                  Parti dalla squadra
                 </div>
                 <p className="mt-1 text-sm leading-6 text-white/65">
-                  Parti dalla squadra. Prima controlla chi c&apos;è davvero sul
-                  turno, poi prosegui con reparti, sala, strumenti, briefing e
-                  HACCP finale.
+                  Prima controlla chi c&apos;è davvero sul turno. Poi prosegui
+                  con reparti, sala, strumenti, briefing e HACCP finale.
                 </p>
               </div>
 
@@ -438,7 +438,7 @@ export default function ServiceStartStepContent(
                   onClick={() => props.setActiveStepAction("staff")}
                   className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
                 >
-                  Vai a Squadra
+                  Vai alla squadra
                   <Users2 className="h-4 w-4" />
                 </button>
 
@@ -453,7 +453,7 @@ export default function ServiceStartStepContent(
                 />
               </div>
             </div>
-          </section>
+          </ServiceOpeningRadar>
         </>
       )}
 
