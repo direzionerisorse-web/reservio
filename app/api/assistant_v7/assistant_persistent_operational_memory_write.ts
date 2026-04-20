@@ -1,0 +1,288 @@
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
+import type { NoraPersistentOperationalDecision } from "./assistant_persistent_operational_decision";
+import type { NoraPersistentOperationalMemoryCandidate } from "./assistant_persistent_operational_memory_candidate";
+import type { NoraTemporalOperationalIntelligence } from "./assistant_temporal_operational_intelligence";
+
+type OpsMemoryJobInsert =
+  Database["public"]["Tables"]["ops_memory_jobs"]["Insert"];
+type OpsMemoryItemInsert =
+  Database["public"]["Tables"]["ops_memory_items"]["Insert"];
+
+export type NoraPersistentOperationalMemoryWriteResult = {
+  attempted: boolean;
+  saved: boolean;
+  skipped: boolean;
+  reason: string;
+  duplicate: boolean;
+  memoryItemId: string | null;
+  sourceJobId: string | null;
+  dedupKey: string | null;
+  warning: string | null;
+};
+
+const SUPABASE_URL =
+  process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+
+const SUPABASE_SERVICE =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE ||
+  "";
+
+function emptyWriteResult(
+  reason: string,
+  extra?: Partial<NoraPersistentOperationalMemoryWriteResult>,
+): NoraPersistentOperationalMemoryWriteResult {
+  return {
+    attempted: false,
+    saved: false,
+    skipped: true,
+    reason,
+    duplicate: false,
+    memoryItemId: null,
+    sourceJobId: null,
+    dedupKey: null,
+    warning: null,
+    ...extra,
+  };
+}
+
+function sbAdminOrNull() {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE) return null;
+
+  return createClient<Database>(SUPABASE_URL, SUPABASE_SERVICE, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: { headers: { "X-Client-Info": "wepax-nora-memory-write" } },
+  });
+}
+
+function compactText(value: unknown, max = 500) {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, Math.max(0, max));
+}
+
+function normalizeDedupPart(value: unknown, max = 120) {
+  return compactText(value, max).toLowerCase();
+}
+
+function getLocalISODate(d: Date = new Date()): string {
+  const tzOffsetMs = d.getTimezoneOffset() * 60_000;
+  const local = new Date(d.getTime() - tzOffsetMs);
+  return local.toISOString().slice(0, 10);
+}
+
+function normalizeServiceDate(value?: string | null) {
+  const raw = String(value || "").trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : getLocalISODate();
+}
+
+function confidenceScore(
+  confidence: NoraPersistentOperationalMemoryCandidate["confidence"],
+) {
+  if (confidence === "high") return 0.86;
+  if (confidence === "medium") return 0.62;
+  return null;
+}
+
+function importanceScore(
+  confidence: NoraPersistentOperationalMemoryCandidate["confidence"],
+) {
+  if (confidence === "high") return 4;
+  if (confidence === "medium") return 3;
+  return null;
+}
+
+function buildDedupKey(args: {
+  restaurantId: string;
+  serviceDate: string;
+  candidate: NoraPersistentOperationalMemoryCandidate;
+}) {
+  const candidate = args.candidate;
+  return [
+    "nora_persistent_memory_v1",
+    args.restaurantId,
+    args.serviceDate,
+    candidate.memoryKind || "unknown",
+    candidate.priorityKind || "unknown",
+    candidate.decisionMode || "unknown",
+    normalizeDedupPart(candidate.title, 160),
+    normalizeDedupPart(candidate.summary, 220),
+  ].join("|");
+}
+
+async function enqueueNoraMemoryJob(args: {
+  admin: ReturnType<typeof sbAdminOrNull>;
+  restaurantId: string;
+  sourceRef: string;
+}) {
+  if (!args.admin) throw new Error("missing_supabase_admin");
+
+  const payload: OpsMemoryJobInsert = {
+    restaurant_id: args.restaurantId,
+    source_type: "nora.persistent_operational_decision",
+    source_ref: args.sourceRef,
+    status: "queued",
+  };
+
+  const { data, error } = await args.admin
+    .from("ops_memory_jobs")
+    .insert(payload)
+    .select("id")
+    .single();
+
+  if (error) {
+    throw new Error(`memory_job_enqueue_failed: ${error.message}`);
+  }
+
+  const jobId = compactText(data?.id, 120);
+  if (!jobId) throw new Error("memory_job_enqueue_failed: missing_job_id");
+
+  return jobId;
+}
+
+export async function writeNoraPersistentOperationalMemoryCandidateSoft(args: {
+  restaurantId?: string | null;
+  sessionId?: string | null;
+  serviceDate?: string | null;
+  userMessage?: string | null;
+  candidate: NoraPersistentOperationalMemoryCandidate;
+  decision: NoraPersistentOperationalDecision;
+  temporalIntelligence: NoraTemporalOperationalIntelligence;
+}): Promise<NoraPersistentOperationalMemoryWriteResult> {
+  const restaurantId = compactText(args.restaurantId, 120);
+  if (!restaurantId) return emptyWriteResult("missing_restaurant_id");
+
+  const candidate = args.candidate;
+  if (!candidate.shouldRemember) {
+    return emptyWriteResult(candidate.reason || "candidate_off");
+  }
+
+  if (candidate.confidence !== "high" && candidate.confidence !== "medium") {
+    return emptyWriteResult("candidate_confidence_not_writable");
+  }
+
+  if (!candidate.memoryKind || !candidate.title || !candidate.summary) {
+    return emptyWriteResult("candidate_incomplete");
+  }
+
+  const admin = sbAdminOrNull();
+  if (!admin) return emptyWriteResult("missing_supabase_config");
+
+  const serviceDate = normalizeServiceDate(args.serviceDate);
+  const dedupKey = buildDedupKey({
+    restaurantId,
+    serviceDate,
+    candidate,
+  });
+
+  try {
+    const existing = await admin
+      .from("ops_memory_items")
+      .select("id,source_job_id")
+      .eq("restaurant_id", restaurantId)
+      .eq("dedup_key", dedupKey)
+      .maybeSingle();
+
+    if (existing.error) {
+      throw new Error(`memory_dedupe_lookup_failed: ${existing.error.message}`);
+    }
+
+    const existingId = compactText(existing.data?.id, 120);
+    if (existingId) {
+      return {
+        attempted: true,
+        saved: false,
+        skipped: true,
+        reason: "duplicate_dedup_key",
+        duplicate: true,
+        memoryItemId: existingId,
+        sourceJobId: compactText(existing.data?.source_job_id, 120) || null,
+        dedupKey,
+        warning: null,
+      };
+    }
+
+    const sourceJobId = await enqueueNoraMemoryJob({
+      admin,
+      restaurantId,
+      sourceRef: dedupKey,
+    });
+
+    const evidence: NonNullable<OpsMemoryItemInsert["evidence"]> = {
+      source: "nora",
+      version: 1,
+      session_id: compactText(args.sessionId, 160) || null,
+      user_message: compactText(args.userMessage, 500) || null,
+      candidate_reason: candidate.reason,
+      candidate_confidence: candidate.confidence,
+      priority_kind: candidate.priorityKind,
+      decision_mode: candidate.decisionMode,
+      decision_line: args.decision.decisionLine,
+      owner_line: args.decision.ownerLine,
+      checkpoint_line: args.decision.checkpointLine,
+      temporal_horizon_focus: args.temporalIntelligence.horizonFocus,
+      temporal_immediate_line: args.temporalIntelligence.immediateLine,
+      temporal_present_line: args.temporalIntelligence.presentLine,
+      temporal_future_line: args.temporalIntelligence.futureLine,
+      persistent_priority_line:
+        args.temporalIntelligence.persistentPriorityLine,
+      persistent_priority_next_line:
+        args.temporalIntelligence.persistentPriorityNextLine,
+    };
+
+    const payload: OpsMemoryItemInsert = {
+      restaurant_id: restaurantId,
+      service_date: serviceDate,
+      category: "operations",
+      kind: candidate.memoryKind,
+      title: candidate.title,
+      summary: candidate.summary,
+      details: candidate.details,
+      source: "nora",
+      source_job_id: sourceJobId,
+      confidence: confidenceScore(candidate.confidence),
+      importance: importanceScore(candidate.confidence),
+      visibility: "internal",
+      scope: "restaurant",
+      dedup_key: dedupKey,
+      evidence,
+    };
+
+    const { data, error } = await admin
+      .from("ops_memory_items")
+      .insert(payload)
+      .select("id")
+      .single();
+
+    if (error) {
+      throw new Error(`memory_item_insert_failed: ${error.message}`);
+    }
+
+    return {
+      attempted: true,
+      saved: true,
+      skipped: false,
+      reason: "saved",
+      duplicate: false,
+      memoryItemId: compactText(data?.id, 120) || null,
+      sourceJobId,
+      dedupKey,
+      warning: null,
+    };
+  } catch (err) {
+    const warning =
+      err instanceof Error ? err.message : "persistent_memory_write_failed";
+    console.warn("[nora persistent memory] write failed", warning);
+    return emptyWriteResult("write_failed", {
+      attempted: true,
+      dedupKey,
+      warning,
+    });
+  }
+}

@@ -366,6 +366,7 @@ const PERSISTENT_OPERATIONAL_MEMORY_KINDS = [
   "haccp_followup",
   "shift_closed",
   "debrief",
+  "nora_persistent_operational_decision",
 ];
 
 function sbAdmin() {
@@ -479,6 +480,8 @@ export function normalizeMemoryKindLabel(kind?: string | null) {
       return "Ordine di servizio";
     case "event_inquiry_confirmed":
       return "Evento";
+    case "nora_persistent_operational_decision":
+      return "Decisione Nora";
     default:
       return k ? k.replace(/[_-]+/g, " ") : "Memoria";
   }

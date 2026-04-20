@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `9e06c31`
+- Ultimo commit Nora pushato noto: `f355fe8`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -198,6 +198,19 @@
 - `3_groq_and_rag.ts` espone la confidence in meta/log accanto a reason, kind e title
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.memory.9`:
+- Nora scrive ora davvero in `ops_memory_items` solo i candidati memoria persistente ad alta/media confidenza
+- nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_memory_write.ts`
+- la scrittura e tenant-scoped, deterministic-first e soft-fail: se Supabase manca o fallisce, la risposta Nora non si rompe
+- ogni memoria Nora usa `dedup_key` stabile per evitare duplicati su stesso ristorante, data servizio, kind, modo decisionale, titolo e sintesi
+- prima dell'insert Nora cerca gia una memoria con lo stesso `dedup_key`; se esiste, salta la scrittura e marca `duplicate`
+- ogni scrittura crea anche un job `ops_memory_jobs` con `source_type=nora.persistent_operational_decision`, coerente con gli altri writer memoria operativa
+- la memoria salvata usa `kind=nora_persistent_operational_decision`, `category=operations`, `source=nora`, `visibility=internal`, `scope=restaurant`, confidence numerica e importance prudente
+- l'evidence porta solo dati operativi compatti: sessione, messaggio utente, reason/confidence candidato, modo decisionale, owner/checkpoint e bussola temporale
+- `assistant_memory_context.ts` include questo kind nel carryover persistente, cosi Nora puo riprenderlo nei turni successivi senza inventare
+- `3_groq_and_rag.ts` espone in meta/log esito write, duplicate, id memoria, job id, dedup key e warning
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_persistent_operational_memory_write.ts app/api/assistant_v7/assistant_memory_context.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -221,10 +234,12 @@
 - la bussola temporale ora aggancia anche priorita persistenti vive da memoria: eventi, staff, riordini, consegne, handover e prossimo turno
 - la memoria DB ora porta a Nora un carryover operativo breve per eventi/staff/riordini/handover oltre il taglio base degli ultimi item
 - Nora ora decide anche che peso operativo dare alla priorita persistente: chiudere, presidiare, consegnare, programmare o lasciare sullo sfondo
-- Nora ora produce anche candidati memoria espliciti per decisioni persistenti forti, senza scrivere ancora DB
+- Nora produce candidati memoria espliciti per decisioni persistenti forti; da `N.memory.9` quelli calibrati possono anche essere salvati in DB
 - il gate dei candidati memoria ora distingue alta/media confidenza e spegne i presidi deboli senza intento di continuita
+- Nora ora puo salvare davvero in memoria DB solo quei candidati calibrati, con dedupe e soft-fail
 - Gap adesso piu importante:
-- salvataggio DB reale e controllato dei candidati memoria Nora, con dedupe e gating ancora piu stretto
+- testare casi vivi di salvataggio memoria Nora su eventi, staff, riordini, consegne e handover
+- decidere quando e come rendere visibile all'utente che una memoria e stata salvata, senza promettere salvataggi se il sistema non conferma
 - Gap architetturale diventato urgente:
 - `app/api/assistant_v7/3_groq_and_rag.ts` e troppo pesante e va alleggerito con estrazioni mirate, senza rompere la regia Nora
 - Primo alleggerimento reale gia fatto e fermato consapevolmente a questo punto: per ora priorita all'intelligenza Nora, non a un nuovo taglio del monolite
@@ -241,7 +256,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.memory.8.check` Calibrazione candidati memoria Nora prima della scrittura DB
+- `N.memory.9` Scrittura DB reale e controllata dei candidati memoria Nora
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -269,27 +284,29 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.memory.8.check`
-- Obiettivo: calibrare i candidati memoria Nora e ridurre falsi positivi prima della scrittura DB reale
+- Nome blocco: `N.memory.9`
+- Obiettivo: salvare davvero in DB solo i candidati memoria Nora ad alta/media confidenza, con dedupe e soft-fail
 - Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
 - non riaprire `N.arch.1`
-- non scrivere ancora memoria DB
-- stringere il gate dei candidati esistenti
-- rendere visibile la confidence del candidato
-- spegnere `keep_under_watch` quando manca un intento esplicito di continuita
-- preparare un passaggio piu sicuro verso `N.memory.9`
+- usare il candidato calibrato di `N.memory.8.check`
+- scrivere memoria DB solo per `confidence=high|medium`
+- deduplicare per ristorante, data servizio, kind, modo decisionale, titolo e sintesi
+- non rompere mai la risposta Nora se la scrittura fallisce
+- esporre meta/log verificabili dell'esito di scrittura
+- rendere il nuovo kind riprendibile dal carryover memoria
 - Criterio di riuscita:
-- se la decisione e `close_now` o `handover`, il candidato nasce con confidenza alta
-- se la decisione e `schedule`, la confidenza dipende dal kind operativo
-- se la decisione e `keep_under_watch`, serve intento utente di continuita o il candidato resta spento
-- meta/log permettono di vedere title, summary, reason, kind e confidence
+- se il candidato e spento, incompleto o `confidence=off`, non viene scritto nulla
+- se esiste gia lo stesso `dedup_key`, Nora salta la scrittura e marca duplicate
+- se Supabase o insert falliscono, Nora continua a rispondere e logga warning
+- se la scrittura riesce, meta/log mostrano saved, memory item id e source job id
 - Implementazione locale chiusa in questo step:
-- `assistant_persistent_operational_memory_candidate.ts` stringe gate e aggiunge confidence
-- `3_groq_and_rag.ts` espone la confidence del candidato in meta/log
+- `assistant_persistent_operational_memory_write.ts` scrive memoria Nora in modo soft-fail e deduplicato
+- `assistant_memory_context.ts` include `nora_persistent_operational_decision` nel carryover e nel label memoria
+- `3_groq_and_rag.ts` aggancia la scrittura dopo la risposta riuscita e logga l'esito
 - Prossimo passo consigliato:
-- dopo verde e push, valutare `N.memory.9`: scrittura DB reale dei candidati ad alta/media confidenza, con dedupe e idempotenza
-- testare casi veri su evento futuro, ordine staff, riordino appena mandato e passaggio consegne
+- dopo verde e push, testare casi veri su evento futuro, ordine staff, riordino appena mandato e passaggio consegne
+- poi valutare `N.memory.10`: policy di conferma utente/visibilita memoria salvata e recupero nel turno dopo
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -304,6 +321,7 @@
 - In `N.brain.4` Nora riceve una policy decisionale per scegliere se chiudere, presidiare, consegnare, programmare o lasciare sullo sfondo una priorita persistente
 - In `N.memory.8` Nora produce candidati memoria per decisioni persistenti forti, ma non scrive ancora DB
 - In `N.memory.8.check` questi candidati sono stati calibrati con confidence e gate piu stretto
+- In `N.memory.9` Nora scrive davvero in DB solo candidati calibrati high/medium, deduplicati e tenant-safe
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

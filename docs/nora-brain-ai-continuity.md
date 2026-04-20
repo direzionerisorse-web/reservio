@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `9e06c31`
+- Ultimo commit Nora pushato noto in continuita: `f355fe8`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.memory.8.check`
-- Stato step: chiuso localmente, non pushato; gate candidati memoria calibrato prima della scrittura DB
+- Step corrente: `N.memory.9`
+- Stato step: chiuso localmente, non pushato; scrittura DB reale dei candidati memoria calibrati
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -147,6 +147,15 @@
 - `schedule` resta alta confidenza per evento/staff e media per gli altri kind operativi
 - `background`, decisioni incomplete e watch deboli restano spenti
 - meta/log includono la confidence per rendere piu sicuro il passo successivo verso scrittura DB
+- Step serio chiuso adesso:
+- Nora scrive ora in `ops_memory_items` solo candidati memoria con `confidence=high` o `medium`
+- la scrittura passa da `assistant_persistent_operational_memory_write.ts`
+- il writer resta soft-fail: Supabase mancante, dedupe lookup fallito o insert fallito non rompono la risposta Nora
+- ogni memoria ha `dedup_key` stabile e tenant-scoped per evitare duplicati tra retry o messaggi ripetuti
+- prima dell'insert viene cercato un item esistente con stesso `restaurant_id` e `dedup_key`
+- ogni insert crea un job `ops_memory_jobs` con `source_type=nora.persistent_operational_decision`
+- il nuovo kind `nora_persistent_operational_decision` entra nel carryover memoria, cosi il turno dopo puo rivedere decisioni Nora davvero salvate
+- meta/log espongono attempted, saved, skipped, duplicate, memory item id, source job id, dedup key e warning
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -163,9 +172,10 @@
 - In `N.brain.4` Nora decide il peso operativo della priorita persistente: chiudere ora, presidiare, handover, programmare o sfondo
 - In `N.memory.8` Nora prepara candidati memoria per decisioni persistenti forti, senza salvarli ancora
 - In `N.memory.8.check` i candidati memoria sono stati calibrati con confidence e gate piu stretto
+- In `N.memory.9` Nora salva davvero solo candidati high/medium con dedupe, tenant-safety e soft-fail
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.memory.8.check` come base
-- prossimo step consigliato: testare candidati memoria ad alta/media confidenza e poi valutare `N.memory.9`
-- focus naturale: scrivere davvero in DB solo candidati forti, deduplicati, tenant-safe e con confidence adeguata
+- usare `N.memory.9` come base
+- prossimo step consigliato: testare casi reali e valutare `N.memory.10`
+- focus naturale: conferma/visibilita utente della memoria salvata e recupero nel turno successivo

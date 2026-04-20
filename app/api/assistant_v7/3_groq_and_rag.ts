@@ -42,6 +42,9 @@ import {
 import {
   buildNoraPersistentOperationalMemoryCandidate,
 } from "./assistant_persistent_operational_memory_candidate";
+import {
+  writeNoraPersistentOperationalMemoryCandidateSoft,
+} from "./assistant_persistent_operational_memory_write";
 
 import {
   ModelPlannedReply,
@@ -2890,6 +2893,36 @@ export async function processUserMessageWithGroqBrain(
       : activeTaskState,
   });
 
+  const persistentOperationalMemoryWrite =
+    await writeNoraPersistentOperationalMemoryCandidateSoft({
+      restaurantId,
+      sessionId,
+      serviceDate: unified.directorContextDate,
+      userMessage: normalizedUserMessage,
+      candidate: persistentOperationalMemoryCandidate,
+      decision: persistentOperationalDecision,
+      temporalIntelligence: temporalOperationalIntelligence,
+    });
+
+  meta.noraPersistentOperationalMemoryWriteAttempted =
+    persistentOperationalMemoryWrite.attempted;
+  meta.noraPersistentOperationalMemorySaved =
+    persistentOperationalMemoryWrite.saved;
+  meta.noraPersistentOperationalMemoryWriteSkipped =
+    persistentOperationalMemoryWrite.skipped;
+  meta.noraPersistentOperationalMemoryWriteReason =
+    persistentOperationalMemoryWrite.reason;
+  meta.noraPersistentOperationalMemoryDuplicate =
+    persistentOperationalMemoryWrite.duplicate;
+  meta.noraPersistentOperationalMemoryItemId =
+    persistentOperationalMemoryWrite.memoryItemId;
+  meta.noraPersistentOperationalMemorySourceJobId =
+    persistentOperationalMemoryWrite.sourceJobId;
+  meta.noraPersistentOperationalMemoryDedupKey =
+    persistentOperationalMemoryWrite.dedupKey;
+  meta.noraPersistentOperationalMemoryWriteWarning =
+    persistentOperationalMemoryWrite.warning;
+
   await safeLogInteraction(
     normalizedUserMessage,
     reply.answer,
@@ -2993,6 +3026,24 @@ export async function processUserMessageWithGroqBrain(
         persistentOperationalMemoryCandidate.memoryKind,
       nora_persistent_operational_memory_candidate_title:
         persistentOperationalMemoryCandidate.title,
+      nora_persistent_operational_memory_write_attempted:
+        persistentOperationalMemoryWrite.attempted,
+      nora_persistent_operational_memory_saved:
+        persistentOperationalMemoryWrite.saved,
+      nora_persistent_operational_memory_write_skipped:
+        persistentOperationalMemoryWrite.skipped,
+      nora_persistent_operational_memory_write_reason:
+        persistentOperationalMemoryWrite.reason,
+      nora_persistent_operational_memory_duplicate:
+        persistentOperationalMemoryWrite.duplicate,
+      nora_persistent_operational_memory_item_id:
+        persistentOperationalMemoryWrite.memoryItemId,
+      nora_persistent_operational_memory_source_job_id:
+        persistentOperationalMemoryWrite.sourceJobId,
+      nora_persistent_operational_memory_dedup_key:
+        persistentOperationalMemoryWrite.dedupKey,
+      nora_persistent_operational_memory_write_warning:
+        persistentOperationalMemoryWrite.warning,
       memory_day_risk_grounding_mode:
         operationalAnswerGrounding.memoryDayRiskGroundingMode,
       forced_grounded_operational_answer:
