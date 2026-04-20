@@ -1,9 +1,11 @@
 import { buildHospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
 import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
 import { buildNoraConversationalFewShotsText } from "./assistant_conversational_few_shots";
+import type { DocsAssistSource } from "./assistant_docs_context";
 import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import { buildRestaurantOperationsKnowledgeBlock } from "./assistant_restaurant_operations_router";
+import { buildNoraRestaurantSourceGovernance } from "./assistant_restaurant_source_governance";
 import {
   buildNoraTenantRestaurantConvergence,
   type TenantRestaurantMemoryItem,
@@ -67,6 +69,7 @@ export function buildRightHemispherePromptPayload(args: {
   memoryDayContextItems?: TenantRestaurantMemoryItem[] | null;
   directorContextUsed?: boolean;
   operationalSignalsUsed?: boolean;
+  docsSources?: DocsAssistSource[] | null;
 }) {
   const rightHemisphereMode = resolveRightHemisphereMode({
     interlocutorAdaptation: args.interlocutorAdaptation,
@@ -106,6 +109,13 @@ export function buildRightHemispherePromptPayload(args: {
     directorContextUsed: args.directorContextUsed,
     operationalSignalsUsed: args.operationalSignalsUsed,
   });
+  const restaurantSourceGovernance = buildNoraRestaurantSourceGovernance({
+    userMessage: args.userMessage,
+    restaurantOperationsKnowledgeUsed: !!restaurantOperationsKnowledgeBlock,
+    tenantRestaurantConvergenceUsed: tenantRestaurantConvergence.shouldUse,
+    restaurantStandardsContext: args.restaurantStandardsContext,
+    docsSources: args.docsSources,
+  });
 
   return {
     rightHemisphereMode,
@@ -115,10 +125,22 @@ export function buildRightHemispherePromptPayload(args: {
     tenantRestaurantConvergenceMode: tenantRestaurantConvergence.mode,
     tenantRestaurantConvergenceReason: tenantRestaurantConvergence.reason,
     tenantRestaurantConvergenceAnchors: tenantRestaurantConvergence.anchors,
+    restaurantSourceGovernanceUsed: restaurantSourceGovernance.shouldUse,
+    restaurantSourceGovernanceMode: restaurantSourceGovernance.mode,
+    restaurantSourceGovernanceReason: restaurantSourceGovernance.reason,
+    restaurantSourceGovernanceRegulatedRequest:
+      restaurantSourceGovernance.regulatedRequest,
+    restaurantSourceGovernanceSourceBacked:
+      restaurantSourceGovernance.sourceBacked,
+    restaurantSourceGovernanceSourceCount:
+      restaurantSourceGovernance.sourceCount,
+    restaurantSourceGovernanceSourceLabels:
+      restaurantSourceGovernance.sourceLabels,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
       tenantRestaurantConvergence.promptBlock,
+      restaurantSourceGovernance.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
       buildHospitalityFewShotsText(args.userMessage, 3),

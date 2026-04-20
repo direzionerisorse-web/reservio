@@ -1838,6 +1838,7 @@ export async function processUserMessageWithGroqBrain(
     memoryDayContextItems: unified.memoryDayContextItems,
     directorContextUsed: unified.directorContextUsed,
     operationalSignalsUsed: unified.operationalSignalsUsed,
+    docsSources: unified.docsSources,
   });
 
   const lightOperationalContinuationPromptBlock =
@@ -2454,6 +2455,20 @@ export async function processUserMessageWithGroqBrain(
       rightHemispherePromptPayload.tenantRestaurantConvergenceReason,
     noraTenantRestaurantConvergenceAnchors:
       rightHemispherePromptPayload.tenantRestaurantConvergenceAnchors,
+    noraRestaurantSourceGovernanceUsed:
+      rightHemispherePromptPayload.restaurantSourceGovernanceUsed,
+    noraRestaurantSourceGovernanceMode:
+      rightHemispherePromptPayload.restaurantSourceGovernanceMode,
+    noraRestaurantSourceGovernanceReason:
+      rightHemispherePromptPayload.restaurantSourceGovernanceReason,
+    noraRestaurantSourceGovernanceRegulatedRequest:
+      rightHemispherePromptPayload.restaurantSourceGovernanceRegulatedRequest,
+    noraRestaurantSourceGovernanceSourceBacked:
+      rightHemispherePromptPayload.restaurantSourceGovernanceSourceBacked,
+    noraRestaurantSourceGovernanceSourceCount:
+      rightHemispherePromptPayload.restaurantSourceGovernanceSourceCount,
+    noraRestaurantSourceGovernanceSourceLabels:
+      rightHemispherePromptPayload.restaurantSourceGovernanceSourceLabels,
     docsAssistUsed: unified.docsUsed,
     docsAssistSources: unified.docsSources,
         restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
@@ -3045,6 +3060,20 @@ export async function processUserMessageWithGroqBrain(
         rightHemispherePromptPayload.tenantRestaurantConvergenceReason,
       nora_tenant_restaurant_convergence_anchors:
         rightHemispherePromptPayload.tenantRestaurantConvergenceAnchors,
+      nora_restaurant_source_governance_used:
+        rightHemispherePromptPayload.restaurantSourceGovernanceUsed,
+      nora_restaurant_source_governance_mode:
+        rightHemispherePromptPayload.restaurantSourceGovernanceMode,
+      nora_restaurant_source_governance_reason:
+        rightHemispherePromptPayload.restaurantSourceGovernanceReason,
+      nora_restaurant_source_governance_regulated_request:
+        rightHemispherePromptPayload.restaurantSourceGovernanceRegulatedRequest,
+      nora_restaurant_source_governance_source_backed:
+        rightHemispherePromptPayload.restaurantSourceGovernanceSourceBacked,
+      nora_restaurant_source_governance_source_count:
+        rightHemispherePromptPayload.restaurantSourceGovernanceSourceCount,
+      nora_restaurant_source_governance_source_labels:
+        rightHemispherePromptPayload.restaurantSourceGovernanceSourceLabels,
       docs_assist_used: unified.docsUsed,
       docs_assist_sources: unified.docsSources,
             restaurant_standards_used: restaurantStandardsContext.hasStandards,

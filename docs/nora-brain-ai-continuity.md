@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `0a2d4ab`
+- Ultimo commit Nora pushato noto in continuita: `479abe9`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.tenant.1`
-- Stato step: chiuso localmente, non pushato; convergenza tra sapere ristorativo generale e ristorante tenant
+- Step corrente: `N.restaurant.2`
+- Stato step: chiuso localmente, non pushato; governo fonti per sapere ristorativo, procedure tenant e temi regolati
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -213,6 +213,16 @@
 - `assistant_right_hemisphere_runtime.ts` inserisce il blocco nel payload dell'emisfero destro quando serve atterrare sul tenant
 - `3_groq_and_rag.ts` espone `noraTenantRestaurantConvergenceUsed`, mode, reason e anchors nei meta/log
 - questo fa avanzare Nora da AI esperta di ristorazione a AI proprietaria del singolo ristorante WePAX
+- Step serio chiuso adesso:
+- Nora riceve ora una policy esplicita di governo fonti per sapere ristorativo e temi regolati
+- nuovo helper: `assistant_restaurant_source_governance.ts`
+- il blocco `NORA_RESTAURANT_SOURCE_GOVERNANCE` distingue `stable_practice`, `tenant_procedure`, `source_required` e `source_backed`
+- il mestiere stabile puo guidare servizio, cucina, pass, scorte, staff, menu, margini e reputazione, ma non va spacciato per normativa
+- procedure tenant richiedono standard, memoria o documenti del locale; se mancano, Nora deve chiedere/verificare invece di inventare
+- HACCP, normativa, CCNL, privacy e obblighi senza fonte restano in modalita prudente: presidio operativo, verifica, responsabile, fonte ufficiale
+- il blocco legge le `docsSources` gia disponibili nel payload e vieta a Nora di citare fonti inesistenti
+- `3_groq_and_rag.ts` espone `noraRestaurantSourceGovernanceUsed`, mode, reason, regulatedRequest, sourceBacked, sourceCount e sourceLabels
+- questo prepara una vera base fontata futura senza ancora importare contenuti esterni non controllati
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -238,9 +248,10 @@
 - In `N.conversation.2` Nora riceve esempi conversazionali WePAX per trasformare quella postura in risposte vive e credibili
 - In `N.restaurant.1` Nora riceve sapere pratico di ristorazione generale oltre la sala, sempre subordinato a dati WePAX, standard tenant e segnali live
 - In `N.tenant.1` Nora riceve la gerarchia esplicita per far prevalere live, standard e memoria del locale sul sapere generale
+- In `N.restaurant.2` Nora riceve il governo fonti per non confondere mestiere stabile, procedura tenant e normativa
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.tenant.1` come base
-- prossimo step consigliato: `N.restaurant.2`
-- focus naturale: fonti controllate per sapere ristorativo aggiornabile e procedure del tenant, senza inventare normativa
+- usare `N.restaurant.2` come base
+- prossimo step consigliato: `N.restaurant.3`
+- focus naturale: ingestion controllata di fonti ristorative e procedure tenant con provenance piu ricca
