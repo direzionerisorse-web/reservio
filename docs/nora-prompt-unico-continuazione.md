@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `508af90`
+- Ultimo commit Nora pushato noto: `ecaf35f`
 - Ultimo commit main noto al passaggio: `0c38f15`
 
 ### Direzione vera del ramo
@@ -91,6 +91,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - meta/log espongono ora un contract di verifica per salvataggio, duplicato, skip e fail-soft della memoria Nora
 - la memoria persistente Nora viene verificata dopo write o dedupe rileggendo `ops_memory_items` con `restaurant_id + dedup_key`
 - meta/log espongono anche esito verifica, motivo, kind, data servizio e titolo riletti
+- Nora riceve ora una regia conversazionale esplicita per scegliere se guidare, ragionare con l'utente, chiedere un chiarimento, spiegare, riordinare il caos o leggere il ristorante tenant come sistema
+- `NORA_CONVERSATIONAL_INTELLIGENCE` entra nell'emisfero destro e deve farla interloquire come presenza intelligente, non solo rispondere bene
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`
@@ -133,6 +135,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - dopo `N.memory.11`, il passo successivo naturale e test end-to-end di salvataggio, conferma, dedupe e recupero turno dopo
 - dopo `N.memory.12`, il passo successivo naturale e verificare su tenant test i contract memoria e poi valutare `N.memory.13`
 - dopo `N.memory.13`, il passo successivo naturale e testare casi vivi e poi valutare `N.memory.14`: probe tenant-safe per confrontare meta/log, righe DB, dedupe e recupero turno dopo
+- dopo `N.conversation.1`, il passo successivo naturale e `N.conversation.2`: esempi/few-shot conversazionali per far parlare Nora come interlocutrice WePAX su ristorazione, tenant e decisioni operative
 - migliorare il riaggancio tra:
 - setup
 - staff
@@ -157,10 +160,10 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
 - non riaprire `N.arch.1` adesso: focus su intelligenza Nora, memoria viva e futuro operativo proprietario
 - prossimo focus consigliato:
-- `N.memory.13`
-- verifica post-write tenant-safe della memoria Nora persistente
-- confermare all'utente solo memorie salvate e poi rileggibili per `restaurant_id + dedup_key`
-- esporre in meta/log esito verifica, motivo, kind, data servizio e titolo riletti
+- `N.conversation.1`
+- regia conversazionale proprietaria Nora
+- farla interloquire come ChatGPT ma dentro WePAX: ristorazione generale, locale tenant, turno, staff, cliente, memoria e dati reali
+- esporre in meta/log postura conversazionale, reason e segnali take-position / one-question / restaurant-frame
 - mantenere fail-closed, tenant-safe, deterministic-first
 - non toccare home marketing, routing host-aware, login, middleware o admin salvo richiesta esplicita
 - aggiorna sempre:
@@ -179,7 +182,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `508af90`
+- ultimo commit Nora pushato noto: `ecaf35f`
 - ultimo commit main noto al passaggio: `0c38f15`
 
 Direzione viva:
@@ -204,6 +207,7 @@ Stato reale da assumere come base:
 - `N.memory.11` ha introdotto conferma utente solo dopo salvataggio memoria riuscito
 - `N.memory.12` ha introdotto contract meta/log per testare conferma, duplicate, skip e fail-soft
 - `N.memory.13` ha introdotto verifica post-write/read-after-dedupe prima di considerare recuperabile una memoria persistente
+- `N.conversation.1` ha introdotto regia conversazionale deterministica per scegliere come Nora deve interloquire
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts`
@@ -216,6 +220,8 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` ora conosce l'esito write prima del reply e allega conferma solo se `saved=true` e `verified=true`
 - `3_groq_and_rag.ts` espone ora anche contract, confirmationAllowed, confirmationEmitted, recoverable e reason
 - `3_groq_and_rag.ts` espone ora anche verifica post-write, motivo verifica, kind/data/titolo riletti
+- `3_groq_and_rag.ts` espone ora anche mode/reason/postura della regia conversazionale Nora
+- nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 - `assistant_memory_context.ts` include ora anche `nora_persistent_operational_decision` nel carryover
 - `assistant_memory_context.ts` tratta ora `nora_persistent_operational_decision` come continuita operativa
@@ -243,8 +249,8 @@ Regole vive:
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - testare casi veri su eventi, staff, riordini, consegne e memoria del turno dopo
-- verificare contract meta/log, read-after-write e DB sul tenant test
-- possibile nome step: `N.memory.14`
+- portare Nora verso dialogo vero stile ChatGPT, ma con competenza WePAX/ristorazione/tenant
+- possibile nome step: `N.conversation.2`
 
 Prima mossa:
 - rileggi i 3 canonici aggiornati

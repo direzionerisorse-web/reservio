@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `508af90`
+- Ultimo commit Nora pushato noto: `ecaf35f`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -246,6 +246,14 @@
 - un duplicato resta recuperabile solo se la riga esistente e stata riletta davvero; altrimenti resta fail-closed senza nuova promessa
 - `3_groq_and_rag.ts` espone in meta/log verifica, motivo, kind/data/titolo riletti, cosi il test distingue insert, dedupe e recuperabilita reale
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_persistent_operational_memory_write.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- Step serio chiuso adesso in `N.conversation.1`:
+- Nora riceve ora una regia conversazionale deterministica per parlare come interlocutrice viva, non solo come generatore di risposta corretta
+- nuovo helper: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
+- la regia distingue `operative_command`, `co_thinking`, `single_clarification`, `teaching_explanation`, `calm_reorder`, `restaurant_strategy`
+- il blocco `NORA_CONVERSATIONAL_INTELLIGENCE` entra nell'emisfero destro e nel payload prompt, insieme a tono, interlocutore, hospitality e standard del locale
+- Nora puo ora decidere quando ragionare con l'utente, quando prendere posizione, quando chiedere una sola domanda mirata, quando spiegare e quando leggere il ristorante come sistema tenant
+- meta/log espongono mode, reason, postura risposta, take-position, one-question e restaurant-frame per verificare il comportamento senza giudicare solo a occhio
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_conversational_intelligence.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -276,9 +284,11 @@
 - Nora puo ora confermare il salvataggio solo quando il sistema ha scritto davvero la memoria
 - Nora espone ora un contratto verificabile per capire se conferma, duplicato, skip o fallimento stanno rispettando la policy
 - Nora ora conferma una memoria persistente solo se il writer riesce anche a rileggerla per `restaurant_id + dedup_key`
+- Nora ora ha una prima regia conversazionale esplicita: non solo tono umano, ma scelta del tipo di dialogo da tenere con il ristoratore
 - Gap adesso piu importante:
-- testare casi vivi end-to-end usando il contratto meta/log: evento, staff, riordino, consegna e handover
+- testare casi vivi end-to-end usando contract memoria e regia conversazionale: evento, staff, riordino, consegna, handover e domande strategiche del ristoratore
 - verificare nel DB che dedupe, verifica post-write e recupero turno dopo corrispondano ai contract esposti
+- verificare nei meta/log se Nora sceglie la postura giusta: ragionamento condiviso, comando operativo, chiarimento singolo, spiegazione o strategia locale
 - Gap architetturale diventato urgente:
 - `app/api/assistant_v7/3_groq_and_rag.ts` e troppo pesante e va alleggerito con estrazioni mirate, senza rompere la regia Nora
 - Primo alleggerimento reale gia fatto e fermato consapevolmente a questo punto: per ora priorita all'intelligenza Nora, non a un nuovo taglio del monolite
@@ -295,7 +305,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.memory.13` Verifica post-write tenant-safe della memoria Nora persistente
+- `N.conversation.1` Regia conversazionale proprietaria Nora
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -323,29 +333,29 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.memory.13`
-- Obiettivo: chiudere il contratto memoria Nora sul read-after-write, cosi la conferma utente dipende da una memoria davvero rileggibile
+- Nome blocco: `N.conversation.1`
+- Obiettivo: far parlare Nora piu come interlocutrice intelligente in stile ChatGPT, ma proprietaria WePAX, competente in ristorazione e ancorata al tenant
 - Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
 - non riaprire `N.arch.1`
-- non cambiare il gate dei candidati
-- non cambiare schema DB o UI pubblica
-- verificare la riga memoria dopo insert o dedupe usando `restaurant_id + dedup_key`
-- rendere visibili in meta/log esito verifica, motivo, kind, data servizio e titolo riletti
-- impedire conferme utente se il salvataggio non e anche recuperabile
-- mantenere duplicati senza promessa di nuovo salvataggio
+- non toccare UI, routing, middleware, login o admin
+- non cambiare i contratti memoria gia chiusi
+- aggiungere una regia conversazionale deterministica, osservabile e fail-closed
+- collegarla a emisfero destro, hospitality, standards locale e interlocutore
+- far distinguere a Nora se deve guidare, ragionare, spiegare, calmare, chiedere un solo chiarimento o leggere il ristorante come sistema
 - Criterio di riuscita:
-- meta/log espongono `noraPersistentOperationalMemoryVerified` e `noraPersistentOperationalMemoryVerificationReason`
-- `confirmed_saved` e possibile solo con `saved=true` e `verified=true`
-- `duplicate_no_user_confirmation` marca memoria recuperabile solo se la riga duplicata e stata riletta
-- `failed_no_user_confirmation` copre anche il caso insert riuscito ma verifica mancante
-- i test vivi possono confrontare risposta, meta/log e riga DB senza interpretazioni manuali
+- `NORA_CONVERSATIONAL_INTELLIGENCE` entra nel prompt effettivo Nora
+- meta/log espongono `noraConversationMode`, reason e postura risposta
+- le modalita coperte sono operative command, co-thinking, single clarification, teaching explanation, calm reorder e restaurant strategy
+- la naturalezza non puo superare verita dati, tenant-safety, fail-closed e decisioni operative gia fissate
+- Nora puo parlare di ristorazione generale come mestiere pratico e del ristorante tenant come sistema WePAX locale
 - Implementazione locale chiusa in questo step:
-- `assistant_persistent_operational_memory_write.ts` verifica la memoria per dedup key dopo insert o duplicato
-- `3_groq_and_rag.ts` registra verifica, motivo e dettagli riletti nei meta/log
+- `assistant_conversational_intelligence.ts` costruisce mode, reason, postura e prompt block conversazionale
+- `assistant_right_hemisphere_runtime.ts` include questo blocco dentro emisfero destro e prompt payload
+- `3_groq_and_rag.ts` calcola la regia conversazionale dopo la decisione brain finale e la porta in meta/log
 - Prossimo passo consigliato:
-- dopo verde e push, fare test vivi sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`: evento futuro, ordine staff, riordino appena mandato e passaggio consegne
-- poi valutare `N.memory.14`: probe interno o script di verifica tenant-safe per confrontare meta/log, righe DB e recupero turno dopo senza toccare UI pubblica
+- dopo verde e push, spingere `N.conversation.2`: esempi/few-shot conversazionali WePAX per domande strategiche, crisi di turno, formazione staff, cliente difficile e decisioni del ristoratore
+- poi testare tenant reale: Nora deve saper parlare di ristorazione generale, ma sempre riportando la risposta al locale, al turno e ai dati WePAX disponibili
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -365,6 +375,7 @@
 - In `N.memory.11` Nora conferma all'utente la memoria lasciata viva solo dopo `saved=true`
 - In `N.memory.12` Nora espone un contratto meta/log per test end-to-end di salvataggio, conferma, dedupe e recupero
 - In `N.memory.13` Nora conferma solo memorie persistenti rileggibili dopo write/dedupe per `restaurant_id + dedup_key`
+- In `N.conversation.1` Nora riceve una regia conversazionale esplicita per scegliere come interloquire, non solo cosa rispondere
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

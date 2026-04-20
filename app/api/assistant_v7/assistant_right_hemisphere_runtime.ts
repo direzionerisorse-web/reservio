@@ -3,6 +3,7 @@ import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots"
 import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
+import type { NoraConversationalIntelligence } from "./assistant_conversational_intelligence";
 import {
   buildLocalHowToBlockerReply,
   buildRepairRecoveryReply,
@@ -54,6 +55,7 @@ export function buildRightHemispherePromptPayload(args: {
   userMessage: string;
   restaurantStandardsContext?: RestaurantStandardsContext | null;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
+  conversationalIntelligence?: NoraConversationalIntelligence | null;
 }) {
   const rightHemisphereMode = resolveRightHemisphereMode({
     interlocutorAdaptation: args.interlocutorAdaptation,
@@ -66,6 +68,9 @@ export function buildRightHemispherePromptPayload(args: {
     "- Puoi scegliere come accompagnare meglio la decisione gia presa dal cervello operativo.",
     "- Non alterare fatti, lane, flow, priorita di sicurezza, vincoli operativi o verita dei dati.",
     "- Non rimuovere warning, next step o domande necessarie gia fissate dal lato operativo.",
+    args.conversationalIntelligence?.promptBlock
+      ? String(args.conversationalIntelligence.promptBlock).trim()
+      : "NORA_CONVERSATIONAL_INTELLIGENCE:\n(nessuna regia conversazionale disponibile)",
   ].join("\n");
 
   const restaurantStandardsPromptBlock =
@@ -88,6 +93,7 @@ export function buildRightHemispherePromptPayload(args: {
 export function buildRightHemispherePromptOptions(args: {
   restaurantStandardsContext?: RestaurantStandardsContext | null;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
+  conversationalIntelligence?: NoraConversationalIntelligence | null;
 }) {
   const rightHemisphereMode = resolveRightHemisphereMode({
     interlocutorAdaptation: args.interlocutorAdaptation,
@@ -104,6 +110,9 @@ export function buildRightHemispherePromptOptions(args: {
     "- Questo layer decide come accompagnare al meglio quella decisione.",
     "- Migliora chiarezza, ordine espositivo, naturalezza, empatia operativa e tono.",
     "- Non cambiare fatti, lane, flow, warning, next step o vincoli gia stabiliti.",
+    args.conversationalIntelligence?.promptBlock
+      ? String(args.conversationalIntelligence.promptBlock).trim()
+      : "NORA_CONVERSATIONAL_INTELLIGENCE:\n(nessuna regia conversazionale disponibile)",
     args.interlocutorAdaptation?.promptBlock
       ? String(args.interlocutorAdaptation.promptBlock).trim()
       : "ADATTAMENTO_INTERLOCUTORE_NORA:\n(nessuna calibrazione interlocutore disponibile)",

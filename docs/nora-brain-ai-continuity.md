@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `508af90`
+- Ultimo commit Nora pushato noto in continuita: `ecaf35f`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.memory.13`
-- Stato step: chiuso localmente, non pushato; verifica post-write tenant-safe della memoria Nora persistente
+- Step corrente: `N.conversation.1`
+- Stato step: chiuso localmente, non pushato; regia conversazionale proprietaria Nora
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -180,6 +180,13 @@
 - i duplicati restano senza nuova conferma e sono marcati recuperabili solo se la riga esistente viene riletta davvero
 - meta/log espongono verifica, motivo verifica, kind, data servizio e titolo riletti
 - se insert o dedupe non sono rileggibili, Nora resta fail-closed e non promette memoria al ristoratore
+- Step serio chiuso adesso:
+- Nora ha ora una regia conversazionale deterministica per scegliere come interloquire, non solo cosa dire
+- nuovo helper: `assistant_conversational_intelligence.ts`
+- modalita vive: `operative_command`, `co_thinking`, `single_clarification`, `teaching_explanation`, `calm_reorder`, `restaurant_strategy`
+- `assistant_right_hemisphere_runtime.ts` porta `NORA_CONVERSATIONAL_INTELLIGENCE` dentro emisfero destro, insieme a interlocutore, hospitality e standard del locale
+- `3_groq_and_rag.ts` espone mode, reason, postura, take-position, one-question e restaurant-frame nei meta/log
+- questo e il primo passo esplicito verso Nora come interlocutrice stile ChatGPT, ma vincolata a WePAX, ristorazione e tenant
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -201,9 +208,10 @@
 - In `N.memory.11` Nora conferma il salvataggio all'utente solo se il sistema ha davvero salvato
 - In `N.memory.12` Nora espone un contratto meta/log per testare salvataggio, conferma, dedupe e fail-soft
 - In `N.memory.13` Nora conferma solo memorie persistenti davvero rileggibili dopo write/dedupe tenant-safe
+- In `N.conversation.1` Nora sceglie una postura conversazionale esplicita prima di parlare: guida, ragionamento condiviso, chiarimento, spiegazione, riordino calmo o strategia locale
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.memory.13` come base
-- prossimo step consigliato: testare casi reali e valutare `N.memory.14`
-- focus naturale: probe tenant-safe che confronti meta/log, righe DB, dedupe e recupero turno dopo senza toccare UI pubblica
+- usare `N.conversation.1` come base
+- prossimo step consigliato: `N.conversation.2`
+- focus naturale: esempi/few-shot e test conversazionali WePAX su ristorazione generale, crisi di turno, cliente difficile, staff, eventi e decisioni del ristoratore
