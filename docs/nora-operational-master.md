@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `ad14f23`
+- Ultimo commit Nora pushato noto: `508af90`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -239,6 +239,13 @@
 - questo permette test reali su casi vivi senza leggere solo la risposta: saved deve confermare, duplicate deve restare recuperabile ma non annunciato come nuovo salvataggio, skipped/failed non devono confermare
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_persistent_operational_memory_write.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.memory.13`:
+- Nora non considera piu sufficiente l'esito insert per promettere memoria al ristoratore: dopo salvataggio o duplicato rilegge `ops_memory_items` con `restaurant_id + dedup_key`
+- `assistant_persistent_operational_memory_write.ts` aggiunge verifica post-write tenant-safe con esito `verified`, motivo verifica, kind, data servizio e titolo riletti
+- la frase di conferma al ristoratore e ammessa solo quando `saved=true` e `verified=true`
+- un duplicato resta recuperabile solo se la riga esistente e stata riletta davvero; altrimenti resta fail-closed senza nuova promessa
+- `3_groq_and_rag.ts` espone in meta/log verifica, motivo, kind/data/titolo riletti, cosi il test distingue insert, dedupe e recuperabilita reale
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_persistent_operational_memory_write.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -268,9 +275,10 @@
 - Nora puo ora recuperare le decisioni salvate come continuita vera e non come semplice storico del giorno
 - Nora puo ora confermare il salvataggio solo quando il sistema ha scritto davvero la memoria
 - Nora espone ora un contratto verificabile per capire se conferma, duplicato, skip o fallimento stanno rispettando la policy
+- Nora ora conferma una memoria persistente solo se il writer riesce anche a rileggerla per `restaurant_id + dedup_key`
 - Gap adesso piu importante:
 - testare casi vivi end-to-end usando il contratto meta/log: evento, staff, riordino, consegna e handover
-- verificare nel DB che dedupe e recupero turno dopo corrispondano ai contract esposti
+- verificare nel DB che dedupe, verifica post-write e recupero turno dopo corrispondano ai contract esposti
 - Gap architetturale diventato urgente:
 - `app/api/assistant_v7/3_groq_and_rag.ts` e troppo pesante e va alleggerito con estrazioni mirate, senza rompere la regia Nora
 - Primo alleggerimento reale gia fatto e fermato consapevolmente a questo punto: per ora priorita all'intelligenza Nora, non a un nuovo taglio del monolite
@@ -287,7 +295,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.memory.12` Contratto end-to-end verificabile per memoria Nora persistente
+- `N.memory.13` Verifica post-write tenant-safe della memoria Nora persistente
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -315,29 +323,29 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.memory.12`
-- Obiettivo: rendere testabile end-to-end la catena salvataggio, conferma, duplicato, skip/fail e recupero memoria
+- Nome blocco: `N.memory.13`
+- Obiettivo: chiudere il contratto memoria Nora sul read-after-write, cosi la conferma utente dipende da una memoria davvero rileggibile
 - Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
 - non riaprire `N.arch.1`
 - non cambiare il gate dei candidati
-- non cambiare la scrittura DB
-- aggiungere audit deterministico sugli esiti gia prodotti dal writer
-- rendere verificabili conferma consentita, conferma emessa, memoria recuperabile e motivo
-- rendere chiaro il caso duplicato: memoria recuperabile ma nessuna nuova conferma di salvataggio
-- rendere chiari skip e fail: nessuna conferma e nessuna memoria recuperabile
+- non cambiare schema DB o UI pubblica
+- verificare la riga memoria dopo insert o dedupe usando `restaurant_id + dedup_key`
+- rendere visibili in meta/log esito verifica, motivo, kind, data servizio e titolo riletti
+- impedire conferme utente se il salvataggio non e anche recuperabile
+- mantenere duplicati senza promessa di nuovo salvataggio
 - Criterio di riuscita:
-- meta/log espongono `noraPersistentOperationalMemoryConfirmationContract`
-- `confirmed_saved` consente ed emette conferma quando esiste confirmation line
-- `duplicate_no_user_confirmation` non consente conferma ma marca memoria recuperabile
-- `skipped_no_user_confirmation` e `failed_no_user_confirmation` non consentono conferma
-- i test vivi possono verificare il comportamento senza interpretare a occhio la risposta
+- meta/log espongono `noraPersistentOperationalMemoryVerified` e `noraPersistentOperationalMemoryVerificationReason`
+- `confirmed_saved` e possibile solo con `saved=true` e `verified=true`
+- `duplicate_no_user_confirmation` marca memoria recuperabile solo se la riga duplicata e stata riletta
+- `failed_no_user_confirmation` copre anche il caso insert riuscito ma verifica mancante
+- i test vivi possono confrontare risposta, meta/log e riga DB senza interpretazioni manuali
 - Implementazione locale chiusa in questo step:
-- `assistant_persistent_operational_memory_write.ts` espone il contract audit della conferma memoria
-- `3_groq_and_rag.ts` registra contract, allowed, emitted, recoverable e reason nei meta/log
+- `assistant_persistent_operational_memory_write.ts` verifica la memoria per dedup key dopo insert o duplicato
+- `3_groq_and_rag.ts` registra verifica, motivo e dettagli riletti nei meta/log
 - Prossimo passo consigliato:
-- dopo verde e push, testare casi veri su evento futuro, ordine staff, riordino appena mandato e passaggio consegne
-- poi valutare `N.memory.13`: query o pannello interno di verifica memoria Nora per tenant test, senza toccare UI pubblica
+- dopo verde e push, fare test vivi sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`: evento futuro, ordine staff, riordino appena mandato e passaggio consegne
+- poi valutare `N.memory.14`: probe interno o script di verifica tenant-safe per confrontare meta/log, righe DB e recupero turno dopo senza toccare UI pubblica
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -356,6 +364,7 @@
 - In `N.memory.10` Nora recupera le decisioni salvate come continuita operativa confermata dal sistema
 - In `N.memory.11` Nora conferma all'utente la memoria lasciata viva solo dopo `saved=true`
 - In `N.memory.12` Nora espone un contratto meta/log per test end-to-end di salvataggio, conferma, dedupe e recupero
+- In `N.memory.13` Nora conferma solo memorie persistenti rileggibili dopo write/dedupe per `restaurant_id + dedup_key`
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

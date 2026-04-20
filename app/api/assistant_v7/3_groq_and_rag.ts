@@ -2878,12 +2878,22 @@ export async function processUserMessageWithGroqBrain(
     persistentOperationalMemoryWrite.reason;
   meta.noraPersistentOperationalMemoryDuplicate =
     persistentOperationalMemoryWrite.duplicate;
+  meta.noraPersistentOperationalMemoryVerified =
+    persistentOperationalMemoryWrite.verified;
+  meta.noraPersistentOperationalMemoryVerificationReason =
+    persistentOperationalMemoryWrite.verificationReason;
   meta.noraPersistentOperationalMemoryItemId =
     persistentOperationalMemoryWrite.memoryItemId;
   meta.noraPersistentOperationalMemorySourceJobId =
     persistentOperationalMemoryWrite.sourceJobId;
   meta.noraPersistentOperationalMemoryDedupKey =
     persistentOperationalMemoryWrite.dedupKey;
+  meta.noraPersistentOperationalMemoryVerifiedKind =
+    persistentOperationalMemoryWrite.verifiedMemoryKind;
+  meta.noraPersistentOperationalMemoryVerifiedServiceDate =
+    persistentOperationalMemoryWrite.verifiedServiceDate;
+  meta.noraPersistentOperationalMemoryVerifiedTitle =
+    persistentOperationalMemoryWrite.verifiedTitle;
   meta.noraPersistentOperationalMemoryWriteWarning =
     persistentOperationalMemoryWrite.warning;
 
@@ -3076,12 +3086,22 @@ export async function processUserMessageWithGroqBrain(
         persistentOperationalMemoryWrite.reason,
       nora_persistent_operational_memory_duplicate:
         persistentOperationalMemoryWrite.duplicate,
+      nora_persistent_operational_memory_verified:
+        persistentOperationalMemoryWrite.verified,
+      nora_persistent_operational_memory_verification_reason:
+        persistentOperationalMemoryWrite.verificationReason,
       nora_persistent_operational_memory_item_id:
         persistentOperationalMemoryWrite.memoryItemId,
       nora_persistent_operational_memory_source_job_id:
         persistentOperationalMemoryWrite.sourceJobId,
       nora_persistent_operational_memory_dedup_key:
         persistentOperationalMemoryWrite.dedupKey,
+      nora_persistent_operational_memory_verified_kind:
+        persistentOperationalMemoryWrite.verifiedMemoryKind,
+      nora_persistent_operational_memory_verified_service_date:
+        persistentOperationalMemoryWrite.verifiedServiceDate,
+      nora_persistent_operational_memory_verified_title:
+        persistentOperationalMemoryWrite.verifiedTitle,
       nora_persistent_operational_memory_write_warning:
         persistentOperationalMemoryWrite.warning,
       nora_persistent_operational_memory_user_confirmation:

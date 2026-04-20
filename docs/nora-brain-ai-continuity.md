@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `ad14f23`
+- Ultimo commit Nora pushato noto in continuita: `508af90`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.memory.12`
-- Stato step: chiuso localmente, non pushato; contratto end-to-end verificabile per memoria Nora persistente
+- Step corrente: `N.memory.13`
+- Stato step: chiuso localmente, non pushato; verifica post-write tenant-safe della memoria Nora persistente
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -174,6 +174,12 @@
 - il contract dichiara se la conferma utente era ammessa, se e stata emessa, se la memoria e recuperabile e il motivo
 - il duplicato resta recuperabile ma non viene annunciato come nuovo salvataggio
 - skip e fail restano senza conferma visibile e senza memoria recuperabile
+- Step serio chiuso adesso:
+- la memoria persistente Nora viene verificata dopo salvataggio o dedupe rileggendo `ops_memory_items` con `restaurant_id + dedup_key`
+- la conferma all'utente richiede ora `saved=true` e `verified=true`, non solo insert riuscito
+- i duplicati restano senza nuova conferma e sono marcati recuperabili solo se la riga esistente viene riletta davvero
+- meta/log espongono verifica, motivo verifica, kind, data servizio e titolo riletti
+- se insert o dedupe non sono rileggibili, Nora resta fail-closed e non promette memoria al ristoratore
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -194,9 +200,10 @@
 - In `N.memory.10` Nora recupera le decisioni salvate come continuita operativa confermata
 - In `N.memory.11` Nora conferma il salvataggio all'utente solo se il sistema ha davvero salvato
 - In `N.memory.12` Nora espone un contratto meta/log per testare salvataggio, conferma, dedupe e fail-soft
+- In `N.memory.13` Nora conferma solo memorie persistenti davvero rileggibili dopo write/dedupe tenant-safe
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.memory.12` come base
-- prossimo step consigliato: testare casi reali e valutare `N.memory.13`
-- focus naturale: verifica DB/tenant test dei contract memoria Nora senza toccare UI pubblica
+- usare `N.memory.13` come base
+- prossimo step consigliato: testare casi reali e valutare `N.memory.14`
+- focus naturale: probe tenant-safe che confronti meta/log, righe DB, dedupe e recupero turno dopo senza toccare UI pubblica

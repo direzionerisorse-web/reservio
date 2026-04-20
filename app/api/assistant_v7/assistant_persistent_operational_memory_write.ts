@@ -15,9 +15,14 @@ export type NoraPersistentOperationalMemoryWriteResult = {
   skipped: boolean;
   reason: string;
   duplicate: boolean;
+  verified: boolean;
+  verificationReason: string;
   memoryItemId: string | null;
   sourceJobId: string | null;
   dedupKey: string | null;
+  verifiedMemoryKind: string | null;
+  verifiedServiceDate: string | null;
+  verifiedTitle: string | null;
   warning: string | null;
 };
 
@@ -37,7 +42,7 @@ export function buildNoraPersistentOperationalMemoryConfirmationLine(args: {
   write: NoraPersistentOperationalMemoryWriteResult;
   candidate: NoraPersistentOperationalMemoryCandidate;
 }) {
-  if (!args.write.saved) return null;
+  if (!args.write.saved || !args.write.verified) return null;
 
   switch (args.candidate.decisionMode) {
     case "handover":
@@ -60,7 +65,7 @@ export function buildNoraPersistentOperationalMemoryUserConfirmationAudit(args: 
 }): NoraPersistentOperationalMemoryUserConfirmationAudit {
   const confirmationEmitted = !!args.confirmationLine;
 
-  if (args.write.saved) {
+  if (args.write.saved && args.write.verified) {
     return {
       contract: "confirmed_saved",
       confirmationAllowed: true,
@@ -72,13 +77,25 @@ export function buildNoraPersistentOperationalMemoryUserConfirmationAudit(args: 
     };
   }
 
+  if (args.write.saved && !args.write.verified) {
+    return {
+      contract: "failed_no_user_confirmation",
+      confirmationAllowed: false,
+      confirmationEmitted,
+      recoverableMemory: false,
+      reason: args.write.verificationReason || "saved_memory_not_verified",
+    };
+  }
+
   if (args.write.duplicate) {
     return {
       contract: "duplicate_no_user_confirmation",
       confirmationAllowed: false,
       confirmationEmitted,
-      recoverableMemory: true,
-      reason: "duplicate_existing_memory_not_announced_as_new_save",
+      recoverableMemory: args.write.verified,
+      reason: args.write.verified
+        ? "duplicate_existing_memory_not_announced_as_new_save"
+        : args.write.verificationReason,
     };
   }
 
@@ -119,9 +136,14 @@ function emptyWriteResult(
     skipped: true,
     reason,
     duplicate: false,
+    verified: false,
+    verificationReason: "not_attempted",
     memoryItemId: null,
     sourceJobId: null,
     dedupKey: null,
+    verifiedMemoryKind: null,
+    verifiedServiceDate: null,
+    verifiedTitle: null,
     warning: null,
     ...extra,
   };
@@ -226,6 +248,66 @@ async function enqueueNoraMemoryJob(args: {
   return jobId;
 }
 
+async function verifyNoraMemoryByDedupKey(args: {
+  admin: ReturnType<typeof sbAdminOrNull>;
+  restaurantId: string;
+  dedupKey: string;
+}) {
+  if (!args.admin) {
+    return {
+      verified: false,
+      verificationReason: "missing_supabase_admin",
+      memoryItemId: null,
+      sourceJobId: null,
+      verifiedMemoryKind: null,
+      verifiedServiceDate: null,
+      verifiedTitle: null,
+    };
+  }
+
+  const { data, error } = await args.admin
+    .from("ops_memory_items")
+    .select("id,source_job_id,kind,title,service_date")
+    .eq("restaurant_id", args.restaurantId)
+    .eq("dedup_key", args.dedupKey)
+    .maybeSingle();
+
+  if (error) {
+    return {
+      verified: false,
+      verificationReason: `verification_lookup_failed: ${error.message}`,
+      memoryItemId: null,
+      sourceJobId: null,
+      verifiedMemoryKind: null,
+      verifiedServiceDate: null,
+      verifiedTitle: null,
+    };
+  }
+
+  const memoryItemId = compactText(data?.id, 120) || null;
+  if (!memoryItemId) {
+    return {
+      verified: false,
+      verificationReason: "verification_missing_memory_row",
+      memoryItemId: null,
+      sourceJobId: null,
+      verifiedMemoryKind: null,
+      verifiedServiceDate: null,
+      verifiedTitle: null,
+    };
+  }
+
+  return {
+    verified: true,
+    verificationReason: "verified_by_dedup_key",
+    memoryItemId,
+    sourceJobId: compactText(data?.source_job_id, 120) || null,
+    verifiedMemoryKind: compactText(data?.kind, 120) || null,
+    verifiedServiceDate: compactText(data?.service_date, 20) || null,
+    verifiedTitle: compactText(data?.title, 220) || null,
+  };
+}
+
 export async function writeNoraPersistentOperationalMemoryCandidateSoft(args: {
   restaurantId?: string | null;
   sessionId?: string | null;
@@ -275,15 +357,29 @@ export async function writeNoraPersistentOperationalMemoryCandidateSoft(args: {
 
     const existingId = compactText(existing.data?.id, 120);
     if (existingId) {
+      const verification = await verifyNoraMemoryByDedupKey({
+        admin,
+        restaurantId,
+        dedupKey,
+      });
+
       return {
         attempted: true,
         saved: false,
         skipped: true,
         reason: "duplicate_dedup_key",
         duplicate: true,
-        memoryItemId: existingId,
-        sourceJobId: compactText(existing.data?.source_job_id, 120) || null,
+        verified: verification.verified,
+        verificationReason: verification.verificationReason,
+        memoryItemId: verification.memoryItemId || existingId,
+        sourceJobId:
+          verification.sourceJobId ||
+          compactText(existing.data?.source_job_id, 120) ||
+          null,
         dedupKey,
+        verifiedMemoryKind: verification.verifiedMemoryKind,
+        verifiedServiceDate: verification.verifiedServiceDate,
+        verifiedTitle: verification.verifiedTitle,
         warning: null,
       };
     }
@@ -344,15 +440,27 @@ export async function writeNoraPersistentOperationalMemoryCandidateSoft(args: {
       throw new Error(`memory_item_insert_failed: ${error.message}`);
     }
 
+    const verification = await verifyNoraMemoryByDedupKey({
+      admin,
+      restaurantId,
+      dedupKey,
+    });
+
     return {
       attempted: true,
       saved: true,
       skipped: false,
       reason: "saved",
       duplicate: false,
-      memoryItemId: compactText(data?.id, 120) || null,
+      verified: verification.verified,
+      verificationReason: verification.verificationReason,
+      memoryItemId:
+        verification.memoryItemId || compactText(data?.id, 120) || null,
       sourceJobId,
       dedupKey,
+      verifiedMemoryKind: verification.verifiedMemoryKind,
+      verifiedServiceDate: verification.verifiedServiceDate,
+      verifiedTitle: verification.verifiedTitle,
       warning: null,
     };
   } catch (err) {
