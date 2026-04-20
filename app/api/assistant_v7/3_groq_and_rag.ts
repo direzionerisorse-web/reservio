@@ -39,6 +39,9 @@ import {
 import {
   buildNoraPersistentOperationalDecision,
 } from "./assistant_persistent_operational_decision";
+import {
+  buildNoraPersistentOperationalMemoryCandidate,
+} from "./assistant_persistent_operational_memory_candidate";
 
 import {
   ModelPlannedReply,
@@ -1721,6 +1724,12 @@ export async function processUserMessageWithGroqBrain(
       temporalIntelligence: temporalOperationalIntelligence,
     });
 
+  const persistentOperationalMemoryCandidate =
+    buildNoraPersistentOperationalMemoryCandidate({
+      decision: persistentOperationalDecision,
+      userMessage: normalizedUserMessage,
+    });
+
   const clarificationContinuationBias = buildClarificationContinuationBias({
     consumedClarification: consumedOperationalClarification,
     isReservationIntentNow,
@@ -1834,6 +1843,7 @@ export async function processUserMessageWithGroqBrain(
     lightOperationalContinuationPromptBlock,
     temporalOperationalIntelligence.promptBlock,
     persistentOperationalDecision.promptBlock,
+    persistentOperationalMemoryCandidate.promptBlock,
     operationalAnswerGrounding.promptBlock,
     ...rightHemispherePromptPayload.promptRagBlocks,
     promptRagContextText,
@@ -2075,6 +2085,14 @@ export async function processUserMessageWithGroqBrain(
           persistentOperationalDecision.ownerLine,
         noraPersistentOperationalCheckpointLine:
           persistentOperationalDecision.checkpointLine,
+        noraPersistentOperationalMemoryCandidate:
+          persistentOperationalMemoryCandidate.shouldRemember,
+        noraPersistentOperationalMemoryCandidateReason:
+          persistentOperationalMemoryCandidate.reason,
+        noraPersistentOperationalMemoryCandidateKind:
+          persistentOperationalMemoryCandidate.memoryKind,
+        noraPersistentOperationalMemoryCandidateTitle:
+          persistentOperationalMemoryCandidate.title,
         memoryDayRiskGroundingMode:
           operationalAnswerGrounding.memoryDayRiskGroundingMode,
         contextLayersUsed,
@@ -2234,6 +2252,14 @@ export async function processUserMessageWithGroqBrain(
           persistentOperationalDecision.ownerLine,
         nora_persistent_operational_checkpoint_line:
           persistentOperationalDecision.checkpointLine,
+        nora_persistent_operational_memory_candidate:
+          persistentOperationalMemoryCandidate.shouldRemember,
+        nora_persistent_operational_memory_candidate_reason:
+          persistentOperationalMemoryCandidate.reason,
+        nora_persistent_operational_memory_candidate_kind:
+          persistentOperationalMemoryCandidate.memoryKind,
+        nora_persistent_operational_memory_candidate_title:
+          persistentOperationalMemoryCandidate.title,
         memory_day_risk_grounding_mode:
           operationalAnswerGrounding.memoryDayRiskGroundingMode,
         forced_grounded_operational_answer:
@@ -2770,6 +2796,16 @@ export async function processUserMessageWithGroqBrain(
     persistentOperationalDecision.ownerLine;
   meta.noraPersistentOperationalCheckpointLine =
     persistentOperationalDecision.checkpointLine;
+  meta.noraPersistentOperationalMemoryCandidate =
+    persistentOperationalMemoryCandidate.shouldRemember;
+  meta.noraPersistentOperationalMemoryCandidateReason =
+    persistentOperationalMemoryCandidate.reason;
+  meta.noraPersistentOperationalMemoryCandidateKind =
+    persistentOperationalMemoryCandidate.memoryKind;
+  meta.noraPersistentOperationalMemoryCandidateTitle =
+    persistentOperationalMemoryCandidate.title;
+  meta.noraPersistentOperationalMemoryCandidateSummary =
+    persistentOperationalMemoryCandidate.summary;
 
   if (modelJson.flow?.type) {
     if (isLightOperationalFlowType(modelJson.flow.type)) {
@@ -2941,6 +2977,14 @@ export async function processUserMessageWithGroqBrain(
         persistentOperationalDecision.ownerLine,
       nora_persistent_operational_checkpoint_line:
         persistentOperationalDecision.checkpointLine,
+      nora_persistent_operational_memory_candidate:
+        persistentOperationalMemoryCandidate.shouldRemember,
+      nora_persistent_operational_memory_candidate_reason:
+        persistentOperationalMemoryCandidate.reason,
+      nora_persistent_operational_memory_candidate_kind:
+        persistentOperationalMemoryCandidate.memoryKind,
+      nora_persistent_operational_memory_candidate_title:
+        persistentOperationalMemoryCandidate.title,
       memory_day_risk_grounding_mode:
         operationalAnswerGrounding.memoryDayRiskGroundingMode,
       forced_grounded_operational_answer:
