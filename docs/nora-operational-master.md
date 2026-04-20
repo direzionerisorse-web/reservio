@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `ecaf35f`
+- Ultimo commit Nora pushato noto: `5d6e243`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -254,6 +254,14 @@
 - Nora puo ora decidere quando ragionare con l'utente, quando prendere posizione, quando chiedere una sola domanda mirata, quando spiegare e quando leggere il ristorante come sistema tenant
 - meta/log espongono mode, reason, postura risposta, take-position, one-question e restaurant-frame per verificare il comportamento senza giudicare solo a occhio
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_conversational_intelligence.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- Step serio chiuso adesso in `N.conversation.2`:
+- Nora riceve esempi conversazionali WePAX non solo hospitality: strategia del ristorante, dubbio del titolare, crisi di turno, spiegazione pratica, chiarimento singolo, comando operativo e cliente difficile
+- nuovo helper: `app/api/assistant_v7/assistant_conversational_few_shots.ts`
+- gli esempi vengono scelti in base al messaggio e alla modalita di `NORA_CONVERSATIONAL_INTELLIGENCE`
+- `assistant_right_hemisphere_runtime.ts` inserisce `ESEMPI_CONVERSAZIONALI_NORA_WEPAX` nel payload dell'emisfero destro prima degli esempi hospitality tradizionali
+- `3_groq_and_rag.ts` espone `noraConversationFewShotsUsed` nei meta/log, cosi e verificabile quando Nora riceve esempi di dialogo vivo
+- questo step spinge Nora verso dialogo stile ChatGPT, ma tenuto dentro WePAX, ristorazione concreta, dati reali e tenant
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_conversational_few_shots.ts app/api/assistant_v7/assistant_conversational_intelligence.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -285,6 +293,7 @@
 - Nora espone ora un contratto verificabile per capire se conferma, duplicato, skip o fallimento stanno rispettando la policy
 - Nora ora conferma una memoria persistente solo se il writer riesce anche a rileggerla per `restaurant_id + dedup_key`
 - Nora ora ha una prima regia conversazionale esplicita: non solo tono umano, ma scelta del tipo di dialogo da tenere con il ristoratore
+- Nora ora riceve anche esempi conversazionali WePAX selezionati sulla postura del dialogo, non solo esempi di sala/hospitality
 - Gap adesso piu importante:
 - testare casi vivi end-to-end usando contract memoria e regia conversazionale: evento, staff, riordino, consegna, handover e domande strategiche del ristoratore
 - verificare nel DB che dedupe, verifica post-write e recupero turno dopo corrispondano ai contract esposti
@@ -305,7 +314,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.conversation.1` Regia conversazionale proprietaria Nora
+- `N.conversation.2` Few-shot conversazionali WePAX per dialogo vivo
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -333,29 +342,30 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.conversation.1`
-- Obiettivo: far parlare Nora piu come interlocutrice intelligente in stile ChatGPT, ma proprietaria WePAX, competente in ristorazione e ancorata al tenant
+- Nome blocco: `N.conversation.2`
+- Obiettivo: dare a Nora esempi concreti di dialogo vivo per parlare come interlocutrice WePAX su ristorazione, tenant e decisioni operative
 - Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
 - non riaprire `N.arch.1`
 - non toccare UI, routing, middleware, login o admin
 - non cambiare i contratti memoria gia chiusi
-- aggiungere una regia conversazionale deterministica, osservabile e fail-closed
-- collegarla a emisfero destro, hospitality, standards locale e interlocutore
-- far distinguere a Nora se deve guidare, ragionare, spiegare, calmare, chiedere un solo chiarimento o leggere il ristorante come sistema
+- non cambiare la regia conversazionale gia chiusa in `N.conversation.1`
+- aggiungere esempi concreti, selettivi e verificabili per ogni postura conversazionale forte
+- coprire ristorazione generale, strategia del locale, crisi di turno, cliente difficile, formazione staff e decisioni del ristoratore
+- mantenere gli esempi come guida di voce/postura, non come testo da copiare
 - Criterio di riuscita:
-- `NORA_CONVERSATIONAL_INTELLIGENCE` entra nel prompt effettivo Nora
-- meta/log espongono `noraConversationMode`, reason e postura risposta
-- le modalita coperte sono operative command, co-thinking, single clarification, teaching explanation, calm reorder e restaurant strategy
-- la naturalezza non puo superare verita dati, tenant-safety, fail-closed e decisioni operative gia fissate
-- Nora puo parlare di ristorazione generale come mestiere pratico e del ristorante tenant come sistema WePAX locale
+- il payload dell'emisfero destro include `ESEMPI_CONVERSAZIONALI_NORA_WEPAX` quando il messaggio lo richiede
+- gli esempi sono selezionati da input e conversation mode
+- meta/log espongono `noraConversationFewShotsUsed`
+- Nora riceve modelli di risposta per co-thinking, restaurant strategy, calm reorder, teaching explanation, single clarification e operative command
+- gli esempi ribadiscono che Nora deve prendere posizione, chiedere una sola cosa quando serve e riportare il ragionamento al ristorante reale
 - Implementazione locale chiusa in questo step:
-- `assistant_conversational_intelligence.ts` costruisce mode, reason, postura e prompt block conversazionale
-- `assistant_right_hemisphere_runtime.ts` include questo blocco dentro emisfero destro e prompt payload
-- `3_groq_and_rag.ts` calcola la regia conversazionale dopo la decisione brain finale e la porta in meta/log
+- `assistant_conversational_few_shots.ts` definisce e seleziona esempi conversazionali Nora/WePAX
+- `assistant_right_hemisphere_runtime.ts` porta gli esempi nel prompt RAG dell'emisfero destro
+- `3_groq_and_rag.ts` rende osservabile l'uso degli esempi conversazionali
 - Prossimo passo consigliato:
-- dopo verde e push, spingere `N.conversation.2`: esempi/few-shot conversazionali WePAX per domande strategiche, crisi di turno, formazione staff, cliente difficile e decisioni del ristoratore
-- poi testare tenant reale: Nora deve saper parlare di ristorazione generale, ma sempre riportando la risposta al locale, al turno e ai dati WePAX disponibili
+- dopo verde e push, spingere `N.restaurant.1`: ampliare il sapere pratico di ristorazione oltre sala/hospitality verso cucina, marginalita, turni, eventi, reclami, organizzazione e gestione del locale
+- poi `N.tenant.1`: far pesare di piu standard, abitudini, memoria e modo di lavorare del singolo ristorante
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -376,6 +386,7 @@
 - In `N.memory.12` Nora espone un contratto meta/log per test end-to-end di salvataggio, conferma, dedupe e recupero
 - In `N.memory.13` Nora conferma solo memorie persistenti rileggibili dopo write/dedupe per `restaurant_id + dedup_key`
 - In `N.conversation.1` Nora riceve una regia conversazionale esplicita per scegliere come interloquire, non solo cosa rispondere
+- In `N.conversation.2` Nora riceve few-shot conversazionali WePAX per dare carne, postura e ritmo al dialogo vivo
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

@@ -1,5 +1,6 @@
 import { buildHospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
 import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
+import { buildNoraConversationalFewShotsText } from "./assistant_conversational_few_shots";
 import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
@@ -78,11 +79,18 @@ export function buildRightHemispherePromptPayload(args: {
     args.restaurantStandardsContext.text
       ? args.restaurantStandardsContext.text
       : "";
+  const conversationalFewShotsBlock = buildNoraConversationalFewShotsText({
+    input: args.userMessage,
+    mode: args.conversationalIntelligence?.mode ?? null,
+    limit: 3,
+  });
 
   return {
     rightHemisphereMode,
+    conversationalFewShotsUsed: !!conversationalFewShotsBlock,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
+      conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
       buildHospitalityFewShotsText(args.userMessage, 3),
       restaurantStandardsPromptBlock,

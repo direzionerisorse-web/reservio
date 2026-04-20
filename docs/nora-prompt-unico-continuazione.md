@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `ecaf35f`
+- Ultimo commit Nora pushato noto: `5d6e243`
 - Ultimo commit main noto al passaggio: `0c38f15`
 
 ### Direzione vera del ramo
@@ -93,6 +93,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - meta/log espongono anche esito verifica, motivo, kind, data servizio e titolo riletti
 - Nora riceve ora una regia conversazionale esplicita per scegliere se guidare, ragionare con l'utente, chiedere un chiarimento, spiegare, riordinare il caos o leggere il ristorante tenant come sistema
 - `NORA_CONVERSATIONAL_INTELLIGENCE` entra nell'emisfero destro e deve farla interloquire come presenza intelligente, non solo rispondere bene
+- Nora riceve ora anche few-shot conversazionali WePAX scelti per messaggio e postura: strategia locale, ragionamento col titolare, crisi di turno, spiegazione pratica, chiarimento singolo, comando operativo e cliente difficile
+- `ESEMPI_CONVERSAZIONALI_NORA_WEPAX` entra nel payload dell'emisfero destro prima degli esempi hospitality classici
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`
@@ -136,6 +138,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - dopo `N.memory.12`, il passo successivo naturale e verificare su tenant test i contract memoria e poi valutare `N.memory.13`
 - dopo `N.memory.13`, il passo successivo naturale e testare casi vivi e poi valutare `N.memory.14`: probe tenant-safe per confrontare meta/log, righe DB, dedupe e recupero turno dopo
 - dopo `N.conversation.1`, il passo successivo naturale e `N.conversation.2`: esempi/few-shot conversazionali per far parlare Nora come interlocutrice WePAX su ristorazione, tenant e decisioni operative
+- dopo `N.conversation.2`, il passo successivo naturale e `N.restaurant.1`: ampliare sapere pratico di ristorazione oltre hospitality/sala verso cucina, margini, turni, eventi, reclami e gestione del locale
 - migliorare il riaggancio tra:
 - setup
 - staff
@@ -160,10 +163,10 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
 - non riaprire `N.arch.1` adesso: focus su intelligenza Nora, memoria viva e futuro operativo proprietario
 - prossimo focus consigliato:
-- `N.conversation.1`
-- regia conversazionale proprietaria Nora
-- farla interloquire come ChatGPT ma dentro WePAX: ristorazione generale, locale tenant, turno, staff, cliente, memoria e dati reali
-- esporre in meta/log postura conversazionale, reason e segnali take-position / one-question / restaurant-frame
+- `N.conversation.2`
+- few-shot conversazionali WePAX per dialogo vivo
+- farle usare esempi di ragionamento con il titolare, crisi turno, strategia locale, cliente difficile e spiegazione pratica
+- esporre nei meta/log se gli esempi conversazionali sono stati usati
 - mantenere fail-closed, tenant-safe, deterministic-first
 - non toccare home marketing, routing host-aware, login, middleware o admin salvo richiesta esplicita
 - aggiorna sempre:
@@ -182,7 +185,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `ecaf35f`
+- ultimo commit Nora pushato noto: `5d6e243`
 - ultimo commit main noto al passaggio: `0c38f15`
 
 Direzione viva:
@@ -208,6 +211,7 @@ Stato reale da assumere come base:
 - `N.memory.12` ha introdotto contract meta/log per testare conferma, duplicate, skip e fail-soft
 - `N.memory.13` ha introdotto verifica post-write/read-after-dedupe prima di considerare recuperabile una memoria persistente
 - `N.conversation.1` ha introdotto regia conversazionale deterministica per scegliere come Nora deve interloquire
+- `N.conversation.2` ha introdotto few-shot conversazionali WePAX selezionati per postura e messaggio
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts`
@@ -221,7 +225,9 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` espone ora anche contract, confirmationAllowed, confirmationEmitted, recoverable e reason
 - `3_groq_and_rag.ts` espone ora anche verifica post-write, motivo verifica, kind/data/titolo riletti
 - `3_groq_and_rag.ts` espone ora anche mode/reason/postura della regia conversazionale Nora
+- `3_groq_and_rag.ts` espone ora anche `noraConversationFewShotsUsed`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
+- nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_few_shots.ts`
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 - `assistant_memory_context.ts` include ora anche `nora_persistent_operational_decision` nel carryover
 - `assistant_memory_context.ts` tratta ora `nora_persistent_operational_decision` come continuita operativa
@@ -249,8 +255,8 @@ Regole vive:
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - testare casi veri su eventi, staff, riordini, consegne e memoria del turno dopo
-- portare Nora verso dialogo vero stile ChatGPT, ma con competenza WePAX/ristorazione/tenant
-- possibile nome step: `N.conversation.2`
+- ampliare sapere pratico di ristorazione e convergerlo dentro il tenant reale
+- possibile nome step: `N.restaurant.1`
 
 Prima mossa:
 - rileggi i 3 canonici aggiornati

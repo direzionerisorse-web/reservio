@@ -2437,6 +2437,8 @@ export async function processUserMessageWithGroqBrain(
       conversationalIntelligence.shouldAskOneQuestion,
     noraConversationShouldUseRestaurantFrame:
       conversationalIntelligence.shouldUseRestaurantFrame,
+    noraConversationFewShotsUsed:
+      rightHemispherePromptPayload.conversationalFewShotsUsed,
     docsAssistUsed: unified.docsUsed,
     docsAssistSources: unified.docsSources,
         restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
@@ -3016,6 +3018,8 @@ export async function processUserMessageWithGroqBrain(
         conversationalIntelligence.shouldAskOneQuestion,
       nora_conversation_should_use_restaurant_frame:
         conversationalIntelligence.shouldUseRestaurantFrame,
+      nora_conversation_few_shots_used:
+        rightHemispherePromptPayload.conversationalFewShotsUsed,
       docs_assist_used: unified.docsUsed,
       docs_assist_sources: unified.docsSources,
             restaurant_standards_used: restaurantStandardsContext.hasStandards,

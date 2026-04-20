@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `ecaf35f`
+- Ultimo commit Nora pushato noto in continuita: `5d6e243`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.conversation.1`
-- Stato step: chiuso localmente, non pushato; regia conversazionale proprietaria Nora
+- Step corrente: `N.conversation.2`
+- Stato step: chiuso localmente, non pushato; few-shot conversazionali WePAX per dialogo vivo
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -187,6 +187,13 @@
 - `assistant_right_hemisphere_runtime.ts` porta `NORA_CONVERSATIONAL_INTELLIGENCE` dentro emisfero destro, insieme a interlocutore, hospitality e standard del locale
 - `3_groq_and_rag.ts` espone mode, reason, postura, take-position, one-question e restaurant-frame nei meta/log
 - questo e il primo passo esplicito verso Nora come interlocutrice stile ChatGPT, ma vincolata a WePAX, ristorazione e tenant
+- Step serio chiuso adesso:
+- Nora riceve ora esempi conversazionali WePAX scelti per messaggio e conversation mode
+- nuovo helper: `assistant_conversational_few_shots.ts`
+- gli esempi coprono strategia locale, ragionamento col titolare, pressione del turno, spiegazione pratica, chiarimento singolo, comando operativo e cliente difficile
+- `assistant_right_hemisphere_runtime.ts` aggiunge `ESEMPI_CONVERSAZIONALI_NORA_WEPAX` al payload dell'emisfero destro
+- `3_groq_and_rag.ts` espone `noraConversationFewShotsUsed` nei meta/log
+- questo rende piu concreta la traiettoria: Nora deve dialogare come ChatGPT, ma con vincoli e mestiere WePAX
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -209,9 +216,10 @@
 - In `N.memory.12` Nora espone un contratto meta/log per testare salvataggio, conferma, dedupe e fail-soft
 - In `N.memory.13` Nora conferma solo memorie persistenti davvero rileggibili dopo write/dedupe tenant-safe
 - In `N.conversation.1` Nora sceglie una postura conversazionale esplicita prima di parlare: guida, ragionamento condiviso, chiarimento, spiegazione, riordino calmo o strategia locale
+- In `N.conversation.2` Nora riceve esempi conversazionali WePAX per trasformare quella postura in risposte vive e credibili
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.conversation.1` come base
-- prossimo step consigliato: `N.conversation.2`
-- focus naturale: esempi/few-shot e test conversazionali WePAX su ristorazione generale, crisi di turno, cliente difficile, staff, eventi e decisioni del ristoratore
+- usare `N.conversation.2` come base
+- prossimo step consigliato: `N.restaurant.1`
+- focus naturale: ampliare sapere pratico di ristorazione e poi farlo convergere nel tenant reale senza perdere fail-closed e dati WePAX
