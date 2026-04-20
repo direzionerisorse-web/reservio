@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `a965d3e`
+- Ultimo commit Nora pushato noto: `9e06c31`
 - Ultimo commit main noto al passaggio: `0c38f15`
 
 ### Direzione vera del ramo
@@ -79,6 +79,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - questa policy entra come `NORA_PERSISTENT_OPERATIONAL_DECISION` e serve a far decidere a Nora se chiudere, presidiare, lasciare in consegna, programmare o tenere sullo sfondo
 - Nora produce ora anche un candidato memoria per decisioni persistenti forti, tramite `NORA_PERSISTENT_OPERATIONAL_MEMORY_CANDIDATE`
 - il candidato non scrive ancora DB e Nora non deve dire all'utente che qualcosa e stato salvato
+- il candidato memoria ora espone `confidence` e spegne i `keep_under_watch` senza intento esplicito di continuita/futuro
 - contesto nativo WePAX introdotto nel prompt Nora
 - dominio vivo WePAX mappato meglio tra:
 - `system_setup`
@@ -115,6 +116,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - dopo `N.memory.7`, il passo successivo naturale e testare casi vivi e poi valutare salvataggio esplicito delle decisioni Nora che devono restare vive
 - dopo `N.brain.4`, il passo successivo naturale e testare la policy decisionale e poi valutare `N.memory.8`
 - dopo `N.memory.8`, il passo successivo naturale e testare i candidati e valutare una scrittura DB reale con dedupe
+- dopo `N.memory.8.check`, il passo successivo naturale e `N.memory.9` con scrittura DB reale solo per candidati ad alta/media confidenza
 - migliorare il riaggancio tra:
 - setup
 - staff
@@ -179,12 +181,14 @@ Stato reale da assumere come base:
 - `N.memory.7` ha aggiunto un carryover DB breve per memoria persistente operativa
 - `N.brain.4` ha introdotto la policy decisionale sulle priorita persistenti
 - `N.memory.8` ha introdotto candidati memoria per decisioni persistenti, senza scrittura DB automatica
+- `N.memory.8.check` ha calibrato i candidati con confidence e gate piu stretto
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts`
 - `3_groq_and_rag.ts` passa la bussola temporale nel payload Nora e nei meta/log, inclusi i meta della priorita persistente
 - `3_groq_and_rag.ts` passa anche la decisione persistente nel payload Nora e nei meta/log
 - `3_groq_and_rag.ts` passa anche il candidato memoria nel payload Nora e nei meta/log, ma senza scrittura DB
+- `3_groq_and_rag.ts` espone anche la confidence del candidato memoria
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 
 File Nora vivi da verificare subito:

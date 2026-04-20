@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `a965d3e`
+- Ultimo commit Nora pushato noto in continuita: `9e06c31`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.memory.8`
-- Stato step: chiuso localmente, non pushato; candidato memoria per decisioni persistenti agganciato al payload Nora
+- Step corrente: `N.memory.8.check`
+- Stato step: chiuso localmente, non pushato; gate candidati memoria calibrato prima della scrittura DB
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -140,6 +140,13 @@
 - il prompt dice esplicitamente a Nora di non dichiarare salvataggi non avvenuti
 - meta/log espongono candidato, reason, kind, title e summary
 - questo prepara un futuro `N.memory.9` con scrittura DB reale e controllata
+- Step serio chiuso adesso:
+- il candidato memoria Nora ora espone anche `confidence`: `high`, `medium`, `off`
+- `keep_under_watch` non genera piu candidato se l'utente non sta chiedendo continuita, futuro, follow-up o passaggio consegne
+- `close_now` e `handover` restano candidati ad alta confidenza
+- `schedule` resta alta confidenza per evento/staff e media per gli altri kind operativi
+- `background`, decisioni incomplete e watch deboli restano spenti
+- meta/log includono la confidence per rendere piu sicuro il passo successivo verso scrittura DB
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -155,9 +162,10 @@
 - In `N.memory.7` Nora riceve una memoria DB piu adatta al futuro operativo: piccoli carryover per eventi, staff, riordini e handover
 - In `N.brain.4` Nora decide il peso operativo della priorita persistente: chiudere ora, presidiare, handover, programmare o sfondo
 - In `N.memory.8` Nora prepara candidati memoria per decisioni persistenti forti, senza salvarli ancora
+- In `N.memory.8.check` i candidati memoria sono stati calibrati con confidence e gate piu stretto
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.memory.8` come base
-- prossimo step consigliato: testare candidati memoria e poi valutare `N.memory.9`
-- focus naturale: scrivere davvero in DB solo candidati forti, deduplicati e tenant-safe
+- usare `N.memory.8.check` come base
+- prossimo step consigliato: testare candidati memoria ad alta/media confidenza e poi valutare `N.memory.9`
+- focus naturale: scrivere davvero in DB solo candidati forti, deduplicati, tenant-safe e con confidence adeguata

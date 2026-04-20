@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `a965d3e`
+- Ultimo commit Nora pushato noto: `9e06c31`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -188,6 +188,16 @@
 - questo prepara il salvataggio reale di `N.memory.9` senza rischiare subito memoria rumorosa o auto-salvataggi non controllati
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts app/api/assistant_v7/assistant_persistent_operational_decision.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.memory.8.check`:
+- il candidato memoria Nora e stato calibrato prima della scrittura DB reale
+- `keep_under_watch` non basta piu da solo: serve anche un intento utente di continuita/futuro/passaggio consegne per evitare falsi positivi
+- il candidato espone ora `confidence`: `high`, `medium`, `off`
+- `close_now` e `handover` restano candidati forti
+- `schedule` e forte per evento/staff e medio per gli altri kind operativi
+- `background`, decisioni incomplete o watch deboli restano spenti
+- `3_groq_and_rag.ts` espone la confidence in meta/log accanto a reason, kind e title
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -212,6 +222,7 @@
 - la memoria DB ora porta a Nora un carryover operativo breve per eventi/staff/riordini/handover oltre il taglio base degli ultimi item
 - Nora ora decide anche che peso operativo dare alla priorita persistente: chiudere, presidiare, consegnare, programmare o lasciare sullo sfondo
 - Nora ora produce anche candidati memoria espliciti per decisioni persistenti forti, senza scrivere ancora DB
+- il gate dei candidati memoria ora distingue alta/media confidenza e spegne i presidi deboli senza intento di continuita
 - Gap adesso piu importante:
 - salvataggio DB reale e controllato dei candidati memoria Nora, con dedupe e gating ancora piu stretto
 - Gap architetturale diventato urgente:
@@ -230,7 +241,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.memory.8` Candidato memoria per decisioni persistenti Nora
+- `N.memory.8.check` Calibrazione candidati memoria Nora prima della scrittura DB
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -258,27 +269,26 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.memory.8`
-- Obiettivo: preparare il salvataggio esplicito delle decisioni Nora che devono restare vive, senza scrivere ancora DB
+- Nome blocco: `N.memory.8.check`
+- Obiettivo: calibrare i candidati memoria Nora e ridurre falsi positivi prima della scrittura DB reale
 - Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
 - non riaprire `N.arch.1`
 - non scrivere ancora memoria DB
-- costruire un candidato memoria deterministic-first
-- accendere il candidato solo per decisioni persistenti forti
-- rendere visibile cosa verrebbe salvato e perche
-- impedire a Nora di dichiarare salvataggi non avvenuti
+- stringere il gate dei candidati esistenti
+- rendere visibile la confidence del candidato
+- spegnere `keep_under_watch` quando manca un intento esplicito di continuita
+- preparare un passaggio piu sicuro verso `N.memory.9`
 - Criterio di riuscita:
-- se la decisione e `close_now`, `handover` o `schedule`, nasce un candidato memoria
-- se la decisione e `background`, non nasce alcun candidato memoria
-- se la decisione e debole o incompleta, il candidato resta spento
-- meta/log permettono di vedere title, summary, reason e kind del candidato
+- se la decisione e `close_now` o `handover`, il candidato nasce con confidenza alta
+- se la decisione e `schedule`, la confidenza dipende dal kind operativo
+- se la decisione e `keep_under_watch`, serve intento utente di continuita o il candidato resta spento
+- meta/log permettono di vedere title, summary, reason, kind e confidence
 - Implementazione locale chiusa in questo step:
-- `assistant_persistent_operational_memory_candidate.ts` costruisce il candidato memoria
-- `3_groq_and_rag.ts` include il prompt block nel payload Nora
-- meta/log espongono `noraPersistentOperationalMemoryCandidate`, reason, kind, title e summary
+- `assistant_persistent_operational_memory_candidate.ts` stringe gate e aggiunge confidence
+- `3_groq_and_rag.ts` espone la confidence del candidato in meta/log
 - Prossimo passo consigliato:
-- dopo verde e push, valutare `N.memory.9`: scrittura DB reale dei candidati, con dedupe e idempotenza
+- dopo verde e push, valutare `N.memory.9`: scrittura DB reale dei candidati ad alta/media confidenza, con dedupe e idempotenza
 - testare casi veri su evento futuro, ordine staff, riordino appena mandato e passaggio consegne
 
 ## Prompt Unico Di Continuazione
@@ -293,6 +303,7 @@
 - In `N.memory.7` la memoria caricata include ora un carryover operativo breve e tenant-safe per far vedere a Nora priorita che attraversano il turno
 - In `N.brain.4` Nora riceve una policy decisionale per scegliere se chiudere, presidiare, consegnare, programmare o lasciare sullo sfondo una priorita persistente
 - In `N.memory.8` Nora produce candidati memoria per decisioni persistenti forti, ma non scrive ancora DB
+- In `N.memory.8.check` questi candidati sono stati calibrati con confidence e gate piu stretto
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

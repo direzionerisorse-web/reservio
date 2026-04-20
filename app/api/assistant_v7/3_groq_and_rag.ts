@@ -2089,6 +2089,8 @@ export async function processUserMessageWithGroqBrain(
           persistentOperationalMemoryCandidate.shouldRemember,
         noraPersistentOperationalMemoryCandidateReason:
           persistentOperationalMemoryCandidate.reason,
+        noraPersistentOperationalMemoryCandidateConfidence:
+          persistentOperationalMemoryCandidate.confidence,
         noraPersistentOperationalMemoryCandidateKind:
           persistentOperationalMemoryCandidate.memoryKind,
         noraPersistentOperationalMemoryCandidateTitle:
@@ -2256,6 +2258,8 @@ export async function processUserMessageWithGroqBrain(
           persistentOperationalMemoryCandidate.shouldRemember,
         nora_persistent_operational_memory_candidate_reason:
           persistentOperationalMemoryCandidate.reason,
+        nora_persistent_operational_memory_candidate_confidence:
+          persistentOperationalMemoryCandidate.confidence,
         nora_persistent_operational_memory_candidate_kind:
           persistentOperationalMemoryCandidate.memoryKind,
         nora_persistent_operational_memory_candidate_title:
@@ -2800,6 +2804,8 @@ export async function processUserMessageWithGroqBrain(
     persistentOperationalMemoryCandidate.shouldRemember;
   meta.noraPersistentOperationalMemoryCandidateReason =
     persistentOperationalMemoryCandidate.reason;
+  meta.noraPersistentOperationalMemoryCandidateConfidence =
+    persistentOperationalMemoryCandidate.confidence;
   meta.noraPersistentOperationalMemoryCandidateKind =
     persistentOperationalMemoryCandidate.memoryKind;
   meta.noraPersistentOperationalMemoryCandidateTitle =
@@ -2981,6 +2987,8 @@ export async function processUserMessageWithGroqBrain(
         persistentOperationalMemoryCandidate.shouldRemember,
       nora_persistent_operational_memory_candidate_reason:
         persistentOperationalMemoryCandidate.reason,
+      nora_persistent_operational_memory_candidate_confidence:
+        persistentOperationalMemoryCandidate.confidence,
       nora_persistent_operational_memory_candidate_kind:
         persistentOperationalMemoryCandidate.memoryKind,
       nora_persistent_operational_memory_candidate_title:

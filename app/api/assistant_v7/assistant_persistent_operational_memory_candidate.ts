@@ -7,6 +7,7 @@ import type { NoraPersistentOperationalPriorityKind } from "./assistant_temporal
 export type NoraPersistentOperationalMemoryCandidate = {
   shouldRemember: boolean;
   reason: string;
+  confidence: "high" | "medium" | "off";
   memoryKind: "nora_persistent_operational_decision" | null;
   priorityKind: NoraPersistentOperationalPriorityKind | null;
   decisionMode: NoraPersistentOperationalDecisionMode | null;
@@ -22,6 +23,37 @@ function compactText(value: unknown, max = 280) {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, Math.max(0, max));
+}
+
+function safeLower(value: unknown) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function includesAny(text: string, tokens: string[]) {
+  return tokens.some((token) => text.includes(token));
+}
+
+function hasUserContinuityIntent(userMessage?: string | null) {
+  const msg = safeLower(userMessage);
+  if (!msg) return false;
+
+  return includesAny(msg, [
+    "ricord",
+    "tenere vivo",
+    "non perdere",
+    "cosa resta",
+    "resta aperto",
+    "passaggio consegne",
+    "turno dopo",
+    "prossimo turno",
+    "domani",
+    "settimana",
+    "follow-up",
+    "ricontroll",
+    "lascia",
+    "prepara",
+    "program",
+  ]);
 }
 
 function buildTitle(args: {
@@ -44,27 +76,53 @@ function buildTitle(args: {
 
 function shouldRememberDecision(args: {
   decision: NoraPersistentOperationalDecision;
+  userMessage?: string | null;
 }) {
   const decision = args.decision;
 
   if (!decision.shouldUse || !decision.priorityKind) {
-    return { shouldRemember: false, reason: "no_persistent_decision" };
+    return {
+      shouldRemember: false,
+      reason: "no_persistent_decision",
+      confidence: "off" as const,
+    };
   }
 
   if (!decision.decisionLine || !decision.checkpointLine) {
-    return { shouldRemember: false, reason: "missing_decision_lines" };
+    return {
+      shouldRemember: false,
+      reason: "missing_decision_lines",
+      confidence: "off" as const,
+    };
   }
 
   if (decision.mode === "background") {
-    return { shouldRemember: false, reason: "background_only" };
+    return {
+      shouldRemember: false,
+      reason: "background_only",
+      confidence: "off" as const,
+    };
   }
 
-  if (
-    decision.mode === "close_now" ||
-    decision.mode === "handover" ||
-    decision.mode === "schedule"
-  ) {
-    return { shouldRemember: true, reason: `strong_mode_${decision.mode}` };
+  if (decision.mode === "close_now" || decision.mode === "handover") {
+    return {
+      shouldRemember: true,
+      reason: `strong_mode_${decision.mode}`,
+      confidence: "high" as const,
+    };
+  }
+
+  if (decision.mode === "schedule") {
+    const highConfidence =
+      decision.priorityKind === "event" || decision.priorityKind === "staff";
+
+    return {
+      shouldRemember: true,
+      reason: highConfidence
+        ? "strong_schedule_core_kind"
+        : "medium_schedule_operational_kind",
+      confidence: highConfidence ? ("high" as const) : ("medium" as const),
+    };
   }
 
   if (
@@ -73,17 +131,36 @@ function shouldRememberDecision(args: {
       decision.priorityKind === "staff" ||
       decision.priorityKind === "reorder")
   ) {
-    return { shouldRemember: true, reason: "watch_mode_operational_kind" };
+    if (!hasUserContinuityIntent(args.userMessage)) {
+      return {
+        shouldRemember: false,
+        reason: "watch_mode_without_user_continuity_intent",
+        confidence: "off" as const,
+      };
+    }
+
+    return {
+      shouldRemember: true,
+      reason: "watch_mode_with_user_continuity_intent",
+      confidence: "medium" as const,
+    };
   }
 
-  return { shouldRemember: false, reason: "weak_watch_mode" };
+  return {
+    shouldRemember: false,
+    reason: "weak_watch_mode",
+    confidence: "off" as const,
+  };
 }
 
 export function buildNoraPersistentOperationalMemoryCandidate(args: {
   decision: NoraPersistentOperationalDecision;
   userMessage?: string | null;
 }): NoraPersistentOperationalMemoryCandidate {
-  const gate = shouldRememberDecision({ decision: args.decision });
+  const gate = shouldRememberDecision({
+    decision: args.decision,
+    userMessage: args.userMessage ?? null,
+  });
   const priorityKind = args.decision.priorityKind;
   const mode = args.decision.mode;
 
@@ -91,6 +168,7 @@ export function buildNoraPersistentOperationalMemoryCandidate(args: {
     return {
       shouldRemember: false,
       reason: gate.reason,
+      confidence: gate.confidence,
       memoryKind: null,
       priorityKind: priorityKind || null,
       decisionMode: mode || null,
@@ -98,7 +176,10 @@ export function buildNoraPersistentOperationalMemoryCandidate(args: {
       summary: null,
       details: null,
       promptBlock: "",
-      facts: [`memory_candidate=${gate.reason}`],
+      facts: [
+        `memory_candidate=${gate.reason}`,
+        `memory_candidate_confidence=${gate.confidence}`,
+      ],
     };
   }
 
@@ -120,6 +201,7 @@ export function buildNoraPersistentOperationalMemoryCandidate(args: {
   const facts = [
     "memory_candidate=yes",
     `memory_candidate_reason=${gate.reason}`,
+    `memory_candidate_confidence=${gate.confidence}`,
     `memory_candidate_kind=${priorityKind}`,
     `memory_candidate_mode=${mode}`,
     `memory_candidate_title=${title}`,
@@ -133,6 +215,7 @@ export function buildNoraPersistentOperationalMemoryCandidate(args: {
     "- Se rispondi, fai pesare questa traccia solo come continuita operativa sobria.",
     `CANDIDATO_MEMORIA: ${title}`,
     `MOTIVO_CANDIDATURA: ${gate.reason}`,
+    `CONFIDENZA_CANDIDATO: ${gate.confidence}`,
     `SINTESI: ${summary}`,
     `DETTAGLI: ${details}`,
   ].join("\n");
@@ -140,6 +223,7 @@ export function buildNoraPersistentOperationalMemoryCandidate(args: {
   return {
     shouldRemember: true,
     reason: gate.reason,
+    confidence: gate.confidence,
     memoryKind: "nora_persistent_operational_decision",
     priorityKind,
     decisionMode: mode,
