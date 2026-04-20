@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `f8ec09d`
+- Ultimo commit Nora pushato noto: `a769621`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -220,6 +220,16 @@
 - `3_groq_and_rag.ts` espone nei meta/log `noraTemporalPersistentPrioritySavedByNora`, cosi il recupero e verificabile
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_memory_context.ts app/api/assistant_v7/assistant_temporal_operational_intelligence.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.memory.11`:
+- Nora puo confermare al ristoratore una memoria lasciata viva solo dopo esito reale `saved=true`
+- la scrittura dei candidati memoria e stata anticipata prima di `buildReply`, cosi la risposta finale puo conoscere l'esito del writer
+- se il writer salva davvero, Nora aggiunge una frase breve da ristoratore: memoria operativa del locale, prossimo controllo, passaggio consegne o presidio
+- se il writer salta, trova duplicato o fallisce soft, Nora non promette nessun salvataggio
+- `assistant_persistent_operational_memory_write.ts` espone una frase deterministica di conferma basata sul modo decisionale
+- `3_groq_and_rag.ts` porta `noraPersistentOperationalMemoryUserConfirmation` in meta/log
+- la conferma non sostituisce la risposta operativa: viene aggiunta solo come nota finale sobria e solo quando non e gia presente una frase sulla memoria operativa
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_persistent_operational_memory_write.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -247,9 +257,10 @@
 - il gate dei candidati memoria ora distingue alta/media confidenza e spegne i presidi deboli senza intento di continuita
 - Nora ora puo salvare davvero in memoria DB solo quei candidati calibrati, con dedupe e soft-fail
 - Nora puo ora recuperare le decisioni salvate come continuita vera e non come semplice storico del giorno
+- Nora puo ora confermare il salvataggio solo quando il sistema ha scritto davvero la memoria
 - Gap adesso piu importante:
-- testare casi vivi end-to-end: salvataggio, dedupe e recupero della decisione Nora nel turno dopo
-- decidere se e quando mostrare all'utente una conferma esplicita di memoria salvata, solo dopo conferma sistema
+- testare casi vivi end-to-end: salvataggio, conferma, dedupe e recupero della decisione Nora nel turno dopo
+- verificare che i duplicati e i fallimenti soft non producano mai conferme visibili
 - Gap architetturale diventato urgente:
 - `app/api/assistant_v7/3_groq_and_rag.ts` e troppo pesante e va alleggerito con estrazioni mirate, senza rompere la regia Nora
 - Primo alleggerimento reale gia fatto e fermato consapevolmente a questo punto: per ora priorita all'intelligenza Nora, non a un nuovo taglio del monolite
@@ -266,7 +277,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.memory.10` Recupero operativo delle decisioni Nora salvate
+- `N.memory.11` Conferma utente solo dopo salvataggio memoria riuscito
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -294,28 +305,28 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.memory.10`
-- Obiettivo: far rientrare le decisioni Nora salvate come continuita operativa vera, recuperabile nel turno dopo
+- Nome blocco: `N.memory.11`
+- Obiettivo: far confermare a Nora il salvataggio memoria solo quando il writer ha davvero `saved=true`
 - Stato: chiuso localmente, non pushato; push solo dopo `verde` utente
 - Bersagli:
 - non riaprire `N.arch.1`
-- non cambiare la scrittura DB di `N.memory.9`
-- spostare `nora_persistent_operational_decision` nella continuita operativa, non nel day context
-- recuperare il `priority_kind` salvato dall'evidence invece di dedurlo solo dal testo
-- rendere visibile nei meta/log quando una priorita persistente viene da memoria Nora gia salvata
-- evitare che Nora dica "ho salvato" se sta solo recuperando una memoria gia esistente
+- non cambiare il gate dei candidati
+- anticipare la scrittura prima del `buildReply`
+- allegare conferma solo su `saved=true`
+- non confermare su duplicate, skipped, warning o write_failed
+- tenere una frase corta, operativa e da ristoratore
+- rendere il comportamento verificabile in meta/log
 - Criterio di riuscita:
-- le decisioni Nora salvate finiscono in `memoryContextItems`, non in `memoryDayContextItems`
-- il prompt di continuita dice come usarle senza promettere salvataggi nuovi
-- la bussola temporale classifica event/staff/reorder/delivery/handover/next_turn dall'evidence salvata
-- meta/log espongono `noraTemporalPersistentPrioritySavedByNora`
+- la risposta puo dire che il punto e stato lasciato in memoria solo se il writer ha salvato davvero
+- se il writer non salva, la risposta resta operativa ma senza promessa di memoria
+- `reply.answer`, memoria locale e log vedono la stessa risposta finale con eventuale conferma
+- meta/log espongono la frase `noraPersistentOperationalMemoryUserConfirmation`
 - Implementazione locale chiusa in questo step:
-- `assistant_memory_context.ts` tratta `nora_persistent_operational_decision` come continuita operativa e aggiunge regole prompt specifiche
-- `assistant_temporal_operational_intelligence.ts` legge `evidence.priority_kind` e segnala `persistentPrioritySavedByNora`
-- `3_groq_and_rag.ts` logga il flag saved-by-Nora in meta e log
+- `assistant_persistent_operational_memory_write.ts` espone la conferma deterministica post-save
+- `3_groq_and_rag.ts` scrive prima di creare il reply, aggiorna meta, allega la conferma solo su save reale e logga il risultato
 - Prossimo passo consigliato:
 - dopo verde e push, testare casi veri su evento futuro, ordine staff, riordino appena mandato e passaggio consegne
-- poi valutare `N.memory.11`: conferma utente esplicita solo quando il salvataggio e confermato dal sistema
+- poi valutare `N.memory.12`: test/strumentazione mirata su salvataggio, duplicate e recupero turno dopo
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -332,6 +343,7 @@
 - In `N.memory.8.check` questi candidati sono stati calibrati con confidence e gate piu stretto
 - In `N.memory.9` Nora scrive davvero in DB solo candidati calibrati high/medium, deduplicati e tenant-safe
 - In `N.memory.10` Nora recupera le decisioni salvate come continuita operativa confermata dal sistema
+- In `N.memory.11` Nora conferma all'utente la memoria lasciata viva solo dopo `saved=true`
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

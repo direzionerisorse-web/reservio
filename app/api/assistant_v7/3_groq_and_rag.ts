@@ -43,6 +43,7 @@ import {
   buildNoraPersistentOperationalMemoryCandidate,
 } from "./assistant_persistent_operational_memory_candidate";
 import {
+  buildNoraPersistentOperationalMemoryConfirmationLine,
   writeNoraPersistentOperationalMemoryCandidateSoft,
 } from "./assistant_persistent_operational_memory_write";
 
@@ -2855,6 +2856,51 @@ export async function processUserMessageWithGroqBrain(
     meta.flowSuggested = taskRuntimeActionPrecision.flowSuggested;
   }
 
+  const persistentOperationalMemoryWrite =
+    await writeNoraPersistentOperationalMemoryCandidateSoft({
+      restaurantId,
+      sessionId,
+      serviceDate: unified.directorContextDate,
+      userMessage: normalizedUserMessage,
+      candidate: persistentOperationalMemoryCandidate,
+      decision: persistentOperationalDecision,
+      temporalIntelligence: temporalOperationalIntelligence,
+    });
+
+  meta.noraPersistentOperationalMemoryWriteAttempted =
+    persistentOperationalMemoryWrite.attempted;
+  meta.noraPersistentOperationalMemorySaved =
+    persistentOperationalMemoryWrite.saved;
+  meta.noraPersistentOperationalMemoryWriteSkipped =
+    persistentOperationalMemoryWrite.skipped;
+  meta.noraPersistentOperationalMemoryWriteReason =
+    persistentOperationalMemoryWrite.reason;
+  meta.noraPersistentOperationalMemoryDuplicate =
+    persistentOperationalMemoryWrite.duplicate;
+  meta.noraPersistentOperationalMemoryItemId =
+    persistentOperationalMemoryWrite.memoryItemId;
+  meta.noraPersistentOperationalMemorySourceJobId =
+    persistentOperationalMemoryWrite.sourceJobId;
+  meta.noraPersistentOperationalMemoryDedupKey =
+    persistentOperationalMemoryWrite.dedupKey;
+  meta.noraPersistentOperationalMemoryWriteWarning =
+    persistentOperationalMemoryWrite.warning;
+
+  const persistentOperationalMemoryConfirmationLine =
+    buildNoraPersistentOperationalMemoryConfirmationLine({
+      write: persistentOperationalMemoryWrite,
+      candidate: persistentOperationalMemoryCandidate,
+    });
+  meta.noraPersistentOperationalMemoryUserConfirmation =
+    persistentOperationalMemoryConfirmationLine;
+
+  if (
+    persistentOperationalMemoryConfirmationLine &&
+    !String(finalAnswer || "").toLowerCase().includes("memoria operativa")
+  ) {
+    finalAnswer = `${String(finalAnswer || "").trim()}\n\n${persistentOperationalMemoryConfirmationLine}`;
+  }
+
   const reply = buildReply(finalAnswer, finalAction, meta);
 
   writeLocalInterlocutorMemory({
@@ -2898,36 +2944,6 @@ export async function processUserMessageWithGroqBrain(
         })
       : activeTaskState,
   });
-
-  const persistentOperationalMemoryWrite =
-    await writeNoraPersistentOperationalMemoryCandidateSoft({
-      restaurantId,
-      sessionId,
-      serviceDate: unified.directorContextDate,
-      userMessage: normalizedUserMessage,
-      candidate: persistentOperationalMemoryCandidate,
-      decision: persistentOperationalDecision,
-      temporalIntelligence: temporalOperationalIntelligence,
-    });
-
-  meta.noraPersistentOperationalMemoryWriteAttempted =
-    persistentOperationalMemoryWrite.attempted;
-  meta.noraPersistentOperationalMemorySaved =
-    persistentOperationalMemoryWrite.saved;
-  meta.noraPersistentOperationalMemoryWriteSkipped =
-    persistentOperationalMemoryWrite.skipped;
-  meta.noraPersistentOperationalMemoryWriteReason =
-    persistentOperationalMemoryWrite.reason;
-  meta.noraPersistentOperationalMemoryDuplicate =
-    persistentOperationalMemoryWrite.duplicate;
-  meta.noraPersistentOperationalMemoryItemId =
-    persistentOperationalMemoryWrite.memoryItemId;
-  meta.noraPersistentOperationalMemorySourceJobId =
-    persistentOperationalMemoryWrite.sourceJobId;
-  meta.noraPersistentOperationalMemoryDedupKey =
-    persistentOperationalMemoryWrite.dedupKey;
-  meta.noraPersistentOperationalMemoryWriteWarning =
-    persistentOperationalMemoryWrite.warning;
 
   await safeLogInteraction(
     normalizedUserMessage,
@@ -3052,6 +3068,8 @@ export async function processUserMessageWithGroqBrain(
         persistentOperationalMemoryWrite.dedupKey,
       nora_persistent_operational_memory_write_warning:
         persistentOperationalMemoryWrite.warning,
+      nora_persistent_operational_memory_user_confirmation:
+        persistentOperationalMemoryConfirmationLine,
       memory_day_risk_grounding_mode:
         operationalAnswerGrounding.memoryDayRiskGroundingMode,
       forced_grounded_operational_answer:

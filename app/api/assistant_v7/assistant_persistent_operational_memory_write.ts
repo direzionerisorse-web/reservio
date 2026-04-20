@@ -21,6 +21,27 @@ export type NoraPersistentOperationalMemoryWriteResult = {
   warning: string | null;
 };
 
+export function buildNoraPersistentOperationalMemoryConfirmationLine(args: {
+  write: NoraPersistentOperationalMemoryWriteResult;
+  candidate: NoraPersistentOperationalMemoryCandidate;
+}) {
+  if (!args.write.saved) return null;
+
+  switch (args.candidate.decisionMode) {
+    case "handover":
+      return "L'ho lasciato in memoria operativa per il passaggio consegne, cosi il prossimo turno lo ritrova agganciato.";
+    case "schedule":
+      return "L'ho lasciato in memoria operativa del locale, cosi resta vivo al prossimo controllo.";
+    case "close_now":
+      return "L'ho lasciato in memoria operativa del locale, cosi non si perde mentre chiudiamo questo punto.";
+    case "keep_under_watch":
+      return "L'ho lasciato in memoria operativa del locale, cosi resta sotto presidio senza diventare rumore.";
+    case "background":
+    default:
+      return "L'ho lasciato in memoria operativa del locale, cosi possiamo riprenderlo quando serve.";
+  }
+}
+
 const SUPABASE_URL =
   process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 

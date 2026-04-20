@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `f8ec09d`
+- Ultimo commit Nora pushato noto in continuita: `a769621`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.memory.10`
-- Stato step: chiuso localmente, non pushato; recupero operativo delle decisioni Nora salvate
+- Step corrente: `N.memory.11`
+- Stato step: chiuso localmente, non pushato; conferma utente solo dopo salvataggio memoria riuscito
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -162,6 +162,12 @@
 - la bussola temporale legge `evidence.priority_kind` delle decisioni Nora salvate per recuperare il dominio originale
 - le decisioni salvate da Nora ricevono un boost controllato nella scelta della priorita persistente
 - meta/log espongono `noraTemporalPersistentPrioritySavedByNora`
+- Step serio chiuso adesso:
+- Nora puo dire che un punto e stato lasciato in memoria operativa solo quando il writer torna `saved=true`
+- la scrittura memoria viene eseguita prima del `buildReply`, cosi la risposta finale puo conoscere l'esito reale
+- duplicate, skipped, warning o write_failed non generano conferma visibile
+- la frase di conferma e deterministica, corta e tarata sul modo decisionale: handover, schedule, close_now o presidio
+- meta/log espongono `noraPersistentOperationalMemoryUserConfirmation`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -180,9 +186,10 @@
 - In `N.memory.8.check` i candidati memoria sono stati calibrati con confidence e gate piu stretto
 - In `N.memory.9` Nora salva davvero solo candidati high/medium con dedupe, tenant-safety e soft-fail
 - In `N.memory.10` Nora recupera le decisioni salvate come continuita operativa confermata
+- In `N.memory.11` Nora conferma il salvataggio all'utente solo se il sistema ha davvero salvato
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.memory.10` come base
-- prossimo step consigliato: testare casi reali e valutare `N.memory.11`
-- focus naturale: conferma/visibilita utente solo quando il salvataggio e confermato dal sistema
+- usare `N.memory.11` come base
+- prossimo step consigliato: testare casi reali e valutare `N.memory.12`
+- focus naturale: test end-to-end su salvataggio, duplicate, conferma e recupero turno dopo
