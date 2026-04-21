@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `9dcb434`
+- Ultimo commit Nora pushato noto: `d06d552`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -67,8 +67,8 @@
 - fail-closed se una fonte e scaduta, assente, contraddittoria o non revisionata
 - Questo backlog non sostituisce i guardrail attuali: fino a quando non esiste la fonte ufficiale aggiornata, Nora resta su presidio operativo prudente e verifica con responsabile/consulente/fonte ufficiale
 - Anticipazione calcoli CCNL/costo lavoro:
-- Nora dovra saper trattare domande tipiche del ristoratore come "quanto mi costa assumerlo al 3 livello", netto in busta, contributi, periodo di prova, 13a/14a, ferie, malattia e costo azienda
-- questi calcoli non possono nascere da stime libere: serviranno fonti/versioni governate, data di validita, CCNL/livello, ore, imponibile, sede, consulente del lavoro o procedura tenant validata
+- Nora dovra saper trattare domande tipiche del ristoratore come "quanto mi costa assumere questa figura a questo livello", netto in busta, contributi, periodo di prova, 13a/14a, ferie, malattia e costo azienda
+- questi calcoli non possono nascere da stime libere o da un livello hardcoded: serviranno fonti/versioni governate, data di validita, CCNL/livello richiesto, ore, imponibile, sede, consulente del lavoro o procedura tenant validata
 - fino a `N.sources.official.1` o fase dedicata, Nora puo preparare struttura, input, tabella e percorso di verifica, ma non inventare aliquote, netti, contributi, prova o importi contrattuali
 - Anticipazione menu/food cost:
 - Nora dovra saper costruire menu, ricette, food cost, margini, prezzo consigliato, tabelle e file scaricabili
@@ -579,9 +579,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.human.1` Mossa conversazionale umana: Nora sceglie una forma viva di risposta prima della risposta finale, collegando postura, regole fonti, temi regolati e calcoli futuri senza inventare dati
+- `N.human.2` Rehearsal della risposta umana: Nora riceve prove concrete di apertura, prossima mossa, output utile e frasi vietate su strategia locale, CCNL/costo lavoro, food cost, allergeni, planning staff basato su dati WePAX e comando operativo
 - Fase successiva consigliata:
-- testare dal tenant reale le famiglie regolate e i primi prompt di calcolo CCNL/food cost leggendo `NORA_HUMAN_RESPONSE_MOVES` insieme a final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing/playbook e risposta finale prima di progettare `N.sources.official.1`
+- testare dal tenant reale le famiglie regolate e i primi prompt di calcolo CCNL/food cost leggendo `NORA_HUMAN_RESPONSE_REHEARSAL` e `NORA_HUMAN_RESPONSE_MOVES` insieme a final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing/playbook e risposta finale prima di progettare `N.sources.official.1`
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -613,8 +613,8 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.human.1`
-- Obiettivo: far scegliere a Nora una mossa conversazionale umana, da interlocutrice WePAX del ristorante, senza cambiare fatti, fonti o vincoli regolati
+- Nome blocco: `N.human.2`
+- Obiettivo: dare a Nora prove concrete di risposta viva e proprietaria, cosi la mossa umana non resta astratta ma diventa apertura, prossima mossa, output utile e frasi da evitare
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -623,17 +623,19 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- Nora riceve `NORA_HUMAN_RESPONSE_MOVES` con mossa, ragione, opening directive, mosse umane, mosse da evitare e disciplina domanda
-- le richieste su costo lavoro/CCNL/netto/contributi/prova/13a/14a vengono riconosciute come calcolo da strutturare, non da inventare
-- le richieste su menu/food cost vengono riconosciute come calcolo operativo possibile solo con input ricetta/costi/resa/scarto/prezzo
-- meta/log espongono audit su presa di posizione, una sola domanda, blocco chatbot generico, voce ristoratore, calcoli senza aliquote inventate e rispetto dei guardrail regolati
+- Nora riceve `NORA_HUMAN_RESPONSE_REHEARSAL` con casi concreti di strategia locale, costo lavoro/CCNL multi-livello, menu/food cost, allergene senza fonte, planning staff su dati WePAX e comando operativo
+- ogni caso contiene apertura viva, prossima mossa, output utile e frasi vietate
+- le richieste su costo lavoro/CCNL/netto/contributi/prova/13a/14a restano scaffold governato: niente aliquote, netti o importi inventati
+- le richieste su menu/food cost restano calcolo pratico su dati ricetta/costi/resa/scarto/prezzo forniti o tenant
+- sul planning staff Nora deve prima leggere prenotati, coperti, eventi, orari e turni disponibili in WePAX; chiede al ristoratore solo il dato mancante o incoerente
+- meta/log espongono verdict, casi, warning e booleani su apertura umana, presa di posizione/domanda singola, linguaggio da ristoratore, calcoli guardati e sicurezza regolata
 - il monolite `3_groq_and_rag.ts` resta invariato
 - Implementazione locale chiusa in questo step:
-- `assistant_nora_human_response_moves.ts` aggiunge la scelta deterministica della mossa umana e i guardrail per calcoli CCNL/food cost
-- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log della mossa umana
+- `assistant_nora_human_response_rehearsal.ts` aggiunge prove concrete di risposta umana e audit aggregato
+- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log della rehearsal umana
 - aggiornati i tre documenti di continuita
 - Prossimo passo consigliato:
-- dopo verde e push, testare dal tenant reale domande su allergeni, tracciabilita, freddo/scadenze, privacy, CCNL/costo assunzione e food cost leggendo `noraHumanResponseMoves*` insieme a rehearsal, contract, probe e live probe
+- dopo verde e push, testare dal tenant reale domande su allergeni, tracciabilita, freddo/scadenze, privacy, CCNL/costo assunzione e food cost leggendo `noraHumanResponseRehearsal*` e `noraHumanResponseMoves*` insieme a contract, probe e live probe
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -674,6 +676,7 @@
 - In `N.restaurant.9.check` Nora riceve un probe del contratto finale che controlla modo, no greenlight, procedura tenant, source-backed e stable practice prima della risposta
 - In `N.restaurant.10` Nora riceve una rehearsal di risposta regolata: frasi operative concrete per restare utile, viva e prudente sui casi regolati senza fonte
 - In `N.human.1` Nora riceve una mossa conversazionale umana prima della risposta finale: prende posizione, fa al massimo una domanda bloccante, evita tono chatbot e tratta CCNL/food cost come calcoli governati
+- In `N.human.2` Nora riceve una rehearsal della risposta umana: esempi concreti di apertura viva, prossima mossa, output utile e frasi vietate su strategia, CCNL/costo lavoro multi-livello, food cost, allergeni, planning staff basato su WePAX e comando operativo
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

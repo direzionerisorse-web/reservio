@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `9dcb434`
+- Ultimo commit Nora pushato noto in continuita: `d06d552`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.human.1`
-- Stato step: chiuso localmente; mossa conversazionale umana e guardrail calcoli aggiunti fuori da `3_groq_and_rag.ts`
+- Step corrente: `N.human.2`
+- Stato step: chiuso localmente; rehearsal della risposta umana aggiunta fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -29,7 +29,7 @@
 - Vincoli: ingestion controllata, niente scraping casuale, fonti versionate, validita temporale, stato revisione, citabilita esplicita, tenant/global scope, audit aggiornamento
 - Nora dovra rispondere nel merito solo quando la fonte e presente, valida, revisionata e citabile; altrimenti resta su presidio operativo prudente e verifica con responsabile/consulente/fonte ufficiale
 - Backlog calcoli governati:
-- CCNL/costo lavoro: domande su assunzione 3 livello, netto, costo azienda, contributi, periodo di prova, 13a/14a, ferie, malattia e busta paga richiedono fonti/versioni governate o consulente/procedura tenant; Nora puo preparare struttura e tabella ma non inventare importi
+- CCNL/costo lavoro: domande su assunzione a qualsiasi livello, netto, costo azienda, contributi, periodo di prova, 13a/14a, ferie, malattia e busta paga richiedono fonti/versioni governate o consulente/procedura tenant; Nora puo preparare struttura e tabella ma non inventare importi o fissare un livello hardcoded
 - Menu/food cost: Nora dovra costruire ricette, food cost, margini, prezzi e file scaricabili; puo usare formule operative stabili solo con ingredienti, grammature, costi, resa/scarto, porzioni e prezzo forniti o tenant
 
 ## Quadro Strategico Globale WePAX
@@ -408,6 +408,21 @@
 - controlli finali da eseguire utente: `npm run typecheck`
 - controlli finali da eseguire utente: `npm run lint`
 - controlli finali da eseguire utente: `npm run build`
+- Step serio chiuso adesso:
+- Nora riceve ora una rehearsal della risposta umana, non solo la scelta astratta della mossa
+- nuovo helper: `assistant_nora_human_response_rehearsal.ts`
+- `NORA_HUMAN_RESPONSE_REHEARSAL` prepara casi concreti: strategia locale, CCNL/costo assunzione multi-livello, menu/food cost, allergene senza fonte, planning staff su dati WePAX e comando operativo
+- ogni caso contiene apertura viva, prossima mossa, output utile e frasi vietate
+- il caso CCNL/costo lavoro impone scaffold governato e multi-livello: niente netto, contributi, periodo di prova, 13a/14a o importi senza fonte/procedura/payload
+- il caso menu/food cost resta operativo: formule e tabella solo con ricetta, ingredienti, grammature, costi, resa/scarto, porzioni e prezzo forniti o tenant
+- il caso planning staff impone di leggere prima prenotati, coperti, eventi, orari e turni in WePAX; Nora chiede al ristoratore solo se quel dato manca o e incoerente
+- meta/log espongono verdict, checked cases, passed/warning cases e booleani: apertura umana, posizione/domanda singola, linguaggio da ristoratore, calcoli guardati e regulated safe
+- `assistant_right_hemisphere_runtime.ts` porta il blocco in prompt, meta e log
+- `3_groq_and_rag.ts` resta invariato anche in questo step
+- controlli finali da eseguire utente: `npx eslint app/api/assistant_v7/assistant_nora_human_response_moves.ts app/api/assistant_v7/assistant_nora_human_response_rehearsal.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- controlli finali da eseguire utente: `npm run typecheck`
+- controlli finali da eseguire utente: `npm run lint`
+- controlli finali da eseguire utente: `npm run build`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -450,6 +465,7 @@
 - In `N.restaurant.9.check` Nora espone un probe del contratto finale: modo atteso, no greenlight, procedura tenant non normativa, source-backed solo payload e stable practice non ufficiale
 - In `N.restaurant.10` Nora espone una rehearsal di risposta regolata: esempi operativi vivi per presidio, figura, evidenze e prossima mossa sui casi regolati senza fonte
 - In `N.human.1` Nora espone una mossa conversazionale umana: prende posizione, fa una sola domanda se serve, evita tono chatbot e struttura calcoli CCNL/food cost senza inventare fonti o numeri
+- In `N.human.2` Nora espone una rehearsal della risposta umana: esempi concreti per strategia locale, CCNL/costo lavoro multi-livello, food cost, allergene, planning staff basato su dati WePAX e comando operativo
 - Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050

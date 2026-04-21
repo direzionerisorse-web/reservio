@@ -85,8 +85,8 @@ function detectCalculationIntent(userMessage: string): NoraCalculationIntent {
       /\bccnl\b/,
       /\bcontratt[oi]\b/,
       /\bassum\w*\b/,
-      /\b3\s*(livello|liv\.|lvl)\b/,
-      /\bterzo livello\b/,
+      /\b\d+\s*(livello|liv\.|lvl)\b/,
+      /\b(primo|secondo|terzo|quarto|quinto|sesto|settimo)\s+livello\b/,
       /\bstipendio\b/,
       /\bnetto\b/,
       /\bcosto azienda\b/,
@@ -171,7 +171,7 @@ function openingDirectiveForMove(
   calculationIntent: NoraCalculationIntent,
 ) {
   if (calculationIntent === "labor_ccnl_cost") {
-    return "Apri prendendo posizione: posso prepararti il calcolo, ma non invento netto, contributi, prova, 13a/14a o costo azienda senza fonte/assunzioni governate.";
+    return "Apri prendendo posizione: posso prepararti il calcolo per il livello corretto, ma non invento netto, contributi, prova, 13a/14a o costo azienda senza fonte/assunzioni governate.";
   }
 
   if (calculationIntent === "menu_food_cost") {
@@ -204,7 +204,7 @@ function buildHumanMoves(args: {
   if (args.calculationIntent === "labor_ccnl_cost") {
     return [
       "Riconosci la domanda tipica del ristoratore: costo azienda, netto, contributi, prova, 13a/14a, ferie e malattia.",
-      "Dichiara che il calcolo va fatto su CCNL, livello, ore, data, imponibile, sede e assunzioni fiscali/contributive governate.",
+      "Dichiara che il calcolo va fatto sul livello richiesto, con CCNL, ore, data, imponibile, sede e assunzioni fiscali/contributive governate.",
       "Prepara una tabella di input e output, ma non compilare aliquote, netti o importi non presenti in fonti/procedure/payload.",
       "Indica titolare/amministrazione e consulente del lavoro come verifica finale quando il tema diventa diritto/importi contrattuali.",
     ];
@@ -274,7 +274,7 @@ function buildAvoidMoves(calculationIntent: NoraCalculationIntent): string[] {
 
 function questionRuleFor(calculationIntent: NoraCalculationIntent) {
   if (calculationIntent === "labor_ccnl_cost") {
-    return "Se mancano dati, chiedi il dato bloccante piu importante tra CCNL/livello, ore, data, lordo/ral o fonte consulente; non aprire un questionario lungo.";
+    return "Prima usa eventuali dati tenant/procedura/fonte gia disponibili; se manca ancora qualcosa, chiedi un solo dato bloccante tra CCNL, livello, ore, data, lordo/ral o fonte consulente.";
   }
 
   if (calculationIntent === "menu_food_cost") {

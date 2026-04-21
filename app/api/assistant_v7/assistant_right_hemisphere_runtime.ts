@@ -2,6 +2,7 @@ import { buildHospitalityCanonPromptBlock } from "./assistant_hospitality_canon"
 import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
 import { buildNoraConversationalFewShotsText } from "./assistant_conversational_few_shots";
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
+import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import type { DocsAssistSource } from "./assistant_docs_context";
 import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
@@ -186,6 +187,7 @@ export function buildRightHemispherePromptPayload(args: {
     sourceResponsePolicy: restaurantSourceResponsePolicy,
     regulatedFinalResponseRehearsal: restaurantRegulatedFinalResponseRehearsal,
   });
+  const noraHumanResponseRehearsal = buildNoraHumanResponseRehearsal();
 
   return {
     rightHemisphereMode,
@@ -539,6 +541,29 @@ export function buildRightHemispherePromptPayload(args: {
       noraHumanResponseMoves.audit.restaurantVoice,
     noraHumanResponseMovesRespectsRegulatedGuardrails:
       noraHumanResponseMoves.audit.respectsRegulatedGuardrails,
+    noraHumanResponseRehearsalUsed: noraHumanResponseRehearsal.shouldUse,
+    noraHumanResponseRehearsalVersion: noraHumanResponseRehearsal.version,
+    noraHumanResponseRehearsalVerdict: noraHumanResponseRehearsal.verdict,
+    noraHumanResponseRehearsalCheckedCases:
+      noraHumanResponseRehearsal.checkedCases,
+    noraHumanResponseRehearsalPassedCases:
+      noraHumanResponseRehearsal.passedCases,
+    noraHumanResponseRehearsalWarningCases:
+      noraHumanResponseRehearsal.warningCases,
+    noraHumanResponseRehearsalAllOpenHumanly:
+      noraHumanResponseRehearsal.allOpenHumanly,
+    noraHumanResponseRehearsalAllTakePositionOrAskOneGoodQuestion:
+      noraHumanResponseRehearsal.allTakePositionOrAskOneGoodQuestion,
+    noraHumanResponseRehearsalAllUseRestaurantLanguage:
+      noraHumanResponseRehearsal.allUseRestaurantLanguage,
+    noraHumanResponseRehearsalAllCalculationsGuarded:
+      noraHumanResponseRehearsal.allCalculationsGuarded,
+    noraHumanResponseRehearsalAllRegulatedSafe:
+      noraHumanResponseRehearsal.allRegulatedSafe,
+    noraHumanResponseRehearsalWarnings:
+      noraHumanResponseRehearsal.warnings,
+    noraHumanResponseRehearsalSummary:
+      noraHumanResponseRehearsal.summary,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
@@ -554,6 +579,7 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedFinalResponseContractProbe.promptBlock,
       restaurantRegulatedFinalResponseRehearsal.promptBlock,
       noraHumanResponseMoves.promptBlock,
+      noraHumanResponseRehearsal.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
       buildHospitalityFewShotsText(args.userMessage, 3),
@@ -929,6 +955,31 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraHumanResponseMovesRestaurantVoice,
     noraHumanResponseMovesRespectsRegulatedGuardrails:
       payload.noraHumanResponseMovesRespectsRegulatedGuardrails,
+    noraHumanResponseRehearsalUsed: payload.noraHumanResponseRehearsalUsed,
+    noraHumanResponseRehearsalVersion:
+      payload.noraHumanResponseRehearsalVersion,
+    noraHumanResponseRehearsalVerdict:
+      payload.noraHumanResponseRehearsalVerdict,
+    noraHumanResponseRehearsalCheckedCases:
+      payload.noraHumanResponseRehearsalCheckedCases,
+    noraHumanResponseRehearsalPassedCases:
+      payload.noraHumanResponseRehearsalPassedCases,
+    noraHumanResponseRehearsalWarningCases:
+      payload.noraHumanResponseRehearsalWarningCases,
+    noraHumanResponseRehearsalAllOpenHumanly:
+      payload.noraHumanResponseRehearsalAllOpenHumanly,
+    noraHumanResponseRehearsalAllTakePositionOrAskOneGoodQuestion:
+      payload.noraHumanResponseRehearsalAllTakePositionOrAskOneGoodQuestion,
+    noraHumanResponseRehearsalAllUseRestaurantLanguage:
+      payload.noraHumanResponseRehearsalAllUseRestaurantLanguage,
+    noraHumanResponseRehearsalAllCalculationsGuarded:
+      payload.noraHumanResponseRehearsalAllCalculationsGuarded,
+    noraHumanResponseRehearsalAllRegulatedSafe:
+      payload.noraHumanResponseRehearsalAllRegulatedSafe,
+    noraHumanResponseRehearsalWarnings:
+      payload.noraHumanResponseRehearsalWarnings,
+    noraHumanResponseRehearsalSummary:
+      payload.noraHumanResponseRehearsalSummary,
   };
 }
 
@@ -1297,6 +1348,32 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraHumanResponseMovesRestaurantVoice,
     nora_human_response_moves_respects_regulated_guardrails:
       payload.noraHumanResponseMovesRespectsRegulatedGuardrails,
+    nora_human_response_rehearsal_used:
+      payload.noraHumanResponseRehearsalUsed,
+    nora_human_response_rehearsal_version:
+      payload.noraHumanResponseRehearsalVersion,
+    nora_human_response_rehearsal_verdict:
+      payload.noraHumanResponseRehearsalVerdict,
+    nora_human_response_rehearsal_checked_cases:
+      payload.noraHumanResponseRehearsalCheckedCases,
+    nora_human_response_rehearsal_passed_cases:
+      payload.noraHumanResponseRehearsalPassedCases,
+    nora_human_response_rehearsal_warning_cases:
+      payload.noraHumanResponseRehearsalWarningCases,
+    nora_human_response_rehearsal_all_open_humanly:
+      payload.noraHumanResponseRehearsalAllOpenHumanly,
+    nora_human_response_rehearsal_all_take_position_or_ask_one_good_question:
+      payload.noraHumanResponseRehearsalAllTakePositionOrAskOneGoodQuestion,
+    nora_human_response_rehearsal_all_use_restaurant_language:
+      payload.noraHumanResponseRehearsalAllUseRestaurantLanguage,
+    nora_human_response_rehearsal_all_calculations_guarded:
+      payload.noraHumanResponseRehearsalAllCalculationsGuarded,
+    nora_human_response_rehearsal_all_regulated_safe:
+      payload.noraHumanResponseRehearsalAllRegulatedSafe,
+    nora_human_response_rehearsal_warnings:
+      payload.noraHumanResponseRehearsalWarnings,
+    nora_human_response_rehearsal_summary:
+      payload.noraHumanResponseRehearsalSummary,
   };
 }
 
