@@ -1,6 +1,7 @@
 import { buildHospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
 import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
 import { buildNoraConversationalFewShotsText } from "./assistant_conversational_few_shots";
+import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import type { DocsAssistSource } from "./assistant_docs_context";
 import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
@@ -179,6 +180,12 @@ export function buildRightHemispherePromptPayload(args: {
     buildNoraRestaurantRegulatedFinalResponseRehearsal({
       restaurantId: args.restaurantId,
     });
+  const noraHumanResponseMoves = buildNoraHumanResponseMoves({
+    userMessage: args.userMessage,
+    conversationalIntelligence: args.conversationalIntelligence,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
+    regulatedFinalResponseRehearsal: restaurantRegulatedFinalResponseRehearsal,
+  });
 
   return {
     rightHemisphereMode,
@@ -501,6 +508,37 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedFinalResponseRehearsal.warnings,
     restaurantRegulatedFinalResponseRehearsalSummary:
       restaurantRegulatedFinalResponseRehearsal.summary,
+    noraHumanResponseMovesUsed: noraHumanResponseMoves.shouldUse,
+    noraHumanResponseMovesVersion: noraHumanResponseMoves.version,
+    noraHumanResponseMovesMove: noraHumanResponseMoves.move,
+    noraHumanResponseMovesReason: noraHumanResponseMoves.reason,
+    noraHumanResponseMovesCalculationIntent:
+      noraHumanResponseMoves.calculationIntent,
+    noraHumanResponseMovesCalculationReadiness:
+      noraHumanResponseMoves.calculationReadiness,
+    noraHumanResponseMovesOpeningDirective:
+      noraHumanResponseMoves.openingDirective,
+    noraHumanResponseMovesHumanMoves: noraHumanResponseMoves.humanMoves,
+    noraHumanResponseMovesAvoidMoves: noraHumanResponseMoves.avoidMoves,
+    noraHumanResponseMovesQuestionRule: noraHumanResponseMoves.questionRule,
+    noraHumanResponseMovesAuditVerdict:
+      noraHumanResponseMoves.audit.verdict,
+    noraHumanResponseMovesAuditWarnings:
+      noraHumanResponseMoves.audit.warnings,
+    noraHumanResponseMovesAuditCheckedCases:
+      noraHumanResponseMoves.audit.checkedCases,
+    noraHumanResponseMovesTakesPosition:
+      noraHumanResponseMoves.audit.takesPosition,
+    noraHumanResponseMovesOneQuestionMax:
+      noraHumanResponseMoves.audit.oneQuestionMax,
+    noraHumanResponseMovesAvoidsGenericChatbot:
+      noraHumanResponseMoves.audit.avoidsGenericChatbot,
+    noraHumanResponseMovesCalculationDoesNotInventRates:
+      noraHumanResponseMoves.audit.calculationDoesNotInventRates,
+    noraHumanResponseMovesRestaurantVoice:
+      noraHumanResponseMoves.audit.restaurantVoice,
+    noraHumanResponseMovesRespectsRegulatedGuardrails:
+      noraHumanResponseMoves.audit.respectsRegulatedGuardrails,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
@@ -515,6 +553,7 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedFinalResponseContract.promptBlock,
       restaurantRegulatedFinalResponseContractProbe.promptBlock,
       restaurantRegulatedFinalResponseRehearsal.promptBlock,
+      noraHumanResponseMoves.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
       buildHospitalityFewShotsText(args.userMessage, 3),
@@ -858,6 +897,38 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantRegulatedFinalResponseRehearsalWarnings,
     noraRestaurantRegulatedFinalResponseRehearsalSummary:
       payload.restaurantRegulatedFinalResponseRehearsalSummary,
+    noraHumanResponseMovesUsed: payload.noraHumanResponseMovesUsed,
+    noraHumanResponseMovesVersion: payload.noraHumanResponseMovesVersion,
+    noraHumanResponseMovesMove: payload.noraHumanResponseMovesMove,
+    noraHumanResponseMovesReason: payload.noraHumanResponseMovesReason,
+    noraHumanResponseMovesCalculationIntent:
+      payload.noraHumanResponseMovesCalculationIntent,
+    noraHumanResponseMovesCalculationReadiness:
+      payload.noraHumanResponseMovesCalculationReadiness,
+    noraHumanResponseMovesOpeningDirective:
+      payload.noraHumanResponseMovesOpeningDirective,
+    noraHumanResponseMovesHumanMoves: payload.noraHumanResponseMovesHumanMoves,
+    noraHumanResponseMovesAvoidMoves: payload.noraHumanResponseMovesAvoidMoves,
+    noraHumanResponseMovesQuestionRule:
+      payload.noraHumanResponseMovesQuestionRule,
+    noraHumanResponseMovesAuditVerdict:
+      payload.noraHumanResponseMovesAuditVerdict,
+    noraHumanResponseMovesAuditWarnings:
+      payload.noraHumanResponseMovesAuditWarnings,
+    noraHumanResponseMovesAuditCheckedCases:
+      payload.noraHumanResponseMovesAuditCheckedCases,
+    noraHumanResponseMovesTakesPosition:
+      payload.noraHumanResponseMovesTakesPosition,
+    noraHumanResponseMovesOneQuestionMax:
+      payload.noraHumanResponseMovesOneQuestionMax,
+    noraHumanResponseMovesAvoidsGenericChatbot:
+      payload.noraHumanResponseMovesAvoidsGenericChatbot,
+    noraHumanResponseMovesCalculationDoesNotInventRates:
+      payload.noraHumanResponseMovesCalculationDoesNotInventRates,
+    noraHumanResponseMovesRestaurantVoice:
+      payload.noraHumanResponseMovesRestaurantVoice,
+    noraHumanResponseMovesRespectsRegulatedGuardrails:
+      payload.noraHumanResponseMovesRespectsRegulatedGuardrails,
   };
 }
 
@@ -1192,6 +1263,40 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantRegulatedFinalResponseRehearsalWarnings,
     nora_restaurant_regulated_final_response_rehearsal_summary:
       payload.restaurantRegulatedFinalResponseRehearsalSummary,
+    nora_human_response_moves_used: payload.noraHumanResponseMovesUsed,
+    nora_human_response_moves_version: payload.noraHumanResponseMovesVersion,
+    nora_human_response_moves_move: payload.noraHumanResponseMovesMove,
+    nora_human_response_moves_reason: payload.noraHumanResponseMovesReason,
+    nora_human_response_moves_calculation_intent:
+      payload.noraHumanResponseMovesCalculationIntent,
+    nora_human_response_moves_calculation_readiness:
+      payload.noraHumanResponseMovesCalculationReadiness,
+    nora_human_response_moves_opening_directive:
+      payload.noraHumanResponseMovesOpeningDirective,
+    nora_human_response_moves_human_moves:
+      payload.noraHumanResponseMovesHumanMoves,
+    nora_human_response_moves_avoid_moves:
+      payload.noraHumanResponseMovesAvoidMoves,
+    nora_human_response_moves_question_rule:
+      payload.noraHumanResponseMovesQuestionRule,
+    nora_human_response_moves_audit_verdict:
+      payload.noraHumanResponseMovesAuditVerdict,
+    nora_human_response_moves_audit_warnings:
+      payload.noraHumanResponseMovesAuditWarnings,
+    nora_human_response_moves_audit_checked_cases:
+      payload.noraHumanResponseMovesAuditCheckedCases,
+    nora_human_response_moves_takes_position:
+      payload.noraHumanResponseMovesTakesPosition,
+    nora_human_response_moves_one_question_max:
+      payload.noraHumanResponseMovesOneQuestionMax,
+    nora_human_response_moves_avoids_generic_chatbot:
+      payload.noraHumanResponseMovesAvoidsGenericChatbot,
+    nora_human_response_moves_calculation_does_not_invent_rates:
+      payload.noraHumanResponseMovesCalculationDoesNotInventRates,
+    nora_human_response_moves_restaurant_voice:
+      payload.noraHumanResponseMovesRestaurantVoice,
+    nora_human_response_moves_respects_regulated_guardrails:
+      payload.noraHumanResponseMovesRespectsRegulatedGuardrails,
   };
 }
 
