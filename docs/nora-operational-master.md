@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `02b8102`
+- Ultimo commit Nora pushato noto: `946ba0c`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -414,6 +414,16 @@
 - `3_groq_and_rag.ts` non e stato modificato
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_response_playbook.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.restaurant.8`:
+- Nora riceve ora un probe end-to-end della catena regolata, non solo audit separati
+- nuovo helper: `app/api/assistant_v7/assistant_restaurant_regulated_chain_probe.ts`
+- il blocco `NORA_RESTAURANT_REGULATED_CHAIN_PROBE` verifica detector, governance fonti, registry controllata, policy risposta, advisor routing, playbook e audit componenti
+- la catena produce `verdict`, `chainMode`, warning stabili e booleani di coerenza: detector/governance, registry/governance, policy/registry, advisor/policy, playbook/policy, audit
+- se il verdict e warning, Nora deve restare su presidio prudente e non dare via libera regolato
+- `assistant_right_hemisphere_runtime.ts` aggancia il probe nei prompt block e nei meta/log tramite builder dedicati
+- `3_groq_and_rag.ts` non e stato modificato
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_chain_probe.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -452,6 +462,7 @@
 - Nora ora ha anche una policy di risposta fonti: non basta avere docs generici per rispondere su temi regolati, serve fonte regolata citabile oppure Nora resta in presidio prudente
 - Nora ora espone anche un audit della policy fonti per capire se la risposta sta rispettando citazioni, fail-closed regolato, stable practice e procedure tenant
 - Nora ora riconosce topic regolati ristorativi piu larghi: allergeni/intolleranze, tracciabilita, scadenze, catena del freddo, temperature frigo/freezer e contaminazione entrano nel fail-closed quando mancano fonti adeguate
+- Nora ora ha anche un probe end-to-end per vedere se tutta la catena regolata resta coerente prima della risposta finale
 - Gap adesso piu importante:
 - testare casi vivi end-to-end usando contract memoria e regia conversazionale: evento, staff, riordino, consegna, handover e domande strategiche del ristoratore
 - verificare nel DB che dedupe, verifica post-write e recupero turno dopo corrispondano ai contract esposti
@@ -472,7 +483,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.restaurant.7.check` Audit playbook risposta regolata: presidio utile, procedure non normative, fonti solo da payload e disciplina domande
+- `N.restaurant.8` Probe end-to-end catena regolata: detector, fonti, registry, policy, advisor, playbook e audit allineati
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -503,8 +514,8 @@
 - questa fase dovra permettere risposte piu esaustive solo quando la fonte e presente, valida, revisionata e citabile
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.restaurant.7.check`
-- Obiettivo: rendere verificabile il playbook di risposta regolata, senza ingrandire `3_groq_and_rag.ts`
+- Nome blocco: `N.restaurant.8`
+- Obiettivo: rendere verificabile end-to-end la catena regolata Nora, senza ingrandire `3_groq_and_rag.ts`
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -513,18 +524,17 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- l'audit conferma che il fail-closed resta utile e non diventa rifiuto secco
-- l'audit conferma che procedure tenant non vengono spacciate per normativa
-- l'audit conferma che source-backed richiede fonti presenti nel payload
-- l'audit conferma la disciplina delle domande
+- il probe conferma coerenza tra detector, governance fonti, registry, policy, advisor, playbook e audit
+- il probe distingue `regulated_missing_source`, `regulated_source_backed`, `tenant_procedure`, `stable_practice` e `not_regulated`
+- se un punto della catena diverge, Nora riceve warning stabili e resta in presidio prudente
 - i nuovi meta/log passano dai builder dell'emisfero destro e non dal monolite
 - lint e typecheck restano verdi
 - Implementazione locale chiusa in questo step:
-- `assistant_restaurant_regulated_response_playbook.ts` aggiunge audit verdict, warning, checked cases e booleani guardrail
-- `assistant_right_hemisphere_runtime.ts` aggancia l'audit del playbook nei meta/log
+- `assistant_restaurant_regulated_chain_probe.ts` aggiunge il contratto end-to-end della catena regolata
+- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del chain probe
 - `3_groq_and_rag.ts` non e stato modificato
 - Prossimo passo consigliato:
-- dopo verde e push, testare tenant reale guardando audit routing, audit playbook e risposta finale su allergene/intolleranza, tracciabilita/scadenze, temperatura frigo, CCNL, privacy e NAS/ASL senza fonte regolata citabile
+- dopo verde e push, testare tenant reale guardando chain probe, audit routing, audit playbook e risposta finale su allergene/intolleranza, tracciabilita/scadenze, temperatura frigo, CCNL, privacy e NAS/ASL senza fonte regolata citabile
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -559,6 +569,7 @@
 - In `N.restaurant.6.check` questo routing e ora verificabile con audit deterministic-first su casi ristorativi realistici prima della risposta finale
 - In `N.restaurant.7` Nora riceve una grammatica di risposta regolata: presidio, verifica, figure, evidenze e prossima mossa, evitando tono burocratico e fonti inventate
 - In `N.restaurant.7.check` anche quella grammatica e verificabile: utile in fail-closed, non normativa su procedure tenant, source-backed solo con payload e domande disciplinate
+- In `N.restaurant.8` Nora riceve un probe end-to-end che controlla se detector, fonti, registry, policy, advisor, playbook e audit stanno dicendo la stessa cosa
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
@@ -566,7 +577,7 @@
 - non toccare home marketing, routing, login, middleware o admin salvo richiesta esplicita
 - continua sul brain Nora: memoria viva, priorita persistenti, eventi/staff/riordini/consegne e futuro operativo
 - continua su sapere ristorativo proprietario: fonti controllate, standard tenant, menu, costi, staff, eventi, reputazione e procedure operative del locale
-- prossimo passo naturale: test end-to-end nel tenant reale della policy fonti su temi regolati, procedure tenant e mestiere stabile, aggiungendo eventuali nuovi segnali solo in helper collegati
+- prossimo passo naturale: test end-to-end nel tenant reale della catena regolata, usando il chain probe prima di ampliare davvero le fonti
 - tenere in backlog, dopo Nora proprietaria AI e Brain/Director, la costruzione di `N.sources.official.1`: fonti ufficiali aggiornabili e governate per CCNL, NAS/ASL, HACCP, privacy e consulenti, con validita/versione/revisione e citazioni solo quando realmente disponibili
 - chiudi uno step serio end-to-end, aggiorna sempre questi tre documenti, controlli finali come comandi, push solo dopo `verde`
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale

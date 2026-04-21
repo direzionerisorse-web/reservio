@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `02b8102`
+- Ultimo commit Nora pushato noto in continuita: `946ba0c`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.restaurant.7.check`
-- Stato step: chiuso localmente; audit playbook risposta regolata aggiunto fuori da `3_groq_and_rag.ts`
+- Step corrente: `N.restaurant.8`
+- Stato step: chiuso localmente; probe end-to-end catena regolata aggiunto fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -316,6 +316,16 @@
 - `3_groq_and_rag.ts` resta invariato anche in questo step
 - verifica reale: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_response_playbook.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale: `npm run typecheck`
+- Step serio chiuso adesso:
+- Nora riceve ora un probe end-to-end della catena regolata
+- nuovo helper: `assistant_restaurant_regulated_chain_probe.ts`
+- il probe confronta detector, governance fonti, registry controllata, policy risposta, advisor routing, playbook e audit componenti prima della risposta finale
+- espone `verdict`, `chainMode`, warning stabili, checked stages e booleani di coerenza per capire dove la catena si rompe
+- se un tema regolato ha fonte mancante o segnali divergenti, Nora resta in presidio prudente e non da via libera normativo
+- `assistant_right_hemisphere_runtime.ts` porta il probe in prompt block, meta e log
+- `3_groq_and_rag.ts` resta invariato anche in questo step
+- verifica reale: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_chain_probe.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica reale: `npm run typecheck`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -352,10 +362,11 @@
 - In `N.restaurant.6.check` quel routing e verificabile con audit deterministic-first su celiaco/glutine, frigo, lotto, CCNL, privacy e NAS/ASL
 - In `N.restaurant.7` Nora riceve una forma di risposta regolata piu viva: apertura sul rischio, verifica, figure, evidenze, prossima mossa e niente consulenza normativa inventata
 - In `N.restaurant.7.check` il playbook regolato espone audit per confermare che Nora resti utile, fontata quando serve e non burocratica
+- In `N.restaurant.8` Nora espone un probe end-to-end per verificare coerenza tra detector, fonti, registry, policy, advisor, playbook e audit prima della risposta finale
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
 - usare `N.arch.guard.1` come base
-- prossimo step consigliato: testare sul tenant reale la policy fonti con allergene/intolleranza, tracciabilita/scadenze e temperature frigo senza fonte regolata citabile
-- focus naturale: validare casi vivi prima di ampliare davvero le fonti, tenendo i nuovi segnali fuori da `3_groq_and_rag.ts`
+- prossimo step consigliato: testare sul tenant reale il chain probe con allergene/intolleranza, tracciabilita/scadenze, temperature frigo, CCNL, privacy e NAS/ASL senza fonte regolata citabile
+- focus naturale: usare il verdict end-to-end prima di ampliare davvero le fonti, tenendo i nuovi segnali fuori da `3_groq_and_rag.ts`

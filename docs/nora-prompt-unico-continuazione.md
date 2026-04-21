@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `02b8102`
+- Ultimo commit Nora pushato noto: `946ba0c`
 - Ultimo commit main noto al passaggio: `0c38f15`
 
 ### Direzione vera del ramo
@@ -208,7 +208,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `02b8102`
+- ultimo commit Nora pushato noto: `946ba0c`
 - ultimo commit main noto al passaggio: `0c38f15`
 
 Direzione viva:
@@ -248,6 +248,7 @@ Stato reale da assumere come base:
 - `N.restaurant.6.check` ha introdotto audit deterministic-first del routing regolato: celiaco/glutine, frigo, lotto, CCNL, privacy e NAS/ASL sono scenari verificabili nei meta/log
 - `N.restaurant.7` ha introdotto un playbook di risposta regolata: Nora apre dal presidio, poi verifica/fonte/procedura, figura competente, evidenze e prossima mossa
 - `N.restaurant.7.check` ha introdotto audit deterministic-first del playbook: fail-closed utile, procedura tenant non normativa, fonti solo da payload e disciplina domande
+- `N.restaurant.8` ha introdotto un probe end-to-end della catena regolata: detector, governance fonti, registry, policy, advisor, playbook e audit componenti devono restare coerenti
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
@@ -275,6 +276,7 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` riceve dai builder runtime anche audit del routing regolato: verdict, summary, warning, checked cases e booleani scenario
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraRestaurantRegulatedResponsePlaybook*`: mode, apertura, mosse risposta, tono vietato e disciplina domande
 - `3_groq_and_rag.ts` riceve dai builder runtime anche audit del playbook regolato: verdict, summary, warning, checked cases e booleani guardrail
+- `3_groq_and_rag.ts` riceve dai builder runtime anche `noraRestaurantRegulatedChainProbe*`: verdict, chain mode, warning, checked stages e booleani di coerenza end-to-end
 - `3_groq_and_rag.ts` non deve piu ospitare direttamente la mappatura lunga di questi meta/log: usa `buildRightHemispherePromptPayloadMeta` e `buildRightHemispherePromptPayloadLogMeta`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_few_shots.ts`
@@ -287,6 +289,7 @@ Stato reale da assumere come base:
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_regulated_topics.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_regulated_advisors.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_regulated_response_playbook.ts`
+- nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_regulated_chain_probe.ts`
 - `assistant_docs_context.ts` arricchisce le fonti `ai_docs` con id, updatedAt, tags e meta normalizzata per provenance piu ricca
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 - `assistant_memory_context.ts` include ora anche `nora_persistent_operational_decision` nel carryover
@@ -306,6 +309,11 @@ File Nora vivi da verificare subito:
 - `app/api/assistant_v7/assistant_tenant_restaurant_convergence.ts`
 - `app/api/assistant_v7/assistant_restaurant_source_governance.ts`
 - `app/api/assistant_v7/assistant_restaurant_controlled_sources.ts`
+- `app/api/assistant_v7/assistant_restaurant_source_response_policy.ts`
+- `app/api/assistant_v7/assistant_restaurant_regulated_topics.ts`
+- `app/api/assistant_v7/assistant_restaurant_regulated_advisors.ts`
+- `app/api/assistant_v7/assistant_restaurant_regulated_response_playbook.ts`
+- `app/api/assistant_v7/assistant_restaurant_regulated_chain_probe.ts`
 
 Regole vive:
 - uno step alla volta
@@ -321,7 +329,7 @@ Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - testare casi veri su eventi, staff, riordini, consegne e memoria del turno dopo
 - testare sul tenant reale la registry controllata di fonti ristorative e procedure tenant: menu, standard, abitudini, normativa/procedure ufficiali solo se fontate
-- prossimo passo naturale: test vivo di `N.restaurant.7.check` sul tenant reale prima di ampliare davvero le fonti
+- prossimo passo naturale: test vivo di `N.restaurant.8` sul tenant reale prima di ampliare davvero le fonti
 - vincolo operativo: non ingrandire `3_groq_and_rag.ts`; creare o usare file collegati per nuovi segnali Nora
 - backlog da non dimenticare: `N.sources.official.1` dopo Nora proprietaria AI + Brain/Director, con ingestion controllata, provenance, versione, valid_from/valid_to, revisione, citabilita e refresh delle fonti ufficiali/tenant
 

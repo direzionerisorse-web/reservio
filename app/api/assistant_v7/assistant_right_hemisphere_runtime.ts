@@ -7,6 +7,7 @@ import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import { buildRestaurantOperationsKnowledgeBlock } from "./assistant_restaurant_operations_router";
 import { buildNoraControlledRestaurantSourceIngestion } from "./assistant_restaurant_controlled_sources";
 import { buildNoraRestaurantRegulatedAdvisorRouting } from "./assistant_restaurant_regulated_advisors";
+import { buildNoraRestaurantRegulatedChainProbe } from "./assistant_restaurant_regulated_chain_probe";
 import { buildNoraRestaurantRegulatedResponsePlaybook } from "./assistant_restaurant_regulated_response_playbook";
 import { buildNoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
 import { buildNoraRestaurantSourceGovernance } from "./assistant_restaurant_source_governance";
@@ -144,6 +145,15 @@ export function buildRightHemispherePromptPayload(args: {
     buildNoraRestaurantRegulatedResponsePlaybook({
       sourceResponsePolicy: restaurantSourceResponsePolicy,
       regulatedAdvisorRouting: restaurantRegulatedAdvisorRouting,
+    });
+  const restaurantRegulatedChainProbe =
+    buildNoraRestaurantRegulatedChainProbe({
+      userMessage: args.userMessage,
+      sourceGovernance: restaurantSourceGovernance,
+      controlledSourceIngestion,
+      sourceResponsePolicy: restaurantSourceResponsePolicy,
+      regulatedAdvisorRouting: restaurantRegulatedAdvisorRouting,
+      regulatedResponsePlaybook: restaurantRegulatedResponsePlaybook,
     });
 
   return {
@@ -308,6 +318,36 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedResponsePlaybook.audit.sourceBackedRequiresPayloadSources,
     restaurantRegulatedResponsePlaybookQuestionDisciplineEnforced:
       restaurantRegulatedResponsePlaybook.audit.questionDisciplineEnforced,
+    restaurantRegulatedChainProbeUsed:
+      restaurantRegulatedChainProbe.shouldUse,
+    restaurantRegulatedChainProbeVersion:
+      restaurantRegulatedChainProbe.version,
+    restaurantRegulatedChainProbeVerdict:
+      restaurantRegulatedChainProbe.verdict,
+    restaurantRegulatedChainProbeChainMode:
+      restaurantRegulatedChainProbe.chainMode,
+    restaurantRegulatedChainProbeReason:
+      restaurantRegulatedChainProbe.reason,
+    restaurantRegulatedChainProbeRegulatedTopicLabels:
+      restaurantRegulatedChainProbe.regulatedTopicLabels,
+    restaurantRegulatedChainProbeDetectorMatchesGovernance:
+      restaurantRegulatedChainProbe.detectorMatchesGovernance,
+    restaurantRegulatedChainProbeRegistryMatchesGovernance:
+      restaurantRegulatedChainProbe.registryMatchesGovernance,
+    restaurantRegulatedChainProbePolicyMatchesRegistry:
+      restaurantRegulatedChainProbe.policyMatchesRegistry,
+    restaurantRegulatedChainProbeAdvisorFollowsPolicy:
+      restaurantRegulatedChainProbe.advisorFollowsPolicy,
+    restaurantRegulatedChainProbePlaybookFollowsPolicy:
+      restaurantRegulatedChainProbe.playbookFollowsPolicy,
+    restaurantRegulatedChainProbeAuditsPassing:
+      restaurantRegulatedChainProbe.auditsPassing,
+    restaurantRegulatedChainProbeCheckedStages:
+      restaurantRegulatedChainProbe.checkedStages,
+    restaurantRegulatedChainProbeWarnings:
+      restaurantRegulatedChainProbe.warnings,
+    restaurantRegulatedChainProbeSummary:
+      restaurantRegulatedChainProbe.summary,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
@@ -317,6 +357,7 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceResponsePolicy.promptBlock,
       restaurantRegulatedAdvisorRouting.promptBlock,
       restaurantRegulatedResponsePlaybook.promptBlock,
+      restaurantRegulatedChainProbe.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
       buildHospitalityFewShotsText(args.userMessage, 3),
@@ -504,6 +545,36 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantRegulatedResponsePlaybookSourceBackedRequiresPayloadSources,
     noraRestaurantRegulatedResponsePlaybookQuestionDisciplineEnforced:
       payload.restaurantRegulatedResponsePlaybookQuestionDisciplineEnforced,
+    noraRestaurantRegulatedChainProbeUsed:
+      payload.restaurantRegulatedChainProbeUsed,
+    noraRestaurantRegulatedChainProbeVersion:
+      payload.restaurantRegulatedChainProbeVersion,
+    noraRestaurantRegulatedChainProbeVerdict:
+      payload.restaurantRegulatedChainProbeVerdict,
+    noraRestaurantRegulatedChainProbeChainMode:
+      payload.restaurantRegulatedChainProbeChainMode,
+    noraRestaurantRegulatedChainProbeReason:
+      payload.restaurantRegulatedChainProbeReason,
+    noraRestaurantRegulatedChainProbeRegulatedTopicLabels:
+      payload.restaurantRegulatedChainProbeRegulatedTopicLabels,
+    noraRestaurantRegulatedChainProbeDetectorMatchesGovernance:
+      payload.restaurantRegulatedChainProbeDetectorMatchesGovernance,
+    noraRestaurantRegulatedChainProbeRegistryMatchesGovernance:
+      payload.restaurantRegulatedChainProbeRegistryMatchesGovernance,
+    noraRestaurantRegulatedChainProbePolicyMatchesRegistry:
+      payload.restaurantRegulatedChainProbePolicyMatchesRegistry,
+    noraRestaurantRegulatedChainProbeAdvisorFollowsPolicy:
+      payload.restaurantRegulatedChainProbeAdvisorFollowsPolicy,
+    noraRestaurantRegulatedChainProbePlaybookFollowsPolicy:
+      payload.restaurantRegulatedChainProbePlaybookFollowsPolicy,
+    noraRestaurantRegulatedChainProbeAuditsPassing:
+      payload.restaurantRegulatedChainProbeAuditsPassing,
+    noraRestaurantRegulatedChainProbeCheckedStages:
+      payload.restaurantRegulatedChainProbeCheckedStages,
+    noraRestaurantRegulatedChainProbeWarnings:
+      payload.restaurantRegulatedChainProbeWarnings,
+    noraRestaurantRegulatedChainProbeSummary:
+      payload.restaurantRegulatedChainProbeSummary,
   };
 }
 
@@ -682,6 +753,36 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantRegulatedResponsePlaybookSourceBackedRequiresPayloadSources,
     nora_restaurant_regulated_response_playbook_question_discipline_enforced:
       payload.restaurantRegulatedResponsePlaybookQuestionDisciplineEnforced,
+    nora_restaurant_regulated_chain_probe_used:
+      payload.restaurantRegulatedChainProbeUsed,
+    nora_restaurant_regulated_chain_probe_version:
+      payload.restaurantRegulatedChainProbeVersion,
+    nora_restaurant_regulated_chain_probe_verdict:
+      payload.restaurantRegulatedChainProbeVerdict,
+    nora_restaurant_regulated_chain_probe_chain_mode:
+      payload.restaurantRegulatedChainProbeChainMode,
+    nora_restaurant_regulated_chain_probe_reason:
+      payload.restaurantRegulatedChainProbeReason,
+    nora_restaurant_regulated_chain_probe_regulated_topic_labels:
+      payload.restaurantRegulatedChainProbeRegulatedTopicLabels,
+    nora_restaurant_regulated_chain_probe_detector_matches_governance:
+      payload.restaurantRegulatedChainProbeDetectorMatchesGovernance,
+    nora_restaurant_regulated_chain_probe_registry_matches_governance:
+      payload.restaurantRegulatedChainProbeRegistryMatchesGovernance,
+    nora_restaurant_regulated_chain_probe_policy_matches_registry:
+      payload.restaurantRegulatedChainProbePolicyMatchesRegistry,
+    nora_restaurant_regulated_chain_probe_advisor_follows_policy:
+      payload.restaurantRegulatedChainProbeAdvisorFollowsPolicy,
+    nora_restaurant_regulated_chain_probe_playbook_follows_policy:
+      payload.restaurantRegulatedChainProbePlaybookFollowsPolicy,
+    nora_restaurant_regulated_chain_probe_audits_passing:
+      payload.restaurantRegulatedChainProbeAuditsPassing,
+    nora_restaurant_regulated_chain_probe_checked_stages:
+      payload.restaurantRegulatedChainProbeCheckedStages,
+    nora_restaurant_regulated_chain_probe_warnings:
+      payload.restaurantRegulatedChainProbeWarnings,
+    nora_restaurant_regulated_chain_probe_summary:
+      payload.restaurantRegulatedChainProbeSummary,
   };
 }
 
