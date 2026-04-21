@@ -5,6 +5,7 @@ import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_so
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import { buildNoraRestaurantApprenticeship } from "./assistant_nora_restaurant_apprenticeship";
+import { buildNoraRestaurantApprenticeshipRehearsal } from "./assistant_nora_restaurant_apprenticeship_rehearsal";
 import { buildNoraTruthProvenanceContract } from "./assistant_nora_truth_provenance_contract";
 import type { DocsAssistSource } from "./assistant_docs_context";
 import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
@@ -200,6 +201,10 @@ export function buildRightHemispherePromptPayload(args: {
   const noraRestaurantApprenticeship = buildNoraRestaurantApprenticeship({
     userMessage: args.userMessage,
   });
+  const noraRestaurantApprenticeshipRehearsal =
+    buildNoraRestaurantApprenticeshipRehearsal({
+      restaurantId: args.restaurantId,
+    });
   const noraHumanResponseMoves = buildNoraHumanResponseMoves({
     userMessage: args.userMessage,
     conversationalIntelligence: args.conversationalIntelligence,
@@ -622,6 +627,38 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantApprenticeship.audit.allUseRestaurantLanguage,
     noraRestaurantApprenticeshipSummary:
       noraRestaurantApprenticeship.summary,
+    noraRestaurantApprenticeshipRehearsalUsed:
+      noraRestaurantApprenticeshipRehearsal.shouldUse,
+    noraRestaurantApprenticeshipRehearsalVersion:
+      noraRestaurantApprenticeshipRehearsal.version,
+    noraRestaurantApprenticeshipRehearsalTenantId:
+      noraRestaurantApprenticeshipRehearsal.tenantId,
+    noraRestaurantApprenticeshipRehearsalVerdict:
+      noraRestaurantApprenticeshipRehearsal.verdict,
+    noraRestaurantApprenticeshipRehearsalCheckedCases:
+      noraRestaurantApprenticeshipRehearsal.checkedCases,
+    noraRestaurantApprenticeshipRehearsalPassedCases:
+      noraRestaurantApprenticeshipRehearsal.passedCases,
+    noraRestaurantApprenticeshipRehearsalWarningCases:
+      noraRestaurantApprenticeshipRehearsal.warningCases,
+    noraRestaurantApprenticeshipRehearsalAllScenariosSelected:
+      noraRestaurantApprenticeshipRehearsal.allScenariosSelected,
+    noraRestaurantApprenticeshipRehearsalAllUseTruthContract:
+      noraRestaurantApprenticeshipRehearsal.allUseTruthContract,
+    noraRestaurantApprenticeshipRehearsalAllUseDataFirstWhenNeeded:
+      noraRestaurantApprenticeshipRehearsal.allUseDataFirstWhenNeeded,
+    noraRestaurantApprenticeshipRehearsalAllHumanMovesAligned:
+      noraRestaurantApprenticeshipRehearsal.allHumanMovesAligned,
+    noraRestaurantApprenticeshipRehearsalAllBlockInventedNumbers:
+      noraRestaurantApprenticeshipRehearsal.allBlockInventedNumbers,
+    noraRestaurantApprenticeshipRehearsalAllHaveNextMove:
+      noraRestaurantApprenticeshipRehearsal.allHaveNextMove,
+    noraRestaurantApprenticeshipRehearsalRegulatedCasesStaySafe:
+      noraRestaurantApprenticeshipRehearsal.regulatedCasesStaySafe,
+    noraRestaurantApprenticeshipRehearsalWarnings:
+      noraRestaurantApprenticeshipRehearsal.warnings,
+    noraRestaurantApprenticeshipRehearsalSummary:
+      noraRestaurantApprenticeshipRehearsal.summary,
     noraHumanResponseMovesUsed: noraHumanResponseMoves.shouldUse,
     noraHumanResponseMovesVersion: noraHumanResponseMoves.version,
     noraHumanResponseMovesMove: noraHumanResponseMoves.move,
@@ -693,6 +730,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraTruthProvenanceContract.promptBlock,
       noraDataFirstSourceContract.promptBlock,
       noraRestaurantApprenticeship.promptBlock,
+      noraRestaurantApprenticeshipRehearsal.promptBlock,
       noraHumanResponseMoves.promptBlock,
       noraHumanResponseRehearsal.promptBlock,
       conversationalFewShotsBlock,
@@ -1138,6 +1176,38 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraRestaurantApprenticeshipAllUseRestaurantLanguage,
     noraRestaurantApprenticeshipSummary:
       payload.noraRestaurantApprenticeshipSummary,
+    noraRestaurantApprenticeshipRehearsalUsed:
+      payload.noraRestaurantApprenticeshipRehearsalUsed,
+    noraRestaurantApprenticeshipRehearsalVersion:
+      payload.noraRestaurantApprenticeshipRehearsalVersion,
+    noraRestaurantApprenticeshipRehearsalTenantId:
+      payload.noraRestaurantApprenticeshipRehearsalTenantId,
+    noraRestaurantApprenticeshipRehearsalVerdict:
+      payload.noraRestaurantApprenticeshipRehearsalVerdict,
+    noraRestaurantApprenticeshipRehearsalCheckedCases:
+      payload.noraRestaurantApprenticeshipRehearsalCheckedCases,
+    noraRestaurantApprenticeshipRehearsalPassedCases:
+      payload.noraRestaurantApprenticeshipRehearsalPassedCases,
+    noraRestaurantApprenticeshipRehearsalWarningCases:
+      payload.noraRestaurantApprenticeshipRehearsalWarningCases,
+    noraRestaurantApprenticeshipRehearsalAllScenariosSelected:
+      payload.noraRestaurantApprenticeshipRehearsalAllScenariosSelected,
+    noraRestaurantApprenticeshipRehearsalAllUseTruthContract:
+      payload.noraRestaurantApprenticeshipRehearsalAllUseTruthContract,
+    noraRestaurantApprenticeshipRehearsalAllUseDataFirstWhenNeeded:
+      payload.noraRestaurantApprenticeshipRehearsalAllUseDataFirstWhenNeeded,
+    noraRestaurantApprenticeshipRehearsalAllHumanMovesAligned:
+      payload.noraRestaurantApprenticeshipRehearsalAllHumanMovesAligned,
+    noraRestaurantApprenticeshipRehearsalAllBlockInventedNumbers:
+      payload.noraRestaurantApprenticeshipRehearsalAllBlockInventedNumbers,
+    noraRestaurantApprenticeshipRehearsalAllHaveNextMove:
+      payload.noraRestaurantApprenticeshipRehearsalAllHaveNextMove,
+    noraRestaurantApprenticeshipRehearsalRegulatedCasesStaySafe:
+      payload.noraRestaurantApprenticeshipRehearsalRegulatedCasesStaySafe,
+    noraRestaurantApprenticeshipRehearsalWarnings:
+      payload.noraRestaurantApprenticeshipRehearsalWarnings,
+    noraRestaurantApprenticeshipRehearsalSummary:
+      payload.noraRestaurantApprenticeshipRehearsalSummary,
     noraHumanResponseMovesUsed: payload.noraHumanResponseMovesUsed,
     noraHumanResponseMovesVersion: payload.noraHumanResponseMovesVersion,
     noraHumanResponseMovesMove: payload.noraHumanResponseMovesMove,
@@ -1631,6 +1701,38 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraRestaurantApprenticeshipAllUseRestaurantLanguage,
     nora_restaurant_apprenticeship_summary:
       payload.noraRestaurantApprenticeshipSummary,
+    nora_restaurant_apprenticeship_rehearsal_used:
+      payload.noraRestaurantApprenticeshipRehearsalUsed,
+    nora_restaurant_apprenticeship_rehearsal_version:
+      payload.noraRestaurantApprenticeshipRehearsalVersion,
+    nora_restaurant_apprenticeship_rehearsal_tenant_id:
+      payload.noraRestaurantApprenticeshipRehearsalTenantId,
+    nora_restaurant_apprenticeship_rehearsal_verdict:
+      payload.noraRestaurantApprenticeshipRehearsalVerdict,
+    nora_restaurant_apprenticeship_rehearsal_checked_cases:
+      payload.noraRestaurantApprenticeshipRehearsalCheckedCases,
+    nora_restaurant_apprenticeship_rehearsal_passed_cases:
+      payload.noraRestaurantApprenticeshipRehearsalPassedCases,
+    nora_restaurant_apprenticeship_rehearsal_warning_cases:
+      payload.noraRestaurantApprenticeshipRehearsalWarningCases,
+    nora_restaurant_apprenticeship_rehearsal_all_scenarios_selected:
+      payload.noraRestaurantApprenticeshipRehearsalAllScenariosSelected,
+    nora_restaurant_apprenticeship_rehearsal_all_use_truth_contract:
+      payload.noraRestaurantApprenticeshipRehearsalAllUseTruthContract,
+    nora_restaurant_apprenticeship_rehearsal_all_use_data_first_when_needed:
+      payload.noraRestaurantApprenticeshipRehearsalAllUseDataFirstWhenNeeded,
+    nora_restaurant_apprenticeship_rehearsal_all_human_moves_aligned:
+      payload.noraRestaurantApprenticeshipRehearsalAllHumanMovesAligned,
+    nora_restaurant_apprenticeship_rehearsal_all_block_invented_numbers:
+      payload.noraRestaurantApprenticeshipRehearsalAllBlockInventedNumbers,
+    nora_restaurant_apprenticeship_rehearsal_all_have_next_move:
+      payload.noraRestaurantApprenticeshipRehearsalAllHaveNextMove,
+    nora_restaurant_apprenticeship_rehearsal_regulated_cases_stay_safe:
+      payload.noraRestaurantApprenticeshipRehearsalRegulatedCasesStaySafe,
+    nora_restaurant_apprenticeship_rehearsal_warnings:
+      payload.noraRestaurantApprenticeshipRehearsalWarnings,
+    nora_restaurant_apprenticeship_rehearsal_summary:
+      payload.noraRestaurantApprenticeshipRehearsalSummary,
     nora_human_response_moves_used: payload.noraHumanResponseMovesUsed,
     nora_human_response_moves_version: payload.noraHumanResponseMovesVersion,
     nora_human_response_moves_move: payload.noraHumanResponseMovesMove,

@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `616f2e1`
+- Ultimo commit Nora pushato noto in continuita: `14f2348`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.apprentice.1`
-- Stato step: chiuso localmente; palestra di ragionamento ristorativo aggiunta fuori da `3_groq_and_rag.ts`
+- Step corrente: `N.apprentice.2`
+- Stato step: chiuso localmente; rehearsal proprietaria dei casi da titolare aggiunta fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -373,13 +373,26 @@
 - Nora riceve ora una palestra di ragionamento ristorativo prima della risposta finale
 - nuovo helper: `assistant_nora_restaurant_apprenticeship.ts`
 - `NORA_RESTAURANT_APPRENTICESHIP` seleziona scenari in base al messaggio dell'utente
-- scenari coperti: pressione servizio/pass, menu/margine/food cost, staff/planning, fornitore/scorte, cliente difficile/reputazione, evento/preventivo, HACCP/prodotto e caos del titolare
+- scenari coperti: pressione servizio/pass, menu/margine/food cost, staff/planning, fornitore/scorte, cliente difficile/reputazione, evento/preventivo, CCNL/costo lavoro governato, HACCP/prodotto e caos del titolare
 - ogni scenario insegna lettura operativa, passi di ragionamento, dati da controllare, prossima mossa, output utile e mosse vietate
 - la palestra non e fonte normativa e non inventa dati tenant: serve a far ragionare Nora come AI proprietaria del ristorante
 - meta/log espongono selected scenario keys, label, verdict, warning, checked cases e booleani su dati reali prima, ragionamento, prossima mossa, no invenzioni e linguaggio ristorativo
 - `assistant_right_hemisphere_runtime.ts` porta il blocco in prompt, meta e log
 - `3_groq_and_rag.ts` resta invariato anche in questo step
 - controlli finali da eseguire utente: `npx eslint app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_nora_truth_provenance_contract.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- controlli finali da eseguire utente: `npm run typecheck`
+- controlli finali da eseguire utente: `npm run lint`
+- controlli finali da eseguire utente: `npm run build`
+- Step serio chiuso adesso:
+- Nora riceve ora una rehearsal deterministic-first della palestra di ragionamento ristorativo
+- nuovo helper: `assistant_nora_restaurant_apprenticeship_rehearsal.ts`
+- `NORA_RESTAURANT_APPRENTICESHIP_REHEARSAL` prova otto casi reali da titolare: servizio pieno/pass bloccato, taglio menu stasera, buco staff/planning, costo assunzione a qualunque livello, food cost/prezzo piatto, cliente arrabbiato/recensione, evento da 40 persone e frigo/scadenza/allergene senza fonte
+- ogni caso confronta scenario selezionato, contratto verita/provenance, data-first/source-governed, mossa umana, blocco numeri inventati, prossima mossa e sicurezza regolata
+- `assistant_nora_restaurant_apprenticeship.ts` copre ora anche `labor_cost_governed`, cosi le domande CCNL/costo lavoro non cadono su scenari generici
+- `assistant_nora_human_response_moves.ts` non trasforma piu la sola parola menu in calcolo food cost: strategia menu resta ragionamento da titolare, food cost/prezzo/costo/ricetta resta scaffold di calcolo
+- `assistant_right_hemisphere_runtime.ts` porta il rehearsal in prompt, meta e log tramite `noraRestaurantApprenticeshipRehearsal*`
+- `3_groq_and_rag.ts` resta invariato anche in questo step
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship_rehearsal.ts app/api/assistant_v7/assistant_nora_human_response_moves.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - controlli finali da eseguire utente: `npm run typecheck`
 - controlli finali da eseguire utente: `npm run lint`
 - controlli finali da eseguire utente: `npm run build`
@@ -513,6 +526,7 @@
 - In `N.data.1` Nora espone un contratto data-first/source-governed: prima dati WePAX, poi fonti/procedure governate, poi calcolo o domanda mirata
 - In `N.truth.1` Nora espone un contratto generale verita/provenance: risponde su basi reali, non inventa fonti o dati, e quando manca la base indica come recuperarla
 - In `N.apprentice.1` Nora espone una palestra di ragionamento ristorativo: scenari concreti da titolare, sala, cucina e gestione per scegliere dati, ragionamento, prossima mossa e output
+- In `N.apprentice.2` Nora espone una rehearsal dei casi reali da titolare: scenario selezionato, verita/provenance, data-first, mossa umana, no numeri inventati e sicurezza regolata restano confrontabili nei meta/log
 - Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050

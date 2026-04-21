@@ -107,8 +107,6 @@ function detectCalculationIntent(userMessage: string): NoraCalculationIntent {
   if (
     hasAny(msg, [
       /\bfood cost\b/,
-      /\bmenu\b/,
-      /\bmen[uù]\b/,
       /\bprezzo piatto\b/,
       /\bcosto piatto\b/,
       /\bmargine\b/,

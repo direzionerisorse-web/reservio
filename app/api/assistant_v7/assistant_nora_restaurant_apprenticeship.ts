@@ -5,6 +5,7 @@ export type NoraRestaurantApprenticeshipScenarioKey =
   | "supplier_gap"
   | "guest_recovery"
   | "event_decision"
+  | "labor_cost_governed"
   | "haccp_presidio"
   | "owner_chaos";
 
@@ -203,6 +204,47 @@ const SCENARIOS: NoraRestaurantApprenticeshipScenario[] = [
       "non promettere disponibilita senza calendario",
       "non inventare prezzo o caparra",
       "non ignorare impatto sul servizio ordinario",
+    ],
+  },
+  {
+    key: "labor_cost_governed",
+    label: "costo assunzione e CCNL governato",
+    triggerSignals: [
+      "ccnl",
+      "assumere",
+      "assunzione",
+      "costo lavoro",
+      "costo azienda",
+      "netto",
+      "contributi",
+      "livello",
+      "13a",
+      "14a",
+      "periodo di prova",
+      "busta paga",
+    ],
+    operatorReading:
+      "Leggi costo assunzione e CCNL come calcolo governato: livello, ore, data, fonte valida, consulente e assunzioni esplicite.",
+    reasoningSteps: [
+      "distingui struttura del calcolo da importi regolati",
+      "raccogli livello, ore, data, lordo/ral o fonte consulente prima di stimare",
+      "se manca fonte/procedura, prepara tabella e percorso di verifica senza inventare numeri",
+    ],
+    dataToCheck: [
+      "livello CCNL richiesto",
+      "ore e inquadramento",
+      "data di validita",
+      "fonte CCNL/procedura tenant/consulente",
+      "lordo, RAL o assunzioni contributive governate",
+    ],
+    nextMove:
+      "prepara uno schema costo azienda/netto/contributi con campi fonte e chiedi solo il dato o la fonte bloccante",
+    outputShape:
+      "tabella governata con input, fonte, calcoli ammessi, dati mancanti e verifica consulente",
+    forbiddenMoves: [
+      "non inventare netto, contributi, aliquote, periodo di prova, 13a/14a o costo azienda",
+      "non fissare un livello se il ristoratore ne chiede un altro",
+      "non presentare una stima come fonte CCNL o consulenza del lavoro",
     ],
   },
   {
