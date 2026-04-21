@@ -4,6 +4,7 @@ import { buildNoraConversationalFewShotsText } from "./assistant_conversational_
 import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_source_contract";
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
+import { buildNoraRestaurantApprenticeship } from "./assistant_nora_restaurant_apprenticeship";
 import { buildNoraTruthProvenanceContract } from "./assistant_nora_truth_provenance_contract";
 import type { DocsAssistSource } from "./assistant_docs_context";
 import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
@@ -195,6 +196,9 @@ export function buildRightHemispherePromptPayload(args: {
   const noraDataFirstSourceContract = buildNoraDataFirstSourceContract({
     userMessage: args.userMessage,
     docsSources: args.docsSources,
+  });
+  const noraRestaurantApprenticeship = buildNoraRestaurantApprenticeship({
+    userMessage: args.userMessage,
   });
   const noraHumanResponseMoves = buildNoraHumanResponseMoves({
     userMessage: args.userMessage,
@@ -593,6 +597,31 @@ export function buildRightHemispherePromptPayload(args: {
       noraDataFirstSourceContract.audit.planningDoesNotAskKnownBookings,
     noraDataFirstSourceContractFoodCostInputBound:
       noraDataFirstSourceContract.audit.foodCostInputBound,
+    noraRestaurantApprenticeshipUsed: noraRestaurantApprenticeship.shouldUse,
+    noraRestaurantApprenticeshipVersion:
+      noraRestaurantApprenticeship.version,
+    noraRestaurantApprenticeshipSelectedScenarioKeys:
+      noraRestaurantApprenticeship.selectedScenarioKeys,
+    noraRestaurantApprenticeshipSelectedLabels:
+      noraRestaurantApprenticeship.selectedLabels,
+    noraRestaurantApprenticeshipAuditVerdict:
+      noraRestaurantApprenticeship.audit.verdict,
+    noraRestaurantApprenticeshipAuditWarnings:
+      noraRestaurantApprenticeship.audit.warnings,
+    noraRestaurantApprenticeshipAuditCheckedCases:
+      noraRestaurantApprenticeship.audit.checkedCases,
+    noraRestaurantApprenticeshipAllUseRealDataFirst:
+      noraRestaurantApprenticeship.audit.allUseRealDataFirst,
+    noraRestaurantApprenticeshipAllHaveReasoningSteps:
+      noraRestaurantApprenticeship.audit.allHaveReasoningSteps,
+    noraRestaurantApprenticeshipAllHaveNextMove:
+      noraRestaurantApprenticeship.audit.allHaveNextMove,
+    noraRestaurantApprenticeshipAllBlockInventedFacts:
+      noraRestaurantApprenticeship.audit.allBlockInventedFacts,
+    noraRestaurantApprenticeshipAllUseRestaurantLanguage:
+      noraRestaurantApprenticeship.audit.allUseRestaurantLanguage,
+    noraRestaurantApprenticeshipSummary:
+      noraRestaurantApprenticeship.summary,
     noraHumanResponseMovesUsed: noraHumanResponseMoves.shouldUse,
     noraHumanResponseMovesVersion: noraHumanResponseMoves.version,
     noraHumanResponseMovesMove: noraHumanResponseMoves.move,
@@ -663,6 +692,7 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedFinalResponseRehearsal.promptBlock,
       noraTruthProvenanceContract.promptBlock,
       noraDataFirstSourceContract.promptBlock,
+      noraRestaurantApprenticeship.promptBlock,
       noraHumanResponseMoves.promptBlock,
       noraHumanResponseRehearsal.promptBlock,
       conversationalFewShotsBlock,
@@ -1082,6 +1112,32 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraDataFirstSourceContractPlanningDoesNotAskKnownBookings,
     noraDataFirstSourceContractFoodCostInputBound:
       payload.noraDataFirstSourceContractFoodCostInputBound,
+    noraRestaurantApprenticeshipUsed:
+      payload.noraRestaurantApprenticeshipUsed,
+    noraRestaurantApprenticeshipVersion:
+      payload.noraRestaurantApprenticeshipVersion,
+    noraRestaurantApprenticeshipSelectedScenarioKeys:
+      payload.noraRestaurantApprenticeshipSelectedScenarioKeys,
+    noraRestaurantApprenticeshipSelectedLabels:
+      payload.noraRestaurantApprenticeshipSelectedLabels,
+    noraRestaurantApprenticeshipAuditVerdict:
+      payload.noraRestaurantApprenticeshipAuditVerdict,
+    noraRestaurantApprenticeshipAuditWarnings:
+      payload.noraRestaurantApprenticeshipAuditWarnings,
+    noraRestaurantApprenticeshipAuditCheckedCases:
+      payload.noraRestaurantApprenticeshipAuditCheckedCases,
+    noraRestaurantApprenticeshipAllUseRealDataFirst:
+      payload.noraRestaurantApprenticeshipAllUseRealDataFirst,
+    noraRestaurantApprenticeshipAllHaveReasoningSteps:
+      payload.noraRestaurantApprenticeshipAllHaveReasoningSteps,
+    noraRestaurantApprenticeshipAllHaveNextMove:
+      payload.noraRestaurantApprenticeshipAllHaveNextMove,
+    noraRestaurantApprenticeshipAllBlockInventedFacts:
+      payload.noraRestaurantApprenticeshipAllBlockInventedFacts,
+    noraRestaurantApprenticeshipAllUseRestaurantLanguage:
+      payload.noraRestaurantApprenticeshipAllUseRestaurantLanguage,
+    noraRestaurantApprenticeshipSummary:
+      payload.noraRestaurantApprenticeshipSummary,
     noraHumanResponseMovesUsed: payload.noraHumanResponseMovesUsed,
     noraHumanResponseMovesVersion: payload.noraHumanResponseMovesVersion,
     noraHumanResponseMovesMove: payload.noraHumanResponseMovesMove,
@@ -1549,6 +1605,32 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraDataFirstSourceContractPlanningDoesNotAskKnownBookings,
     nora_data_first_source_contract_food_cost_input_bound:
       payload.noraDataFirstSourceContractFoodCostInputBound,
+    nora_restaurant_apprenticeship_used:
+      payload.noraRestaurantApprenticeshipUsed,
+    nora_restaurant_apprenticeship_version:
+      payload.noraRestaurantApprenticeshipVersion,
+    nora_restaurant_apprenticeship_selected_scenario_keys:
+      payload.noraRestaurantApprenticeshipSelectedScenarioKeys,
+    nora_restaurant_apprenticeship_selected_labels:
+      payload.noraRestaurantApprenticeshipSelectedLabels,
+    nora_restaurant_apprenticeship_audit_verdict:
+      payload.noraRestaurantApprenticeshipAuditVerdict,
+    nora_restaurant_apprenticeship_audit_warnings:
+      payload.noraRestaurantApprenticeshipAuditWarnings,
+    nora_restaurant_apprenticeship_audit_checked_cases:
+      payload.noraRestaurantApprenticeshipAuditCheckedCases,
+    nora_restaurant_apprenticeship_all_use_real_data_first:
+      payload.noraRestaurantApprenticeshipAllUseRealDataFirst,
+    nora_restaurant_apprenticeship_all_have_reasoning_steps:
+      payload.noraRestaurantApprenticeshipAllHaveReasoningSteps,
+    nora_restaurant_apprenticeship_all_have_next_move:
+      payload.noraRestaurantApprenticeshipAllHaveNextMove,
+    nora_restaurant_apprenticeship_all_block_invented_facts:
+      payload.noraRestaurantApprenticeshipAllBlockInventedFacts,
+    nora_restaurant_apprenticeship_all_use_restaurant_language:
+      payload.noraRestaurantApprenticeshipAllUseRestaurantLanguage,
+    nora_restaurant_apprenticeship_summary:
+      payload.noraRestaurantApprenticeshipSummary,
     nora_human_response_moves_used: payload.noraHumanResponseMovesUsed,
     nora_human_response_moves_version: payload.noraHumanResponseMovesVersion,
     nora_human_response_moves_move: payload.noraHumanResponseMovesMove,

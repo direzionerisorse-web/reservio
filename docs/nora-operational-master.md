@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `fe6684b`
+- Ultimo commit Nora pushato noto: `616f2e1`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -580,9 +580,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.truth.1` Contratto verita/provenance: Nora deve rispondere su base reale, distinguere noto/mancante/ipotesi e dare percorso di recupero fonte o dato senza inventare e senza chiudersi in un "non lo so" sterile
+- `N.apprentice.1` Palestra di ragionamento ristorativo: Nora riceve scenari selezionati da titolare/sala/cucina/gestione per pesare dati, rischio, margine, staff, ospite e prossima mossa senza inventare
 - Fase successiva consigliata:
-- testare dal tenant reale domande libere e non previste, staff planning, CCNL/costo lavoro, food cost e casi regolati leggendo `NORA_TRUTH_PROVENANCE_CONTRACT`, `NORA_DATA_FIRST_SOURCE_CONTRACT`, `NORA_HUMAN_RESPONSE_REHEARSAL` e `NORA_HUMAN_RESPONSE_MOVES` insieme a final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing/playbook e risposta finale prima di progettare `N.sources.official.1`
+- testare dal tenant reale domande da titolare, pass/servizio, menu/margine, staff, fornitore/scorte, cliente difficile, evento e HACCP leggendo `NORA_RESTAURANT_APPRENTICESHIP`, `NORA_TRUTH_PROVENANCE_CONTRACT`, `NORA_DATA_FIRST_SOURCE_CONTRACT`, `NORA_HUMAN_RESPONSE_REHEARSAL` e risposta finale prima di progettare `N.sources.official.1`
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -614,8 +614,8 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.truth.1`
-- Obiettivo: imporre a Nora un contratto generale di verita e provenance: rispondere usando dati reali del sistema/ristorante, memoria, procedure tenant o fonti presenti; distinguere noto, mancante e ipotesi; indicare come recuperare la base reale quando manca
+- Nome blocco: `N.apprentice.1`
+- Obiettivo: addestrare Nora a ragionare come AI proprietaria del ristorante su scenari reali da titolare, sala, cucina e gestione, scegliendo dati da controllare, ragionamento operativo, prossima mossa e output utile
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -624,19 +624,18 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- Nora riceve sempre `NORA_TRUTH_PROVENANCE_CONTRACT` come contratto generale sopra i casi specifici
-- ogni affermazione forte deve poggiare su dati WePAX, dati del ristorante, memoria tenant, procedure tenant, fonti docs/governate o mestiere stabile dichiarato come tale
-- quando una fonte internet/ufficiale non e nel payload Nora non deve fingere di averla vista
-- quando manca una base reale Nora separa cosa sa, cosa manca, cosa e ipotesi e dove recuperare il dato/fonte
-- Nora non usa "non lo so" come chiusura pigra: da presidio vero, verifica e prossimo passo concreto
-- meta/log espongono mode, grounding disponibile, grounding mancante, regole verita, mosse risposta, mosse vietate e audit su no-invenzione/percorso recupero
+- Nora riceve `NORA_RESTAURANT_APPRENTICESHIP` con scenari selezionati in base al messaggio
+- scenari coperti: pressione servizio/pass, menu/margine/food cost, buco staff/planning, fornitore/scorte, cliente difficile/reputazione, evento/preventivo, HACCP/prodotto e caos del titolare
+- ogni scenario contiene lettura operativa, passi di ragionamento, dati da controllare, prossima mossa, forma dell'output e mosse vietate
+- l'addestramento non e fonte normativa e non inventa dati tenant: insegna postura, ragionamento e sequenza operativa
+- meta/log espongono scenari selezionati, label, verdict, warning e audit su dati reali prima, ragionamento, prossima mossa, no invenzioni e linguaggio ristorativo
 - il monolite `3_groq_and_rag.ts` resta invariato
 - Implementazione locale chiusa in questo step:
-- `assistant_nora_truth_provenance_contract.ts` aggiunge il contratto generale verita/provenance
-- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del contratto
+- `assistant_nora_restaurant_apprenticeship.ts` aggiunge la palestra di ragionamento ristorativo
+- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log della palestra
 - aggiornati i tre documenti di continuita
 - Prossimo passo consigliato:
-- dopo verde e push, testare dal tenant reale domande non previste, planning staff, CCNL/costo assunzione, food cost e casi regolati leggendo `noraTruthProvenanceContract*` insieme a data-first, human rehearsal/moves, contract, probe e live probe
+- dopo verde e push, testare dal tenant reale domande da titolare e servizio leggendo `noraRestaurantApprenticeship*` insieme a truth provenance, data-first, human moves e risposta finale
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -680,6 +679,7 @@
 - In `N.human.2` Nora riceve una rehearsal della risposta umana: esempi concreti di apertura viva, prossima mossa, output utile e frasi vietate su strategia, CCNL/costo lavoro multi-livello, food cost, allergeni, planning staff basato su WePAX e comando operativo
 - In `N.data.1` Nora riceve un contratto data-first/source-governed: usa dati WePAX prima di chiedere, richiede fonti/procedure reali per calcoli regolati e non inventa numeri o livelli
 - In `N.truth.1` Nora riceve un contratto generale verita/provenance: dati reali prima, fonti reali quando servono, distinzione noto/mancante/ipotesi e percorso di recupero invece di invenzioni o "non lo so" sterile
+- In `N.apprentice.1` Nora riceve una palestra di ragionamento ristorativo: scenari concreti per ragionare su servizio, menu, staff, fornitori, cliente, evento, HACCP e caos del titolare con dati reali e prossima mossa
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
