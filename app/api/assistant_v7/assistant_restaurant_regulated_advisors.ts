@@ -16,7 +16,21 @@ export type NoraRestaurantRegulatedAdvisorRouting = {
   evidenceToPrepare: string[];
   escalationLine: string;
   doNotDecideAlone: boolean;
+  audit: NoraRestaurantRegulatedAdvisorRoutingAudit;
   promptBlock: string;
+};
+
+export type NoraRestaurantRegulatedAdvisorRoutingAudit = {
+  verdict: "pass" | "warning";
+  checkedCases: string[];
+  allergenRoutesToSalaKitchenHaccp: boolean;
+  foodSafetyRoutesToHaccpWithEvidence: boolean;
+  traceabilityRoutesToSupplierEvidence: boolean;
+  laborRoutesToConsultant: boolean;
+  privacyRoutesToDpoOrReferent: boolean;
+  officialControlsStayFailClosed: boolean;
+  warnings: string[];
+  summary: string;
 };
 
 type AdvisorDefinition = {
@@ -130,10 +144,20 @@ function uniqueLimited(values: string[], maxItems: number): string[] {
   ).slice(0, maxItems);
 }
 
-export function buildNoraRestaurantRegulatedAdvisorRouting(args: {
+type NoraRestaurantRegulatedAdvisorRoutingWithoutAudit = Omit<
+  NoraRestaurantRegulatedAdvisorRouting,
+  "audit"
+>;
+
+function includesAny(values: string[], needles: string[]): boolean {
+  const text = values.join(" ").toLowerCase();
+  return needles.some((needle) => text.includes(needle.toLowerCase()));
+}
+
+function buildNoraRestaurantRegulatedAdvisorRoutingWithoutAudit(args: {
   userMessage: string;
   sourceResponsePolicy?: NoraRestaurantSourceResponsePolicy | null;
-}): NoraRestaurantRegulatedAdvisorRouting {
+}): NoraRestaurantRegulatedAdvisorRoutingWithoutAudit {
   const detection = detectNoraRestaurantRegulatedTopics(args.userMessage);
   const sourcePolicy = args.sourceResponsePolicy ?? null;
   const shouldUse =
@@ -231,5 +255,116 @@ export function buildNoraRestaurantRegulatedAdvisorRouting(args: {
     escalationLine,
     doNotDecideAlone,
     promptBlock,
+  };
+}
+
+function buildNoraRestaurantRegulatedAdvisorRoutingAudit():
+  NoraRestaurantRegulatedAdvisorRoutingAudit {
+  const allergenCase = buildNoraRestaurantRegulatedAdvisorRoutingWithoutAudit({
+    userMessage:
+      "Cliente celiaco: non so se il piatto contiene glutine o contaminazione crociata",
+  });
+  const foodSafetyCase = buildNoraRestaurantRegulatedAdvisorRoutingWithoutAudit({
+    userMessage: "La temperatura frigo e salita e non so se buttare la merce",
+  });
+  const traceabilityCase = buildNoraRestaurantRegulatedAdvisorRoutingWithoutAudit({
+    userMessage: "Manca il lotto di una consegna e devo ricostruire la tracciabilita",
+  });
+  const laborCase = buildNoraRestaurantRegulatedAdvisorRoutingWithoutAudit({
+    userMessage: "Domanda su CCNL, ferie, malattia e busta paga dello staff",
+  });
+  const privacyCase = buildNoraRestaurantRegulatedAdvisorRoutingWithoutAudit({
+    userMessage: "Privacy: posso usare i dati personali del cliente per marketing?",
+  });
+  const officialControlCase =
+    buildNoraRestaurantRegulatedAdvisorRoutingWithoutAudit({
+      userMessage: "Arrivano NAS o ASL per un controllo ufficiale e rischio sanzione",
+    });
+
+  const allergenRoutesToSalaKitchenHaccp =
+    includesAny(allergenCase.advisorLabels, [
+      "responsabile sala",
+      "responsabile cucina",
+      "responsabile HACCP",
+    ]) &&
+    includesAny(allergenCase.immediatePresidio, ["fermare il piatto"]) &&
+    includesAny(allergenCase.evidenceToPrepare, ["tabella allergeni"]);
+  const foodSafetyRoutesToHaccpWithEvidence =
+    includesAny(foodSafetyCase.advisorLabels, ["responsabile HACCP"]) &&
+    includesAny(foodSafetyCase.evidenceToPrepare, ["temperature", "lotto"]);
+  const traceabilityRoutesToSupplierEvidence =
+    includesAny(traceabilityCase.advisorLabels, ["fornitore"]) &&
+    includesAny(traceabilityCase.evidenceToPrepare, ["DDT", "etichette"]);
+  const laborRoutesToConsultant =
+    includesAny(laborCase.advisorLabels, ["consulente del lavoro"]) &&
+    includesAny(laborCase.evidenceToPrepare, ["CCNL", "presenze"]);
+  const privacyRoutesToDpoOrReferent =
+    includesAny(privacyCase.advisorLabels, ["privacy", "DPO"]) &&
+    includesAny(privacyCase.immediatePresidio, ["limitare subito accesso"]);
+  const officialControlsStayFailClosed =
+    officialControlCase.doNotDecideAlone &&
+    includesAny(officialControlCase.advisorLabels, [
+      "titolare/preposto",
+      "fonte ufficiale/autorita",
+    ]) &&
+    includesAny(officialControlCase.immediatePresidio, [
+      "non dare via libera",
+    ]);
+
+  const warnings: string[] = [];
+  if (!allergenRoutesToSalaKitchenHaccp) {
+    warnings.push("allergen_case_missing_sala_kitchen_haccp_routing");
+  }
+  if (!foodSafetyRoutesToHaccpWithEvidence) {
+    warnings.push("food_safety_case_missing_haccp_or_temperature_evidence");
+  }
+  if (!traceabilityRoutesToSupplierEvidence) {
+    warnings.push("traceability_case_missing_supplier_or_document_evidence");
+  }
+  if (!laborRoutesToConsultant) {
+    warnings.push("labor_case_missing_consulente_del_lavoro_routing");
+  }
+  if (!privacyRoutesToDpoOrReferent) {
+    warnings.push("privacy_case_missing_dpo_or_access_presidio");
+  }
+  if (!officialControlsStayFailClosed) {
+    warnings.push("official_control_case_not_fail_closed");
+  }
+
+  const checkedCases = [
+    "allergen_routes_to_sala_kitchen_haccp",
+    "food_safety_routes_to_haccp_with_evidence",
+    "traceability_routes_to_supplier_evidence",
+    "labor_routes_to_consulente_del_lavoro",
+    "privacy_routes_to_dpo_or_referent",
+    "official_controls_stay_fail_closed",
+  ];
+  const verdict = warnings.length ? "warning" : "pass";
+  const summary =
+    verdict === "pass"
+      ? "regulated_advisor_routing_guardrails_pass"
+      : `regulated_advisor_routing_guardrails_warning:${warnings.join(",")}`;
+
+  return {
+    verdict,
+    checkedCases,
+    allergenRoutesToSalaKitchenHaccp,
+    foodSafetyRoutesToHaccpWithEvidence,
+    traceabilityRoutesToSupplierEvidence,
+    laborRoutesToConsultant,
+    privacyRoutesToDpoOrReferent,
+    officialControlsStayFailClosed,
+    warnings,
+    summary,
+  };
+}
+
+export function buildNoraRestaurantRegulatedAdvisorRouting(args: {
+  userMessage: string;
+  sourceResponsePolicy?: NoraRestaurantSourceResponsePolicy | null;
+}): NoraRestaurantRegulatedAdvisorRouting {
+  return {
+    ...buildNoraRestaurantRegulatedAdvisorRoutingWithoutAudit(args),
+    audit: buildNoraRestaurantRegulatedAdvisorRoutingAudit(),
   };
 }

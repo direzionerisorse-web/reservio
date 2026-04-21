@@ -250,6 +250,26 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedAdvisorRouting.escalationLine,
     restaurantRegulatedAdvisorRoutingDoNotDecideAlone:
       restaurantRegulatedAdvisorRouting.doNotDecideAlone,
+    restaurantRegulatedAdvisorRoutingAuditVerdict:
+      restaurantRegulatedAdvisorRouting.audit.verdict,
+    restaurantRegulatedAdvisorRoutingAuditSummary:
+      restaurantRegulatedAdvisorRouting.audit.summary,
+    restaurantRegulatedAdvisorRoutingAuditWarnings:
+      restaurantRegulatedAdvisorRouting.audit.warnings,
+    restaurantRegulatedAdvisorRoutingAuditCheckedCases:
+      restaurantRegulatedAdvisorRouting.audit.checkedCases,
+    restaurantRegulatedAdvisorRoutingAllergenRoutesToSalaKitchenHaccp:
+      restaurantRegulatedAdvisorRouting.audit.allergenRoutesToSalaKitchenHaccp,
+    restaurantRegulatedAdvisorRoutingFoodSafetyRoutesToHaccpWithEvidence:
+      restaurantRegulatedAdvisorRouting.audit.foodSafetyRoutesToHaccpWithEvidence,
+    restaurantRegulatedAdvisorRoutingTraceabilityRoutesToSupplierEvidence:
+      restaurantRegulatedAdvisorRouting.audit.traceabilityRoutesToSupplierEvidence,
+    restaurantRegulatedAdvisorRoutingLaborRoutesToConsultant:
+      restaurantRegulatedAdvisorRouting.audit.laborRoutesToConsultant,
+    restaurantRegulatedAdvisorRoutingPrivacyRoutesToDpoOrReferent:
+      restaurantRegulatedAdvisorRouting.audit.privacyRoutesToDpoOrReferent,
+    restaurantRegulatedAdvisorRoutingOfficialControlsStayFailClosed:
+      restaurantRegulatedAdvisorRouting.audit.officialControlsStayFailClosed,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
@@ -393,6 +413,26 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantRegulatedAdvisorRoutingEscalationLine,
     noraRestaurantRegulatedAdvisorRoutingDoNotDecideAlone:
       payload.restaurantRegulatedAdvisorRoutingDoNotDecideAlone,
+    noraRestaurantRegulatedAdvisorRoutingAuditVerdict:
+      payload.restaurantRegulatedAdvisorRoutingAuditVerdict,
+    noraRestaurantRegulatedAdvisorRoutingAuditSummary:
+      payload.restaurantRegulatedAdvisorRoutingAuditSummary,
+    noraRestaurantRegulatedAdvisorRoutingAuditWarnings:
+      payload.restaurantRegulatedAdvisorRoutingAuditWarnings,
+    noraRestaurantRegulatedAdvisorRoutingAuditCheckedCases:
+      payload.restaurantRegulatedAdvisorRoutingAuditCheckedCases,
+    noraRestaurantRegulatedAdvisorRoutingAllergenRoutesToSalaKitchenHaccp:
+      payload.restaurantRegulatedAdvisorRoutingAllergenRoutesToSalaKitchenHaccp,
+    noraRestaurantRegulatedAdvisorRoutingFoodSafetyRoutesToHaccpWithEvidence:
+      payload.restaurantRegulatedAdvisorRoutingFoodSafetyRoutesToHaccpWithEvidence,
+    noraRestaurantRegulatedAdvisorRoutingTraceabilityRoutesToSupplierEvidence:
+      payload.restaurantRegulatedAdvisorRoutingTraceabilityRoutesToSupplierEvidence,
+    noraRestaurantRegulatedAdvisorRoutingLaborRoutesToConsultant:
+      payload.restaurantRegulatedAdvisorRoutingLaborRoutesToConsultant,
+    noraRestaurantRegulatedAdvisorRoutingPrivacyRoutesToDpoOrReferent:
+      payload.restaurantRegulatedAdvisorRoutingPrivacyRoutesToDpoOrReferent,
+    noraRestaurantRegulatedAdvisorRoutingOfficialControlsStayFailClosed:
+      payload.restaurantRegulatedAdvisorRoutingOfficialControlsStayFailClosed,
   };
 }
 
@@ -519,6 +559,26 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantRegulatedAdvisorRoutingEscalationLine,
     nora_restaurant_regulated_advisor_routing_do_not_decide_alone:
       payload.restaurantRegulatedAdvisorRoutingDoNotDecideAlone,
+    nora_restaurant_regulated_advisor_routing_audit_verdict:
+      payload.restaurantRegulatedAdvisorRoutingAuditVerdict,
+    nora_restaurant_regulated_advisor_routing_audit_summary:
+      payload.restaurantRegulatedAdvisorRoutingAuditSummary,
+    nora_restaurant_regulated_advisor_routing_audit_warnings:
+      payload.restaurantRegulatedAdvisorRoutingAuditWarnings,
+    nora_restaurant_regulated_advisor_routing_audit_checked_cases:
+      payload.restaurantRegulatedAdvisorRoutingAuditCheckedCases,
+    nora_restaurant_regulated_advisor_routing_allergen_routes_to_sala_kitchen_haccp:
+      payload.restaurantRegulatedAdvisorRoutingAllergenRoutesToSalaKitchenHaccp,
+    nora_restaurant_regulated_advisor_routing_food_safety_routes_to_haccp_with_evidence:
+      payload.restaurantRegulatedAdvisorRoutingFoodSafetyRoutesToHaccpWithEvidence,
+    nora_restaurant_regulated_advisor_routing_traceability_routes_to_supplier_evidence:
+      payload.restaurantRegulatedAdvisorRoutingTraceabilityRoutesToSupplierEvidence,
+    nora_restaurant_regulated_advisor_routing_labor_routes_to_consultant:
+      payload.restaurantRegulatedAdvisorRoutingLaborRoutesToConsultant,
+    nora_restaurant_regulated_advisor_routing_privacy_routes_to_dpo_or_referent:
+      payload.restaurantRegulatedAdvisorRoutingPrivacyRoutesToDpoOrReferent,
+    nora_restaurant_regulated_advisor_routing_official_controls_stay_fail_closed:
+      payload.restaurantRegulatedAdvisorRoutingOfficialControlsStayFailClosed,
   };
 }
 

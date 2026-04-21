@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `1577a87`
+- Ultimo commit Nora pushato noto: `39e0ea8`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -384,6 +384,15 @@
 - `3_groq_and_rag.ts` non e stato modificato
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_advisors.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/assistant_restaurant_regulated_topics.ts app/api/assistant_v7/assistant_restaurant_source_response_policy.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.restaurant.6.check`:
+- il routing operativo dei temi regolati espone ora un audit deterministic-first prima della risposta LLM
+- l'audit prova casi pratici: cliente celiaco/glutine, frigo fuori temperatura, lotto mancante, CCNL/ferie/malattia/busta paga, privacy dati cliente, NAS/ASL/controllo ufficiale
+- i casi verificano che Nora coinvolga le figure corrette, chieda evidenze operative e resti fail-closed sui controlli ufficiali senza inventare fonti
+- `assistant_restaurant_regulated_advisors.ts` espone `audit.verdict`, warning, checked cases e booleani per ogni scenario
+- `assistant_right_hemisphere_runtime.ts` porta l'audit nei meta/log tramite builder dedicati
+- `3_groq_and_rag.ts` non e stato modificato
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_advisors.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -442,7 +451,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.restaurant.6` Routing operativo temi regolati: figure da coinvolgere, presidio immediato ed evidenze da preparare senza inventare fonti
+- `N.restaurant.6.check` Audit routing temi regolati: casi celiaco, frigo, lotto, CCNL, privacy e NAS/ASL verificabili nei meta/log
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -473,8 +482,8 @@
 - questa fase dovra permettere risposte piu esaustive solo quando la fonte e presente, valida, revisionata e citabile
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.restaurant.6`
-- Obiettivo: rendere Nora utile sui temi regolati anche senza fonte citabile, indicando figure competenti, presidio immediato ed evidenze operative da preparare senza ingrandire `3_groq_and_rag.ts`
+- Nome blocco: `N.restaurant.6.check`
+- Obiettivo: rendere verificabile il routing operativo sui temi regolati con audit deterministic-first, senza ingrandire `3_groq_and_rag.ts`
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -483,16 +492,16 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- richieste su HACCP, allergeni, temperature, tracciabilita, privacy, CCNL e obblighi attivano un routing operativo chiaro
-- Nora distingue soggetti da coinvolgere da fonti citabili: consulente, responsabile, NAS/ASL o DPO non diventano citazioni inventate
+- casi celiaco/glutine, temperatura frigo, lotto mancante, CCNL, privacy e NAS/ASL sono controllati dall'audit
+- i warning dell'audit mostrano subito se Nora perde una figura, una evidenza o il fail-closed sui controlli ufficiali
 - i nuovi meta/log passano dai builder dell'emisfero destro e non dal monolite
 - lint e typecheck restano verdi
 - Implementazione locale chiusa in questo step:
-- `assistant_restaurant_regulated_advisors.ts` mappa topic regolati su figure da coinvolgere, presidio immediato, evidenze ed escalation
-- `assistant_right_hemisphere_runtime.ts` aggancia il blocco `NORA_RESTAURANT_REGULATED_ADVISOR_ROUTING` nel payload e nei meta/log
+- `assistant_restaurant_regulated_advisors.ts` aggiunge audit verdict, checked cases, warning e booleani scenario
+- `assistant_right_hemisphere_runtime.ts` aggancia l'audit del routing nei meta/log
 - `3_groq_and_rag.ts` non e stato modificato
 - Prossimo passo consigliato:
-- dopo verde e push, testare tenant reale su allergene/intolleranza, tracciabilita/scadenze, temperatura frigo, CCNL e privacy senza fonte regolata citabile
+- dopo verde e push, testare tenant reale leggendo i meta/log audit su allergene/intolleranza, tracciabilita/scadenze, temperatura frigo, CCNL, privacy e NAS/ASL senza fonte regolata citabile
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -524,6 +533,7 @@
 - In `N.restaurant.4.check` la policy fonti espone un audit deterministico prima della risposta finale
 - In `N.restaurant.5` Nora riconosce topic regolati ristorativi piu ampi e li porta nei meta/log senza toccare il monolite
 - In `N.restaurant.6` Nora sa anche chi coinvolgere e quali evidenze preparare sui temi regolati, restando fail-closed quando mancano fonti ufficiali/procedure tenant
+- In `N.restaurant.6.check` questo routing e ora verificabile con audit deterministic-first su casi ristorativi realistici prima della risposta finale
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
