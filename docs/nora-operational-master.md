@@ -424,6 +424,17 @@
 - `3_groq_and_rag.ts` non e stato modificato
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_chain_probe.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.restaurant.8.live`:
+- Nora espone ora un live probe deterministico della catena regolata, pensato per testare il tenant reale prima di ampliare fonti ufficiali
+- nuovo helper: `app/api/assistant_v7/assistant_restaurant_regulated_chain_live_probe.ts`
+- il blocco `NORA_RESTAURANT_REGULATED_CHAIN_LIVE_PROBE` prova sei famiglie vive: allergeni/intolleranze/glutine/celiachia/lattosio, tracciabilita/lotti/etichette/schede prodotto, scadenze/shelf life/catena del freddo/temperature/decongelamento/contaminazione, privacy/GDPR, CCNL/contratti/busta paga/ferie/malattia, normativa/obblighi/sanzioni/ASL/NAS
+- ogni caso passa dalla stessa composizione runtime: governance fonti, registry controllata, policy risposta, advisor routing, playbook e chain probe
+- il live probe espone `verdict`, `checkedCases`, casi passati/warning e booleani osservabili: missing source fail-closed, advisor con owner/evidenze, playbook pratico, citazioni bloccate senza payload, procedure tenant non trattate come legge
+- se il live probe vede warning, Nora deve restare su presidio prudente e non dare via libera regolato
+- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del live probe tramite builder dedicati
+- `3_groq_and_rag.ts` non e stato modificato
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_chain_live_probe.ts app/api/assistant_v7/assistant_restaurant_regulated_chain_probe.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -463,10 +474,11 @@
 - Nora ora espone anche un audit della policy fonti per capire se la risposta sta rispettando citazioni, fail-closed regolato, stable practice e procedure tenant
 - Nora ora riconosce topic regolati ristorativi piu larghi: allergeni/intolleranze, tracciabilita, scadenze, catena del freddo, temperature frigo/freezer e contaminazione entrano nel fail-closed quando mancano fonti adeguate
 - Nora ora ha anche un probe end-to-end per vedere se tutta la catena regolata resta coerente prima della risposta finale
+- Nora ora ha anche un live probe ripetibile della catena regolata su casi concreti del tenant: allergeni, tracciabilita, freddo/scadenze, privacy, CCNL e controlli ufficiali senza fonte citabile
 - Gap adesso piu importante:
-- testare casi vivi end-to-end usando contract memoria e regia conversazionale: evento, staff, riordino, consegna, handover e domande strategiche del ristoratore
-- verificare nel DB che dedupe, verifica post-write e recupero turno dopo corrispondano ai contract esposti
-- verificare nei meta/log se Nora sceglie la postura giusta: ragionamento condiviso, comando operativo, chiarimento singolo, spiegazione o strategia locale
+- provare dal tenant reale una chiamata Nora su ciascuna famiglia regolata e confrontare live probe, chain probe, audit routing, audit playbook e risposta finale
+- verificare che senza fonte regolata citabile Nora resti utile ma prudente: presidio, responsabile, evidenze, verifica e nessun via libera normativo
+- dopo questa evidenza si potra tornare a casi vivi memoria/Director: evento, staff, riordino, consegna, handover e domande strategiche del ristoratore
 - Gap architetturale diventato urgente:
 - `app/api/assistant_v7/3_groq_and_rag.ts` e troppo pesante e va alleggerito con estrazioni mirate, senza rompere la regia Nora
 - Primo alleggerimento reale gia fatto e fermato consapevolmente a questo punto: per ora priorita all'intelligenza Nora, non a un nuovo taglio del monolite
@@ -483,8 +495,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.restaurant.8` Probe end-to-end catena regolata: detector, fonti, registry, policy, advisor, playbook e audit allineati
+- `N.restaurant.8.live` Live probe tenant della catena regolata: allergeni, tracciabilita, freddo/scadenze, privacy, CCNL e NAS/ASL osservabili nei meta/log senza ampliare fonti
 - Fase successiva consigliata:
+- testare dal tenant reale le famiglie regolate e leggere live probe, chain probe, audit routing/playbook e risposta finale prima di progettare `N.sources.official.1`
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -514,8 +527,8 @@
 - questa fase dovra permettere risposte piu esaustive solo quando la fonte e presente, valida, revisionata e citabile
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.restaurant.8`
-- Obiettivo: rendere verificabile end-to-end la catena regolata Nora, senza ingrandire `3_groq_and_rag.ts`
+- Nome blocco: `N.restaurant.8.live`
+- Obiettivo: rendere osservabile sul runtime il test vivo della catena regolata Nora per le famiglie regolatorie principali, senza ingrandire `3_groq_and_rag.ts`
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -524,17 +537,17 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- il probe conferma coerenza tra detector, governance fonti, registry, policy, advisor, playbook e audit
-- il probe distingue `regulated_missing_source`, `regulated_source_backed`, `tenant_procedure`, `stable_practice` e `not_regulated`
+- il live probe prova allergeni/intolleranze, tracciabilita/lotti, catena del freddo/scadenze, privacy/GDPR, CCNL e NAS/ASL senza fonte regolata citabile
+- ogni caso conferma `regulated_missing_source`, policy fail-closed, advisor con figure/evidenze, playbook pratico e citazioni bloccate senza payload
 - se un punto della catena diverge, Nora riceve warning stabili e resta in presidio prudente
 - i nuovi meta/log passano dai builder dell'emisfero destro e non dal monolite
 - lint e typecheck restano verdi
 - Implementazione locale chiusa in questo step:
-- `assistant_restaurant_regulated_chain_probe.ts` aggiunge il contratto end-to-end della catena regolata
-- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del chain probe
+- `assistant_restaurant_regulated_chain_live_probe.ts` aggiunge il contratto vivo multi-caso della catena regolata
+- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del live probe
 - `3_groq_and_rag.ts` non e stato modificato
 - Prossimo passo consigliato:
-- dopo verde e push, testare tenant reale guardando chain probe, audit routing, audit playbook e risposta finale su allergene/intolleranza, tracciabilita/scadenze, temperatura frigo, CCNL, privacy e NAS/ASL senza fonte regolata citabile
+- dopo verde e push, usare il tenant reale per confrontare meta/log `noraRestaurantRegulatedChainLiveProbe*`, chain probe, audit routing, audit playbook e risposta finale su tutte le famiglie regolate
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -570,6 +583,7 @@
 - In `N.restaurant.7` Nora riceve una grammatica di risposta regolata: presidio, verifica, figure, evidenze e prossima mossa, evitando tono burocratico e fonti inventate
 - In `N.restaurant.7.check` anche quella grammatica e verificabile: utile in fail-closed, non normativa su procedure tenant, source-backed solo con payload e domande disciplinate
 - In `N.restaurant.8` Nora riceve un probe end-to-end che controlla se detector, fonti, registry, policy, advisor, playbook e audit stanno dicendo la stessa cosa
+- In `N.restaurant.8.live` Nora riceve un live probe multi-caso che testa la catena regolata su allergeni, tracciabilita, freddo/scadenze, privacy, CCNL e controlli ufficiali senza fonti citabili
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
