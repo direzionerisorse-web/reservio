@@ -1,4 +1,5 @@
 import type { DocsAssistSource } from "./assistant_docs_context";
+import { detectNoraRestaurantRegulatedTopics } from "./assistant_restaurant_regulated_topics";
 import type { RestaurantStandardsContext } from "./assistant_restaurant_standards_context";
 
 export type NoraRestaurantSourceGovernanceMode =
@@ -13,6 +14,7 @@ export type NoraRestaurantSourceGovernance = {
   mode: NoraRestaurantSourceGovernanceMode;
   reason: string;
   regulatedRequest: boolean;
+  regulatedTopicLabels: string[];
   sourceBacked: boolean;
   sourceCount: number;
   sourceLabels: string[];
@@ -66,32 +68,10 @@ function isRestaurantKnowledgeRequest(message: string): boolean {
     "recensione",
     "haccp",
     "allergeni",
-  ].some((hint) => normalized.includes(normalizeText(hint)));
-}
-
-function isRegulatedOrLegalRequest(message: string): boolean {
-  const normalized = normalizeText(message);
-
-  return [
-    "normativa",
-    "norme",
-    "legge",
-    "obbligo",
-    "obbligatorio",
-    "sanzione",
-    "haccp",
-    "allergeni",
-    "sicurezza alimentare",
-    "temperatura legge",
-    "asl",
-    "nas",
-    "ccnl",
-    "contratto",
-    "busta paga",
-    "licenziamento",
-    "assunzione",
-    "privacy",
-    "gdpr",
+    "allergene",
+    "intolleranza",
+    "tracciabilita",
+    "scadenza",
   ].some((hint) => normalized.includes(normalizeText(hint)));
 }
 
@@ -118,7 +98,10 @@ export function buildNoraRestaurantSourceGovernance(
   const sourceLabels = pickSourceLabels(args.docsSources);
   const sourceBacked = sourceLabels.length > 0;
   const hasStandards = !!args.restaurantStandardsContext?.hasStandards;
-  const regulatedRequest = isRegulatedOrLegalRequest(args.userMessage);
+  const regulatedTopicDetection = detectNoraRestaurantRegulatedTopics(
+    args.userMessage,
+  );
+  const regulatedRequest = regulatedTopicDetection.detected;
   const restaurantKnowledgeRequest =
     !!args.restaurantOperationsKnowledgeUsed ||
     !!args.tenantRestaurantConvergenceUsed ||
@@ -136,6 +119,7 @@ export function buildNoraRestaurantSourceGovernance(
       mode: "off",
       reason: "no_restaurant_source_governance_needed",
       regulatedRequest: false,
+      regulatedTopicLabels: [],
       sourceBacked: false,
       sourceCount: 0,
       sourceLabels: [],
@@ -165,6 +149,11 @@ export function buildNoraRestaurantSourceGovernance(
     `- mode: ${mode}`,
     `- reason: ${reason}`,
     `- regulated_request: ${regulatedRequest ? "yes" : "no"}`,
+    `- regulated_topics: ${
+      regulatedTopicDetection.labels.length
+        ? regulatedTopicDetection.labels.join(", ")
+        : "none"
+    }`,
     `- source_backed: ${sourceBacked ? "yes" : "no"}`,
     "- Scopo: distinguere cosa Nora puo trattare come mestiere ristorativo stabile, cosa richiede standard/procedure del locale e cosa richiede fonte normativa o documentale.",
     "- Mestiere stabile: puoi usarlo per ragionare su servizio, cucina, pass, scorte, staff, menu, margini e reputazione, senza presentarlo come legge o procedura ufficiale.",
@@ -184,6 +173,7 @@ export function buildNoraRestaurantSourceGovernance(
     mode,
     reason,
     regulatedRequest,
+    regulatedTopicLabels: regulatedTopicDetection.labels,
     sourceBacked,
     sourceCount: sourceLabels.length,
     sourceLabels,

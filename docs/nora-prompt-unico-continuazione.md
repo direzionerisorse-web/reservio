@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `3ad8673`
+- Ultimo commit Nora pushato noto: `8bdf969`
 - Ultimo commit main noto al passaggio: `0c38f15`
 
 ### Direzione vera del ramo
@@ -156,6 +156,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - dopo `N.arch.guard.1`, ogni nuovo segnale dell'emisfero destro va aggiunto nei helper dedicati e non direttamente dentro `3_groq_and_rag.ts`
 - dopo `N.restaurant.4`, il passo successivo naturale e testare sul tenant reale tre casi: regolato senza fonte regolata citabile, procedura tenant presente, mestiere stabile non citabile
 - dopo `N.restaurant.4.check`, il passo successivo naturale e usare i meta/log audit per testare quei tre casi sul tenant reale
+- dopo `N.restaurant.5`, il passo successivo naturale e testare topic regolati realistici: allergene/intolleranza, tracciabilita/scadenze, temperature frigo/freezer
+- dopo il completamento degli step Nora proprietaria AI e Nora Brain/Director, aprire `N.sources.official.1`: sistema fonti ufficiali aggiornabili per CCNL, NAS/ASL, HACCP, privacy/GDPR, consulenti e procedure tenant
 - migliorare il riaggancio tra:
 - setup
 - staff
@@ -202,7 +204,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `3ad8673`
+- ultimo commit Nora pushato noto: `8bdf969`
 - ultimo commit main noto al passaggio: `0c38f15`
 
 Direzione viva:
@@ -237,6 +239,8 @@ Stato reale da assumere come base:
 - `N.arch.guard.1` ha spostato la mappatura meta/log dell'emisfero destro fuori da `3_groq_and_rag.ts`, usando builder dedicati nel runtime
 - `N.restaurant.4` ha introdotto una policy di risposta fonti: source-backed solo con fonti citabili adeguate, temi regolati fail-closed se manca fonte regolata citabile
 - `N.restaurant.4.check` ha introdotto audit deterministic-first della policy fonti: fail-closed regolato, source-backed citabile, stable practice non citabile, procedura tenant non normativa
+- `N.restaurant.5` ha introdotto un detector condiviso per topic regolati ristorativi: allergeni/intolleranze, tracciabilita, scadenze, catena del freddo, temperature, contaminazione, privacy/GDPR, CCNL e obblighi
+- Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts`
@@ -258,6 +262,7 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` riceve dai builder runtime anche audit registry: verdict, summary, warnings, checked cases e booleani dei guardrail
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraRestaurantSourceResponsePolicy*`: mode, reason, contratto risposta, divieti e gate su citazione/procedura/verifica
 - `3_groq_and_rag.ts` riceve dai builder runtime anche audit policy fonti: verdict, summary, warnings, checked cases e booleani guardrail
+- `3_groq_and_rag.ts` riceve dai builder runtime anche le label dei topic regolati riconosciuti da governance e registry
 - `3_groq_and_rag.ts` non deve piu ospitare direttamente la mappatura lunga di questi meta/log: usa `buildRightHemispherePromptPayloadMeta` e `buildRightHemispherePromptPayloadLogMeta`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_few_shots.ts`
@@ -267,6 +272,7 @@ Stato reale da assumere come base:
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_source_governance.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_controlled_sources.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_source_response_policy.ts`
+- nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_regulated_topics.ts`
 - `assistant_docs_context.ts` arricchisce le fonti `ai_docs` con id, updatedAt, tags e meta normalizzata per provenance piu ricca
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 - `assistant_memory_context.ts` include ora anche `nora_persistent_operational_decision` nel carryover
@@ -301,8 +307,9 @@ Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - testare casi veri su eventi, staff, riordini, consegne e memoria del turno dopo
 - testare sul tenant reale la registry controllata di fonti ristorative e procedure tenant: menu, standard, abitudini, normativa/procedure ufficiali solo se fontate
-- prossimo passo naturale: test vivo di `N.restaurant.4.check` sul tenant reale prima di ampliare davvero le fonti
+- prossimo passo naturale: test vivo di `N.restaurant.5` sul tenant reale prima di ampliare davvero le fonti
 - vincolo operativo: non ingrandire `3_groq_and_rag.ts`; creare o usare file collegati per nuovi segnali Nora
+- backlog da non dimenticare: `N.sources.official.1` dopo Nora proprietaria AI + Brain/Director, con ingestion controllata, provenance, versione, valid_from/valid_to, revisione, citabilita e refresh delle fonti ufficiali/tenant
 
 Prima mossa:
 - rileggi i 3 canonici aggiornati

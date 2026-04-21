@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `3ad8673`
+- Ultimo commit Nora pushato noto in continuita: `8bdf969`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.restaurant.4.check`
-- Stato step: chiuso localmente; audit policy risposta fonti aggiunto fuori da `3_groq_and_rag.ts`
+- Step corrente: `N.restaurant.5`
+- Stato step: chiuso localmente; detector topic regolati aggiunto fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -20,6 +20,14 @@
 - `app/api/assistant_v7/assistant_operational_priority.ts`
 - `app/api/assistant_v7/assistant_task_agenda.ts`
 - `app/api/assistant_v7/assistant_task_state.ts`
+
+## Backlog Fonti Ufficiali Future
+- Da affrontare dopo gli step Nora proprietaria AI e Nora Brain/Director
+- Nome fase consigliato: `N.sources.official.1`
+- Scopo: costruire una base fontata e aggiornabile per risposte normative/procedurali piu esaustive
+- Ambiti: CCNL/consulente del lavoro, NAS/ASL, HACCP/manuale locale, allergeni/intolleranze, tracciabilita/lotti/scadenze, privacy/GDPR, consulenti e responsabili interni
+- Vincoli: ingestion controllata, niente scraping casuale, fonti versionate, validita temporale, stato revisione, citabilita esplicita, tenant/global scope, audit aggiornamento
+- Nora dovra rispondere nel merito solo quando la fonte e presente, valida, revisionata e citabile; altrimenti resta su presidio operativo prudente e verifica con responsabile/consulente/fonte ufficiale
 
 ## Mappa Operativa
 - Obiettivo del blocco: far perdere meno spesso il filo operativo a Nora tra uno scambio e il successivo
@@ -264,6 +272,15 @@
 - `3_groq_and_rag.ts` resta invariato anche in questo step
 - verifica reale: `npx eslint app/api/assistant_v7/assistant_restaurant_source_response_policy.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale: `npm run typecheck`
+- Step serio chiuso adesso:
+- Nora riceve ora un detector condiviso per topic regolati ristorativi
+- nuovo helper: `assistant_restaurant_regulated_topics.ts`
+- il detector copre allergeni/intolleranze, tracciabilita/lotti/etichettatura, scadenze, catena del freddo, temperature frigo/freezer, contaminazione, privacy/GDPR, CCNL e obblighi/normativa
+- governance e registry usano lo stesso detector, evitando divergenze tra richiesta utente, fonti citabili e standard tenant
+- i topic regolati riconosciuti entrano in prompt block e meta/log dell'emisfero destro tramite builder dedicati
+- `3_groq_and_rag.ts` resta invariato anche in questo step
+- verifica reale: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_topics.ts app/api/assistant_v7/assistant_restaurant_source_governance.ts app/api/assistant_v7/assistant_restaurant_controlled_sources.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica reale: `npm run typecheck`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -295,9 +312,11 @@
 - In `N.arch.guard.1` la mappatura meta/log dell'emisfero destro viene estratta dal monolite per proteggere i prossimi step
 - In `N.restaurant.4` Nora trasforma provenance e audit in policy di risposta: cita solo fonti adeguate, tratta procedure tenant con prudenza e resta fail-closed sui temi regolati senza fonte regolata citabile
 - In `N.restaurant.4.check` Nora espone anche audit della policy fonti prima della risposta finale
+- In `N.restaurant.5` Nora riconosce topic regolati ristorativi piu ampi e li espone in governance, registry e meta/log
+- Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
 - usare `N.arch.guard.1` come base
-- prossimo step consigliato: testare sul tenant reale la policy fonti per fonti regolamentate mancanti, procedura tenant presente e mestiere stabile non citabile
+- prossimo step consigliato: testare sul tenant reale la policy fonti con allergene/intolleranza, tracciabilita/scadenze e temperature frigo senza fonte regolata citabile
 - focus naturale: validare casi vivi prima di ampliare davvero le fonti, tenendo i nuovi segnali fuori da `3_groq_and_rag.ts`

@@ -147,6 +147,8 @@ export function buildRightHemispherePromptPayload(args: {
     restaurantSourceGovernanceReason: restaurantSourceGovernance.reason,
     restaurantSourceGovernanceRegulatedRequest:
       restaurantSourceGovernance.regulatedRequest,
+    restaurantSourceGovernanceRegulatedTopicLabels:
+      restaurantSourceGovernance.regulatedTopicLabels,
     restaurantSourceGovernanceSourceBacked:
       restaurantSourceGovernance.sourceBacked,
     restaurantSourceGovernanceSourceCount:
@@ -165,6 +167,8 @@ export function buildRightHemispherePromptPayload(args: {
       controlledSourceIngestion.citableSourceLabels,
     restaurantControlledSourceIngestionRegulatedCitableSources:
       controlledSourceIngestion.regulatedCitableSourceLabels,
+    restaurantControlledSourceIngestionRegulatedTopicLabels:
+      controlledSourceIngestion.regulatedTopicLabels,
     restaurantControlledSourceIngestionTenantProcedures:
       controlledSourceIngestion.tenantProcedureLabels,
     restaurantControlledSourceIngestionStablePractice:
@@ -264,6 +268,8 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantSourceGovernanceReason,
     noraRestaurantSourceGovernanceRegulatedRequest:
       payload.restaurantSourceGovernanceRegulatedRequest,
+    noraRestaurantSourceGovernanceRegulatedTopicLabels:
+      payload.restaurantSourceGovernanceRegulatedTopicLabels,
     noraRestaurantSourceGovernanceSourceBacked:
       payload.restaurantSourceGovernanceSourceBacked,
     noraRestaurantSourceGovernanceSourceCount:
@@ -284,6 +290,8 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantControlledSourceIngestionCitableSources,
     noraRestaurantControlledSourceIngestionRegulatedCitableSources:
       payload.restaurantControlledSourceIngestionRegulatedCitableSources,
+    noraRestaurantControlledSourceIngestionRegulatedTopicLabels:
+      payload.restaurantControlledSourceIngestionRegulatedTopicLabels,
     noraRestaurantControlledSourceIngestionTenantProcedures:
       payload.restaurantControlledSourceIngestionTenantProcedures,
     noraRestaurantControlledSourceIngestionStablePractice:
@@ -368,6 +376,8 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantSourceGovernanceReason,
     nora_restaurant_source_governance_regulated_request:
       payload.restaurantSourceGovernanceRegulatedRequest,
+    nora_restaurant_source_governance_regulated_topic_labels:
+      payload.restaurantSourceGovernanceRegulatedTopicLabels,
     nora_restaurant_source_governance_source_backed:
       payload.restaurantSourceGovernanceSourceBacked,
     nora_restaurant_source_governance_source_count:
@@ -388,6 +398,8 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantControlledSourceIngestionCitableSources,
     nora_restaurant_controlled_source_ingestion_regulated_citable_sources:
       payload.restaurantControlledSourceIngestionRegulatedCitableSources,
+    nora_restaurant_controlled_source_ingestion_regulated_topic_labels:
+      payload.restaurantControlledSourceIngestionRegulatedTopicLabels,
     nora_restaurant_controlled_source_ingestion_tenant_procedures:
       payload.restaurantControlledSourceIngestionTenantProcedures,
     nora_restaurant_controlled_source_ingestion_stable_practice:

@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `3ad8673`
+- Ultimo commit Nora pushato noto: `8bdf969`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -40,6 +40,25 @@
 - I controlli finali vanno passati all'utente come comandi pronti da eseguire
 - Il push si fa solo dopo conferma esplicita utente con esito verde
 - Basta micro-step cosmetici o troppo sottili: da qui in poi priorita a step seri, anche grandi, ma con perimetro chiaro e chiusura end-to-end
+
+## Backlog Strategico Fonti Ufficiali
+- Da fare dopo il completamento degli step Nora proprietaria AI e Nora Brain/Director
+- Obiettivo futuro: dare a Nora una base fontata, aggiornata e governata su temi regolati, cosi possa rispondere in modo piu corretto ed esaustivo quando esistono fonti vere
+- Non va risolto con prompt statici o nozioni incollate a mano: serve un sistema di fonti ufficiali/procedure tenant con provenance, versioning, validita temporale e revisione
+- Ambiti candidati:
+- CCNL, consulente del lavoro, contratti, assunzioni, ferie, malattia, straordinari, licenziamento e busta paga
+- HACCP, manuale del locale, allergeni/intolleranze, temperature, tracciabilita, lotti, scadenze, non conformita e registrazioni
+- ASL/NAS e controlli ufficiali: cosa preparare, quali registri tenere, quali evidenze mostrare, cosa non promettere senza procedura
+- Privacy/GDPR, consenso, dati clienti, marketing, conservazione dati e ruoli autorizzati
+- Consulenti esterni e responsabili interni: consulente del lavoro, responsabile HACCP, DPO/privacy, commercialista/fiscale, titolare/preposto
+- Requisiti minimi del sistema futuro:
+- ingestion controllata, niente scraping casuale
+- fonti classificate per tenant/global, materia, ente/consulente, data, versione, valid_from/valid_to, stato revisione, citable/non-citable
+- refresh periodico o manuale con audit di aggiornamento
+- separazione netta tra fonte ufficiale, procedura tenant, consiglio operativo stabile e risposta prudente senza fonte
+- risposta Nora con citazione solo da fonti realmente presenti e valide
+- fail-closed se una fonte e scaduta, assente, contraddittoria o non revisionata
+- Questo backlog non sostituisce i guardrail attuali: fino a quando non esiste la fonte ufficiale aggiornata, Nora resta su presidio operativo prudente e verifica con responsabile/consulente/fonte ufficiale
 
 ## Pipeline Unica
 - Stato attuale: Nora sta uscendo dalla fase di sola utility e si sta spostando verso una presenza operativa piu umana, piu continua e piu leggibile
@@ -344,6 +363,16 @@
 - `3_groq_and_rag.ts` non e stato modificato, confermando il vincolo di tenerlo leggero
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_source_response_policy.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.restaurant.5`:
+- Nora riconosce ora meglio i topic regolati ristorativi prima del governo fonti
+- nuovo helper: `app/api/assistant_v7/assistant_restaurant_regulated_topics.ts`
+- il riconoscimento non dipende piu solo da parole strette come `HACCP` o `allergeni`: include anche allergene/allergia/intolleranza, tracciabilita, lotti, etichettatura, scadenze, catena del freddo, temperature frigo/freezer, decongelamento, contaminazione, privacy/GDPR, CCNL/contratti e obblighi/normativa
+- `assistant_restaurant_source_governance.ts` usa il detector condiviso e porta `regulatedTopicLabels` nel prompt block
+- `assistant_restaurant_controlled_sources.ts` usa lo stesso detector per fonti e standard tenant, cosi una fonte generica non copre temi regolati se non e riconosciuta come regolata
+- `assistant_right_hemisphere_runtime.ts` espone topic regolati in meta/log tramite i builder dedicati
+- `3_groq_and_rag.ts` non e stato modificato
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_topics.ts app/api/assistant_v7/assistant_restaurant_source_governance.ts app/api/assistant_v7/assistant_restaurant_controlled_sources.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -381,6 +410,7 @@
 - Nora ora ha anche un governo fonti: distingue mestiere stabile, procedura tenant, fonte richiesta e fonte disponibile
 - Nora ora ha anche una policy di risposta fonti: non basta avere docs generici per rispondere su temi regolati, serve fonte regolata citabile oppure Nora resta in presidio prudente
 - Nora ora espone anche un audit della policy fonti per capire se la risposta sta rispettando citazioni, fail-closed regolato, stable practice e procedure tenant
+- Nora ora riconosce topic regolati ristorativi piu larghi: allergeni/intolleranze, tracciabilita, scadenze, catena del freddo, temperature frigo/freezer e contaminazione entrano nel fail-closed quando mancano fonti adeguate
 - Gap adesso piu importante:
 - testare casi vivi end-to-end usando contract memoria e regia conversazionale: evento, staff, riordino, consegna, handover e domande strategiche del ristoratore
 - verificare nel DB che dedupe, verifica post-write e recupero turno dopo corrispondano ai contract esposti
@@ -401,7 +431,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.restaurant.4.check` Audit policy risposta fonti: i guardrail su citazione, fail-closed regolato, stable practice e procedure tenant diventano osservabili
+- `N.restaurant.5` Topic regolati ristorativi: riconoscimento piu ampio e condiviso prima di governance, registry e policy fonti
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -427,10 +457,13 @@
 - priorita strutturale verso Director 2050
 - Fase dopo ancora:
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
+- Fase futura dopo Nora proprietaria AI + Brain/Director:
+- `N.sources.official.1` Sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
+- questa fase dovra permettere risposte piu esaustive solo quando la fonte e presente, valida, revisionata e citabile
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.restaurant.4.check`
-- Obiettivo: rendere osservabile e auditabile la policy di risposta fonti, senza ingrandire `3_groq_and_rag.ts`
+- Nome blocco: `N.restaurant.5`
+- Obiettivo: riconoscere meglio i topic regolati ristorativi e portarli in governance/registry/meta senza ingrandire `3_groq_and_rag.ts`
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -439,16 +472,18 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- l'audit passa su regolato fail-closed, source-backed citabile, stable practice non citabile e procedura tenant non normativa
-- warning e verdict sono disponibili nei meta/log per test tenant reale
+- allergene/intolleranza/tracciabilita/scadenze/temperature/catena del freddo sono topic regolati prima della risposta
+- i topic regolati sono visibili nei prompt block e nei meta/log dedicati
 - i nuovi meta/log passano dai builder dell'emisfero destro e non dal monolite
 - lint e typecheck restano verdi
 - Implementazione locale chiusa in questo step:
-- `assistant_restaurant_source_response_policy.ts` costruisce anche l'audit della policy
-- `assistant_right_hemisphere_runtime.ts` aggancia verdict, summary, warning e booleani audit dedicati
+- `assistant_restaurant_regulated_topics.ts` centralizza detection e label dei topic regolati
+- `assistant_restaurant_source_governance.ts` usa il detector condiviso per `regulatedRequest`
+- `assistant_restaurant_controlled_sources.ts` usa il detector per fonti e standard tenant
+- `assistant_right_hemisphere_runtime.ts` aggancia le label dei topic regolati nei meta/log
 - `3_groq_and_rag.ts` non e stato modificato
 - Prossimo passo consigliato:
-- dopo verde e push, testare tenant reale su HACCP/allergeni senza fonte regolata, procedura tenant presente e richiesta di mestiere stabile non citabile usando i nuovi meta/log audit
+- dopo verde e push, testare tenant reale su allergene/intolleranza, tracciabilita/scadenze e temperatura frigo senza fonte regolata citabile
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -478,6 +513,7 @@
 - In `N.arch.guard.1` i meta/log dell'emisfero destro sono stati estratti dal monolite per non far crescere ancora `3_groq_and_rag.ts`
 - In `N.restaurant.4` Nora riceve una policy di risposta fonti: source-backed solo con fonti citabili adeguate, temi regolati fail-closed se manca fonte regolata citabile
 - In `N.restaurant.4.check` la policy fonti espone un audit deterministico prima della risposta finale
+- In `N.restaurant.5` Nora riconosce topic regolati ristorativi piu ampi e li porta nei meta/log senza toccare il monolite
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
@@ -486,5 +522,6 @@
 - continua sul brain Nora: memoria viva, priorita persistenti, eventi/staff/riordini/consegne e futuro operativo
 - continua su sapere ristorativo proprietario: fonti controllate, standard tenant, menu, costi, staff, eventi, reputazione e procedure operative del locale
 - prossimo passo naturale: test end-to-end nel tenant reale della policy fonti su temi regolati, procedure tenant e mestiere stabile, aggiungendo eventuali nuovi segnali solo in helper collegati
+- tenere in backlog, dopo Nora proprietaria AI e Brain/Director, la costruzione di `N.sources.official.1`: fonti ufficiali aggiornabili e governate per CCNL, NAS/ASL, HACCP, privacy e consulenti, con validita/versione/revisione e citazioni solo quando realmente disponibili
 - chiudi uno step serio end-to-end, aggiorna sempre questi tre documenti, controlli finali come comandi, push solo dopo `verde`
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale

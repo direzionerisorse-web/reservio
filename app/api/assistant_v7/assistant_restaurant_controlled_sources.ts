@@ -1,4 +1,5 @@
 import type { DocsAssistSource } from "./assistant_docs_context";
+import { detectNoraRestaurantRegulatedTopics } from "./assistant_restaurant_regulated_topics";
 import type { RestaurantStandardsContext } from "./assistant_restaurant_standards_context";
 
 export type NoraControlledRestaurantSourceKind =
@@ -25,6 +26,7 @@ export type NoraControlledRestaurantSourceIngestion = {
   descriptors: NoraControlledRestaurantSourceDescriptor[];
   citableSourceLabels: string[];
   regulatedCitableSourceLabels: string[];
+  regulatedTopicLabels: string[];
   tenantProcedureLabels: string[];
   stablePracticeLabels: string[];
   regulatedCoverage: "not_required" | "missing" | "source_backed";
@@ -100,22 +102,7 @@ function sourceText(source: DocsAssistSource): string {
 }
 
 function isRegulatedSource(source: DocsAssistSource): boolean {
-  const text = sourceText(source);
-
-  return [
-    "haccp",
-    "allergeni",
-    "privacy",
-    "gdpr",
-    "ccnl",
-    "contratto",
-    "normativa",
-    "legge",
-    "asl",
-    "nas",
-    "sicurezza alimentare",
-    "obbligo",
-  ].some((hint) => text.includes(normalizeText(hint)));
+  return detectNoraRestaurantRegulatedTopics(sourceText(source)).detected;
 }
 
 function isTenantProcedureCandidate(source: DocsAssistSource): boolean {
@@ -212,6 +199,9 @@ function sourceRequiredDescriptor(
 export function buildNoraControlledRestaurantSourceIngestion(
   args: BuildControlledRestaurantSourceIngestionArgs,
 ): NoraControlledRestaurantSourceIngestionWithAudit {
+  const regulatedTopicDetection = detectNoraRestaurantRegulatedTopics(
+    args.userMessage,
+  );
   const docsDescriptors = buildDocsDescriptors(args.docsSources);
   const hasRegulatedCitableSource = docsDescriptors.some(
     (source) => source.citable && source.regulatedSafe,
@@ -236,7 +226,7 @@ export function buildNoraControlledRestaurantSourceIngestion(
       kind: "tenant_procedure",
       scope: "tenant",
       citable: false,
-      regulatedSafe: normalizeText(label).includes("haccp"),
+      regulatedSafe: detectNoraRestaurantRegulatedTopics(label).detected,
       refreshPolicy: "tenant_update",
     }));
 
@@ -261,6 +251,7 @@ export function buildNoraControlledRestaurantSourceIngestion(
       descriptors: [],
       citableSourceLabels: [],
       regulatedCitableSourceLabels: [],
+      regulatedTopicLabels: [],
       tenantProcedureLabels: [],
       stablePracticeLabels: [],
       regulatedCoverage: "not_required",
@@ -278,6 +269,7 @@ export function buildNoraControlledRestaurantSourceIngestion(
     .filter((source) => source.citable && source.regulatedSafe)
     .map((source) => source.label)
     .slice(0, 6);
+  const regulatedTopicLabels = regulatedTopicDetection.labels.slice(0, 6);
   const tenantProcedureLabels = descriptors
     .filter((source) => source.kind === "tenant_procedure")
     .map((source) => source.label)
@@ -324,6 +316,9 @@ export function buildNoraControlledRestaurantSourceIngestion(
     `- mode: ${mode}`,
     `- reason: ${reason}`,
     `- regulated_coverage: ${regulatedCoverage}`,
+    `- regulated_topics: ${
+      regulatedTopicLabels.length ? regulatedTopicLabels.join(", ") : "none"
+    }`,
     "- Scopo: iniziare una ingestion controllata delle fonti ristorative senza scraping, import massivo o citazioni inventate.",
     "- Canali ammessi adesso: ai_docs recuperati nel payload, standard/procedure tenant derivati dai docs, core interno di mestiere stabile.",
     "- Il core interno di mestiere stabile aiuta il ragionamento ma non e una fonte citabile e non copre normativa, HACCP ufficiale, CCNL, privacy o obblighi.",
@@ -352,6 +347,7 @@ export function buildNoraControlledRestaurantSourceIngestion(
     descriptors,
     citableSourceLabels,
     regulatedCitableSourceLabels,
+    regulatedTopicLabels,
     tenantProcedureLabels,
     stablePracticeLabels,
     regulatedCoverage,
