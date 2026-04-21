@@ -19,67 +19,88 @@ const directorCards = [
 
 export default function Director2050Section() {
   return (
-    <section
-      id="director-2050"
-      className="mt-14 overflow-hidden rounded-[3rem] bg-[radial-gradient(circle_at_top_left,rgba(214,178,114,0.18),transparent_24%),linear-gradient(135deg,#f8f1e7,#e4d7c6)] px-5 py-12 shadow-[0_30px_90px_rgba(84,68,43,0.14)] sm:px-8 sm:py-16"
-    >
-      <div className="grid gap-10 xl:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] xl:items-start">
-        <div className="flex flex-col justify-between">
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#9a7a43]">
-              Director 2050
-            </div>
-
-            <h2 className="mt-3 max-w-xl text-3xl font-semibold leading-[0.96] tracking-[-0.035em] text-[#171713] sm:text-[3.7rem]">
-              Ti aiuta a vedere prima, capire meglio e sbagliare meno.
-            </h2>
-
-            <p className="mt-5 max-w-xl text-[16px] leading-8 text-[#5d554a]">
-              Director 2050 è la direzione in cui WEPAX cresce: non solo tenere
-              insieme il lavoro del locale, ma aiutarti a leggere prima dove si
-              sta creando il problema e a decidere con più lucidità.
-            </p>
-          </div>
-
-          <div className="mt-8 max-w-xl rounded-[2rem] bg-white/68 px-6 py-7 text-[19px] leading-9 text-[#2f2b24] shadow-[0_18px_50px_rgba(84,68,43,0.1)]">
-            In pratica: meno corse all’ultimo, meno errori evitabili e più
-            controllo quando il locale inizia davvero a spingere.
-          </div>
+    <section id="director-2050" className="mt-16">
+      <div className="relative overflow-hidden rounded-[3rem] border border-[rgba(205,170,116,0.14)] bg-[linear-gradient(145deg,#120f0d_0%,#1a1512_35%,#241b16_100%)] px-5 py-12 text-[#f5ecdf] shadow-[0_32px_100px_rgba(18,12,9,0.34)] sm:px-8 sm:py-16">
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute left-[-10%] top-[8%] h-[280px] w-[280px] rounded-full bg-[rgba(184,129,69,0.12)] blur-3xl" />
+          <div className="absolute right-[-6%] top-[-12%] h-[320px] w-[320px] rounded-full bg-[rgba(92,61,37,0.20)] blur-3xl" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(225,190,132,0.08),transparent_22%),radial-gradient(circle_at_15%_75%,rgba(255,247,236,0.04),transparent_18%)]" />
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          {directorCards.map((card, index) => (
-            <article
-              key={card.title}
-              className={`rounded-[2rem] p-6 shadow-[0_18px_46px_rgba(84,68,43,0.1)] ${
-                index === 0 ? "bg-[#25231e] text-[#f7efe3]" : "bg-white/68"
-              }`}
-            >
-              <div
-                className={`text-[10px] font-semibold uppercase tracking-[0.2em] ${
-                  index === 0 ? "text-[#d8bd87]" : "text-[#9a7a43]"
-                }`}
-              >
-                Cosa ti dà
+        <div className="relative grid gap-10 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:items-start">
+          <div className="flex flex-col justify-between">
+            <div>
+              <div className="inline-flex w-fit items-center rounded-full border border-[rgba(216,189,135,0.18)] bg-[rgba(255,255,255,0.04)] px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-[#d7bb8a]">
+                Director 2050
               </div>
 
-              <h3
-                className={`mt-4 text-[1.2rem] font-semibold leading-8 ${
-                  index === 0 ? "text-[#fbf7ef]" : "text-[#171713]"
-                }`}
-              >
-                {card.title}
-              </h3>
+              <h2 className="mt-5 max-w-xl text-[2.9rem] font-semibold leading-[0.92] tracking-[-0.045em] text-[#fbf4e8] sm:text-[4rem]">
+                Ti aiuta a vedere prima,
+                <br />
+                capire meglio
+                <br />
+                e sbagliare meno.
+              </h2>
 
-              <p
-                className={`mt-4 text-[15px] leading-8 ${
-                  index === 0 ? "text-[#f3e7d5]" : "text-[#5d554a]"
-                }`}
-              >
-                {card.body}
+              <p className="mt-6 max-w-xl text-[16px] leading-8 text-[#d6caba]">
+                Director 2050 è la direzione in cui WEPAX cresce: non solo
+                tenere insieme il lavoro del locale, ma aiutarti a leggere
+                prima dove si sta creando il problema e a decidere con più
+                lucidità.
               </p>
-            </article>
-          ))}
+            </div>
+
+            <div className="mt-8 max-w-xl rounded-[2rem] border border-[rgba(216,189,135,0.18)] bg-[linear-gradient(145deg,rgba(214,176,118,0.16),rgba(92,63,38,0.20))] px-6 py-7 shadow-[0_18px_50px_rgba(0,0,0,0.20)]">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-[#e2c99e]">
+                In pratica
+              </div>
+              <p className="mt-3 text-[19px] leading-9 text-[#fbf2e4]">
+                Meno corse all’ultimo, meno errori evitabili e più controllo
+                quando il locale inizia davvero a spingere.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {directorCards.map((card, index) => {
+              const isFeatured = index === 0;
+
+              return (
+                <article
+                  key={card.title}
+                  className={`rounded-[2rem] p-6 shadow-[0_18px_46px_rgba(0,0,0,0.22)] ${
+                    isFeatured
+                      ? "border border-[rgba(216,189,135,0.22)] bg-[linear-gradient(150deg,#2a1e17,#17110e)] text-[#f7efe3]"
+                      : "border border-[rgba(255,255,255,0.07)] bg-[rgba(255,248,238,0.05)] text-[#e6dccc]"
+                  }`}
+                >
+                  <div
+                    className={`text-[10px] font-semibold uppercase tracking-[0.2em] ${
+                      isFeatured ? "text-[#d8bd87]" : "text-[#c9ae83]"
+                    }`}
+                  >
+                    Cosa ti dà
+                  </div>
+
+                  <h3
+                    className={`mt-4 text-[1.2rem] font-semibold leading-8 ${
+                      isFeatured ? "text-[#fbf7f0]" : "text-[#f1e6d7]"
+                    }`}
+                  >
+                    {card.title}
+                  </h3>
+
+                  <p
+                    className={`mt-4 text-[15px] leading-8 ${
+                      isFeatured ? "text-[#f0e1cf]" : "text-[#cfc3b3]"
+                    }`}
+                  >
+                    {card.body}
+                  </p>
+                </article>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>
