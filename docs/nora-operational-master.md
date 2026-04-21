@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `cde7f83`
+- Ultimo commit Nora pushato noto: `edb4ced`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -309,6 +309,15 @@
 - `3_groq_and_rag.ts` porta gli stessi segnali nei meta/log come `noraRestaurantControlledSourceIngestion*`
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_controlled_sources.ts app/api/assistant_v7/assistant_docs_context.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.restaurant.3.check`:
+- Nora riceve ora un audit deterministico della registry controllata prima della risposta LLM
+- l'audit verifica tre promesse vive: pratica stabile non citabile, tema regolato senza fonte in fail-closed, procedure tenant separate dalle fonti citabili
+- `assistant_restaurant_controlled_sources.ts` espone `audit.verdict`, `checkedCases`, warning e booleani di guardrail
+- `assistant_right_hemisphere_runtime.ts` porta l'audit nei segnali osservabili della registry
+- `3_groq_and_rag.ts` espone nei meta/log `noraRestaurantControlledSourceIngestionAudit*`, `StablePracticeNonCitable`, `RegulatedMissingFailClosed`, `TenantProceduresSeparated` e `CitableSourcesPresent`
+- questo consente di validare casi vivi HACCP/allergeni senza fonte, procedura locale e mestiere stabile senza giudicare solo dalla risposta testuale
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_controlled_sources.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -364,7 +373,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.restaurant.3` Registry controllata di fonti ristorative e procedure tenant sopra `ai_docs`, standard locale e mestiere stabile interno
+- `N.restaurant.3.check` Audit deterministico della registry controllata di fonti ristorative e procedure tenant
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -392,8 +401,8 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.restaurant.3`
-- Obiettivo: iniziare ingestion controllata di fonti ristorative e procedure tenant usando solo canali gia presenti e provenance esplicita
+- Nome blocco: `N.restaurant.3.check`
+- Obiettivo: rendere verificabile la registry controllata con audit deterministico sui casi vivi prima di ampliare le fonti
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire `N.arch.1`
@@ -401,20 +410,19 @@
 - non fare browsing, scraping o import esterno casuale
 - non aggiungere contenuti normativi non verificati
 - non cambiare contratti memoria, regia conversazionale o few-shot
-- separare chiaramente fonte documentale citabile, procedura tenant, mestiere stabile e fonte richiesta
+- non cambiare i canali di ingestion introdotti da `N.restaurant.3`
+- verificare deterministicamente fonte documentale citabile, procedura tenant, mestiere stabile e fonte richiesta
 - Criterio di riuscita:
-- il payload dell'emisfero destro include `NORA_RESTAURANT_CONTROLLED_SOURCE_INGESTION` quando serve governare sapere ristorativo/fonti
-- il blocco espone mode, reason, registryVersion, regulatedCoverage, fonti `ai_docs` citabili, procedure tenant candidate e mestiere stabile non citabile
-- `ai_docs` porta a Nora provenance piu ricca con id, updatedAt, tags e meta normalizzata
-- Nora non cita il core interno di mestiere stabile come fonte
-- sui temi regolati senza fonte Nora resta in presidio prudente e non inventa normativa
+- l'audit della registry espone `verdict`, `summary`, checked cases e warning
+- meta/log mostrano se il core stabile resta non citabile
+- meta/log mostrano se un tema regolato senza fonte resta fail-closed
+- meta/log mostrano se procedure tenant e fonti citabili restano separate
 - Implementazione locale chiusa in questo step:
-- `assistant_restaurant_controlled_sources.ts` costruisce la registry controllata N.restaurant.3
-- `assistant_docs_context.ts` arricchisce `DocsAssistSource` senza cambiare schema DB
-- `assistant_right_hemisphere_runtime.ts` porta il blocco nel prompt RAG dell'emisfero destro
-- `3_groq_and_rag.ts` rende osservabile l'uso della registry controllata nei meta/log
+- `assistant_restaurant_controlled_sources.ts` costruisce e audita la registry controllata
+- `assistant_right_hemisphere_runtime.ts` rende l'audit disponibile insieme alla registry
+- `3_groq_and_rag.ts` rende osservabili gli esiti audit nei meta/log
 - Prossimo passo consigliato:
-- dopo verde e push, testare casi vivi su HACCP/allergeni senza fonte, procedura locale con docs tenant, e richiesta di mestiere stabile su menu/scorte/staff
+- dopo verde e push, testare nel tenant reale i meta/log su HACCP/allergeni senza fonte, procedura locale con docs tenant, e richiesta di mestiere stabile su menu/scorte/staff
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -440,6 +448,7 @@
 - In `N.tenant.1` Nora riceve una regia di convergenza tenant: live, standard e memoria del locale battono il sapere generale
 - In `N.restaurant.2` Nora riceve una policy fonti: pratica stabile si puo usare, normativa/procedure ufficiali richiedono fonte o verifica
 - In `N.restaurant.3` Nora riceve una registry controllata di ingestion: fonti `ai_docs` citabili, standard/procedure tenant candidate e mestiere stabile interno non citabile
+- In `N.restaurant.3.check` la registry espone un audit deterministico per controllare guardrail e copertura prima della risposta LLM
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
@@ -447,6 +456,6 @@
 - non toccare home marketing, routing, login, middleware o admin salvo richiesta esplicita
 - continua sul brain Nora: memoria viva, priorita persistenti, eventi/staff/riordini/consegne e futuro operativo
 - continua su sapere ristorativo proprietario: fonti controllate, standard tenant, menu, costi, staff, eventi, reputazione e procedure operative del locale
-- prossimo passo naturale: test end-to-end della registry controllata su temi regolati, procedure tenant e mestiere stabile, prima di ampliare le fonti
+- prossimo passo naturale: test end-to-end nel tenant reale dei meta/log audit su temi regolati, procedure tenant e mestiere stabile, prima di ampliare le fonti
 - chiudi uno step serio end-to-end, aggiorna sempre questi tre documenti, controlli finali come comandi, push solo dopo `verde`
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale

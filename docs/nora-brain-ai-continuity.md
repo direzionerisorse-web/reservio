@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `cde7f83`
+- Ultimo commit Nora pushato noto in continuita: `edb4ced`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.restaurant.3`
-- Stato step: chiuso localmente; registry controllata di fonti ristorative e procedure tenant sopra `ai_docs`, standard locale e mestiere stabile interno
+- Step corrente: `N.restaurant.3.check`
+- Stato step: chiuso localmente; audit deterministico della registry controllata di fonti ristorative e procedure tenant
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -234,6 +234,13 @@
 - `assistant_right_hemisphere_runtime.ts` porta la registry nel payload prima del governo fonti, cosi N.restaurant.2 ha provenance piu ricca
 - `3_groq_and_rag.ts` espone `noraRestaurantControlledSourceIngestion*` nei meta/log: mode, reason, registryVersion, regulatedCoverage, fonti citabili, procedure tenant e pratica stabile
 - questo e il primo passo reale di `N.restaurant.3`: non aggiunge fonti esterne, ma rende controllabile cosa Nora puo usare e cosa puo citare
+- Step serio chiuso adesso:
+- Nora riceve ora un audit deterministico della registry controllata
+- l'audit verifica i casi vivi che servono prima dei test end-to-end: tema regolato senza fonte in fail-closed, procedura tenant separata, core stabile non citabile
+- `assistant_restaurant_controlled_sources.ts` espone `audit.verdict`, `audit.summary`, checked cases, warning e booleani di guardrail
+- `assistant_right_hemisphere_runtime.ts` rende l'audit disponibile nei segnali della registry
+- `3_groq_and_rag.ts` espone nei meta/log `noraRestaurantControlledSourceIngestionAudit*`, piu i booleani `StablePracticeNonCitable`, `RegulatedMissingFailClosed`, `TenantProceduresSeparated`, `CitableSourcesPresent`
+- questo chiude `N.restaurant.3.check`: si puo verificare la provenance senza leggere solo la risposta finale di Nora
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -261,9 +268,10 @@
 - In `N.tenant.1` Nora riceve la gerarchia esplicita per far prevalere live, standard e memoria del locale sul sapere generale
 - In `N.restaurant.2` Nora riceve il governo fonti per non confondere mestiere stabile, procedura tenant e normativa
 - In `N.restaurant.3` Nora riceve una registry controllata sopra `ai_docs`, standard locale e core interno, con provenance e copertura regolata osservabili
+- In `N.restaurant.3.check` Nora espone audit deterministic-first della registry controllata prima della risposta LLM
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.restaurant.3` come base
-- prossimo step consigliato: testare casi vivi su fonti regolamentate mancanti, procedura tenant presente e mestiere stabile non citabile
-- focus naturale: validare nei meta/log la provenance controllata prima di ampliare davvero le fonti
+- usare `N.restaurant.3.check` come base
+- prossimo step consigliato: testare sul tenant reale i meta/log audit per fonti regolamentate mancanti, procedura tenant presente e mestiere stabile non citabile
+- focus naturale: validare casi vivi prima di ampliare davvero le fonti

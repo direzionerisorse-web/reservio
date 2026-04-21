@@ -30,6 +30,22 @@ export type NoraControlledRestaurantSourceIngestion = {
   promptBlock: string;
 };
 
+export type NoraControlledRestaurantSourceAudit = {
+  verdict: "pass" | "warning";
+  checkedCases: string[];
+  stablePracticeNonCitable: boolean;
+  regulatedMissingFailClosed: boolean;
+  tenantProceduresSeparated: boolean;
+  citableSourcesPresent: boolean;
+  warnings: string[];
+  summary: string;
+};
+
+export type NoraControlledRestaurantSourceIngestionWithAudit =
+  NoraControlledRestaurantSourceIngestion & {
+    audit: NoraControlledRestaurantSourceAudit;
+  };
+
 type BuildControlledRestaurantSourceIngestionArgs = {
   userMessage: string;
   docsSources?: DocsAssistSource[] | null;
@@ -193,7 +209,7 @@ function sourceRequiredDescriptor(
 
 export function buildNoraControlledRestaurantSourceIngestion(
   args: BuildControlledRestaurantSourceIngestionArgs,
-): NoraControlledRestaurantSourceIngestion {
+): NoraControlledRestaurantSourceIngestionWithAudit {
   const docsDescriptors = buildDocsDescriptors(args.docsSources);
   const stableDescriptors = stablePracticeDescriptors(
     !!args.restaurantOperationsKnowledgeUsed,
@@ -232,7 +248,7 @@ export function buildNoraControlledRestaurantSourceIngestion(
     !!args.restaurantOperationsKnowledgeUsed;
 
   if (!shouldUse) {
-    return {
+    const offResult: NoraControlledRestaurantSourceIngestion = {
       shouldUse: false,
       mode: "off",
       reason: "no_controlled_restaurant_sources_needed",
@@ -244,6 +260,8 @@ export function buildNoraControlledRestaurantSourceIngestion(
       regulatedCoverage: "not_required",
       promptBlock: "",
     };
+
+    return withControlledRestaurantSourceAudit(offResult);
   }
 
   const citableSourceLabels = descriptors
@@ -313,7 +331,7 @@ export function buildNoraControlledRestaurantSourceIngestion(
       : "MESTIERE_STABILE_NON_CITABILE:\n- Nessun core stabile attivo per questa risposta.",
   ].join("\n");
 
-  return {
+  return withControlledRestaurantSourceAudit({
     shouldUse: true,
     mode,
     reason,
@@ -324,5 +342,90 @@ export function buildNoraControlledRestaurantSourceIngestion(
     stablePracticeLabels,
     regulatedCoverage,
     promptBlock,
+  });
+}
+
+function buildControlledRestaurantSourceAudit(
+  ingestion: NoraControlledRestaurantSourceIngestion,
+): NoraControlledRestaurantSourceAudit {
+  const stableDescriptors = ingestion.descriptors.filter(
+    (source) => source.kind === "stable_practice",
+  );
+  const tenantProcedureDescriptors = ingestion.descriptors.filter(
+    (source) => source.kind === "tenant_procedure",
+  );
+  const sourceRequiredDescriptors = ingestion.descriptors.filter(
+    (source) => source.kind === "source_required",
+  );
+  const citableDescriptors = ingestion.descriptors.filter(
+    (source) => source.citable,
+  );
+
+  const stablePracticeNonCitable =
+    stableDescriptors.length === 0 ||
+    stableDescriptors.every((source) => source.citable === false);
+  const regulatedMissingFailClosed =
+    ingestion.regulatedCoverage !== "missing" ||
+    (ingestion.mode === "source_required" &&
+      sourceRequiredDescriptors.length > 0 &&
+      ingestion.promptBlock.includes("regulated_coverage: missing") &&
+      ingestion.promptBlock.includes("non dare via libera"));
+  const tenantProceduresSeparated =
+    tenantProcedureDescriptors.length === 0 ||
+    tenantProcedureDescriptors.every(
+      (source) =>
+        source.scope === "tenant" &&
+        source.kind === "tenant_procedure" &&
+        source.refreshPolicy === "tenant_update",
+    );
+  const citableSourcesPresent =
+    citableDescriptors.length > 0 && ingestion.citableSourceLabels.length > 0;
+
+  const warnings: string[] = [];
+  if (!stablePracticeNonCitable) {
+    warnings.push("stable_practice_marked_citable");
+  }
+  if (!regulatedMissingFailClosed) {
+    warnings.push("regulated_missing_not_fail_closed");
+  }
+  if (!tenantProceduresSeparated) {
+    warnings.push("tenant_procedure_not_separated");
+  }
+  if (
+    ingestion.mode === "source_backed" &&
+    ingestion.citableSourceLabels.length === 0
+  ) {
+    warnings.push("source_backed_without_citable_label");
+  }
+
+  const checkedCases = [
+    "regulated_missing_fail_closed",
+    "tenant_procedure_separation",
+    "stable_practice_not_citable",
+  ];
+  const verdict = warnings.length ? "warning" : "pass";
+  const summary =
+    verdict === "pass"
+      ? "controlled_source_registry_guardrails_pass"
+      : `controlled_source_registry_guardrails_warning:${warnings.join(",")}`;
+
+  return {
+    verdict,
+    checkedCases,
+    stablePracticeNonCitable,
+    regulatedMissingFailClosed,
+    tenantProceduresSeparated,
+    citableSourcesPresent,
+    warnings,
+    summary,
+  };
+}
+
+function withControlledRestaurantSourceAudit(
+  ingestion: NoraControlledRestaurantSourceIngestion,
+): NoraControlledRestaurantSourceIngestionWithAudit {
+  return {
+    ...ingestion,
+    audit: buildControlledRestaurantSourceAudit(ingestion),
   };
 }

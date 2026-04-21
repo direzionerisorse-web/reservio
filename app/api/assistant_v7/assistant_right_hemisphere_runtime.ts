@@ -161,6 +161,22 @@ export function buildRightHemispherePromptPayload(args: {
       controlledSourceIngestion.tenantProcedureLabels,
     restaurantControlledSourceIngestionStablePractice:
       controlledSourceIngestion.stablePracticeLabels,
+    restaurantControlledSourceIngestionAuditVerdict:
+      controlledSourceIngestion.audit.verdict,
+    restaurantControlledSourceIngestionAuditSummary:
+      controlledSourceIngestion.audit.summary,
+    restaurantControlledSourceIngestionAuditWarnings:
+      controlledSourceIngestion.audit.warnings,
+    restaurantControlledSourceIngestionAuditCheckedCases:
+      controlledSourceIngestion.audit.checkedCases,
+    restaurantControlledSourceIngestionStablePracticeNonCitable:
+      controlledSourceIngestion.audit.stablePracticeNonCitable,
+    restaurantControlledSourceIngestionRegulatedMissingFailClosed:
+      controlledSourceIngestion.audit.regulatedMissingFailClosed,
+    restaurantControlledSourceIngestionTenantProceduresSeparated:
+      controlledSourceIngestion.audit.tenantProceduresSeparated,
+    restaurantControlledSourceIngestionCitableSourcesPresent:
+      controlledSourceIngestion.audit.citableSourcesPresent,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
