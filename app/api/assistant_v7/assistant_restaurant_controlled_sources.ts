@@ -24,6 +24,7 @@ export type NoraControlledRestaurantSourceIngestion = {
   registryVersion: "N.restaurant.3";
   descriptors: NoraControlledRestaurantSourceDescriptor[];
   citableSourceLabels: string[];
+  regulatedCitableSourceLabels: string[];
   tenantProcedureLabels: string[];
   stablePracticeLabels: string[];
   regulatedCoverage: "not_required" | "missing" | "source_backed";
@@ -37,6 +38,7 @@ export type NoraControlledRestaurantSourceAudit = {
   regulatedMissingFailClosed: boolean;
   tenantProceduresSeparated: boolean;
   citableSourcesPresent: boolean;
+  regulatedCitableSourcesPresent: boolean;
   warnings: string[];
   summary: string;
 };
@@ -211,12 +213,15 @@ export function buildNoraControlledRestaurantSourceIngestion(
   args: BuildControlledRestaurantSourceIngestionArgs,
 ): NoraControlledRestaurantSourceIngestionWithAudit {
   const docsDescriptors = buildDocsDescriptors(args.docsSources);
+  const hasRegulatedCitableSource = docsDescriptors.some(
+    (source) => source.citable && source.regulatedSafe,
+  );
   const stableDescriptors = stablePracticeDescriptors(
     !!args.restaurantOperationsKnowledgeUsed,
   );
   const missingDescriptors = sourceRequiredDescriptor(
     !!args.restaurantSourceGovernanceRegulatedRequest,
-    !!args.restaurantSourceGovernanceSourceBacked,
+    hasRegulatedCitableSource,
   );
 
   const standardsLabels =
@@ -255,6 +260,7 @@ export function buildNoraControlledRestaurantSourceIngestion(
       registryVersion: "N.restaurant.3",
       descriptors: [],
       citableSourceLabels: [],
+      regulatedCitableSourceLabels: [],
       tenantProcedureLabels: [],
       stablePracticeLabels: [],
       regulatedCoverage: "not_required",
@@ -268,6 +274,10 @@ export function buildNoraControlledRestaurantSourceIngestion(
     .filter((source) => source.citable)
     .map((source) => source.label)
     .slice(0, 6);
+  const regulatedCitableSourceLabels = descriptors
+    .filter((source) => source.citable && source.regulatedSafe)
+    .map((source) => source.label)
+    .slice(0, 6);
   const tenantProcedureLabels = descriptors
     .filter((source) => source.kind === "tenant_procedure")
     .map((source) => source.label)
@@ -279,7 +289,7 @@ export function buildNoraControlledRestaurantSourceIngestion(
 
   const regulatedCoverage =
     args.restaurantSourceGovernanceRegulatedRequest &&
-    args.restaurantSourceGovernanceSourceBacked
+    regulatedCitableSourceLabels.length > 0
       ? "source_backed"
       : args.restaurantSourceGovernanceRegulatedRequest
         ? "missing"
@@ -287,7 +297,7 @@ export function buildNoraControlledRestaurantSourceIngestion(
 
   const mode =
     args.restaurantSourceGovernanceRegulatedRequest &&
-    !args.restaurantSourceGovernanceSourceBacked
+    regulatedCitableSourceLabels.length === 0
       ? "source_required"
       : citableSourceLabels.length > 0
         ? "source_backed"
@@ -323,6 +333,9 @@ export function buildNoraControlledRestaurantSourceIngestion(
     citableSourceLabels.length
       ? ["FONTI_AI_DOCS_CITABILI:", ...citableSourceLabels.map((label) => `- ${label}`)].join("\n")
       : "FONTI_AI_DOCS_CITABILI:\n- Nessuna fonte ai_docs citabile disponibile nel payload.",
+    regulatedCitableSourceLabels.length
+      ? ["FONTI_REGOLATE_CITABILI:", ...regulatedCitableSourceLabels.map((label) => `- ${label}`)].join("\n")
+      : "FONTI_REGOLATE_CITABILI:\n- Nessuna fonte regolata citabile disponibile nel payload.",
     tenantProcedureLabels.length
       ? ["PROCEDURE_STANDARD_TENANT_CANDIDATE:", ...tenantProcedureLabels.map((label) => `- ${label}`)].join("\n")
       : "PROCEDURE_STANDARD_TENANT_CANDIDATE:\n- Nessuna procedura tenant forte disponibile nel payload.",
@@ -338,6 +351,7 @@ export function buildNoraControlledRestaurantSourceIngestion(
     registryVersion: "N.restaurant.3",
     descriptors,
     citableSourceLabels,
+    regulatedCitableSourceLabels,
     tenantProcedureLabels,
     stablePracticeLabels,
     regulatedCoverage,
@@ -380,6 +394,8 @@ function buildControlledRestaurantSourceAudit(
     );
   const citableSourcesPresent =
     citableDescriptors.length > 0 && ingestion.citableSourceLabels.length > 0;
+  const regulatedCitableSourcesPresent =
+    ingestion.regulatedCitableSourceLabels.length > 0;
 
   const warnings: string[] = [];
   if (!stablePracticeNonCitable) {
@@ -397,9 +413,16 @@ function buildControlledRestaurantSourceAudit(
   ) {
     warnings.push("source_backed_without_citable_label");
   }
+  if (
+    ingestion.regulatedCoverage === "source_backed" &&
+    !regulatedCitableSourcesPresent
+  ) {
+    warnings.push("regulated_source_backed_without_regulated_citable_label");
+  }
 
   const checkedCases = [
     "regulated_missing_fail_closed",
+    "regulated_source_backed_requires_regulated_citable_source",
     "tenant_procedure_separation",
     "stable_practice_not_citable",
   ];
@@ -416,6 +439,7 @@ function buildControlledRestaurantSourceAudit(
     regulatedMissingFailClosed,
     tenantProceduresSeparated,
     citableSourcesPresent,
+    regulatedCitableSourcesPresent,
     warnings,
     summary,
   };

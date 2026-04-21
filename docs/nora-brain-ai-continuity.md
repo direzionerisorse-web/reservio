@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `3f66398`
+- Ultimo commit Nora pushato noto in continuita: `9250cd6`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.arch.guard.1`
-- Stato step: chiuso localmente; meta/log dell'emisfero destro estratti da `3_groq_and_rag.ts`
+- Step corrente: `N.restaurant.4`
+- Stato step: chiuso localmente; policy risposta fonti aggiunta fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -247,6 +247,16 @@
 - `3_groq_and_rag.ts` usa ora due spread compatti per campi conversazionali, ristorativi, fonte governance e registry controllata
 - il comportamento non cambia: cambia solo la posizione della mappatura, cosi i prossimi segnali Nora possono crescere fuori dal monolite
 - verifica reale: `3_groq_and_rag.ts` scende a circa 3037 righe e perde 116 righe nette nel blocco toccato
+- Step serio chiuso adesso:
+- Nora riceve ora `NORA_RESTAURANT_SOURCE_RESPONSE_POLICY`
+- nuovo helper: `assistant_restaurant_source_response_policy.ts`
+- la policy decide il comportamento di risposta fonti tra `stable_practice_only`, `tenant_procedure_grounding`, `source_backed_answer` e `regulated_fail_closed`
+- per temi regolati Nora considera source-backed solo fonti citabili riconosciute come regolate; una fonte docs generica non basta piu
+- `assistant_restaurant_controlled_sources.ts` espone ora fonti regolate citabili e audit dedicato
+- `assistant_right_hemisphere_runtime.ts` porta policy, contratto risposta e divieti nei meta/log tramite i builder dedicati
+- `3_groq_and_rag.ts` resta invariato in questo step
+- verifica reale: `npx eslint app/api/assistant_v7/assistant_restaurant_controlled_sources.ts app/api/assistant_v7/assistant_restaurant_source_response_policy.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica reale: `npm run typecheck`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -276,9 +286,10 @@
 - In `N.restaurant.3` Nora riceve una registry controllata sopra `ai_docs`, standard locale e core interno, con provenance e copertura regolata osservabili
 - In `N.restaurant.3.check` Nora espone audit deterministic-first della registry controllata prima della risposta LLM
 - In `N.arch.guard.1` la mappatura meta/log dell'emisfero destro viene estratta dal monolite per proteggere i prossimi step
+- In `N.restaurant.4` Nora trasforma provenance e audit in policy di risposta: cita solo fonti adeguate, tratta procedure tenant con prudenza e resta fail-closed sui temi regolati senza fonte regolata citabile
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
 - usare `N.arch.guard.1` come base
-- prossimo step consigliato: testare sul tenant reale i meta/log audit per fonti regolamentate mancanti, procedura tenant presente e mestiere stabile non citabile
+- prossimo step consigliato: testare sul tenant reale la policy fonti per fonti regolamentate mancanti, procedura tenant presente e mestiere stabile non citabile
 - focus naturale: validare casi vivi prima di ampliare davvero le fonti, tenendo i nuovi segnali fuori da `3_groq_and_rag.ts`

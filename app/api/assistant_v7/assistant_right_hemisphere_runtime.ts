@@ -6,6 +6,7 @@ import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./as
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import { buildRestaurantOperationsKnowledgeBlock } from "./assistant_restaurant_operations_router";
 import { buildNoraControlledRestaurantSourceIngestion } from "./assistant_restaurant_controlled_sources";
+import { buildNoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
 import { buildNoraRestaurantSourceGovernance } from "./assistant_restaurant_source_governance";
 import {
   buildNoraTenantRestaurantConvergence,
@@ -127,6 +128,11 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceGovernance.regulatedRequest,
     restaurantSourceGovernanceSourceBacked: restaurantSourceGovernance.sourceBacked,
   });
+  const restaurantSourceResponsePolicy =
+    buildNoraRestaurantSourceResponsePolicy({
+      sourceGovernance: restaurantSourceGovernance,
+      controlledSourceIngestion,
+    });
 
   return {
     rightHemisphereMode,
@@ -157,6 +163,8 @@ export function buildRightHemispherePromptPayload(args: {
       controlledSourceIngestion.regulatedCoverage,
     restaurantControlledSourceIngestionCitableSources:
       controlledSourceIngestion.citableSourceLabels,
+    restaurantControlledSourceIngestionRegulatedCitableSources:
+      controlledSourceIngestion.regulatedCitableSourceLabels,
     restaurantControlledSourceIngestionTenantProcedures:
       controlledSourceIngestion.tenantProcedureLabels,
     restaurantControlledSourceIngestionStablePractice:
@@ -177,12 +185,34 @@ export function buildRightHemispherePromptPayload(args: {
       controlledSourceIngestion.audit.tenantProceduresSeparated,
     restaurantControlledSourceIngestionCitableSourcesPresent:
       controlledSourceIngestion.audit.citableSourcesPresent,
+    restaurantControlledSourceIngestionRegulatedCitableSourcesPresent:
+      controlledSourceIngestion.audit.regulatedCitableSourcesPresent,
+    restaurantSourceResponsePolicyUsed:
+      restaurantSourceResponsePolicy.shouldUse,
+    restaurantSourceResponsePolicyVersion:
+      restaurantSourceResponsePolicy.version,
+    restaurantSourceResponsePolicyMode: restaurantSourceResponsePolicy.mode,
+    restaurantSourceResponsePolicyReason:
+      restaurantSourceResponsePolicy.reason,
+    restaurantSourceResponsePolicyMayCiteSources:
+      restaurantSourceResponsePolicy.mayCiteSources,
+    restaurantSourceResponsePolicyMayTreatAsTenantProcedure:
+      restaurantSourceResponsePolicy.mayTreatAsTenantProcedure,
+    restaurantSourceResponsePolicyMustUseOperationalPresidio:
+      restaurantSourceResponsePolicy.mustUseOperationalPresidio,
+    restaurantSourceResponsePolicyMustAskForVerification:
+      restaurantSourceResponsePolicy.mustAskForVerification,
+    restaurantSourceResponsePolicyForbiddenClaims:
+      restaurantSourceResponsePolicy.forbiddenClaims,
+    restaurantSourceResponsePolicyResponseContract:
+      restaurantSourceResponsePolicy.responseContract,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
       tenantRestaurantConvergence.promptBlock,
       controlledSourceIngestion.promptBlock,
       restaurantSourceGovernance.promptBlock,
+      restaurantSourceResponsePolicy.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
       buildHospitalityFewShotsText(args.userMessage, 3),
@@ -236,6 +266,8 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantControlledSourceIngestionRegulatedCoverage,
     noraRestaurantControlledSourceIngestionCitableSources:
       payload.restaurantControlledSourceIngestionCitableSources,
+    noraRestaurantControlledSourceIngestionRegulatedCitableSources:
+      payload.restaurantControlledSourceIngestionRegulatedCitableSources,
     noraRestaurantControlledSourceIngestionTenantProcedures:
       payload.restaurantControlledSourceIngestionTenantProcedures,
     noraRestaurantControlledSourceIngestionStablePractice:
@@ -256,6 +288,28 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantControlledSourceIngestionTenantProceduresSeparated,
     noraRestaurantControlledSourceIngestionCitableSourcesPresent:
       payload.restaurantControlledSourceIngestionCitableSourcesPresent,
+    noraRestaurantControlledSourceIngestionRegulatedCitableSourcesPresent:
+      payload.restaurantControlledSourceIngestionRegulatedCitableSourcesPresent,
+    noraRestaurantSourceResponsePolicyUsed:
+      payload.restaurantSourceResponsePolicyUsed,
+    noraRestaurantSourceResponsePolicyVersion:
+      payload.restaurantSourceResponsePolicyVersion,
+    noraRestaurantSourceResponsePolicyMode:
+      payload.restaurantSourceResponsePolicyMode,
+    noraRestaurantSourceResponsePolicyReason:
+      payload.restaurantSourceResponsePolicyReason,
+    noraRestaurantSourceResponsePolicyMayCiteSources:
+      payload.restaurantSourceResponsePolicyMayCiteSources,
+    noraRestaurantSourceResponsePolicyMayTreatAsTenantProcedure:
+      payload.restaurantSourceResponsePolicyMayTreatAsTenantProcedure,
+    noraRestaurantSourceResponsePolicyMustUseOperationalPresidio:
+      payload.restaurantSourceResponsePolicyMustUseOperationalPresidio,
+    noraRestaurantSourceResponsePolicyMustAskForVerification:
+      payload.restaurantSourceResponsePolicyMustAskForVerification,
+    noraRestaurantSourceResponsePolicyForbiddenClaims:
+      payload.restaurantSourceResponsePolicyForbiddenClaims,
+    noraRestaurantSourceResponsePolicyResponseContract:
+      payload.restaurantSourceResponsePolicyResponseContract,
   };
 }
 
@@ -300,6 +354,8 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantControlledSourceIngestionRegulatedCoverage,
     nora_restaurant_controlled_source_ingestion_citable_sources:
       payload.restaurantControlledSourceIngestionCitableSources,
+    nora_restaurant_controlled_source_ingestion_regulated_citable_sources:
+      payload.restaurantControlledSourceIngestionRegulatedCitableSources,
     nora_restaurant_controlled_source_ingestion_tenant_procedures:
       payload.restaurantControlledSourceIngestionTenantProcedures,
     nora_restaurant_controlled_source_ingestion_stable_practice:
@@ -320,6 +376,28 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantControlledSourceIngestionTenantProceduresSeparated,
     nora_restaurant_controlled_source_ingestion_citable_sources_present:
       payload.restaurantControlledSourceIngestionCitableSourcesPresent,
+    nora_restaurant_controlled_source_ingestion_regulated_citable_sources_present:
+      payload.restaurantControlledSourceIngestionRegulatedCitableSourcesPresent,
+    nora_restaurant_source_response_policy_used:
+      payload.restaurantSourceResponsePolicyUsed,
+    nora_restaurant_source_response_policy_version:
+      payload.restaurantSourceResponsePolicyVersion,
+    nora_restaurant_source_response_policy_mode:
+      payload.restaurantSourceResponsePolicyMode,
+    nora_restaurant_source_response_policy_reason:
+      payload.restaurantSourceResponsePolicyReason,
+    nora_restaurant_source_response_policy_may_cite_sources:
+      payload.restaurantSourceResponsePolicyMayCiteSources,
+    nora_restaurant_source_response_policy_may_treat_as_tenant_procedure:
+      payload.restaurantSourceResponsePolicyMayTreatAsTenantProcedure,
+    nora_restaurant_source_response_policy_must_use_operational_presidio:
+      payload.restaurantSourceResponsePolicyMustUseOperationalPresidio,
+    nora_restaurant_source_response_policy_must_ask_for_verification:
+      payload.restaurantSourceResponsePolicyMustAskForVerification,
+    nora_restaurant_source_response_policy_forbidden_claims:
+      payload.restaurantSourceResponsePolicyForbiddenClaims,
+    nora_restaurant_source_response_policy_response_contract:
+      payload.restaurantSourceResponsePolicyResponseContract,
   };
 }
 
