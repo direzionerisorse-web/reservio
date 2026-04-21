@@ -7,6 +7,7 @@ import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import { buildRestaurantOperationsKnowledgeBlock } from "./assistant_restaurant_operations_router";
 import { buildNoraControlledRestaurantSourceIngestion } from "./assistant_restaurant_controlled_sources";
 import { buildNoraRestaurantRegulatedAdvisorRouting } from "./assistant_restaurant_regulated_advisors";
+import { buildNoraRestaurantRegulatedResponsePlaybook } from "./assistant_restaurant_regulated_response_playbook";
 import { buildNoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
 import { buildNoraRestaurantSourceGovernance } from "./assistant_restaurant_source_governance";
 import {
@@ -139,6 +140,11 @@ export function buildRightHemispherePromptPayload(args: {
       userMessage: args.userMessage,
       sourceResponsePolicy: restaurantSourceResponsePolicy,
     });
+  const restaurantRegulatedResponsePlaybook =
+    buildNoraRestaurantRegulatedResponsePlaybook({
+      sourceResponsePolicy: restaurantSourceResponsePolicy,
+      regulatedAdvisorRouting: restaurantRegulatedAdvisorRouting,
+    });
 
   return {
     rightHemisphereMode,
@@ -270,6 +276,22 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedAdvisorRouting.audit.privacyRoutesToDpoOrReferent,
     restaurantRegulatedAdvisorRoutingOfficialControlsStayFailClosed:
       restaurantRegulatedAdvisorRouting.audit.officialControlsStayFailClosed,
+    restaurantRegulatedResponsePlaybookUsed:
+      restaurantRegulatedResponsePlaybook.shouldUse,
+    restaurantRegulatedResponsePlaybookVersion:
+      restaurantRegulatedResponsePlaybook.version,
+    restaurantRegulatedResponsePlaybookMode:
+      restaurantRegulatedResponsePlaybook.mode,
+    restaurantRegulatedResponsePlaybookReason:
+      restaurantRegulatedResponsePlaybook.reason,
+    restaurantRegulatedResponsePlaybookOpeningMove:
+      restaurantRegulatedResponsePlaybook.openingMove,
+    restaurantRegulatedResponsePlaybookResponseMoves:
+      restaurantRegulatedResponsePlaybook.responseMoves,
+    restaurantRegulatedResponsePlaybookForbiddenTone:
+      restaurantRegulatedResponsePlaybook.forbiddenTone,
+    restaurantRegulatedResponsePlaybookQuestionDiscipline:
+      restaurantRegulatedResponsePlaybook.questionDiscipline,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
@@ -278,6 +300,7 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceGovernance.promptBlock,
       restaurantSourceResponsePolicy.promptBlock,
       restaurantRegulatedAdvisorRouting.promptBlock,
+      restaurantRegulatedResponsePlaybook.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
       buildHospitalityFewShotsText(args.userMessage, 3),
@@ -433,6 +456,22 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantRegulatedAdvisorRoutingPrivacyRoutesToDpoOrReferent,
     noraRestaurantRegulatedAdvisorRoutingOfficialControlsStayFailClosed:
       payload.restaurantRegulatedAdvisorRoutingOfficialControlsStayFailClosed,
+    noraRestaurantRegulatedResponsePlaybookUsed:
+      payload.restaurantRegulatedResponsePlaybookUsed,
+    noraRestaurantRegulatedResponsePlaybookVersion:
+      payload.restaurantRegulatedResponsePlaybookVersion,
+    noraRestaurantRegulatedResponsePlaybookMode:
+      payload.restaurantRegulatedResponsePlaybookMode,
+    noraRestaurantRegulatedResponsePlaybookReason:
+      payload.restaurantRegulatedResponsePlaybookReason,
+    noraRestaurantRegulatedResponsePlaybookOpeningMove:
+      payload.restaurantRegulatedResponsePlaybookOpeningMove,
+    noraRestaurantRegulatedResponsePlaybookResponseMoves:
+      payload.restaurantRegulatedResponsePlaybookResponseMoves,
+    noraRestaurantRegulatedResponsePlaybookForbiddenTone:
+      payload.restaurantRegulatedResponsePlaybookForbiddenTone,
+    noraRestaurantRegulatedResponsePlaybookQuestionDiscipline:
+      payload.restaurantRegulatedResponsePlaybookQuestionDiscipline,
   };
 }
 
@@ -579,6 +618,22 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantRegulatedAdvisorRoutingPrivacyRoutesToDpoOrReferent,
     nora_restaurant_regulated_advisor_routing_official_controls_stay_fail_closed:
       payload.restaurantRegulatedAdvisorRoutingOfficialControlsStayFailClosed,
+    nora_restaurant_regulated_response_playbook_used:
+      payload.restaurantRegulatedResponsePlaybookUsed,
+    nora_restaurant_regulated_response_playbook_version:
+      payload.restaurantRegulatedResponsePlaybookVersion,
+    nora_restaurant_regulated_response_playbook_mode:
+      payload.restaurantRegulatedResponsePlaybookMode,
+    nora_restaurant_regulated_response_playbook_reason:
+      payload.restaurantRegulatedResponsePlaybookReason,
+    nora_restaurant_regulated_response_playbook_opening_move:
+      payload.restaurantRegulatedResponsePlaybookOpeningMove,
+    nora_restaurant_regulated_response_playbook_response_moves:
+      payload.restaurantRegulatedResponsePlaybookResponseMoves,
+    nora_restaurant_regulated_response_playbook_forbidden_tone:
+      payload.restaurantRegulatedResponsePlaybookForbiddenTone,
+    nora_restaurant_regulated_response_playbook_question_discipline:
+      payload.restaurantRegulatedResponsePlaybookQuestionDiscipline,
   };
 }
 

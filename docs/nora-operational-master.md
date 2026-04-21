@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `39e0ea8`
+- Ultimo commit Nora pushato noto: `6303b99`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -393,6 +393,18 @@
 - `3_groq_and_rag.ts` non e stato modificato
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_advisors.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.restaurant.7`:
+- Nora riceve ora un playbook di risposta regolata, non solo policy e routing
+- nuovo helper: `app/api/assistant_v7/assistant_restaurant_regulated_response_playbook.ts`
+- il blocco `NORA_RESTAURANT_REGULATED_RESPONSE_PLAYBOOK` trasforma policy fonti e advisor routing in una forma di risposta viva da ristoratore
+- sui temi regolati Nora deve aprire dal presidio pratico, poi verifica/fonte/procedura, poi figura da coinvolgere, evidenze da preparare e prossima mossa utile
+- il playbook distingue `regulated_presidio`, `tenant_procedure_check` e `source_backed_practical`
+- Nora evita tono burocratico freddo, promesse normative, soglie inventate, sanzioni inventate o consulenze mascherate
+- resta utile anche in fail-closed: non rifiuto secco, ma presidio operativo prudente
+- `assistant_right_hemisphere_runtime.ts` aggancia playbook, mode, apertura, mosse, tono vietato e disciplina domande nei meta/log tramite builder dedicati
+- `3_groq_and_rag.ts` non e stato modificato
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_response_playbook.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -451,7 +463,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.restaurant.6.check` Audit routing temi regolati: casi celiaco, frigo, lotto, CCNL, privacy e NAS/ASL verificabili nei meta/log
+- `N.restaurant.7` Playbook risposta regolata: presidio pratico, verifica, figura competente, evidenze e prossima mossa senza inventare fonti
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -482,8 +494,8 @@
 - questa fase dovra permettere risposte piu esaustive solo quando la fonte e presente, valida, revisionata e citabile
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.restaurant.6.check`
-- Obiettivo: rendere verificabile il routing operativo sui temi regolati con audit deterministic-first, senza ingrandire `3_groq_and_rag.ts`
+- Nome blocco: `N.restaurant.7`
+- Obiettivo: far parlare Nora sui temi regolati con forma viva, utile e da ristoratore, senza diventare consulente normativo e senza ingrandire `3_groq_and_rag.ts`
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -492,16 +504,16 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- casi celiaco/glutine, temperatura frigo, lotto mancante, CCNL, privacy e NAS/ASL sono controllati dall'audit
-- i warning dell'audit mostrano subito se Nora perde una figura, una evidenza o il fail-closed sui controlli ufficiali
+- il playbook si attiva su fail-closed regolato, procedura tenant o fonte citabile
+- Nora riceve apertura, mosse di risposta, tono da evitare e disciplina domande
 - i nuovi meta/log passano dai builder dell'emisfero destro e non dal monolite
 - lint e typecheck restano verdi
 - Implementazione locale chiusa in questo step:
-- `assistant_restaurant_regulated_advisors.ts` aggiunge audit verdict, checked cases, warning e booleani scenario
-- `assistant_right_hemisphere_runtime.ts` aggancia l'audit del routing nei meta/log
+- `assistant_restaurant_regulated_response_playbook.ts` costruisce il playbook regolato
+- `assistant_right_hemisphere_runtime.ts` aggancia il playbook nel payload e nei meta/log
 - `3_groq_and_rag.ts` non e stato modificato
 - Prossimo passo consigliato:
-- dopo verde e push, testare tenant reale leggendo i meta/log audit su allergene/intolleranza, tracciabilita/scadenze, temperatura frigo, CCNL, privacy e NAS/ASL senza fonte regolata citabile
+- dopo verde e push, testare tenant reale guardando sia audit routing sia playbook risposta su allergene/intolleranza, tracciabilita/scadenze, temperatura frigo, CCNL, privacy e NAS/ASL senza fonte regolata citabile
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -534,6 +546,7 @@
 - In `N.restaurant.5` Nora riconosce topic regolati ristorativi piu ampi e li porta nei meta/log senza toccare il monolite
 - In `N.restaurant.6` Nora sa anche chi coinvolgere e quali evidenze preparare sui temi regolati, restando fail-closed quando mancano fonti ufficiali/procedure tenant
 - In `N.restaurant.6.check` questo routing e ora verificabile con audit deterministic-first su casi ristorativi realistici prima della risposta finale
+- In `N.restaurant.7` Nora riceve una grammatica di risposta regolata: presidio, verifica, figure, evidenze e prossima mossa, evitando tono burocratico e fonti inventate
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
