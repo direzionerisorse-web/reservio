@@ -170,6 +170,8 @@ import {
   applyRightHemisphereRefinement,
   buildRightHemispherePromptOptions,
   buildRightHemispherePromptPayload,
+  buildRightHemispherePromptPayloadLogMeta,
+  buildRightHemispherePromptPayloadMeta,
 } from "./assistant_right_hemisphere_runtime";
 import {
   buildGuidanceDistressStarter,
@@ -2443,64 +2445,7 @@ export async function processUserMessageWithGroqBrain(
       conversationalIntelligence.shouldAskOneQuestion,
     noraConversationShouldUseRestaurantFrame:
       conversationalIntelligence.shouldUseRestaurantFrame,
-    noraConversationFewShotsUsed:
-      rightHemispherePromptPayload.conversationalFewShotsUsed,
-    noraRestaurantOperationsKnowledgeUsed:
-      rightHemispherePromptPayload.restaurantOperationsKnowledgeUsed,
-    noraTenantRestaurantConvergenceUsed:
-      rightHemispherePromptPayload.tenantRestaurantConvergenceUsed,
-    noraTenantRestaurantConvergenceMode:
-      rightHemispherePromptPayload.tenantRestaurantConvergenceMode,
-    noraTenantRestaurantConvergenceReason:
-      rightHemispherePromptPayload.tenantRestaurantConvergenceReason,
-    noraTenantRestaurantConvergenceAnchors:
-      rightHemispherePromptPayload.tenantRestaurantConvergenceAnchors,
-    noraRestaurantSourceGovernanceUsed:
-      rightHemispherePromptPayload.restaurantSourceGovernanceUsed,
-    noraRestaurantSourceGovernanceMode:
-      rightHemispherePromptPayload.restaurantSourceGovernanceMode,
-    noraRestaurantSourceGovernanceReason:
-      rightHemispherePromptPayload.restaurantSourceGovernanceReason,
-    noraRestaurantSourceGovernanceRegulatedRequest:
-      rightHemispherePromptPayload.restaurantSourceGovernanceRegulatedRequest,
-    noraRestaurantSourceGovernanceSourceBacked:
-      rightHemispherePromptPayload.restaurantSourceGovernanceSourceBacked,
-    noraRestaurantSourceGovernanceSourceCount:
-      rightHemispherePromptPayload.restaurantSourceGovernanceSourceCount,
-    noraRestaurantSourceGovernanceSourceLabels:
-      rightHemispherePromptPayload.restaurantSourceGovernanceSourceLabels,
-    noraRestaurantControlledSourceIngestionUsed:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionUsed,
-    noraRestaurantControlledSourceIngestionMode:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionMode,
-    noraRestaurantControlledSourceIngestionReason:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionReason,
-    noraRestaurantControlledSourceIngestionRegistryVersion:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionRegistryVersion,
-    noraRestaurantControlledSourceIngestionRegulatedCoverage:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionRegulatedCoverage,
-    noraRestaurantControlledSourceIngestionCitableSources:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionCitableSources,
-    noraRestaurantControlledSourceIngestionTenantProcedures:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionTenantProcedures,
-    noraRestaurantControlledSourceIngestionStablePractice:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionStablePractice,
-    noraRestaurantControlledSourceIngestionAuditVerdict:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionAuditVerdict,
-    noraRestaurantControlledSourceIngestionAuditSummary:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionAuditSummary,
-    noraRestaurantControlledSourceIngestionAuditWarnings:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionAuditWarnings,
-    noraRestaurantControlledSourceIngestionAuditCheckedCases:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionAuditCheckedCases,
-    noraRestaurantControlledSourceIngestionStablePracticeNonCitable:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionStablePracticeNonCitable,
-    noraRestaurantControlledSourceIngestionRegulatedMissingFailClosed:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionRegulatedMissingFailClosed,
-    noraRestaurantControlledSourceIngestionTenantProceduresSeparated:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionTenantProceduresSeparated,
-    noraRestaurantControlledSourceIngestionCitableSourcesPresent:
-      rightHemispherePromptPayload.restaurantControlledSourceIngestionCitableSourcesPresent,
+    ...buildRightHemispherePromptPayloadMeta(rightHemispherePromptPayload),
     docsAssistUsed: unified.docsUsed,
     docsAssistSources: unified.docsSources,
         restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
@@ -3080,64 +3025,7 @@ export async function processUserMessageWithGroqBrain(
         conversationalIntelligence.shouldAskOneQuestion,
       nora_conversation_should_use_restaurant_frame:
         conversationalIntelligence.shouldUseRestaurantFrame,
-      nora_conversation_few_shots_used:
-        rightHemispherePromptPayload.conversationalFewShotsUsed,
-      nora_restaurant_operations_knowledge_used:
-        rightHemispherePromptPayload.restaurantOperationsKnowledgeUsed,
-      nora_tenant_restaurant_convergence_used:
-        rightHemispherePromptPayload.tenantRestaurantConvergenceUsed,
-      nora_tenant_restaurant_convergence_mode:
-        rightHemispherePromptPayload.tenantRestaurantConvergenceMode,
-      nora_tenant_restaurant_convergence_reason:
-        rightHemispherePromptPayload.tenantRestaurantConvergenceReason,
-      nora_tenant_restaurant_convergence_anchors:
-        rightHemispherePromptPayload.tenantRestaurantConvergenceAnchors,
-      nora_restaurant_source_governance_used:
-        rightHemispherePromptPayload.restaurantSourceGovernanceUsed,
-      nora_restaurant_source_governance_mode:
-        rightHemispherePromptPayload.restaurantSourceGovernanceMode,
-      nora_restaurant_source_governance_reason:
-        rightHemispherePromptPayload.restaurantSourceGovernanceReason,
-      nora_restaurant_source_governance_regulated_request:
-        rightHemispherePromptPayload.restaurantSourceGovernanceRegulatedRequest,
-      nora_restaurant_source_governance_source_backed:
-        rightHemispherePromptPayload.restaurantSourceGovernanceSourceBacked,
-      nora_restaurant_source_governance_source_count:
-        rightHemispherePromptPayload.restaurantSourceGovernanceSourceCount,
-      nora_restaurant_source_governance_source_labels:
-        rightHemispherePromptPayload.restaurantSourceGovernanceSourceLabels,
-      nora_restaurant_controlled_source_ingestion_used:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionUsed,
-      nora_restaurant_controlled_source_ingestion_mode:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionMode,
-      nora_restaurant_controlled_source_ingestion_reason:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionReason,
-      nora_restaurant_controlled_source_ingestion_registry_version:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionRegistryVersion,
-      nora_restaurant_controlled_source_ingestion_regulated_coverage:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionRegulatedCoverage,
-      nora_restaurant_controlled_source_ingestion_citable_sources:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionCitableSources,
-      nora_restaurant_controlled_source_ingestion_tenant_procedures:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionTenantProcedures,
-      nora_restaurant_controlled_source_ingestion_stable_practice:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionStablePractice,
-      nora_restaurant_controlled_source_ingestion_audit_verdict:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionAuditVerdict,
-      nora_restaurant_controlled_source_ingestion_audit_summary:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionAuditSummary,
-      nora_restaurant_controlled_source_ingestion_audit_warnings:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionAuditWarnings,
-      nora_restaurant_controlled_source_ingestion_audit_checked_cases:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionAuditCheckedCases,
-      nora_restaurant_controlled_source_ingestion_stable_practice_non_citable:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionStablePracticeNonCitable,
-      nora_restaurant_controlled_source_ingestion_regulated_missing_fail_closed:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionRegulatedMissingFailClosed,
-      nora_restaurant_controlled_source_ingestion_tenant_procedures_separated:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionTenantProceduresSeparated,
-      nora_restaurant_controlled_source_ingestion_citable_sources_present:
-        rightHemispherePromptPayload.restaurantControlledSourceIngestionCitableSourcesPresent,
+      ...buildRightHemispherePromptPayloadLogMeta(rightHemispherePromptPayload),
       docs_assist_used: unified.docsUsed,
       docs_assist_sources: unified.docsSources,
             restaurant_standards_used: restaurantStandardsContext.hasStandards,

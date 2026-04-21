@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `edb4ced`
+- Ultimo commit Nora pushato noto in continuita: `3f66398`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.restaurant.3.check`
-- Stato step: chiuso localmente; audit deterministico della registry controllata di fonti ristorative e procedure tenant
+- Step corrente: `N.arch.guard.1`
+- Stato step: chiuso localmente; meta/log dell'emisfero destro estratti da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -241,6 +241,12 @@
 - `assistant_right_hemisphere_runtime.ts` rende l'audit disponibile nei segnali della registry
 - `3_groq_and_rag.ts` espone nei meta/log `noraRestaurantControlledSourceIngestionAudit*`, piu i booleani `StablePracticeNonCitable`, `RegulatedMissingFailClosed`, `TenantProceduresSeparated`, `CitableSourcesPresent`
 - questo chiude `N.restaurant.3.check`: si puo verificare la provenance senza leggere solo la risposta finale di Nora
+- Step serio chiuso adesso:
+- per non ingrandire ancora `3_groq_and_rag.ts`, la mappatura meta/log dell'emisfero destro e stata spostata in `assistant_right_hemisphere_runtime.ts`
+- nuovi builder: `buildRightHemispherePromptPayloadMeta` e `buildRightHemispherePromptPayloadLogMeta`
+- `3_groq_and_rag.ts` usa ora due spread compatti per campi conversazionali, ristorativi, fonte governance e registry controllata
+- il comportamento non cambia: cambia solo la posizione della mappatura, cosi i prossimi segnali Nora possono crescere fuori dal monolite
+- verifica reale: `3_groq_and_rag.ts` scende a circa 3037 righe e perde 116 righe nette nel blocco toccato
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -269,9 +275,10 @@
 - In `N.restaurant.2` Nora riceve il governo fonti per non confondere mestiere stabile, procedura tenant e normativa
 - In `N.restaurant.3` Nora riceve una registry controllata sopra `ai_docs`, standard locale e core interno, con provenance e copertura regolata osservabili
 - In `N.restaurant.3.check` Nora espone audit deterministic-first della registry controllata prima della risposta LLM
+- In `N.arch.guard.1` la mappatura meta/log dell'emisfero destro viene estratta dal monolite per proteggere i prossimi step
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.restaurant.3.check` come base
+- usare `N.arch.guard.1` come base
 - prossimo step consigliato: testare sul tenant reale i meta/log audit per fonti regolamentate mancanti, procedura tenant presente e mestiere stabile non citabile
-- focus naturale: validare casi vivi prima di ampliare davvero le fonti
+- focus naturale: validare casi vivi prima di ampliare davvero le fonti, tenendo i nuovi segnali fuori da `3_groq_and_rag.ts`

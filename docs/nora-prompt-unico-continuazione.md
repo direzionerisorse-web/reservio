@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `edb4ced`
+- Ultimo commit Nora pushato noto: `3f66398`
 - Ultimo commit main noto al passaggio: `0c38f15`
 
 ### Direzione vera del ramo
@@ -153,6 +153,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - dopo `N.restaurant.2`, il passo successivo naturale e `N.restaurant.3`: ingestion controllata di contenuti ristorativi e procedure tenant con provenance piu ricca
 - dopo `N.restaurant.3`, il passo successivo naturale e testare casi vivi: HACCP/allergeni senza fonte, procedura tenant presente, richiesta strategica su menu/scorte/staff basata solo su mestiere stabile
 - dopo `N.restaurant.3.check`, il passo successivo naturale e testare sul tenant reale i meta/log audit prima di ampliare le fonti
+- dopo `N.arch.guard.1`, ogni nuovo segnale dell'emisfero destro va aggiunto nei helper dedicati e non direttamente dentro `3_groq_and_rag.ts`
 - migliorare il riaggancio tra:
 - setup
 - staff
@@ -231,6 +232,7 @@ Stato reale da assumere come base:
 - `N.restaurant.2` ha introdotto il governo fonti per sapere ristorativo, procedure tenant e temi regolati
 - `N.restaurant.3` ha introdotto una registry controllata sopra `ai_docs`, standard/procedure tenant e core interno di mestiere stabile, senza scraping o import massivo
 - `N.restaurant.3.check` ha introdotto audit deterministic-first della registry: stabile non citabile, regolato senza fonte fail-closed, procedure tenant separate
+- `N.arch.guard.1` ha spostato la mappatura meta/log dell'emisfero destro fuori da `3_groq_and_rag.ts`, usando builder dedicati nel runtime
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts`
@@ -250,6 +252,7 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` espone ora anche `noraRestaurantSourceGovernanceUsed`, mode, reason, regulatedRequest, sourceBacked, sourceCount e sourceLabels
 - `3_groq_and_rag.ts` espone ora anche `noraRestaurantControlledSourceIngestion*`: mode, reason, registryVersion, regulatedCoverage, fonti citabili, procedure tenant candidate e pratica stabile
 - `3_groq_and_rag.ts` espone ora anche audit registry: verdict, summary, warnings, checked cases e booleani dei guardrail
+- `3_groq_and_rag.ts` non deve piu ospitare direttamente la mappatura lunga di questi meta/log: usa `buildRightHemispherePromptPayloadMeta` e `buildRightHemispherePromptPayloadLogMeta`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_few_shots.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_operations_core.ts`
@@ -292,6 +295,7 @@ Prossimo focus consigliato:
 - testare casi veri su eventi, staff, riordini, consegne e memoria del turno dopo
 - testare sul tenant reale la registry controllata di fonti ristorative e procedure tenant: menu, standard, abitudini, normativa/procedure ufficiali solo se fontate
 - possibile nome step: `N.restaurant.4` solo dopo aver visto meta/log vivi di `N.restaurant.3.check`
+- vincolo operativo: non ingrandire `3_groq_and_rag.ts`; creare o usare file collegati per nuovi segnali Nora
 
 Prima mossa:
 - rileggi i 3 canonici aggiornati

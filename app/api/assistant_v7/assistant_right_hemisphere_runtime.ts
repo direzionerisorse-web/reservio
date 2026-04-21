@@ -191,6 +191,138 @@ export function buildRightHemispherePromptPayload(args: {
   };
 }
 
+type RightHemispherePromptPayload = ReturnType<
+  typeof buildRightHemispherePromptPayload
+>;
+
+export function buildRightHemispherePromptPayloadMeta(
+  payload: RightHemispherePromptPayload,
+) {
+  return {
+    noraConversationFewShotsUsed: payload.conversationalFewShotsUsed,
+    noraRestaurantOperationsKnowledgeUsed:
+      payload.restaurantOperationsKnowledgeUsed,
+    noraTenantRestaurantConvergenceUsed:
+      payload.tenantRestaurantConvergenceUsed,
+    noraTenantRestaurantConvergenceMode:
+      payload.tenantRestaurantConvergenceMode,
+    noraTenantRestaurantConvergenceReason:
+      payload.tenantRestaurantConvergenceReason,
+    noraTenantRestaurantConvergenceAnchors:
+      payload.tenantRestaurantConvergenceAnchors,
+    noraRestaurantSourceGovernanceUsed:
+      payload.restaurantSourceGovernanceUsed,
+    noraRestaurantSourceGovernanceMode:
+      payload.restaurantSourceGovernanceMode,
+    noraRestaurantSourceGovernanceReason:
+      payload.restaurantSourceGovernanceReason,
+    noraRestaurantSourceGovernanceRegulatedRequest:
+      payload.restaurantSourceGovernanceRegulatedRequest,
+    noraRestaurantSourceGovernanceSourceBacked:
+      payload.restaurantSourceGovernanceSourceBacked,
+    noraRestaurantSourceGovernanceSourceCount:
+      payload.restaurantSourceGovernanceSourceCount,
+    noraRestaurantSourceGovernanceSourceLabels:
+      payload.restaurantSourceGovernanceSourceLabels,
+    noraRestaurantControlledSourceIngestionUsed:
+      payload.restaurantControlledSourceIngestionUsed,
+    noraRestaurantControlledSourceIngestionMode:
+      payload.restaurantControlledSourceIngestionMode,
+    noraRestaurantControlledSourceIngestionReason:
+      payload.restaurantControlledSourceIngestionReason,
+    noraRestaurantControlledSourceIngestionRegistryVersion:
+      payload.restaurantControlledSourceIngestionRegistryVersion,
+    noraRestaurantControlledSourceIngestionRegulatedCoverage:
+      payload.restaurantControlledSourceIngestionRegulatedCoverage,
+    noraRestaurantControlledSourceIngestionCitableSources:
+      payload.restaurantControlledSourceIngestionCitableSources,
+    noraRestaurantControlledSourceIngestionTenantProcedures:
+      payload.restaurantControlledSourceIngestionTenantProcedures,
+    noraRestaurantControlledSourceIngestionStablePractice:
+      payload.restaurantControlledSourceIngestionStablePractice,
+    noraRestaurantControlledSourceIngestionAuditVerdict:
+      payload.restaurantControlledSourceIngestionAuditVerdict,
+    noraRestaurantControlledSourceIngestionAuditSummary:
+      payload.restaurantControlledSourceIngestionAuditSummary,
+    noraRestaurantControlledSourceIngestionAuditWarnings:
+      payload.restaurantControlledSourceIngestionAuditWarnings,
+    noraRestaurantControlledSourceIngestionAuditCheckedCases:
+      payload.restaurantControlledSourceIngestionAuditCheckedCases,
+    noraRestaurantControlledSourceIngestionStablePracticeNonCitable:
+      payload.restaurantControlledSourceIngestionStablePracticeNonCitable,
+    noraRestaurantControlledSourceIngestionRegulatedMissingFailClosed:
+      payload.restaurantControlledSourceIngestionRegulatedMissingFailClosed,
+    noraRestaurantControlledSourceIngestionTenantProceduresSeparated:
+      payload.restaurantControlledSourceIngestionTenantProceduresSeparated,
+    noraRestaurantControlledSourceIngestionCitableSourcesPresent:
+      payload.restaurantControlledSourceIngestionCitableSourcesPresent,
+  };
+}
+
+export function buildRightHemispherePromptPayloadLogMeta(
+  payload: RightHemispherePromptPayload,
+) {
+  return {
+    nora_conversation_few_shots_used: payload.conversationalFewShotsUsed,
+    nora_restaurant_operations_knowledge_used:
+      payload.restaurantOperationsKnowledgeUsed,
+    nora_tenant_restaurant_convergence_used:
+      payload.tenantRestaurantConvergenceUsed,
+    nora_tenant_restaurant_convergence_mode:
+      payload.tenantRestaurantConvergenceMode,
+    nora_tenant_restaurant_convergence_reason:
+      payload.tenantRestaurantConvergenceReason,
+    nora_tenant_restaurant_convergence_anchors:
+      payload.tenantRestaurantConvergenceAnchors,
+    nora_restaurant_source_governance_used:
+      payload.restaurantSourceGovernanceUsed,
+    nora_restaurant_source_governance_mode:
+      payload.restaurantSourceGovernanceMode,
+    nora_restaurant_source_governance_reason:
+      payload.restaurantSourceGovernanceReason,
+    nora_restaurant_source_governance_regulated_request:
+      payload.restaurantSourceGovernanceRegulatedRequest,
+    nora_restaurant_source_governance_source_backed:
+      payload.restaurantSourceGovernanceSourceBacked,
+    nora_restaurant_source_governance_source_count:
+      payload.restaurantSourceGovernanceSourceCount,
+    nora_restaurant_source_governance_source_labels:
+      payload.restaurantSourceGovernanceSourceLabels,
+    nora_restaurant_controlled_source_ingestion_used:
+      payload.restaurantControlledSourceIngestionUsed,
+    nora_restaurant_controlled_source_ingestion_mode:
+      payload.restaurantControlledSourceIngestionMode,
+    nora_restaurant_controlled_source_ingestion_reason:
+      payload.restaurantControlledSourceIngestionReason,
+    nora_restaurant_controlled_source_ingestion_registry_version:
+      payload.restaurantControlledSourceIngestionRegistryVersion,
+    nora_restaurant_controlled_source_ingestion_regulated_coverage:
+      payload.restaurantControlledSourceIngestionRegulatedCoverage,
+    nora_restaurant_controlled_source_ingestion_citable_sources:
+      payload.restaurantControlledSourceIngestionCitableSources,
+    nora_restaurant_controlled_source_ingestion_tenant_procedures:
+      payload.restaurantControlledSourceIngestionTenantProcedures,
+    nora_restaurant_controlled_source_ingestion_stable_practice:
+      payload.restaurantControlledSourceIngestionStablePractice,
+    nora_restaurant_controlled_source_ingestion_audit_verdict:
+      payload.restaurantControlledSourceIngestionAuditVerdict,
+    nora_restaurant_controlled_source_ingestion_audit_summary:
+      payload.restaurantControlledSourceIngestionAuditSummary,
+    nora_restaurant_controlled_source_ingestion_audit_warnings:
+      payload.restaurantControlledSourceIngestionAuditWarnings,
+    nora_restaurant_controlled_source_ingestion_audit_checked_cases:
+      payload.restaurantControlledSourceIngestionAuditCheckedCases,
+    nora_restaurant_controlled_source_ingestion_stable_practice_non_citable:
+      payload.restaurantControlledSourceIngestionStablePracticeNonCitable,
+    nora_restaurant_controlled_source_ingestion_regulated_missing_fail_closed:
+      payload.restaurantControlledSourceIngestionRegulatedMissingFailClosed,
+    nora_restaurant_controlled_source_ingestion_tenant_procedures_separated:
+      payload.restaurantControlledSourceIngestionTenantProceduresSeparated,
+    nora_restaurant_controlled_source_ingestion_citable_sources_present:
+      payload.restaurantControlledSourceIngestionCitableSourcesPresent,
+  };
+}
+
 export function buildRightHemispherePromptOptions(args: {
   restaurantStandardsContext?: RestaurantStandardsContext | null;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
