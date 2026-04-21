@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `9250cd6`
+- Ultimo commit Nora pushato noto: `3ad8673`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -336,6 +336,14 @@
 - i meta/log dell'emisfero destro espongono `noraRestaurantSourceResponsePolicy*` tramite i builder dedicati; `3_groq_and_rag.ts` non e stato toccato
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_controlled_sources.ts app/api/assistant_v7/assistant_restaurant_source_response_policy.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.restaurant.4.check`:
+- Nora riceve ora un audit deterministico della policy di risposta fonti, prima della risposta LLM
+- l'audit verifica quattro promesse vive: regolato fail-closed applicato, source-backed con contratto di citazione, stable practice non citabile, procedura tenant non normativa
+- `assistant_restaurant_source_response_policy.ts` espone `audit.verdict`, `checkedCases`, warning e booleani dei guardrail della risposta
+- `assistant_right_hemisphere_runtime.ts` porta l'audit nei meta/log tramite i builder dedicati
+- `3_groq_and_rag.ts` non e stato modificato, confermando il vincolo di tenerlo leggero
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_source_response_policy.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -372,6 +380,7 @@
 - Nora ora ha una regia di convergenza tenant che fa prevalere live, standard e memoria del locale sul sapere generale
 - Nora ora ha anche un governo fonti: distingue mestiere stabile, procedura tenant, fonte richiesta e fonte disponibile
 - Nora ora ha anche una policy di risposta fonti: non basta avere docs generici per rispondere su temi regolati, serve fonte regolata citabile oppure Nora resta in presidio prudente
+- Nora ora espone anche un audit della policy fonti per capire se la risposta sta rispettando citazioni, fail-closed regolato, stable practice e procedure tenant
 - Gap adesso piu importante:
 - testare casi vivi end-to-end usando contract memoria e regia conversazionale: evento, staff, riordino, consegna, handover e domande strategiche del ristoratore
 - verificare nel DB che dedupe, verifica post-write e recupero turno dopo corrispondano ai contract esposti
@@ -392,7 +401,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.restaurant.4` Policy risposta fonti: provenance, audit e coverage regolata diventano comportamento verificabile di risposta
+- `N.restaurant.4.check` Audit policy risposta fonti: i guardrail su citazione, fail-closed regolato, stable practice e procedure tenant diventano osservabili
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -420,8 +429,8 @@
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.restaurant.4`
-- Obiettivo: trasformare provenance, registry controllata e governo fonti in una policy di risposta verificabile, senza ingrandire `3_groq_and_rag.ts`
+- Nome blocco: `N.restaurant.4.check`
+- Obiettivo: rendere osservabile e auditabile la policy di risposta fonti, senza ingrandire `3_groq_and_rag.ts`
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -430,17 +439,16 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- temi regolati con fonte docs generica ma non regolata restano fail-closed
-- la risposta Nora riceve un contratto esplicito: cosa puo citare, cosa puo trattare come procedura tenant, quando deve chiedere verifica
+- l'audit passa su regolato fail-closed, source-backed citabile, stable practice non citabile e procedura tenant non normativa
+- warning e verdict sono disponibili nei meta/log per test tenant reale
 - i nuovi meta/log passano dai builder dell'emisfero destro e non dal monolite
 - lint e typecheck restano verdi
 - Implementazione locale chiusa in questo step:
-- `assistant_restaurant_source_response_policy.ts` costruisce `NORA_RESTAURANT_SOURCE_RESPONSE_POLICY`
-- `assistant_restaurant_controlled_sources.ts` distingue fonti citabili generiche da fonti regolate citabili
-- `assistant_right_hemisphere_runtime.ts` aggancia policy, meta e log dedicati
+- `assistant_restaurant_source_response_policy.ts` costruisce anche l'audit della policy
+- `assistant_right_hemisphere_runtime.ts` aggancia verdict, summary, warning e booleani audit dedicati
 - `3_groq_and_rag.ts` non e stato modificato
 - Prossimo passo consigliato:
-- dopo verde e push, testare tenant reale su HACCP/allergeni senza fonte regolata, procedura tenant presente e richiesta di mestiere stabile non citabile
+- dopo verde e push, testare tenant reale su HACCP/allergeni senza fonte regolata, procedura tenant presente e richiesta di mestiere stabile non citabile usando i nuovi meta/log audit
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -469,6 +477,7 @@
 - In `N.restaurant.3.check` la registry espone un audit deterministico per controllare guardrail e copertura prima della risposta LLM
 - In `N.arch.guard.1` i meta/log dell'emisfero destro sono stati estratti dal monolite per non far crescere ancora `3_groq_and_rag.ts`
 - In `N.restaurant.4` Nora riceve una policy di risposta fonti: source-backed solo con fonti citabili adeguate, temi regolati fail-closed se manca fonte regolata citabile
+- In `N.restaurant.4.check` la policy fonti espone un audit deterministico prima della risposta finale
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

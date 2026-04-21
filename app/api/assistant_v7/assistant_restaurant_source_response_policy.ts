@@ -12,6 +12,17 @@ export type NoraRestaurantSourceResponsePolicyMode =
   | "source_backed_answer"
   | "regulated_fail_closed";
 
+export type NoraRestaurantSourceResponsePolicyAudit = {
+  verdict: "pass" | "warning";
+  checkedCases: string[];
+  regulatedFailClosedEnforced: boolean;
+  sourceBackedHasCitableSources: boolean;
+  stablePracticeNotCitable: boolean;
+  tenantProcedureNotNormative: boolean;
+  warnings: string[];
+  summary: string;
+};
+
 export type NoraRestaurantSourceResponsePolicy = {
   shouldUse: boolean;
   version: "N.restaurant.4";
@@ -23,6 +34,7 @@ export type NoraRestaurantSourceResponsePolicy = {
   mustAskForVerification: boolean;
   forbiddenClaims: string[];
   responseContract: string[];
+  audit: NoraRestaurantSourceResponsePolicyAudit;
   promptBlock: string;
 };
 
@@ -87,6 +99,88 @@ function buildResponseContract(args: {
   return Array.from(new Set(lines)).slice(0, 8);
 }
 
+type NoraRestaurantSourceResponsePolicyWithoutAudit = Omit<
+  NoraRestaurantSourceResponsePolicy,
+  "audit"
+>;
+
+function includesLine(values: string[], needle: string): boolean {
+  return values.some((value) => value.includes(needle));
+}
+
+function buildNoraRestaurantSourceResponsePolicyAudit(
+  policy: NoraRestaurantSourceResponsePolicyWithoutAudit,
+): NoraRestaurantSourceResponsePolicyAudit {
+  const regulatedFailClosedEnforced =
+    policy.mode !== "regulated_fail_closed" ||
+    (!policy.mayCiteSources &&
+      !policy.mayTreatAsTenantProcedure &&
+      policy.mustUseOperationalPresidio &&
+      policy.mustAskForVerification &&
+      includesLine(policy.responseContract, "non dare via libera normativo"));
+  const sourceBackedHasCitableSources =
+    policy.mode !== "source_backed_answer" ||
+    (policy.mayCiteSources &&
+      !policy.mustUseOperationalPresidio &&
+      includesLine(policy.responseContract, "usa solo le fonti"));
+  const stablePracticeNotCitable =
+    policy.mode !== "stable_practice_only" ||
+    (!policy.mayCiteSources &&
+      !policy.mayTreatAsTenantProcedure &&
+      includesLine(policy.responseContract, "mestiere stabile"));
+  const tenantProcedureNotNormative =
+    policy.mode !== "tenant_procedure_grounding" ||
+    (!policy.mayCiteSources &&
+      policy.mayTreatAsTenantProcedure &&
+      includesLine(policy.responseContract, "non chiamarli normativa"));
+
+  const warnings: string[] = [];
+  if (!regulatedFailClosedEnforced) {
+    warnings.push("regulated_fail_closed_not_enforced");
+  }
+  if (!sourceBackedHasCitableSources) {
+    warnings.push("source_backed_without_citation_contract");
+  }
+  if (!stablePracticeNotCitable) {
+    warnings.push("stable_practice_citable_or_procedural");
+  }
+  if (!tenantProcedureNotNormative) {
+    warnings.push("tenant_procedure_allows_normative_claim");
+  }
+
+  const checkedCases = [
+    "regulated_fail_closed_enforced",
+    "source_backed_has_citation_contract",
+    "stable_practice_not_citable",
+    "tenant_procedure_not_normative",
+  ];
+  const verdict = warnings.length ? "warning" : "pass";
+  const summary =
+    verdict === "pass"
+      ? "restaurant_source_response_policy_guardrails_pass"
+      : `restaurant_source_response_policy_guardrails_warning:${warnings.join(",")}`;
+
+  return {
+    verdict,
+    checkedCases,
+    regulatedFailClosedEnforced,
+    sourceBackedHasCitableSources,
+    stablePracticeNotCitable,
+    tenantProcedureNotNormative,
+    warnings,
+    summary,
+  };
+}
+
+function withNoraRestaurantSourceResponsePolicyAudit(
+  policy: NoraRestaurantSourceResponsePolicyWithoutAudit,
+): NoraRestaurantSourceResponsePolicy {
+  return {
+    ...policy,
+    audit: buildNoraRestaurantSourceResponsePolicyAudit(policy),
+  };
+}
+
 export function buildNoraRestaurantSourceResponsePolicy(
   args: BuildNoraRestaurantSourceResponsePolicyArgs,
 ): NoraRestaurantSourceResponsePolicy {
@@ -111,7 +205,7 @@ export function buildNoraRestaurantSourceResponsePolicy(
     hasStablePractice;
 
   if (!shouldUse) {
-    return {
+    return withNoraRestaurantSourceResponsePolicyAudit({
       shouldUse: false,
       version: "N.restaurant.4",
       mode: "off",
@@ -123,7 +217,7 @@ export function buildNoraRestaurantSourceResponsePolicy(
       forbiddenClaims: [],
       responseContract: [],
       promptBlock: "",
-    };
+    });
   }
 
   const mode: NoraRestaurantSourceResponsePolicyMode = regulatedMissing
@@ -197,7 +291,7 @@ export function buildNoraRestaurantSourceResponsePolicy(
       : "DIVIETI_RISPOSTA_FONTI:\n- Nessun divieto aggiuntivo.",
   ].join("\n");
 
-  return {
+  return withNoraRestaurantSourceResponsePolicyAudit({
     shouldUse: mode !== "off",
     version: "N.restaurant.4",
     mode,
@@ -209,5 +303,5 @@ export function buildNoraRestaurantSourceResponsePolicy(
     forbiddenClaims,
     responseContract,
     promptBlock,
-  };
+  });
 }

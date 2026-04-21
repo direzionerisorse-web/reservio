@@ -206,6 +206,22 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceResponsePolicy.forbiddenClaims,
     restaurantSourceResponsePolicyResponseContract:
       restaurantSourceResponsePolicy.responseContract,
+    restaurantSourceResponsePolicyAuditVerdict:
+      restaurantSourceResponsePolicy.audit.verdict,
+    restaurantSourceResponsePolicyAuditSummary:
+      restaurantSourceResponsePolicy.audit.summary,
+    restaurantSourceResponsePolicyAuditWarnings:
+      restaurantSourceResponsePolicy.audit.warnings,
+    restaurantSourceResponsePolicyAuditCheckedCases:
+      restaurantSourceResponsePolicy.audit.checkedCases,
+    restaurantSourceResponsePolicyRegulatedFailClosedEnforced:
+      restaurantSourceResponsePolicy.audit.regulatedFailClosedEnforced,
+    restaurantSourceResponsePolicySourceBackedHasCitableSources:
+      restaurantSourceResponsePolicy.audit.sourceBackedHasCitableSources,
+    restaurantSourceResponsePolicyStablePracticeNotCitable:
+      restaurantSourceResponsePolicy.audit.stablePracticeNotCitable,
+    restaurantSourceResponsePolicyTenantProcedureNotNormative:
+      restaurantSourceResponsePolicy.audit.tenantProcedureNotNormative,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
@@ -310,6 +326,22 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantSourceResponsePolicyForbiddenClaims,
     noraRestaurantSourceResponsePolicyResponseContract:
       payload.restaurantSourceResponsePolicyResponseContract,
+    noraRestaurantSourceResponsePolicyAuditVerdict:
+      payload.restaurantSourceResponsePolicyAuditVerdict,
+    noraRestaurantSourceResponsePolicyAuditSummary:
+      payload.restaurantSourceResponsePolicyAuditSummary,
+    noraRestaurantSourceResponsePolicyAuditWarnings:
+      payload.restaurantSourceResponsePolicyAuditWarnings,
+    noraRestaurantSourceResponsePolicyAuditCheckedCases:
+      payload.restaurantSourceResponsePolicyAuditCheckedCases,
+    noraRestaurantSourceResponsePolicyRegulatedFailClosedEnforced:
+      payload.restaurantSourceResponsePolicyRegulatedFailClosedEnforced,
+    noraRestaurantSourceResponsePolicySourceBackedHasCitableSources:
+      payload.restaurantSourceResponsePolicySourceBackedHasCitableSources,
+    noraRestaurantSourceResponsePolicyStablePracticeNotCitable:
+      payload.restaurantSourceResponsePolicyStablePracticeNotCitable,
+    noraRestaurantSourceResponsePolicyTenantProcedureNotNormative:
+      payload.restaurantSourceResponsePolicyTenantProcedureNotNormative,
   };
 }
 
@@ -398,6 +430,22 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantSourceResponsePolicyForbiddenClaims,
     nora_restaurant_source_response_policy_response_contract:
       payload.restaurantSourceResponsePolicyResponseContract,
+    nora_restaurant_source_response_policy_audit_verdict:
+      payload.restaurantSourceResponsePolicyAuditVerdict,
+    nora_restaurant_source_response_policy_audit_summary:
+      payload.restaurantSourceResponsePolicyAuditSummary,
+    nora_restaurant_source_response_policy_audit_warnings:
+      payload.restaurantSourceResponsePolicyAuditWarnings,
+    nora_restaurant_source_response_policy_audit_checked_cases:
+      payload.restaurantSourceResponsePolicyAuditCheckedCases,
+    nora_restaurant_source_response_policy_regulated_fail_closed_enforced:
+      payload.restaurantSourceResponsePolicyRegulatedFailClosedEnforced,
+    nora_restaurant_source_response_policy_source_backed_has_citable_sources:
+      payload.restaurantSourceResponsePolicySourceBackedHasCitableSources,
+    nora_restaurant_source_response_policy_stable_practice_not_citable:
+      payload.restaurantSourceResponsePolicyStablePracticeNotCitable,
+    nora_restaurant_source_response_policy_tenant_procedure_not_normative:
+      payload.restaurantSourceResponsePolicyTenantProcedureNotNormative,
   };
 }
 

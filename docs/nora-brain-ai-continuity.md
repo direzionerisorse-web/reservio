@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `9250cd6`
+- Ultimo commit Nora pushato noto in continuita: `3ad8673`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.restaurant.4`
-- Stato step: chiuso localmente; policy risposta fonti aggiunta fuori da `3_groq_and_rag.ts`
+- Step corrente: `N.restaurant.4.check`
+- Stato step: chiuso localmente; audit policy risposta fonti aggiunto fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -257,6 +257,13 @@
 - `3_groq_and_rag.ts` resta invariato in questo step
 - verifica reale: `npx eslint app/api/assistant_v7/assistant_restaurant_controlled_sources.ts app/api/assistant_v7/assistant_restaurant_source_response_policy.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale: `npm run typecheck`
+- Step serio chiuso adesso:
+- Nora riceve ora un audit deterministic-first della policy risposta fonti
+- `assistant_restaurant_source_response_policy.ts` verifica regolato fail-closed, source-backed con contratto citazione, stable practice non citabile e procedura tenant non normativa
+- `assistant_right_hemisphere_runtime.ts` espone verdict, summary, warning e booleani audit nei meta/log tramite builder dedicati
+- `3_groq_and_rag.ts` resta invariato anche in questo step
+- verifica reale: `npx eslint app/api/assistant_v7/assistant_restaurant_source_response_policy.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica reale: `npm run typecheck`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -287,6 +294,7 @@
 - In `N.restaurant.3.check` Nora espone audit deterministic-first della registry controllata prima della risposta LLM
 - In `N.arch.guard.1` la mappatura meta/log dell'emisfero destro viene estratta dal monolite per proteggere i prossimi step
 - In `N.restaurant.4` Nora trasforma provenance e audit in policy di risposta: cita solo fonti adeguate, tratta procedure tenant con prudenza e resta fail-closed sui temi regolati senza fonte regolata citabile
+- In `N.restaurant.4.check` Nora espone anche audit della policy fonti prima della risposta finale
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
