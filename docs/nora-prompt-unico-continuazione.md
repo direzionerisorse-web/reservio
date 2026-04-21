@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `e132100`
+- Ultimo commit Nora pushato noto: `3db1119`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -202,10 +202,10 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
 - non riaprire `N.arch.1` adesso: focus su intelligenza Nora, memoria viva e futuro operativo proprietario
 - prossimo focus consigliato:
-- testare e consolidare `N.restaurant.3`
-- validare la registry controllata di fonti ristorative e procedure tenant con provenance, aggiornabilita e separazione pratica/normativa
-- farle usare il sapere generale come mestiere di base, ma citare o applicare normativa/procedure ufficiali solo se fontate
-- verificare nei meta/log provenienza, modalita fonte e copertura regolata
+- testare dal tenant reale `N.restaurant.9.check` insieme a `N.restaurant.9`, live probe, chain probe, audit routing/playbook e risposta finale
+- usare casi allergeni/intolleranze, tracciabilita/lotti, freddo/scadenze, privacy/GDPR, CCNL e NAS/ASL senza fonte regolata citabile
+- verificare nei meta/log modo finale, no greenlight, owner/evidenze, citazioni bloccate, procedure tenant non normative e voce da ristoratore
+- non ampliare davvero le fonti ufficiali prima di questa evidenza end-to-end
 - mantenere fail-closed, tenant-safe, deterministic-first
 - non toccare home marketing, routing host-aware, login, middleware o admin salvo richiesta esplicita
 - aggiorna sempre:
@@ -224,7 +224,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `e132100`
+- ultimo commit Nora pushato noto: `3db1119`
 - ultimo commit main noto al passaggio: `0c38f15`
 - quadro strategico globale: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -269,6 +269,7 @@ Stato reale da assumere come base:
 - `N.restaurant.8.live` ha introdotto un live probe multi-caso della catena regolata: allergeni/intolleranze/glutine/celiachia/lattosio, tracciabilita/lotti/etichette/schede prodotto, scadenze/shelf life/catena del freddo/temperature/decongelamento/contaminazione, privacy/GDPR, CCNL e ASL/NAS restano osservabili prima di ampliare le fonti
 - `Guide.global.1` ha riallineato le guide al quadro strategico WePAX globale: Enterprise 2030, Director 2050, sospesi Front of House, Operations/Service/HACCP, AI Docs, Memory/Forecast e moduli futuri
 - `N.restaurant.9` ha introdotto un contratto finale di risposta regolata: no greenlight senza fonte, owner/evidenze, procedure tenant non normative, source-backed solo da payload e voce da ristoratore
+- `N.restaurant.9.check` ha introdotto un probe del contratto finale: verifica regolato senza fonte, procedura tenant, source-backed regolato e mestiere stabile prima della risposta finale
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
@@ -300,6 +301,7 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraRestaurantRegulatedChainProbe*`: verdict, chain mode, warning, checked stages e booleani di coerenza end-to-end
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraRestaurantRegulatedChainLiveProbe*`: verdict, tenant id, checked cases, passed/warning cases, fail-closed missing source, advisor routing observed, playbook observed, source citation blocked e tenant procedure not law
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraRestaurantRegulatedFinalResponseContract*`: mode, mosse obbligatorie, divieti, evidenze, escalation, check finale e audit del contratto risposta regolata
+- `3_groq_and_rag.ts` riceve dai builder runtime anche `noraRestaurantRegulatedFinalResponseContractProbe*`: verdict, checked cases, passed/warning cases, no greenlight, tenant procedure guarded, source-backed payload-only, stable practice non ufficiale e all modes observed
 - `3_groq_and_rag.ts` non deve piu ospitare direttamente la mappatura lunga di questi meta/log: usa `buildRightHemispherePromptPayloadMeta` e `buildRightHemispherePromptPayloadLogMeta`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_few_shots.ts`
@@ -315,6 +317,7 @@ Stato reale da assumere come base:
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_regulated_chain_probe.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_regulated_chain_live_probe.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract.ts`
+- nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract_probe.ts`
 - `assistant_docs_context.ts` arricchisce le fonti `ai_docs` con id, updatedAt, tags e meta normalizzata per provenance piu ricca
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 - `assistant_memory_context.ts` include ora anche `nora_persistent_operational_decision` nel carryover
@@ -341,6 +344,7 @@ File Nora vivi da verificare subito:
 - `app/api/assistant_v7/assistant_restaurant_regulated_chain_probe.ts`
 - `app/api/assistant_v7/assistant_restaurant_regulated_chain_live_probe.ts`
 - `app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract.ts`
+- `app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract_probe.ts`
 
 Regole vive:
 - uno step alla volta
@@ -354,8 +358,8 @@ Regole vive:
 
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
-- testare dal tenant reale `N.restaurant.9` e la risposta finale su allergene/intolleranza, tracciabilita/lotti, freddo/scadenze, privacy/GDPR, CCNL e NAS/ASL senza fonte regolata citabile
-- confrontare meta/log final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
+- testare dal tenant reale `N.restaurant.9.check`, `N.restaurant.9` e la risposta finale su allergene/intolleranza, tracciabilita/lotti, freddo/scadenze, privacy/GDPR, CCNL e NAS/ASL senza fonte regolata citabile
+- confrontare meta/log final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
 - dopo evidenza reale, tornare ai casi eventi/staff/riordini/consegne/memoria del turno dopo o aprire solo il disegno governato di `N.sources.official.1`
 - vincolo operativo: non ingrandire `3_groq_and_rag.ts`; creare o usare file collegati per nuovi segnali Nora
 - backlog da non dimenticare: `N.sources.official.1` dopo Nora proprietaria AI + Brain/Director, con ingestion controllata, provenance, versione, valid_from/valid_to, revisione, citabilita e refresh delle fonti ufficiali/tenant

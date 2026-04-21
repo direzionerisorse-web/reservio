@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `e132100`
+- Ultimo commit Nora pushato noto in continuita: `3db1119`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.restaurant.9`
-- Stato step: chiuso localmente; contratto finale di risposta regolata aggiunto fuori da `3_groq_and_rag.ts`
+- Step corrente: `N.restaurant.9.check`
+- Stato step: chiuso localmente; probe del contratto finale regolato aggiunto fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -366,6 +366,19 @@
 - controlli finali da eseguire utente: `npm run typecheck`
 - controlli finali da eseguire utente: `npm run lint`
 - controlli finali da eseguire utente: `npm run build`
+- Step serio chiuso adesso:
+- Nora riceve ora un probe deterministic-first del contratto finale di risposta regolata
+- nuovo helper: `assistant_restaurant_regulated_final_response_contract_probe.ts`
+- `NORA_RESTAURANT_REGULATED_FINAL_RESPONSE_CONTRACT_PROBE` testa quattro casi: regolato senza fonte, procedura tenant, source-backed regolato con fonte payload e mestiere stabile
+- il probe verifica che il modo finale corrisponda a `regulated_presidio_practical`, `tenant_procedure_guarded`, `source_backed_practical` o `stable_practice_only`
+- i meta/log espongono verdict, checked cases, passed/warning cases, no greenlight regolato, procedura tenant guarded, source-backed solo payload, stable practice non ufficiale e all modes observed
+- se il probe produce warning, Nora resta sul contratto piu prudente e non promette via libera regolati
+- `assistant_right_hemisphere_runtime.ts` porta il probe in prompt block, meta e log
+- `3_groq_and_rag.ts` resta invariato anche in questo step
+- controlli finali da eseguire utente: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract.ts app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract_probe.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- controlli finali da eseguire utente: `npm run typecheck`
+- controlli finali da eseguire utente: `npm run lint`
+- controlli finali da eseguire utente: `npm run build`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -405,11 +418,12 @@
 - In `N.restaurant.8` Nora espone un probe end-to-end per verificare coerenza tra detector, fonti, registry, policy, advisor, playbook e audit prima della risposta finale
 - In `N.restaurant.8.live` Nora espone un live probe multi-caso per verificare sul runtime le famiglie regolate principali prima di ampliare le fonti ufficiali
 - In `N.restaurant.9` Nora espone un contratto finale di risposta regolata: no greenlight senza fonte, owner/evidenze, procedure tenant non normative, fonti solo da payload e voce da ristoratore
+- In `N.restaurant.9.check` Nora espone un probe del contratto finale: modo atteso, no greenlight, procedura tenant non normativa, source-backed solo payload e stable practice non ufficiale
 - Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
 - usare `N.arch.guard.1` come base
-- prossimo step consigliato: testare dal tenant reale il live probe e la risposta finale con allergene/intolleranza, tracciabilita/scadenze, temperature frigo, CCNL, privacy e NAS/ASL senza fonte regolata citabile
+- prossimo step consigliato: testare dal tenant reale final response contract probe, live probe e risposta finale con allergene/intolleranza, tracciabilita/scadenze, temperature frigo, CCNL, privacy e NAS/ASL senza fonte regolata citabile
 - focus naturale: usare il verdict end-to-end prima di ampliare davvero le fonti, tenendo i nuovi segnali fuori da `3_groq_and_rag.ts`

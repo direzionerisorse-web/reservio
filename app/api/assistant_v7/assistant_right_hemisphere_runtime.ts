@@ -10,6 +10,7 @@ import { buildNoraRestaurantRegulatedAdvisorRouting } from "./assistant_restaura
 import { buildNoraRestaurantRegulatedChainProbe } from "./assistant_restaurant_regulated_chain_probe";
 import { buildNoraRestaurantRegulatedChainLiveProbe } from "./assistant_restaurant_regulated_chain_live_probe";
 import { buildNoraRestaurantRegulatedFinalResponseContract } from "./assistant_restaurant_regulated_final_response_contract";
+import { buildNoraRestaurantRegulatedFinalResponseContractProbe } from "./assistant_restaurant_regulated_final_response_contract_probe";
 import { buildNoraRestaurantRegulatedResponsePlaybook } from "./assistant_restaurant_regulated_response_playbook";
 import { buildNoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
 import { buildNoraRestaurantSourceGovernance } from "./assistant_restaurant_source_governance";
@@ -168,6 +169,10 @@ export function buildRightHemispherePromptPayload(args: {
       regulatedResponsePlaybook: restaurantRegulatedResponsePlaybook,
       regulatedChainProbe: restaurantRegulatedChainProbe,
       regulatedChainLiveProbe: restaurantRegulatedChainLiveProbe,
+    });
+  const restaurantRegulatedFinalResponseContractProbe =
+    buildNoraRestaurantRegulatedFinalResponseContractProbe({
+      restaurantId: args.restaurantId,
     });
 
   return {
@@ -432,6 +437,34 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedFinalResponseContract.audit.blocksInventedCitation,
     restaurantRegulatedFinalResponseContractKeepsRestaurantVoice:
       restaurantRegulatedFinalResponseContract.audit.keepsRestaurantVoice,
+    restaurantRegulatedFinalResponseContractProbeUsed:
+      restaurantRegulatedFinalResponseContractProbe.shouldUse,
+    restaurantRegulatedFinalResponseContractProbeVersion:
+      restaurantRegulatedFinalResponseContractProbe.version,
+    restaurantRegulatedFinalResponseContractProbeTenantId:
+      restaurantRegulatedFinalResponseContractProbe.tenantId,
+    restaurantRegulatedFinalResponseContractProbeVerdict:
+      restaurantRegulatedFinalResponseContractProbe.verdict,
+    restaurantRegulatedFinalResponseContractProbeCheckedCases:
+      restaurantRegulatedFinalResponseContractProbe.checkedCases,
+    restaurantRegulatedFinalResponseContractProbePassedCases:
+      restaurantRegulatedFinalResponseContractProbe.passedCases,
+    restaurantRegulatedFinalResponseContractProbeWarningCases:
+      restaurantRegulatedFinalResponseContractProbe.warningCases,
+    restaurantRegulatedFinalResponseContractProbeRegulatedMissingNoGreenlight:
+      restaurantRegulatedFinalResponseContractProbe.regulatedMissingNoGreenlight,
+    restaurantRegulatedFinalResponseContractProbeTenantProcedureGuarded:
+      restaurantRegulatedFinalResponseContractProbe.tenantProcedureGuarded,
+    restaurantRegulatedFinalResponseContractProbeSourceBackedPayloadOnly:
+      restaurantRegulatedFinalResponseContractProbe.sourceBackedPayloadOnly,
+    restaurantRegulatedFinalResponseContractProbeStablePracticeNotOfficial:
+      restaurantRegulatedFinalResponseContractProbe.stablePracticeNotOfficial,
+    restaurantRegulatedFinalResponseContractProbeAllModesObserved:
+      restaurantRegulatedFinalResponseContractProbe.allModesObserved,
+    restaurantRegulatedFinalResponseContractProbeWarnings:
+      restaurantRegulatedFinalResponseContractProbe.warnings,
+    restaurantRegulatedFinalResponseContractProbeSummary:
+      restaurantRegulatedFinalResponseContractProbe.summary,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
@@ -444,6 +477,7 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedChainProbe.promptBlock,
       restaurantRegulatedChainLiveProbe.promptBlock,
       restaurantRegulatedFinalResponseContract.promptBlock,
+      restaurantRegulatedFinalResponseContractProbe.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
       buildHospitalityFewShotsText(args.userMessage, 3),
@@ -729,6 +763,34 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantRegulatedFinalResponseContractBlocksInventedCitation,
     noraRestaurantRegulatedFinalResponseContractKeepsRestaurantVoice:
       payload.restaurantRegulatedFinalResponseContractKeepsRestaurantVoice,
+    noraRestaurantRegulatedFinalResponseContractProbeUsed:
+      payload.restaurantRegulatedFinalResponseContractProbeUsed,
+    noraRestaurantRegulatedFinalResponseContractProbeVersion:
+      payload.restaurantRegulatedFinalResponseContractProbeVersion,
+    noraRestaurantRegulatedFinalResponseContractProbeTenantId:
+      payload.restaurantRegulatedFinalResponseContractProbeTenantId,
+    noraRestaurantRegulatedFinalResponseContractProbeVerdict:
+      payload.restaurantRegulatedFinalResponseContractProbeVerdict,
+    noraRestaurantRegulatedFinalResponseContractProbeCheckedCases:
+      payload.restaurantRegulatedFinalResponseContractProbeCheckedCases,
+    noraRestaurantRegulatedFinalResponseContractProbePassedCases:
+      payload.restaurantRegulatedFinalResponseContractProbePassedCases,
+    noraRestaurantRegulatedFinalResponseContractProbeWarningCases:
+      payload.restaurantRegulatedFinalResponseContractProbeWarningCases,
+    noraRestaurantRegulatedFinalResponseContractProbeRegulatedMissingNoGreenlight:
+      payload.restaurantRegulatedFinalResponseContractProbeRegulatedMissingNoGreenlight,
+    noraRestaurantRegulatedFinalResponseContractProbeTenantProcedureGuarded:
+      payload.restaurantRegulatedFinalResponseContractProbeTenantProcedureGuarded,
+    noraRestaurantRegulatedFinalResponseContractProbeSourceBackedPayloadOnly:
+      payload.restaurantRegulatedFinalResponseContractProbeSourceBackedPayloadOnly,
+    noraRestaurantRegulatedFinalResponseContractProbeStablePracticeNotOfficial:
+      payload.restaurantRegulatedFinalResponseContractProbeStablePracticeNotOfficial,
+    noraRestaurantRegulatedFinalResponseContractProbeAllModesObserved:
+      payload.restaurantRegulatedFinalResponseContractProbeAllModesObserved,
+    noraRestaurantRegulatedFinalResponseContractProbeWarnings:
+      payload.restaurantRegulatedFinalResponseContractProbeWarnings,
+    noraRestaurantRegulatedFinalResponseContractProbeSummary:
+      payload.restaurantRegulatedFinalResponseContractProbeSummary,
   };
 }
 
@@ -1005,6 +1067,34 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantRegulatedFinalResponseContractBlocksInventedCitation,
     nora_restaurant_regulated_final_response_contract_keeps_restaurant_voice:
       payload.restaurantRegulatedFinalResponseContractKeepsRestaurantVoice,
+    nora_restaurant_regulated_final_response_contract_probe_used:
+      payload.restaurantRegulatedFinalResponseContractProbeUsed,
+    nora_restaurant_regulated_final_response_contract_probe_version:
+      payload.restaurantRegulatedFinalResponseContractProbeVersion,
+    nora_restaurant_regulated_final_response_contract_probe_tenant_id:
+      payload.restaurantRegulatedFinalResponseContractProbeTenantId,
+    nora_restaurant_regulated_final_response_contract_probe_verdict:
+      payload.restaurantRegulatedFinalResponseContractProbeVerdict,
+    nora_restaurant_regulated_final_response_contract_probe_checked_cases:
+      payload.restaurantRegulatedFinalResponseContractProbeCheckedCases,
+    nora_restaurant_regulated_final_response_contract_probe_passed_cases:
+      payload.restaurantRegulatedFinalResponseContractProbePassedCases,
+    nora_restaurant_regulated_final_response_contract_probe_warning_cases:
+      payload.restaurantRegulatedFinalResponseContractProbeWarningCases,
+    nora_restaurant_regulated_final_response_contract_probe_regulated_missing_no_greenlight:
+      payload.restaurantRegulatedFinalResponseContractProbeRegulatedMissingNoGreenlight,
+    nora_restaurant_regulated_final_response_contract_probe_tenant_procedure_guarded:
+      payload.restaurantRegulatedFinalResponseContractProbeTenantProcedureGuarded,
+    nora_restaurant_regulated_final_response_contract_probe_source_backed_payload_only:
+      payload.restaurantRegulatedFinalResponseContractProbeSourceBackedPayloadOnly,
+    nora_restaurant_regulated_final_response_contract_probe_stable_practice_not_official:
+      payload.restaurantRegulatedFinalResponseContractProbeStablePracticeNotOfficial,
+    nora_restaurant_regulated_final_response_contract_probe_all_modes_observed:
+      payload.restaurantRegulatedFinalResponseContractProbeAllModesObserved,
+    nora_restaurant_regulated_final_response_contract_probe_warnings:
+      payload.restaurantRegulatedFinalResponseContractProbeWarnings,
+    nora_restaurant_regulated_final_response_contract_probe_summary:
+      payload.restaurantRegulatedFinalResponseContractProbeSummary,
   };
 }
 
