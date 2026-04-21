@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `24ffd7d`
+- Ultimo commit Nora pushato noto in continuita: `e132100`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.restaurant.8.live`
-- Stato step: chiuso localmente; live probe multi-caso della catena regolata aggiunto fuori da `3_groq_and_rag.ts`
+- Step corrente: riallineamento guide globali WePAX
+- Stato step: in aggiornamento documentale; codice applicativo non toccato
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -28,6 +28,22 @@
 - Ambiti: CCNL/consulente del lavoro, NAS/ASL, HACCP/manuale locale, allergeni/intolleranze, tracciabilita/lotti/scadenze, privacy/GDPR, consulenti e responsabili interni
 - Vincoli: ingestion controllata, niente scraping casuale, fonti versionate, validita temporale, stato revisione, citabilita esplicita, tenant/global scope, audit aggiornamento
 - Nora dovra rispondere nel merito solo quando la fonte e presente, valida, revisionata e citabile; altrimenti resta su presidio operativo prudente e verifica con responsabile/consulente/fonte ufficiale
+
+## Quadro Strategico Globale WePAX
+- Documento globale aggiunto alla continuita: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+- Tesi guida: WePAX e il sistema operativo del ristorante, non un gestionale generico
+- Enterprise 2030 significa stabilita, sicurezza, multi-tenant rigoroso, moduli operativi reali, Assistant contestuale, Docs vive e base Director-ready
+- Director 2050 e una traiettoria distinta: memoria operativa, previsione, suggerimenti intelligenti, explainability, action queue e automazioni controllate
+- Nora Brain AI resta prioritaria adesso per diventare AI proprietaria del singolo ristorante, ma dopo deve servire la roadmap globale e non sostituirla
+- Regola per i prossimi terminali: leggere insieme master globale WePAX, master Nora e passo alto attuale; leggere solo Nora rischia di perdere Front of House, Director, AI Docs, backlog globale e sospesi storici
+- Sospesi globali importanti dopo Nora proprietaria:
+- Front of House: unificazione dominio prenotazioni/reservations e riduzione duplicazioni UI/naming
+- Operations/Service: Director deve leggere meglio apertura/chiusura turno, payload strutturati, controlli persistiti e stampa Start/End
+- HACCP: pulizie/sanificazioni, conservazione/etichette/scadenze, registro mensile, copie mittente, stampa e riepilogo finale
+- Director 2050: card piu leggibili per fase reale del turno, action queue utile, meno rumore, memoria e segnali vivi
+- AI Docs: guide reali per wizard e procedure vive, collegate ai controlli veri dei moduli
+- Analytics/Future Intelligence: Service Radar, Forecast Engine, heatmap e funnel su HACCP, Start/End, controlli e criticita
+- Futuro stabile: menu locale, Marketing AI e Procurement/Suppliers solo dopo i blocchi core vivi
 
 ## Mappa Operativa
 - Obiettivo del blocco: far perdere meno spesso il filo operativo a Nora tra uno scambio e il successivo
@@ -375,6 +391,7 @@
 - In `N.restaurant.7.check` il playbook regolato espone audit per confermare che Nora resti utile, fontata quando serve e non burocratica
 - In `N.restaurant.8` Nora espone un probe end-to-end per verificare coerenza tra detector, fonti, registry, policy, advisor, playbook e audit prima della risposta finale
 - In `N.restaurant.8.live` Nora espone un live probe multi-caso per verificare sul runtime le famiglie regolate principali prima di ampliare le fonti ufficiali
+- Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:

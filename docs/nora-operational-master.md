@@ -12,6 +12,7 @@
 - `C:\Users\Pc2\Desktop\WEPAX\PIPELINE E MAPPA AL 12.docx`
 - `C:\Users\Pc2\Desktop\WEPAX\vecchie pipeline\ultime pipeline\PIPELINE UNICA DEFINITIVA V6 MASTER.docx`
 - `C:\Users\Pc2\Desktop\WEPAX\WEPAX SYSTEM ARCHITECTURE BIBLE.docx`
+- `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 - Sintesi stabile estratta da queste fonti:
 - Nora non deve diventare un chatbot generico
 - Nora deve convergere verso una direttrice operativa digitale del ristorante
@@ -19,12 +20,18 @@
 - Deve restare `grounded`, `tenant-safe` e `deterministic-first`
 - La continuita deve pesare anche nella lane finale, non solo nel ricordo passivo
 - Dopo ogni step vanno sempre riallineati `Pipeline Unica`, `Mappa Operativa`, `Pipeline Nora Brain AI`, `Prompt Unico di continuazione`
+- Quadro strategico globale 2026-04-21:
+- WePAX non e un semplice gestionale: e il sistema operativo del ristorante
+- Enterprise 2030 e la traiettoria di stabilita, sicurezza, multi-tenant rigoroso, moduli operativi reali, Assistant contestuale, Docs vive e base Director-ready
+- Director 2050 e traiettoria distinta: memoria operativa, previsione, suggerimenti intelligenti, explainability, action queue e automazioni controllate
+- Nora Brain AI e il ramo che trasforma l'assistente in direttrice operativa digitale, ma non sostituisce la roadmap globale: la interpreta, la guida e la serve
+- Regola pratica futura: leggere sempre insieme master globale WePAX, master Nora e passo alto attuale; se si legge solo Nora si migliora il brain ma si rischia di perdere Front of House, Director, AI Docs, backlog globale e sospesi storici
 
 ## Contesto Stabile
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `946ba0c`
+- Ultimo commit Nora pushato noto: `e132100`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -59,6 +66,31 @@
 - risposta Nora con citazione solo da fonti realmente presenti e valide
 - fail-closed se una fonte e scaduta, assente, contraddittoria o non revisionata
 - Questo backlog non sostituisce i guardrail attuali: fino a quando non esiste la fonte ufficiale aggiornata, Nora resta su presidio operativo prudente e verifica con responsabile/consulente/fonte ufficiale
+
+## Quadro Strategico Globale WePAX
+- Questo blocco va tenuto come bussola dopo il completamento della fase Nora proprietaria AI: Nora resta prioritaria adesso, ma il progetto intero va ripreso come sistema operativo del ristorante
+- Gerarchia documentale viva:
+- Master globale progetto: `PIPELINE UNICA DEFINITIVA V6 MASTER.docx`
+- Quadro strategico unico: `WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+- Master canonico Nora: `docs/nora-operational-master.md`
+- Snapshot Nora: `docs/nora-brain-ai-continuity.md`
+- Prompt handoff Nora: `docs/nora-prompt-unico-continuazione.md`
+- Stato globale per area:
+- Platform Core: auth, membership-first, middleware, RLS e base tenant-safe sono stabili; hardening solo su bug reali
+- Front of House: prenotazioni, calendario, check-in, tavoli, aree e clienti sono avanzati; sospeso principale `Reservations Domain Unification` per unificare prenotazioni/reservations e ridurre duplicazioni UI/naming
+- Operations System: cockpit, staff, service orders, reorders, start/end wizard e HACCP sono vivi; priorita futura alta su letture Director e persistenza strutturata dei controlli operativi
+- HACCP: admin hub, bridge start/end, dispatch reparto-first, wizard step singolo e memoria alert/follow-up/override sono avanzati; restano pulizie/sanificazioni complete, conservazione/etichettatura/scadenze, registro mensile, copie mittente, stampa e riepilogo finale piu forti
+- Service Start/End: wizard veri a step singolo e giro direttivo reale sono avanzati; prossimo asse futuro `F.service.B2.4.h`, cioe blocco/card Avvio servizio leggibile dal payload strutturato, poi controlli persistiti e stampa
+- Events & Preventivi: hub, inquiry, manage, scheda evento, menu DOCX, agenda e action bar sono chiusi bene per questa fase; non prioritari salvo bug reali
+- AI Docs: versioning reale, ask-docs, tenant-first e hash anti-duplicati sono avanzati; servono guide vive per moduli e wizard reali
+- Director Core: rules, decision cards, severity model e HACCP explainability sono operativi; serve leggibilita card per fase reale del turno, action queue meno rumorosa e piu collegata a memoria/service flows/segnali vivi
+- Memory Layer: `ops_memory_items` e gia usata da service e HACCP; separare meglio carryover, follow-up e payload operativi strutturati
+- Analytics/Radar/Forecast: analytics base presente; futuri Service Radar, Forecast Engine, heatmap e funnel per HACCP, Start/End, controlli e criticita
+- Suppliers/Procurement, Menu locale e Marketing AI: futuri moduli stabili solo dopo i blocchi core vivi, non da aprire prima del tempo
+- Direzione alta dopo Nora:
+- completare Nora come AI proprietaria indipendente del ristorante: pensa, ragiona, consiglia, agisce, ricorda, prevede, anticipa e crea entro limiti tenant-safe e fontati
+- poi riprendere la roadmap globale in ordine: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, quindi estensioni menu/marketing/procurement
+- Nessun modulo futuro deve essere marketing di superficie: deve avere dati reali, provenance, memoria, azioni controllate e spiegabilita
 
 ## Pipeline Unica
 - Stato attuale: Nora sta uscendo dalla fase di sola utility e si sta spostando verso una presenza operativa piu umana, piu continua e piu leggibile
@@ -525,29 +557,28 @@
 - Fase futura dopo Nora proprietaria AI + Brain/Director:
 - `N.sources.official.1` Sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - questa fase dovra permettere risposte piu esaustive solo quando la fonte e presente, valida, revisionata e citabile
+- Quadro globale futuro:
+- dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.restaurant.8.live`
-- Obiettivo: rendere osservabile sul runtime il test vivo della catena regolata Nora per le famiglie regolatorie principali, senza ingrandire `3_groq_and_rag.ts`
-- Stato: chiuso localmente, non pushato
+- Nome blocco: `Guide.global.1`
+- Obiettivo: riallineare le guide Nora al quadro strategico globale WePAX 2026-04-21, cosi dopo Nora proprietaria AI sia gia chiara la roadmap completa del sistema operativo ristorante
+- Stato: aggiornamento documentale locale, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
-- non toccare UI, routing, middleware, login, home marketing o admin
+- non toccare codice applicativo, UI, routing, middleware, login, home marketing o admin
 - non fare browsing, scraping o import esterno casuale
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- il live probe prova allergeni/intolleranze, tracciabilita/lotti, catena del freddo/scadenze, privacy/GDPR, CCNL e NAS/ASL senza fonte regolata citabile
-- ogni caso conferma `regulated_missing_source`, policy fail-closed, advisor con figure/evidenze, playbook pratico e citazioni bloccate senza payload
-- se un punto della catena diverge, Nora riceve warning stabili e resta in presidio prudente
-- i nuovi meta/log passano dai builder dell'emisfero destro e non dal monolite
-- lint e typecheck restano verdi
+- i tre canonici riportano il quadro globale: Enterprise 2030, Director 2050, sospesi storici, priorita future e relazione Nora-roadmap globale
+- il piano chiarisce che Nora e prioritaria ora, ma dopo deve servire Director, Operations/Service/HACCP, Front of House, AI Docs, Memory/Forecast e moduli futuri
+- il backlog `N.sources.official.1` resta distinto e non viene confuso con import casuali o prompt statici
 - Implementazione locale chiusa in questo step:
-- `assistant_restaurant_regulated_chain_live_probe.ts` aggiunge il contratto vivo multi-caso della catena regolata
-- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del live probe
-- `3_groq_and_rag.ts` non e stato modificato
+- aggiornati `docs/nora-operational-master.md`, `docs/nora-brain-ai-continuity.md` e `docs/nora-prompt-unico-continuazione.md`
+- codice applicativo non modificato in questo step
 - Prossimo passo consigliato:
-- dopo verde e push, usare il tenant reale per confrontare meta/log `noraRestaurantRegulatedChainLiveProbe*`, chain probe, audit routing, audit playbook e risposta finale su tutte le famiglie regolate
+- completare la traiettoria Nora proprietaria AI; poi usare il quadro globale per riprendere i blocchi Director 2050 e sistema operativo WePAX senza perdere sospesi storici
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
