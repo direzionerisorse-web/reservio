@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `14f2348`
+- Ultimo commit Nora pushato noto in continuita: `0c2380a`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.apprentice.2`
-- Stato step: chiuso localmente; rehearsal proprietaria dei casi da titolare aggiunta fuori da `3_groq_and_rag.ts`
+- Step corrente: `N.owner.1`
+- Stato step: chiuso localmente; contratto finale di risposta operativa da titolare aggiunto fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -397,6 +397,19 @@
 - controlli finali da eseguire utente: `npm run lint`
 - controlli finali da eseguire utente: `npm run build`
 - Step serio chiuso adesso:
+- Nora riceve ora un contratto finale di risposta operativa da titolare
+- nuovo helper: `assistant_nora_owner_operating_response_contract.ts`
+- `NORA_OWNER_OPERATING_RESPONSE_CONTRACT` traduce scenario ristorativo, verita/provenance, data-first/source-governed e mossa umana in una forma concreta di risposta: apertura, noto/mancante, domanda bloccante, prossima mossa e output utile
+- modi coperti: `service_regia`, `owner_menu_strategy`, `staff_planning`, `supplier_restock`, `guest_recovery`, `event_decision`, `governed_labor_cost`, `food_cost_workbench`, `regulated_presidio`, `calm_owner_reorder` e `owner_operating_brief`
+- il contratto non inventa fatti, fonti, numeri, disponibilita, procedure o normative: usa solo payload, memoria/procedure/fonti disponibili e mestiere stabile dichiarato come non ufficiale
+- meta/log espongono `noraOwnerOperatingResponseContract*`: mode, reason, scenario, opening, known/missing, blocking question, next move, useful output, forbidden moves, audit e summary
+- `assistant_right_hemisphere_runtime.ts` porta il contratto in prompt, meta e log dopo `NORA_HUMAN_RESPONSE_MOVES`
+- `3_groq_and_rag.ts` resta invariato anche in questo step
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- controlli finali da eseguire utente: `npm run typecheck`
+- controlli finali da eseguire utente: `npm run lint`
+- controlli finali da eseguire utente: `npm run build`
+- Step serio chiuso adesso:
 - Nora riceve ora un probe deterministic-first del contratto finale di risposta regolata
 - nuovo helper: `assistant_restaurant_regulated_final_response_contract_probe.ts`
 - `NORA_RESTAURANT_REGULATED_FINAL_RESPONSE_CONTRACT_PROBE` testa quattro casi: regolato senza fonte, procedura tenant, source-backed regolato con fonte payload e mestiere stabile
@@ -527,6 +540,7 @@
 - In `N.truth.1` Nora espone un contratto generale verita/provenance: risponde su basi reali, non inventa fonti o dati, e quando manca la base indica come recuperarla
 - In `N.apprentice.1` Nora espone una palestra di ragionamento ristorativo: scenari concreti da titolare, sala, cucina e gestione per scegliere dati, ragionamento, prossima mossa e output
 - In `N.apprentice.2` Nora espone una rehearsal dei casi reali da titolare: scenario selezionato, verita/provenance, data-first, mossa umana, no numeri inventati e sicurezza regolata restano confrontabili nei meta/log
+- In `N.owner.1` Nora espone un contratto finale di risposta operativa da titolare: apertura, noto/mancante, domanda bloccante, prossima mossa, output utile e divieti sono osservabili nei meta/log
 - Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050

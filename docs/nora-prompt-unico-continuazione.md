@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `14f2348`
+- Ultimo commit Nora pushato noto: `0c2380a`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -228,7 +228,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `14f2348`
+- ultimo commit Nora pushato noto: `0c2380a`
 - ultimo commit main noto al passaggio: `0c38f15`
 - quadro strategico globale: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -281,6 +281,7 @@ Stato reale da assumere come base:
 - `N.truth.1` ha introdotto un contratto generale verita/provenance: Nora risponde su dati/fonti reali, distingue noto/mancante/ipotesi, non inventa fonti o numeri e non si ferma a "non lo so" senza percorso di recupero
 - `N.apprentice.1` ha introdotto una palestra di ragionamento ristorativo: scenari selezionati su servizio/pass, menu/margine, staff, fornitori, cliente, eventi, HACCP, CCNL/costo lavoro governato e caos del titolare
 - `N.apprentice.2` ha introdotto una rehearsal proprietaria dei casi reali da titolare: servizio pieno/pass bloccato, taglio menu, staff/planning, costo assunzione a qualunque livello, food cost/prezzo piatto, cliente arrabbiato, evento da 40 persone e frigo/scadenza/allergene senza fonte
+- `N.owner.1` ha introdotto un contratto finale di risposta operativa da titolare: apertura con posizione, noto/mancante, domanda bloccante, prossima mossa, output utile e divieti osservabili
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
@@ -320,6 +321,7 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraTruthProvenanceContract*`: mode, grounding disponibile/mancante, regole verita, mosse risposta, mosse vietate e audit provenance
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraRestaurantApprenticeship*`: scenari selezionati, audit, dati da controllare, passi di ragionamento, prossima mossa e mosse vietate
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraRestaurantApprenticeshipRehearsal*`: tenant, verdict, casi controllati, pass/warning, scenari selezionati, truth contract, data-first, mosse umane, blocco numeri inventati, prossima mossa e sicurezza regolata
+- `3_groq_and_rag.ts` riceve dai builder runtime anche `noraOwnerOperatingResponseContract*`: mode, scenario, opening, known/missing, domanda bloccante, prossima mossa, output utile, divieti, audit e summary
 - `3_groq_and_rag.ts` non deve piu ospitare direttamente la mappatura lunga di questi meta/log: usa `buildRightHemispherePromptPayloadMeta` e `buildRightHemispherePromptPayloadLogMeta`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_few_shots.ts`
@@ -343,6 +345,7 @@ Stato reale da assumere come base:
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_truth_provenance_contract.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_restaurant_apprenticeship_rehearsal.ts`
+- nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts`
 - `assistant_docs_context.ts` arricchisce le fonti `ai_docs` con id, updatedAt, tags e meta normalizzata per provenance piu ricca
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 - `assistant_memory_context.ts` include ora anche `nora_persistent_operational_decision` nel carryover
@@ -389,7 +392,7 @@ Regole vive:
 
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
-- testare dal tenant reale `N.apprentice.2`, `N.apprentice.1`, `N.truth.1`, `N.data.1`, `N.human.2`, `N.human.1`, `N.restaurant.10`, `N.restaurant.9.check`, `N.restaurant.9` e la risposta finale su domande da titolare, servizio/pass, menu/margine, staff, fornitore/scorte, cliente difficile, evento, HACCP, privacy/GDPR, CCNL/costo assunzione e NAS/ASL senza fonte regolata citabile
+- testare dal tenant reale `N.owner.1`, `N.apprentice.2`, `N.apprentice.1`, `N.truth.1`, `N.data.1`, `N.human.2`, `N.human.1`, `N.restaurant.10`, `N.restaurant.9.check`, `N.restaurant.9` e la risposta finale su domande da titolare, servizio/pass, menu/margine, staff, fornitore/scorte, cliente difficile, evento, HACCP, privacy/GDPR, CCNL/costo assunzione e NAS/ASL senza fonte regolata citabile
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
 - dopo evidenza reale, tornare ai casi eventi/staff/riordini/consegne/memoria del turno dopo o aprire solo il disegno governato di `N.sources.official.1`
 - vincolo operativo: non ingrandire `3_groq_and_rag.ts`; creare o usare file collegati per nuovi segnali Nora
