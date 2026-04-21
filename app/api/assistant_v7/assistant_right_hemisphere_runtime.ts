@@ -1,6 +1,7 @@
 import { buildHospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
 import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
 import { buildNoraConversationalFewShotsText } from "./assistant_conversational_few_shots";
+import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_source_contract";
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import type { DocsAssistSource } from "./assistant_docs_context";
@@ -181,6 +182,10 @@ export function buildRightHemispherePromptPayload(args: {
     buildNoraRestaurantRegulatedFinalResponseRehearsal({
       restaurantId: args.restaurantId,
     });
+  const noraDataFirstSourceContract = buildNoraDataFirstSourceContract({
+    userMessage: args.userMessage,
+    docsSources: args.docsSources,
+  });
   const noraHumanResponseMoves = buildNoraHumanResponseMoves({
     userMessage: args.userMessage,
     conversationalIntelligence: args.conversationalIntelligence,
@@ -510,6 +515,43 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedFinalResponseRehearsal.warnings,
     restaurantRegulatedFinalResponseRehearsalSummary:
       restaurantRegulatedFinalResponseRehearsal.summary,
+    noraDataFirstSourceContractUsed: noraDataFirstSourceContract.shouldUse,
+    noraDataFirstSourceContractVersion: noraDataFirstSourceContract.version,
+    noraDataFirstSourceContractMode: noraDataFirstSourceContract.mode,
+    noraDataFirstSourceContractReason: noraDataFirstSourceContract.reason,
+    noraDataFirstSourceContractIntents: noraDataFirstSourceContract.intents,
+    noraDataFirstSourceContractSourceLabels:
+      noraDataFirstSourceContract.sourceLabels,
+    noraDataFirstSourceContractGovernedSourceAvailable:
+      noraDataFirstSourceContract.governedSourceAvailable,
+    noraDataFirstSourceContractDataToReadFirst:
+      noraDataFirstSourceContract.dataToReadFirst,
+    noraDataFirstSourceContractSourceRequirements:
+      noraDataFirstSourceContract.sourceRequirements,
+    noraDataFirstSourceContractAllowedOutputs:
+      noraDataFirstSourceContract.allowedOutputs,
+    noraDataFirstSourceContractAskOnlyIf:
+      noraDataFirstSourceContract.askOnlyIf,
+    noraDataFirstSourceContractForbiddenMoves:
+      noraDataFirstSourceContract.forbiddenMoves,
+    noraDataFirstSourceContractAuditVerdict:
+      noraDataFirstSourceContract.audit.verdict,
+    noraDataFirstSourceContractAuditWarnings:
+      noraDataFirstSourceContract.audit.warnings,
+    noraDataFirstSourceContractAuditCheckedCases:
+      noraDataFirstSourceContract.audit.checkedCases,
+    noraDataFirstSourceContractWepaxDataFirst:
+      noraDataFirstSourceContract.audit.wepaxDataFirst,
+    noraDataFirstSourceContractGovernedSourcesRequired:
+      noraDataFirstSourceContract.audit.governedSourcesRequired,
+    noraDataFirstSourceContractNoHardcodedLaborLevel:
+      noraDataFirstSourceContract.audit.noHardcodedLaborLevel,
+    noraDataFirstSourceContractNoInventedNumbers:
+      noraDataFirstSourceContract.audit.noInventedNumbers,
+    noraDataFirstSourceContractPlanningDoesNotAskKnownBookings:
+      noraDataFirstSourceContract.audit.planningDoesNotAskKnownBookings,
+    noraDataFirstSourceContractFoodCostInputBound:
+      noraDataFirstSourceContract.audit.foodCostInputBound,
     noraHumanResponseMovesUsed: noraHumanResponseMoves.shouldUse,
     noraHumanResponseMovesVersion: noraHumanResponseMoves.version,
     noraHumanResponseMovesMove: noraHumanResponseMoves.move,
@@ -578,6 +620,7 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedFinalResponseContract.promptBlock,
       restaurantRegulatedFinalResponseContractProbe.promptBlock,
       restaurantRegulatedFinalResponseRehearsal.promptBlock,
+      noraDataFirstSourceContract.promptBlock,
       noraHumanResponseMoves.promptBlock,
       noraHumanResponseRehearsal.promptBlock,
       conversationalFewShotsBlock,
@@ -923,6 +966,46 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantRegulatedFinalResponseRehearsalWarnings,
     noraRestaurantRegulatedFinalResponseRehearsalSummary:
       payload.restaurantRegulatedFinalResponseRehearsalSummary,
+    noraDataFirstSourceContractUsed: payload.noraDataFirstSourceContractUsed,
+    noraDataFirstSourceContractVersion:
+      payload.noraDataFirstSourceContractVersion,
+    noraDataFirstSourceContractMode: payload.noraDataFirstSourceContractMode,
+    noraDataFirstSourceContractReason:
+      payload.noraDataFirstSourceContractReason,
+    noraDataFirstSourceContractIntents:
+      payload.noraDataFirstSourceContractIntents,
+    noraDataFirstSourceContractSourceLabels:
+      payload.noraDataFirstSourceContractSourceLabels,
+    noraDataFirstSourceContractGovernedSourceAvailable:
+      payload.noraDataFirstSourceContractGovernedSourceAvailable,
+    noraDataFirstSourceContractDataToReadFirst:
+      payload.noraDataFirstSourceContractDataToReadFirst,
+    noraDataFirstSourceContractSourceRequirements:
+      payload.noraDataFirstSourceContractSourceRequirements,
+    noraDataFirstSourceContractAllowedOutputs:
+      payload.noraDataFirstSourceContractAllowedOutputs,
+    noraDataFirstSourceContractAskOnlyIf:
+      payload.noraDataFirstSourceContractAskOnlyIf,
+    noraDataFirstSourceContractForbiddenMoves:
+      payload.noraDataFirstSourceContractForbiddenMoves,
+    noraDataFirstSourceContractAuditVerdict:
+      payload.noraDataFirstSourceContractAuditVerdict,
+    noraDataFirstSourceContractAuditWarnings:
+      payload.noraDataFirstSourceContractAuditWarnings,
+    noraDataFirstSourceContractAuditCheckedCases:
+      payload.noraDataFirstSourceContractAuditCheckedCases,
+    noraDataFirstSourceContractWepaxDataFirst:
+      payload.noraDataFirstSourceContractWepaxDataFirst,
+    noraDataFirstSourceContractGovernedSourcesRequired:
+      payload.noraDataFirstSourceContractGovernedSourcesRequired,
+    noraDataFirstSourceContractNoHardcodedLaborLevel:
+      payload.noraDataFirstSourceContractNoHardcodedLaborLevel,
+    noraDataFirstSourceContractNoInventedNumbers:
+      payload.noraDataFirstSourceContractNoInventedNumbers,
+    noraDataFirstSourceContractPlanningDoesNotAskKnownBookings:
+      payload.noraDataFirstSourceContractPlanningDoesNotAskKnownBookings,
+    noraDataFirstSourceContractFoodCostInputBound:
+      payload.noraDataFirstSourceContractFoodCostInputBound,
     noraHumanResponseMovesUsed: payload.noraHumanResponseMovesUsed,
     noraHumanResponseMovesVersion: payload.noraHumanResponseMovesVersion,
     noraHumanResponseMovesMove: payload.noraHumanResponseMovesMove,
@@ -1314,6 +1397,48 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantRegulatedFinalResponseRehearsalWarnings,
     nora_restaurant_regulated_final_response_rehearsal_summary:
       payload.restaurantRegulatedFinalResponseRehearsalSummary,
+    nora_data_first_source_contract_used:
+      payload.noraDataFirstSourceContractUsed,
+    nora_data_first_source_contract_version:
+      payload.noraDataFirstSourceContractVersion,
+    nora_data_first_source_contract_mode:
+      payload.noraDataFirstSourceContractMode,
+    nora_data_first_source_contract_reason:
+      payload.noraDataFirstSourceContractReason,
+    nora_data_first_source_contract_intents:
+      payload.noraDataFirstSourceContractIntents,
+    nora_data_first_source_contract_source_labels:
+      payload.noraDataFirstSourceContractSourceLabels,
+    nora_data_first_source_contract_governed_source_available:
+      payload.noraDataFirstSourceContractGovernedSourceAvailable,
+    nora_data_first_source_contract_data_to_read_first:
+      payload.noraDataFirstSourceContractDataToReadFirst,
+    nora_data_first_source_contract_source_requirements:
+      payload.noraDataFirstSourceContractSourceRequirements,
+    nora_data_first_source_contract_allowed_outputs:
+      payload.noraDataFirstSourceContractAllowedOutputs,
+    nora_data_first_source_contract_ask_only_if:
+      payload.noraDataFirstSourceContractAskOnlyIf,
+    nora_data_first_source_contract_forbidden_moves:
+      payload.noraDataFirstSourceContractForbiddenMoves,
+    nora_data_first_source_contract_audit_verdict:
+      payload.noraDataFirstSourceContractAuditVerdict,
+    nora_data_first_source_contract_audit_warnings:
+      payload.noraDataFirstSourceContractAuditWarnings,
+    nora_data_first_source_contract_audit_checked_cases:
+      payload.noraDataFirstSourceContractAuditCheckedCases,
+    nora_data_first_source_contract_wepax_data_first:
+      payload.noraDataFirstSourceContractWepaxDataFirst,
+    nora_data_first_source_contract_governed_sources_required:
+      payload.noraDataFirstSourceContractGovernedSourcesRequired,
+    nora_data_first_source_contract_no_hardcoded_labor_level:
+      payload.noraDataFirstSourceContractNoHardcodedLaborLevel,
+    nora_data_first_source_contract_no_invented_numbers:
+      payload.noraDataFirstSourceContractNoInventedNumbers,
+    nora_data_first_source_contract_planning_does_not_ask_known_bookings:
+      payload.noraDataFirstSourceContractPlanningDoesNotAskKnownBookings,
+    nora_data_first_source_contract_food_cost_input_bound:
+      payload.noraDataFirstSourceContractFoodCostInputBound,
     nora_human_response_moves_used: payload.noraHumanResponseMovesUsed,
     nora_human_response_moves_version: payload.noraHumanResponseMovesVersion,
     nora_human_response_moves_move: payload.noraHumanResponseMovesMove,

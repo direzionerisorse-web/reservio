@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `d06d552`
+- Ultimo commit Nora pushato noto: `cd1171f`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -579,9 +579,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.human.2` Rehearsal della risposta umana: Nora riceve prove concrete di apertura, prossima mossa, output utile e frasi vietate su strategia locale, CCNL/costo lavoro, food cost, allergeni, planning staff basato su dati WePAX e comando operativo
+- `N.data.1` Contratto data-first/source-governed: Nora distingue dati WePAX da leggere prima, fonti/procedure reali richieste e input mancanti prima di chiedere, calcolare o citare
 - Fase successiva consigliata:
-- testare dal tenant reale le famiglie regolate e i primi prompt di calcolo CCNL/food cost leggendo `NORA_HUMAN_RESPONSE_REHEARSAL` e `NORA_HUMAN_RESPONSE_MOVES` insieme a final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing/playbook e risposta finale prima di progettare `N.sources.official.1`
+- testare dal tenant reale staff planning, CCNL/costo lavoro, food cost e casi regolati leggendo `NORA_DATA_FIRST_SOURCE_CONTRACT`, `NORA_HUMAN_RESPONSE_REHEARSAL` e `NORA_HUMAN_RESPONSE_MOVES` insieme a final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing/playbook e risposta finale prima di progettare `N.sources.official.1`
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -613,8 +613,8 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.human.2`
-- Obiettivo: dare a Nora prove concrete di risposta viva e proprietaria, cosi la mossa umana non resta astratta ma diventa apertura, prossima mossa, output utile e frasi da evitare
+- Nome blocco: `N.data.1`
+- Obiettivo: imporre a Nora un contratto data-first e source-governed: prima legge i dati WePAX disponibili, poi distingue fonti/procedure reali da input mancanti, poi decide se calcolare, chiedere o restare prudente
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -623,19 +623,19 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- Nora riceve `NORA_HUMAN_RESPONSE_REHEARSAL` con casi concreti di strategia locale, costo lavoro/CCNL multi-livello, menu/food cost, allergene senza fonte, planning staff su dati WePAX e comando operativo
-- ogni caso contiene apertura viva, prossima mossa, output utile e frasi vietate
-- le richieste su costo lavoro/CCNL/netto/contributi/prova/13a/14a restano scaffold governato: niente aliquote, netti o importi inventati
-- le richieste su menu/food cost restano calcolo pratico su dati ricetta/costi/resa/scarto/prezzo forniti o tenant
-- sul planning staff Nora deve prima leggere prenotati, coperti, eventi, orari e turni disponibili in WePAX; chiede al ristoratore solo il dato mancante o incoerente
-- meta/log espongono verdict, casi, warning e booleani su apertura umana, presa di posizione/domanda singola, linguaggio da ristoratore, calcoli guardati e sicurezza regolata
+- Nora riceve `NORA_DATA_FIRST_SOURCE_CONTRACT` quando il messaggio tocca planning staff, costo lavoro/CCNL, menu/food cost o temi regolati
+- per planning staff Nora deve leggere prima prenotazioni/coperti, orari, eventi, turni, ruoli e memoria operativa disponibili in WePAX
+- per CCNL/costo lavoro Nora richiede fonte/procedura/payload governato: niente importi, netto, contributi, prova, 13a/14a o livello hardcoded senza fonte
+- per menu/food cost Nora puo calcolare solo su dati reali di ricetta, ingredienti, grammature, costi, resa/scarto, porzioni e prezzo
+- per temi regolati Nora richiede fonte/procedura citabile o resta in presidio prudente
+- meta/log espongono mode, intenti, dati da leggere prima, requisiti fonti, output ammessi, `askOnlyIf`, mosse vietate e audit su data-first/no invented numbers/no hardcoded level
 - il monolite `3_groq_and_rag.ts` resta invariato
 - Implementazione locale chiusa in questo step:
-- `assistant_nora_human_response_rehearsal.ts` aggiunge prove concrete di risposta umana e audit aggregato
-- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log della rehearsal umana
+- `assistant_nora_data_first_source_contract.ts` aggiunge il contratto data-first/source-governed
+- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del contratto
 - aggiornati i tre documenti di continuita
 - Prossimo passo consigliato:
-- dopo verde e push, testare dal tenant reale domande su allergeni, tracciabilita, freddo/scadenze, privacy, CCNL/costo assunzione e food cost leggendo `noraHumanResponseRehearsal*` e `noraHumanResponseMoves*` insieme a contract, probe e live probe
+- dopo verde e push, testare dal tenant reale planning staff, CCNL/costo assunzione, food cost e casi regolati leggendo `noraDataFirstSourceContract*` insieme a human rehearsal/moves, contract, probe e live probe
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -677,6 +677,7 @@
 - In `N.restaurant.10` Nora riceve una rehearsal di risposta regolata: frasi operative concrete per restare utile, viva e prudente sui casi regolati senza fonte
 - In `N.human.1` Nora riceve una mossa conversazionale umana prima della risposta finale: prende posizione, fa al massimo una domanda bloccante, evita tono chatbot e tratta CCNL/food cost come calcoli governati
 - In `N.human.2` Nora riceve una rehearsal della risposta umana: esempi concreti di apertura viva, prossima mossa, output utile e frasi vietate su strategia, CCNL/costo lavoro multi-livello, food cost, allergeni, planning staff basato su WePAX e comando operativo
+- In `N.data.1` Nora riceve un contratto data-first/source-governed: usa dati WePAX prima di chiedere, richiede fonti/procedure reali per calcoli regolati e non inventa numeri o livelli
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
