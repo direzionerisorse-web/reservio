@@ -6,6 +6,7 @@ import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./as
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import { buildRestaurantOperationsKnowledgeBlock } from "./assistant_restaurant_operations_router";
 import { buildNoraControlledRestaurantSourceIngestion } from "./assistant_restaurant_controlled_sources";
+import { buildNoraRestaurantRegulatedAdvisorRouting } from "./assistant_restaurant_regulated_advisors";
 import { buildNoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
 import { buildNoraRestaurantSourceGovernance } from "./assistant_restaurant_source_governance";
 import {
@@ -133,6 +134,11 @@ export function buildRightHemispherePromptPayload(args: {
       sourceGovernance: restaurantSourceGovernance,
       controlledSourceIngestion,
     });
+  const restaurantRegulatedAdvisorRouting =
+    buildNoraRestaurantRegulatedAdvisorRouting({
+      userMessage: args.userMessage,
+      sourceResponsePolicy: restaurantSourceResponsePolicy,
+    });
 
   return {
     rightHemisphereMode,
@@ -226,6 +232,24 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceResponsePolicy.audit.stablePracticeNotCitable,
     restaurantSourceResponsePolicyTenantProcedureNotNormative:
       restaurantSourceResponsePolicy.audit.tenantProcedureNotNormative,
+    restaurantRegulatedAdvisorRoutingUsed:
+      restaurantRegulatedAdvisorRouting.shouldUse,
+    restaurantRegulatedAdvisorRoutingVersion:
+      restaurantRegulatedAdvisorRouting.version,
+    restaurantRegulatedAdvisorRoutingReason:
+      restaurantRegulatedAdvisorRouting.reason,
+    restaurantRegulatedAdvisorRoutingTopicLabels:
+      restaurantRegulatedAdvisorRouting.regulatedTopicLabels,
+    restaurantRegulatedAdvisorRoutingAdvisorLabels:
+      restaurantRegulatedAdvisorRouting.advisorLabels,
+    restaurantRegulatedAdvisorRoutingImmediatePresidio:
+      restaurantRegulatedAdvisorRouting.immediatePresidio,
+    restaurantRegulatedAdvisorRoutingEvidenceToPrepare:
+      restaurantRegulatedAdvisorRouting.evidenceToPrepare,
+    restaurantRegulatedAdvisorRoutingEscalationLine:
+      restaurantRegulatedAdvisorRouting.escalationLine,
+    restaurantRegulatedAdvisorRoutingDoNotDecideAlone:
+      restaurantRegulatedAdvisorRouting.doNotDecideAlone,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
@@ -233,6 +257,7 @@ export function buildRightHemispherePromptPayload(args: {
       controlledSourceIngestion.promptBlock,
       restaurantSourceGovernance.promptBlock,
       restaurantSourceResponsePolicy.promptBlock,
+      restaurantRegulatedAdvisorRouting.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
       buildHospitalityFewShotsText(args.userMessage, 3),
@@ -350,6 +375,24 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantSourceResponsePolicyStablePracticeNotCitable,
     noraRestaurantSourceResponsePolicyTenantProcedureNotNormative:
       payload.restaurantSourceResponsePolicyTenantProcedureNotNormative,
+    noraRestaurantRegulatedAdvisorRoutingUsed:
+      payload.restaurantRegulatedAdvisorRoutingUsed,
+    noraRestaurantRegulatedAdvisorRoutingVersion:
+      payload.restaurantRegulatedAdvisorRoutingVersion,
+    noraRestaurantRegulatedAdvisorRoutingReason:
+      payload.restaurantRegulatedAdvisorRoutingReason,
+    noraRestaurantRegulatedAdvisorRoutingTopicLabels:
+      payload.restaurantRegulatedAdvisorRoutingTopicLabels,
+    noraRestaurantRegulatedAdvisorRoutingAdvisorLabels:
+      payload.restaurantRegulatedAdvisorRoutingAdvisorLabels,
+    noraRestaurantRegulatedAdvisorRoutingImmediatePresidio:
+      payload.restaurantRegulatedAdvisorRoutingImmediatePresidio,
+    noraRestaurantRegulatedAdvisorRoutingEvidenceToPrepare:
+      payload.restaurantRegulatedAdvisorRoutingEvidenceToPrepare,
+    noraRestaurantRegulatedAdvisorRoutingEscalationLine:
+      payload.restaurantRegulatedAdvisorRoutingEscalationLine,
+    noraRestaurantRegulatedAdvisorRoutingDoNotDecideAlone:
+      payload.restaurantRegulatedAdvisorRoutingDoNotDecideAlone,
   };
 }
 
@@ -458,6 +501,24 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantSourceResponsePolicyStablePracticeNotCitable,
     nora_restaurant_source_response_policy_tenant_procedure_not_normative:
       payload.restaurantSourceResponsePolicyTenantProcedureNotNormative,
+    nora_restaurant_regulated_advisor_routing_used:
+      payload.restaurantRegulatedAdvisorRoutingUsed,
+    nora_restaurant_regulated_advisor_routing_version:
+      payload.restaurantRegulatedAdvisorRoutingVersion,
+    nora_restaurant_regulated_advisor_routing_reason:
+      payload.restaurantRegulatedAdvisorRoutingReason,
+    nora_restaurant_regulated_advisor_routing_topic_labels:
+      payload.restaurantRegulatedAdvisorRoutingTopicLabels,
+    nora_restaurant_regulated_advisor_routing_advisor_labels:
+      payload.restaurantRegulatedAdvisorRoutingAdvisorLabels,
+    nora_restaurant_regulated_advisor_routing_immediate_presidio:
+      payload.restaurantRegulatedAdvisorRoutingImmediatePresidio,
+    nora_restaurant_regulated_advisor_routing_evidence_to_prepare:
+      payload.restaurantRegulatedAdvisorRoutingEvidenceToPrepare,
+    nora_restaurant_regulated_advisor_routing_escalation_line:
+      payload.restaurantRegulatedAdvisorRoutingEscalationLine,
+    nora_restaurant_regulated_advisor_routing_do_not_decide_alone:
+      payload.restaurantRegulatedAdvisorRoutingDoNotDecideAlone,
   };
 }
 

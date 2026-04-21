@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `8bdf969`
+- Ultimo commit Nora pushato noto: `1577a87`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -373,6 +373,17 @@
 - `3_groq_and_rag.ts` non e stato modificato
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_topics.ts app/api/assistant_v7/assistant_restaurant_source_governance.ts app/api/assistant_v7/assistant_restaurant_controlled_sources.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.restaurant.6`:
+- Nora riceve ora un routing operativo per temi regolati: non solo fail-closed, ma chi coinvolgere e cosa preparare
+- nuovo helper: `app/api/assistant_v7/assistant_restaurant_regulated_advisors.ts`
+- il blocco `NORA_RESTAURANT_REGULATED_ADVISOR_ROUTING` mappa HACCP, allergeni, sicurezza alimentare, tracciabilita, privacy, CCNL e obblighi verso figure operative corrette
+- Nora puo indicare responsabile HACCP, titolare/preposto, responsabile sala/cucina, consulente del lavoro, referente privacy/DPO, fornitore o fonte ufficiale/autorita secondo il caso
+- NAS/ASL non vengono trattati come consulenti o fonti inventate: sono autorita/controlli ufficiali e richiedono preparazione, registri e fonte/procedura reale
+- la risposta resta prudente sui temi regolati senza fonte, ma ora e piu utile: cosa fermare, chi chiamare, quali evidenze raccogliere, cosa registrare
+- `assistant_right_hemisphere_runtime.ts` aggancia routing, advisor, presidio immediato, evidenze ed escalation nei meta/log tramite builder dedicati
+- `3_groq_and_rag.ts` non e stato modificato
+- verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_advisors.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/assistant_restaurant_regulated_topics.ts app/api/assistant_v7/assistant_restaurant_source_response_policy.ts --max-warnings=0`
+- verifica reale step: `npm run typecheck`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -431,7 +442,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.restaurant.5` Topic regolati ristorativi: riconoscimento piu ampio e condiviso prima di governance, registry e policy fonti
+- `N.restaurant.6` Routing operativo temi regolati: figure da coinvolgere, presidio immediato ed evidenze da preparare senza inventare fonti
 - Fase successiva consigliata:
 - Nora deve ricordare meglio:
 - priorita appena aperta
@@ -462,8 +473,8 @@
 - questa fase dovra permettere risposte piu esaustive solo quando la fonte e presente, valida, revisionata e citabile
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.restaurant.5`
-- Obiettivo: riconoscere meglio i topic regolati ristorativi e portarli in governance/registry/meta senza ingrandire `3_groq_and_rag.ts`
+- Nome blocco: `N.restaurant.6`
+- Obiettivo: rendere Nora utile sui temi regolati anche senza fonte citabile, indicando figure competenti, presidio immediato ed evidenze operative da preparare senza ingrandire `3_groq_and_rag.ts`
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -472,18 +483,16 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- allergene/intolleranza/tracciabilita/scadenze/temperature/catena del freddo sono topic regolati prima della risposta
-- i topic regolati sono visibili nei prompt block e nei meta/log dedicati
+- richieste su HACCP, allergeni, temperature, tracciabilita, privacy, CCNL e obblighi attivano un routing operativo chiaro
+- Nora distingue soggetti da coinvolgere da fonti citabili: consulente, responsabile, NAS/ASL o DPO non diventano citazioni inventate
 - i nuovi meta/log passano dai builder dell'emisfero destro e non dal monolite
 - lint e typecheck restano verdi
 - Implementazione locale chiusa in questo step:
-- `assistant_restaurant_regulated_topics.ts` centralizza detection e label dei topic regolati
-- `assistant_restaurant_source_governance.ts` usa il detector condiviso per `regulatedRequest`
-- `assistant_restaurant_controlled_sources.ts` usa il detector per fonti e standard tenant
-- `assistant_right_hemisphere_runtime.ts` aggancia le label dei topic regolati nei meta/log
+- `assistant_restaurant_regulated_advisors.ts` mappa topic regolati su figure da coinvolgere, presidio immediato, evidenze ed escalation
+- `assistant_right_hemisphere_runtime.ts` aggancia il blocco `NORA_RESTAURANT_REGULATED_ADVISOR_ROUTING` nel payload e nei meta/log
 - `3_groq_and_rag.ts` non e stato modificato
 - Prossimo passo consigliato:
-- dopo verde e push, testare tenant reale su allergene/intolleranza, tracciabilita/scadenze e temperatura frigo senza fonte regolata citabile
+- dopo verde e push, testare tenant reale su allergene/intolleranza, tracciabilita/scadenze, temperatura frigo, CCNL e privacy senza fonte regolata citabile
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -514,6 +523,7 @@
 - In `N.restaurant.4` Nora riceve una policy di risposta fonti: source-backed solo con fonti citabili adeguate, temi regolati fail-closed se manca fonte regolata citabile
 - In `N.restaurant.4.check` la policy fonti espone un audit deterministico prima della risposta finale
 - In `N.restaurant.5` Nora riconosce topic regolati ristorativi piu ampi e li porta nei meta/log senza toccare il monolite
+- In `N.restaurant.6` Nora sa anche chi coinvolgere e quali evidenze preparare sui temi regolati, restando fail-closed quando mancano fonti ufficiali/procedure tenant
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

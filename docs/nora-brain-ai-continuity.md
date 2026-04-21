@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `8bdf969`
+- Ultimo commit Nora pushato noto in continuita: `1577a87`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.restaurant.5`
-- Stato step: chiuso localmente; detector topic regolati aggiunto fuori da `3_groq_and_rag.ts`
+- Step corrente: `N.restaurant.6`
+- Stato step: chiuso localmente; routing operativo temi regolati aggiunto fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -281,6 +281,16 @@
 - `3_groq_and_rag.ts` resta invariato anche in questo step
 - verifica reale: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_topics.ts app/api/assistant_v7/assistant_restaurant_source_governance.ts app/api/assistant_v7/assistant_restaurant_controlled_sources.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale: `npm run typecheck`
+- Step serio chiuso adesso:
+- Nora riceve ora un routing pratico per temi regolati, collegato alla policy fonti e al detector condiviso
+- nuovo helper: `assistant_restaurant_regulated_advisors.ts`
+- `NORA_RESTAURANT_REGULATED_ADVISOR_ROUTING` dice a Nora chi coinvolgere e cosa preparare su HACCP, allergeni, sicurezza alimentare, tracciabilita, privacy, CCNL e obblighi
+- la risposta fail-closed non resta piu sterile: Nora puo indicare presidio immediato, evidenze da raccogliere, registri/procedure da tirare fuori e figura responsabile
+- consulente del lavoro, DPO/privacy, responsabile HACCP, titolare/preposto, fornitore e autorita/fonte ufficiale restano soggetti di verifica, non fonti inventate
+- `assistant_right_hemisphere_runtime.ts` espone routing, advisor, evidenze, escalation e do-not-decide-alone nei meta/log tramite builder dedicati
+- `3_groq_and_rag.ts` resta invariato anche in questo step
+- verifica reale: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_advisors.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/assistant_restaurant_regulated_topics.ts app/api/assistant_v7/assistant_restaurant_source_response_policy.ts --max-warnings=0`
+- verifica reale: `npm run typecheck`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -313,6 +323,7 @@
 - In `N.restaurant.4` Nora trasforma provenance e audit in policy di risposta: cita solo fonti adeguate, tratta procedure tenant con prudenza e resta fail-closed sui temi regolati senza fonte regolata citabile
 - In `N.restaurant.4.check` Nora espone anche audit della policy fonti prima della risposta finale
 - In `N.restaurant.5` Nora riconosce topic regolati ristorativi piu ampi e li espone in governance, registry e meta/log
+- In `N.restaurant.6` Nora aggancia ai topic regolati un routing operativo: figure da coinvolgere, presidio immediato, evidenze da preparare e divieto di decidere da sola quando manca fonte/procedura
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
