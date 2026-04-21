@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `479abe9`
+- Ultimo commit Nora pushato noto: `cde7f83`
 - Ultimo commit main noto al passaggio: `0c38f15`
 
 ### Direzione vera del ramo
@@ -151,6 +151,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - dopo `N.restaurant.1`, il passo successivo naturale e `N.restaurant.2` o `N.tenant.1`: fonti controllate e convergenza sul singolo ristorante, con menu, standard, abitudini, memoria e procedure locali
 - dopo `N.tenant.1`, il passo successivo naturale e `N.restaurant.2`: fonti controllate per sapere ristorativo aggiornabile e procedure tenant
 - dopo `N.restaurant.2`, il passo successivo naturale e `N.restaurant.3`: ingestion controllata di contenuti ristorativi e procedure tenant con provenance piu ricca
+- dopo `N.restaurant.3`, il passo successivo naturale e testare casi vivi: HACCP/allergeni senza fonte, procedura tenant presente, richiesta strategica su menu/scorte/staff basata solo su mestiere stabile
 - migliorare il riaggancio tra:
 - setup
 - staff
@@ -175,10 +176,10 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
 - non riaprire `N.arch.1` adesso: focus su intelligenza Nora, memoria viva e futuro operativo proprietario
 - prossimo focus consigliato:
-- `N.restaurant.3`
-- iniziare ingestion controllata di fonti ristorative e procedure tenant con provenance, aggiornabilita e separazione pratica/normativa
+- testare e consolidare `N.restaurant.3`
+- validare la registry controllata di fonti ristorative e procedure tenant con provenance, aggiornabilita e separazione pratica/normativa
 - farle usare il sapere generale come mestiere di base, ma citare o applicare normativa/procedure ufficiali solo se fontate
-- esporre nei meta/log provenienza, modalita fonte e copertura
+- verificare nei meta/log provenienza, modalita fonte e copertura regolata
 - mantenere fail-closed, tenant-safe, deterministic-first
 - non toccare home marketing, routing host-aware, login, middleware o admin salvo richiesta esplicita
 - aggiorna sempre:
@@ -197,7 +198,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `479abe9`
+- ultimo commit Nora pushato noto: `cde7f83`
 - ultimo commit main noto al passaggio: `0c38f15`
 
 Direzione viva:
@@ -227,6 +228,7 @@ Stato reale da assumere come base:
 - `N.restaurant.1` ha introdotto sapere operativo ristorazione generale oltre hospitality/sala, subordinato a dati WePAX e tenant
 - `N.tenant.1` ha introdotto la regia di convergenza tenant tra live, standard, memoria e sapere generale
 - `N.restaurant.2` ha introdotto il governo fonti per sapere ristorativo, procedure tenant e temi regolati
+- `N.restaurant.3` ha introdotto una registry controllata sopra `ai_docs`, standard/procedure tenant e core interno di mestiere stabile, senza scraping o import massivo
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts`
@@ -244,12 +246,15 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` espone ora anche `noraRestaurantOperationsKnowledgeUsed`
 - `3_groq_and_rag.ts` espone ora anche `noraTenantRestaurantConvergenceUsed`, mode, reason e anchors
 - `3_groq_and_rag.ts` espone ora anche `noraRestaurantSourceGovernanceUsed`, mode, reason, regulatedRequest, sourceBacked, sourceCount e sourceLabels
+- `3_groq_and_rag.ts` espone ora anche `noraRestaurantControlledSourceIngestion*`: mode, reason, registryVersion, regulatedCoverage, fonti citabili, procedure tenant candidate e pratica stabile
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_few_shots.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_operations_core.ts`
 - nuovo router vivo: `app/api/assistant_v7/assistant_restaurant_operations_router.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_tenant_restaurant_convergence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_source_governance.ts`
+- nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_controlled_sources.ts`
+- `assistant_docs_context.ts` arricchisce le fonti `ai_docs` con id, updatedAt, tags e meta normalizzata per provenance piu ricca
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 - `assistant_memory_context.ts` include ora anche `nora_persistent_operational_decision` nel carryover
 - `assistant_memory_context.ts` tratta ora `nora_persistent_operational_decision` come continuita operativa
@@ -267,6 +272,7 @@ File Nora vivi da verificare subito:
 - `app/api/assistant_v7/assistant_restaurant_operations_router.ts`
 - `app/api/assistant_v7/assistant_tenant_restaurant_convergence.ts`
 - `app/api/assistant_v7/assistant_restaurant_source_governance.ts`
+- `app/api/assistant_v7/assistant_restaurant_controlled_sources.ts`
 
 Regole vive:
 - uno step alla volta
@@ -281,8 +287,8 @@ Regole vive:
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - testare casi veri su eventi, staff, riordini, consegne e memoria del turno dopo
-- iniziare ingestion controllata di fonti ristorative e procedure tenant: menu, standard, abitudini, normativa/procedure ufficiali solo se fontate
-- possibile nome step: `N.restaurant.3`
+- testare ingestion controllata di fonti ristorative e procedure tenant: menu, standard, abitudini, normativa/procedure ufficiali solo se fontate
+- possibile nome step: `N.restaurant.3.check`
 
 Prima mossa:
 - rileggi i 3 canonici aggiornati

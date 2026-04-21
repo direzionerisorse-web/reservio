@@ -2469,6 +2469,22 @@ export async function processUserMessageWithGroqBrain(
       rightHemispherePromptPayload.restaurantSourceGovernanceSourceCount,
     noraRestaurantSourceGovernanceSourceLabels:
       rightHemispherePromptPayload.restaurantSourceGovernanceSourceLabels,
+    noraRestaurantControlledSourceIngestionUsed:
+      rightHemispherePromptPayload.restaurantControlledSourceIngestionUsed,
+    noraRestaurantControlledSourceIngestionMode:
+      rightHemispherePromptPayload.restaurantControlledSourceIngestionMode,
+    noraRestaurantControlledSourceIngestionReason:
+      rightHemispherePromptPayload.restaurantControlledSourceIngestionReason,
+    noraRestaurantControlledSourceIngestionRegistryVersion:
+      rightHemispherePromptPayload.restaurantControlledSourceIngestionRegistryVersion,
+    noraRestaurantControlledSourceIngestionRegulatedCoverage:
+      rightHemispherePromptPayload.restaurantControlledSourceIngestionRegulatedCoverage,
+    noraRestaurantControlledSourceIngestionCitableSources:
+      rightHemispherePromptPayload.restaurantControlledSourceIngestionCitableSources,
+    noraRestaurantControlledSourceIngestionTenantProcedures:
+      rightHemispherePromptPayload.restaurantControlledSourceIngestionTenantProcedures,
+    noraRestaurantControlledSourceIngestionStablePractice:
+      rightHemispherePromptPayload.restaurantControlledSourceIngestionStablePractice,
     docsAssistUsed: unified.docsUsed,
     docsAssistSources: unified.docsSources,
         restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
@@ -3074,6 +3090,22 @@ export async function processUserMessageWithGroqBrain(
         rightHemispherePromptPayload.restaurantSourceGovernanceSourceCount,
       nora_restaurant_source_governance_source_labels:
         rightHemispherePromptPayload.restaurantSourceGovernanceSourceLabels,
+      nora_restaurant_controlled_source_ingestion_used:
+        rightHemispherePromptPayload.restaurantControlledSourceIngestionUsed,
+      nora_restaurant_controlled_source_ingestion_mode:
+        rightHemispherePromptPayload.restaurantControlledSourceIngestionMode,
+      nora_restaurant_controlled_source_ingestion_reason:
+        rightHemispherePromptPayload.restaurantControlledSourceIngestionReason,
+      nora_restaurant_controlled_source_ingestion_registry_version:
+        rightHemispherePromptPayload.restaurantControlledSourceIngestionRegistryVersion,
+      nora_restaurant_controlled_source_ingestion_regulated_coverage:
+        rightHemispherePromptPayload.restaurantControlledSourceIngestionRegulatedCoverage,
+      nora_restaurant_controlled_source_ingestion_citable_sources:
+        rightHemispherePromptPayload.restaurantControlledSourceIngestionCitableSources,
+      nora_restaurant_controlled_source_ingestion_tenant_procedures:
+        rightHemispherePromptPayload.restaurantControlledSourceIngestionTenantProcedures,
+      nora_restaurant_controlled_source_ingestion_stable_practice:
+        rightHemispherePromptPayload.restaurantControlledSourceIngestionStablePractice,
       docs_assist_used: unified.docsUsed,
       docs_assist_sources: unified.docsSources,
             restaurant_standards_used: restaurantStandardsContext.hasStandards,

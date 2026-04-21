@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `479abe9`
+- Ultimo commit Nora pushato noto in continuita: `cde7f83`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.restaurant.2`
-- Stato step: chiuso localmente, non pushato; governo fonti per sapere ristorativo, procedure tenant e temi regolati
+- Step corrente: `N.restaurant.3`
+- Stato step: chiuso localmente; registry controllata di fonti ristorative e procedure tenant sopra `ai_docs`, standard locale e mestiere stabile interno
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -223,6 +223,17 @@
 - il blocco legge le `docsSources` gia disponibili nel payload e vieta a Nora di citare fonti inesistenti
 - `3_groq_and_rag.ts` espone `noraRestaurantSourceGovernanceUsed`, mode, reason, regulatedRequest, sourceBacked, sourceCount e sourceLabels
 - questo prepara una vera base fontata futura senza ancora importare contenuti esterni non controllati
+- Step serio chiuso adesso:
+- Nora riceve ora una registry controllata di ingestion fonti ristorative, senza scraping e senza import massivo
+- nuovo helper: `assistant_restaurant_controlled_sources.ts`
+- il blocco `NORA_RESTAURANT_CONTROLLED_SOURCE_INGESTION` distingue canali ammessi: `ai_docs` tenant/global, standard/procedure tenant candidate e core interno di mestiere stabile
+- `assistant_docs_context.ts` arricchisce le `docsSources` con id, updatedAt, tags e meta normalizzata, cosi la provenance e piu verificabile
+- il core interno di ristorazione resta `stable_practice`: utile per ragionare, ma non citabile come fonte e non valido per normativa/HACCP/CCNL/privacy/obblighi
+- per temi regolati Nora vede `regulatedCoverage`: `not_required`, `source_backed` o `missing`
+- se la copertura e `missing`, Nora deve restare in presidio prudente: verifica responsabile/fonte ufficiale, blocco rischio, nessun via libera normativo
+- `assistant_right_hemisphere_runtime.ts` porta la registry nel payload prima del governo fonti, cosi N.restaurant.2 ha provenance piu ricca
+- `3_groq_and_rag.ts` espone `noraRestaurantControlledSourceIngestion*` nei meta/log: mode, reason, registryVersion, regulatedCoverage, fonti citabili, procedure tenant e pratica stabile
+- questo e il primo passo reale di `N.restaurant.3`: non aggiunge fonti esterne, ma rende controllabile cosa Nora puo usare e cosa puo citare
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -249,9 +260,10 @@
 - In `N.restaurant.1` Nora riceve sapere pratico di ristorazione generale oltre la sala, sempre subordinato a dati WePAX, standard tenant e segnali live
 - In `N.tenant.1` Nora riceve la gerarchia esplicita per far prevalere live, standard e memoria del locale sul sapere generale
 - In `N.restaurant.2` Nora riceve il governo fonti per non confondere mestiere stabile, procedura tenant e normativa
+- In `N.restaurant.3` Nora riceve una registry controllata sopra `ai_docs`, standard locale e core interno, con provenance e copertura regolata osservabili
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
-- usare `N.restaurant.2` come base
-- prossimo step consigliato: `N.restaurant.3`
-- focus naturale: ingestion controllata di fonti ristorative e procedure tenant con provenance piu ricca
+- usare `N.restaurant.3` come base
+- prossimo step consigliato: testare casi vivi su fonti regolamentate mancanti, procedura tenant presente e mestiere stabile non citabile
+- focus naturale: validare nei meta/log la provenance controllata prima di ampliare davvero le fonti

@@ -5,6 +5,7 @@ import type { DocsAssistSource } from "./assistant_docs_context";
 import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import { buildRestaurantOperationsKnowledgeBlock } from "./assistant_restaurant_operations_router";
+import { buildNoraControlledRestaurantSourceIngestion } from "./assistant_restaurant_controlled_sources";
 import { buildNoraRestaurantSourceGovernance } from "./assistant_restaurant_source_governance";
 import {
   buildNoraTenantRestaurantConvergence,
@@ -116,6 +117,16 @@ export function buildRightHemispherePromptPayload(args: {
     restaurantStandardsContext: args.restaurantStandardsContext,
     docsSources: args.docsSources,
   });
+  const controlledSourceIngestion = buildNoraControlledRestaurantSourceIngestion({
+    userMessage: args.userMessage,
+    docsSources: args.docsSources,
+    restaurantStandardsContext: args.restaurantStandardsContext,
+    restaurantOperationsKnowledgeUsed: !!restaurantOperationsKnowledgeBlock,
+    restaurantSourceGovernanceUsed: restaurantSourceGovernance.shouldUse,
+    restaurantSourceGovernanceRegulatedRequest:
+      restaurantSourceGovernance.regulatedRequest,
+    restaurantSourceGovernanceSourceBacked: restaurantSourceGovernance.sourceBacked,
+  });
 
   return {
     rightHemisphereMode,
@@ -136,10 +147,25 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceGovernance.sourceCount,
     restaurantSourceGovernanceSourceLabels:
       restaurantSourceGovernance.sourceLabels,
+    restaurantControlledSourceIngestionUsed:
+      controlledSourceIngestion.shouldUse,
+    restaurantControlledSourceIngestionMode: controlledSourceIngestion.mode,
+    restaurantControlledSourceIngestionReason: controlledSourceIngestion.reason,
+    restaurantControlledSourceIngestionRegistryVersion:
+      controlledSourceIngestion.registryVersion,
+    restaurantControlledSourceIngestionRegulatedCoverage:
+      controlledSourceIngestion.regulatedCoverage,
+    restaurantControlledSourceIngestionCitableSources:
+      controlledSourceIngestion.citableSourceLabels,
+    restaurantControlledSourceIngestionTenantProcedures:
+      controlledSourceIngestion.tenantProcedureLabels,
+    restaurantControlledSourceIngestionStablePractice:
+      controlledSourceIngestion.stablePracticeLabels,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
       tenantRestaurantConvergence.promptBlock,
+      controlledSourceIngestion.promptBlock,
       restaurantSourceGovernance.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),

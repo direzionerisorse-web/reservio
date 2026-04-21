@@ -1,10 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
 
 export type DocsAssistSource = {
+  id?: string | number | null;
   title: string;
   section: string;
   scope: "tenant" | "global";
   version: number;
+  updatedAt?: string | null;
+  tags?: string[];
+  meta?: DocsAssistDocMeta | null;
 };
 
 export type DocsAssistContextResult = {
@@ -633,10 +637,16 @@ export async function fetchDocsAssistContext(opts: {
     return {
       contextText: buildDocsAssistContextText(ranked, uiContext),
       sources: ranked.map((d) => ({
+        id: d.id ?? null,
         title: String(d.title || "").trim() || "Documento",
         section: String(d.section || "").trim() || "Sezione",
         scope: d.restaurant_id ? "tenant" : "global",
         version: Number(d.version ?? 1) || 1,
+        updatedAt: d.updated_at || null,
+        tags: Array.isArray(d.tags)
+          ? d.tags.map((tag) => safeText(tag, 60)).filter(Boolean).slice(0, 12)
+          : [],
+        meta: normalizeDocMeta(d.meta),
       })),
     };
   } catch (err) {
