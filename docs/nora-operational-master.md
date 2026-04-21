@@ -467,6 +467,21 @@
 - `3_groq_and_rag.ts` non e stato modificato
 - verifica reale step: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_chain_live_probe.ts app/api/assistant_v7/assistant_restaurant_regulated_chain_probe.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale step: `npm run typecheck`
+- Step serio chiuso adesso in `N.restaurant.9`:
+- Nora riceve ora un contratto finale di risposta regolata, sopra policy, advisor, playbook, chain probe e live probe
+- nuovo helper: `app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract.ts`
+- il blocco `NORA_RESTAURANT_REGULATED_FINAL_RESPONSE_CONTRACT` traduce la catena regolata in forma finale di risposta: apertura disciplinata, mosse obbligatorie, mosse vietate, evidenze, escalation, disciplina della domanda e check finale
+- modi introdotti: `regulated_presidio_practical`, `tenant_procedure_guarded`, `source_backed_practical`, `stable_practice_only`
+- sui temi regolati senza fonte, Nora riceve un vincolo finale esplicito: aprire dal rischio pratico, non dare via libera, indicare figura competente, preparare evidenze e chiudere con una mossa concreta
+- sulle procedure tenant, Nora deve chiarire il confine tra standard del locale e normativa
+- sulle risposte source-backed, Nora deve usare solo fonti presenti nel payload
+- il contratto espone audit deterministic-first: no greenlight regolato, owner operativo richiesto, evidenze prima della decisione, citazioni inventate bloccate e voce da ristoratore
+- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del contratto finale tramite builder dedicati
+- `3_groq_and_rag.ts` non e stato modificato
+- controlli finali da eseguire utente: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- controlli finali da eseguire utente: `npm run typecheck`
+- controlli finali da eseguire utente: `npm run lint`
+- controlli finali da eseguire utente: `npm run build`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -507,6 +522,7 @@
 - Nora ora riconosce topic regolati ristorativi piu larghi: allergeni/intolleranze, tracciabilita, scadenze, catena del freddo, temperature frigo/freezer e contaminazione entrano nel fail-closed quando mancano fonti adeguate
 - Nora ora ha anche un probe end-to-end per vedere se tutta la catena regolata resta coerente prima della risposta finale
 - Nora ora ha anche un live probe ripetibile della catena regolata su casi concreti del tenant: allergeni, tracciabilita, freddo/scadenze, privacy, CCNL e controlli ufficiali senza fonte citabile
+- Nora ora ha anche un contratto finale di risposta regolata, cosi il presidio prudente diventa forma di risposta viva e verificabile e non solo policy interna
 - Gap adesso piu importante:
 - provare dal tenant reale una chiamata Nora su ciascuna famiglia regolata e confrontare live probe, chain probe, audit routing, audit playbook e risposta finale
 - verificare che senza fonte regolata citabile Nora resti utile ma prudente: presidio, responsabile, evidenze, verifica e nessun via libera normativo
@@ -527,9 +543,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.restaurant.8.live` Live probe tenant della catena regolata: allergeni, tracciabilita, freddo/scadenze, privacy, CCNL e NAS/ASL osservabili nei meta/log senza ampliare fonti
+- `N.restaurant.9` Contratto finale di risposta regolata: presidio pratico, procedure tenant non normative, source-backed solo da payload e no greenlight regolato osservabili nei meta/log
 - Fase successiva consigliata:
-- testare dal tenant reale le famiglie regolate e leggere live probe, chain probe, audit routing/playbook e risposta finale prima di progettare `N.sources.official.1`
+- testare dal tenant reale le famiglie regolate e leggere final response contract, live probe, chain probe, audit routing/playbook e risposta finale prima di progettare `N.sources.official.1`
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -561,24 +577,26 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `Guide.global.1`
-- Obiettivo: riallineare le guide Nora al quadro strategico globale WePAX 2026-04-21, cosi dopo Nora proprietaria AI sia gia chiara la roadmap completa del sistema operativo ristorante
-- Stato: aggiornamento documentale locale, non pushato
+- Nome blocco: `N.restaurant.9`
+- Obiettivo: trasformare la catena regolata Nora in un contratto finale di risposta osservabile, cosi la risposta non dia via libera regolati e resti utile da ristoratore
+- Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
-- non toccare codice applicativo, UI, routing, middleware, login, home marketing o admin
+- non toccare UI, routing, middleware, login, home marketing o admin
 - non fare browsing, scraping o import esterno casuale
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- i tre canonici riportano il quadro globale: Enterprise 2030, Director 2050, sospesi storici, priorita future e relazione Nora-roadmap globale
-- il piano chiarisce che Nora e prioritaria ora, ma dopo deve servire Director, Operations/Service/HACCP, Front of House, AI Docs, Memory/Forecast e moduli futuri
-- il backlog `N.sources.official.1` resta distinto e non viene confuso con import casuali o prompt statici
+- il contratto finale distingue regolato senza fonte, procedura tenant, source-backed e mestiere stabile
+- sui temi regolati senza fonte Nora riceve no greenlight, owner operativo, evidenze, escalation e prossima mossa
+- meta/log espongono modo, mosse, divieti, audit e check finale
+- il monolite `3_groq_and_rag.ts` resta invariato
 - Implementazione locale chiusa in questo step:
-- aggiornati `docs/nora-operational-master.md`, `docs/nora-brain-ai-continuity.md` e `docs/nora-prompt-unico-continuazione.md`
-- codice applicativo non modificato in questo step
+- `assistant_restaurant_regulated_final_response_contract.ts` aggiunge il contratto finale regolato
+- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del contratto finale
+- aggiornati i tre documenti di continuita
 - Prossimo passo consigliato:
-- completare la traiettoria Nora proprietaria AI; poi usare il quadro globale per riprendere i blocchi Director 2050 e sistema operativo WePAX senza perdere sospesi storici
+- dopo verde e push, testare dal tenant reale risposte finali su allergeni, tracciabilita, freddo/scadenze, privacy, CCNL e NAS/ASL leggendo `noraRestaurantRegulatedFinalResponseContract*`
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -615,6 +633,7 @@
 - In `N.restaurant.7.check` anche quella grammatica e verificabile: utile in fail-closed, non normativa su procedure tenant, source-backed solo con payload e domande disciplinate
 - In `N.restaurant.8` Nora riceve un probe end-to-end che controlla se detector, fonti, registry, policy, advisor, playbook e audit stanno dicendo la stessa cosa
 - In `N.restaurant.8.live` Nora riceve un live probe multi-caso che testa la catena regolata su allergeni, tracciabilita, freddo/scadenze, privacy, CCNL e controlli ufficiali senza fonti citabili
+- In `N.restaurant.9` Nora riceve un contratto finale di risposta regolata che impone forma, divieti e check finale prima di rispondere su temi regolati
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

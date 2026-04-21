@@ -7,8 +7,8 @@
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `e132100`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: riallineamento guide globali WePAX
-- Stato step: in aggiornamento documentale; codice applicativo non toccato
+- Step corrente: `N.restaurant.9`
+- Stato step: chiuso localmente; contratto finale di risposta regolata aggiunto fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -353,6 +353,19 @@
 - `3_groq_and_rag.ts` resta invariato anche in questo step
 - verifica reale: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_chain_live_probe.ts app/api/assistant_v7/assistant_restaurant_regulated_chain_probe.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica reale: `npm run typecheck`
+- Step serio chiuso adesso:
+- Nora riceve ora un contratto finale di risposta regolata
+- nuovo helper: `assistant_restaurant_regulated_final_response_contract.ts`
+- `NORA_RESTAURANT_REGULATED_FINAL_RESPONSE_CONTRACT` trasforma policy, advisor, playbook, chain probe e live probe in una forma finale concreta: apertura disciplinata, mosse obbligatorie, mosse vietate, evidenze, escalation, disciplina domanda e check finale
+- modi introdotti: `regulated_presidio_practical`, `tenant_procedure_guarded`, `source_backed_practical`, `stable_practice_only`
+- il contratto vieta il via libera regolato senza fonte, blocca citazioni inventate, impone owner operativo/evidenze e conserva voce da ristoratore
+- i meta/log espongono modo, reason, required moves, forbidden moves, evidence line, escalation line, final check e audit
+- `assistant_right_hemisphere_runtime.ts` porta il contratto finale in prompt block, meta e log
+- `3_groq_and_rag.ts` resta invariato anche in questo step
+- controlli finali da eseguire utente: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- controlli finali da eseguire utente: `npm run typecheck`
+- controlli finali da eseguire utente: `npm run lint`
+- controlli finali da eseguire utente: `npm run build`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -391,6 +404,7 @@
 - In `N.restaurant.7.check` il playbook regolato espone audit per confermare che Nora resti utile, fontata quando serve e non burocratica
 - In `N.restaurant.8` Nora espone un probe end-to-end per verificare coerenza tra detector, fonti, registry, policy, advisor, playbook e audit prima della risposta finale
 - In `N.restaurant.8.live` Nora espone un live probe multi-caso per verificare sul runtime le famiglie regolate principali prima di ampliare le fonti ufficiali
+- In `N.restaurant.9` Nora espone un contratto finale di risposta regolata: no greenlight senza fonte, owner/evidenze, procedure tenant non normative, fonti solo da payload e voce da ristoratore
 - Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
