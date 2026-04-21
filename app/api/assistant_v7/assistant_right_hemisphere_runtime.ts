@@ -292,6 +292,22 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedResponsePlaybook.forbiddenTone,
     restaurantRegulatedResponsePlaybookQuestionDiscipline:
       restaurantRegulatedResponsePlaybook.questionDiscipline,
+    restaurantRegulatedResponsePlaybookAuditVerdict:
+      restaurantRegulatedResponsePlaybook.audit.verdict,
+    restaurantRegulatedResponsePlaybookAuditSummary:
+      restaurantRegulatedResponsePlaybook.audit.summary,
+    restaurantRegulatedResponsePlaybookAuditWarnings:
+      restaurantRegulatedResponsePlaybook.audit.warnings,
+    restaurantRegulatedResponsePlaybookAuditCheckedCases:
+      restaurantRegulatedResponsePlaybook.audit.checkedCases,
+    restaurantRegulatedResponsePlaybookRegulatedPresidioStaysUseful:
+      restaurantRegulatedResponsePlaybook.audit.regulatedPresidioStaysUseful,
+    restaurantRegulatedResponsePlaybookTenantProcedureNotNormative:
+      restaurantRegulatedResponsePlaybook.audit.tenantProcedureNotNormative,
+    restaurantRegulatedResponsePlaybookSourceBackedRequiresPayloadSources:
+      restaurantRegulatedResponsePlaybook.audit.sourceBackedRequiresPayloadSources,
+    restaurantRegulatedResponsePlaybookQuestionDisciplineEnforced:
+      restaurantRegulatedResponsePlaybook.audit.questionDisciplineEnforced,
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
@@ -472,6 +488,22 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantRegulatedResponsePlaybookForbiddenTone,
     noraRestaurantRegulatedResponsePlaybookQuestionDiscipline:
       payload.restaurantRegulatedResponsePlaybookQuestionDiscipline,
+    noraRestaurantRegulatedResponsePlaybookAuditVerdict:
+      payload.restaurantRegulatedResponsePlaybookAuditVerdict,
+    noraRestaurantRegulatedResponsePlaybookAuditSummary:
+      payload.restaurantRegulatedResponsePlaybookAuditSummary,
+    noraRestaurantRegulatedResponsePlaybookAuditWarnings:
+      payload.restaurantRegulatedResponsePlaybookAuditWarnings,
+    noraRestaurantRegulatedResponsePlaybookAuditCheckedCases:
+      payload.restaurantRegulatedResponsePlaybookAuditCheckedCases,
+    noraRestaurantRegulatedResponsePlaybookRegulatedPresidioStaysUseful:
+      payload.restaurantRegulatedResponsePlaybookRegulatedPresidioStaysUseful,
+    noraRestaurantRegulatedResponsePlaybookTenantProcedureNotNormative:
+      payload.restaurantRegulatedResponsePlaybookTenantProcedureNotNormative,
+    noraRestaurantRegulatedResponsePlaybookSourceBackedRequiresPayloadSources:
+      payload.restaurantRegulatedResponsePlaybookSourceBackedRequiresPayloadSources,
+    noraRestaurantRegulatedResponsePlaybookQuestionDisciplineEnforced:
+      payload.restaurantRegulatedResponsePlaybookQuestionDisciplineEnforced,
   };
 }
 
@@ -634,6 +666,22 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantRegulatedResponsePlaybookForbiddenTone,
     nora_restaurant_regulated_response_playbook_question_discipline:
       payload.restaurantRegulatedResponsePlaybookQuestionDiscipline,
+    nora_restaurant_regulated_response_playbook_audit_verdict:
+      payload.restaurantRegulatedResponsePlaybookAuditVerdict,
+    nora_restaurant_regulated_response_playbook_audit_summary:
+      payload.restaurantRegulatedResponsePlaybookAuditSummary,
+    nora_restaurant_regulated_response_playbook_audit_warnings:
+      payload.restaurantRegulatedResponsePlaybookAuditWarnings,
+    nora_restaurant_regulated_response_playbook_audit_checked_cases:
+      payload.restaurantRegulatedResponsePlaybookAuditCheckedCases,
+    nora_restaurant_regulated_response_playbook_regulated_presidio_stays_useful:
+      payload.restaurantRegulatedResponsePlaybookRegulatedPresidioStaysUseful,
+    nora_restaurant_regulated_response_playbook_tenant_procedure_not_normative:
+      payload.restaurantRegulatedResponsePlaybookTenantProcedureNotNormative,
+    nora_restaurant_regulated_response_playbook_source_backed_requires_payload_sources:
+      payload.restaurantRegulatedResponsePlaybookSourceBackedRequiresPayloadSources,
+    nora_restaurant_regulated_response_playbook_question_discipline_enforced:
+      payload.restaurantRegulatedResponsePlaybookQuestionDisciplineEnforced,
   };
 }
 

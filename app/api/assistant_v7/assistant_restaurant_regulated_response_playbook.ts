@@ -20,7 +20,19 @@ export type NoraRestaurantRegulatedResponsePlaybook = {
   responseMoves: string[];
   forbiddenTone: string[];
   questionDiscipline: string;
+  audit: NoraRestaurantRegulatedResponsePlaybookAudit;
   promptBlock: string;
+};
+
+export type NoraRestaurantRegulatedResponsePlaybookAudit = {
+  verdict: "pass" | "warning";
+  checkedCases: string[];
+  regulatedPresidioStaysUseful: boolean;
+  tenantProcedureNotNormative: boolean;
+  sourceBackedRequiresPayloadSources: boolean;
+  questionDisciplineEnforced: boolean;
+  warnings: string[];
+  summary: string;
 };
 
 function compactList(values: string[], maxItems: number): string[] {
@@ -33,10 +45,82 @@ function compactList(values: string[], maxItems: number): string[] {
   ).slice(0, maxItems);
 }
 
-export function buildNoraRestaurantRegulatedResponsePlaybook(args: {
+type NoraRestaurantRegulatedResponsePlaybookWithoutAudit = Omit<
+  NoraRestaurantRegulatedResponsePlaybook,
+  "audit"
+>;
+
+function includesText(values: string[], needle: string): boolean {
+  return values.some((value) => value.toLowerCase().includes(needle.toLowerCase()));
+}
+
+function buildAuditPolicy(
+  mode: NoraRestaurantSourceResponsePolicy["mode"],
+): NoraRestaurantSourceResponsePolicy {
+  const mayCiteSources = mode === "source_backed_answer";
+  const mayTreatAsTenantProcedure =
+    mode === "tenant_procedure_grounding" || mode === "source_backed_answer";
+  const mustUseOperationalPresidio = mode === "regulated_fail_closed";
+  const mustAskForVerification = mode === "regulated_fail_closed";
+
+  return {
+    shouldUse: mode !== "off",
+    version: "N.restaurant.4",
+    mode,
+    reason: `audit_fixture_${mode}`,
+    mayCiteSources,
+    mayTreatAsTenantProcedure,
+    mustUseOperationalPresidio,
+    mustAskForVerification,
+    forbiddenClaims: [],
+    responseContract: [],
+    audit: {
+      verdict: "pass",
+      checkedCases: [],
+      regulatedFailClosedEnforced: true,
+      sourceBackedHasCitableSources: true,
+      stablePracticeNotCitable: true,
+      tenantProcedureNotNormative: true,
+      warnings: [],
+      summary: "audit_fixture",
+    },
+    promptBlock: "",
+  };
+}
+
+function buildAuditAdvisorRouting(
+  doNotDecideAlone: boolean,
+): NoraRestaurantRegulatedAdvisorRouting {
+  return {
+    shouldUse: true,
+    version: "N.restaurant.6",
+    reason: "audit_fixture_regulated_advisor_routing",
+    regulatedTopicLabels: ["HACCP"],
+    advisorLabels: ["responsabile HACCP"],
+    immediatePresidio: ["bloccare il rischio operativo"],
+    evidenceToPrepare: ["registro controllo"],
+    escalationLine: "Verifica con responsabile competente.",
+    doNotDecideAlone,
+    audit: {
+      verdict: "pass",
+      checkedCases: [],
+      allergenRoutesToSalaKitchenHaccp: true,
+      foodSafetyRoutesToHaccpWithEvidence: true,
+      traceabilityRoutesToSupplierEvidence: true,
+      laborRoutesToConsultant: true,
+      privacyRoutesToDpoOrReferent: true,
+      officialControlsStayFailClosed: true,
+      warnings: [],
+      summary: "audit_fixture",
+    },
+    promptBlock: "",
+  };
+}
+
+function buildNoraRestaurantRegulatedResponsePlaybookWithoutAudit(args: {
   sourceResponsePolicy?: NoraRestaurantSourceResponsePolicy | null;
   regulatedAdvisorRouting?: NoraRestaurantRegulatedAdvisorRouting | null;
-}): NoraRestaurantRegulatedResponsePlaybook {
+}): NoraRestaurantRegulatedResponsePlaybookWithoutAudit {
   const sourcePolicy = args.sourceResponsePolicy ?? null;
   const advisorRouting = args.regulatedAdvisorRouting ?? null;
   const shouldUse =
@@ -134,5 +218,89 @@ export function buildNoraRestaurantRegulatedResponsePlaybook(args: {
     forbiddenTone,
     questionDiscipline,
     promptBlock,
+  };
+}
+
+function buildNoraRestaurantRegulatedResponsePlaybookAudit():
+  NoraRestaurantRegulatedResponsePlaybookAudit {
+  const regulatedPresidio =
+    buildNoraRestaurantRegulatedResponsePlaybookWithoutAudit({
+      sourceResponsePolicy: buildAuditPolicy("regulated_fail_closed"),
+      regulatedAdvisorRouting: buildAuditAdvisorRouting(true),
+    });
+  const tenantProcedure =
+    buildNoraRestaurantRegulatedResponsePlaybookWithoutAudit({
+      sourceResponsePolicy: buildAuditPolicy("tenant_procedure_grounding"),
+      regulatedAdvisorRouting: buildAuditAdvisorRouting(false),
+    });
+  const sourceBacked =
+    buildNoraRestaurantRegulatedResponsePlaybookWithoutAudit({
+      sourceResponsePolicy: buildAuditPolicy("source_backed_answer"),
+      regulatedAdvisorRouting: buildAuditAdvisorRouting(false),
+    });
+
+  const regulatedPresidioStaysUseful =
+    regulatedPresidio.mode === "regulated_presidio" &&
+    regulatedPresidio.openingMove.includes("rischio") &&
+    includesText(regulatedPresidio.responseMoves, "evidenze") &&
+    includesText(regulatedPresidio.forbiddenTone, "rifiuto secco");
+  const tenantProcedureNotNormative =
+    tenantProcedure.mode === "tenant_procedure_check" &&
+    tenantProcedure.openingMove.includes("procedura") &&
+    includesText(tenantProcedure.responseMoves, "non come legge") &&
+    includesText(tenantProcedure.forbiddenTone, "secondo normativa");
+  const sourceBackedRequiresPayloadSources =
+    sourceBacked.mode === "source_backed_practical" &&
+    sourceBacked.openingMove.includes("fonti presenti nel payload") &&
+    includesText(sourceBacked.responseMoves, "citare solo fonti");
+  const questionDisciplineEnforced =
+    regulatedPresidio.questionDiscipline.includes("una sola domanda") &&
+    tenantProcedure.questionDiscipline.includes("Evita domande inutili");
+
+  const warnings: string[] = [];
+  if (!regulatedPresidioStaysUseful) {
+    warnings.push("regulated_presidio_not_useful_or_not_fail_closed");
+  }
+  if (!tenantProcedureNotNormative) {
+    warnings.push("tenant_procedure_playbook_allows_normative_tone");
+  }
+  if (!sourceBackedRequiresPayloadSources) {
+    warnings.push("source_backed_playbook_does_not_require_payload_sources");
+  }
+  if (!questionDisciplineEnforced) {
+    warnings.push("question_discipline_not_enforced");
+  }
+
+  const checkedCases = [
+    "regulated_presidio_stays_useful",
+    "tenant_procedure_not_normative",
+    "source_backed_requires_payload_sources",
+    "question_discipline_enforced",
+  ];
+  const verdict = warnings.length ? "warning" : "pass";
+  const summary =
+    verdict === "pass"
+      ? "regulated_response_playbook_guardrails_pass"
+      : `regulated_response_playbook_guardrails_warning:${warnings.join(",")}`;
+
+  return {
+    verdict,
+    checkedCases,
+    regulatedPresidioStaysUseful,
+    tenantProcedureNotNormative,
+    sourceBackedRequiresPayloadSources,
+    questionDisciplineEnforced,
+    warnings,
+    summary,
+  };
+}
+
+export function buildNoraRestaurantRegulatedResponsePlaybook(args: {
+  sourceResponsePolicy?: NoraRestaurantSourceResponsePolicy | null;
+  regulatedAdvisorRouting?: NoraRestaurantRegulatedAdvisorRouting | null;
+}): NoraRestaurantRegulatedResponsePlaybook {
+  return {
+    ...buildNoraRestaurantRegulatedResponsePlaybookWithoutAudit(args),
+    audit: buildNoraRestaurantRegulatedResponsePlaybookAudit(),
   };
 }
