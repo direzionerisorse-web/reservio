@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `3db1119`
+- Ultimo commit Nora pushato noto: `2fc2cba`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -495,6 +495,19 @@
 - controlli finali da eseguire utente: `npm run typecheck`
 - controlli finali da eseguire utente: `npm run lint`
 - controlli finali da eseguire utente: `npm run build`
+- Step serio chiuso adesso in `N.restaurant.10`:
+- Nora riceve ora una rehearsal della risposta finale regolata, non solo audit o contratto astratto
+- nuovo helper: `app/api/assistant_v7/assistant_restaurant_regulated_final_response_rehearsal.ts`
+- il blocco `NORA_RESTAURANT_REGULATED_FINAL_RESPONSE_REHEARSAL` prepara sei prove di risposta da ristoratore sui casi senza fonte citabile: allergeni/intolleranze, tracciabilita/lotti, freddo/scadenze, privacy/GDPR, CCNL e controlli NAS/ASL
+- ogni prova contiene apertura, prima mossa, figura da coinvolgere, evidenze da preparare, prossima mossa e frasi vietate
+- la rehearsal resta fail-closed: non e fonte normativa, non e procedura ufficiale e non autorizza via libera; serve a far parlare Nora in modo vivo, utile e prudente
+- espone `verdict`, checked cases, casi passati/warning e booleani osservabili: no greenlight, owner, evidenze, prossima mossa, citazioni bloccate e linguaggio da ristoratore
+- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log della rehearsal tramite builder dedicati
+- `3_groq_and_rag.ts` non e stato modificato
+- controlli finali da eseguire utente: `npx eslint app/api/assistant_v7/assistant_restaurant_regulated_final_response_rehearsal.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- controlli finali da eseguire utente: `npm run typecheck`
+- controlli finali da eseguire utente: `npm run lint`
+- controlli finali da eseguire utente: `npm run build`
 
 ## Mappa Operativa
 - Area Nora gia rinforzata:
@@ -537,6 +550,7 @@
 - Nora ora ha anche un live probe ripetibile della catena regolata su casi concreti del tenant: allergeni, tracciabilita, freddo/scadenze, privacy, CCNL e controlli ufficiali senza fonte citabile
 - Nora ora ha anche un contratto finale di risposta regolata, cosi il presidio prudente diventa forma di risposta viva e verificabile e non solo policy interna
 - Nora ora ha anche un probe del contratto finale che controlla sui casi vivi se la forma finale resta corretta: regolato senza fonte, procedura tenant, source-backed e mestiere stabile
+- Nora ora ha anche una rehearsal di risposta regolata viva: apertura, presidio, figura, evidenze e prossima mossa sui casi regolati principali senza fonte citabile
 - Gap adesso piu importante:
 - provare dal tenant reale una chiamata Nora su ciascuna famiglia regolata e confrontare live probe, chain probe, audit routing, audit playbook e risposta finale
 - verificare che senza fonte regolata citabile Nora resti utile ma prudente: presidio, responsabile, evidenze, verifica e nessun via libera normativo
@@ -557,9 +571,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.restaurant.9.check` Probe del contratto finale di risposta regolata: verifica sui casi vivi che il modo finale sia corretto e osservabile nei meta/log
+- `N.restaurant.10` Rehearsal della risposta finale regolata: prove di risposta vive, fail-closed e da ristoratore sui casi regolati senza fonte citabile
 - Fase successiva consigliata:
-- testare dal tenant reale le famiglie regolate leggendo final response contract probe, final response contract, live probe, chain probe, audit routing/playbook e risposta finale prima di progettare `N.sources.official.1`
+- testare dal tenant reale le famiglie regolate leggendo final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing/playbook e risposta finale prima di progettare `N.sources.official.1`
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -591,8 +605,8 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.restaurant.9.check`
-- Obiettivo: verificare il contratto finale N.restaurant.9 su scenari vivi prima di ampliare fonti o passare a test manuali tenant
+- Nome blocco: `N.restaurant.10`
+- Obiettivo: dare a Nora prove di risposta regolata concrete e vive, restando fail-closed e senza inventare fonti
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -601,16 +615,16 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- il probe osserva regolato senza fonte, procedura tenant, source-backed regolato e mestiere stabile
-- ogni scenario produce il modo finale atteso e i booleani guardrail corretti
-- meta/log espongono verdict, casi, warning e booleani end-to-end del probe
+- la rehearsal copre le sei famiglie regolate principali senza fonte citabile
+- ogni caso ha apertura prudente, primo presidio, figura, evidenze e prossima mossa
+- meta/log espongono verdict, casi, warning e booleani su no greenlight, owner, evidenze, prossima mossa, citazioni bloccate e linguaggio da ristoratore
 - il monolite `3_groq_and_rag.ts` resta invariato
 - Implementazione locale chiusa in questo step:
-- `assistant_restaurant_regulated_final_response_contract_probe.ts` aggiunge il probe del contratto finale regolato
-- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del probe
+- `assistant_restaurant_regulated_final_response_rehearsal.ts` aggiunge prove di risposta regolata viva
+- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log della rehearsal
 - aggiornati i tre documenti di continuita
 - Prossimo passo consigliato:
-- dopo verde e push, testare dal tenant reale risposte finali su allergeni, tracciabilita, freddo/scadenze, privacy, CCNL e NAS/ASL leggendo `noraRestaurantRegulatedFinalResponseContractProbe*` insieme a `noraRestaurantRegulatedFinalResponseContract*`
+- dopo verde e push, testare dal tenant reale risposte finali su allergeni, tracciabilita, freddo/scadenze, privacy, CCNL e NAS/ASL leggendo `noraRestaurantRegulatedFinalResponseRehearsal*` insieme a contract, probe e live probe
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -649,6 +663,7 @@
 - In `N.restaurant.8.live` Nora riceve un live probe multi-caso che testa la catena regolata su allergeni, tracciabilita, freddo/scadenze, privacy, CCNL e controlli ufficiali senza fonti citabili
 - In `N.restaurant.9` Nora riceve un contratto finale di risposta regolata che impone forma, divieti e check finale prima di rispondere su temi regolati
 - In `N.restaurant.9.check` Nora riceve un probe del contratto finale che controlla modo, no greenlight, procedura tenant, source-backed e stable practice prima della risposta
+- In `N.restaurant.10` Nora riceve una rehearsal di risposta regolata: frasi operative concrete per restare utile, viva e prudente sui casi regolati senza fonte
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
