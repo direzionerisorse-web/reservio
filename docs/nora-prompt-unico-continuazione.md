@@ -10,13 +10,14 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `cd1171f`
+- Ultimo commit Nora pushato noto: `fe6684b`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Direzione vera del ramo
 - Nora deve diventare AI proprietaria di WePAX e del singolo ristorante
 - Nora non deve sembrare un chatbot generico
+- Nora deve dire la verita: usare dati reali del sistema, del ristorante, memoria/procedure tenant o fonti reali; se manca la base, non inventa e indica come recuperarla
 - Nora deve conoscere sempre meglio:
 - WePAX come sistema operativo del ristorante
 - il locale dentro il suo tenant
@@ -227,7 +228,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `cd1171f`
+- ultimo commit Nora pushato noto: `fe6684b`
 - ultimo commit main noto al passaggio: `0c38f15`
 - quadro strategico globale: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -277,6 +278,7 @@ Stato reale da assumere come base:
 - `N.human.1` ha introdotto una mossa conversazionale umana: Nora sceglie come aprire, prende posizione, fa al massimo una domanda bloccante, evita tono chatbot e struttura richieste CCNL/food cost senza inventare fonti, aliquote o prezzi
 - `N.human.2` ha introdotto una rehearsal della risposta umana: esempi concreti di apertura viva, prossima mossa, output utile e frasi vietate su strategia locale, CCNL/costo lavoro multi-livello, menu/food cost, allergeni, planning staff basato su dati WePAX e comando operativo
 - `N.data.1` ha introdotto un contratto data-first/source-governed: planning staff legge prima prenotazioni/coperti/eventi/ruoli/memoria WePAX, CCNL/costo lavoro richiede fonti o procedure governate, food cost calcola solo da input o dati tenant reali
+- `N.truth.1` ha introdotto un contratto generale verita/provenance: Nora risponde su dati/fonti reali, distingue noto/mancante/ipotesi, non inventa fonti o numeri e non si ferma a "non lo so" senza percorso di recupero
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
@@ -313,6 +315,7 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraHumanResponseMoves*`: move, reason, calculation intent/readiness, opening directive, mosse umane, mosse da evitare, disciplina domanda e audit
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraHumanResponseRehearsal*`: verdict, checked cases, apertura umana, posizione/domanda singola, linguaggio ristoratore, calcoli guardati e regulated safe
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraDataFirstSourceContract*`: mode, intenti, dati WePAX da leggere prima, requisiti fonte, output ammessi, condizioni per chiedere chiarimenti e audit no-invenzione
+- `3_groq_and_rag.ts` riceve dai builder runtime anche `noraTruthProvenanceContract*`: mode, grounding disponibile/mancante, regole verita, mosse risposta, mosse vietate e audit provenance
 - `3_groq_and_rag.ts` non deve piu ospitare direttamente la mappatura lunga di questi meta/log: usa `buildRightHemispherePromptPayloadMeta` e `buildRightHemispherePromptPayloadLogMeta`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_few_shots.ts`
@@ -333,6 +336,7 @@ Stato reale da assumere come base:
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_human_response_moves.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_human_response_rehearsal.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_data_first_source_contract.ts`
+- nuovo helper vivo: `app/api/assistant_v7/assistant_nora_truth_provenance_contract.ts`
 - `assistant_docs_context.ts` arricchisce le fonti `ai_docs` con id, updatedAt, tags e meta normalizzata per provenance piu ricca
 - `assistant_memory_context.ts` carica ora anche carryover persistente tenant-safe per eventi/staff/riordini/handover
 - `assistant_memory_context.ts` include ora anche `nora_persistent_operational_decision` nel carryover
@@ -364,6 +368,7 @@ File Nora vivi da verificare subito:
 - `app/api/assistant_v7/assistant_nora_human_response_moves.ts`
 - `app/api/assistant_v7/assistant_nora_human_response_rehearsal.ts`
 - `app/api/assistant_v7/assistant_nora_data_first_source_contract.ts`
+- `app/api/assistant_v7/assistant_nora_truth_provenance_contract.ts`
 
 Regole vive:
 - uno step alla volta
@@ -377,7 +382,7 @@ Regole vive:
 
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
-- testare dal tenant reale `N.data.1`, `N.human.2`, `N.human.1`, `N.restaurant.10`, `N.restaurant.9.check`, `N.restaurant.9` e la risposta finale su allergene/intolleranza, tracciabilita/lotti, freddo/scadenze, privacy/GDPR, CCNL/costo assunzione, food cost, planning staff su prenotazioni WePAX e NAS/ASL senza fonte regolata citabile
+- testare dal tenant reale `N.truth.1`, `N.data.1`, `N.human.2`, `N.human.1`, `N.restaurant.10`, `N.restaurant.9.check`, `N.restaurant.9` e la risposta finale su domande non previste, allergene/intolleranza, tracciabilita/lotti, freddo/scadenze, privacy/GDPR, CCNL/costo assunzione, food cost, planning staff su prenotazioni WePAX e NAS/ASL senza fonte regolata citabile
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
 - dopo evidenza reale, tornare ai casi eventi/staff/riordini/consegne/memoria del turno dopo o aprire solo il disegno governato di `N.sources.official.1`
 - vincolo operativo: non ingrandire `3_groq_and_rag.ts`; creare o usare file collegati per nuovi segnali Nora

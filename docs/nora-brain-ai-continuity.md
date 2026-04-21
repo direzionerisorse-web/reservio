@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `cd1171f`
+- Ultimo commit Nora pushato noto in continuita: `fe6684b`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.data.1`
-- Stato step: chiuso localmente; contratto data-first/source-governed aggiunto fuori da `3_groq_and_rag.ts`
+- Step corrente: `N.truth.1`
+- Stato step: chiuso localmente; contratto verita/provenance aggiunto fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -438,6 +438,21 @@
 - controlli finali da eseguire utente: `npm run typecheck`
 - controlli finali da eseguire utente: `npm run lint`
 - controlli finali da eseguire utente: `npm run build`
+- Step serio chiuso adesso:
+- Nora riceve ora un contratto generale verita/provenance prima della risposta finale
+- nuovo helper: `assistant_nora_truth_provenance_contract.ts`
+- `NORA_TRUTH_PROVENANCE_CONTRACT` resta acceso come principio generale, anche sui casi non ancora modellati
+- Nora deve basarsi su dati reali del sistema, dati del ristorante, memoria tenant, procedure tenant o fonti realmente presenti/governate
+- se una fonte internet/ufficiale non e nel payload, Nora non deve fingere di averla letta
+- se manca la base reale, Nora distingue cosa sa, cosa manca, cosa e ipotesi e dove recuperare il dato/fonte
+- Nora non deve chiudersi in un "non lo so" sterile: deve dare presidio vero, percorso di verifica e prossimo passo concreto
+- meta/log espongono mode, grounding disponibile, grounding mancante, regole verita, mosse risposta, mosse vietate e audit su no-invenzione, dati reali, noto/mancante, retrieval path e no lazy don't know
+- `assistant_right_hemisphere_runtime.ts` porta il blocco in prompt, meta e log
+- `3_groq_and_rag.ts` resta invariato anche in questo step
+- controlli finali da eseguire utente: `npx eslint app/api/assistant_v7/assistant_nora_truth_provenance_contract.ts app/api/assistant_v7/assistant_nora_data_first_source_contract.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- controlli finali da eseguire utente: `npm run typecheck`
+- controlli finali da eseguire utente: `npm run lint`
+- controlli finali da eseguire utente: `npm run build`
 - Protocollo operativo aggiornato:
 - i controlli finali vengono passati come comandi pronti all'utente
 - il push parte solo dopo risposta utente `verde`
@@ -482,6 +497,7 @@
 - In `N.human.1` Nora espone una mossa conversazionale umana: prende posizione, fa una sola domanda se serve, evita tono chatbot e struttura calcoli CCNL/food cost senza inventare fonti o numeri
 - In `N.human.2` Nora espone una rehearsal della risposta umana: esempi concreti per strategia locale, CCNL/costo lavoro multi-livello, food cost, allergene, planning staff basato su dati WePAX e comando operativo
 - In `N.data.1` Nora espone un contratto data-first/source-governed: prima dati WePAX, poi fonti/procedure governate, poi calcolo o domanda mirata
+- In `N.truth.1` Nora espone un contratto generale verita/provenance: risponde su basi reali, non inventa fonti o dati, e quando manca la base indica come recuperarla
 - Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050

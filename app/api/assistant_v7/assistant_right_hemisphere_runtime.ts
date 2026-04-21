@@ -4,6 +4,7 @@ import { buildNoraConversationalFewShotsText } from "./assistant_conversational_
 import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_source_contract";
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
+import { buildNoraTruthProvenanceContract } from "./assistant_nora_truth_provenance_contract";
 import type { DocsAssistSource } from "./assistant_docs_context";
 import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
@@ -182,6 +183,15 @@ export function buildRightHemispherePromptPayload(args: {
     buildNoraRestaurantRegulatedFinalResponseRehearsal({
       restaurantId: args.restaurantId,
     });
+  const noraTruthProvenanceContract = buildNoraTruthProvenanceContract({
+    userMessage: args.userMessage,
+    docsSources: args.docsSources,
+    restaurantStandardsContext: args.restaurantStandardsContext,
+    memoryContextItems: args.memoryContextItems,
+    memoryDayContextItems: args.memoryDayContextItems,
+    directorContextUsed: args.directorContextUsed,
+    operationalSignalsUsed: args.operationalSignalsUsed,
+  });
   const noraDataFirstSourceContract = buildNoraDataFirstSourceContract({
     userMessage: args.userMessage,
     docsSources: args.docsSources,
@@ -515,6 +525,37 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedFinalResponseRehearsal.warnings,
     restaurantRegulatedFinalResponseRehearsalSummary:
       restaurantRegulatedFinalResponseRehearsal.summary,
+    noraTruthProvenanceContractUsed: noraTruthProvenanceContract.shouldUse,
+    noraTruthProvenanceContractVersion:
+      noraTruthProvenanceContract.version,
+    noraTruthProvenanceContractMode: noraTruthProvenanceContract.mode,
+    noraTruthProvenanceContractReason: noraTruthProvenanceContract.reason,
+    noraTruthProvenanceContractAvailableGrounding:
+      noraTruthProvenanceContract.availableGrounding,
+    noraTruthProvenanceContractMissingGrounding:
+      noraTruthProvenanceContract.missingGrounding,
+    noraTruthProvenanceContractTruthRules:
+      noraTruthProvenanceContract.truthRules,
+    noraTruthProvenanceContractResponseMoves:
+      noraTruthProvenanceContract.responseMoves,
+    noraTruthProvenanceContractForbiddenMoves:
+      noraTruthProvenanceContract.forbiddenMoves,
+    noraTruthProvenanceContractAuditVerdict:
+      noraTruthProvenanceContract.audit.verdict,
+    noraTruthProvenanceContractAuditWarnings:
+      noraTruthProvenanceContract.audit.warnings,
+    noraTruthProvenanceContractAuditCheckedCases:
+      noraTruthProvenanceContract.audit.checkedCases,
+    noraTruthProvenanceContractAvoidsInventedFacts:
+      noraTruthProvenanceContract.audit.avoidsInventedFacts,
+    noraTruthProvenanceContractUsesRealSystemData:
+      noraTruthProvenanceContract.audit.usesRealSystemData,
+    noraTruthProvenanceContractSeparatesKnownFromMissing:
+      noraTruthProvenanceContract.audit.separatesKnownFromMissing,
+    noraTruthProvenanceContractGivesRetrievalPath:
+      noraTruthProvenanceContract.audit.givesRetrievalPath,
+    noraTruthProvenanceContractDoesNotDefaultToDontKnow:
+      noraTruthProvenanceContract.audit.doesNotDefaultToDontKnow,
     noraDataFirstSourceContractUsed: noraDataFirstSourceContract.shouldUse,
     noraDataFirstSourceContractVersion: noraDataFirstSourceContract.version,
     noraDataFirstSourceContractMode: noraDataFirstSourceContract.mode,
@@ -620,6 +661,7 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantRegulatedFinalResponseContract.promptBlock,
       restaurantRegulatedFinalResponseContractProbe.promptBlock,
       restaurantRegulatedFinalResponseRehearsal.promptBlock,
+      noraTruthProvenanceContract.promptBlock,
       noraDataFirstSourceContract.promptBlock,
       noraHumanResponseMoves.promptBlock,
       noraHumanResponseRehearsal.promptBlock,
@@ -966,6 +1008,40 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantRegulatedFinalResponseRehearsalWarnings,
     noraRestaurantRegulatedFinalResponseRehearsalSummary:
       payload.restaurantRegulatedFinalResponseRehearsalSummary,
+    noraTruthProvenanceContractUsed:
+      payload.noraTruthProvenanceContractUsed,
+    noraTruthProvenanceContractVersion:
+      payload.noraTruthProvenanceContractVersion,
+    noraTruthProvenanceContractMode:
+      payload.noraTruthProvenanceContractMode,
+    noraTruthProvenanceContractReason:
+      payload.noraTruthProvenanceContractReason,
+    noraTruthProvenanceContractAvailableGrounding:
+      payload.noraTruthProvenanceContractAvailableGrounding,
+    noraTruthProvenanceContractMissingGrounding:
+      payload.noraTruthProvenanceContractMissingGrounding,
+    noraTruthProvenanceContractTruthRules:
+      payload.noraTruthProvenanceContractTruthRules,
+    noraTruthProvenanceContractResponseMoves:
+      payload.noraTruthProvenanceContractResponseMoves,
+    noraTruthProvenanceContractForbiddenMoves:
+      payload.noraTruthProvenanceContractForbiddenMoves,
+    noraTruthProvenanceContractAuditVerdict:
+      payload.noraTruthProvenanceContractAuditVerdict,
+    noraTruthProvenanceContractAuditWarnings:
+      payload.noraTruthProvenanceContractAuditWarnings,
+    noraTruthProvenanceContractAuditCheckedCases:
+      payload.noraTruthProvenanceContractAuditCheckedCases,
+    noraTruthProvenanceContractAvoidsInventedFacts:
+      payload.noraTruthProvenanceContractAvoidsInventedFacts,
+    noraTruthProvenanceContractUsesRealSystemData:
+      payload.noraTruthProvenanceContractUsesRealSystemData,
+    noraTruthProvenanceContractSeparatesKnownFromMissing:
+      payload.noraTruthProvenanceContractSeparatesKnownFromMissing,
+    noraTruthProvenanceContractGivesRetrievalPath:
+      payload.noraTruthProvenanceContractGivesRetrievalPath,
+    noraTruthProvenanceContractDoesNotDefaultToDontKnow:
+      payload.noraTruthProvenanceContractDoesNotDefaultToDontKnow,
     noraDataFirstSourceContractUsed: payload.noraDataFirstSourceContractUsed,
     noraDataFirstSourceContractVersion:
       payload.noraDataFirstSourceContractVersion,
@@ -1397,6 +1473,40 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantRegulatedFinalResponseRehearsalWarnings,
     nora_restaurant_regulated_final_response_rehearsal_summary:
       payload.restaurantRegulatedFinalResponseRehearsalSummary,
+    nora_truth_provenance_contract_used:
+      payload.noraTruthProvenanceContractUsed,
+    nora_truth_provenance_contract_version:
+      payload.noraTruthProvenanceContractVersion,
+    nora_truth_provenance_contract_mode:
+      payload.noraTruthProvenanceContractMode,
+    nora_truth_provenance_contract_reason:
+      payload.noraTruthProvenanceContractReason,
+    nora_truth_provenance_contract_available_grounding:
+      payload.noraTruthProvenanceContractAvailableGrounding,
+    nora_truth_provenance_contract_missing_grounding:
+      payload.noraTruthProvenanceContractMissingGrounding,
+    nora_truth_provenance_contract_truth_rules:
+      payload.noraTruthProvenanceContractTruthRules,
+    nora_truth_provenance_contract_response_moves:
+      payload.noraTruthProvenanceContractResponseMoves,
+    nora_truth_provenance_contract_forbidden_moves:
+      payload.noraTruthProvenanceContractForbiddenMoves,
+    nora_truth_provenance_contract_audit_verdict:
+      payload.noraTruthProvenanceContractAuditVerdict,
+    nora_truth_provenance_contract_audit_warnings:
+      payload.noraTruthProvenanceContractAuditWarnings,
+    nora_truth_provenance_contract_audit_checked_cases:
+      payload.noraTruthProvenanceContractAuditCheckedCases,
+    nora_truth_provenance_contract_avoids_invented_facts:
+      payload.noraTruthProvenanceContractAvoidsInventedFacts,
+    nora_truth_provenance_contract_uses_real_system_data:
+      payload.noraTruthProvenanceContractUsesRealSystemData,
+    nora_truth_provenance_contract_separates_known_from_missing:
+      payload.noraTruthProvenanceContractSeparatesKnownFromMissing,
+    nora_truth_provenance_contract_gives_retrieval_path:
+      payload.noraTruthProvenanceContractGivesRetrievalPath,
+    nora_truth_provenance_contract_does_not_default_to_dont_know:
+      payload.noraTruthProvenanceContractDoesNotDefaultToDontKnow,
     nora_data_first_source_contract_used:
       payload.noraDataFirstSourceContractUsed,
     nora_data_first_source_contract_version:
