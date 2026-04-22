@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `f4d9cb7`
+- Ultimo commit Nora pushato noto: `eefd1fc`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -584,9 +584,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.labor.cost.1` Workbench costo assunzione: Nora prepara davvero scheda assunzione e regola di stima orientativa, senza usare seed draft/non citabili come verita finale
+- `N.sources.review.1` Review minima fonti FIPE: promuovere solo fonti madre hash/path verified, senza sbloccare ancora righe livello o parametri costo
 - Fase successiva consigliata:
-- caricare fisicamente i PDF nello storage `regulated-sources`, revisionare/citare le fonti corrette e poi collegare parametri costo lavoro governati per permettere una stima mensile/annua orientativa
+- revisionare le righe strutturate `labor_ccnl_levels` contro `SRC-FIPE-TAB-2024` e poi collegare parametri costo lavoro governati per permettere una stima mensile/annua orientativa
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -618,28 +618,28 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.labor.cost.1`
-- Obiettivo: far trattare a Nora il costo assunzione come workbench governato: scheda vera subito, stima orientativa solo quando fonti e parametri sono revisionati/citabili, costo preciso sempre da consulente
+- Nome blocco: `N.sources.review.1`
+- Obiettivo: registrare in modo governato la review minima dei tre PDF FIPE caricati nello storage Supabase, rendendo citabili solo rinnovo e tabelle retributive e lasciando gli allegati non citabili per ora
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
 - non toccare UI, routing, middleware, login, home marketing o admin
 - non fare browsing, scraping o import esterno casuale
-- non usare i seed `draft` come verita finale
-- non dare numeri di costo se mancano fonti reviewed/citable e parametri costo lavoro governati
+- non promuovere prospetti, declaratorie, mansionario o reference cases
+- non promuovere ancora righe strutturate `labor_ccnl_levels`, extra/surroga o parametri costo
+- non dare ancora numeri di costo: mancano review estrazioni e parametri costo lavoro
 - Criterio di riuscita:
-- nuovo segnale `NORA_LABOR_COST_WORKBENCH` nei prompt/meta/log dell'emisfero destro
-- rilevazione input assunzione: ruolo, livello, ore settimanali e famiglia contrattuale se presenti nel messaggio
-- modalita `source_pending_sheet`: prepara scheda con dati presi/mancanti e non inventa costo totale
-- modalita futura `ready_for_orientative_estimate`: con fonti e parametri governati, Nora calcola stima mensile/annua orientativa e segnala possibili scostamenti
-- fallback locale assunzioni aggiornato: niente linguaggio tecnico, niente rimbalzo "motore avanzato", scheda vera anche quando il motore non risponde
+- migration fallisce se i 3 PDF FIPE non hanno path/hash attesi
+- `SRC-FIPE-RINNOVO-2024`: `reviewed`, `citable=true`
+- `SRC-FIPE-TAB-2024`: `reviewed`, `citable=true`
+- `SRC-FIPE-ALLEGATI-2024`: `reviewed`, `citable=false`
+- le viste Nora possono vedere le due fonti madre citabili, ma non ancora le righe livello finche `labor_ccnl_levels.review_status` resta `draft`
 - Implementazione locale chiusa in questo step:
-- nuovo helper `app/api/assistant_v7/assistant_nora_labor_cost_workbench.ts`
-- `assistant_right_hemisphere_runtime.ts` collega workbench a prompt, meta e log senza ingrandire `3_groq_and_rag.ts`
-- `assistant_groq_fallback_helpers.ts` prepara scheda assunzione e promessa corretta di stima orientativa futura
-- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_labor_cost_workbench.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/assistant_groq_fallback_helpers.ts --max-warnings=0`
+- nuova migration `supabase/migrations/202630012043_review_fipe_labor_sources.sql`
+- aggiornata guida `docs/nora-governed-labor-sources.md`
+- aggiornati i tre documenti di continuita
 - Prossimo passo consigliato:
-- dopo verde e push, caricare i PDF nello storage indicato, mettere in review le fonti corrette e progettare il collegamento reale tra viste reviewed/citable e calcolo orientativo
+- dopo verde/push e applicazione migration, verificare le 3 fonti FIPE e poi aprire review righe `labor_ccnl_levels`/parametri costo
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -692,6 +692,7 @@
 - In `N.sources.official.1` WePAX riceve schema e seed governati per fonti lavoro/CCNL, livelli, extra/surroga, parametri costo e reference cases, tutti in draft e non citabili finche non revisionati
 - In `N.sources.official.1` le migrazioni sono state applicate anche a Supabase remoto con `npx supabase db push --include-all`; le righe restano draft/non citabili
 - In `N.labor.cost.1` Nora riceve un workbench costo assunzione: scheda vera subito, stima orientativa solo con fonti/parametri governati, avviso sugli scostamenti e consulente per dato preciso
+- In `N.sources.review.1` entra una migration di review minima FIPE: rinnovo e tabelle diventano reviewed/citable, allegati reviewed/non-citable, righe livello e parametri costo restano chiusi
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

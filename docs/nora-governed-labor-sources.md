@@ -11,6 +11,7 @@ Run the Supabase migrations in timestamp order:
 1. `supabase/migrations/20260422130100_governed_labor_sources_schema.sql`
 2. `supabase/migrations/20260422130200_governed_labor_sources_seed_reference_cases.sql`
 3. `supabase/migrations/20260422130300_governed_labor_sources_seed_levels.sql`
+4. `supabase/migrations/202630012043_review_fipe_labor_sources.sql`
 
 The seed imports metadata and structured rows only. It does not upload physical PDF/XLS files.
 
@@ -41,6 +42,11 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - Nora reads only governed views with `review_status = 'reviewed'` and citable source gates.
 - Promoting a source or row to `reviewed` must be a human/admin action.
 - Physical files must match `file_hash_sha256` before promotion.
+- `N.sources.review.1` promotes only hash/path verified FIPE mother PDFs:
+- `SRC-FIPE-RINNOVO-2024`: `reviewed`, `citable = true`
+- `SRC-FIPE-TAB-2024`: `reviewed`, `citable = true`
+- `SRC-FIPE-ALLEGATI-2024`: `reviewed`, `citable = false` until a concrete use case needs accessory/profiles material.
+- Structured extracted rows in `labor_ccnl_levels` and `labor_extra_surroga_rates` remain separately gated. Source review alone does not make Nora calculate pay or labor cost.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -55,6 +61,12 @@ When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicativ
 - useful as an operational estimate
 - possibly subject to small differences from contribution, INAIL, contract, territorial, company, or consultant-specific factors
 - final precision to be confirmed by the labor consultant
+
+After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are governed/citable sources, but the structured level rows and cost parameters are still not promoted. The next governed steps are:
+
+1. review extracted CCNL level rows against `SRC-FIPE-TAB-2024`
+2. populate/review `labor_cost_parameters`
+3. connect `N.labor.cost.2` to the reviewed views for an orientative monthly/yearly estimate
 
 ## Current Tables
 - `regulated_sources`: governed source metadata
