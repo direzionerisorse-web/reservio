@@ -2,6 +2,8 @@
 
 import {
   ArrowRight,
+  FileSpreadsheet,
+  FileText,
   RotateCcw,
   ThumbsDown,
   ThumbsUp,
@@ -20,6 +22,12 @@ export interface MessageBubbleProps {
   onFeedback?: (rating: FeedbackRating) => void;
   ctaLabel?: string;
   onCtaClick?: () => void;
+  ctaActions?: Array<{
+    label: string;
+    title?: string;
+    icon?: "spreadsheet" | "document";
+    onClick: () => void;
+  }>;
   timestamp?: number;
   restaurantName?: string;
   cleanAssistantTextForDisplay?: (input: string) => string;
@@ -46,6 +54,7 @@ export function MessageBubble({
   onFeedback,
   ctaLabel,
   onCtaClick,
+  ctaActions,
   timestamp,
   cleanAssistantTextForDisplay,
 }: MessageBubbleProps) {
@@ -57,6 +66,9 @@ export function MessageBubble({
       : children;
 
   const timeLabel = timestamp ? formatMessageTime(timestamp) : "";
+  const hasPrimaryCta = !isUser && !!ctaLabel && typeof onCtaClick === "function";
+  const visibleCtaActions = !isUser && Array.isArray(ctaActions) ? ctaActions : [];
+  const hasCtaArea = hasPrimaryCta || visibleCtaActions.length > 0;
 
   if (isSystem) {
     return (
@@ -104,21 +116,42 @@ export function MessageBubble({
 
             <div
               className={`mt-2.5 flex items-end ${
-                !isUser && !!ctaLabel && typeof onCtaClick === "function"
+                hasCtaArea
                   ? "justify-between gap-3"
                   : "justify-end"
               }`}
             >
-              {!isUser && !!ctaLabel && typeof onCtaClick === "function" ? (
-                <button
-                  type="button"
-                  onClick={onCtaClick}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#cdb79c]/60 bg-white/38 px-2.5 py-1 text-[10px] font-semibold text-slate-700 transition-all hover:bg-white/62 hover:text-slate-900"
-                  title={ctaLabel}
-                >
-                  <ArrowRight className="h-3 w-3" />
-                  <span>{ctaLabel}</span>
-                </button>
+              {hasCtaArea ? (
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  {hasPrimaryCta ? (
+                    <button
+                      type="button"
+                      onClick={onCtaClick}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#cdb79c]/60 bg-white/38 px-2.5 py-1 text-[10px] font-semibold text-slate-700 transition-all hover:bg-white/62 hover:text-slate-900"
+                      title={ctaLabel}
+                    >
+                      <ArrowRight className="h-3 w-3" />
+                      <span>{ctaLabel}</span>
+                    </button>
+                  ) : null}
+
+                  {visibleCtaActions.map((action) => {
+                    const Icon =
+                      action.icon === "document" ? FileText : FileSpreadsheet;
+                    return (
+                      <button
+                        key={action.label}
+                        type="button"
+                        onClick={action.onClick}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#cdb79c]/60 bg-white/38 px-2.5 py-1 text-[10px] font-semibold text-slate-700 transition-all hover:bg-white/62 hover:text-slate-900"
+                        title={action.title || action.label}
+                      >
+                        <Icon className="h-3 w-3" />
+                        <span>{action.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               ) : (
                 <span />
               )}

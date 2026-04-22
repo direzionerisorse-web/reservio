@@ -27,7 +27,7 @@ type ChatMessage = {
   timestamp: number;
   action?: AssistantAction;
   navigateTo?: string | null;
-  meta?: {
+  meta?: Record<string, unknown> & {
     usedLLM?: boolean;
     usedRAG?: boolean;
     parsedIntent?: string;
@@ -35,6 +35,8 @@ type ChatMessage = {
     latencyMs?: number;
   };
 };
+
+type LaborInterviewExportFormat = "csv" | "docx";
 
 type Props = {
   scrollRef: React.RefObject<HTMLDivElement>;
@@ -53,6 +55,10 @@ type Props = {
   deriveSuggestedTargetAction: (msg: ChatMessage) => string | null;
   labelForSuggestedNavAction: (target: string) => string;
   onNavigateAction: (target: string) => void;
+  onLaborInterviewExportAction: (
+    msg: ChatMessage,
+    format: LaborInterviewExportFormat,
+  ) => void;
   onFeedbackAction: (msg: ChatMessage, rating: FeedbackRating) => void;
   onScrollToBottomAction: () => void;
 };
@@ -71,6 +77,7 @@ export default function AssistantWidgetChatBody({
   deriveSuggestedTargetAction,
   labelForSuggestedNavAction,
   onNavigateAction,
+  onLaborInterviewExportAction,
   onFeedbackAction,
   onScrollToBottomAction,
 }: Props) {
@@ -102,6 +109,14 @@ export default function AssistantWidgetChatBody({
           const ctaLabel = suggested
             ? labelForSuggestedNavAction(suggested)
             : null;
+          const meta = msg.meta as Record<string, unknown> | undefined;
+          const canExportLaborInterviewBand =
+            isAssistantNormal &&
+            meta?.noraLaborInterviewBandsUsed === true &&
+            meta?.noraLaborInterviewBandsSourceState === "ready" &&
+            typeof meta?.noraLaborInterviewBandsLevel === "string" &&
+            String(meta.noraLaborInterviewBandsLevel).trim().length > 0 &&
+            Number(meta?.noraLaborInterviewBandsRowsCount || 0) > 0;
 
           const previousTs =
             index > 0 ? messages[index - 1]?.timestamp : undefined;
@@ -128,6 +143,28 @@ export default function AssistantWidgetChatBody({
                 timestamp={msg.timestamp}
                 restaurantName={restaurantDisplayName}
                 cleanAssistantTextForDisplay={cleanAssistantTextForDisplayAction}
+                ctaActions={
+                  canExportLaborInterviewBand
+                    ? [
+                        {
+                          label: "Excel",
+                          title: "Scarica scheda assunzione CSV per Excel",
+                          icon: "spreadsheet",
+                          onClick: () => {
+                            onLaborInterviewExportAction(msg, "csv");
+                          },
+                        },
+                        {
+                          label: "Word",
+                          title: "Scarica scheda assunzione DOCX per Word",
+                          icon: "document",
+                          onClick: () => {
+                            onLaborInterviewExportAction(msg, "docx");
+                          },
+                        },
+                      ]
+                    : undefined
+                }
                 onCtaClick={
                   suggested
                     ? () => {

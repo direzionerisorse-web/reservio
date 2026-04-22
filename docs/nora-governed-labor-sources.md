@@ -66,6 +66,7 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - After DB verification, `N.labor.negotiation.1` promotes those 30 rows to `reviewed`/`practice_band`. This means Nora may use them as interview ranges, while still explaining that they are not definitive payslips.
 - `N.labor.negotiation.2` connects runtime Nora to `v_nora_labor_interview_bands` through `assistant_nora_labor_interview_bands.ts`. The helper detects labor/interview intent, extracts level and hours where present, reads only reviewed practice bands from the governed view, and exposes concrete ranges to the prompt/meta/log.
 - `N.labor.export.1` adds a tenant-safe export route for the same governed bands: `GET /api/assistant_v7/labor_interview_export?restaurantId=...&level=4&hours=40&format=csv|docx`. It requires a bearer token, checks `restaurant_members`, reads only `v_nora_labor_interview_bands`, and returns an Excel-friendly CSV or Word DOCX.
+- `N.labor.export.2` connects the Nora widget to that route. The UI shows Excel/Word actions only when runtime meta confirms a ready governed band; the client downloads through the export route with the current Supabase bearer token.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -84,6 +85,8 @@ After `N.labor.negotiation.2`, Nora can receive the reviewed practice bands in r
 
 After `N.labor.export.1`, Nora may say that the range can become a downloadable hiring sheet when the interface exposes the action. The export is still based on the governed view and must keep the same disclaimer: interview range, not definitive payslip.
 
+After `N.labor.export.2`, the widget exposes the action: if `noraLaborInterviewBandsSourceState = ready` and rows exist, the assistant bubble shows Excel and Word download buttons. No file is generated from free text; the route receives `restaurantId`, `level`, optional `hours`, and `format`.
+
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
 - based on governed WePAX sources available at that moment
@@ -101,7 +104,7 @@ After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are govern
 6. apply the candidate interview-band seed and verify the 30 draft rows
 7. apply the practice-band promotion only if the 30 rows and FIPE source checks pass
 8. test Nora runtime from the tenant with real prompts: `quanto mi costa assumere un 4 livello 40 ore`, `che netto prende`, `e se faccio 30 ore?`
-9. connect the UI action/button to `labor_interview_export` for CSV/DOCX download
+9. test the connected UI action/button against `labor_interview_export` for CSV/DOCX download
 
 ## Current Tables
 - `regulated_sources`: governed source metadata

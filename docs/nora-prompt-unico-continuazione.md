@@ -336,6 +336,10 @@ Stato reale da assumere come base:
 - CSV: BOM UTF-8 e separatore `;`; DOCX: scheda colloquio con lordo, netto indicativo, costo azienda indicativo, frase candidato e limite da non promettere
 - `assistant_nora_labor_interview_bands.ts` segnala nel prompt che la fascia puo diventare scheda scaricabile quando l'interfaccia espone l'azione
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/labor_interview_export/route.ts app/api/assistant_v7/assistant_nora_labor_interview_bands.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- `N.labor.export.2` collega il widget Nora alla rotta export gia governata
+- la bolla Nora mostra pulsanti `Excel` e `Word` solo quando i meta runtime della risposta hanno fascia pronta: `noraLaborInterviewBandsUsed=true`, `sourceState=ready`, livello presente e righe disponibili
+- il download usa bearer token Supabase e parametri dai meta (`restaurantId`, livello, ore), non testo libero del modello
+- file toccati: `components/AssistantWidget.tsx`, `components/assistant-widget/AssistantWidgetChatBody.tsx`, `components/assistant-widget/AssistantMessageBubble.tsx`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -458,7 +462,7 @@ Prossimo focus consigliato:
 - testare in Nora dal tenant reale: `quanto mi costa assumere un 4 livello 40 ore`, `che netto prende`, `e se lo faccio a 30 ore?`
 - verificare meta/log `noraLaborInterviewBands*`: used, sourceState `ready`, rowsCount, level, weeklyHours
 - se Nora non usa bene il dato, rafforzare risposta finale/fallback su fasce colloquio senza toccare il DB
-- collegare UI/assistant action alla rotta export CSV/DOCX: livello e ore devono arrivare dalla fascia trovata, non da testo inventato
+- testare UI/assistant action gia collegata alla rotta export CSV/DOCX: livello e ore arrivano dalla fascia trovata, non da testo inventato
 - tenere separati: fonte CCNL reviewed, parametri netto/costo, fasce colloquio pratiche, cedolino definitivo
 - Nora deve evitare la risposta debole "chiedo al consulente" come blocco quotidiano: in colloquio deve dare una forchetta onesta e usabile, con ipotesi e scostamento, e riservare la conferma consulente al cedolino o al contratto finale
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto

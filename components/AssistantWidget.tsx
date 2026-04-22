@@ -126,7 +126,7 @@ type ChatMessage = {
   timestamp: number;
   action?: AssistantAction;
   navigateTo?: string | null;
-  meta?: {
+  meta?: Record<string, unknown> & {
     usedLLM?: boolean;
     usedRAG?: boolean;
     parsedIntent?: string;
@@ -153,7 +153,7 @@ type AssistantApiResponse = {
   answer: string;
   action?: any;
   navigateTo?: string | null;
-  meta?: {
+  meta?: Record<string, unknown> & {
     usedLLM?: boolean;
     usedRAG?: boolean;
     parsedIntent?: string;
@@ -168,6 +168,8 @@ type AssistantApiResponse = {
   };
   error?: string;
 };
+
+type LaborInterviewExportFormat = "csv" | "docx";
 
 type AskDocsApiResponse = {
   ok: boolean;
@@ -1742,6 +1744,111 @@ export default function AssistantWidget() {
     [persistAssistantSession, router],
   );
 
+  const notifyAssistantAction = useCallback(
+    (level: "success" | "error" | "info" | "warning", message: string) => {
+      if (typeof window === "undefined") return;
+      window.dispatchEvent(
+        new CustomEvent("reservio:notify", {
+          detail: { level, message },
+        }),
+      );
+    },
+    [],
+  );
+
+  const handleLaborInterviewExport = useCallback(
+    async (msg: ChatMessage, format: LaborInterviewExportFormat) => {
+      const meta =
+        msg.meta && typeof msg.meta === "object"
+          ? (msg.meta as Record<string, unknown>)
+          : {};
+      const rid =
+        safeStr(meta.restaurantId) ||
+        safeStr(meta.restaurant_id) ||
+        safeStr(restaurantId);
+      const level = safeStr(meta.noraLaborInterviewBandsLevel).toLowerCase();
+      const sourceState = safeStr(meta.noraLaborInterviewBandsSourceState);
+      const rowsCount = Number(meta.noraLaborInterviewBandsRowsCount || 0);
+      const weeklyHoursRaw = Number(meta.noraLaborInterviewBandsWeeklyHours || 0);
+      const weeklyHours = Number.isFinite(weeklyHoursRaw) && weeklyHoursRaw > 0
+        ? String(Math.round(weeklyHoursRaw))
+        : "";
+
+      if (!rid || !level || sourceState !== "ready" || rowsCount <= 0) {
+        notifyAssistantAction(
+          "warning",
+          "Scheda non pronta: manca una fascia assunzione verificata per questo messaggio.",
+        );
+        return;
+      }
+
+      try {
+        const sessionRes = await supabase.auth.getSession();
+        const token = sessionRes.data.session?.access_token || "";
+        if (!token) {
+          notifyAssistantAction(
+            "warning",
+            "Accedi di nuovo per scaricare la scheda assunzione.",
+          );
+          return;
+        }
+
+        const params = new URLSearchParams({
+          restaurantId: rid,
+          level,
+          format,
+        });
+        if (weeklyHours) params.set("hours", weeklyHours);
+
+        const res = await fetch(
+          `/api/assistant_v7/labor_interview_export?${params.toString()}`,
+          {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "x-tenant-id": rid,
+              "x-restaurant-id": rid,
+            },
+          },
+        );
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => null);
+          throw new Error(
+            safeStr(err?.error) || `Download non riuscito (${res.status})`,
+          );
+        }
+
+        const blob = await res.blob();
+        const disposition = res.headers.get("content-disposition") || "";
+        const filenameMatch = disposition.match(/filename="([^"]+)"/i);
+        const fallbackName = `scheda_assunzione_${level}${weeklyHours ? `_${weeklyHours}h` : "_fasce"}.${format}`;
+        const filename = filenameMatch?.[1] || fallbackName;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+
+        notifyAssistantAction(
+          "success",
+          format === "csv"
+            ? "Scheda Excel pronta."
+            : "Scheda Word pronta.",
+        );
+      } catch (err: any) {
+        notifyAssistantAction(
+          "error",
+          safeStr(err?.message) || "Non sono riuscita a scaricare la scheda.",
+        );
+      }
+    },
+    [notifyAssistantAction, restaurantId],
+  );
+
   const stopVoiceListening = useCallback(async () => {
     speechResumeGuardUntilRef.current = Date.now() + SPEECH_RESUME_GUARD_MS;
 
@@ -3278,6 +3385,9 @@ export default function AssistantWidget() {
                   deriveSuggestedTargetAction={deriveSuggestedTarget}
                   labelForSuggestedNavAction={labelForSuggestedNav}
                   onNavigateAction={navigate}
+                  onLaborInterviewExportAction={(msg, format) => {
+                    void handleLaborInterviewExport(msg, format);
+                  }}
                   onFeedbackAction={(msg, rating) => {
                     void handleFeedback(msg, rating);
                   }}

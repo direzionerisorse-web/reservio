@@ -7,8 +7,8 @@
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `2752619`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.labor.export.1`
-- Stato step: chiuso localmente; rotta export scheda assunzione preparata, non pushata
+- Step corrente: `N.labor.export.2`
+- Stato step: chiuso localmente; widget Nora collegato al download Excel/Word della scheda assunzione, non pushato
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -611,6 +611,10 @@
 - DOCX: scheda leggibile con lordo, netto indicativo, costo azienda indicativo, frase colloquio e limite da non promettere
 - `assistant_nora_labor_interview_bands.ts` ora puo indicare che la fascia puo diventare scheda scaricabile quando l'interfaccia espone l'azione
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/labor_interview_export/route.ts app/api/assistant_v7/assistant_nora_labor_interview_bands.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- In `N.labor.export.2` il widget Nora espone due CTA nella bolla risposta: Excel e Word
+- Le CTA compaiono solo se i meta runtime dicono `noraLaborInterviewBandsUsed=true`, `noraLaborInterviewBandsSourceState=ready`, livello presente e righe disponibili
+- Il client non usa testo libero del modello per generare file: chiama `labor_interview_export` con bearer token Supabase, `restaurantId`, livello e ore dai meta
+- File toccati: `components/AssistantWidget.tsx`, `components/assistant-widget/AssistantWidgetChatBody.tsx`, `components/assistant-widget/AssistantMessageBubble.tsx`
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
