@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `bcd682f`
+- Ultimo commit Nora pushato noto in continuita: `8e27994`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.labor.levels.review.1`
-- Stato step: chiuso localmente; migration di review tabella generale FIPE preparata, non pushata
+- Step corrente: `N.labor.params.1`
+- Stato step: chiuso localmente; contratto parametri costo/netto preparato, non pushato
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -576,6 +576,13 @@
 - controlla che base + contingenza + eventuali voci fisse coincida con `monthly_total`
 - promuove solo `table_variant = general`; aziende minori, extra/surroga, parametri costo e netto restano non promossi
 - nuova migration: `supabase/migrations/202630012044_review_fipe_general_ccnl_levels.sql`
+- In `N.labor.params.1` viene estesa `labor_cost_parameters` per sostenere costo azienda e netto lavoratore:
+- `calculation_scope`: employer_cost, worker_net, combined
+- campi per mensilita lorde, ore standard, contributo lavoratore, metodo fiscale, addizionali, policy detrazioni, assunzioni costo/netto, esclusioni e livello precisione
+- `requires_consultant_review` resta vero di default
+- nessuna aliquota o parametro numerico viene seminato o promosso
+- nuova migration: `supabase/migrations/202630012045_labor_cost_net_parameters_contract.sql`
+- nuovo brief per GPT/consulente: `docs/nora-labor-params-gpt-brief.md`
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning

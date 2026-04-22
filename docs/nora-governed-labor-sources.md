@@ -13,6 +13,7 @@ Run the Supabase migrations in timestamp order:
 3. `supabase/migrations/20260422130300_governed_labor_sources_seed_levels.sql`
 4. `supabase/migrations/202630012043_review_fipe_labor_sources.sql`
 5. `supabase/migrations/202630012044_review_fipe_general_ccnl_levels.sql`
+6. `supabase/migrations/202630012045_labor_cost_net_parameters_contract.sql`
 
 The seed imports metadata and structured rows only. It does not upload physical PDF/XLS files.
 
@@ -54,6 +55,8 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - `monthly_base_pay + contingency + edr + other_fixed_items = monthly_total`
 - page references point to FIPE 2024 tables
 - `aziende_minori`, `labor_extra_surroga_rates`, `labor_cost_parameters`, reference cases, declaratorie and mansionari remain separately gated.
+- `N.labor.params.1` extends `labor_cost_parameters` for employer-cost and worker-net estimates. It adds fields for calculation scope, gross months, standard weekly hours, employee contribution rate, tax method, regional/municipal addizionali, detractions policy, structured assumptions, excluded items, estimate precision and consultant-review requirement.
+- `N.labor.params.1` does not seed rates and does not promote any parameter to `reviewed`.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -63,6 +66,8 @@ Until the relevant rows and sources are reviewed:
 - Nora cannot present CCNL pay, employer cost, contribution rates, INAIL, TFR, thirteenth/fourteenth month, trial period, or net salary as final truth.
 
 After `N.labor.levels.review.1`, Nora may use the reviewed general table rows for governed gross monthly table values (`monthly_base_pay`, `contingency`, `monthly_total`) by level and effective date. This still is not a full employer-cost or net-pay calculation.
+
+After `N.labor.params.1`, the database can hold the parameter sets needed for employer cost and worker net salary, but Nora still cannot calculate those values until reviewed parameter rows exist.
 
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
@@ -74,9 +79,10 @@ When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicativ
 After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are governed/citable sources. After `N.labor.levels.review.1`, general table level rows are reviewed too. The next governed steps are:
 
 1. decide whether/when to review `aziende_minori` and extra/surroga rows
-2. populate/review `labor_cost_parameters`
-3. add governed net-pay parameters if Nora must estimate worker net salary
-4. connect `N.labor.cost.2` to the reviewed views for an orientative monthly/yearly estimate
+2. ask GPT or the labor consultant for a candidate parameter pack using `docs/nora-labor-params-gpt-brief.md`
+3. import candidate parameter rows as `draft`
+4. review/validate employer-cost and worker-net parameter rows
+5. connect `N.labor.cost.2` to the reviewed views for an orientative monthly/yearly estimate
 
 ## Current Tables
 - `regulated_sources`: governed source metadata
