@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `0c2380a`
+- Ultimo commit Nora pushato noto in continuita: `e9fef96`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.owner.1`
-- Stato step: chiuso localmente; contratto finale di risposta operativa da titolare aggiunto fuori da `3_groq_and_rag.ts`
+- Step corrente: `N.owner.2`
+- Stato step: chiuso localmente; probe del contratto finale owner aggiunto fuori da `3_groq_and_rag.ts`
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -541,6 +541,11 @@
 - In `N.apprentice.1` Nora espone una palestra di ragionamento ristorativo: scenari concreti da titolare, sala, cucina e gestione per scegliere dati, ragionamento, prossima mossa e output
 - In `N.apprentice.2` Nora espone una rehearsal dei casi reali da titolare: scenario selezionato, verita/provenance, data-first, mossa umana, no numeri inventati e sicurezza regolata restano confrontabili nei meta/log
 - In `N.owner.1` Nora espone un contratto finale di risposta operativa da titolare: apertura, noto/mancante, domanda bloccante, prossima mossa, output utile e divieti sono osservabili nei meta/log
+- In `N.owner.2` Nora espone un probe deterministic-first del contratto owner: 10 casi da titolare controllano mode, scenario, mossa umana, apertura, noto/mancante, domanda bloccante, prossima mossa, no numeri inventati, guardrail regolati, voce da ristoratore e output utile
+- `N.owner.2` ha anche corretto la precedenza del contratto owner quando piu scenari competono: staff/menu/evento/fornitore/cliente/caos non vengono schiacciati dalla generica pressione servizio
+- nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
 - Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050

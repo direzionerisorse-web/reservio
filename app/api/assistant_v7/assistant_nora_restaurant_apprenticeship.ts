@@ -277,7 +277,17 @@ const SCENARIOS: NoraRestaurantApprenticeshipScenario[] = [
   {
     key: "owner_chaos",
     label: "titolare confuso con troppi problemi",
-    triggerSignals: ["casino", "caos", "non so", "troppa roba", "priorita", "aiutami"],
+    triggerSignals: [
+      "casino",
+      "caos",
+      "non so",
+      "troppa roba",
+      "priorita",
+      "aiutami",
+      "tutti insieme",
+      "rimettimi in ordine",
+      "metti in ordine",
+    ],
     operatorReading:
       "Leggi il caos del titolare come bisogno di regia: scegliere un primo nodo, ridurre rumore e tenere memoria del dopo.",
     reasoningSteps: [

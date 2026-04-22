@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `0c2380a`
+- Ultimo commit Nora pushato noto: `e9fef96`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -580,9 +580,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.owner.1` Contratto di risposta operativa da titolare: Nora traduce palestra, verita/provenance, data-first e mossa umana in apertura, noto/mancante, domanda bloccante, prossima mossa e output utile
+- `N.owner.2` Probe deterministic-first del contratto owner: Nora prova il contratto da titolare su casi vivi e corregge la priorita tra servizio, menu, staff, fornitore, cliente, evento, costo lavoro, food cost, HACCP e caos del titolare
 - Fase successiva consigliata:
-- testare dal tenant reale domande da titolare leggendo `NORA_OWNER_OPERATING_RESPONSE_CONTRACT`, `NORA_RESTAURANT_APPRENTICESHIP_REHEARSAL`, `NORA_RESTAURANT_APPRENTICESHIP`, `NORA_TRUTH_PROVENANCE_CONTRACT`, `NORA_DATA_FIRST_SOURCE_CONTRACT`, `NORA_HUMAN_RESPONSE_MOVES`, `NORA_HUMAN_RESPONSE_REHEARSAL` e risposta finale prima di progettare `N.sources.official.1`
+- testare dal tenant reale domande da titolare leggendo `NORA_OWNER_OPERATING_RESPONSE_CONTRACT_PROBE`, `NORA_OWNER_OPERATING_RESPONSE_CONTRACT`, `NORA_RESTAURANT_APPRENTICESHIP_REHEARSAL`, `NORA_RESTAURANT_APPRENTICESHIP`, `NORA_TRUTH_PROVENANCE_CONTRACT`, `NORA_DATA_FIRST_SOURCE_CONTRACT`, `NORA_HUMAN_RESPONSE_MOVES`, `NORA_HUMAN_RESPONSE_REHEARSAL` e risposta finale prima di progettare `N.sources.official.1`
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -614,8 +614,8 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.owner.1`
-- Obiettivo: dare a Nora un contratto finale di risposta da titolare che unisce scenario ristorativo, verita/provenance, data-first/source-governed e mossa umana in forma concreta: apertura, noto/mancante, domanda bloccante, prossima mossa e output utile
+- Nome blocco: `N.owner.2`
+- Obiettivo: rendere verificabile il contratto finale da titolare su casi vivi e correggere la priorita operativa quando piu segnali competono tra loro
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -624,18 +624,23 @@
 - non importare fonti esterne non controllate
 - non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
 - Criterio di riuscita:
-- Nora riceve `NORA_OWNER_OPERATING_RESPONSE_CONTRACT` dopo palestra, verita, data-first e mossa umana
-- modi coperti: regia servizio, strategia menu del titolare, planning staff, fornitore/scorte, recupero cliente, decisione evento, costo lavoro governato, food cost workbench, presidio regolato, riordino calmo e brief operativo
-- il contratto impone di aprire con posizione operativa, separare noto/mancante, fare una sola domanda bloccante quando serve, dare prossima mossa e output utile
+- Nora riceve `NORA_OWNER_OPERATING_RESPONSE_CONTRACT_PROBE` dopo il contratto owner
+- il probe controlla 10 casi: servizio/pass bloccato, taglio menu, planning staff, fornitore/scorte, cliente/recensione, evento da 40 persone, costo lavoro, food cost, HACCP/allergene senza fonte e caos del titolare
+- il probe verifica mode atteso, scenario selezionato, mossa umana, apertura con posizione, noto/mancante, domanda bloccante, prossima mossa, no numeri inventati, guardrail regolati, voce da ristoratore e output utile
+- il contratto owner ora preferisce segnali specifici come staff/menu/evento/fornitore/cliente/caos rispetto alla generica pressione servizio quando coesistono
 - il contratto resta fail-closed: non aggiunge fatti, fonti, numeri, disponibilita, procedure o normative non presenti nel payload
-- meta/log espongono `noraOwnerOperatingResponseContract*`: mode, scenario, opening, known/missing, blocking question, next move, useful output, forbidden moves, audit e summary
+- meta/log espongono `noraOwnerOperatingResponseContractProbe*`: verdict, tenant, casi, pass/warning, all modes aligned, known/missing, one question, next move, no invented numbers, regulated guardrails e summary
 - il monolite `3_groq_and_rag.ts` resta invariato
 - Implementazione locale chiusa in questo step:
-- `assistant_nora_owner_operating_response_contract.ts` aggiunge il contratto finale di risposta operativa da titolare
-- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del contratto `N.owner.1`
+- nuovo helper `assistant_nora_owner_operating_response_contract_probe.ts`
+- `assistant_nora_owner_operating_response_contract.ts` corregge la precedenza dei modi owner quando piu scenari sono selezionati e rinforza voce ristoratore su staff, costo lavoro e riordino caos
+- `assistant_nora_restaurant_apprenticeship.ts` riconosce meglio richieste di riordino caos come "tutti insieme" e "rimettimi in ordine"
+- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del probe `N.owner.2`
 - aggiornati i tre documenti di continuita
+- verifica mirata eseguita: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- verifica comportamentale eseguita: probe `N.owner.2` su tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
 - Prossimo passo consigliato:
-- dopo verde e push, testare dal tenant reale domande da titolare leggendo `noraOwnerOperatingResponseContract*`, `noraRestaurantApprenticeship*`, `noraRestaurantApprenticeshipRehearsal*`, truth provenance, data-first, human moves e risposta finale
+- dopo verde e push, testare dal tenant reale domande da titolare leggendo `noraOwnerOperatingResponseContractProbe*`, `noraOwnerOperatingResponseContract*`, `noraRestaurantApprenticeship*`, `noraRestaurantApprenticeshipRehearsal*`, truth provenance, data-first, human moves e risposta finale
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -682,6 +687,7 @@
 - In `N.apprentice.1` Nora riceve una palestra di ragionamento ristorativo: scenari concreti per ragionare su servizio, menu, staff, fornitori, cliente, evento, HACCP e caos del titolare con dati reali e prossima mossa
 - In `N.apprentice.2` Nora riceve una rehearsal proprietaria dei casi da titolare: confronta palestra, verita, data-first, mossa umana e guardrail regolati su servizio pieno, menu, staff, CCNL/costo lavoro, food cost, cliente, evento e HACCP senza fonte
 - In `N.owner.1` Nora riceve un contratto di risposta operativa da titolare: apertura con posizione, noto/mancante, domanda bloccante, prossima mossa, output utile e divieti osservabili prima della risposta finale
+- In `N.owner.2` Nora riceve un probe del contratto owner: 10 casi da titolare verificano mode, scenario, mossa umana, noto/mancante, domanda bloccante, prossima mossa, no numeri inventati, guardrail regolati e voce da ristoratore
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

@@ -5,6 +5,7 @@ import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_so
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
+import { buildNoraOwnerOperatingResponseContractProbe } from "./assistant_nora_owner_operating_response_contract_probe";
 import { buildNoraRestaurantApprenticeship } from "./assistant_nora_restaurant_apprenticeship";
 import { buildNoraRestaurantApprenticeshipRehearsal } from "./assistant_nora_restaurant_apprenticeship_rehearsal";
 import { buildNoraTruthProvenanceContract } from "./assistant_nora_truth_provenance_contract";
@@ -219,6 +220,10 @@ export function buildRightHemispherePromptPayload(args: {
       dataFirstSourceContract: noraDataFirstSourceContract,
       humanResponseMoves: noraHumanResponseMoves,
       sourceResponsePolicy: restaurantSourceResponsePolicy,
+    });
+  const noraOwnerOperatingResponseContractProbe =
+    buildNoraOwnerOperatingResponseContractProbe({
+      restaurantId: args.restaurantId,
     });
   const noraHumanResponseRehearsal = buildNoraHumanResponseRehearsal();
 
@@ -745,6 +750,42 @@ export function buildRightHemispherePromptPayload(args: {
       noraOwnerOperatingResponseContract.audit.usesRestaurantVoice,
     noraOwnerOperatingResponseContractSummary:
       noraOwnerOperatingResponseContract.summary,
+    noraOwnerOperatingResponseContractProbeUsed:
+      noraOwnerOperatingResponseContractProbe.shouldUse,
+    noraOwnerOperatingResponseContractProbeVersion:
+      noraOwnerOperatingResponseContractProbe.version,
+    noraOwnerOperatingResponseContractProbeTenantId:
+      noraOwnerOperatingResponseContractProbe.tenantId,
+    noraOwnerOperatingResponseContractProbeVerdict:
+      noraOwnerOperatingResponseContractProbe.verdict,
+    noraOwnerOperatingResponseContractProbeCheckedCases:
+      noraOwnerOperatingResponseContractProbe.checkedCases,
+    noraOwnerOperatingResponseContractProbePassedCases:
+      noraOwnerOperatingResponseContractProbe.passedCases,
+    noraOwnerOperatingResponseContractProbeWarningCases:
+      noraOwnerOperatingResponseContractProbe.warningCases,
+    noraOwnerOperatingResponseContractProbeAllModesAligned:
+      noraOwnerOperatingResponseContractProbe.allModesAligned,
+    noraOwnerOperatingResponseContractProbeAllOpenWithPosition:
+      noraOwnerOperatingResponseContractProbe.allOpenWithPosition,
+    noraOwnerOperatingResponseContractProbeAllSeparateKnownMissing:
+      noraOwnerOperatingResponseContractProbe.allSeparateKnownMissing,
+    noraOwnerOperatingResponseContractProbeAllAskOneBlockingQuestion:
+      noraOwnerOperatingResponseContractProbe.allAskOneBlockingQuestion,
+    noraOwnerOperatingResponseContractProbeAllGiveNextMove:
+      noraOwnerOperatingResponseContractProbe.allGiveNextMove,
+    noraOwnerOperatingResponseContractProbeAllBlockInventedNumbers:
+      noraOwnerOperatingResponseContractProbe.allBlockInventedNumbers,
+    noraOwnerOperatingResponseContractProbeAllRespectRegulatedGuardrails:
+      noraOwnerOperatingResponseContractProbe.allRespectRegulatedGuardrails,
+    noraOwnerOperatingResponseContractProbeAllUseRestaurantVoice:
+      noraOwnerOperatingResponseContractProbe.allUseRestaurantVoice,
+    noraOwnerOperatingResponseContractProbeAllHaveUsefulOutput:
+      noraOwnerOperatingResponseContractProbe.allHaveUsefulOutput,
+    noraOwnerOperatingResponseContractProbeWarnings:
+      noraOwnerOperatingResponseContractProbe.warnings,
+    noraOwnerOperatingResponseContractProbeSummary:
+      noraOwnerOperatingResponseContractProbe.summary,
     noraHumanResponseRehearsalUsed: noraHumanResponseRehearsal.shouldUse,
     noraHumanResponseRehearsalVersion: noraHumanResponseRehearsal.version,
     noraHumanResponseRehearsalVerdict: noraHumanResponseRehearsal.verdict,
@@ -788,6 +829,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantApprenticeshipRehearsal.promptBlock,
       noraHumanResponseMoves.promptBlock,
       noraOwnerOperatingResponseContract.promptBlock,
+      noraOwnerOperatingResponseContractProbe.promptBlock,
       noraHumanResponseRehearsal.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
@@ -1342,6 +1384,42 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraOwnerOperatingResponseContractUsesRestaurantVoice,
     noraOwnerOperatingResponseContractSummary:
       payload.noraOwnerOperatingResponseContractSummary,
+    noraOwnerOperatingResponseContractProbeUsed:
+      payload.noraOwnerOperatingResponseContractProbeUsed,
+    noraOwnerOperatingResponseContractProbeVersion:
+      payload.noraOwnerOperatingResponseContractProbeVersion,
+    noraOwnerOperatingResponseContractProbeTenantId:
+      payload.noraOwnerOperatingResponseContractProbeTenantId,
+    noraOwnerOperatingResponseContractProbeVerdict:
+      payload.noraOwnerOperatingResponseContractProbeVerdict,
+    noraOwnerOperatingResponseContractProbeCheckedCases:
+      payload.noraOwnerOperatingResponseContractProbeCheckedCases,
+    noraOwnerOperatingResponseContractProbePassedCases:
+      payload.noraOwnerOperatingResponseContractProbePassedCases,
+    noraOwnerOperatingResponseContractProbeWarningCases:
+      payload.noraOwnerOperatingResponseContractProbeWarningCases,
+    noraOwnerOperatingResponseContractProbeAllModesAligned:
+      payload.noraOwnerOperatingResponseContractProbeAllModesAligned,
+    noraOwnerOperatingResponseContractProbeAllOpenWithPosition:
+      payload.noraOwnerOperatingResponseContractProbeAllOpenWithPosition,
+    noraOwnerOperatingResponseContractProbeAllSeparateKnownMissing:
+      payload.noraOwnerOperatingResponseContractProbeAllSeparateKnownMissing,
+    noraOwnerOperatingResponseContractProbeAllAskOneBlockingQuestion:
+      payload.noraOwnerOperatingResponseContractProbeAllAskOneBlockingQuestion,
+    noraOwnerOperatingResponseContractProbeAllGiveNextMove:
+      payload.noraOwnerOperatingResponseContractProbeAllGiveNextMove,
+    noraOwnerOperatingResponseContractProbeAllBlockInventedNumbers:
+      payload.noraOwnerOperatingResponseContractProbeAllBlockInventedNumbers,
+    noraOwnerOperatingResponseContractProbeAllRespectRegulatedGuardrails:
+      payload.noraOwnerOperatingResponseContractProbeAllRespectRegulatedGuardrails,
+    noraOwnerOperatingResponseContractProbeAllUseRestaurantVoice:
+      payload.noraOwnerOperatingResponseContractProbeAllUseRestaurantVoice,
+    noraOwnerOperatingResponseContractProbeAllHaveUsefulOutput:
+      payload.noraOwnerOperatingResponseContractProbeAllHaveUsefulOutput,
+    noraOwnerOperatingResponseContractProbeWarnings:
+      payload.noraOwnerOperatingResponseContractProbeWarnings,
+    noraOwnerOperatingResponseContractProbeSummary:
+      payload.noraOwnerOperatingResponseContractProbeSummary,
     noraHumanResponseRehearsalUsed: payload.noraHumanResponseRehearsalUsed,
     noraHumanResponseRehearsalVersion:
       payload.noraHumanResponseRehearsalVersion,
@@ -1915,6 +1993,42 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraOwnerOperatingResponseContractUsesRestaurantVoice,
     nora_owner_operating_response_contract_summary:
       payload.noraOwnerOperatingResponseContractSummary,
+    nora_owner_operating_response_contract_probe_used:
+      payload.noraOwnerOperatingResponseContractProbeUsed,
+    nora_owner_operating_response_contract_probe_version:
+      payload.noraOwnerOperatingResponseContractProbeVersion,
+    nora_owner_operating_response_contract_probe_tenant_id:
+      payload.noraOwnerOperatingResponseContractProbeTenantId,
+    nora_owner_operating_response_contract_probe_verdict:
+      payload.noraOwnerOperatingResponseContractProbeVerdict,
+    nora_owner_operating_response_contract_probe_checked_cases:
+      payload.noraOwnerOperatingResponseContractProbeCheckedCases,
+    nora_owner_operating_response_contract_probe_passed_cases:
+      payload.noraOwnerOperatingResponseContractProbePassedCases,
+    nora_owner_operating_response_contract_probe_warning_cases:
+      payload.noraOwnerOperatingResponseContractProbeWarningCases,
+    nora_owner_operating_response_contract_probe_all_modes_aligned:
+      payload.noraOwnerOperatingResponseContractProbeAllModesAligned,
+    nora_owner_operating_response_contract_probe_all_open_with_position:
+      payload.noraOwnerOperatingResponseContractProbeAllOpenWithPosition,
+    nora_owner_operating_response_contract_probe_all_separate_known_missing:
+      payload.noraOwnerOperatingResponseContractProbeAllSeparateKnownMissing,
+    nora_owner_operating_response_contract_probe_all_ask_one_blocking_question:
+      payload.noraOwnerOperatingResponseContractProbeAllAskOneBlockingQuestion,
+    nora_owner_operating_response_contract_probe_all_give_next_move:
+      payload.noraOwnerOperatingResponseContractProbeAllGiveNextMove,
+    nora_owner_operating_response_contract_probe_all_block_invented_numbers:
+      payload.noraOwnerOperatingResponseContractProbeAllBlockInventedNumbers,
+    nora_owner_operating_response_contract_probe_all_respect_regulated_guardrails:
+      payload.noraOwnerOperatingResponseContractProbeAllRespectRegulatedGuardrails,
+    nora_owner_operating_response_contract_probe_all_use_restaurant_voice:
+      payload.noraOwnerOperatingResponseContractProbeAllUseRestaurantVoice,
+    nora_owner_operating_response_contract_probe_all_have_useful_output:
+      payload.noraOwnerOperatingResponseContractProbeAllHaveUsefulOutput,
+    nora_owner_operating_response_contract_probe_warnings:
+      payload.noraOwnerOperatingResponseContractProbeWarnings,
+    nora_owner_operating_response_contract_probe_summary:
+      payload.noraOwnerOperatingResponseContractProbeSummary,
     nora_human_response_rehearsal_used:
       payload.noraHumanResponseRehearsalUsed,
     nora_human_response_rehearsal_version:

@@ -73,6 +73,8 @@ function includesAny(values: string[], needles: string[]): boolean {
 
 function resolveMode(args: {
   scenarioKey: string | null;
+  scenarioKeys: string[];
+  dataFirstSourceContract: NoraDataFirstSourceContract;
   humanResponseMoves: NoraHumanResponseMoves;
   sourceResponsePolicy: NoraRestaurantSourceResponsePolicy;
 }): NoraOwnerOperatingResponseMode {
@@ -88,6 +90,30 @@ function resolveMode(args: {
   if (args.humanResponseMoves.calculationIntent === "menu_food_cost") {
     return "food_cost_workbench";
   }
+  if (
+    args.scenarioKeys.includes("owner_chaos") &&
+    args.humanResponseMoves.move === "calm_reorder"
+  ) {
+    return "calm_owner_reorder";
+  }
+  if (args.scenarioKeys.includes("staff_gap")) return "staff_planning";
+  if (args.dataFirstSourceContract.intents.includes("staff_planning")) {
+    return "staff_planning";
+  }
+  if (
+    args.humanResponseMoves.move === "owner_strategy" &&
+    args.scenarioKeys.includes("event_decision")
+  ) {
+    return "event_decision";
+  }
+  if (
+    args.humanResponseMoves.move === "owner_strategy" &&
+    args.scenarioKeys.includes("menu_margin")
+  ) {
+    return "owner_menu_strategy";
+  }
+  if (args.scenarioKeys.includes("supplier_gap")) return "supplier_restock";
+  if (args.scenarioKeys.includes("guest_recovery")) return "guest_recovery";
 
   switch (args.scenarioKey) {
     case "shift_pressure":
@@ -118,7 +144,7 @@ function openingLineFor(mode: NoraOwnerOperatingResponseMode): string {
     case "owner_menu_strategy":
       return "Apri prendendo posizione sul locale: se il turno e carico, stringere il menu puo proteggere pass, margine e tempi cliente.";
     case "staff_planning":
-      return "Apri dai dati WePAX: coperti, orari, eventi e ruoli vengono prima di chiedere stime al titolare.";
+      return "Apri dai dati WePAX del locale: coperti, orari, eventi, sala e ruoli vengono prima di chiedere stime al titolare.";
     case "supplier_restock":
       return "Apri sul rischio continuita: cosa manca, quale piatto o reparto impatta e chi deve confermare consegna o alternativa.";
     case "guest_recovery":
@@ -126,13 +152,13 @@ function openingLineFor(mode: NoraOwnerOperatingResponseMode): string {
     case "event_decision":
       return "Apri da titolare: prima fattibilita vera, poi margine, staff, impatto sul servizio ordinario e prossima mossa commerciale.";
     case "governed_labor_cost":
-      return "Apri chiaro: preparo il calcolo per il livello richiesto, ma non invento netto, contributi, prova, 13a/14a o costo azienda senza fonte governata.";
+      return "Apri chiaro da ristoratore: preparo il calcolo per il livello richiesto del locale, ma non invento netto, contributi, prova, 13a/14a o costo azienda senza fonte governata.";
     case "food_cost_workbench":
       return "Apri da cucina e margine: costruiamo il prezzo dal piatto reale, con ricetta, grammature, costo acquisto, resa, porzioni e prezzo.";
     case "regulated_presidio":
       return "Apri dal presidio: se manca fonte, scheda o procedura valida, Nora resta utile ma non da via libera regolato.";
     case "calm_owner_reorder":
-      return "Apri abbassando il rumore: scegli il primo nodo che brucia adesso, poi lasci il resto in coda operativa.";
+      return "Apri abbassando il rumore del locale: scegli il primo nodo che brucia adesso, poi lasci il resto in coda operativa.";
     case "owner_operating_brief":
     default:
       return "Apri con una posizione operativa, non con una risposta generica: cosa fare adesso, cosa manca, prossimo controllo.";
@@ -342,6 +368,8 @@ export function buildNoraOwnerOperatingResponseContract(
   const scenarioKey = args.apprenticeship.selectedScenarioKeys[0] ?? null;
   const mode = resolveMode({
     scenarioKey,
+    scenarioKeys: args.apprenticeship.selectedScenarioKeys,
+    dataFirstSourceContract: args.dataFirstSourceContract,
     humanResponseMoves: args.humanResponseMoves,
     sourceResponsePolicy: args.sourceResponsePolicy,
   });
