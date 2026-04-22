@@ -647,6 +647,9 @@
 - `components/assistant-widget/AssistantMessageBubble.tsx` supporta piu CTA azionabili nella bolla Nora, con pulsanti Excel e Word
 - Implementazione locale chiusa in questo step:
 - `assistant_nora_labor_interview_bands.ts` diventa resolver dedicato `N.labor.negotiation.3`, legge candidate rows `draft/candidate` e produce risposta diretta fail-closed
+- Fix runtime successivo: il resolver accetta anche righe gia promosse `reviewed/practice_band` dalla stessa tabella, per coprire DB dove la promotion e stata applicata; `exportable=true` solo per righe reviewed/practice/governed/validated
+- Fix follow-up: livello secco (`qa`, `4`) e ore nude (`20`, `30`, `40`) restano nella lane colloquio quando arrivano dopo un passaggio coerente
+- Fix tono: risposta utente senza gergo tecnico come fallback, lane, resolver o candidate; Nora parla da ristoratrice e chiede solo il dato mancante
 - `3_groq_and_rag.ts` chiama il resolver prima di meta-capability/fallback, cosi la lane colloquio non viene schiacciata dal prudenziale generico
 - `assistant_right_hemisphere_runtime.ts` espone anche `noraLaborInterviewBandsExportable`
 - `components/assistant-widget/AssistantWidgetChatBody.tsx` non mostra Excel/Word quando la fascia e draft/candidate non esportabile

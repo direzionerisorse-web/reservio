@@ -342,6 +342,9 @@ Stato reale da assumere come base:
 - file toccati: `components/AssistantWidget.tsx`, `components/assistant-widget/AssistantWidgetChatBody.tsx`, `components/assistant-widget/AssistantMessageBubble.tsx`
 - `N.labor.negotiation.3` corregge il gap runtime: richieste di colloquio/assunzione/retribuzione non devono cadere nel fallback prudenziale se esistono fasce candidate
 - nuovo comportamento: lane `labor_interview_negotiation`, lettura diretta di `public.labor_interview_bands` con `draft/candidate`, `use_context=interview`, `source_key=SRC-FIPE-TAB-2024`, contract family Confcommercio e data valida
+- fix runtime: la lane legge anche `reviewed/practice_band` dalla stessa tabella se il DB ha gia ricevuto la promotion; le righe draft restano non esportabili, le righe reviewed/practice possono attivare export
+- fix continuita: livello secco e ore nude dopo un messaggio colloquio completano il resolver invece di cadere nel fallback generico
+- fix tono: nella risposta visibile niente gergo tecnico (`fallback`, `lane`, `resolver`, `candidate`); Nora parla da ristoratrice e chiede solo livello o ore quando mancano
 - queste righe restano separate dal payroll definitivo: niente `labor_cost_parameters`, niente cedolino promesso, niente fonte production; sono fasce operative da colloquio
 - `3_groq_and_rag.ts` chiama il resolver prima di meta-capability/fallback e mantiene continuita dal messaggio precedente
 - risposta desiderata: fascia costo azienda low/mid/high, fascia netto low/mid/high, lordo tabellare, scostamento, frase candidato, limite da non promettere e ipotesi mancanti, con tono da ristoratore

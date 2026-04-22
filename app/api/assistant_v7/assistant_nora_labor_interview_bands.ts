@@ -52,11 +52,15 @@ function detectIntent(message: string, previousMessage = ""): boolean {
   const previousWasInterview =
     /\b(colloquio|assunzion\w*|retribuzion\w*|candidato|hiring)\b/i.test(
       previousMessage,
+    ) ||
+    /^(qa|qb|[1-7]|6s)$/i.test(previousMessage.trim()) ||
+    /\b([1-7])\s*(?:°|º|o|a)?\s*livello\b|\blivello\s*([1-7])\b|\bqa\b|\bqb\b|\b6s\b/i.test(
+      previousMessage,
     );
   const currentContinuesInterview =
     /\b(ok|aiutami|costo|costa|netto|ore|livello|fascia|quanto|retribuzion\w*|assunzion\w*)\b/i.test(
       message,
-    );
+    ) || /^(qa|qb|6s|[1-7]|20|30|40)$/i.test(message.trim());
 
   return hasLaborSignal || (previousWasInterview && currentContinuesInterview);
 }
@@ -83,7 +87,9 @@ function extractLevel(message: string): string | null {
 function extractWeeklyHours(message: string): number | null {
   if (/\bfull\s*time\b/i.test(message)) return 40;
 
-  const match = message.match(/\b(20|30|40)\s*(?:ore|h)\b/i);
+  const match =
+    message.match(/\b(20|30|40)\s*(?:ore|h)\b/i) ||
+    message.match(/^\s*(20|30|40)\s*$/);
   if (!match?.[1]) return null;
 
   return Number(match[1]);
@@ -111,20 +117,18 @@ function buildDirectAnswer(context: NoraLaborInterviewBandsContext): string | nu
 
   if (!context.level) {
     return [
-      "Sì, qui ti aiuto io sul colloquio. Per darti una fascia utile mi manca solo il livello CCNL: QA, QB, oppure 1, 2, 3, 4, 5, 6S, 6 o 7.",
+      "Sì, ti aiuto io. Per darti una fascia utile mi manca solo il livello: QA, QB, oppure 1, 2, 3, 4, 5, 6S, 6 o 7.",
       "",
-      "Appena mi dici il livello ti preparo lordo tabellare, netto indicativo e costo azienda indicativo senza spacciarlo per cedolino definitivo.",
+      "Appena me lo dici ti preparo lordo tabellare, netto indicativo e costo azienda indicativo, senza vendertelo come cedolino definitivo.",
     ].join("\n");
   }
 
   if (!context.rows.length) {
-    const missing = context.weeklyHours
-      ? "Per quel livello e quelle ore non ho una fascia colloquio candidate pronta."
-      : "Per stringere la fascia mi manca solo l'orario: 20, 30 o 40 ore settimanali.";
-    return [
-      missing,
-      "Resto sul colloquio, non sul fallback generico: dimmi il dato mancante e ti preparo la fascia operativa.",
-    ].join("\n");
+    if (!context.weeklyHours) {
+      return "Perfetto, livello preso. Mi manca solo l'orario: 20, 30 o 40 ore settimanali?";
+    }
+
+    return "Per quel livello e quell'orario non ho una fascia pronta. Dimmi se vuoi guardare 20, 30 o 40 ore, oppure cambiamo livello e te la preparo subito.";
   }
 
   const first = context.rows[0];
@@ -150,14 +154,14 @@ function buildDirectAnswer(context: NoraLaborInterviewBandsContext): string | nu
     "",
     first.candidate_phrase
       ? `Frase da usare col candidato: ${first.candidate_phrase}`
-      : "Frase da usare col candidato: indicativamente siamo in questa fascia, poi il cedolino preciso lo chiudiamo sui dati personali e contrattuali.",
+      : "Frase da usare col candidato: indicativamente siamo in questa fascia, poi il numero preciso lo chiudiamo sui dati personali e contrattuali.",
     first.not_to_promise_line
       ? `Limite da non promettere: ${first.not_to_promise_line}`
       : "Limite da non promettere: non promettere il netto esatto scritto in busta.",
     varianceParts.length ? `Scostamento atteso: ${varianceParts.join(", ")}.` : "",
     notes,
     "",
-    "Questa e una fascia da colloquio, non un cedolino definitivo. Il consulente serve per chiudere contratto e busta paga, ma non ti blocca nel parlare oggi col candidato.",
+    "Questa e una fascia da colloquio, non un cedolino definitivo. Il consulente serve per chiudere contratto e busta paga, ma intanto tu puoi parlare col candidato con un numero sensato in mano.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -186,7 +190,7 @@ function buildPromptBlock(context: NoraLaborInterviewBandsContext): string {
     "NORA_LABOR_INTERVIEW_BANDS",
     "- version: N.labor.negotiation.3",
     "- lane: labor_interview_negotiation",
-    "- Scopo: quando il titolare e in colloquio o trattativa, Nora usa fasce candidate/interview per parlare con sicurezza senza promettere un cedolino.",
+    "- Scopo: quando il titolare e in colloquio o trattativa, Nora usa fasce da colloquio per parlare con sicurezza senza promettere un cedolino.",
     "- Separazione: questa lane legge `labor_interview_bands` candidate/draft solo per colloquio; non e cedolino definitivo e non usa `labor_cost_parameters`.",
     `- source_state: ${context.sourceState}`,
     `- exportable: ${context.exportable ? "true" : "false"}`,
@@ -200,7 +204,7 @@ function buildPromptBlock(context: NoraLaborInterviewBandsContext): string {
     "- includi scostamento atteso, candidate_phrase, not_to_promise_line e ipotesi mancanti",
     "- dichiara che possono esserci scostamenti per addizionali, detrazioni, INAIL, agevolazioni, contratto finale e situazione personale",
     "- il consulente resta conferma finale per cedolino/contratto, non blocco iniziale per parlare col candidato",
-    "- non proporre export Excel/Word su righe candidate draft: quello resta alla rotta production quando la riga e reviewed/practice_band",
+    "- non proporre export Excel/Word se la riga non e ancora pronta per la scheda scaricabile",
     "- se manca il livello chiedi solo il livello; se manca l'orario mostra le fasce disponibili per 20/30/40 ore",
     `SINTESI_LABOR_INTERVIEW_BANDS: ${context.summary}`,
   ].join("\n");
@@ -209,10 +213,17 @@ function buildPromptBlock(context: NoraLaborInterviewBandsContext): string {
 function emptyContext(
   args: Pick<NoraLaborInterviewBandsContext, "shouldUse" | "reason" | "level" | "weeklyHours" | "sourceState" | "rows">,
 ): NoraLaborInterviewBandsContext {
+  const exportable = args.rows.some(
+    (row) =>
+      row.review_status === "reviewed" &&
+      ["practice_band", "governed_estimate", "consultant_validated"].includes(
+        row.confidence,
+      ),
+  );
   const base: NoraLaborInterviewBandsContext = {
     version: "N.labor.negotiation.3",
     lane: args.shouldUse ? "labor_interview_negotiation" : "off",
-    exportable: false,
+    exportable,
     directAnswer: null,
     summary: args.shouldUse
       ? `labor_interview_bands:${args.sourceState}`
@@ -282,12 +293,17 @@ export async function fetchNoraLaborInterviewBandsContext(args: {
       )
       .eq("contract_family", "pubblici_esercizi_confcommercio")
       .eq("level_code", level)
-      .eq("review_status", "draft")
-      .eq("confidence", "candidate")
+      .in("review_status", ["draft", "reviewed"])
+      .in("confidence", [
+        "candidate",
+        "practice_band",
+        "governed_estimate",
+        "consultant_validated",
+      ])
       .eq("source_key", "SRC-FIPE-TAB-2024")
       .eq("use_context", "interview")
       .lte("valid_from", todayISO())
-      .gte("valid_to", todayISO())
+      .or(`valid_to.is.null,valid_to.gte.${todayISO()}`)
       .order("hours_per_week", { ascending: true });
 
     if (weeklyHours) query = query.eq("hours_per_week", weeklyHours);
@@ -343,7 +359,7 @@ export async function fetchNoraLaborInterviewBandsContext(args: {
 
     return emptyContext({
       shouldUse,
-      reason: rows.length ? "candidate_interview_band_rows_found" : "no_rows_found",
+      reason: rows.length ? "interview_band_rows_found" : "no_rows_found",
       level,
       weeklyHours,
       sourceState: rows.length ? "ready" : "no_band",

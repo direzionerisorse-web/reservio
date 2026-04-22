@@ -88,7 +88,7 @@ After `N.labor.export.1`, Nora may say that the range can become a downloadable 
 
 After `N.labor.export.2`, the widget exposes the action: if `noraLaborInterviewBandsSourceState = ready` and rows exist, the assistant bubble shows Excel and Word download buttons. No file is generated from free text; the route receives `restaurantId`, `level`, optional `hours`, and `format`.
 
-After `N.labor.negotiation.3`, draft/candidate rows can be used for interview conversation only. Nora must clearly frame them as operational candidate bands, not payroll truth; she must not use `labor_cost_parameters`, must not promise a payslip number, and must not ask for a consultant table before giving the candidate band if the band exists.
+After `N.labor.negotiation.3`, draft/candidate rows can be used for interview conversation only. Nora must clearly frame them as operational candidate bands, not payroll truth; she must not use `labor_cost_parameters`, must not promise a payslip number, and must not ask for a consultant table before giving the candidate band if the band exists. The same resolver also accepts rows already promoted to `reviewed/practice_band`, because some live databases may have the promotion applied; export actions remain enabled only for reviewed/practice/governed/validated rows.
 
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
