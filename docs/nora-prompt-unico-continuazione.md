@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `b2ba0f4`
+- Ultimo commit Nora pushato noto: `f4d9cb7`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -295,7 +295,13 @@ Stato reale da assumere come base:
 - `N.fallback.owner.2` resta fail-closed: senza paga base/tabella CCNL o dato del consulente non inventa costo azienda, netto, contributi, 13a/14a, TFR o prova
 - `N.sources.official.1` ha introdotto schema e seed governati per fonti lavoro/CCNL: fonti madri, livelli CCNL, aziende minori, extra/surroga, parametri costo e reference cases
 - tutti i seed di `N.sources.official.1` sono `draft` e non citabili; Nora legge solo viste `reviewed` + `citable=true`
+- le migrazioni `N.sources.official.1` sono state applicate anche su Supabase remoto con `npx supabase db push --include-all`
 - nuovo doc vivo: `docs/nora-governed-labor-sources.md`, con ordine import, path storage PDF e regole per stima orientativa/costo preciso consulente
+- `N.labor.cost.1` ha introdotto il workbench costo assunzione: Nora rileva ruolo/livello/ore/famiglia contrattuale, prepara scheda vera, non usa draft come verita e calcola solo con fonti/parametri governati
+- nuovo helper vivo: `app/api/assistant_v7/assistant_nora_labor_cost_workbench.ts`
+- `assistant_right_hemisphere_runtime.ts` espone `noraLaborCostWorkbench*` in prompt/meta/log senza ingrandire `3_groq_and_rag.ts`
+- `assistant_groq_fallback_helpers.ts` ora prepara una scheda assunzione piu concreta e promette stima orientativa mensile/annua solo quando paga/lordo e parametri sono governati, con scostamenti possibili e consulente per il dato preciso
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_labor_cost_workbench.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/assistant_groq_fallback_helpers.ts --max-warnings=0`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -416,8 +422,8 @@ Regole vive:
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - riprovare dal tenant reale lo scambio Nora/titolare che ha generato `N.fallback.owner.1`: assunzioni, food cost, cosa puo fare il motore avanzato, turni e follow-up "oggi"
-- applicare in ambiente controllato le migrazioni `N.sources.official.1`, caricare i PDF nello storage `regulated-sources` e verificare che le viste Nora restino vuote finche tutto e draft/non citabile
-- poi aprire `N.labor.cost.1`: Nora potra produrre stima costo orientativa solo con fonti e parametri reviewed/citable, segnalando possibili scostamenti e rimando al consulente per il dato preciso
+- caricare i PDF nello storage `regulated-sources` e verificare che le viste Nora restino vuote finche tutto e draft/non citabile
+- prossimo passo naturale su lavoro/CCNL: review/citabilita fonti e collegamento reale tra viste reviewed/citable, parametri costo e stima orientativa mensile/annua
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
 - dopo evidenza reale, tornare ai casi eventi/staff/riordini/consegne/memoria del turno dopo o aprire solo il disegno governato di `N.sources.official.1`

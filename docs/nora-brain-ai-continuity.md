@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `b2ba0f4`
+- Ultimo commit Nora pushato noto in continuita: `f4d9cb7`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.sources.official.1`
-- Stato step: chiuso localmente; schema e seed governati per fonti lavoro/CCNL introdotti in Supabase, tutti draft/non citabili
+- Step corrente: `N.labor.cost.1`
+- Stato step: chiuso localmente; workbench costo assunzione collegato a prompt/meta/log e fallback owner, non pushato
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -557,7 +557,13 @@
 - `N.sources.official.1` importa seed draft/non citabili: fonti madri FIPE/CNEL/INPS/INAIL, prospetti/reference cases tenant, livelli CCNL, aziende minori ed extra/surroga
 - Le viste Nora leggono solo materiale `reviewed` + fonte `citable=true`; i reference cases restano casi di confronto/validazione, non fonti normative
 - RLS attivata sulle nuove tabelle con policy tenant-safe; la guida `docs/nora-governed-labor-sources.md` indica dove caricare fisicamente i PDF nello storage `regulated-sources`
+- Le migrazioni `N.sources.official.1` sono state applicate anche su Supabase remoto con `npx supabase db push --include-all`
 - Il costo assunzione futuro dovra essere orientativo e governato: Nora potra indicare una stima di massima solo con fonti/parametri revisionati e ricordare che il consulente conferma il dato preciso
+- In `N.labor.cost.1` Nora riceve un workbench costo assunzione dedicato: rileva ruolo/livello/ore/famiglia contrattuale, prepara scheda vera e calcola solo quando fonti e parametri sono governati
+- nuovo helper: `app/api/assistant_v7/assistant_nora_labor_cost_workbench.ts`
+- `assistant_right_hemisphere_runtime.ts` espone `noraLaborCostWorkbench*` nei meta/log e nel prompt senza ingrandire `3_groq_and_rag.ts`
+- `assistant_groq_fallback_helpers.ts` ora promette correttamente stima mensile/annua orientativa solo con paga/lordo e parametri governati, con possibili scostamenti e consulente per dato preciso
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_labor_cost_workbench.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/assistant_groq_fallback_helpers.ts --max-warnings=0`
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning

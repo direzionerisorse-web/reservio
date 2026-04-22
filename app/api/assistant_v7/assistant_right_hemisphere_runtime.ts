@@ -4,6 +4,7 @@ import { buildNoraConversationalFewShotsText } from "./assistant_conversational_
 import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_source_contract";
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
+import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workbench";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
 import { buildNoraOwnerOperatingResponseContractProbe } from "./assistant_nora_owner_operating_response_contract_probe";
 import { buildNoraRestaurantApprenticeship } from "./assistant_nora_restaurant_apprenticeship";
@@ -225,6 +226,13 @@ export function buildRightHemispherePromptPayload(args: {
     buildNoraOwnerOperatingResponseContractProbe({
       restaurantId: args.restaurantId,
     });
+  const noraLaborCostWorkbench = buildNoraLaborCostWorkbench({
+    userMessage: args.userMessage,
+    docsSources: args.docsSources,
+    dataFirstSourceContract: noraDataFirstSourceContract,
+    humanResponseMoves: noraHumanResponseMoves,
+    ownerOperatingResponseContract: noraOwnerOperatingResponseContract,
+  });
   const noraHumanResponseRehearsal = buildNoraHumanResponseRehearsal();
 
   return {
@@ -786,6 +794,43 @@ export function buildRightHemispherePromptPayload(args: {
       noraOwnerOperatingResponseContractProbe.warnings,
     noraOwnerOperatingResponseContractProbeSummary:
       noraOwnerOperatingResponseContractProbe.summary,
+    noraLaborCostWorkbenchUsed: noraLaborCostWorkbench.shouldUse,
+    noraLaborCostWorkbenchVersion: noraLaborCostWorkbench.version,
+    noraLaborCostWorkbenchMode: noraLaborCostWorkbench.mode,
+    noraLaborCostWorkbenchReason: noraLaborCostWorkbench.reason,
+    noraLaborCostWorkbenchRole: noraLaborCostWorkbench.role,
+    noraLaborCostWorkbenchLevel: noraLaborCostWorkbench.level,
+    noraLaborCostWorkbenchWeeklyHours: noraLaborCostWorkbench.weeklyHours,
+    noraLaborCostWorkbenchContractFamily: noraLaborCostWorkbench.contractFamily,
+    noraLaborCostWorkbenchKnownInputs: noraLaborCostWorkbench.knownInputs,
+    noraLaborCostWorkbenchMissingInputs: noraLaborCostWorkbench.missingInputs,
+    noraLaborCostWorkbenchSourceState: noraLaborCostWorkbench.sourceState,
+    noraLaborCostWorkbenchAllowedOutputs: noraLaborCostWorkbench.allowedOutputs,
+    noraLaborCostWorkbenchForbiddenMoves: noraLaborCostWorkbench.forbiddenMoves,
+    noraLaborCostWorkbenchOrientativeEstimateRule:
+      noraLaborCostWorkbench.orientativeEstimateRule,
+    noraLaborCostWorkbenchConsultantPrecisionLine:
+      noraLaborCostWorkbench.consultantPrecisionLine,
+    noraLaborCostWorkbenchNextMove: noraLaborCostWorkbench.nextMove,
+    noraLaborCostWorkbenchAuditVerdict:
+      noraLaborCostWorkbench.audit.verdict,
+    noraLaborCostWorkbenchAuditWarnings:
+      noraLaborCostWorkbench.audit.warnings,
+    noraLaborCostWorkbenchAuditCheckedCases:
+      noraLaborCostWorkbench.audit.checkedCases,
+    noraLaborCostWorkbenchCapturesInputs:
+      noraLaborCostWorkbench.audit.capturesInputs,
+    noraLaborCostWorkbenchBlocksUnreviewedSources:
+      noraLaborCostWorkbench.audit.blocksUnreviewedSources,
+    noraLaborCostWorkbenchRequiresCostParameters:
+      noraLaborCostWorkbench.audit.requiresCostParameters,
+    noraLaborCostWorkbenchAllowsOrientativeTotalWhenReady:
+      noraLaborCostWorkbench.audit.allowsOrientativeTotalWhenReady,
+    noraLaborCostWorkbenchRequiresConsultantPrecisionLine:
+      noraLaborCostWorkbench.audit.requiresConsultantPrecisionLine,
+    noraLaborCostWorkbenchUsesRestaurantVoice:
+      noraLaborCostWorkbench.audit.usesRestaurantVoice,
+    noraLaborCostWorkbenchSummary: noraLaborCostWorkbench.summary,
     noraHumanResponseRehearsalUsed: noraHumanResponseRehearsal.shouldUse,
     noraHumanResponseRehearsalVersion: noraHumanResponseRehearsal.version,
     noraHumanResponseRehearsalVerdict: noraHumanResponseRehearsal.verdict,
@@ -830,6 +875,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraHumanResponseMoves.promptBlock,
       noraOwnerOperatingResponseContract.promptBlock,
       noraOwnerOperatingResponseContractProbe.promptBlock,
+      noraLaborCostWorkbench.promptBlock,
       noraHumanResponseRehearsal.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
@@ -1420,6 +1466,50 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraOwnerOperatingResponseContractProbeWarnings,
     noraOwnerOperatingResponseContractProbeSummary:
       payload.noraOwnerOperatingResponseContractProbeSummary,
+    noraLaborCostWorkbenchUsed: payload.noraLaborCostWorkbenchUsed,
+    noraLaborCostWorkbenchVersion: payload.noraLaborCostWorkbenchVersion,
+    noraLaborCostWorkbenchMode: payload.noraLaborCostWorkbenchMode,
+    noraLaborCostWorkbenchReason: payload.noraLaborCostWorkbenchReason,
+    noraLaborCostWorkbenchRole: payload.noraLaborCostWorkbenchRole,
+    noraLaborCostWorkbenchLevel: payload.noraLaborCostWorkbenchLevel,
+    noraLaborCostWorkbenchWeeklyHours:
+      payload.noraLaborCostWorkbenchWeeklyHours,
+    noraLaborCostWorkbenchContractFamily:
+      payload.noraLaborCostWorkbenchContractFamily,
+    noraLaborCostWorkbenchKnownInputs:
+      payload.noraLaborCostWorkbenchKnownInputs,
+    noraLaborCostWorkbenchMissingInputs:
+      payload.noraLaborCostWorkbenchMissingInputs,
+    noraLaborCostWorkbenchSourceState:
+      payload.noraLaborCostWorkbenchSourceState,
+    noraLaborCostWorkbenchAllowedOutputs:
+      payload.noraLaborCostWorkbenchAllowedOutputs,
+    noraLaborCostWorkbenchForbiddenMoves:
+      payload.noraLaborCostWorkbenchForbiddenMoves,
+    noraLaborCostWorkbenchOrientativeEstimateRule:
+      payload.noraLaborCostWorkbenchOrientativeEstimateRule,
+    noraLaborCostWorkbenchConsultantPrecisionLine:
+      payload.noraLaborCostWorkbenchConsultantPrecisionLine,
+    noraLaborCostWorkbenchNextMove: payload.noraLaborCostWorkbenchNextMove,
+    noraLaborCostWorkbenchAuditVerdict:
+      payload.noraLaborCostWorkbenchAuditVerdict,
+    noraLaborCostWorkbenchAuditWarnings:
+      payload.noraLaborCostWorkbenchAuditWarnings,
+    noraLaborCostWorkbenchAuditCheckedCases:
+      payload.noraLaborCostWorkbenchAuditCheckedCases,
+    noraLaborCostWorkbenchCapturesInputs:
+      payload.noraLaborCostWorkbenchCapturesInputs,
+    noraLaborCostWorkbenchBlocksUnreviewedSources:
+      payload.noraLaborCostWorkbenchBlocksUnreviewedSources,
+    noraLaborCostWorkbenchRequiresCostParameters:
+      payload.noraLaborCostWorkbenchRequiresCostParameters,
+    noraLaborCostWorkbenchAllowsOrientativeTotalWhenReady:
+      payload.noraLaborCostWorkbenchAllowsOrientativeTotalWhenReady,
+    noraLaborCostWorkbenchRequiresConsultantPrecisionLine:
+      payload.noraLaborCostWorkbenchRequiresConsultantPrecisionLine,
+    noraLaborCostWorkbenchUsesRestaurantVoice:
+      payload.noraLaborCostWorkbenchUsesRestaurantVoice,
+    noraLaborCostWorkbenchSummary: payload.noraLaborCostWorkbenchSummary,
     noraHumanResponseRehearsalUsed: payload.noraHumanResponseRehearsalUsed,
     noraHumanResponseRehearsalVersion:
       payload.noraHumanResponseRehearsalVersion,
@@ -2029,6 +2119,50 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraOwnerOperatingResponseContractProbeWarnings,
     nora_owner_operating_response_contract_probe_summary:
       payload.noraOwnerOperatingResponseContractProbeSummary,
+    nora_labor_cost_workbench_used: payload.noraLaborCostWorkbenchUsed,
+    nora_labor_cost_workbench_version: payload.noraLaborCostWorkbenchVersion,
+    nora_labor_cost_workbench_mode: payload.noraLaborCostWorkbenchMode,
+    nora_labor_cost_workbench_reason: payload.noraLaborCostWorkbenchReason,
+    nora_labor_cost_workbench_role: payload.noraLaborCostWorkbenchRole,
+    nora_labor_cost_workbench_level: payload.noraLaborCostWorkbenchLevel,
+    nora_labor_cost_workbench_weekly_hours:
+      payload.noraLaborCostWorkbenchWeeklyHours,
+    nora_labor_cost_workbench_contract_family:
+      payload.noraLaborCostWorkbenchContractFamily,
+    nora_labor_cost_workbench_known_inputs:
+      payload.noraLaborCostWorkbenchKnownInputs,
+    nora_labor_cost_workbench_missing_inputs:
+      payload.noraLaborCostWorkbenchMissingInputs,
+    nora_labor_cost_workbench_source_state:
+      payload.noraLaborCostWorkbenchSourceState,
+    nora_labor_cost_workbench_allowed_outputs:
+      payload.noraLaborCostWorkbenchAllowedOutputs,
+    nora_labor_cost_workbench_forbidden_moves:
+      payload.noraLaborCostWorkbenchForbiddenMoves,
+    nora_labor_cost_workbench_orientative_estimate_rule:
+      payload.noraLaborCostWorkbenchOrientativeEstimateRule,
+    nora_labor_cost_workbench_consultant_precision_line:
+      payload.noraLaborCostWorkbenchConsultantPrecisionLine,
+    nora_labor_cost_workbench_next_move: payload.noraLaborCostWorkbenchNextMove,
+    nora_labor_cost_workbench_audit_verdict:
+      payload.noraLaborCostWorkbenchAuditVerdict,
+    nora_labor_cost_workbench_audit_warnings:
+      payload.noraLaborCostWorkbenchAuditWarnings,
+    nora_labor_cost_workbench_audit_checked_cases:
+      payload.noraLaborCostWorkbenchAuditCheckedCases,
+    nora_labor_cost_workbench_captures_inputs:
+      payload.noraLaborCostWorkbenchCapturesInputs,
+    nora_labor_cost_workbench_blocks_unreviewed_sources:
+      payload.noraLaborCostWorkbenchBlocksUnreviewedSources,
+    nora_labor_cost_workbench_requires_cost_parameters:
+      payload.noraLaborCostWorkbenchRequiresCostParameters,
+    nora_labor_cost_workbench_allows_orientative_total_when_ready:
+      payload.noraLaborCostWorkbenchAllowsOrientativeTotalWhenReady,
+    nora_labor_cost_workbench_requires_consultant_precision_line:
+      payload.noraLaborCostWorkbenchRequiresConsultantPrecisionLine,
+    nora_labor_cost_workbench_uses_restaurant_voice:
+      payload.noraLaborCostWorkbenchUsesRestaurantVoice,
+    nora_labor_cost_workbench_summary: payload.noraLaborCostWorkbenchSummary,
     nora_human_response_rehearsal_used:
       payload.noraHumanResponseRehearsalUsed,
     nora_human_response_rehearsal_version:

@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `b2ba0f4`
+- Ultimo commit Nora pushato noto: `f4d9cb7`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -584,9 +584,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.sources.official.1` Base governata fonti lavoro/CCNL: schema, seed draft e viste Nora reviewed/citable per iniziare il layer fonti ufficiali senza rendere subito calcolabili dati non revisionati
+- `N.labor.cost.1` Workbench costo assunzione: Nora prepara davvero scheda assunzione e regola di stima orientativa, senza usare seed draft/non citabili come verita finale
 - Fase successiva consigliata:
-- testare dal tenant reale domande da titolare leggendo `NORA_OWNER_OPERATING_RESPONSE_CONTRACT_PROBE`, `NORA_OWNER_OPERATING_RESPONSE_CONTRACT`, `NORA_RESTAURANT_APPRENTICESHIP_REHEARSAL`, `NORA_RESTAURANT_APPRENTICESHIP`, `NORA_TRUTH_PROVENANCE_CONTRACT`, `NORA_DATA_FIRST_SOURCE_CONTRACT`, `NORA_HUMAN_RESPONSE_MOVES`, `NORA_HUMAN_RESPONSE_REHEARSAL` e risposta finale prima di progettare `N.sources.official.1`
+- caricare fisicamente i PDF nello storage `regulated-sources`, revisionare/citare le fonti corrette e poi collegare parametri costo lavoro governati per permettere una stima mensile/annua orientativa
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -618,32 +618,28 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.sources.official.1`
-- Obiettivo: introdurre la base dati governata per fonti lavoro/CCNL e casi consulente, preparando `N.labor.cost.1` senza far usare a Nora dati non revisionati come verita finale
+- Nome blocco: `N.labor.cost.1`
+- Obiettivo: far trattare a Nora il costo assunzione come workbench governato: scheda vera subito, stima orientativa solo quando fonti e parametri sono revisionati/citabili, costo preciso sempre da consulente
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
 - non toccare UI, routing, middleware, login, home marketing o admin
 - non fare browsing, scraping o import esterno casuale
-- non importare fonti esterne casuali: usare solo pacchetto governato fornito, con seed `draft`
-- non collegare ancora Nora al calcolo finale: prima servono review/citabilita e parametri costo governati
+- non usare i seed `draft` come verita finale
+- non dare numeri di costo se mancano fonti reviewed/citable e parametri costo lavoro governati
 - Criterio di riuscita:
-- nuove tabelle governate: `regulated_sources`, `labor_ccnl_levels`, `labor_extra_surroga_rates`, `labor_cost_parameters`, `labor_cost_reference_cases`
-- seed iniziale: 47 fonti/metadati, 38 reference cases, 100 livelli CCNL, 25 extra/surroga, tutti `draft` e non citabili
-- viste Nora leggono solo dati `reviewed` e fonti `citable=true`; i reference cases restano fuori dalle viste autorevoli
-- RLS attiva sulle nuove tabelle, con accesso tenant-safe alle fonti/casi tenant e lettura globale solo dove previsto
-- PDF non caricati nel repo: documentati i path storage `regulated-sources` e gli hash presenti nei seed
-- costo assunzione futuro: Nora potra dare stima orientativa solo con fonti/parametri revisionati, avvisando che il dato preciso va confermato dal consulente
+- nuovo segnale `NORA_LABOR_COST_WORKBENCH` nei prompt/meta/log dell'emisfero destro
+- rilevazione input assunzione: ruolo, livello, ore settimanali e famiglia contrattuale se presenti nel messaggio
+- modalita `source_pending_sheet`: prepara scheda con dati presi/mancanti e non inventa costo totale
+- modalita futura `ready_for_orientative_estimate`: con fonti e parametri governati, Nora calcola stima mensile/annua orientativa e segnala possibili scostamenti
+- fallback locale assunzioni aggiornato: niente linguaggio tecnico, niente rimbalzo "motore avanzato", scheda vera anche quando il motore non risponde
 - Implementazione locale chiusa in questo step:
-- aggiunte migrazioni Supabase:
-- `20260422130100_governed_labor_sources_schema.sql`
-- `20260422130200_governed_labor_sources_seed_reference_cases.sql`
-- `20260422130300_governed_labor_sources_seed_levels.sql`
-- aggiunta guida `docs/nora-governed-labor-sources.md` con ordine import, storage PDF e regole Nora
-- aggiornati i tre documenti di continuita
-- verifica testuale eseguita sul pacchetto finale: seed transazionali, nessun `reviewed`, nessun `citable=true`, chiavi naturali e viste Nora reviewed/citable presenti
+- nuovo helper `app/api/assistant_v7/assistant_nora_labor_cost_workbench.ts`
+- `assistant_right_hemisphere_runtime.ts` collega workbench a prompt, meta e log senza ingrandire `3_groq_and_rag.ts`
+- `assistant_groq_fallback_helpers.ts` prepara scheda assunzione e promessa corretta di stima orientativa futura
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_labor_cost_workbench.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/assistant_groq_fallback_helpers.ts --max-warnings=0`
 - Prossimo passo consigliato:
-- dopo verde e push, applicare migrazioni in ambiente controllato, caricare fisicamente i PDF nello storage indicato e poi aprire `N.labor.cost.1` per lettura governata/stima orientativa
+- dopo verde e push, caricare i PDF nello storage indicato, mettere in review le fonti corrette e progettare il collegamento reale tra viste reviewed/citable e calcolo orientativo
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -694,6 +690,8 @@
 - In `N.fallback.owner.1` Nora riallinea i fallback locali e la meta-capability su richieste vere del titolare: assunzioni, food cost, turni, "oggi" come follow-up e domanda su cosa puo fare il motore avanzato
 - In `N.fallback.owner.2` Nora rende operativo il fallback sul costo assunzione: prepara una scheda con dati presi, dati mancanti, tabella e prossima mossa, senza linguaggio tecnico e senza inventare importi
 - In `N.sources.official.1` WePAX riceve schema e seed governati per fonti lavoro/CCNL, livelli, extra/surroga, parametri costo e reference cases, tutti in draft e non citabili finche non revisionati
+- In `N.sources.official.1` le migrazioni sono state applicate anche a Supabase remoto con `npx supabase db push --include-all`; le righe restano draft/non citabili
+- In `N.labor.cost.1` Nora riceve un workbench costo assunzione: scheda vera subito, stima orientativa solo con fonti/parametri governati, avviso sugli scostamenti e consulente per dato preciso
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

@@ -94,7 +94,7 @@ function buildLaborCostPreparationAnswer(args: {
     `Figura: ${role || "da confermare"}`,
     `Livello: ${level ? `${level} livello` : "da confermare"}`,
     `Ore: ${weeklyHours ? `${weeklyHours} ore settimanali` : "da confermare"}`,
-    "Fonte costo: manca tabella CCNL/indicazione consulente",
+    "Fonte costo: serve fonte governata revisionata o indicazione del consulente",
   ];
 
   const blockingQuestion =
@@ -103,7 +103,7 @@ function buildLaborCostPreparationAnswer(args: {
       : "Per chiuderla mi manca il dato operativo: ruolo e ore settimanali, se non li hai gia scritti.";
 
   return [
-    "Ok, te la preparo. Non ti do un numero finto: ti preparo la scheda che serve per arrivare al costo vero.",
+    "Ok, te la preparo davvero. Non ti do un numero finto: ti metto in mano la scheda che serve per arrivare al costo azienda.",
     "",
     "Dati gia presi:",
     ...knownRows.map((row) => `- ${row}`),
@@ -116,8 +116,11 @@ function buildLaborCostPreparationAnswer(args: {
     `| Orario | ${weeklyHours ? `${weeklyHours} ore/settimana` : "mancante"} | Ore settimanali e periodo |`,
     "| Paga base/lordo | mancante | Tabella CCNL o dato del consulente |",
     "| Contributi e oneri | mancante | Parametri del consulente |",
-    "| 13a/14a, ferie, TFR | da verificare | Regole applicate al contratto |",
-    "| Costo azienda | non calcolabile ora | Si calcola solo dopo le voci sopra |",
+    "| 13a/14a, ferie, TFR | da verificare | Regole applicate al contratto e al locale |",
+    "| Costo azienda orientativo | non calcolabile ora | Si calcola solo quando le voci sopra sono governate |",
+    "| Verifica finale | consulente | Serve per il dato preciso di busta/costo |",
+    "",
+    "Quando avrò paga/lordo e parametri governati, ti preparo anche il totale mensile e annuo orientativo. Lo tratterò come stima di massima: può avere piccoli scostamenti per aliquote, INAIL, sede, agevolazioni, assenze o impostazioni del consulente. Per il numero preciso si passa sempre dal consulente del lavoro.",
     "",
     `Prossima mossa: ${blockingQuestion}`,
   ].join("\n");
