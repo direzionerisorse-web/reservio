@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `5d0bff7`
+- Ultimo commit Nora pushato noto in continuita: `3f31b0a`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.fallback.owner.1`
-- Stato step: chiuso localmente; fallback owner/capability riallineato su assunzioni, food cost, turni e motore avanzato senza allargare il runtime grande
+- Step corrente: `N.fallback.owner.2`
+- Stato step: chiuso localmente; fallback owner sul costo assunzione reso operativo, senza linguaggio tecnico e senza numeri inventati
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -46,7 +46,9 @@
 - Director 2050: card piu leggibili per fase reale del turno, action queue utile, meno rumore, memoria e segnali vivi
 - AI Docs: guide reali per wizard e procedure vive, collegate ai controlli veri dei moduli
 - Analytics/Future Intelligence: Service Radar, Forecast Engine, heatmap e funnel su HACCP, Start/End, controlli e criticita
-- Futuro stabile: menu locale, Marketing AI e Procurement/Suppliers solo dopo i blocchi core vivi
+- Futuro stabile: menu locale, Marketing AI, Procurement/Suppliers e comunicazione operativa interna solo dopo i blocchi core vivi
+- Backlog post-Nora comunicazione proprietaria: `W.communication.1` / `Director.ops.inbox.1`, una Ops Inbox WePAX tenant-safe per messaggi interni, card azionabili, avvisi, criticita, riordini, presa in carico e link sicuri fornitori
+- Scopo: evitare API WhatsApp/SMS a pagamento per la comunicazione interna; usare canali esterni solo quando destinatari fuori WePAX devono essere raggiunti davvero
 
 ## Mappa Operativa
 - Obiettivo del blocco: far perdere meno spesso il filo operativo a Nora tra uno scambio e il successivo
@@ -548,6 +550,9 @@
 - `3_groq_and_rag.ts` passa solo `previousUserMessage` a `buildContextAwareAdvancedMotorFailureAnswer`, senza aggiungere nuovi segnali pesanti al monolite
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_meta_capability.ts app/api/assistant_v7/assistant_groq_fallback_helpers.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - verifica comportamentale eseguita sulle frasi reali: assunzioni -> `capability_labor`, food cost -> `capability_food_cost`, motore avanzato -> `capability_general`, fallback food cost non-docs, "oggi" dopo turni -> planning di oggi
+- In `N.fallback.owner.2` Nora non dice piu solo "posso aiutarti" sui costi assunzione: prepara una scheda con ruolo/livello/ore gia presi, dati mancanti, tabella di lavoro e prossima mossa
+- `N.fallback.owner.2` toglie dal fallback owner il linguaggio tecnico da sviluppatore e mantiene fail-closed su CCNL, paga base, contributi, 13a/14a, TFR e costo azienda senza fonte/consulente
+- verifica comportamentale eseguita: domanda diretta costo assunzione non diventa meta-capability; `ok preparalo/preparala` eredita il contesto; chef de rang 4 livello 40 ore produce scheda con dati presi
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning

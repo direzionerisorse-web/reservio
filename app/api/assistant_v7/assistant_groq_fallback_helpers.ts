@@ -40,6 +40,89 @@ export function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
   return null;
 }
 
+function detectLaborCostPreparationIntent(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}): boolean {
+  const current = args.userMessage;
+  const previous = args.previousUserMessage;
+  const asksToPrepare =
+    /\b(ok|si|sì|va bene|procedi|prepara|preparalo|preparala|fallo|falla|costruisci|imposta)\b/i.test(
+      current,
+    );
+  const previousWasLabor =
+    /\b(assunzioni|assunzione|assumere|contratto|ccnl|costo lavoro|costo azienda|netto|contributi|livello|13a|14a|prova|chef de rang|cameriere|cuoco|commis|sala|cucina)\b/i.test(
+      previous,
+    );
+
+  return asksToPrepare && previousWasLabor;
+}
+
+function pickLaborField(source: string, patterns: RegExp[]): string | null {
+  for (const pattern of patterns) {
+    const match = source.match(pattern);
+    const value = match?.[1] || match?.[0];
+    if (value) return value.trim();
+  }
+
+  return null;
+}
+
+function buildLaborCostPreparationAnswer(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}): string {
+  const sourceText = `${args.previousUserMessage} ${args.userMessage}`;
+  const level = pickLaborField(sourceText, [
+    /\b(\d+)\s*(?:°|º|o|a)?\s*livello\b/i,
+    /\blivello\s*(\d+)\b/i,
+  ]);
+  const weeklyHours = pickLaborField(sourceText, [
+    /\b(\d{1,2})\s*(?:ore|h)\s*(?:settimanali|a settimana|settimana)?\b/i,
+  ]);
+  const role = pickLaborField(sourceText, [
+    /\b(chef de rang)\b/i,
+    /\b(commis di sala|commis)\b/i,
+    /\b(cameriere|cameriera)\b/i,
+    /\b(maitre|maître)\b/i,
+    /\b(cuoco|cuoca|aiuto cuoco|aiuto cuoca)\b/i,
+    /\b(lavapiatti)\b/i,
+    /\b(barista|barman|bartender)\b/i,
+  ]);
+
+  const knownRows = [
+    `Figura: ${role || "da confermare"}`,
+    `Livello: ${level ? `${level} livello` : "da confermare"}`,
+    `Ore: ${weeklyHours ? `${weeklyHours} ore settimanali` : "da confermare"}`,
+    "Fonte costo: manca tabella CCNL/indicazione consulente",
+  ];
+
+  const blockingQuestion =
+    role && level && weeklyHours
+      ? "Mandami la paga base o la tabella del consulente per questo livello e ti completo la stima economica."
+      : "Per chiuderla mi manca il dato operativo: ruolo e ore settimanali, se non li hai gia scritti.";
+
+  return [
+    "Ok, te la preparo. Non ti do un numero finto: ti preparo la scheda che serve per arrivare al costo vero.",
+    "",
+    "Dati gia presi:",
+    ...knownRows.map((row) => `- ${row}`),
+    "",
+    "Tabella di lavoro:",
+    "| Voce | Stato | Cosa serve |",
+    "| --- | --- | --- |",
+    `| Ruolo | ${role || "mancante"} | Figura da assumere |`,
+    `| Livello | ${level ? `${level} livello` : "mancante"} | Livello corretto da CCNL/consulente |`,
+    `| Orario | ${weeklyHours ? `${weeklyHours} ore/settimana` : "mancante"} | Ore settimanali e periodo |`,
+    "| Paga base/lordo | mancante | Tabella CCNL o dato del consulente |",
+    "| Contributi e oneri | mancante | Parametri del consulente |",
+    "| 13a/14a, ferie, TFR | da verificare | Regole applicate al contratto |",
+    "| Costo azienda | non calcolabile ora | Si calcola solo dopo le voci sopra |",
+    "",
+    `Prossima mossa: ${blockingQuestion}`,
+  ].join("\n");
+}
+
 export function buildContextAwareAdvancedMotorFailureAnswer(args: {
   userMessage: string;
   parsed: ParsedIntent;
@@ -92,7 +175,11 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
   const asksLabor =
     /\b(assunzioni|assunzione|assumere|contratto|ccnl|costo lavoro|costo azienda|netto|contributi|livello|13a|14a|prova)\b/i.test(
       userMessage,
-    );
+    ) ||
+    detectLaborCostPreparationIntent({
+      userMessage,
+      previousUserMessage,
+    });
   const asksFoodCost =
     /\b(food cost|menu|piatto|ricetta|margine|prezzo consigliato|costo piatto)\b/i.test(
       userMessage,
@@ -111,21 +198,15 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     );
 
   if (asksLabor) {
-    return [
-      "Il motore avanzato non sta rispondendo, ma qui non ti lascio sul generico: sulle assunzioni posso aiutarti a preparare il lavoro senza inventare numeri.",
-      "",
-      "Per una risposta seria separiamo tre cose:",
-      "1. ruolo e livello richiesto",
-      "2. ore, periodo e tipo di contratto",
-      "3. fonte/procedura del consulente o CCNL governato",
-      "",
-      "Posso prepararti subito una tabella con input, dati mancanti, calcoli ammessi e verifica da fare col consulente. Il dato bloccante adesso e: che figura o livello vuoi valutare?",
-    ].join("\n");
+    return buildLaborCostPreparationAnswer({
+      userMessage,
+      previousUserMessage,
+    });
   }
 
   if (asksFoodCost) {
     return [
-      "Il motore avanzato non sta rispondendo, ma sul food cost posso comunque guidarti in modo pratico.",
+      "Sul food cost posso guidarti in modo pratico, senza inventare prezzi o rese.",
       "",
       "Per costruire il piatto servono dati reali, non stime inventate:",
       "1. ricetta e grammature",
@@ -146,7 +227,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
           : "il turno";
 
     return [
-      `Il motore avanzato non sta rispondendo, ma sui turni posso impostare una base operativa per ${dayLabel}.`,
+      `Sui turni posso impostare una base operativa per ${dayLabel}.`,
       "",
       "Partiamo dai dati che servono davvero:",
       "1. coperti/prenotazioni e fasce forti",
@@ -159,7 +240,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (asksAdvancedCapability) {
     return [
-      "Quando il motore avanzato e attivo posso aiutarti su molto piu del manuale.",
+      "Posso aiutarti su molto piu del manuale, restando dentro il lavoro reale del locale.",
       "",
       "Le aree vive sono: servizio, prenotazioni, tavoli, staff/turni, menu, food cost, margini, eventi, fornitori, clienti difficili, HACCP e decisioni da titolare.",
       "",
@@ -176,7 +257,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage.includes("cosa manca")
     ) {
       return [
-        "In questo momento Nora non riesce a usare il motore avanzato, ma ti aiuto con la pagina HACCP aperta.",
+        "Ti aiuto con la pagina HACCP aperta, restando sui dati che vediamo.",
         "",
         "1. Guarda prima il riquadro **Mancanti** nel quadro del giorno.",
         "2. Controlla poi il **Percorso HACCP** per vedere quali fasi risultano ancora incomplete.",
@@ -195,7 +276,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage.includes("temperature")
     ) {
       return [
-        "In questo momento Nora non riesce a usare il motore avanzato, ma ti aiuto con la pagina HACCP aperta.",
+        "Ti aiuto con la pagina HACCP aperta, restando sui dati che vediamo.",
         "",
         "1. Vai alla fase **Temperature** nel percorso HACCP del giorno.",
         "2. Controlla il riepilogo del giorno per vedere se ci sono anomalie o punti da verificare.",
@@ -245,7 +326,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (onServiceStart) {
     return [
-      "In questo momento Nora non riesce a usare il motore avanzato, ma ti aiuto a partire dal servizio aperto.",
+      "Ti aiuto a partire dal servizio aperto, con quello che abbiamo davanti.",
       "",
       "1. Guarda prima il quadro iniziale del turno.",
       "2. Controlla priorita, prenotazioni e punti critici prima di allargarti.",
@@ -255,7 +336,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (onServiceEnd) {
     return [
-      "In questo momento Nora non riesce a usare il motore avanzato, ma ti aiuto dalla chiusura turno.",
+      "Ti aiuto dalla chiusura turno, con quello che abbiamo davanti.",
       "",
       "1. Parti dal riepilogo finale del servizio.",
       "2. Controlla cosa e rimasto aperto o non chiuso bene.",
@@ -265,7 +346,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (onDirector || onCockpit) {
     return [
-      "In questo momento Nora non riesce a usare il motore avanzato, ma ti aiuto dal quadro operativo aperto.",
+      "Ti aiuto dal quadro operativo aperto, senza allargare inutilmente.",
       "",
       "1. Parti da priorita e pressione del turno.",
       "2. Non leggere tutto insieme: scegli prima il collo di bottiglia piu vivo.",
@@ -275,7 +356,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (onDocs) {
     return [
-      "In questo momento Nora non riesce a usare il motore avanzato, ma posso guidarti dal contenuto aperto.",
+      "Posso guidarti dal contenuto aperto, senza inventare passaggi che non vediamo.",
       "",
       "1. Dimmi il punto preciso che vuoi chiarire.",
       "2. Restiamo sul pezzo del documento gia aperto.",
@@ -284,8 +365,8 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
   }
 
   return [
-    "In questo momento Nora non riesce a usare il motore avanzato.",
+    "Non ho abbastanza base reale per andare avanti bene.",
     "",
-    "Restiamo pratici: dimmi il punto operativo da stringere e ti porto avanti senza allargarci.",
+    "Dimmi il punto operativo da chiudere e ti preparo subito il prossimo passaggio concreto.",
   ].join("\n");
 }

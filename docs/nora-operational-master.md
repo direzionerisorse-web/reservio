@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `5d0bff7`
+- Ultimo commit Nora pushato noto: `3f31b0a`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -99,6 +99,10 @@
 - Direzione alta dopo Nora:
 - completare Nora come AI proprietaria indipendente del ristorante: pensa, ragiona, consiglia, agisce, ricorda, prevede, anticipa e crea entro limiti tenant-safe e fontati
 - poi riprendere la roadmap globale in ordine: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, quindi estensioni menu/marketing/procurement
+- backlog post-Nora aggiunto: `W.communication.1` / `Director.ops.inbox.1`, sistema proprietario interno di comunicazione operativa WePAX
+- non clone chat generica: Ops Inbox tenant-safe con messaggi, card azionabili, stati, priorita, destinatari, presa in carico, avvisi, criticita, riordini e link sicuri fornitori
+- obiettivo: ridurre dipendenza da WhatsApp/SMS/API a pagamento per comunicazioni interne; usare canali esterni solo per clienti/fornitori fuori WePAX quando serve raggiungerli davvero
+- Nora/Director dovranno poter creare card interne come riordino, avviso cucina/sala, criticita HACCP, staff scoperto, passaggio consegne, approvazione titolare e azione immediata tracciabile
 - Nessun modulo futuro deve essere marketing di superficie: deve avere dati reali, provenance, memoria, azioni controllate e spiegabilita
 
 ## Pipeline Unica
@@ -580,7 +584,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.fallback.owner.1` Riallineamento fallback owner/capability: Nora non deve cadere nel "contenuto aperto" o nel perimetro vecchio quando il titolare chiede assunzioni, food cost, turni o cosa puo fare il motore avanzato
+- `N.fallback.owner.2` Fallback owner operativo: Nora non deve dire solo "posso aiutarti"; quando il titolare chiede di preparare un costo assunzione, produce una scheda utile con noto, mancante, tabella e prossima mossa
 - Fase successiva consigliata:
 - testare dal tenant reale domande da titolare leggendo `NORA_OWNER_OPERATING_RESPONSE_CONTRACT_PROBE`, `NORA_OWNER_OPERATING_RESPONSE_CONTRACT`, `NORA_RESTAURANT_APPRENTICESHIP_REHEARSAL`, `NORA_RESTAURANT_APPRENTICESHIP`, `NORA_TRUTH_PROVENANCE_CONTRACT`, `NORA_DATA_FIRST_SOURCE_CONTRACT`, `NORA_HUMAN_RESPONSE_MOVES`, `NORA_HUMAN_RESPONSE_REHEARSAL` e risposta finale prima di progettare `N.sources.official.1`
 - Nora deve ricordare meglio:
@@ -614,8 +618,8 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.fallback.owner.1`
-- Obiettivo: correggere le risposte deterministiche e di fallback viste nello scambio reale Nora/titolare, evitando risposte generiche da manuale o vecchio perimetro quando il motore avanzato non risponde
+- Nome blocco: `N.fallback.owner.2`
+- Obiettivo: rendere operative le risposte locali sui costi assunzione, senza linguaggio tecnico da sviluppatore e senza promettere aiuto per poi non preparare nulla
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
@@ -624,21 +628,20 @@
 - non importare fonti esterne non controllate
 - non ingrandire `3_groq_and_rag.ts`: ammesso solo passaggio mirato di `previousUserMessage` al fallback per continuita conversazionale
 - Criterio di riuscita:
-- `detectNoraMetaCapabilityIntent` riconosce assunzioni/costo lavoro e food cost/menu come capability proprie, non come help generico
-- la capability generale non limita piu Nora a servizio, prenotazioni, tavoli e turni: include menu, food cost, margini, eventi, fornitori, clienti difficili e decisioni da titolare
-- il fallback di motore avanzato riconosce prima assunzioni/CCNL/costo lavoro, food cost/menu, turni/staff e capability del motore avanzato, poi solo dopo torna ai fallback di pagina/documento
-- se l'utente risponde solo "oggi" dopo un messaggio sui turni, Nora usa il messaggio precedente e resta su planning di oggi invece di riaprire una risposta generica su schermata aperta
-- assunzioni/CCNL restano fail-closed: Nora prepara struttura, input, dati mancanti e verifica consulente/fonte, senza inventare netto, contributi, prova, livelli o costo azienda
-- food cost resta data-first: Nora chiede piatto, ricetta/grammature, costi ingredienti, resa/scarto, porzioni e prezzo/margine invece di inventare dati
+- la domanda diretta "quanto mi costa assumere un 4 livello?" non viene piu assorbita come semplice domanda sulle capacita di Nora
+- `ok preparalo/preparala` dopo una domanda di assunzione eredita il contesto e prepara davvero la scheda
+- se Nora ha ruolo, livello e ore, li riporta come dati gia presi; se mancano, li marca come mancanti senza fingere importi
+- la risposta non cita piu "motore avanzato" nei fallback owner: parla al ristoratore, non allo sviluppatore
+- il costo azienda resta fail-closed: senza paga base/tabella CCNL o dato del consulente Nora prepara la struttura ma non inventa numeri
 - Implementazione locale chiusa in questo step:
-- `assistant_meta_capability.ts` aggiunge `capability_labor`, `capability_food_cost` e amplia `capability_general`
-- `assistant_groq_fallback_helpers.ts` aggiunge fallback deterministici owner-aware per assunzioni, food cost, turni e capability motore avanzato prima del fallback docs
-- `3_groq_and_rag.ts` passa `previousUserMessage` a `buildContextAwareAdvancedMotorFailureAnswer` per mantenere il filo su risposte brevi come "oggi"
+- `assistant_meta_capability.ts` non intercetta piu la domanda diretta "quanto mi costa assumere..." come meta-capability
+- `assistant_groq_fallback_helpers.ts` aggiunge continuita su `preparalo/preparala`, estrazione base di ruolo/livello/ore e tabella assunzione pronta
+- il fallback generico non usa piu la formula tecnica "motore avanzato" come risposta finale se non ha base sufficiente
 - aggiornati i tre documenti di continuita
 - verifica mirata eseguita: `npx eslint app/api/assistant_v7/assistant_meta_capability.ts app/api/assistant_v7/assistant_groq_fallback_helpers.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
-- verifica comportamentale eseguita su frasi reali dello scambio: "assunzioni" -> `capability_labor`, "food cost" -> `capability_food_cost`, "motore avanzato su cosa puo rispondere" -> `capability_general`, fallback food cost non usa piu docs, "oggi" dopo "turni" resta su turni di oggi
+- verifica comportamentale eseguita su frasi reali: "quanto mi costa assumere un 4 livello" -> non meta-capability; "ok preparalo" -> scheda assunzione; "chef de rang 4 livello 40 ore settimanali" -> scheda con dati presi; "ok preparala" -> resta sulla scheda e chiede paga base/tabella consulente
 - Prossimo passo consigliato:
-- dopo verde e push, riprovare dal tenant reale lo stesso scambio Nora/titolare e confrontare risposta finale, fallback, `noraOwnerOperatingResponseContract*`, `noraRestaurantApprenticeship*`, truth provenance, data-first e human moves
+- dopo verde e push, riprovare dal tenant reale lo stesso scambio Nora/titolare e verificare che Nora prepari la scheda invece di chiedere ancora cosa deve fare
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -687,6 +690,7 @@
 - In `N.owner.1` Nora riceve un contratto di risposta operativa da titolare: apertura con posizione, noto/mancante, domanda bloccante, prossima mossa, output utile e divieti osservabili prima della risposta finale
 - In `N.owner.2` Nora riceve un probe del contratto owner: 10 casi da titolare verificano mode, scenario, mossa umana, noto/mancante, domanda bloccante, prossima mossa, no numeri inventati, guardrail regolati e voce da ristoratore
 - In `N.fallback.owner.1` Nora riallinea i fallback locali e la meta-capability su richieste vere del titolare: assunzioni, food cost, turni, "oggi" come follow-up e domanda su cosa puo fare il motore avanzato
+- In `N.fallback.owner.2` Nora rende operativo il fallback sul costo assunzione: prepara una scheda con dati presi, dati mancanti, tabella e prossima mossa, senza linguaggio tecnico e senza inventare importi
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

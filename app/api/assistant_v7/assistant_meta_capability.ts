@@ -46,7 +46,7 @@ export function detectNoraMetaCapabilityIntent(
     /\b(assunzioni|assunzione|assumere|personale|contratto|ccnl|costo lavoro|costo azienda|contributi|netto|livello)\b/.test(
       text,
     ) &&
-    /\b(aiutarmi|aiutare|puoi|posso|sai|come|quanto)\b/.test(text);
+    /\b(aiutarmi|aiutare|puoi|posso|sai|come)\b/.test(text);
   const looksFoodCostCapabilityRequest =
     /\b(food cost|menu|piatto|ricetta|margine|prezzo consigliato|costo piatto)\b/.test(
       text,
@@ -190,9 +190,9 @@ function buildNoraMetaCapabilityAnswer(intent: NoraMetaCapabilityIntent): string
 
     case "capability_labor":
       return [
-        "Sì, ti posso aiutare sulle assunzioni, ma nel modo giusto: preparo struttura, dati da raccogliere e tabella di calcolo senza inventare CCNL, netto, contributi, prova o costo azienda.",
-        "Per partire bene mi serve il dato bloccante: figura/ruolo, livello richiesto, ore settimanali e se hai una fonte o indicazione del consulente del lavoro.",
-        "Se manca la fonte governata, ti accompagno comunque: separo noto, mancante e percorso di verifica.",
+        "Sì, ti aiuto davvero: posso prepararti una scheda assunzione con ruolo, livello, ore, dati mancanti, controllo col consulente e tabella pronta per il costo.",
+        "Per non spararti numeri inventati, mi servono almeno ruolo, livello, ore settimanali e la base del consulente o del CCNL applicato.",
+        "Se mi dai questi dati, preparo subito la scheda di lavoro e ti dico esattamente cosa manca per arrivare al costo azienda.",
       ].join("\n\n");
 
     case "capability_food_cost":

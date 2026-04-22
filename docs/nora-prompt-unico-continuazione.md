@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `5d0bff7`
+- Ultimo commit Nora pushato noto: `3f31b0a`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -37,7 +37,10 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Director 2050: card piu leggibili per fase reale del turno, action queue utile, meno rumore, memoria, service flows e segnali vivi
 - AI Docs: guide vere per moduli/wizard/procedure collegate ai controlli reali
 - Memory/Forecast: carryover/follow-up/payload strutturati, Service Radar, Forecast Engine, heatmap e funnel
-- Futuro stabile: menu locale, Marketing AI e Procurement/Suppliers solo dopo i blocchi core vivi
+- Futuro stabile: menu locale, Marketing AI, Procurement/Suppliers e comunicazione operativa interna solo dopo i blocchi core vivi
+- Backlog post-Nora: `W.communication.1` / `Director.ops.inbox.1`, sistema proprietario WePAX di comunicazione interna, non clone chat generica
+- Componenti desiderati: Ops Inbox tenant-safe, card azionabili, stati, destinatari/reparti, priorita, presa in carico, avvisi, criticita, riordini, link sicuri fornitori e notifiche web dove possibile
+- Obiettivo: evitare API WhatsApp/SMS a pagamento per comunicazioni interne; usare canali esterni solo per clienti/fornitori fuori WePAX quando serve raggiungerli davvero
 - Calcoli futuri da tenere in traiettoria Nora:
 - CCNL/costo assunzione: costo azienda, netto in busta, contributi, periodo di prova, 13a/14a, ferie, malattia, busta paga e qualsiasi livello richiesto richiedono fonti/versioni governate o consulente/procedura tenant; nessun livello va hardcoded
 - Menu/food cost: ricette, ingredienti, grammature, resa/scarto, porzioni, prezzo vendita, margine, tabelle e file scaricabili vanno gestiti con dati reali del tenant o input utente
@@ -228,7 +231,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `5d0bff7`
+- ultimo commit Nora pushato noto: `3f31b0a`
 - ultimo commit main noto al passaggio: `0c38f15`
 - quadro strategico globale: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -287,6 +290,9 @@ Stato reale da assumere come base:
 - `N.fallback.owner.1` ha corretto i fallback emersi nello scambio reale Nora/titolare: assunzioni/costo lavoro, food cost/menu, turni/staff, domanda su cosa puo fare il motore avanzato e follow-up corto "oggi" dopo turni
 - `N.fallback.owner.1` impedisce al fallback docs "contenuto aperto" di prevalere su richieste da ristoratore quando il motore avanzato non risponde; CCNL resta fail-closed e food cost resta data-first
 - verifica comportamentale eseguita: "assunzioni" -> `capability_labor`, "food cost" -> `capability_food_cost`, "motore avanzato su cosa puo rispondere" -> `capability_general`, fallback food cost non-docs, "oggi" dopo turni -> planning di oggi
+- `N.fallback.owner.2` ha corretto il caso "quanto mi costa assumere un 4 livello? / ok preparalo / chef de rang 4 livello 40 ore / ok preparala": Nora prepara una scheda assunzione con dati presi, dati mancanti, tabella e prossima mossa
+- `N.fallback.owner.2` evita linguaggio tecnico da sviluppatore nel fallback owner e non cita il motore avanzato quando deve parlare al ristoratore
+- `N.fallback.owner.2` resta fail-closed: senza paga base/tabella CCNL o dato del consulente non inventa costo azienda, netto, contributi, 13a/14a, TFR o prova
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -403,6 +409,7 @@ Regole vive:
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - riprovare dal tenant reale lo scambio Nora/titolare che ha generato `N.fallback.owner.1`: assunzioni, food cost, cosa puo fare il motore avanzato, turni e follow-up "oggi"
+- riprovare anche lo scambio che ha generato `N.fallback.owner.2`: "quanto mi costa assumere un 4 livello?", "ok preparalo", "chef de rang 4 livello 40 ore settimanali", "ok preparala"
 - poi testare `N.owner.2`, `N.owner.1`, `N.apprentice.2`, `N.apprentice.1`, `N.truth.1`, `N.data.1`, `N.human.2`, `N.human.1`, `N.restaurant.10`, `N.restaurant.9.check`, `N.restaurant.9` e la risposta finale su domande da titolare, servizio/pass, menu/margine, staff, fornitore/scorte, cliente difficile, evento, HACCP, privacy/GDPR, CCNL/costo assunzione e NAS/ASL senza fonte regolata citabile
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
 - dopo evidenza reale, tornare ai casi eventi/staff/riordini/consegne/memoria del turno dopo o aprire solo il disegno governato di `N.sources.official.1`
