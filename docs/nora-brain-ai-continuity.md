@@ -620,6 +620,7 @@
 - Fix runtime successivo: la lane accetta anche righe gia promosse `reviewed/practice_band` nella stessa tabella, per non perdere ambienti dove la promotion e gia passata; `exportable` resta vero solo per righe reviewed/practice/governed/validated
 - Fix follow-up: `qa`, `4`, `40` e `40 ore` possono completare livello/ore se arrivano dopo un turno colloquio coerente
 - Fix tono: l'utente non deve vedere parole da sviluppo come fallback, lane, resolver o candidate; Nora chiede solo il dato mancante e parla da ristoratrice
+- Fix scheda export: la scheda Word/Excel diventa documento da colloquio, senza UUID ristorante, confidence o campi tecnici; il DOCX usa una tabella leggibile e note operative pulite
 - Le righe draft/candidate non sono payroll truth e non passano da `labor_cost_parameters`: servono solo per colloquio/trattativa
 - `3_groq_and_rag.ts` chiama questa lane prima di meta-capability e fallback, cosi "sono in fase di colloquio" e "ok aiutami con le assunzioni" non cadono nel generico
 - La risposta diretta mostra lordo tabellare, netto low/mid/high, costo azienda low/mid/high, scostamento, frase candidato, limite da non promettere e ipotesi mancanti

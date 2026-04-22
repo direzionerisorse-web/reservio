@@ -74,6 +74,20 @@ function extractLevel(message: string): string | null {
     normalized.match(/\bliv\.?\s*([1-7])\b/);
   if (digitLevel?.[1]) return digitLevel[1];
 
+  const wordLevels: Array<[RegExp, string]> = [
+    [/\bprimo\s+livello\b|\bun\s+primo\b/, "1"],
+    [/\bsecondo\s+livello\b|\bun\s+secondo\b/, "2"],
+    [/\bterzo\s+livello\b|\bun\s+terzo\b/, "3"],
+    [/\bquarto\s+livello\b|\bun\s+quarto\b/, "4"],
+    [/\bquinto\s+livello\b|\bun\s+quinto\b/, "5"],
+    [/\bsesto\s+super\b|\bsesto\s+s\b|\b6\s*super\b/, "6s"],
+    [/\bsesto\s+livello\b|\bun\s+sesto\b/, "6"],
+    [/\bsettimo\s+livello\b|\bun\s+settimo\b/, "7"],
+  ];
+  for (const [pattern, value] of wordLevels) {
+    if (pattern.test(normalized)) return value;
+  }
+
   if (/\b6\s*(?:super|s)\b/.test(normalized) || /\bliv(?:ello)?\s*6s\b/.test(normalized)) {
     return "6s";
   }
@@ -86,6 +100,7 @@ function extractLevel(message: string): string | null {
 
 function extractWeeklyHours(message: string): number | null {
   if (/\bfull\s*time\b/i.test(message)) return 40;
+  if (/\b4\s+0\s*(?:ore|h)?\b/i.test(message)) return 40;
 
   const match =
     message.match(/\b(20|30|40)\s*(?:ore|h)\b/i) ||
@@ -98,6 +113,25 @@ function extractWeeklyHours(message: string): number | null {
 function formatMoney(value: number | null): string {
   if (typeof value !== "number" || Number.isNaN(value)) return "n/d";
   return `${value.toFixed(2)} euro`;
+}
+
+function cleanHumanNote(value: string | null | undefined): string {
+  return String(value || "")
+    .replace(/\bMANCANTE:\s*/gi, "")
+    .replace(/\bDA_CONFERMARE_CONSULENTE\b/gi, "da confermare")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function cleanBoundaryLine(value: string | null | undefined): string {
+  const text = cleanHumanNote(value);
+  if (!text) return "";
+  if (/non promettere il netto scritto in cedolino/i.test(text)) {
+    return "Usala come fascia indicativa, non come netto garantito in busta.";
+  }
+  return text
+    .replace(/^non promettere\b/i, "Non fissare")
+    .replace(/prometti una fascia indicativa\.?$/i, "usa una fascia indicativa.");
 }
 
 function todayISO(): string {
@@ -132,12 +166,17 @@ function buildDirectAnswer(context: NoraLaborInterviewBandsContext): string | nu
   }
 
   const first = context.rows[0];
+  const phraseRow =
+    context.weeklyHours && context.rows.length > 1
+      ? context.rows.find((row) => row.hours_per_week === context.weeklyHours) || first
+      : first;
   const heading = context.weeklyHours
     ? `Per un ${context.level} livello a ${context.weeklyHours} ore, in colloquio puoi ragionare su questa fascia:`
     : `Per il ${context.level} livello ho queste fasce da colloquio:`;
-  const notes = first.notes_missing
-    ? `Ipotesi/mancanti: ${first.notes_missing}`
-    : "Ipotesi/mancanti: detrazioni personali, addizionali, INAIL, eventuali agevolazioni e impostazione finale del consulente possono spostare il numero.";
+  const cleanNotes = cleanHumanNote(phraseRow.notes_missing || first.notes_missing);
+  const notes = cleanNotes
+    ? `Da tenere presente: ${cleanNotes}`
+    : "Da tenere presente: detrazioni personali, addizionali, INAIL, eventuali agevolazioni e impostazione finale del consulente possono spostare il numero.";
   const varianceParts = [
     typeof first.net_expected_variance_pct === "number"
       ? `netto circa +/- ${first.net_expected_variance_pct.toFixed(1)}%`
@@ -152,12 +191,12 @@ function buildDirectAnswer(context: NoraLaborInterviewBandsContext): string | nu
     "",
     ...context.rows.map(buildRowAnswerLine),
     "",
-    first.candidate_phrase
-      ? `Frase da usare col candidato: ${first.candidate_phrase}`
-      : "Frase da usare col candidato: indicativamente siamo in questa fascia, poi il numero preciso lo chiudiamo sui dati personali e contrattuali.",
-    first.not_to_promise_line
-      ? `Limite da non promettere: ${first.not_to_promise_line}`
-      : "Limite da non promettere: non promettere il netto esatto scritto in busta.",
+    phraseRow.candidate_phrase
+      ? `Al candidato puoi dire: ${cleanHumanNote(phraseRow.candidate_phrase)}`
+      : "Al candidato puoi dire: indicativamente siamo in questa fascia, poi il numero preciso lo chiudiamo sui dati personali e contrattuali.",
+    cleanBoundaryLine(phraseRow.not_to_promise_line)
+      ? `Attenzione: ${cleanBoundaryLine(phraseRow.not_to_promise_line)}`
+      : "Attenzione: non fissare il netto esatto scritto in busta.",
     varianceParts.length ? `Scostamento atteso: ${varianceParts.join(", ")}.` : "",
     notes,
     "",
@@ -175,23 +214,22 @@ function buildPromptBlock(context: NoraLaborInterviewBandsContext): string {
   const rows = context.rows.slice(0, 3);
   const rowLines = rows.length
     ? rows.flatMap((row) => [
-        `- livello ${row.level_code}, ${row.hours_per_week} ore: lordo tabellare ${formatMoney(row.gross_monthly_table)}, netto indicativo low/mid/high ${formatMoney(row.net_low_monthly)} / ${formatMoney(row.net_mid_monthly)} / ${formatMoney(row.net_high_monthly)}, costo azienda low/mid/high ${formatMoney(row.employer_cost_low_monthly)} / ${formatMoney(row.employer_cost_mid_monthly)} / ${formatMoney(row.employer_cost_high_monthly)}, scostamento netto ${row.net_expected_variance_pct ?? "n/d"}%, scostamento costo ${row.employer_cost_expected_variance_pct ?? "n/d"}%, confidence ${row.confidence}, review ${row.review_status || "n/d"}`,
-        row.notes_missing ? `  ipotesi_mancanti: ${row.notes_missing}` : "",
+        `- livello ${row.level_code}, ${row.hours_per_week} ore: lordo tabellare ${formatMoney(row.gross_monthly_table)}, netto indicativo basso/centro/alto ${formatMoney(row.net_low_monthly)} / ${formatMoney(row.net_mid_monthly)} / ${formatMoney(row.net_high_monthly)}, costo azienda basso/centro/alto ${formatMoney(row.employer_cost_low_monthly)} / ${formatMoney(row.employer_cost_mid_monthly)} / ${formatMoney(row.employer_cost_high_monthly)}, scostamento netto ${row.net_expected_variance_pct ?? "n/d"}%, scostamento costo ${row.employer_cost_expected_variance_pct ?? "n/d"}%`,
+        row.notes_missing ? `  da_verificare: ${cleanHumanNote(row.notes_missing)}` : "",
         row.candidate_phrase
-          ? `  frase_colloquio: ${row.candidate_phrase}`
+          ? `  frase_per_candidato: ${cleanHumanNote(row.candidate_phrase)}`
           : "",
         row.not_to_promise_line
-          ? `  limite: ${row.not_to_promise_line}`
+          ? `  attenzione: ${cleanBoundaryLine(row.not_to_promise_line)}`
           : "",
       ]).filter(Boolean)
-    : ["- nessuna fascia candidate/interview trovata nel resolver colloquio"];
+    : ["- nessuna fascia pronta per questo livello e questo orario"];
 
   return [
     "NORA_LABOR_INTERVIEW_BANDS",
     "- version: N.labor.negotiation.3",
-    "- lane: labor_interview_negotiation",
     "- Scopo: quando il titolare e in colloquio o trattativa, Nora usa fasce da colloquio per parlare con sicurezza senza promettere un cedolino.",
-    "- Separazione: questa lane legge `labor_interview_bands` candidate/draft solo per colloquio; non e cedolino definitivo e non usa `labor_cost_parameters`.",
+    "- Separazione: queste fasce servono solo per colloquio; non sono cedolino definitivo e non sostituiscono i parametri paghe finali.",
     `- source_state: ${context.sourceState}`,
     `- exportable: ${context.exportable ? "true" : "false"}`,
     `- level: ${context.level || "mancante"}`,
@@ -200,8 +238,8 @@ function buildPromptBlock(context: NoraLaborInterviewBandsContext): string {
     ...rowLines,
     "REGOLE_RISPOSTA:",
     "- apri con una fascia concreta e utile, non con 'serve il consulente'",
-    "- separa sempre lordo tabellare, netto indicativo low/mid/high e costo azienda low/mid/high",
-    "- includi scostamento atteso, candidate_phrase, not_to_promise_line e ipotesi mancanti",
+    "- separa sempre lordo tabellare, netto indicativo basso/centro/alto e costo azienda basso/centro/alto",
+    "- includi scostamento atteso, frase da dire al candidato, attenzione da non promettere e dati da verificare",
     "- dichiara che possono esserci scostamenti per addizionali, detrazioni, INAIL, agevolazioni, contratto finale e situazione personale",
     "- il consulente resta conferma finale per cedolino/contratto, non blocco iniziale per parlare col candidato",
     "- non proporre export Excel/Word se la riga non e ancora pronta per la scheda scaricabile",

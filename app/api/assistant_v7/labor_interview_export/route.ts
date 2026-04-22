@@ -1,5 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
+import {
+  Document,
+  HeadingLevel,
+  Packer,
+  Paragraph,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+} from "docx";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 type LaborInterviewBand = {
@@ -47,34 +57,55 @@ function formatMoneyText(value: number | null): string {
   return formatted ? `${formatted} euro` : "n/d";
 }
 
-function buildCsv(args: {
-  restaurantId: string;
-  level: string;
-  rows: LaborInterviewBand[];
-}): string {
+function cleanHumanNote(value: string | null | undefined): string {
+  return String(value || "")
+    .replace(/\bMANCANTE:\s*/gi, "")
+    .replace(/\bDA_CONFERMARE_CONSULENTE\b/gi, "da confermare")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function compactCandidatePhrase(row: LaborInterviewBand): string {
+  return (
+    cleanHumanNote(row.candidate_phrase) ||
+    `Per ${row.hours_per_week.toFixed(0)} ore siamo indicativamente in questa fascia. Il numero preciso si chiude sui dati personali e contrattuali.`
+  );
+}
+
+function compactBoundary(row: LaborInterviewBand): string {
+  const text = cleanHumanNote(row.not_to_promise_line);
+  if (/non promettere il netto scritto in cedolino/i.test(text)) {
+    return "Usala come fascia indicativa, non come netto garantito in busta.";
+  }
+  return (
+    text
+      .replace(/^non promettere\b/i, "Non fissare")
+      .replace(/prometti una fascia indicativa\.?$/i, "usa una fascia indicativa.") ||
+    "Non fissare il netto esatto in busta: usa una fascia indicativa."
+  );
+}
+
+function buildCsv(rows: LaborInterviewBand[]): string {
   const headers = [
-    "restaurant_id",
-    "level_code",
-    "hours_per_week",
-    "gross_monthly_table",
-    "net_low_monthly",
-    "net_mid_monthly",
-    "net_high_monthly",
-    "employer_cost_low_monthly",
-    "employer_cost_mid_monthly",
-    "employer_cost_high_monthly",
-    "confidence",
-    "candidate_phrase",
-    "not_to_promise_line",
+    "livello",
+    "ore_settimanali",
+    "lordo_tabellare",
+    "netto_basso",
+    "netto_centro",
+    "netto_alto",
+    "costo_azienda_basso",
+    "costo_azienda_centro",
+    "costo_azienda_alto",
+    "frase_colloquio",
+    "attenzione",
   ];
 
   const lines = [
     headers.join(";"),
-    ...args.rows.map((row) =>
+    ...rows.map((row) =>
       [
-        args.restaurantId,
         row.level_code,
-        row.hours_per_week.toFixed(2),
+        row.hours_per_week.toFixed(0),
         formatMoney(row.gross_monthly_table),
         formatMoney(row.net_low_monthly),
         formatMoney(row.net_mid_monthly),
@@ -82,9 +113,8 @@ function buildCsv(args: {
         formatMoney(row.employer_cost_low_monthly),
         formatMoney(row.employer_cost_mid_monthly),
         formatMoney(row.employer_cost_high_monthly),
-        row.confidence,
-        row.candidate_phrase || "",
-        row.not_to_promise_line || "",
+        compactCandidatePhrase(row),
+        compactBoundary(row),
       ]
         .map(csvEscape)
         .join(";"),
@@ -94,84 +124,96 @@ function buildCsv(args: {
   return `\uFEFF${lines.join("\n")}`;
 }
 
-function bandParagraph(row: LaborInterviewBand): Paragraph[] {
-  return [
-    new Paragraph({
-      heading: HeadingLevel.HEADING_2,
-      text: `Livello ${row.level_code} - ${row.hours_per_week.toFixed(0)} ore`,
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: `Lordo tabellare: ${formatMoneyText(row.gross_monthly_table)}`,
-        }),
-      ],
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: `Netto indicativo: ${formatMoneyText(row.net_low_monthly)} - ${formatMoneyText(row.net_high_monthly)}; centro fascia ${formatMoneyText(row.net_mid_monthly)}`,
-        }),
-      ],
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: `Costo azienda indicativo: ${formatMoneyText(row.employer_cost_low_monthly)} - ${formatMoneyText(row.employer_cost_high_monthly)}; centro fascia ${formatMoneyText(row.employer_cost_mid_monthly)}`,
-        }),
-      ],
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: row.candidate_phrase || "Indicativamente siamo in questa fascia.",
-        }),
-      ],
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({
-          bold: true,
-          text: "Limite da non promettere: ",
-        }),
-        new TextRun(row.not_to_promise_line || "Non promettere il netto scritto in cedolino."),
-      ],
-    }),
-    new Paragraph({ text: "" }),
-  ];
+function p(text: string, bold = false): Paragraph {
+  return new Paragraph({
+    spacing: { after: 120 },
+    children: [new TextRun({ text, bold })],
+  });
+}
+
+function cell(text: string, bold = false): TableCell {
+  return new TableCell({
+    children: [p(text, bold)],
+  });
+}
+
+function rangeCell(range: string, mid: string): TableCell {
+  return new TableCell({
+    children: [p(range), p(`Centro: ${mid}`)],
+  });
+}
+
+function buildBandsTable(rows: LaborInterviewBand[]): Table {
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({
+        children: [
+          cell("Ore", true),
+          cell("Lordo tabellare", true),
+          cell("Netto indicativo", true),
+          cell("Costo azienda", true),
+        ],
+      }),
+      ...rows.map(
+        (row) =>
+          new TableRow({
+            children: [
+              cell(`${row.hours_per_week.toFixed(0)} ore`),
+              cell(formatMoneyText(row.gross_monthly_table)),
+              rangeCell(
+                `${formatMoneyText(row.net_low_monthly)} - ${formatMoneyText(row.net_high_monthly)}`,
+                formatMoneyText(row.net_mid_monthly),
+              ),
+              rangeCell(
+                `${formatMoneyText(row.employer_cost_low_monthly)} - ${formatMoneyText(row.employer_cost_high_monthly)}`,
+                formatMoneyText(row.employer_cost_mid_monthly),
+              ),
+            ],
+          }),
+      ),
+    ],
+  });
 }
 
 async function buildDocx(args: {
-  restaurantId: string;
   level: string;
   rows: LaborInterviewBand[];
 }): Promise<Buffer> {
+  const singleRow = args.rows.length === 1 ? args.rows[0] : null;
+  const phraseRow = singleRow || args.rows[args.rows.length - 1];
+  const subtitle = singleRow
+    ? `Livello ${singleRow.level_code} - ${singleRow.hours_per_week.toFixed(0)} ore settimanali`
+    : `Livello ${args.level} - confronto 20 / 30 / 40 ore`;
+
   const doc = new Document({
     sections: [
       {
         children: [
           new Paragraph({
             heading: HeadingLevel.HEADING_1,
-            text: "Scheda assunzione da colloquio",
+            text: "Scheda colloquio assunzione",
           }),
-          new Paragraph({
-            text: `Ristorante: ${args.restaurantId}`,
-          }),
-          new Paragraph({
-            text: `Livello richiesto: ${args.level}`,
-          }),
-          new Paragraph({
-            text: "Uso: fascia pratica da colloquio. Non e un cedolino definitivo e non sostituisce il contratto finale.",
-          }),
+          p(subtitle, true),
+          p(
+            "Questa scheda serve per parlare con il candidato con una fascia credibile. Non e un cedolino definitivo e non sostituisce contratto o conferma del consulente.",
+          ),
           new Paragraph({ text: "" }),
-          ...args.rows.flatMap(bandParagraph),
+          buildBandsTable(args.rows),
+          new Paragraph({ text: "" }),
           new Paragraph({
             heading: HeadingLevel.HEADING_2,
-            text: "Nota operativa",
+            text: "Come parlarne al candidato",
           }),
+          p(compactCandidatePhrase(phraseRow)),
+          p(`Attenzione: ${compactBoundary(phraseRow)}`),
           new Paragraph({
-            text: "Le fasce possono variare per addizionali, detrazioni, INAIL, agevolazioni, contratto finale, distribuzione oraria e situazione personale del lavoratore.",
+            heading: HeadingLevel.HEADING_2,
+            text: "Da verificare prima della chiusura",
           }),
+          p(
+            "Addizionali, detrazioni personali, INAIL, eventuali agevolazioni, distribuzione oraria e situazione del lavoratore possono spostare il netto e il costo finale.",
+          ),
         ],
       },
     ],
@@ -287,7 +329,7 @@ export async function GET(req: NextRequest) {
       .join("_");
 
     if (format === "docx") {
-      const buffer = await buildDocx({ restaurantId, level, rows });
+      const buffer = await buildDocx({ level, rows });
       return new NextResponse(buffer as BodyInit, {
         status: 200,
         headers: {
@@ -299,7 +341,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const csv = buildCsv({ restaurantId, level, rows });
+    const csv = buildCsv(rows);
     return new NextResponse(csv, {
       status: 200,
       headers: {

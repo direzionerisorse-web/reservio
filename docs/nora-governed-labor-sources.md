@@ -90,6 +90,8 @@ After `N.labor.export.2`, the widget exposes the action: if `noraLaborInterviewB
 
 After `N.labor.negotiation.3`, draft/candidate rows can be used for interview conversation only. Nora must clearly frame them as operational candidate bands, not payroll truth; she must not use `labor_cost_parameters`, must not promise a payslip number, and must not ask for a consultant table before giving the candidate band if the band exists. The same resolver also accepts rows already promoted to `reviewed/practice_band`, because some live databases may have the promotion applied; export actions remain enabled only for reviewed/practice/governed/validated rows.
 
+After the export cleanup, CSV/DOCX outputs must be usable in a real hiring conversation: no restaurant UUID, no confidence/debug fields, no raw `MANCANTE` text. The DOCX should present one readable band table plus a short candidate wording and final verification notes.
+
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
 - based on governed WePAX sources available at that moment
