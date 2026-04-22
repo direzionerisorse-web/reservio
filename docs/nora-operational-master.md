@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `8e27994`
+- Ultimo commit Nora pushato noto: `0690b4d`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -584,9 +584,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.labor.params.1` Contratto parametri costo/netto: allargare la tabella parametri per costo azienda e netto lavoratore senza seminare numeri non verificati
+- `N.labor.negotiation.1` Fasce colloquio: creare struttura separata per range realistici da trattativa candidato, distinta da cedolino e payroll definitivo
 - Fase successiva consigliata:
-- chiedere a GPT/consulente un pack candidato parametri, importarlo solo draft e poi validare prima di far calcolare Nora
+- far normalizzare a GPT il pack fasce colloquio con il nuovo brief, importarlo draft e poi decidere quali righe promuovere a `practice_band`
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -618,29 +618,28 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.labor.params.1`
-- Obiettivo: preparare il contratto dati per costo azienda e netto lavoratore: parametri, assunzioni, esclusioni, precisione stima e obbligo review consulente, senza inserire aliquote inventate
+- Nome blocco: `N.labor.negotiation.1`
+- Obiettivo: dare a Nora una corsia dati per colloquio e trattativa: fasce netto/costo realistiche, frasi al candidato e limiti da non promettere, senza confonderle con cedolino definitivo
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
 - non toccare UI, routing, middleware, login, home marketing o admin
 - non fare browsing, scraping o import esterno casuale
-- non inserire contributi, INAIL, netto, detrazioni o aliquote senza fonte/consulente
-- non promuovere alcun parametro a `reviewed`
-- mantenere costo azienda e netto come future stime governate, non come verita payroll definitiva
+- non importare subito il pack GPT: prima normalizzare livelli, date e wording
+- non trattare le fasce colloquio come cedolino o promessa scritta
+- non usare leve fiscali/benefit come verita normativa se non governate
 - Criterio di riuscita:
-- `labor_cost_parameters` supporta `calculation_scope`: `employer_cost`, `worker_net`, `combined`
-- campi per mensilita lorde, ore standard, contributo lavoratore, metodo fiscale, addizionali, detrazioni, assunzioni costo azienda/netto, esclusioni e precisione
-- `estimate_precision`: `draft_assumption`, `governed_estimate`, `consultant_validated`
-- `requires_consultant_review` resta vero di default
-- documento GPT brief pronto per chiedere un pack candidato senza numeri inventati
+- nuova tabella `labor_interview_bands` per range da colloquio: lordo tabellare, netto low/mid/high, costo azienda low/mid/high, scostamenti, confidence, frase candidato e limite da non promettere
+- vista `v_nora_labor_interview_bands` legge solo righe `reviewed` con confidence `practice_band`, `governed_estimate` o `consultant_validated`
+- le righe candidate possono essere importate draft ma Nora non le usa finche non promosse
+- brief GPT per produrre CSV import-ready normalizzato
 - Implementazione locale chiusa in questo step:
-- nuova migration `supabase/migrations/202630012045_labor_cost_net_parameters_contract.sql`
-- nuovo brief `docs/nora-labor-params-gpt-brief.md`
+- nuova migration `supabase/migrations/202630012046_labor_interview_bands_schema.sql`
+- nuovo brief `docs/nora-labor-interview-bands-gpt-brief.md`
 - aggiornata guida `docs/nora-governed-labor-sources.md`
 - aggiornati i tre documenti di continuita
 - Prossimo passo consigliato:
-- dopo verde/push e applicazione migration, dare a GPT il brief e farsi produrre il pack candidato parametri costo/netto
+- dopo verde/push e applicazione migration, dare a GPT il brief fasce colloquio e farsi restituire il pack import-ready normalizzato
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -696,6 +695,7 @@
 - In `N.sources.review.1` entra una migration di review minima FIPE: rinnovo e tabelle diventano reviewed/citable, allegati reviewed/non-citable, righe livello e parametri costo restano chiusi
 - In `N.labor.levels.review.1` entra una migration di review della tabella generale FIPE: 50 righe livello generali reviewed, con controllo count, fonte citabile e somma base/contingenza/totale
 - In `N.labor.params.1` entra il contratto DB per costo azienda e netto lavoratore: scope, mensilita, ore standard, contributi, metodo fiscale, addizionali, detrazioni, assunzioni, esclusioni, precisione e review consulente
+- In `N.labor.negotiation.1` entra lo schema per fasce colloquio: range netto/costo low-mid-high, confidence, frasi da usare col candidato e limiti da non promettere
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

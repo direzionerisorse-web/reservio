@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `8e27994`
+- Ultimo commit Nora pushato noto: `0690b4d`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -311,6 +311,12 @@ Stato reale da assumere come base:
 - `N.labor.params.1` estende `labor_cost_parameters` per costo azienda e netto lavoratore senza seminare numeri: scope calcolo, mensilita, ore, contributo lavoratore, metodo fiscale, addizionali, detrazioni, assunzioni, esclusioni, precisione e review consulente
 - nuova migration viva: `supabase/migrations/202630012045_labor_cost_net_parameters_contract.sql`
 - nuovo brief GPT/consulente: `docs/nora-labor-params-gpt-brief.md`
+- `N.labor.negotiation.1` introduce una corsia distinta per il colloquio di assunzione: Nora deve poter dare fasce realistiche di netto e costo azienda utili alla trattativa, senza spacciarle per cedolino definitivo
+- nuova migration viva: `supabase/migrations/202630012046_labor_interview_bands_schema.sql`
+- nuova tabella `labor_interview_bands`: livello, ore, lordo tabellare, netto low/mid/high, costo azienda low/mid/high, scostamenti attesi, confidence, frase da dire al candidato e limite da non promettere
+- nuova vista `v_nora_labor_interview_bands`: Nora legge solo righe `reviewed`, `use_context='interview'` e confidence `practice_band`, `governed_estimate` o `consultant_validated`
+- nuovo brief GPT: `docs/nora-labor-interview-bands-gpt-brief.md`, per normalizzare le fasce colloquio candidate prima dell'import
+- il pack GPT `WePAX_Fasce_Colloquio_Pubblici_Esercizi_Candidate_Pack.zip` e utile ma non va importato com'e: va allineato a `valid_from=2025-06-01`, `valid_to=2026-05-31`, `source_key=SRC-FIPE-TAB-2024`, livelli minuscoli `qa/qb`, frasi WePAX e `review_status=draft`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -430,9 +436,10 @@ Regole vive:
 
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
-- riprovare dal tenant reale lo scambio Nora/titolare che ha generato `N.fallback.owner.1`: assunzioni, food cost, cosa puo fare il motore avanzato, turni e follow-up "oggi"
-- applicare la migration `N.labor.params.1` al DB remoto dopo push
-- far preparare a GPT il pack candidato parametri usando `docs/nora-labor-params-gpt-brief.md`, poi importarlo solo draft e validarlo con consulente prima di `N.labor.cost.2`
+- applicare la migration `N.labor.negotiation.1` al DB remoto dopo push
+- far preparare a GPT il pack import-ready usando `docs/nora-labor-interview-bands-gpt-brief.md`, poi importarlo solo `draft` e promuovere a `practice_band` solo le righe riviste come range pratico da colloquio
+- tenere separati: fonte CCNL reviewed, parametri netto/costo, fasce colloquio pratiche, cedolino definitivo
+- Nora deve evitare la risposta debole "chiedo al consulente" come blocco quotidiano: in colloquio deve dare una forchetta onesta e usabile, con ipotesi e scostamento, e riservare la conferma consulente al cedolino o al contratto finale
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
 - dopo evidenza reale, tornare ai casi eventi/staff/riordini/consegne/memoria del turno dopo o aprire solo il disegno governato di `N.sources.official.1`

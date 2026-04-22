@@ -14,6 +14,7 @@ Run the Supabase migrations in timestamp order:
 4. `supabase/migrations/202630012043_review_fipe_labor_sources.sql`
 5. `supabase/migrations/202630012044_review_fipe_general_ccnl_levels.sql`
 6. `supabase/migrations/202630012045_labor_cost_net_parameters_contract.sql`
+7. `supabase/migrations/202630012046_labor_interview_bands_schema.sql`
 
 The seed imports metadata and structured rows only. It does not upload physical PDF/XLS files.
 
@@ -57,6 +58,8 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - `aziende_minori`, `labor_extra_surroga_rates`, `labor_cost_parameters`, reference cases, declaratorie and mansionari remain separately gated.
 - `N.labor.params.1` extends `labor_cost_parameters` for employer-cost and worker-net estimates. It adds fields for calculation scope, gross months, standard weekly hours, employee contribution rate, tax method, regional/municipal addizionali, detractions policy, structured assumptions, excluded items, estimate precision and consultant-review requirement.
 - `N.labor.params.1` does not seed rates and does not promote any parameter to `reviewed`.
+- `N.labor.negotiation.1` adds `labor_interview_bands`, a separate table for hiring-interview ranges. These bands are useful for owner/candidate conversations and negotiation, not definitive payroll truth.
+- Nora can use interview bands only from `v_nora_labor_interview_bands`, which requires `review_status = 'reviewed'`, `use_context = 'interview'`, and confidence in `practice_band`, `governed_estimate`, or `consultant_validated`.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -68,6 +71,8 @@ Until the relevant rows and sources are reviewed:
 After `N.labor.levels.review.1`, Nora may use the reviewed general table rows for governed gross monthly table values (`monthly_base_pay`, `contingency`, `monthly_total`) by level and effective date. This still is not a full employer-cost or net-pay calculation.
 
 After `N.labor.params.1`, the database can hold the parameter sets needed for employer cost and worker net salary, but Nora still cannot calculate those values until reviewed parameter rows exist.
+
+After `N.labor.negotiation.1`, the database can hold interview bands for practical hiring conversations. The first GPT pack must be normalized using `docs/nora-labor-interview-bands-gpt-brief.md` before import.
 
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
@@ -83,6 +88,7 @@ After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are govern
 3. import candidate parameter rows as `draft`
 4. review/validate employer-cost and worker-net parameter rows
 5. connect `N.labor.cost.2` to the reviewed views for an orientative monthly/yearly estimate
+6. import normalized interview bands as draft, then promote selected rows to `practice_band` only after a product/business review
 
 ## Current Tables
 - `regulated_sources`: governed source metadata
@@ -90,12 +96,14 @@ After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are govern
 - `labor_extra_surroga_rates`: extra/surroga rates
 - `labor_cost_parameters`: contribution/cost parameters, still to be populated later
 - `labor_cost_reference_cases`: consultant/simulation cases for validation and tests
+- `labor_interview_bands`: practical candidate interview ranges for negotiation, separate from definitive payroll calculations
 
 ## Nora Views
 - `v_nora_regulated_sources`
 - `v_nora_labor_ccnl_levels`
 - `v_nora_labor_extra_surroga_rates`
 - `v_nora_labor_cost_parameters`
+- `v_nora_labor_interview_bands`
 
 The authoritative views use the reviewed/citable gate. The migration also enables RLS on source tables and uses security-invoker views so tenant access policies are not bypassed by accident.
 Reference cases intentionally stay outside Nora's authoritative citation views; they are for later reviewed validation/comparison flows.

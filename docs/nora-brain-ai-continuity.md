@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `8e27994`
+- Ultimo commit Nora pushato noto in continuita: `0690b4d`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.labor.params.1`
-- Stato step: chiuso localmente; contratto parametri costo/netto preparato, non pushato
+- Step corrente: `N.labor.negotiation.1`
+- Stato step: chiuso localmente; schema fasce colloquio preparato, non pushato
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -583,6 +583,12 @@
 - nessuna aliquota o parametro numerico viene seminato o promosso
 - nuova migration: `supabase/migrations/202630012045_labor_cost_net_parameters_contract.sql`
 - nuovo brief per GPT/consulente: `docs/nora-labor-params-gpt-brief.md`
+- In `N.labor.negotiation.1` viene aggiunta `labor_interview_bands`, tabella separata per fasce pratiche da colloquio e trattativa candidato:
+- campi per lordo tabellare, netto low/mid/high, costo azienda low/mid/high, scostamenti, confidence, metodo, assumptions, frase candidato e limite da non promettere
+- vista `v_nora_labor_interview_bands` legge solo righe reviewed con confidence `practice_band`, `governed_estimate` o `consultant_validated`
+- il pack GPT fasce colloquio e utile ma va normalizzato prima dell'import: level code lowercase, date WePAX, source key e wording meno "chiedo al consulente"
+- nuova migration: `supabase/migrations/202630012046_labor_interview_bands_schema.sql`
+- nuovo brief: `docs/nora-labor-interview-bands-gpt-brief.md`
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
