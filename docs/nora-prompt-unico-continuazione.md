@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `061657c`
+- Ultimo commit Nora pushato noto: `9c2d00f`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -320,6 +320,9 @@ Stato reale da assumere come base:
 - il pack GPT normalizzato `WePAX_N_labor_negotiation_1_import_ready_pack.zip` e stato controllato e convertito in seed migration: `supabase/migrations/202630012047_seed_labor_interview_bands_candidate.sql`
 - il seed importa 30 righe `draft/candidate`: livelli `qa/qb/1/2/3/4/5/6s/6/7`, ore `20/30/40`, fonte `SRC-FIPE-TAB-2024`, finestra `2025-06-01` -> `2026-05-31`
 - controllo locale seed: JSON assumptions valido, `band_key` unici, low/mid/high ordinati; campione livello 4 full time con lordo `1652.69`
+- verifica Supabase ricevuta: 30 righe `draft/candidate`; livello 4 presente su 20/30/40 ore con lordo `826.35`, `1239.52`, `1652.69`
+- nuova migration promotion: `supabase/migrations/202630012048_review_labor_interview_bands_practice.sql`
+- la promotion aggiorna a `reviewed/practice_band` solo se trova le 30 righe candidate e la fonte `SRC-FIPE-TAB-2024` e reviewed/citable
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -439,9 +442,9 @@ Regole vive:
 
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
-- applicare la seed migration `202630012047_seed_labor_interview_bands_candidate.sql` al DB remoto dopo push
-- verificare le 30 righe `draft/candidate` in `labor_interview_bands`
-- promuovere a `practice_band` solo le righe accettate come range pratico da colloquio, mantenendo chiaro che non sono cedolino definitivo
+- applicare la promotion migration `202630012048_review_labor_interview_bands_practice.sql` al DB remoto dopo push
+- verificare le 30 righe `reviewed/practice_band` in `labor_interview_bands` e in `v_nora_labor_interview_bands`
+- iniziare il collegamento runtime Nora alla vista `v_nora_labor_interview_bands` per risposte colloquio concrete
 - tenere separati: fonte CCNL reviewed, parametri netto/costo, fasce colloquio pratiche, cedolino definitivo
 - Nora deve evitare la risposta debole "chiedo al consulente" come blocco quotidiano: in colloquio deve dare una forchetta onesta e usabile, con ipotesi e scostamento, e riservare la conferma consulente al cedolino o al contratto finale
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto

@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `061657c`
+- Ultimo commit Nora pushato noto: `9c2d00f`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -636,11 +636,12 @@
 - Implementazione locale chiusa in questo step:
 - nuova migration `supabase/migrations/202630012046_labor_interview_bands_schema.sql`
 - nuova migration `supabase/migrations/202630012047_seed_labor_interview_bands_candidate.sql`
+- nuova migration `supabase/migrations/202630012048_review_labor_interview_bands_practice.sql`
 - nuovo brief `docs/nora-labor-interview-bands-gpt-brief.md`
 - aggiornata guida `docs/nora-governed-labor-sources.md`
 - aggiornati i tre documenti di continuita
 - Prossimo passo consigliato:
-- dopo verde/push e applicazione seed, verificare le 30 righe `draft/candidate`, poi promuovere solo quelle accettate a `practice_band`
+- dopo verde/push e applicazione promotion, verificare 30 righe `reviewed/practice_band` e iniziare il collegamento runtime Nora alla vista `v_nora_labor_interview_bands`
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -698,6 +699,7 @@
 - In `N.labor.params.1` entra il contratto DB per costo azienda e netto lavoratore: scope, mensilita, ore standard, contributi, metodo fiscale, addizionali, detrazioni, assunzioni, esclusioni, precisione e review consulente
 - In `N.labor.negotiation.1` entra lo schema per fasce colloquio: range netto/costo low-mid-high, confidence, frasi da usare col candidato e limiti da non promettere
 - In `N.labor.negotiation.1` entra anche il seed candidato normalizzato: 30 righe draft per livelli `qa/qb/1/2/3/4/5/6s/6/7` e ore `20/30/40`, fonte `SRC-FIPE-TAB-2024`, finestra `2025-06-01` -> `2026-05-31`
+- In `N.labor.negotiation.1` viene preparata la promozione a `reviewed/practice_band` con guardrail: richiede 30 righe candidate e fonte `SRC-FIPE-TAB-2024` reviewed/citable
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

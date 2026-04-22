@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `061657c`
+- Ultimo commit Nora pushato noto in continuita: `9c2d00f`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Step corrente: `N.labor.negotiation.1`
-- Stato step: chiuso localmente; seed fasce colloquio candidato preparato, non pushato
+- Stato step: chiuso localmente; promotion fasce colloquio practice preparata, non pushata
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -594,6 +594,9 @@
 - JSON assumptions valido, `band_key` unici e ordinamento low/mid/high valido
 - nuova migration seed: `supabase/migrations/202630012047_seed_labor_interview_bands_candidate.sql`
 - il caso campione 4 livello 40h usa lordo tabellare `1652.69`, coerente con la riga FIPE general reviewed di giugno 2025
+- Verifica Supabase ricevuta dall'utente: `draft/candidate = 30`, e livello 4 a 20/30/40 ore presente con lordo `826.35`, `1239.52`, `1652.69`
+- nuova migration promotion: `supabase/migrations/202630012048_review_labor_interview_bands_practice.sql`
+- la promotion e fail-closed: richiede 30 righe `draft/candidate` nella finestra `2025-06-01` -> `2026-05-31` e fonte `SRC-FIPE-TAB-2024` reviewed/citable prima di aggiornare a `reviewed/practice_band`
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
