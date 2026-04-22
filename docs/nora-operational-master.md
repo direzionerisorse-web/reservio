@@ -651,6 +651,7 @@
 - Fix follow-up: livello secco (`qa`, `4`) e ore nude (`20`, `30`, `40`) restano nella lane colloquio quando arrivano dopo un passaggio coerente
 - Fix tono: risposta utente senza gergo tecnico come fallback, lane, resolver o candidate; Nora parla da ristoratrice e chiede solo il dato mancante
 - Fix scheda export: DOCX/CSV ripuliti da UUID ristorante, confidence e rumore tecnico; DOCX impaginato con tabella unica, frase per il candidato e note di verifica in linguaggio naturale
+- Fix live successivo: una richiesta generale tipo "sono in fase di colloquio, mi aiuti con le retribuzioni?" non deve ereditare automaticamente l'ultimo livello/orario; il carryover di livello/ore vale solo per follow-up corti o comparativi. Numeri e scheda usano formato italiano e fraseggio meno rigido
 - `3_groq_and_rag.ts` chiama il resolver prima di meta-capability/fallback, cosi la lane colloquio non viene schiacciata dal prudenziale generico
 - `assistant_right_hemisphere_runtime.ts` espone anche `noraLaborInterviewBandsExportable`
 - `components/assistant-widget/AssistantWidgetChatBody.tsx` non mostra Excel/Word quando la fascia e draft/candidate non esportabile

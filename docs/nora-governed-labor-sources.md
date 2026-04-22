@@ -92,6 +92,8 @@ After `N.labor.negotiation.3`, draft/candidate rows can be used for interview co
 
 After the export cleanup, CSV/DOCX outputs must be usable in a real hiring conversation: no restaurant UUID, no confidence/debug fields, no raw `MANCANTE` text. The DOCX should present one readable band table plus a short candidate wording and final verification notes.
 
+After the live wording/carryover cleanup, a broad new hiring-pay question must not inherit the previous level/hours automatically. Runtime can carry previous level or hours only for short or comparative follow-ups, while exported and spoken amounts should use Italian money formatting and natural restaurant-owner wording.
+
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
 - based on governed WePAX sources available at that moment

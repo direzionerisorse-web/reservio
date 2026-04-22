@@ -65,6 +65,18 @@ function detectIntent(message: string, previousMessage = ""): boolean {
   return hasLaborSignal || (previousWasInterview && currentContinuesInterview);
 }
 
+function shouldCarryPreviousLaborDetail(message: string): boolean {
+  const text = message.toLowerCase().trim();
+  if (/^(qa|qb|6s|[1-7]|20|30|40)\s*(?:ore|h)?$/.test(text)) return true;
+  if (/^(ok|va bene|perfetto)?\s*(?:e\s*)?(?:a\s*)?(20|30|40)\s*(?:ore|h)?\??$/.test(text)) {
+    return true;
+  }
+  if (/^(ok|va bene|perfetto)?\s*(?:livello\s*)?(qa|qb|6s|[1-7])\??$/.test(text)) {
+    return true;
+  }
+  return /\b(e se|invece|allora)\b/i.test(message);
+}
+
 function extractLevel(message: string): string | null {
   const normalized = message.toLowerCase();
 
@@ -112,7 +124,10 @@ function extractWeeklyHours(message: string): number | null {
 
 function formatMoney(value: number | null): string {
   if (typeof value !== "number" || Number.isNaN(value)) return "n/d";
-  return `${value.toFixed(2)} euro`;
+  return `${new Intl.NumberFormat("it-IT", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value)} euro`;
 }
 
 function cleanHumanNote(value: string | null | undefined): string {
@@ -127,11 +142,22 @@ function cleanBoundaryLine(value: string | null | undefined): string {
   const text = cleanHumanNote(value);
   if (!text) return "";
   if (/non promettere il netto scritto in cedolino/i.test(text)) {
-    return "Usala come fascia indicativa, non come netto garantito in busta.";
+    return "Trattala come fascia indicativa, non come netto garantito in busta.";
   }
   return text
     .replace(/^non promettere\b/i, "Non fissare")
     .replace(/prometti una fascia indicativa\.?$/i, "usa una fascia indicativa.");
+}
+
+function cleanCandidatePhrase(value: string | null | undefined): string {
+  const text = cleanHumanNote(value);
+  if (!text) {
+    return "puoi stare su questa fascia, spiegando che il numero preciso dipende dai dati personali e dal contratto finale.";
+  }
+  if (/indicativamente siamo in questa fascia/i.test(text)) {
+    return "puoi stare su questa fascia, spiegando che il numero preciso dipende dai dati personali e dal contratto finale.";
+  }
+  return text.replace(/^indicativamente/i, "indicativamente");
 }
 
 function todayISO(): string {
@@ -141,8 +167,8 @@ function todayISO(): string {
 function buildRowAnswerLine(row: NoraLaborInterviewBandRow): string {
   return [
     `- ${row.hours_per_week.toFixed(0)} ore: lordo tabellare ${formatMoney(row.gross_monthly_table)}`,
-    `netto indicativo ${formatMoney(row.net_low_monthly)} / ${formatMoney(row.net_mid_monthly)} / ${formatMoney(row.net_high_monthly)}`,
-    `costo azienda ${formatMoney(row.employer_cost_low_monthly)} / ${formatMoney(row.employer_cost_mid_monthly)} / ${formatMoney(row.employer_cost_high_monthly)}`,
+    `netto circa ${formatMoney(row.net_low_monthly)} / ${formatMoney(row.net_mid_monthly)} / ${formatMoney(row.net_high_monthly)}`,
+    `costo azienda circa ${formatMoney(row.employer_cost_low_monthly)} / ${formatMoney(row.employer_cost_mid_monthly)} / ${formatMoney(row.employer_cost_high_monthly)}`,
   ].join("; ");
 }
 
@@ -153,7 +179,7 @@ function buildDirectAnswer(context: NoraLaborInterviewBandsContext): string | nu
     return [
       "Sì, ti aiuto io. Per darti una fascia utile mi manca solo il livello: QA, QB, oppure 1, 2, 3, 4, 5, 6S, 6 o 7.",
       "",
-      "Appena me lo dici ti preparo lordo tabellare, netto indicativo e costo azienda indicativo, senza vendertelo come cedolino definitivo.",
+      "Appena me lo dici ti preparo lordo tabellare, netto indicativo e costo azienda indicativo, senza venderlo come busta paga definitiva.",
     ].join("\n");
   }
 
@@ -171,7 +197,7 @@ function buildDirectAnswer(context: NoraLaborInterviewBandsContext): string | nu
       ? context.rows.find((row) => row.hours_per_week === context.weeklyHours) || first
       : first;
   const heading = context.weeklyHours
-    ? `Per un ${context.level} livello a ${context.weeklyHours} ore, in colloquio puoi ragionare su questa fascia:`
+    ? `Per un ${context.level} livello a ${context.weeklyHours} ore, terrei questo riferimento da colloquio:`
     : `Per il ${context.level} livello ho queste fasce da colloquio:`;
   const cleanNotes = cleanHumanNote(phraseRow.notes_missing || first.notes_missing);
   const notes = cleanNotes
@@ -192,15 +218,15 @@ function buildDirectAnswer(context: NoraLaborInterviewBandsContext): string | nu
     ...context.rows.map(buildRowAnswerLine),
     "",
     phraseRow.candidate_phrase
-      ? `Al candidato puoi dire: ${cleanHumanNote(phraseRow.candidate_phrase)}`
-      : "Al candidato puoi dire: indicativamente siamo in questa fascia, poi il numero preciso lo chiudiamo sui dati personali e contrattuali.",
+      ? `Al candidato puoi dire che ${cleanCandidatePhrase(phraseRow.candidate_phrase)}`
+      : "Al candidato puoi dire che puoi stare su questa fascia, poi il numero preciso lo chiudi sui dati personali e contrattuali.",
     cleanBoundaryLine(phraseRow.not_to_promise_line)
       ? `Attenzione: ${cleanBoundaryLine(phraseRow.not_to_promise_line)}`
       : "Attenzione: non fissare il netto esatto scritto in busta.",
     varianceParts.length ? `Scostamento atteso: ${varianceParts.join(", ")}.` : "",
     notes,
     "",
-    "Questa e una fascia da colloquio, non un cedolino definitivo. Il consulente serve per chiudere contratto e busta paga, ma intanto tu puoi parlare col candidato con un numero sensato in mano.",
+    "Questa è una fascia da colloquio, non una busta paga definitiva. Il consulente serve per chiudere contratto e cedolino, ma intanto puoi parlare col candidato con un numero sensato in mano.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -217,7 +243,7 @@ function buildPromptBlock(context: NoraLaborInterviewBandsContext): string {
         `- livello ${row.level_code}, ${row.hours_per_week} ore: lordo tabellare ${formatMoney(row.gross_monthly_table)}, netto indicativo basso/centro/alto ${formatMoney(row.net_low_monthly)} / ${formatMoney(row.net_mid_monthly)} / ${formatMoney(row.net_high_monthly)}, costo azienda basso/centro/alto ${formatMoney(row.employer_cost_low_monthly)} / ${formatMoney(row.employer_cost_mid_monthly)} / ${formatMoney(row.employer_cost_high_monthly)}, scostamento netto ${row.net_expected_variance_pct ?? "n/d"}%, scostamento costo ${row.employer_cost_expected_variance_pct ?? "n/d"}%`,
         row.notes_missing ? `  da_verificare: ${cleanHumanNote(row.notes_missing)}` : "",
         row.candidate_phrase
-          ? `  frase_per_candidato: ${cleanHumanNote(row.candidate_phrase)}`
+          ? `  frase_per_candidato: ${cleanCandidatePhrase(row.candidate_phrase)}`
           : "",
         row.not_to_promise_line
           ? `  attenzione: ${cleanBoundaryLine(row.not_to_promise_line)}`
@@ -229,7 +255,7 @@ function buildPromptBlock(context: NoraLaborInterviewBandsContext): string {
     "NORA_LABOR_INTERVIEW_BANDS",
     "- version: N.labor.negotiation.3",
     "- Scopo: quando il titolare e in colloquio o trattativa, Nora usa fasce da colloquio per parlare con sicurezza senza promettere un cedolino.",
-    "- Separazione: queste fasce servono solo per colloquio; non sono cedolino definitivo e non sostituiscono i parametri paghe finali.",
+    "- Separazione: queste fasce servono solo per colloquio; non sono busta paga finale e non sostituiscono i parametri paghe definitivi.",
     `- source_state: ${context.sourceState}`,
     `- exportable: ${context.exportable ? "true" : "false"}`,
     `- level: ${context.level || "mancante"}`,
@@ -285,9 +311,14 @@ export async function fetchNoraLaborInterviewBandsContext(args: {
   const message = normalizeText(args.userMessage);
   const previousMessage = normalizeText(args.previousUserMessage || "");
   const shouldUse = detectIntent(message, previousMessage);
-  const level = shouldUse ? extractLevel(message) || extractLevel(previousMessage) : null;
+  const currentLevel = extractLevel(message);
+  const currentWeeklyHours = extractWeeklyHours(message);
+  const canCarryPreviousDetail = shouldCarryPreviousLaborDetail(message);
+  const level = shouldUse
+    ? currentLevel || (currentWeeklyHours || canCarryPreviousDetail ? extractLevel(previousMessage) : null)
+    : null;
   const weeklyHours = shouldUse
-    ? extractWeeklyHours(message) || extractWeeklyHours(previousMessage)
+    ? currentWeeklyHours || (currentLevel || canCarryPreviousDetail ? extractWeeklyHours(previousMessage) : null)
     : null;
 
   if (!shouldUse) {

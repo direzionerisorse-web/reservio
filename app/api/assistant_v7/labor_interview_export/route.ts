@@ -49,7 +49,10 @@ function csvEscape(value: unknown): string {
 
 function formatMoney(value: number | null): string {
   if (typeof value !== "number" || Number.isNaN(value)) return "";
-  return value.toFixed(2);
+  return new Intl.NumberFormat("it-IT", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
 }
 
 function formatMoneyText(value: number | null): string {
@@ -66,16 +69,17 @@ function cleanHumanNote(value: string | null | undefined): string {
 }
 
 function compactCandidatePhrase(row: LaborInterviewBand): string {
-  return (
-    cleanHumanNote(row.candidate_phrase) ||
-    `Per ${row.hours_per_week.toFixed(0)} ore siamo indicativamente in questa fascia. Il numero preciso si chiude sui dati personali e contrattuali.`
-  );
+  const text = cleanHumanNote(row.candidate_phrase);
+  if (!text || /indicativamente siamo in questa fascia/i.test(text)) {
+    return `Per ${row.hours_per_week.toFixed(0)} ore puoi stare su questa fascia. Il numero preciso si chiude sui dati personali e sul contratto finale.`;
+  }
+  return text;
 }
 
 function compactBoundary(row: LaborInterviewBand): string {
   const text = cleanHumanNote(row.not_to_promise_line);
   if (/non promettere il netto scritto in cedolino/i.test(text)) {
-    return "Usala come fascia indicativa, non come netto garantito in busta.";
+    return "Trattala come fascia indicativa, non come netto garantito in busta.";
   }
   return (
     text
@@ -196,7 +200,7 @@ async function buildDocx(args: {
           }),
           p(subtitle, true),
           p(
-            "Questa scheda serve per parlare con il candidato con una fascia credibile. Non e un cedolino definitivo e non sostituisce contratto o conferma del consulente.",
+            "Questa scheda serve per parlare con il candidato con una fascia credibile. Non è una busta paga definitiva e non sostituisce contratto o conferma del consulente.",
           ),
           new Paragraph({ text: "" }),
           buildBandsTable(args.rows),

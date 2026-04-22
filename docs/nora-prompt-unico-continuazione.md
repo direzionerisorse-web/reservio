@@ -346,6 +346,7 @@ Stato reale da assumere come base:
 - fix continuita: livello secco e ore nude dopo un messaggio colloquio completano il resolver invece di cadere nel fallback generico
 - fix tono: nella risposta visibile niente gergo tecnico (`fallback`, `lane`, `resolver`, `candidate`); Nora parla da ristoratrice e chiede solo livello o ore quando mancano
 - fix export: scheda Word/Excel pulita e impaginata meglio, senza ID ristorante o campi tecnici; tabella fasce, frase candidato e verifiche finali in linguaggio da titolare
+- fix live successivo: se dopo un caso 4 livello/40 ore l'utente apre una domanda generale sulle retribuzioni, Nora non deve riusare automaticamente quei dati; li porta avanti solo in follow-up corti tipo "40", "qa", "e a 30 ore?". Importi e DOCX usano formato italiano e frasi meno rigide
 - queste righe restano separate dal payroll definitivo: niente `labor_cost_parameters`, niente cedolino promesso, niente fonte production; sono fasce operative da colloquio
 - `3_groq_and_rag.ts` chiama il resolver prima di meta-capability/fallback e mantiene continuita dal messaggio precedente
 - risposta desiderata: fascia costo azienda low/mid/high, fascia netto low/mid/high, lordo tabellare, scostamento, frase candidato, limite da non promettere e ipotesi mancanti, con tono da ristoratore
