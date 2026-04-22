@@ -15,6 +15,7 @@ Run the Supabase migrations in timestamp order:
 5. `supabase/migrations/202630012044_review_fipe_general_ccnl_levels.sql`
 6. `supabase/migrations/202630012045_labor_cost_net_parameters_contract.sql`
 7. `supabase/migrations/202630012046_labor_interview_bands_schema.sql`
+8. `supabase/migrations/202630012047_seed_labor_interview_bands_candidate.sql`
 
 The seed imports metadata and structured rows only. It does not upload physical PDF/XLS files.
 
@@ -60,6 +61,7 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - `N.labor.params.1` does not seed rates and does not promote any parameter to `reviewed`.
 - `N.labor.negotiation.1` adds `labor_interview_bands`, a separate table for hiring-interview ranges. These bands are useful for owner/candidate conversations and negotiation, not definitive payroll truth.
 - Nora can use interview bands only from `v_nora_labor_interview_bands`, which requires `review_status = 'reviewed'`, `use_context = 'interview'`, and confidence in `practice_band`, `governed_estimate`, or `consultant_validated`.
+- `N.labor.negotiation.1` also imports the GPT-normalized first candidate set as `draft`/`candidate`: 30 rows, levels `qa/qb/1/2/3/4/5/6s/6/7`, hours `20/30/40`, active FIPE window `2025-06-01` to `2026-05-31`, source `SRC-FIPE-TAB-2024`.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -72,7 +74,7 @@ After `N.labor.levels.review.1`, Nora may use the reviewed general table rows fo
 
 After `N.labor.params.1`, the database can hold the parameter sets needed for employer cost and worker net salary, but Nora still cannot calculate those values until reviewed parameter rows exist.
 
-After `N.labor.negotiation.1`, the database can hold interview bands for practical hiring conversations. The first GPT pack must be normalized using `docs/nora-labor-interview-bands-gpt-brief.md` before import.
+After `N.labor.negotiation.1`, the database can hold interview bands for practical hiring conversations. The first GPT pack has been normalized using `docs/nora-labor-interview-bands-gpt-brief.md` and seeded only as `draft`/`candidate`.
 
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
@@ -88,7 +90,8 @@ After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are govern
 3. import candidate parameter rows as `draft`
 4. review/validate employer-cost and worker-net parameter rows
 5. connect `N.labor.cost.2` to the reviewed views for an orientative monthly/yearly estimate
-6. import normalized interview bands as draft, then promote selected rows to `practice_band` only after a product/business review
+6. apply the candidate interview-band seed and verify the 30 draft rows
+7. promote selected rows to `practice_band` only after a product/business review
 
 ## Current Tables
 - `regulated_sources`: governed source metadata

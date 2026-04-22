@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `0690b4d`
+- Ultimo commit Nora pushato noto in continuita: `061657c`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Step corrente: `N.labor.negotiation.1`
-- Stato step: chiuso localmente; schema fasce colloquio preparato, non pushato
+- Stato step: chiuso localmente; seed fasce colloquio candidato preparato, non pushato
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -589,6 +589,11 @@
 - il pack GPT fasce colloquio e utile ma va normalizzato prima dell'import: level code lowercase, date WePAX, source key e wording meno "chiedo al consulente"
 - nuova migration: `supabase/migrations/202630012046_labor_interview_bands_schema.sql`
 - nuovo brief: `docs/nora-labor-interview-bands-gpt-brief.md`
+- Il pack GPT normalizzato `WePAX_N_labor_negotiation_1_import_ready_pack.zip` e stato controllato:
+- 30 righe, livelli `qa/qb/1/2/3/4/5/6s/6/7`, ore `20/30/40`, `valid_from=2025-06-01`, `valid_to=2026-05-31`, `source_key=SRC-FIPE-TAB-2024`, `review_status=draft`, `confidence=candidate`
+- JSON assumptions valido, `band_key` unici e ordinamento low/mid/high valido
+- nuova migration seed: `supabase/migrations/202630012047_seed_labor_interview_bands_candidate.sql`
+- il caso campione 4 livello 40h usa lordo tabellare `1652.69`, coerente con la riga FIPE general reviewed di giugno 2025
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning

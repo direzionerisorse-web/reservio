@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `0690b4d`
+- Ultimo commit Nora pushato noto: `061657c`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -317,6 +317,9 @@ Stato reale da assumere come base:
 - nuova vista `v_nora_labor_interview_bands`: Nora legge solo righe `reviewed`, `use_context='interview'` e confidence `practice_band`, `governed_estimate` o `consultant_validated`
 - nuovo brief GPT: `docs/nora-labor-interview-bands-gpt-brief.md`, per normalizzare le fasce colloquio candidate prima dell'import
 - il pack GPT `WePAX_Fasce_Colloquio_Pubblici_Esercizi_Candidate_Pack.zip` e utile ma non va importato com'e: va allineato a `valid_from=2025-06-01`, `valid_to=2026-05-31`, `source_key=SRC-FIPE-TAB-2024`, livelli minuscoli `qa/qb`, frasi WePAX e `review_status=draft`
+- il pack GPT normalizzato `WePAX_N_labor_negotiation_1_import_ready_pack.zip` e stato controllato e convertito in seed migration: `supabase/migrations/202630012047_seed_labor_interview_bands_candidate.sql`
+- il seed importa 30 righe `draft/candidate`: livelli `qa/qb/1/2/3/4/5/6s/6/7`, ore `20/30/40`, fonte `SRC-FIPE-TAB-2024`, finestra `2025-06-01` -> `2026-05-31`
+- controllo locale seed: JSON assumptions valido, `band_key` unici, low/mid/high ordinati; campione livello 4 full time con lordo `1652.69`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -436,8 +439,9 @@ Regole vive:
 
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
-- applicare la migration `N.labor.negotiation.1` al DB remoto dopo push
-- far preparare a GPT il pack import-ready usando `docs/nora-labor-interview-bands-gpt-brief.md`, poi importarlo solo `draft` e promuovere a `practice_band` solo le righe riviste come range pratico da colloquio
+- applicare la seed migration `202630012047_seed_labor_interview_bands_candidate.sql` al DB remoto dopo push
+- verificare le 30 righe `draft/candidate` in `labor_interview_bands`
+- promuovere a `practice_band` solo le righe accettate come range pratico da colloquio, mantenendo chiaro che non sono cedolino definitivo
 - tenere separati: fonte CCNL reviewed, parametri netto/costo, fasce colloquio pratiche, cedolino definitivo
 - Nora deve evitare la risposta debole "chiedo al consulente" come blocco quotidiano: in colloquio deve dare una forchetta onesta e usabile, con ipotesi e scostamento, e riservare la conferma consulente al cedolino o al contratto finale
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto
