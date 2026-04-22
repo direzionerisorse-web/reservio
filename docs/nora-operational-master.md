@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `eefd1fc`
+- Ultimo commit Nora pushato noto: `bcd682f`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -584,9 +584,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.sources.review.1` Review minima fonti FIPE: promuovere solo fonti madre hash/path verified, senza sbloccare ancora righe livello o parametri costo
+- `N.labor.levels.review.1` Review tabella generale FIPE: promuovere solo righe livello generali verificate, senza sbloccare ancora aziende minori, extra/surroga, costo azienda o netto
 - Fase successiva consigliata:
-- revisionare le righe strutturate `labor_ccnl_levels` contro `SRC-FIPE-TAB-2024` e poi collegare parametri costo lavoro governati per permettere una stima mensile/annua orientativa
+- collegare Nora alla lettura dei livelli reviewed e poi costruire parametri costo/netto governati per stima mensile/annua orientativa
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -618,28 +618,28 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.sources.review.1`
-- Obiettivo: registrare in modo governato la review minima dei tre PDF FIPE caricati nello storage Supabase, rendendo citabili solo rinnovo e tabelle retributive e lasciando gli allegati non citabili per ora
+- Nome blocco: `N.labor.levels.review.1`
+- Obiettivo: promuovere in modo governato solo le righe strutturate della tabella generale FIPE, cosi Nora puo vedere lordo mensile tabellare reviewed senza ancora calcolare costo azienda o netto
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
 - non toccare UI, routing, middleware, login, home marketing o admin
 - non fare browsing, scraping o import esterno casuale
 - non promuovere prospetti, declaratorie, mansionario o reference cases
-- non promuovere ancora righe strutturate `labor_ccnl_levels`, extra/surroga o parametri costo
-- non dare ancora numeri di costo: mancano review estrazioni e parametri costo lavoro
+- non promuovere aziende minori, extra/surroga o parametri costo
+- non dare ancora costo azienda o netto: mancano parametri contributivi, fiscali, INAIL, TFR/ratei e consulente
 - Criterio di riuscita:
-- migration fallisce se i 3 PDF FIPE non hanno path/hash attesi
-- `SRC-FIPE-RINNOVO-2024`: `reviewed`, `citable=true`
-- `SRC-FIPE-TAB-2024`: `reviewed`, `citable=true`
-- `SRC-FIPE-ALLEGATI-2024`: `reviewed`, `citable=false`
-- le viste Nora possono vedere le due fonti madre citabili, ma non ancora le righe livello finche `labor_ccnl_levels.review_status` resta `draft`
+- migration fallisce se `SRC-FIPE-TAB-2024` non e gia `reviewed/citable` con hash/path attesi
+- migration fallisce se non trova 50 righe generali attese: 10 livelli per 5 decorrenze economiche
+- migration controlla che `monthly_base_pay + contingency + edr + other_fixed_items = monthly_total`
+- solo `labor_ccnl_levels.table_variant = 'general'` passa a `reviewed`
+- `aziende_minori`, extra/surroga, reference cases e parametri costo restano chiusi
 - Implementazione locale chiusa in questo step:
-- nuova migration `supabase/migrations/202630012043_review_fipe_labor_sources.sql`
+- nuova migration `supabase/migrations/202630012044_review_fipe_general_ccnl_levels.sql`
 - aggiornata guida `docs/nora-governed-labor-sources.md`
 - aggiornati i tre documenti di continuita
 - Prossimo passo consigliato:
-- dopo verde/push e applicazione migration, verificare le 3 fonti FIPE e poi aprire review righe `labor_ccnl_levels`/parametri costo
+- dopo verde/push e applicazione migration, verificare `v_nora_labor_ccnl_levels` e poi aprire `N.labor.params.1` per costo azienda/netto lavoratore
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -693,6 +693,7 @@
 - In `N.sources.official.1` le migrazioni sono state applicate anche a Supabase remoto con `npx supabase db push --include-all`; le righe restano draft/non citabili
 - In `N.labor.cost.1` Nora riceve un workbench costo assunzione: scheda vera subito, stima orientativa solo con fonti/parametri governati, avviso sugli scostamenti e consulente per dato preciso
 - In `N.sources.review.1` entra una migration di review minima FIPE: rinnovo e tabelle diventano reviewed/citable, allegati reviewed/non-citable, righe livello e parametri costo restano chiusi
+- In `N.labor.levels.review.1` entra una migration di review della tabella generale FIPE: 50 righe livello generali reviewed, con controllo count, fonte citabile e somma base/contingenza/totale
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

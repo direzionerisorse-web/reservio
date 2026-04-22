@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `eefd1fc`
+- Ultimo commit Nora pushato noto: `bcd682f`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -305,6 +305,9 @@ Stato reale da assumere come base:
 - `N.sources.review.1` prepara la review minima delle fonti FIPE caricate nello storage: rinnovo e tabelle reviewed/citable, allegati reviewed/non-citable, righe livello e parametri costo ancora chiusi
 - nuova migration viva: `supabase/migrations/202630012043_review_fipe_labor_sources.sql`
 - `docs/nora-governed-labor-sources.md` documenta ora l'ordine import e la separazione tra fonte PDF reviewed e righe strutturate ancora draft
+- `N.labor.levels.review.1` prepara la review delle righe tabella generale FIPE: 50 righe `labor_ccnl_levels` general reviewed dopo controllo fonte, count e somma base/contingenza/totale
+- nuova migration viva: `supabase/migrations/202630012044_review_fipe_general_ccnl_levels.sql`
+- aziende minori, extra/surroga, parametri costo, costo azienda e netto lavoratore restano fuori finche non avranno parametri governati
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -425,8 +428,8 @@ Regole vive:
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - riprovare dal tenant reale lo scambio Nora/titolare che ha generato `N.fallback.owner.1`: assunzioni, food cost, cosa puo fare il motore avanzato, turni e follow-up "oggi"
-- applicare la migration `N.sources.review.1` al DB remoto dopo push e verificare che solo le due fonti madre FIPE citabili entrino in `v_nora_regulated_sources`
-- prossimo passo naturale su lavoro/CCNL: review delle righe strutturate `labor_ccnl_levels` contro `SRC-FIPE-TAB-2024`, poi parametri costo e stima orientativa mensile/annua
+- applicare la migration `N.labor.levels.review.1` al DB remoto dopo push e verificare che `v_nora_labor_ccnl_levels` mostri solo la tabella generale FIPE reviewed
+- prossimo passo naturale su lavoro/CCNL: parametri costo azienda e netto lavoratore governati, poi `N.labor.cost.2` per stima orientativa mensile/annua
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
 - dopo evidenza reale, tornare ai casi eventi/staff/riordini/consegne/memoria del turno dopo o aprire solo il disegno governato di `N.sources.official.1`
