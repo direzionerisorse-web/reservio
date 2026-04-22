@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `3f31b0a`
+- Ultimo commit Nora pushato noto in continuita: `b2ba0f4`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.fallback.owner.2`
-- Stato step: chiuso localmente; fallback owner sul costo assunzione reso operativo, senza linguaggio tecnico e senza numeri inventati
+- Step corrente: `N.sources.official.1`
+- Stato step: chiuso localmente; schema e seed governati per fonti lavoro/CCNL introdotti in Supabase, tutti draft/non citabili
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -553,6 +553,11 @@
 - In `N.fallback.owner.2` Nora non dice piu solo "posso aiutarti" sui costi assunzione: prepara una scheda con ruolo/livello/ore gia presi, dati mancanti, tabella di lavoro e prossima mossa
 - `N.fallback.owner.2` toglie dal fallback owner il linguaggio tecnico da sviluppatore e mantiene fail-closed su CCNL, paga base, contributi, 13a/14a, TFR e costo azienda senza fonte/consulente
 - verifica comportamentale eseguita: domanda diretta costo assunzione non diventa meta-capability; `ok preparalo/preparala` eredita il contesto; chef de rang 4 livello 40 ore produce scheda con dati presi
+- In `N.sources.official.1` entra la base governata lavoro/CCNL: `regulated_sources`, `labor_ccnl_levels`, `labor_extra_surroga_rates`, `labor_cost_parameters`, `labor_cost_reference_cases`
+- `N.sources.official.1` importa seed draft/non citabili: fonti madri FIPE/CNEL/INPS/INAIL, prospetti/reference cases tenant, livelli CCNL, aziende minori ed extra/surroga
+- Le viste Nora leggono solo materiale `reviewed` + fonte `citable=true`; i reference cases restano casi di confronto/validazione, non fonti normative
+- RLS attivata sulle nuove tabelle con policy tenant-safe; la guida `docs/nora-governed-labor-sources.md` indica dove caricare fisicamente i PDF nello storage `regulated-sources`
+- Il costo assunzione futuro dovra essere orientativo e governato: Nora potra indicare una stima di massima solo con fonti/parametri revisionati e ricordare che il consulente conferma il dato preciso
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning

@@ -1,0 +1,73 @@
+# Nora Governed Labor Sources
+
+## Scope
+- Phase: `N.sources.official.1`
+- Purpose: governed labor/CCNL source base for future `N.labor.cost.1`
+- Status: schema and seed are imported as `draft`; Nora must not treat them as production truth until review promotion.
+
+## Database Import Order
+Run the Supabase migrations in timestamp order:
+
+1. `supabase/migrations/20260422130100_governed_labor_sources_schema.sql`
+2. `supabase/migrations/20260422130200_governed_labor_sources_seed_reference_cases.sql`
+3. `supabase/migrations/20260422130300_governed_labor_sources_seed_levels.sql`
+
+The seed imports metadata and structured rows only. It does not upload physical PDF/XLS files.
+
+## Storage Placement
+Create or use a Supabase Storage bucket named:
+
+```text
+regulated-sources
+```
+
+Recommended paths:
+
+```text
+regulated-sources/fipe/2024/rinnovo_ccnl_pubblici_esercizi_2024.pdf
+regulated-sources/fipe/2024/tabelle_retributive_ccnl_2024.pdf
+regulated-sources/fipe/2024/allegati_ccnl_2024.pdf
+regulated-sources/tenant/64291b96-82e5-4c7f-a5d2-4b2a10e06eaf/cost-prospects/pubblici-esercizi-confcommercio/
+regulated-sources/tenant/64291b96-82e5-4c7f-a5d2-4b2a10e06eaf/cost-prospects/pubblici-esercizi-confimprenditori/
+regulated-sources/tenant/64291b96-82e5-4c7f-a5d2-4b2a10e06eaf/declaratorie/
+regulated-sources/tenant/64291b96-82e5-4c7f-a5d2-4b2a10e06eaf/mansionari/
+```
+
+The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`, `source_key`, `review_status`, and `citable`.
+
+## Review Rules
+- All imported seed rows start as `draft`.
+- All imported seed rows start as `citable = false`.
+- Nora reads only governed views with `review_status = 'reviewed'` and citable source gates.
+- Promoting a source or row to `reviewed` must be a human/admin action.
+- Physical files must match `file_hash_sha256` before promotion.
+
+## Nora Behavior
+Until the relevant rows and sources are reviewed:
+
+- Nora can say that source material is present but not yet approved.
+- Nora can prepare a calculation sheet with known/missing fields.
+- Nora cannot present CCNL pay, employer cost, contribution rates, INAIL, TFR, thirteenth/fourteenth month, trial period, or net salary as final truth.
+
+When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
+
+- based on governed WePAX sources available at that moment
+- useful as an operational estimate
+- possibly subject to small differences from contribution, INAIL, contract, territorial, company, or consultant-specific factors
+- final precision to be confirmed by the labor consultant
+
+## Current Tables
+- `regulated_sources`: governed source metadata
+- `labor_ccnl_levels`: structured CCNL level rows
+- `labor_extra_surroga_rates`: extra/surroga rates
+- `labor_cost_parameters`: contribution/cost parameters, still to be populated later
+- `labor_cost_reference_cases`: consultant/simulation cases for validation and tests
+
+## Nora Views
+- `v_nora_regulated_sources`
+- `v_nora_labor_ccnl_levels`
+- `v_nora_labor_extra_surroga_rates`
+- `v_nora_labor_cost_parameters`
+
+The authoritative views use the reviewed/citable gate. The migration also enables RLS on source tables and uses security-invoker views so tenant access policies are not bypassed by accident.
+Reference cases intentionally stay outside Nora's authoritative citation views; they are for later reviewed validation/comparison flows.

@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `3f31b0a`
+- Ultimo commit Nora pushato noto: `b2ba0f4`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -231,7 +231,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `3f31b0a`
+- ultimo commit Nora pushato noto: `b2ba0f4`
 - ultimo commit main noto al passaggio: `0c38f15`
 - quadro strategico globale: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -293,6 +293,9 @@ Stato reale da assumere come base:
 - `N.fallback.owner.2` ha corretto il caso "quanto mi costa assumere un 4 livello? / ok preparalo / chef de rang 4 livello 40 ore / ok preparala": Nora prepara una scheda assunzione con dati presi, dati mancanti, tabella e prossima mossa
 - `N.fallback.owner.2` evita linguaggio tecnico da sviluppatore nel fallback owner e non cita il motore avanzato quando deve parlare al ristoratore
 - `N.fallback.owner.2` resta fail-closed: senza paga base/tabella CCNL o dato del consulente non inventa costo azienda, netto, contributi, 13a/14a, TFR o prova
+- `N.sources.official.1` ha introdotto schema e seed governati per fonti lavoro/CCNL: fonti madri, livelli CCNL, aziende minori, extra/surroga, parametri costo e reference cases
+- tutti i seed di `N.sources.official.1` sono `draft` e non citabili; Nora legge solo viste `reviewed` + `citable=true`
+- nuovo doc vivo: `docs/nora-governed-labor-sources.md`, con ordine import, path storage PDF e regole per stima orientativa/costo preciso consulente
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -395,6 +398,10 @@ File Nora vivi da verificare subito:
 - `app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts`
 - `app/api/assistant_v7/assistant_meta_capability.ts`
 - `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
+- `supabase/migrations/20260422130100_governed_labor_sources_schema.sql`
+- `supabase/migrations/20260422130200_governed_labor_sources_seed_reference_cases.sql`
+- `supabase/migrations/20260422130300_governed_labor_sources_seed_levels.sql`
+- `docs/nora-governed-labor-sources.md`
 
 Regole vive:
 - uno step alla volta
@@ -409,8 +416,9 @@ Regole vive:
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
 - riprovare dal tenant reale lo scambio Nora/titolare che ha generato `N.fallback.owner.1`: assunzioni, food cost, cosa puo fare il motore avanzato, turni e follow-up "oggi"
-- riprovare anche lo scambio che ha generato `N.fallback.owner.2`: "quanto mi costa assumere un 4 livello?", "ok preparalo", "chef de rang 4 livello 40 ore settimanali", "ok preparala"
-- poi testare `N.owner.2`, `N.owner.1`, `N.apprentice.2`, `N.apprentice.1`, `N.truth.1`, `N.data.1`, `N.human.2`, `N.human.1`, `N.restaurant.10`, `N.restaurant.9.check`, `N.restaurant.9` e la risposta finale su domande da titolare, servizio/pass, menu/margine, staff, fornitore/scorte, cliente difficile, evento, HACCP, privacy/GDPR, CCNL/costo assunzione e NAS/ASL senza fonte regolata citabile
+- applicare in ambiente controllato le migrazioni `N.sources.official.1`, caricare i PDF nello storage `regulated-sources` e verificare che le viste Nora restino vuote finche tutto e draft/non citabile
+- poi aprire `N.labor.cost.1`: Nora potra produrre stima costo orientativa solo con fonti e parametri reviewed/citable, segnalando possibili scostamenti e rimando al consulente per il dato preciso
+- dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
 - dopo evidenza reale, tornare ai casi eventi/staff/riordini/consegne/memoria del turno dopo o aprire solo il disegno governato di `N.sources.official.1`
 - vincolo operativo: non ingrandire `3_groq_and_rag.ts`; creare o usare file collegati per nuovi segnali Nora
