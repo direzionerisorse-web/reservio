@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `9c2d00f`
+- Ultimo commit Nora pushato noto: `92b7367`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -323,6 +323,12 @@ Stato reale da assumere come base:
 - verifica Supabase ricevuta: 30 righe `draft/candidate`; livello 4 presente su 20/30/40 ore con lordo `826.35`, `1239.52`, `1652.69`
 - nuova migration promotion: `supabase/migrations/202630012048_review_labor_interview_bands_practice.sql`
 - la promotion aggiorna a `reviewed/practice_band` solo se trova le 30 righe candidate e la fonte `SRC-FIPE-TAB-2024` e reviewed/citable
+- verifica Supabase dopo promotion ricevuta: `reviewed/practice_band = 30`; `v_nora_labor_interview_bands` espone livello 4 per 20/30/40 ore con netto e costo azienda
+- `N.labor.negotiation.2` collega Nora alla vista governata tramite nuovo helper `app/api/assistant_v7/assistant_nora_labor_interview_bands.ts`
+- il helper rileva intento assunzione/colloquio/candidato/netto/costo, estrae livello e ore, legge solo `v_nora_labor_interview_bands`, e produce un blocco prompt con fascia concreta
+- `3_groq_and_rag.ts` chiama il helper e passa `noraLaborInterviewBands` al runtime
+- `assistant_right_hemisphere_runtime.ts` espone prompt/meta/log `noraLaborInterviewBands*`
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_labor_interview_bands.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -442,9 +448,9 @@ Regole vive:
 
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
-- applicare la promotion migration `202630012048_review_labor_interview_bands_practice.sql` al DB remoto dopo push
-- verificare le 30 righe `reviewed/practice_band` in `labor_interview_bands` e in `v_nora_labor_interview_bands`
-- iniziare il collegamento runtime Nora alla vista `v_nora_labor_interview_bands` per risposte colloquio concrete
+- testare in Nora dal tenant reale: `quanto mi costa assumere un 4 livello 40 ore`, `che netto prende`, `e se lo faccio a 30 ore?`
+- verificare meta/log `noraLaborInterviewBands*`: used, sourceState `ready`, rowsCount, level, weeklyHours
+- se Nora non usa bene il dato, rafforzare risposta finale/fallback su fasce colloquio senza toccare il DB
 - tenere separati: fonte CCNL reviewed, parametri netto/costo, fasce colloquio pratiche, cedolino definitivo
 - Nora deve evitare la risposta debole "chiedo al consulente" come blocco quotidiano: in colloquio deve dare una forchetta onesta e usabile, con ipotesi e scostamento, e riservare la conferma consulente al cedolino o al contratto finale
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto

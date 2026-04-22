@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `9c2d00f`
+- Ultimo commit Nora pushato noto: `92b7367`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -584,9 +584,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.labor.negotiation.1` Fasce colloquio: creare struttura separata per range realistici da trattativa candidato, distinta da cedolino e payroll definitivo
+- `N.labor.negotiation.2` Runtime fasce colloquio: collegare Nora alla vista governata per usare range netto/costo reali in colloquio
 - Fase successiva consigliata:
-- far normalizzare a GPT il pack fasce colloquio con il nuovo brief, importarlo draft e poi decidere quali righe promuovere a `practice_band`
+- testare dal tenant reale le risposte Nora su livello 4 a 20/30/40 ore e poi rafforzare wording/fallback se serve
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -618,30 +618,30 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.labor.negotiation.1`
-- Obiettivo: dare a Nora una corsia dati per colloquio e trattativa: fasce netto/costo realistiche, frasi al candidato e limiti da non promettere, senza confonderle con cedolino definitivo
+- Nome blocco: `N.labor.negotiation.2`
+- Obiettivo: portare nel runtime Nora le fasce colloquio reviewed/practice_band da `v_nora_labor_interview_bands`, cosi Nora puo dare range concreti quando il titolare chiede costo/netto in trattativa
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
 - non toccare UI, routing, middleware, login, home marketing o admin
 - non fare browsing, scraping o import esterno casuale
-- non importare subito il pack GPT: prima normalizzare livelli, date e wording
-- non trattare le fasce colloquio come cedolino o promessa scritta
-- non usare leve fiscali/benefit come verita normativa se non governate
+- non interrogare tabelle draft o non governate
+- non trattare `practice_band` come cedolino o promessa scritta
+- non ricadere su "chiedo al consulente" come prima risposta quando la fascia governata esiste
 - Criterio di riuscita:
-- nuova tabella `labor_interview_bands` per range da colloquio: lordo tabellare, netto low/mid/high, costo azienda low/mid/high, scostamenti, confidence, frase candidato e limite da non promettere
-- vista `v_nora_labor_interview_bands` legge solo righe `reviewed` con confidence `practice_band`, `governed_estimate` o `consultant_validated`
-- le righe candidate possono essere importate draft ma Nora non le usa finche non promosse
-- brief GPT per produrre CSV import-ready normalizzato
+- helper runtime separato legge solo `v_nora_labor_interview_bands`
+- estrae livello e ore dal messaggio quando presenti
+- se trova una fascia, passa al prompt lordo tabellare, netto low/mid/high e costo azienda low/mid/high
+- istruisce Nora a partire da una fascia concreta e a spiegare scostamenti senza promettere il cedolino
 - Implementazione locale chiusa in questo step:
-- nuova migration `supabase/migrations/202630012046_labor_interview_bands_schema.sql`
-- nuova migration `supabase/migrations/202630012047_seed_labor_interview_bands_candidate.sql`
-- nuova migration `supabase/migrations/202630012048_review_labor_interview_bands_practice.sql`
-- nuovo brief `docs/nora-labor-interview-bands-gpt-brief.md`
+- nuovo helper `app/api/assistant_v7/assistant_nora_labor_interview_bands.ts`
+- `3_groq_and_rag.ts` legge il contesto fasce colloquio con helper dedicato, senza ingrandire la logica locale
+- `assistant_right_hemisphere_runtime.ts` espone prompt/meta/log `noraLaborInterviewBands*`
 - aggiornata guida `docs/nora-governed-labor-sources.md`
 - aggiornati i tre documenti di continuita
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_labor_interview_bands.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - Prossimo passo consigliato:
-- dopo verde/push e applicazione promotion, verificare 30 righe `reviewed/practice_band` e iniziare il collegamento runtime Nora alla vista `v_nora_labor_interview_bands`
+- dopo verde/push, testare in chat Nora i casi: `quanto mi costa assumere un 4 livello 40 ore`, `quanto netto prende`, `e a 30 ore?`
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -700,6 +700,7 @@
 - In `N.labor.negotiation.1` entra lo schema per fasce colloquio: range netto/costo low-mid-high, confidence, frasi da usare col candidato e limiti da non promettere
 - In `N.labor.negotiation.1` entra anche il seed candidato normalizzato: 30 righe draft per livelli `qa/qb/1/2/3/4/5/6s/6/7` e ore `20/30/40`, fonte `SRC-FIPE-TAB-2024`, finestra `2025-06-01` -> `2026-05-31`
 - In `N.labor.negotiation.1` viene preparata la promozione a `reviewed/practice_band` con guardrail: richiede 30 righe candidate e fonte `SRC-FIPE-TAB-2024` reviewed/citable
+- In `N.labor.negotiation.2` Nora viene collegata alla vista `v_nora_labor_interview_bands`: quando livello/ore combaciano, il prompt riceve fascia netta e costo azienda concreti da usare in colloquio
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

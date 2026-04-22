@@ -166,6 +166,7 @@ import {
   buildNoraMetaCapabilityReply,
   detectNoraMetaCapabilityIntent,
 } from "./assistant_meta_capability";
+import { fetchNoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import {
   applyRightHemisphereRefinement,
   buildRightHemispherePromptOptions,
@@ -1830,6 +1831,11 @@ export async function processUserMessageWithGroqBrain(
       ? unified.ragContextText
       : "";
 
+  const noraLaborInterviewBands = await fetchNoraLaborInterviewBandsContext({
+    admin: sbAdminOrNull(),
+    userMessage: normalizedUserMessage,
+  });
+
   const rightHemispherePromptPayload = buildRightHemispherePromptPayload({
     userMessage: normalizedUserMessage,
     restaurantId,
@@ -1841,6 +1847,7 @@ export async function processUserMessageWithGroqBrain(
     directorContextUsed: unified.directorContextUsed,
     operationalSignalsUsed: unified.operationalSignalsUsed,
     docsSources: unified.docsSources,
+    noraLaborInterviewBands,
   });
 
   const lightOperationalContinuationPromptBlock =

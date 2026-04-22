@@ -5,6 +5,7 @@ import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_so
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workbench";
+import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
 import { buildNoraOwnerOperatingResponseContractProbe } from "./assistant_nora_owner_operating_response_contract_probe";
 import { buildNoraRestaurantApprenticeship } from "./assistant_nora_restaurant_apprenticeship";
@@ -88,6 +89,7 @@ export function buildRightHemispherePromptPayload(args: {
   directorContextUsed?: boolean;
   operationalSignalsUsed?: boolean;
   docsSources?: DocsAssistSource[] | null;
+  noraLaborInterviewBands?: NoraLaborInterviewBandsContext | null;
 }) {
   const rightHemisphereMode = resolveRightHemisphereMode({
     interlocutorAdaptation: args.interlocutorAdaptation,
@@ -233,6 +235,7 @@ export function buildRightHemispherePromptPayload(args: {
     humanResponseMoves: noraHumanResponseMoves,
     ownerOperatingResponseContract: noraOwnerOperatingResponseContract,
   });
+  const noraLaborInterviewBands = args.noraLaborInterviewBands ?? null;
   const noraHumanResponseRehearsal = buildNoraHumanResponseRehearsal();
 
   return {
@@ -831,6 +834,19 @@ export function buildRightHemispherePromptPayload(args: {
     noraLaborCostWorkbenchUsesRestaurantVoice:
       noraLaborCostWorkbench.audit.usesRestaurantVoice,
     noraLaborCostWorkbenchSummary: noraLaborCostWorkbench.summary,
+    noraLaborInterviewBandsUsed: !!noraLaborInterviewBands?.shouldUse,
+    noraLaborInterviewBandsVersion:
+      noraLaborInterviewBands?.version || "N.labor.negotiation.2",
+    noraLaborInterviewBandsReason: noraLaborInterviewBands?.reason || null,
+    noraLaborInterviewBandsLevel: noraLaborInterviewBands?.level || null,
+    noraLaborInterviewBandsWeeklyHours:
+      noraLaborInterviewBands?.weeklyHours || null,
+    noraLaborInterviewBandsSourceState:
+      noraLaborInterviewBands?.sourceState || "off",
+    noraLaborInterviewBandsRowsCount:
+      noraLaborInterviewBands?.rows.length || 0,
+    noraLaborInterviewBandsSummary:
+      noraLaborInterviewBands?.summary || "labor_interview_bands:off",
     noraHumanResponseRehearsalUsed: noraHumanResponseRehearsal.shouldUse,
     noraHumanResponseRehearsalVersion: noraHumanResponseRehearsal.version,
     noraHumanResponseRehearsalVerdict: noraHumanResponseRehearsal.verdict,
@@ -876,6 +892,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraOwnerOperatingResponseContract.promptBlock,
       noraOwnerOperatingResponseContractProbe.promptBlock,
       noraLaborCostWorkbench.promptBlock,
+      noraLaborInterviewBands?.promptBlock || "",
       noraHumanResponseRehearsal.promptBlock,
       conversationalFewShotsBlock,
       buildHospitalityContextBlock(args.userMessage),
@@ -1510,6 +1527,17 @@ export function buildRightHemispherePromptPayloadMeta(
     noraLaborCostWorkbenchUsesRestaurantVoice:
       payload.noraLaborCostWorkbenchUsesRestaurantVoice,
     noraLaborCostWorkbenchSummary: payload.noraLaborCostWorkbenchSummary,
+    noraLaborInterviewBandsUsed: payload.noraLaborInterviewBandsUsed,
+    noraLaborInterviewBandsVersion: payload.noraLaborInterviewBandsVersion,
+    noraLaborInterviewBandsReason: payload.noraLaborInterviewBandsReason,
+    noraLaborInterviewBandsLevel: payload.noraLaborInterviewBandsLevel,
+    noraLaborInterviewBandsWeeklyHours:
+      payload.noraLaborInterviewBandsWeeklyHours,
+    noraLaborInterviewBandsSourceState:
+      payload.noraLaborInterviewBandsSourceState,
+    noraLaborInterviewBandsRowsCount:
+      payload.noraLaborInterviewBandsRowsCount,
+    noraLaborInterviewBandsSummary: payload.noraLaborInterviewBandsSummary,
     noraHumanResponseRehearsalUsed: payload.noraHumanResponseRehearsalUsed,
     noraHumanResponseRehearsalVersion:
       payload.noraHumanResponseRehearsalVersion,
@@ -2163,6 +2191,19 @@ export function buildRightHemispherePromptPayloadLogMeta(
     nora_labor_cost_workbench_uses_restaurant_voice:
       payload.noraLaborCostWorkbenchUsesRestaurantVoice,
     nora_labor_cost_workbench_summary: payload.noraLaborCostWorkbenchSummary,
+    nora_labor_interview_bands_used: payload.noraLaborInterviewBandsUsed,
+    nora_labor_interview_bands_version:
+      payload.noraLaborInterviewBandsVersion,
+    nora_labor_interview_bands_reason: payload.noraLaborInterviewBandsReason,
+    nora_labor_interview_bands_level: payload.noraLaborInterviewBandsLevel,
+    nora_labor_interview_bands_weekly_hours:
+      payload.noraLaborInterviewBandsWeeklyHours,
+    nora_labor_interview_bands_source_state:
+      payload.noraLaborInterviewBandsSourceState,
+    nora_labor_interview_bands_rows_count:
+      payload.noraLaborInterviewBandsRowsCount,
+    nora_labor_interview_bands_summary:
+      payload.noraLaborInterviewBandsSummary,
     nora_human_response_rehearsal_used:
       payload.noraHumanResponseRehearsalUsed,
     nora_human_response_rehearsal_version:

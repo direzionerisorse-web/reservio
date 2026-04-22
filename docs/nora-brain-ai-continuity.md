@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `9c2d00f`
+- Ultimo commit Nora pushato noto in continuita: `92b7367`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.labor.negotiation.1`
-- Stato step: chiuso localmente; promotion fasce colloquio practice preparata, non pushata
+- Step corrente: `N.labor.negotiation.2`
+- Stato step: chiuso localmente; runtime fasce colloquio collegato, non pushato
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -597,6 +597,12 @@
 - Verifica Supabase ricevuta dall'utente: `draft/candidate = 30`, e livello 4 a 20/30/40 ore presente con lordo `826.35`, `1239.52`, `1652.69`
 - nuova migration promotion: `supabase/migrations/202630012048_review_labor_interview_bands_practice.sql`
 - la promotion e fail-closed: richiede 30 righe `draft/candidate` nella finestra `2025-06-01` -> `2026-05-31` e fonte `SRC-FIPE-TAB-2024` reviewed/citable prima di aggiornare a `reviewed/practice_band`
+- Verifica Supabase dopo promotion ricevuta dall'utente: `reviewed/practice_band = 30` e la vista `v_nora_labor_interview_bands` espone il livello 4 per 20/30/40 ore
+- In `N.labor.negotiation.2` viene aggiunto `assistant_nora_labor_interview_bands.ts`
+- Il nuovo helper rileva intento assunzione/colloquio/candidato/netto/costo, estrae livello e ore, legge solo `v_nora_labor_interview_bands`, e produce un blocco prompt con lordo tabellare, netto low/mid/high, costo azienda low/mid/high, frase colloquio e limite da non promettere
+- `3_groq_and_rag.ts` chiama solo il helper e passa il contesto al runtime, senza portare dentro la logica di query
+- `assistant_right_hemisphere_runtime.ts` espone `noraLaborInterviewBands*` in prompt/meta/log
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_labor_interview_bands.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
