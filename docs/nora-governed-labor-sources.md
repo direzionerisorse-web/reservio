@@ -65,6 +65,7 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - `N.labor.negotiation.1` also imports the GPT-normalized first candidate set as `draft`/`candidate`: 30 rows, levels `qa/qb/1/2/3/4/5/6s/6/7`, hours `20/30/40`, active FIPE window `2025-06-01` to `2026-05-31`, source `SRC-FIPE-TAB-2024`.
 - After DB verification, `N.labor.negotiation.1` promotes those 30 rows to `reviewed`/`practice_band`. This means Nora may use them as interview ranges, while still explaining that they are not definitive payslips.
 - `N.labor.negotiation.2` connects runtime Nora to `v_nora_labor_interview_bands` through `assistant_nora_labor_interview_bands.ts`. The helper detects labor/interview intent, extracts level and hours where present, reads only reviewed practice bands from the governed view, and exposes concrete ranges to the prompt/meta/log.
+- `N.labor.export.1` adds a tenant-safe export route for the same governed bands: `GET /api/assistant_v7/labor_interview_export?restaurantId=...&level=4&hours=40&format=csv|docx`. It requires a bearer token, checks `restaurant_members`, reads only `v_nora_labor_interview_bands`, and returns an Excel-friendly CSV or Word DOCX.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -80,6 +81,8 @@ After `N.labor.params.1`, the database can hold the parameter sets needed for em
 After `N.labor.negotiation.1`, the database can hold interview bands for practical hiring conversations. The first GPT pack has been normalized using `docs/nora-labor-interview-bands-gpt-brief.md`, seeded as `draft`/`candidate`, and then prepared for promotion to `reviewed`/`practice_band` after count and source checks.
 
 After `N.labor.negotiation.2`, Nora can receive the reviewed practice bands in runtime context. When a level and hours match, Nora should answer with the concrete range; when only the level is known, Nora can show the available 20/30/40 hour bands or ask the single blocking question.
+
+After `N.labor.export.1`, Nora may say that the range can become a downloadable hiring sheet when the interface exposes the action. The export is still based on the governed view and must keep the same disclaimer: interview range, not definitive payslip.
 
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
@@ -98,6 +101,7 @@ After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are govern
 6. apply the candidate interview-band seed and verify the 30 draft rows
 7. apply the practice-band promotion only if the 30 rows and FIPE source checks pass
 8. test Nora runtime from the tenant with real prompts: `quanto mi costa assumere un 4 livello 40 ore`, `che netto prende`, `e se faccio 30 ore?`
+9. connect the UI action/button to `labor_interview_export` for CSV/DOCX download
 
 ## Current Tables
 - `regulated_sources`: governed source metadata

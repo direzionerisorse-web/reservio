@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `92b7367`
+- Ultimo commit Nora pushato noto: `2752619`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -329,6 +329,13 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` chiama il helper e passa `noraLaborInterviewBands` al runtime
 - `assistant_right_hemisphere_runtime.ts` espone prompt/meta/log `noraLaborInterviewBands*`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_labor_interview_bands.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- `N.labor.export.1` aggiunge la rotta `app/api/assistant_v7/labor_interview_export/route.ts`
+- la rotta esporta scheda assunzione da colloquio in CSV apribile con Excel o DOCX apribile con Word
+- parametri rotta: `restaurantId`, `level`, `hours` opzionale, `format=csv|docx`
+- guardrail rotta: bearer token, Supabase Auth, membership `restaurant_members`, lettura solo da `v_nora_labor_interview_bands`, nessun draft, nessun testo libero del modello
+- CSV: BOM UTF-8 e separatore `;`; DOCX: scheda colloquio con lordo, netto indicativo, costo azienda indicativo, frase candidato e limite da non promettere
+- `assistant_nora_labor_interview_bands.ts` segnala nel prompt che la fascia puo diventare scheda scaricabile quando l'interfaccia espone l'azione
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/labor_interview_export/route.ts app/api/assistant_v7/assistant_nora_labor_interview_bands.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -451,6 +458,7 @@ Prossimo focus consigliato:
 - testare in Nora dal tenant reale: `quanto mi costa assumere un 4 livello 40 ore`, `che netto prende`, `e se lo faccio a 30 ore?`
 - verificare meta/log `noraLaborInterviewBands*`: used, sourceState `ready`, rowsCount, level, weeklyHours
 - se Nora non usa bene il dato, rafforzare risposta finale/fallback su fasce colloquio senza toccare il DB
+- collegare UI/assistant action alla rotta export CSV/DOCX: livello e ore devono arrivare dalla fascia trovata, non da testo inventato
 - tenere separati: fonte CCNL reviewed, parametri netto/costo, fasce colloquio pratiche, cedolino definitivo
 - Nora deve evitare la risposta debole "chiedo al consulente" come blocco quotidiano: in colloquio deve dare una forchetta onesta e usabile, con ipotesi e scostamento, e riservare la conferma consulente al cedolino o al contratto finale
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto

@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `92b7367`
+- Ultimo commit Nora pushato noto: `2752619`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -584,9 +584,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.labor.negotiation.2` Runtime fasce colloquio: collegare Nora alla vista governata per usare range netto/costo reali in colloquio
+- `N.labor.export.1` Scheda assunzione esportabile: rendere le fasce colloquio apribili in Excel/CSV e Word/DOCX
 - Fase successiva consigliata:
-- testare dal tenant reale le risposte Nora su livello 4 a 20/30/40 ore e poi rafforzare wording/fallback se serve
+- collegare UI/azione al download, poi testare dal tenant reale risposta Nora + export
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -618,30 +618,31 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.labor.negotiation.2`
-- Obiettivo: portare nel runtime Nora le fasce colloquio reviewed/practice_band da `v_nora_labor_interview_bands`, cosi Nora puo dare range concreti quando il titolare chiede costo/netto in trattativa
+- Nome blocco: `N.labor.export.1`
+- Obiettivo: creare una rotta server tenant-safe per esportare la scheda assunzione da colloquio in CSV apribile con Excel e DOCX apribile con Word, usando solo `v_nora_labor_interview_bands`
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
 - non toccare UI, routing, middleware, login, home marketing o admin
 - non fare browsing, scraping o import esterno casuale
+- non generare export da testo libero del modello
 - non interrogare tabelle draft o non governate
+- non esportare se l'utente non e membro del ristorante richiesto
 - non trattare `practice_band` come cedolino o promessa scritta
-- non ricadere su "chiedo al consulente" come prima risposta quando la fascia governata esiste
 - Criterio di riuscita:
-- helper runtime separato legge solo `v_nora_labor_interview_bands`
-- estrae livello e ore dal messaggio quando presenti
-- se trova una fascia, passa al prompt lordo tabellare, netto low/mid/high e costo azienda low/mid/high
-- istruisce Nora a partire da una fascia concreta e a spiegare scostamenti senza promettere il cedolino
+- endpoint `GET /api/assistant_v7/labor_interview_export`
+- parametri: `restaurantId`, `level`, `hours` opzionale, `format=csv|docx`
+- auth bearer + check `restaurant_members`
+- output CSV con BOM e separatore `;` per Excel
+- output DOCX con scheda leggibile per colloquio
 - Implementazione locale chiusa in questo step:
-- nuovo helper `app/api/assistant_v7/assistant_nora_labor_interview_bands.ts`
-- `3_groq_and_rag.ts` legge il contesto fasce colloquio con helper dedicato, senza ingrandire la logica locale
-- `assistant_right_hemisphere_runtime.ts` espone prompt/meta/log `noraLaborInterviewBands*`
+- nuova rotta `app/api/assistant_v7/labor_interview_export/route.ts`
+- `assistant_nora_labor_interview_bands.ts` segnala che la fascia puo diventare scheda scaricabile quando l'interfaccia espone l'azione
 - aggiornata guida `docs/nora-governed-labor-sources.md`
 - aggiornati i tre documenti di continuita
-- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_labor_interview_bands.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/labor_interview_export/route.ts app/api/assistant_v7/assistant_nora_labor_interview_bands.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - Prossimo passo consigliato:
-- dopo verde/push, testare in chat Nora i casi: `quanto mi costa assumere un 4 livello 40 ore`, `quanto netto prende`, `e a 30 ore?`
+- dopo verde/push, collegare un'azione UI o assistant action al download CSV/DOCX e testare con livello 4 40 ore
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -701,6 +702,7 @@
 - In `N.labor.negotiation.1` entra anche il seed candidato normalizzato: 30 righe draft per livelli `qa/qb/1/2/3/4/5/6s/6/7` e ore `20/30/40`, fonte `SRC-FIPE-TAB-2024`, finestra `2025-06-01` -> `2026-05-31`
 - In `N.labor.negotiation.1` viene preparata la promozione a `reviewed/practice_band` con guardrail: richiede 30 righe candidate e fonte `SRC-FIPE-TAB-2024` reviewed/citable
 - In `N.labor.negotiation.2` Nora viene collegata alla vista `v_nora_labor_interview_bands`: quando livello/ore combaciano, il prompt riceve fascia netta e costo azienda concreti da usare in colloquio
+- In `N.labor.export.1` nasce la rotta export tenant-safe per scheda assunzione CSV/DOCX da `v_nora_labor_interview_bands`
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

@@ -104,6 +104,7 @@ function buildPromptBlock(context: NoraLaborInterviewBandsContext): string {
     "- separa sempre lordo tabellare, netto indicativo e costo azienda indicativo",
     "- dichiara che possono esserci scostamenti per addizionali, detrazioni, INAIL, agevolazioni, contratto finale e situazione personale",
     "- il consulente resta conferma finale per cedolino/contratto, non blocco quotidiano per parlare col candidato",
+    "- se il titolare vuole portarsela via, puoi proporre una scheda assunzione scaricabile in formato Excel/CSV o Word/DOCX quando l'interfaccia espone l'azione",
     "- se manca il livello chiedi solo il livello; se manca l'orario mostra le fasce disponibili per 20/30/40 ore o chiedi l'orario se serve stringere",
     `SINTESI_LABOR_INTERVIEW_BANDS: ${context.summary}`,
   ].join("\n");

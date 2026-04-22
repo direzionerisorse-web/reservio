@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `92b7367`
+- Ultimo commit Nora pushato noto in continuita: `2752619`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.labor.negotiation.2`
-- Stato step: chiuso localmente; runtime fasce colloquio collegato, non pushato
+- Step corrente: `N.labor.export.1`
+- Stato step: chiuso localmente; rotta export scheda assunzione preparata, non pushata
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -603,6 +603,14 @@
 - `3_groq_and_rag.ts` chiama solo il helper e passa il contesto al runtime, senza portare dentro la logica di query
 - `assistant_right_hemisphere_runtime.ts` espone `noraLaborInterviewBands*` in prompt/meta/log
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_labor_interview_bands.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- In `N.labor.export.1` viene aggiunta la rotta `app/api/assistant_v7/labor_interview_export/route.ts`
+- La rotta esporta una scheda assunzione da colloquio in `format=csv` o `format=docx`
+- Input rotta: `restaurantId`, `level`, `hours` opzionale, `format`
+- Guardrail rotta: richiede bearer token, verifica utente con Supabase Auth, controlla membership in `restaurant_members`, legge solo `v_nora_labor_interview_bands`, non usa draft e non usa testo libero del modello
+- CSV: UTF-8 BOM e separatore `;`, apribile in Excel
+- DOCX: scheda leggibile con lordo, netto indicativo, costo azienda indicativo, frase colloquio e limite da non promettere
+- `assistant_nora_labor_interview_bands.ts` ora puo indicare che la fascia puo diventare scheda scaricabile quando l'interfaccia espone l'azione
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/labor_interview_export/route.ts app/api/assistant_v7/assistant_nora_labor_interview_bands.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
