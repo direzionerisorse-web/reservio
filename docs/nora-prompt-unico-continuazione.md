@@ -340,6 +340,11 @@ Stato reale da assumere come base:
 - la bolla Nora mostra pulsanti `Excel` e `Word` solo quando i meta runtime della risposta hanno fascia pronta: `noraLaborInterviewBandsUsed=true`, `sourceState=ready`, livello presente e righe disponibili
 - il download usa bearer token Supabase e parametri dai meta (`restaurantId`, livello, ore), non testo libero del modello
 - file toccati: `components/AssistantWidget.tsx`, `components/assistant-widget/AssistantWidgetChatBody.tsx`, `components/assistant-widget/AssistantMessageBubble.tsx`
+- `N.labor.negotiation.3` corregge il gap runtime: richieste di colloquio/assunzione/retribuzione non devono cadere nel fallback prudenziale se esistono fasce candidate
+- nuovo comportamento: lane `labor_interview_negotiation`, lettura diretta di `public.labor_interview_bands` con `draft/candidate`, `use_context=interview`, `source_key=SRC-FIPE-TAB-2024`, contract family Confcommercio e data valida
+- queste righe restano separate dal payroll definitivo: niente `labor_cost_parameters`, niente cedolino promesso, niente fonte production; sono fasce operative da colloquio
+- `3_groq_and_rag.ts` chiama il resolver prima di meta-capability/fallback e mantiene continuita dal messaggio precedente
+- risposta desiderata: fascia costo azienda low/mid/high, fascia netto low/mid/high, lordo tabellare, scostamento, frase candidato, limite da non promettere e ipotesi mancanti, con tono da ristoratore
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -463,6 +468,7 @@ Prossimo focus consigliato:
 - verificare meta/log `noraLaborInterviewBands*`: used, sourceState `ready`, rowsCount, level, weeklyHours
 - se Nora non usa bene il dato, rafforzare risposta finale/fallback su fasce colloquio senza toccare il DB
 - testare UI/assistant action gia collegata alla rotta export CSV/DOCX: livello e ore arrivano dalla fascia trovata, non da testo inventato
+- testare ora anche la lane candidate: `nora quanto mi costa un cameriere chef de rang 4° livello a 40 ore?`, `sono in fase di colloquio, aiutami con le retribuzioni`, `ok aiutami con le assunzioni`
 - tenere separati: fonte CCNL reviewed, parametri netto/costo, fasce colloquio pratiche, cedolino definitivo
 - Nora deve evitare la risposta debole "chiedo al consulente" come blocco quotidiano: in colloquio deve dare una forchetta onesta e usabile, con ipotesi e scostamento, e riservare la conferma consulente al cedolino o al contratto finale
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto

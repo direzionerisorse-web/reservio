@@ -67,6 +67,7 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - `N.labor.negotiation.2` connects runtime Nora to `v_nora_labor_interview_bands` through `assistant_nora_labor_interview_bands.ts`. The helper detects labor/interview intent, extracts level and hours where present, reads only reviewed practice bands from the governed view, and exposes concrete ranges to the prompt/meta/log.
 - `N.labor.export.1` adds a tenant-safe export route for the same governed bands: `GET /api/assistant_v7/labor_interview_export?restaurantId=...&level=4&hours=40&format=csv|docx`. It requires a bearer token, checks `restaurant_members`, reads only `v_nora_labor_interview_bands`, and returns an Excel-friendly CSV or Word DOCX.
 - `N.labor.export.2` connects the Nora widget to that route. The UI shows Excel/Word actions only when runtime meta confirms a ready governed band; the client downloads through the export route with the current Supabase bearer token.
+- `N.labor.negotiation.3` adds a separate runtime lane for hiring negotiation. It may read `labor_interview_bands` rows with `review_status='draft'` and `confidence='candidate'` only when `use_context='interview'`, `source_key='SRC-FIPE-TAB-2024'`, the current date is inside validity, and the request is a colloquio/assunzione/retribuzione negotiation request.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -87,6 +88,8 @@ After `N.labor.export.1`, Nora may say that the range can become a downloadable 
 
 After `N.labor.export.2`, the widget exposes the action: if `noraLaborInterviewBandsSourceState = ready` and rows exist, the assistant bubble shows Excel and Word download buttons. No file is generated from free text; the route receives `restaurantId`, `level`, optional `hours`, and `format`.
 
+After `N.labor.negotiation.3`, draft/candidate rows can be used for interview conversation only. Nora must clearly frame them as operational candidate bands, not payroll truth; she must not use `labor_cost_parameters`, must not promise a payslip number, and must not ask for a consultant table before giving the candidate band if the band exists.
+
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
 - based on governed WePAX sources available at that moment
@@ -105,6 +108,7 @@ After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are govern
 7. apply the practice-band promotion only if the 30 rows and FIPE source checks pass
 8. test Nora runtime from the tenant with real prompts: `quanto mi costa assumere un 4 livello 40 ore`, `che netto prende`, `e se faccio 30 ore?`
 9. test the connected UI action/button against `labor_interview_export` for CSV/DOCX download
+10. test the candidate negotiation lane with draft rows: `nora quanto mi costa un cameriere chef de rang 4° livello a 40 ore?`, `sono in fase di colloquio, aiutami con le retribuzioni`, `ok aiutami con le assunzioni`
 
 ## Current Tables
 - `regulated_sources`: governed source metadata

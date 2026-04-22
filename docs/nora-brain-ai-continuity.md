@@ -7,8 +7,8 @@
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `2752619`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.labor.export.2`
-- Stato step: chiuso localmente; widget Nora collegato al download Excel/Word della scheda assunzione, non pushato
+- Step corrente: `N.labor.negotiation.3`
+- Stato step: chiuso localmente; lane colloquio candidate collegata prima dei fallback, non pushata
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -615,6 +615,12 @@
 - Le CTA compaiono solo se i meta runtime dicono `noraLaborInterviewBandsUsed=true`, `noraLaborInterviewBandsSourceState=ready`, livello presente e righe disponibili
 - Il client non usa testo libero del modello per generare file: chiama `labor_interview_export` con bearer token Supabase, `restaurantId`, livello e ore dai meta
 - File toccati: `components/AssistantWidget.tsx`, `components/assistant-widget/AssistantWidgetChatBody.tsx`, `components/assistant-widget/AssistantMessageBubble.tsx`
+- In `N.labor.negotiation.3` il resolver delle fasce colloquio legge direttamente `public.labor_interview_bands` nella lane `labor_interview_negotiation`
+- La lane ammette solo righe candidate con filtri stretti: `contract_family=pubblici_esercizi_confcommercio`, `review_status=draft`, `confidence=candidate`, `use_context=interview`, `source_key=SRC-FIPE-TAB-2024`, data valida e ore 20/30/40
+- Le righe draft/candidate non sono payroll truth e non passano da `labor_cost_parameters`: servono solo per colloquio/trattativa
+- `3_groq_and_rag.ts` chiama questa lane prima di meta-capability e fallback, cosi "sono in fase di colloquio" e "ok aiutami con le assunzioni" non cadono nel generico
+- La risposta diretta mostra lordo tabellare, netto low/mid/high, costo azienda low/mid/high, scostamento, frase candidato, limite da non promettere e ipotesi mancanti
+- Il widget non mostra Excel/Word se la riga e draft/candidate non esportabile
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning

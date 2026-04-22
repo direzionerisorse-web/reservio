@@ -114,6 +114,7 @@ export default function AssistantWidgetChatBody({
             isAssistantNormal &&
             meta?.noraLaborInterviewBandsUsed === true &&
             meta?.noraLaborInterviewBandsSourceState === "ready" &&
+            meta?.noraLaborInterviewBandsExportable !== false &&
             typeof meta?.noraLaborInterviewBandsLevel === "string" &&
             String(meta.noraLaborInterviewBandsLevel).trim().length > 0 &&
             Number(meta?.noraLaborInterviewBandsRowsCount || 0) > 0;

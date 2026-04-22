@@ -584,9 +584,9 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.labor.export.2` Download scheda assunzione dal widget: esporre Excel/CSV e Word/DOCX solo quando Nora ha una fascia colloquio ready
+- `N.labor.negotiation.3` Lane colloquio candidate: usare le fasce draft/candidate per trattativa, separate dal payroll definitivo
 - Fase successiva consigliata:
-- testare dal tenant reale risposta Nora + download scheda con livello 4 40 ore e follow-up 30 ore
+- testare dal tenant reale risposta Nora su costo/netto colloquio livello 4/3 a 40 ore e follow-up 30 ore
 - Nora deve ricordare meglio:
 - priorita appena aperta
 - intento operativo in corso
@@ -618,23 +618,24 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.labor.export.2`
-- Obiettivo: collegare il widget Nora alla rotta export esistente con pulsanti reali Excel/Word, mostrati solo quando i meta della fascia colloquio sono `ready`
+- Nome blocco: `N.labor.negotiation.3`
+- Obiettivo: evitare che richieste di colloquio/assunzione cadano nel fallback prudenziale; leggere `labor_interview_bands` draft/candidate solo nella lane `labor_interview_negotiation`
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
-- toccare solo UI del widget Nora necessaria al download; non toccare routing, middleware, login, home marketing o admin
+- non toccare routing, middleware, login, home marketing o admin
 - non fare browsing, scraping o import esterno casuale
 - non generare export da testo libero del modello
 - non interrogare tabelle draft o non governate
 - non esportare se l'utente non e membro del ristorante richiesto
 - non trattare `practice_band` come cedolino o promessa scritta
 - Criterio di riuscita:
-- non mostrare pulsanti se Nora non ha trovato una fascia reviewed/practice_band
-- non costruire export dal testo del modello
-- usare `restaurantId`, `level`, `weeklyHours`, `sourceState` e `rowsCount` dai meta runtime
-- chiamare `GET /api/assistant_v7/labor_interview_export` con bearer token Supabase
-- scaricare CSV per Excel e DOCX per Word dalla rotta gia tenant-safe
+- rilevare intenti `labor_interview_negotiation`: colloquio, assunzione, retribuzione, quanto mi costa, netto, fascia, livello, 20/30/40 ore, chef de rang/cameriere/sala/cucina
+- mantenere continuita dal messaggio precedente quando l'utente apre il contesto colloquio e poi chiede costo/netto
+- leggere direttamente `public.labor_interview_bands` con filtri: `contract_family=pubblici_esercizi_confcommercio`, `review_status=draft`, `confidence=candidate`, `use_context=interview`, `source_key=SRC-FIPE-TAB-2024`, finestra valida corrente
+- non leggere `labor_cost_parameters` e non trattare queste righe come payroll definitivo
+- rispondere con lordo tabellare, netto low/mid/high, costo azienda low/mid/high, scostamento, frase candidato, limite da non promettere e ipotesi mancanti
+- se manca livello o ore, chiedere solo il dato minimo senza cadere nel fallback generico
 - Implementazione locale chiusa in questo step:
 - nuova rotta `app/api/assistant_v7/labor_interview_export/route.ts`
 - `assistant_nora_labor_interview_bands.ts` segnala che la fascia puo diventare scheda scaricabile quando l'interfaccia espone l'azione
@@ -644,8 +645,13 @@
 - `components/AssistantWidget.tsx` scarica la scheda usando il token Supabase corrente e la rotta governata
 - `components/assistant-widget/AssistantWidgetChatBody.tsx` mostra le CTA solo con `noraLaborInterviewBandsUsed=true`, `sourceState=ready`, `rowsCount>0` e livello presente
 - `components/assistant-widget/AssistantMessageBubble.tsx` supporta piu CTA azionabili nella bolla Nora, con pulsanti Excel e Word
+- Implementazione locale chiusa in questo step:
+- `assistant_nora_labor_interview_bands.ts` diventa resolver dedicato `N.labor.negotiation.3`, legge candidate rows `draft/candidate` e produce risposta diretta fail-closed
+- `3_groq_and_rag.ts` chiama il resolver prima di meta-capability/fallback, cosi la lane colloquio non viene schiacciata dal prudenziale generico
+- `assistant_right_hemisphere_runtime.ts` espone anche `noraLaborInterviewBandsExportable`
+- `components/assistant-widget/AssistantWidgetChatBody.tsx` non mostra Excel/Word quando la fascia e draft/candidate non esportabile
 - Prossimo passo consigliato:
-- test tenant reale: `quanto mi costa assumere un 4 livello 40 ore?`, scarica Excel/Word, poi `e se lo faccio a 30 ore?`
+- test tenant reale: `nora quanto mi costa un cameriere chef de rang 4° livello a 40 ore?`, `sono in fase di colloquio, aiutami con le retribuzioni`, `ok aiutami con le assunzioni`, `e se lo faccio a 30 ore?`
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -707,6 +713,7 @@
 - In `N.labor.negotiation.2` Nora viene collegata alla vista `v_nora_labor_interview_bands`: quando livello/ore combaciano, il prompt riceve fascia netta e costo azienda concreti da usare in colloquio
 - In `N.labor.export.1` nasce la rotta export tenant-safe per scheda assunzione CSV/DOCX da `v_nora_labor_interview_bands`
 - In `N.labor.export.2` il widget Nora mostra pulsanti Excel e Word solo quando la fascia colloquio e pronta nei meta runtime, e scarica dalla rotta export con bearer token
+- In `N.labor.negotiation.3` Nora ha una lane diretta `labor_interview_negotiation` che puo usare righe `draft/candidate` da `labor_interview_bands` per colloquio, senza confonderle con payroll definitivo o parametri costo produzione
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

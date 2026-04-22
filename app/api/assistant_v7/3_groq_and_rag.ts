@@ -1154,6 +1154,97 @@ export async function processUserMessageWithGroqBrain(
     normalizedUserMessage,
   );
 
+  const noraLaborInterviewBands = await fetchNoraLaborInterviewBandsContext({
+    admin: sbAdminOrNull(),
+    userMessage: normalizedUserMessage,
+    previousUserMessage,
+  });
+
+  if (noraLaborInterviewBands.shouldUse && noraLaborInterviewBands.directAnswer) {
+    const reply = buildReply(
+      noraLaborInterviewBands.directAnswer,
+      { type: "none" },
+      {
+        intent: parsed,
+        restaurantId,
+        sessionId,
+        uiContext: compactUiContextForMeta(uiContext),
+        noraLaborInterviewBandsUsed: true,
+        noraLaborInterviewBandsVersion: noraLaborInterviewBands.version,
+        noraLaborInterviewBandsLane: noraLaborInterviewBands.lane,
+        noraLaborInterviewBandsReason: noraLaborInterviewBands.reason,
+        noraLaborInterviewBandsLevel: noraLaborInterviewBands.level,
+        noraLaborInterviewBandsWeeklyHours:
+          noraLaborInterviewBands.weeklyHours,
+        noraLaborInterviewBandsSourceState:
+          noraLaborInterviewBands.sourceState,
+        noraLaborInterviewBandsRowsCount:
+          noraLaborInterviewBands.rows.length,
+        noraLaborInterviewBandsExportable:
+          noraLaborInterviewBands.exportable,
+        noraLaborInterviewBandsSummary: noraLaborInterviewBands.summary,
+      },
+    );
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        nora_labor_interview_bands_direct: true,
+        nora_labor_interview_bands_lane: noraLaborInterviewBands.lane,
+        nora_labor_interview_bands_reason: noraLaborInterviewBands.reason,
+        nora_labor_interview_bands_level: noraLaborInterviewBands.level,
+        nora_labor_interview_bands_weekly_hours:
+          noraLaborInterviewBands.weeklyHours,
+        nora_labor_interview_bands_source_state:
+          noraLaborInterviewBands.sourceState,
+        nora_labor_interview_bands_rows_count:
+          noraLaborInterviewBands.rows.length,
+        restaurantId,
+        sessionId,
+        ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+        latency_ms: Date.now() - t0,
+      },
+      {
+        restaurant_id: rid,
+        session_id: sid,
+        latency_ms: Date.now() - t0,
+      },
+    );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+    writeLocalOperationalMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      userMessage: normalizedUserMessage,
+      answer: reply.answer,
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      clientRecentTurn: effectiveClientRecentTurn,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: activeTaskState,
+    });
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
+
   const taskStateContinuationDecision = buildTaskStateContinuationDecision({
     taskState: activeTaskState,
     activeFlowType: activeFlowAtStart?.type || null,
@@ -1830,11 +1921,6 @@ export async function processUserMessageWithGroqBrain(
       unified.responseLaneDecision.lane === "llm_general_reply")
       ? unified.ragContextText
       : "";
-
-  const noraLaborInterviewBands = await fetchNoraLaborInterviewBandsContext({
-    admin: sbAdminOrNull(),
-    userMessage: normalizedUserMessage,
-  });
 
   const rightHemispherePromptPayload = buildRightHemispherePromptPayload({
     userMessage: normalizedUserMessage,

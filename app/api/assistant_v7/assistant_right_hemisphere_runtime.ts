@@ -845,6 +845,8 @@ export function buildRightHemispherePromptPayload(args: {
       noraLaborInterviewBands?.sourceState || "off",
     noraLaborInterviewBandsRowsCount:
       noraLaborInterviewBands?.rows.length || 0,
+    noraLaborInterviewBandsExportable:
+      noraLaborInterviewBands?.exportable ?? false,
     noraLaborInterviewBandsSummary:
       noraLaborInterviewBands?.summary || "labor_interview_bands:off",
     noraHumanResponseRehearsalUsed: noraHumanResponseRehearsal.shouldUse,
@@ -1537,6 +1539,8 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraLaborInterviewBandsSourceState,
     noraLaborInterviewBandsRowsCount:
       payload.noraLaborInterviewBandsRowsCount,
+    noraLaborInterviewBandsExportable:
+      payload.noraLaborInterviewBandsExportable,
     noraLaborInterviewBandsSummary: payload.noraLaborInterviewBandsSummary,
     noraHumanResponseRehearsalUsed: payload.noraHumanResponseRehearsalUsed,
     noraHumanResponseRehearsalVersion:
@@ -2202,6 +2206,8 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraLaborInterviewBandsSourceState,
     nora_labor_interview_bands_rows_count:
       payload.noraLaborInterviewBandsRowsCount,
+    nora_labor_interview_bands_exportable:
+      payload.noraLaborInterviewBandsExportable,
     nora_labor_interview_bands_summary:
       payload.noraLaborInterviewBandsSummary,
     nora_human_response_rehearsal_used:
