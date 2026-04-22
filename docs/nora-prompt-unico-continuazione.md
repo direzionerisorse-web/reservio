@@ -10,7 +10,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `e9fef96`
+- Ultimo commit Nora pushato noto: `5d0bff7`
 - Ultimo commit main noto al passaggio: `0c38f15`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -228,7 +228,7 @@ Prima di toccare codice, rileggi come canonici aggiornati:
 Contesto fisso:
 - tenant test: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - timezone: `Europe/Rome`
-- ultimo commit Nora pushato noto: `e9fef96`
+- ultimo commit Nora pushato noto: `5d0bff7`
 - ultimo commit main noto al passaggio: `0c38f15`
 - quadro strategico globale: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
@@ -284,6 +284,9 @@ Stato reale da assumere come base:
 - `N.owner.1` ha introdotto un contratto finale di risposta operativa da titolare: apertura con posizione, noto/mancante, domanda bloccante, prossima mossa, output utile e divieti osservabili
 - `N.owner.2` ha introdotto un probe deterministic-first del contratto owner: 10 casi da titolare verificano servizio/pass, menu, staff, fornitore, cliente, evento, costo lavoro, food cost, HACCP/allergene e caos operativo
 - `N.owner.2` ha corretto la precedenza del contratto owner quando piu scenari competono: staff/menu/evento/fornitore/cliente/caos non devono cadere nel modo generico `service_regia`
+- `N.fallback.owner.1` ha corretto i fallback emersi nello scambio reale Nora/titolare: assunzioni/costo lavoro, food cost/menu, turni/staff, domanda su cosa puo fare il motore avanzato e follow-up corto "oggi" dopo turni
+- `N.fallback.owner.1` impedisce al fallback docs "contenuto aperto" di prevalere su richieste da ristoratore quando il motore avanzato non risponde; CCNL resta fail-closed e food cost resta data-first
+- verifica comportamentale eseguita: "assunzioni" -> `capability_labor`, "food cost" -> `capability_food_cost`, "motore avanzato su cosa puo rispondere" -> `capability_general`, fallback food cost non-docs, "oggi" dopo turni -> planning di oggi
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
@@ -326,6 +329,7 @@ Stato reale da assumere come base:
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraRestaurantApprenticeshipRehearsal*`: tenant, verdict, casi controllati, pass/warning, scenari selezionati, truth contract, data-first, mosse umane, blocco numeri inventati, prossima mossa e sicurezza regolata
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraOwnerOperatingResponseContract*`: mode, scenario, opening, known/missing, domanda bloccante, prossima mossa, output utile, divieti, audit e summary
 - `3_groq_and_rag.ts` riceve dai builder runtime anche `noraOwnerOperatingResponseContractProbe*`: verdict, tenant, casi, pass/warning, all modes aligned, no numeri inventati, guardrail regolati, voce ristoratore e summary
+- `3_groq_and_rag.ts` passa ora `previousUserMessage` a `buildContextAwareAdvancedMotorFailureAnswer` per dare continuita ai fallback locali su follow-up corti come "oggi"
 - `3_groq_and_rag.ts` non deve piu ospitare direttamente la mappatura lunga di questi meta/log: usa `buildRightHemispherePromptPayloadMeta` e `buildRightHemispherePromptPayloadLogMeta`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_conversational_few_shots.ts`
@@ -383,6 +387,8 @@ File Nora vivi da verificare subito:
 - `app/api/assistant_v7/assistant_nora_data_first_source_contract.ts`
 - `app/api/assistant_v7/assistant_nora_truth_provenance_contract.ts`
 - `app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts`
+- `app/api/assistant_v7/assistant_meta_capability.ts`
+- `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
 
 Regole vive:
 - uno step alla volta
@@ -396,7 +402,8 @@ Regole vive:
 
 Prossimo focus consigliato:
 - non riaprire alleggerimento architetturale
-- testare dal tenant reale `N.owner.2`, `N.owner.1`, `N.apprentice.2`, `N.apprentice.1`, `N.truth.1`, `N.data.1`, `N.human.2`, `N.human.1`, `N.restaurant.10`, `N.restaurant.9.check`, `N.restaurant.9` e la risposta finale su domande da titolare, servizio/pass, menu/margine, staff, fornitore/scorte, cliente difficile, evento, HACCP, privacy/GDPR, CCNL/costo assunzione e NAS/ASL senza fonte regolata citabile
+- riprovare dal tenant reale lo scambio Nora/titolare che ha generato `N.fallback.owner.1`: assunzioni, food cost, cosa puo fare il motore avanzato, turni e follow-up "oggi"
+- poi testare `N.owner.2`, `N.owner.1`, `N.apprentice.2`, `N.apprentice.1`, `N.truth.1`, `N.data.1`, `N.human.2`, `N.human.1`, `N.restaurant.10`, `N.restaurant.9.check`, `N.restaurant.9` e la risposta finale su domande da titolare, servizio/pass, menu/margine, staff, fornitore/scorte, cliente difficile, evento, HACCP, privacy/GDPR, CCNL/costo assunzione e NAS/ASL senza fonte regolata citabile
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
 - dopo evidenza reale, tornare ai casi eventi/staff/riordini/consegne/memoria del turno dopo o aprire solo il disegno governato di `N.sources.official.1`
 - vincolo operativo: non ingrandire `3_groq_and_rag.ts`; creare o usare file collegati per nuovi segnali Nora

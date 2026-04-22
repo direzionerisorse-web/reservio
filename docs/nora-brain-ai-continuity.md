@@ -5,10 +5,10 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `e9fef96`
+- Ultimo commit Nora pushato noto in continuita: `5d0bff7`
 - Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.owner.2`
-- Stato step: chiuso localmente; probe del contratto finale owner aggiunto fuori da `3_groq_and_rag.ts`
+- Step corrente: `N.fallback.owner.1`
+- Stato step: chiuso localmente; fallback owner/capability riallineato su assunzioni, food cost, turni e motore avanzato senza allargare il runtime grande
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -543,6 +543,11 @@
 - In `N.owner.1` Nora espone un contratto finale di risposta operativa da titolare: apertura, noto/mancante, domanda bloccante, prossima mossa, output utile e divieti sono osservabili nei meta/log
 - In `N.owner.2` Nora espone un probe deterministic-first del contratto owner: 10 casi da titolare controllano mode, scenario, mossa umana, apertura, noto/mancante, domanda bloccante, prossima mossa, no numeri inventati, guardrail regolati, voce da ristoratore e output utile
 - `N.owner.2` ha anche corretto la precedenza del contratto owner quando piu scenari competono: staff/menu/evento/fornitore/cliente/caos non vengono schiacciati dalla generica pressione servizio
+- In `N.fallback.owner.1` Nora riallinea la meta-capability e il fallback locale sui casi reali del titolare: assunzioni/costo lavoro, food cost/menu, turni/staff, domanda su cosa puo fare il motore avanzato e follow-up corto "oggi" dopo turni
+- `N.fallback.owner.1` evita che il fallback docs "contenuto aperto" prevalga su richieste da ristoratore quando il motore avanzato non risponde; resta fail-closed su CCNL/fonti e data-first su food cost
+- `3_groq_and_rag.ts` passa solo `previousUserMessage` a `buildContextAwareAdvancedMotorFailureAnswer`, senza aggiungere nuovi segnali pesanti al monolite
+- controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_meta_capability.ts app/api/assistant_v7/assistant_groq_fallback_helpers.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica comportamentale eseguita sulle frasi reali: assunzioni -> `capability_labor`, food cost -> `capability_food_cost`, motore avanzato -> `capability_general`, fallback food cost non-docs, "oggi" dopo turni -> planning di oggi
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning

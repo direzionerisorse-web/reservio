@@ -31,7 +31,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `e9fef96`
+- Ultimo commit Nora pushato noto: `5d0bff7`
 - Ultimo commit main noto al momento del passaggio: `0c38f15`
 
 ## Regole Vive
@@ -580,7 +580,7 @@
 - spiegare il rischio in modo comprensibile
 - proporre manovre sensate senza inventare
 - Fase corrente:
-- `N.owner.2` Probe deterministic-first del contratto owner: Nora prova il contratto da titolare su casi vivi e corregge la priorita tra servizio, menu, staff, fornitore, cliente, evento, costo lavoro, food cost, HACCP e caos del titolare
+- `N.fallback.owner.1` Riallineamento fallback owner/capability: Nora non deve cadere nel "contenuto aperto" o nel perimetro vecchio quando il titolare chiede assunzioni, food cost, turni o cosa puo fare il motore avanzato
 - Fase successiva consigliata:
 - testare dal tenant reale domande da titolare leggendo `NORA_OWNER_OPERATING_RESPONSE_CONTRACT_PROBE`, `NORA_OWNER_OPERATING_RESPONSE_CONTRACT`, `NORA_RESTAURANT_APPRENTICESHIP_REHEARSAL`, `NORA_RESTAURANT_APPRENTICESHIP`, `NORA_TRUTH_PROVENANCE_CONTRACT`, `NORA_DATA_FIRST_SOURCE_CONTRACT`, `NORA_HUMAN_RESPONSE_MOVES`, `NORA_HUMAN_RESPONSE_REHEARSAL` e risposta finale prima di progettare `N.sources.official.1`
 - Nora deve ricordare meglio:
@@ -614,33 +614,31 @@
 - dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
-- Nome blocco: `N.owner.2`
-- Obiettivo: rendere verificabile il contratto finale da titolare su casi vivi e correggere la priorita operativa quando piu segnali competono tra loro
+- Nome blocco: `N.fallback.owner.1`
+- Obiettivo: correggere le risposte deterministiche e di fallback viste nello scambio reale Nora/titolare, evitando risposte generiche da manuale o vecchio perimetro quando il motore avanzato non risponde
 - Stato: chiuso localmente, non pushato
 - Bersagli:
 - non riaprire il refactor grande `N.arch.1`
 - non toccare UI, routing, middleware, login, home marketing o admin
 - non fare browsing, scraping o import esterno casuale
 - non importare fonti esterne non controllate
-- non aggiungere nuovi campi nel monolite se possono vivere in helper collegato
+- non ingrandire `3_groq_and_rag.ts`: ammesso solo passaggio mirato di `previousUserMessage` al fallback per continuita conversazionale
 - Criterio di riuscita:
-- Nora riceve `NORA_OWNER_OPERATING_RESPONSE_CONTRACT_PROBE` dopo il contratto owner
-- il probe controlla 10 casi: servizio/pass bloccato, taglio menu, planning staff, fornitore/scorte, cliente/recensione, evento da 40 persone, costo lavoro, food cost, HACCP/allergene senza fonte e caos del titolare
-- il probe verifica mode atteso, scenario selezionato, mossa umana, apertura con posizione, noto/mancante, domanda bloccante, prossima mossa, no numeri inventati, guardrail regolati, voce da ristoratore e output utile
-- il contratto owner ora preferisce segnali specifici come staff/menu/evento/fornitore/cliente/caos rispetto alla generica pressione servizio quando coesistono
-- il contratto resta fail-closed: non aggiunge fatti, fonti, numeri, disponibilita, procedure o normative non presenti nel payload
-- meta/log espongono `noraOwnerOperatingResponseContractProbe*`: verdict, tenant, casi, pass/warning, all modes aligned, known/missing, one question, next move, no invented numbers, regulated guardrails e summary
-- il monolite `3_groq_and_rag.ts` resta invariato
+- `detectNoraMetaCapabilityIntent` riconosce assunzioni/costo lavoro e food cost/menu come capability proprie, non come help generico
+- la capability generale non limita piu Nora a servizio, prenotazioni, tavoli e turni: include menu, food cost, margini, eventi, fornitori, clienti difficili e decisioni da titolare
+- il fallback di motore avanzato riconosce prima assunzioni/CCNL/costo lavoro, food cost/menu, turni/staff e capability del motore avanzato, poi solo dopo torna ai fallback di pagina/documento
+- se l'utente risponde solo "oggi" dopo un messaggio sui turni, Nora usa il messaggio precedente e resta su planning di oggi invece di riaprire una risposta generica su schermata aperta
+- assunzioni/CCNL restano fail-closed: Nora prepara struttura, input, dati mancanti e verifica consulente/fonte, senza inventare netto, contributi, prova, livelli o costo azienda
+- food cost resta data-first: Nora chiede piatto, ricetta/grammature, costi ingredienti, resa/scarto, porzioni e prezzo/margine invece di inventare dati
 - Implementazione locale chiusa in questo step:
-- nuovo helper `assistant_nora_owner_operating_response_contract_probe.ts`
-- `assistant_nora_owner_operating_response_contract.ts` corregge la precedenza dei modi owner quando piu scenari sono selezionati e rinforza voce ristoratore su staff, costo lavoro e riordino caos
-- `assistant_nora_restaurant_apprenticeship.ts` riconosce meglio richieste di riordino caos come "tutti insieme" e "rimettimi in ordine"
-- `assistant_right_hemisphere_runtime.ts` aggancia prompt block, meta e log del probe `N.owner.2`
+- `assistant_meta_capability.ts` aggiunge `capability_labor`, `capability_food_cost` e amplia `capability_general`
+- `assistant_groq_fallback_helpers.ts` aggiunge fallback deterministici owner-aware per assunzioni, food cost, turni e capability motore avanzato prima del fallback docs
+- `3_groq_and_rag.ts` passa `previousUserMessage` a `buildContextAwareAdvancedMotorFailureAnswer` per mantenere il filo su risposte brevi come "oggi"
 - aggiornati i tre documenti di continuita
-- verifica mirata eseguita: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
-- verifica comportamentale eseguita: probe `N.owner.2` su tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
+- verifica mirata eseguita: `npx eslint app/api/assistant_v7/assistant_meta_capability.ts app/api/assistant_v7/assistant_groq_fallback_helpers.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- verifica comportamentale eseguita su frasi reali dello scambio: "assunzioni" -> `capability_labor`, "food cost" -> `capability_food_cost`, "motore avanzato su cosa puo rispondere" -> `capability_general`, fallback food cost non usa piu docs, "oggi" dopo "turni" resta su turni di oggi
 - Prossimo passo consigliato:
-- dopo verde e push, testare dal tenant reale domande da titolare leggendo `noraOwnerOperatingResponseContractProbe*`, `noraOwnerOperatingResponseContract*`, `noraRestaurantApprenticeship*`, `noraRestaurantApprenticeshipRehearsal*`, truth provenance, data-first, human moves e risposta finale
+- dopo verde e push, riprovare dal tenant reale lo stesso scambio Nora/titolare e confrontare risposta finale, fallback, `noraOwnerOperatingResponseContract*`, `noraRestaurantApprenticeship*`, truth provenance, data-first e human moves
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -688,6 +686,7 @@
 - In `N.apprentice.2` Nora riceve una rehearsal proprietaria dei casi da titolare: confronta palestra, verita, data-first, mossa umana e guardrail regolati su servizio pieno, menu, staff, CCNL/costo lavoro, food cost, cliente, evento e HACCP senza fonte
 - In `N.owner.1` Nora riceve un contratto di risposta operativa da titolare: apertura con posizione, noto/mancante, domanda bloccante, prossima mossa, output utile e divieti osservabili prima della risposta finale
 - In `N.owner.2` Nora riceve un probe del contratto owner: 10 casi da titolare verificano mode, scenario, mossa umana, noto/mancante, domanda bloccante, prossima mossa, no numeri inventati, guardrail regolati e voce da ristoratore
+- In `N.fallback.owner.1` Nora riallinea i fallback locali e la meta-capability su richieste vere del titolare: assunzioni, food cost, turni, "oggi" come follow-up e domanda su cosa puo fare il motore avanzato
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

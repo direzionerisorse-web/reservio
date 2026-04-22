@@ -8,6 +8,8 @@ export type NoraMetaCapabilityIntent =
   | "meta_learning"
   | "meta_identity"
   | "capability_general"
+  | "capability_labor"
+  | "capability_food_cost"
   | "capability_staffing"
   | "capability_guidance"
   | "meta_docs_dependence"
@@ -40,6 +42,15 @@ export function detectNoraMetaCapabilityIntent(
       ) ||
         /\bprenotat/i.test(text))) ||
     /\bconfigurare le impostazioni iniziali\b/.test(text);
+  const looksLaborCapabilityRequest =
+    /\b(assunzioni|assunzione|assumere|personale|contratto|ccnl|costo lavoro|costo azienda|contributi|netto|livello)\b/.test(
+      text,
+    ) &&
+    /\b(aiutarmi|aiutare|puoi|posso|sai|come|quanto)\b/.test(text);
+  const looksFoodCostCapabilityRequest =
+    /\b(food cost|menu|piatto|ricetta|margine|prezzo consigliato|costo piatto)\b/.test(
+      text,
+    ) && /\b(aiutarmi|aiutare|puoi|posso|sai|costruire|creare|menu)\b/.test(text);
 
   if (
     matchesAny([
@@ -66,6 +77,14 @@ export function detectNoraMetaCapabilityIntent(
     ])
   ) {
     return "capability_booking";
+  }
+
+  if (looksLaborCapabilityRequest) {
+    return "capability_labor";
+  }
+
+  if (looksFoodCostCapabilityRequest) {
+    return "capability_food_cost";
   }
 
   if (
@@ -96,6 +115,10 @@ export function detectNoraMetaCapabilityIntent(
     matchesAny([
       /\bcome puoi aiutarmi\b/,
       /\bcosa sai fare\b/,
+      /\bsu cosa puoi rispondere\b/,
+      /\bsu cosa puo rispondere\b/,
+      /\bcosa puoi fare\b/,
+      /\bcosa puo fare\b/,
       /\bmi puoi aiutare\b/,
       /\bmi puoi guidare\b/,
       /\bsei utile\b/,
@@ -165,6 +188,20 @@ function buildNoraMetaCapabilityAnswer(intent: NoraMetaCapabilityIntent): string
         "Se mi chiedi una prenotazione entro nel flow giusto e ti chiedo solo il dato che manca davvero. Se vuoi, partiamo subito.",
       ].join("\n\n");
 
+    case "capability_labor":
+      return [
+        "Sì, ti posso aiutare sulle assunzioni, ma nel modo giusto: preparo struttura, dati da raccogliere e tabella di calcolo senza inventare CCNL, netto, contributi, prova o costo azienda.",
+        "Per partire bene mi serve il dato bloccante: figura/ruolo, livello richiesto, ore settimanali e se hai una fonte o indicazione del consulente del lavoro.",
+        "Se manca la fonte governata, ti accompagno comunque: separo noto, mancante e percorso di verifica.",
+      ].join("\n\n");
+
+    case "capability_food_cost":
+      return [
+        "Sì, sul food cost posso aiutarti in modo pratico.",
+        "Costruiamo il piatto partendo da ricetta, grammature, costo ingredienti, resa/scarto, porzioni e prezzo vendita. Da lì preparo food cost, margine e prezzo consigliato.",
+        "Se vuoi partire adesso, dammi un piatto e il primo dato reale che hai: ricetta/grammature oppure costo ingredienti.",
+      ].join("\n\n");
+
     case "capability_staffing":
       return [
         "Sì, posso aiutarti anche sui turni.",
@@ -182,9 +219,9 @@ function buildNoraMetaCapabilityAnswer(intent: NoraMetaCapabilityIntent): string
     case "capability_general":
     default:
       return [
-        "Posso aiutarti a tenere in ordine il servizio e a muoverti bene nel locale durante il turno.",
-        "Ti posso dare una lettura pratica della giornata, aiutarti su prenotazioni, tavoli, accoglienza, reparti, squadra, priorità operative e passaggi da chiudere.",
-        "Posso anche guidarti nella costruzione dei turni e nell'uso del gestionale con un linguaggio da sala, non da software.",
+        "Posso aiutarti come direttrice operativa digitale del locale: servizio, prenotazioni, tavoli, squadra, reparti, priorità del turno e passaggi da chiudere.",
+        "Posso anche lavorare con te su turni, menu, food cost, margini, eventi, fornitori, clienti difficili e decisioni da titolare.",
+        "Sui temi regolati come assunzioni/CCNL, HACCP, allergeni o privacy ti aiuto a strutturare dati e percorso di verifica, senza inventare fonti o numeri.",
       ].join("\n\n");
   }
 }

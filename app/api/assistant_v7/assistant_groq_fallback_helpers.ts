@@ -45,8 +45,12 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
   parsed: ParsedIntent;
   uiContext?: AssistantUiContext | null;
   docsContextText?: string;
+  previousUserMessage?: string | null;
 }): string {
   const userMessage = String(args.userMessage || "").trim().toLowerCase();
+  const previousUserMessage = String(args.previousUserMessage || "")
+    .trim()
+    .toLowerCase();
   const uiContext = sanitizeUiContext(args.uiContext ?? null);
 
   const moduleKey = String(uiContext?.moduleKey || "").trim().toLowerCase();
@@ -84,6 +88,86 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     pageKey === "docs" ||
     pathname.includes("/admin/docs") ||
     source === "docs";
+
+  const asksLabor =
+    /\b(assunzioni|assunzione|assumere|contratto|ccnl|costo lavoro|costo azienda|netto|contributi|livello|13a|14a|prova)\b/i.test(
+      userMessage,
+    );
+  const asksFoodCost =
+    /\b(food cost|menu|piatto|ricetta|margine|prezzo consigliato|costo piatto)\b/i.test(
+      userMessage,
+    );
+  const asksStaffing =
+    /\b(turni|turno|planning|staff|squadra|personale|copertura)\b/i.test(
+      userMessage,
+    ) ||
+    (/^(oggi|domani|stasera|questa settimana|settimana)$/i.test(userMessage) &&
+      /\b(turni|turno|planning|staff|squadra|personale|copertura)\b/i.test(
+        previousUserMessage,
+      ));
+  const asksAdvancedCapability =
+    /\b(motore avanzato|cosa puoi|cosa sai|su cosa puoi|su cosa puo|come puoi aiutarmi|rispondere)\b/i.test(
+      userMessage,
+    );
+
+  if (asksLabor) {
+    return [
+      "Il motore avanzato non sta rispondendo, ma qui non ti lascio sul generico: sulle assunzioni posso aiutarti a preparare il lavoro senza inventare numeri.",
+      "",
+      "Per una risposta seria separiamo tre cose:",
+      "1. ruolo e livello richiesto",
+      "2. ore, periodo e tipo di contratto",
+      "3. fonte/procedura del consulente o CCNL governato",
+      "",
+      "Posso prepararti subito una tabella con input, dati mancanti, calcoli ammessi e verifica da fare col consulente. Il dato bloccante adesso e: che figura o livello vuoi valutare?",
+    ].join("\n");
+  }
+
+  if (asksFoodCost) {
+    return [
+      "Il motore avanzato non sta rispondendo, ma sul food cost posso comunque guidarti in modo pratico.",
+      "",
+      "Per costruire il piatto servono dati reali, non stime inventate:",
+      "1. ricetta e grammature",
+      "2. costo ingredienti",
+      "3. resa/scarto e porzioni",
+      "4. prezzo vendita o margine desiderato",
+      "",
+      "Partiamo dal primo dato bloccante: dimmi il piatto e, se ce l'hai, ingredienti con grammature. Poi ti preparo la tabella food cost.",
+    ].join("\n");
+  }
+
+  if (asksStaffing) {
+    const dayLabel =
+      userMessage === "oggi"
+        ? "oggi"
+        : userMessage === "domani"
+          ? "domani"
+          : "il turno";
+
+    return [
+      `Il motore avanzato non sta rispondendo, ma sui turni posso impostare una base operativa per ${dayLabel}.`,
+      "",
+      "Partiamo dai dati che servono davvero:",
+      "1. coperti/prenotazioni e fasce forti",
+      "2. reparti da coprire: sala, cucina, accoglienza, pass",
+      "3. persone disponibili e vincoli orari",
+      "",
+      "Se WePAX ha gia coperti e prenotazioni li usero come base; se mancano, chiedimi solo quel dato. Primo passo: quanti coperti o quale fascia ti preoccupa di piu?",
+    ].join("\n");
+  }
+
+  if (asksAdvancedCapability) {
+    return [
+      "Quando il motore avanzato e attivo posso aiutarti su molto piu del manuale.",
+      "",
+      "Le aree vive sono: servizio, prenotazioni, tavoli, staff/turni, menu, food cost, margini, eventi, fornitori, clienti difficili, HACCP e decisioni da titolare.",
+      "",
+      "Sui temi regolati come assunzioni/CCNL, HACCP, allergeni, privacy o controlli ufficiali non invento fonti: separo noto, mancante e verifica da fare.",
+      "",
+      "Se vuoi riprendiamo da dove eri: assunzioni, food cost o turni.",
+    ].join("\n");
+  }
 
   if (onHaccp) {
     if (

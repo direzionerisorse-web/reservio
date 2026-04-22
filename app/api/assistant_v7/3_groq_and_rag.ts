@@ -1989,6 +1989,7 @@ export async function processUserMessageWithGroqBrain(
                   ? "Va bene, partiamo subito sulla richiesta."
                   : buildContextAwareAdvancedMotorFailureAnswer({
                       userMessage: normalizedUserMessage,
+                      previousUserMessage,
                       parsed,
                       uiContext,
                       docsContextText: recoveryPolicy.forbidDocsFallback
