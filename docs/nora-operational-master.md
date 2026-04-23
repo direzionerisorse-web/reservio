@@ -664,6 +664,7 @@ Step serio aperto in `N.labor.rules.1`:
 - nuovo helper `app/api/assistant_v7/assistant_nora_labor_contract_rules.ts`
 - `3_groq_and_rag.ts` aggancia il helper con risposta deterministica: se la regola reviewed esiste, Nora la usa; se manca, non inventa giorni o regole e chiede fonte/livello minimo
 - nessun seed numerico o normativo e nessuna promotion: questo step crea il binario governato, non popola ancora periodi prova, ferie, TFR o sanzioni
+- nuovo brief `docs/nora-labor-contract-rules-gpt-brief.md` per generare un candidate pack senza inventare valori; output atteso CSV regole, CSV fonti e note import
 - Prossimo passo consigliato:
 - test tenant reale: `nora quanto mi costa un cameriere chef de rang 4° livello a 40 ore?`, `sono in fase di colloquio, aiutami con le retribuzioni`, `ok aiutami con le assunzioni`, `e se lo faccio a 30 ore?`
 

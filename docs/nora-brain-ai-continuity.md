@@ -634,6 +634,7 @@
 - nuovo helper runtime `assistant_nora_labor_contract_rules.ts`, agganciato a `3_groq_and_rag.ts` prima dei rami generici
 - comportamento: con righe reviewed Nora risponde da fonte; senza righe reviewed non inventa valori e prepara la richiesta minima di fonte/livello per il consulente o la review CCNL
 - lo step non semina valori e non promuove righe: prepara il binario fail-closed
+- aggiunto `docs/nora-labor-contract-rules-gpt-brief.md` per produrre il pack candidato: righe draft/candidate, fonti, note, nessun SQL e nessun valore inventato
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning

@@ -70,6 +70,7 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - `N.labor.export.2` connects the Nora widget to that route. The UI shows Excel/Word actions only when runtime meta confirms a ready governed band; the client downloads through the export route with the current Supabase bearer token.
 - `N.labor.negotiation.3` adds a separate runtime lane for hiring negotiation. It may read `labor_interview_bands` rows with `review_status='draft'` and `confidence='candidate'` only when `use_context='interview'`, `source_key='SRC-FIPE-TAB-2024'`, the current date is inside validity, and the request is a colloquio/assunzione/retribuzione negotiation request.
 - `N.labor.rules.1` adds `labor_contract_rules`, a separate governed table for non-payroll CCNL rules: trial period, paid leave, ROL/permits, TFR, 13th/14th month, sick leave, notice, disciplinary rules, overtime, night work and Sunday/holiday work. It does not seed or promote any rule yet.
+- `docs/nora-labor-contract-rules-gpt-brief.md` defines the candidate-pack prompt for extracting those rules without inventing values.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -117,6 +118,8 @@ After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are govern
 8. test Nora runtime from the tenant with real prompts: `quanto mi costa assumere un 4 livello 40 ore`, `che netto prende`, `e se faccio 30 ore?`
 9. test the connected UI action/button against `labor_interview_export` for CSV/DOCX download
 10. test the candidate negotiation lane with draft rows: `nora quanto mi costa un cameriere chef de rang 4° livello a 40 ore?`, `sono in fase di colloquio, aiutami con le retribuzioni`, `ok aiutami con le assunzioni`
+11. prepare the `N.labor.rules.1` candidate pack with `docs/nora-labor-contract-rules-gpt-brief.md`
+12. import candidate rule rows as `draft` only, then review/promote rule families one at a time
 
 ## Current Tables
 - `regulated_sources`: governed source metadata
