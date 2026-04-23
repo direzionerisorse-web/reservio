@@ -354,6 +354,7 @@ Stato reale da assumere come base:
 - copertura prevista: periodo di prova, ferie, ROL/permessi, TFR, 13a/14a, malattia, preavviso, disciplinare, straordinari, notturno, domeniche/festivi
 - per ora nessun valore e nessuna promotion: se manca una riga reviewed Nora non inventa giorni/regole, ma chiede livello/fonte minima e prepara la scheda da verificare
 - nuovo brief `docs/nora-labor-contract-rules-gpt-brief.md`: prepara pack candidato CSV per `labor_contract_rules`, CSV fonti e note import, con `review_status=draft`, `confidence=candidate` e obbligo di scrivere MANCANTE/DA_CONFERMARE_CONSULENTE se la fonte non basta
+- `N.labor.rules.2`: migration `202630012050_labor_contract_rules_unique_fix.sql`, seed `202630012051_seed_labor_contract_rules_candidate.sql` da pack enriched, 81 righe draft/candidate; shortlist review in `docs/nora-labor-contract-rules-review-shortlist.md`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement

@@ -18,6 +18,8 @@ Run the Supabase migrations in timestamp order:
 8. `supabase/migrations/202630012047_seed_labor_interview_bands_candidate.sql`
 9. `supabase/migrations/202630012048_review_labor_interview_bands_practice.sql`
 10. `supabase/migrations/202630012049_labor_contract_rules_schema.sql`
+11. `supabase/migrations/202630012050_labor_contract_rules_unique_fix.sql`
+12. `supabase/migrations/202630012051_seed_labor_contract_rules_candidate.sql`
 
 The seed imports metadata and structured rows only. It does not upload physical PDF/XLS files.
 
@@ -71,6 +73,7 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - `N.labor.negotiation.3` adds a separate runtime lane for hiring negotiation. It may read `labor_interview_bands` rows with `review_status='draft'` and `confidence='candidate'` only when `use_context='interview'`, `source_key='SRC-FIPE-TAB-2024'`, the current date is inside validity, and the request is a colloquio/assunzione/retribuzione negotiation request.
 - `N.labor.rules.1` adds `labor_contract_rules`, a separate governed table for non-payroll CCNL rules: trial period, paid leave, ROL/permits, TFR, 13th/14th month, sick leave, notice, disciplinary rules, overtime, night work and Sunday/holiday work. It does not seed or promote any rule yet.
 - `docs/nora-labor-contract-rules-gpt-brief.md` defines the candidate-pack prompt for extracting those rules without inventing values.
+- `N.labor.rules.2` imports the external-enriched contract-rule pack as draft/candidate only and adds `docs/nora-labor-contract-rules-review-shortlist.md` to separate FIPE-official rows from consultant-check rows.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -98,6 +101,8 @@ After the export cleanup, CSV/DOCX outputs must be usable in a real hiring conve
 After the live wording/carryover cleanup, a broad new hiring-pay question must not inherit the previous level/hours automatically. Runtime can carry previous level or hours only for short or comparative follow-ups, while exported and spoken amounts should use Italian money formatting and natural restaurant-owner wording.
 
 After `N.labor.rules.1`, Nora has a fail-closed runtime lane for non-payroll labor rules. If reviewed rows exist in `v_nora_labor_contract_rules`, Nora can answer from them with source/article/page references. If no reviewed row exists, Nora must not invent days, accruals, TFR, disciplinary steps or notice periods; she should say the rule is not yet reviewed inside WePAX and ask for the minimum source/level needed.
+
+After `N.labor.rules.2`, the database can receive 81 candidate contract-rule rows. They remain invisible to Nora's authoritative view until both source and rule rows are reviewed. The initial split is 41 FIPE-official rows closer to review and 40 consultant-check rows for trial durations and notice durations.
 
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 

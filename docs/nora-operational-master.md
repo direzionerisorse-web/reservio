@@ -665,6 +665,14 @@ Step serio aperto in `N.labor.rules.1`:
 - `3_groq_and_rag.ts` aggancia il helper con risposta deterministica: se la regola reviewed esiste, Nora la usa; se manca, non inventa giorni o regole e chiede fonte/livello minimo
 - nessun seed numerico o normativo e nessuna promotion: questo step crea il binario governato, non popola ancora periodi prova, ferie, TFR o sanzioni
 - nuovo brief `docs/nora-labor-contract-rules-gpt-brief.md` per generare un candidate pack senza inventare valori; output atteso CSV regole, CSV fonti e note import
+
+`N.labor.rules.2` preparato localmente:
+
+- nuova migration `supabase/migrations/202630012050_labor_contract_rules_unique_fix.sql` per rendere importabili piu clausole nella stessa famiglia regola
+- nuova migration `supabase/migrations/202630012051_seed_labor_contract_rules_candidate.sql`
+- pack importato: `N_labor_rules_1_external_enriched.zip`, 81 righe tutte `draft/candidate`
+- nuove fonti esterne inserite solo come `draft` e `citable=false`, senza toccare fonti FIPE gia presenti
+- nuova shortlist `docs/nora-labor-contract-rules-review-shortlist.md`: 41 righe FIPE piu vicine alla review, 40 righe da consulente per durate prova/preavviso
 - Prossimo passo consigliato:
 - test tenant reale: `nora quanto mi costa un cameriere chef de rang 4° livello a 40 ore?`, `sono in fase di colloquio, aiutami con le retribuzioni`, `ok aiutami con le assunzioni`, `e se lo faccio a 30 ore?`
 
