@@ -421,7 +421,7 @@ function buildStableConcreteCheck(args: {
   }
 
   if (moduleKey === "service_start" || pageKey === "service_start") {
-    return "chiudere bene i controlli base di apertura e vedere se c'è un collo di bottiglia che si sta formando";
+    return "chiudere bene i controlli base di apertura e vedere se si sta formando un punto di pressione da prendere subito";
   }
 
   if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
@@ -654,7 +654,7 @@ function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
   };
 
   if (moduleKey === "service_start" || pageKey === "service_start") {
-    return "Sei in Inizio Servizio: qui conta partire dal collo di bottiglia più probabile, non aprire tutto insieme.";
+    return "Sei in Inizio Servizio: qui conta partire dal punto che stringe di piu, senza aprire tutto insieme.";
   }
 
   if (moduleKey === "service_end" || pageKey === "service_end") {

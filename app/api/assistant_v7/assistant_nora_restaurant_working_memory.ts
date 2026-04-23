@@ -153,7 +153,7 @@ function softLineFor(theme: NoraRestaurantWorkingMemoryTheme) {
       return "Se il tema e coerente, puoi tenere presente che eventi e preparazione sembrano un filo operativo ricorrente del locale.";
     case "service_pressure":
     default:
-      return "Se il tema e coerente, puoi rispondere come a un locale dove il servizio viene letto sul serio, in termini di collo di bottiglia e tenuta del turno.";
+      return "Se il tema e coerente, puoi rispondere come a un locale dove il servizio viene letto sul serio, in termini di tenuta del turno e punto che stringe davvero.";
   }
 }
 

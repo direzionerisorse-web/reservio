@@ -98,7 +98,7 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     operationalPrinciple:
       "Tenere vivo il tavolo mentre si legge e si sblocca la causa vera del ritardo.",
     avoid:
-      "Lasciare il tavolo senza presenza o raccontare spiegazioni vaghe senza aver verificato il collo di bottiglia.",
+      "Lasciare il tavolo senza presenza o raccontare spiegazioni vaghe senza aver verificato cosa sta stringendo davvero il servizio.",
   },
   {
     key: "table_under_pressure",

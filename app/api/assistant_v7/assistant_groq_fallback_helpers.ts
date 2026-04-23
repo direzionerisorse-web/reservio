@@ -349,11 +349,11 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (onDirector || onCockpit) {
     return [
-      "Ti aiuto dal quadro operativo aperto, senza allargare inutilmente.",
+      "Si, certo.",
       "",
-      "1. Parti da priorita e pressione del turno.",
-      "2. Non leggere tutto insieme: scegli prima il collo di bottiglia piu vivo.",
-      "3. Poi scendi solo nel modulo che ti serve davvero.",
+      "Dimmi solo da dove vuoi partire: servizio, staff, prenotazioni, evento, riordini o un cliente delicato.",
+      "",
+      "Se hai il quadro aperto davanti, partiamo dalla cosa che ti preoccupa di piu adesso e la stringiamo insieme.",
     ].join("\n");
   }
 
