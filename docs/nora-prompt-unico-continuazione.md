@@ -283,6 +283,7 @@ Stato reale da assumere come base:
 - `N.human.rhythm.1` ha introdotto `assistant_nora_conversation_rhythm.ts`: Nora sceglie la cadenza viva della risposta (breve-azione, ragionamento-scelta, una domanda-poi decisione, riordino calmo, memoria-applicazione, spiegazione con esempio di servizio)
 - `N.human.rhythm.1` entra nei prompt dell'emisfero destro e nei meta/log senza modificare `3_groq_and_rag.ts`; blocca formule da assistente generico, familiarita inventata e domande finte
 - `N.voice.1` ha introdotto il profilo voce `nora_italian_warm_serious` in `lib/voice/localVoiceRuntime.ts`: preferenza per voci italiane femminili/neural, parlato piu lento, piu caldo e piu serio sui runtime browser/local
+- `N.voice.2` ha introdotto selettore voce per dispositivo nel widget: voci disponibili dal browser, scelta manuale, prova voce e salvataggio locale senza costi API
 - `N.data.1` ha introdotto un contratto data-first/source-governed: planning staff legge prima prenotazioni/coperti/eventi/ruoli/memoria WePAX, CCNL/costo lavoro richiede fonti o procedure governate, food cost calcola solo da input o dati tenant reali
 - `N.truth.1` ha introdotto un contratto generale verita/provenance: Nora risponde su dati/fonti reali, distingue noto/mancante/ipotesi, non inventa fonti o numeri e non si ferma a "non lo so" senza percorso di recupero
 - `N.apprentice.1` ha introdotto una palestra di ragionamento ristorativo: scenari selezionati su servizio/pass, menu/margine, staff, fornitori, cliente, eventi, HACCP, CCNL/costo lavoro governato e caos del titolare

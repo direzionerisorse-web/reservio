@@ -241,6 +241,7 @@ const ASSISTANT_WIDGET_SESSION_KEY = "wepax:assistant-widget:session";
 const ASSISTANT_WIDGET_SESSION_FALLBACK_KEY = "wepax:assistant-widget:session:last";
 const ASSISTANT_WIDGET_FLOATING_POSITION_KEY =
   "wepax:assistant-widget:floating-position:v1";
+const ASSISTANT_WIDGET_VOICE_NAME_KEY = "wepax:nora:voice-name:v1";
 const ASSISTANT_WIDGET_TRIGGER_WIDTH = 152;
 const ASSISTANT_WIDGET_TRIGGER_HEIGHT = 190;
 const ASSISTANT_WIDGET_TRIGGER_MARGIN = 12;
@@ -1310,6 +1311,8 @@ export default function AssistantWidget() {
   const [localVoiceAvailable, setLocalVoiceAvailable] = useState(false);
   const [localVoiceCanTranscribe, setLocalVoiceCanTranscribe] = useState(false);
   const [localVoiceCanSpeak, setLocalVoiceCanSpeak] = useState(false);
+  const [availableVoiceNames, setAvailableVoiceNames] = useState<string[]>([]);
+  const [selectedVoiceName, setSelectedVoiceName] = useState("");
 
   const [feedbackByMsgId, setFeedbackByMsgId] = useState<
     Record<string, FeedbackRating>
@@ -1581,13 +1584,41 @@ export default function AssistantWidget() {
       setLocalVoiceAvailable(info.available);
       setLocalVoiceCanTranscribe(info.canTranscribe);
       setLocalVoiceCanSpeak(info.canSpeak);
+
+      const voices = window.speechSynthesis?.getVoices?.() || [];
+      const italianVoices = voices.filter((voice) => {
+        const lang = String(voice.lang || "").toLowerCase();
+        const name = String(voice.name || "").toLowerCase();
+        return lang.startsWith("it") || name.includes("ital");
+      });
+      const voiceNames = Array.from(
+        new Set(
+          (italianVoices.length ? italianVoices : voices)
+            .map((voice) => String(voice.name || "").trim())
+            .filter(Boolean),
+        ),
+      ).slice(0, 40);
+
+      setAvailableVoiceNames(voiceNames);
     };
 
     syncLocalVoice();
 
+    try {
+      setSelectedVoiceName(
+        window.localStorage.getItem(ASSISTANT_WIDGET_VOICE_NAME_KEY) || "",
+      );
+    } catch {
+      //
+    }
+
     const onLocalVoiceChanged = () => {
       syncLocalVoice();
     };
+    window.speechSynthesis?.addEventListener?.(
+      "voiceschanged",
+      onLocalVoiceChanged as EventListener,
+    );
 
     window.addEventListener(
       "wepax:local-voice-ready",
@@ -1613,6 +1644,10 @@ export default function AssistantWidget() {
       );
       window.removeEventListener(
         "wepax:local-voice-unavailable",
+        onLocalVoiceChanged as EventListener,
+      );
+      window.speechSynthesis?.removeEventListener?.(
+        "voiceschanged",
         onLocalVoiceChanged as EventListener,
       );
     };
@@ -2043,6 +2078,7 @@ export default function AssistantWidget() {
         await runtime?.speak?.(preparedText, {
           lang: "it-IT",
           profileId: voiceRuntime.profileId,
+          voiceName: selectedVoiceName || undefined,
         });
       } catch (err) {
         console.warn("Local voice speak failed", err);
@@ -2063,10 +2099,42 @@ export default function AssistantWidget() {
     [
       voiceRuntime.canSpeakReplies,
       voiceRuntime.profileId,
+      selectedVoiceName,
       startListeningCycle,
       stopVoiceListening,
     ],
   );
+
+  const handleSelectVoice = useCallback((voiceName: string) => {
+    const nextVoiceName = String(voiceName || "").trim();
+    setSelectedVoiceName(nextVoiceName);
+    try {
+      if (nextVoiceName) {
+        window.localStorage.setItem(
+          ASSISTANT_WIDGET_VOICE_NAME_KEY,
+          nextVoiceName,
+        );
+      } else {
+        window.localStorage.removeItem(ASSISTANT_WIDGET_VOICE_NAME_KEY);
+      }
+    } catch {
+      //
+    }
+  }, []);
+
+  const handleTestVoice = useCallback(async () => {
+    if (typeof window === "undefined") return;
+    setVoiceOutputEnabled(true);
+    const runtime = localVoiceRuntimeRef.current || getLocalVoiceRuntime();
+    await runtime?.speak?.(
+      "Ci sono. Da adesso parlo con questa voce: calma, chiara e pronta per il servizio.",
+      {
+        lang: "it-IT",
+        profileId: voiceRuntime.profileId,
+        voiceName: selectedVoiceName || undefined,
+      },
+    );
+  }, [selectedVoiceName, voiceRuntime.profileId]);
 
   const stopVoice = useCallback(async () => {
     isAssistantSpeakingRef.current = false;
@@ -3354,11 +3422,16 @@ export default function AssistantWidget() {
                   accentRingClass={accent.ring}
                   quickActionsByCategory={quickActionsByCategory}
                   headerButtons={headerButtons}
+                  voiceOutputEnabled={voiceOutputEnabled}
+                  availableVoiceNames={availableVoiceNames}
+                  selectedVoiceName={selectedVoiceName}
                   onToggleUtilityBarAction={() =>
                     setShowUtilityBar((prev) => !prev)
                   }
                   onSelectQuickCategoryAction={setActiveQuickCategory}
                   onQuickActionAction={handleQuickAction}
+                  onSelectVoiceAction={handleSelectVoice}
+                  onTestVoiceAction={handleTestVoice}
                 />
 
                 {error && (

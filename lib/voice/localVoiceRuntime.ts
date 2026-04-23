@@ -53,7 +53,7 @@ export type LocalVoiceRuntime = {
   stopListening?: () => Promise<void> | void;
   speak?: (
     text: string,
-    args?: { lang?: string; profileId?: string },
+    args?: { lang?: string; profileId?: string; voiceName?: string },
   ) => Promise<void> | void;
   stopSpeaking?: () => Promise<void> | void;
 };
@@ -155,8 +155,17 @@ function resolveSpeechVoiceProfile(profileId?: string): SpeechVoiceProfile {
 function pickBestItalianVoice(
   voices: SpeechSynthesisVoice[],
   profile: SpeechVoiceProfile = DEFAULT_SPEECH_PROFILE,
+  preferredVoiceName?: string,
 ): SpeechSynthesisVoice | null {
   if (!Array.isArray(voices) || !voices.length) return null;
+
+  const preferredName = String(preferredVoiceName || "").trim().toLowerCase();
+  if (preferredName) {
+    const exact = voices.find(
+      (voice) => String(voice.name || "").trim().toLowerCase() === preferredName,
+    );
+    if (exact) return exact;
+  }
 
   const italianVoices = voices.filter((v) => {
     const lang = String(v.lang || "").toLowerCase();
@@ -464,7 +473,7 @@ function createDefaultLocalVoiceRuntime(): LocalVoiceRuntime {
 
     async speak(
       text: string,
-      args?: { lang?: string; profileId?: string },
+      args?: { lang?: string; profileId?: string; voiceName?: string },
     ) {
       if (typeof window === "undefined") return;
       const synth = window.speechSynthesis;
@@ -498,6 +507,7 @@ function createDefaultLocalVoiceRuntime(): LocalVoiceRuntime {
           const bestVoice = pickBestItalianVoice(
             synth.getVoices(),
             speechProfile,
+            args?.voiceName,
           );
 
           if (bestVoice) utterance.voice = bestVoice;

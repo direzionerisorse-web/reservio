@@ -106,6 +106,8 @@ After `N.human.rhythm.1`, no labor source/schema rule changes. The new rhythm bl
 
 After `N.voice.1`, no labor source/schema rule changes. The browser/local voice profile is only output shaping for spoken Nora replies and does not change governed labor values, eligibility, export rules or consultant verification notes.
 
+After `N.voice.2`, no labor source/schema rule changes. The per-device voice selector affects only spoken output preference in the widget and does not alter labor answers, export eligibility or governed data.
+
 After the live wording/carryover cleanup, a broad new hiring-pay question must not inherit the previous level/hours automatically. Runtime can carry previous level or hours only for short or comparative follow-ups, while exported and spoken amounts should use Italian money formatting and natural restaurant-owner wording.
 
 After `N.labor.rules.1`, Nora has a fail-closed runtime lane for non-payroll labor rules. If reviewed rows exist in `v_nora_labor_contract_rules`, Nora can answer from them with source/article/page references. If no reviewed row exists, Nora must not invent days, accruals, TFR, disciplinary steps or notice periods; she should say the rule is not yet reviewed inside WePAX and ask for the minimum source/level needed.

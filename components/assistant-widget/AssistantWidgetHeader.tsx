@@ -32,9 +32,14 @@ type AssistantWidgetHeaderProps = {
   accentRingClass: string;
   quickActionsByCategory: Record<QuickCategoryKey, QuickAction[]>;
   headerButtons: AssistantHeaderButton[];
+  voiceOutputEnabled: boolean;
+  availableVoiceNames: string[];
+  selectedVoiceName: string;
   onToggleUtilityBarAction: () => void;
   onSelectQuickCategoryAction: (key: QuickCategoryKey) => void;
   onQuickActionAction: (action: QuickAction) => void;
+  onSelectVoiceAction: (voiceName: string) => void;
+  onTestVoiceAction: () => void;
 };
 
 const QUICK_CATEGORY_ORDER: QuickCategoryKey[] = [
@@ -151,9 +156,14 @@ export default function AssistantWidgetHeader({
   accentRingClass,
   quickActionsByCategory,
   headerButtons,
+  voiceOutputEnabled,
+  availableVoiceNames,
+  selectedVoiceName,
   onToggleUtilityBarAction,
   onSelectQuickCategoryAction,
   onQuickActionAction,
+  onSelectVoiceAction,
+  onTestVoiceAction,
 }: AssistantWidgetHeaderProps) {
   const titleParts = splitTitle(title);
   const assistantLabel = titleParts.assistant || "Nora";
@@ -287,6 +297,34 @@ export default function AssistantWidgetHeader({
               );
             })}
           </div>
+
+          {voiceOutputEnabled && availableVoiceNames.length ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#f0dfc5]/10 pt-3">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f4e9d8]/48">
+                Voce Nora
+              </span>
+              <select
+                value={selectedVoiceName}
+                onChange={(event) => onSelectVoiceAction(event.target.value)}
+                className="h-9 max-w-[320px] rounded-[12px] border border-[#f0dfc5]/14 bg-[#101824] px-3 text-[12px] text-[#fff4e3] outline-none transition-all hover:border-[#d6b483]/32 focus:border-[#d6b483]/46"
+                aria-label="Scegli voce Nora"
+              >
+                <option value="">Automatica migliore</option>
+                {availableVoiceNames.map((voiceName) => (
+                  <option key={voiceName} value={voiceName}>
+                    {voiceName}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={onTestVoiceAction}
+                className="inline-flex h-9 items-center rounded-[12px] border border-[#b9d4be]/24 bg-[#b9d4be]/12 px-3 text-[12px] font-semibold text-[#ebf7ee] transition-all hover:border-[#b9d4be]/38 hover:bg-[#b9d4be]/18"
+              >
+                Prova voce
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </header>
