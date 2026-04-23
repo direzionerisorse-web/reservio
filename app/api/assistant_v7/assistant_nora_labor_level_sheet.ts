@@ -245,28 +245,25 @@ function buildDirectAnswer(context: NoraLaborLevelSheetContext): string | null {
   const fourteenthAmount = context.band.gross_monthly_table;
   const trialDays = durationDays(trialCandidate) || "durata non ancora caricata";
   const netRange = `${formatMoney(context.band.net_low_monthly)} / ${formatMoney(context.band.net_mid_monthly)} / ${formatMoney(context.band.net_high_monthly)}`;
+  const employerCostRange = `${formatMoney(context.band.employer_cost_low_monthly)} / ${formatMoney(context.band.employer_cost_mid_monthly)} / ${formatMoney(context.band.employer_cost_high_monthly)}`;
 
   return [
-    `Scheda assunzione - ${formatLevel(context.level)}, ${context.weeklyHours} ore`,
+    `Sì. Per ${formatLevel(context.level)} a ${context.weeklyHours} ore preparerei questa scheda assunzione:`,
     "",
-    "Retribuzione mensile",
     `- Lordo tabellare: ${formatMoney(context.band.gross_monthly_table)}`,
     `- **Netto indicativo: ${netRange}**`,
-    `- Costo azienda indicativo: ${formatMoney(context.band.employer_cost_low_monthly)} / ${formatMoney(context.band.employer_cost_mid_monthly)} / ${formatMoney(context.band.employer_cost_high_monthly)}`,
+    `- Costo azienda indicativo: ${employerCostRange}`,
     "",
-    "Istituti da mettere in scheda:",
-    `- **Periodo di prova: ${trialDays}**${trialCandidate ? " indicativi, da confermare prima della lettera di assunzione" : ""}`,
+    "Punti da mettere nella bozza:",
+    `- **Periodo di prova: ${trialDays}**${trialCandidate ? " da confermare prima della lettera di assunzione" : ""}`,
     `- Ferie: ${durationDays(holidayAnnual) || "numero annuo non ancora verificato"}${holidayAnnual ? " annui" : ""}`,
     `- ROL/riduzione orario: ${accrual(rolAnnual) || "ore annue non ancora verificate"}`,
-    `- 13ª: importo lordo tabellare orientativo ${formatMoney(thirteenthAmount)}; il netto dipende dal cedolino`,
-    `- 14ª: importo lordo tabellare orientativo ${formatMoney(fourteenthAmount)}; il netto dipende dal cedolino`,
+    `- 13ª e 14ª: riferimento lordo tabellare ${formatMoney(thirteenthAmount)} + ${formatMoney(fourteenthAmount)}; netto da cedolino`,
     `- TFR: ${tfrRight ? "spetta alla cessazione del rapporto; importo da calcolare con paghe" : "regola TFR non ancora pronta in scheda"}`,
     `- Malattia/comporto: ${durationDays(sickConservation) || "dato non ancora pronto"}${sickConservation ? " per anno civile, con conteggio puntuale degli eventi" : ""}`,
-    `- Notturno: ${accrual(nightMajoration) || "maggiorazione non pronta in scheda"}`,
-    `- Domenica con riposo in altro giorno: ${accrual(sundayMajoration) || "maggiorazione non pronta in scheda"}`,
-    `- Festivo lavorato: ${accrual(festiveMajoration) || "maggiorazione non pronta in scheda"}`,
+    `- Maggiorazioni principali: notturno ${accrual(nightMajoration) || "da verificare"}, domenica ${accrual(sundayMajoration) || "da verificare"}, festivo ${accrual(festiveMajoration) || "da verificare"}`,
     "",
-    "Da dire chiaro: questa è una scheda operativa per colloquio e bozza assunzione. Lordo, netto e costo sono fasce utili; contratto finale, cedolino, TFR, agevolazioni, INAIL, addizionali e dati personali li chiude il consulente.",
+    "Nota finale: usala per colloquio e bozza assunzione; prima di firmare, il consulente chiude cedolino, TFR, INAIL, agevolazioni, addizionali e dati personali.",
   ].join("\n");
 }
 

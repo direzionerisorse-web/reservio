@@ -741,6 +741,8 @@ Step serio aperto in `N.labor.rules.1`:
 - In `N.labor.rules.3` Nora riceve le prime 40 regole lavoro FIPE core davvero visibili da runtime (`reviewed/practice_rule`): prova generale, ferie, ROL, permessi, malattia, TFR, 13a/14a, disciplinare, straordinari, notturno, domeniche/festivi e preavviso non tabellare. Restano ferme le durate puntuali prova/preavviso e la riga allegati non citabile
 - In `N.labor.rules.3.trial_hint` Nora puo mostrare i giorni prova per livello solo come indicazione da confermare, leggendo la riga `draft/candidate` Filcams separata dalla vista ufficiale; non e verita finale e non viene promossa
 - In `N.labor.rules.4` entrano due regole numeriche FIPE per scheda assunzione: ferie 26 giorni annui e ROL 104 ore annue. In `N.labor.level_sheet.1` Nora compone una scheda unica per livello+ore con retribuzione, prova, ferie, ROL, 13a/14a, TFR, malattia e maggiorazioni principali; export CSV/DOCX include anche la sezione contrattuale
+- La scheda livello ora evidenzia in chat netto e periodo di prova; il DOCX ha tabella retribuzione + tabella istituti con netto e prova in evidenza, pronta per stampa o passaggio al consulente
+- In `N.labor.level_sheet.2` Nora stringe la risposta live della scheda livello: apre con il dato utile, mette netto e prova in evidenza, riduce elenco tecnico, lascia una sola nota prudenziale finale e risponde ai giorni di prova per livello con il numero subito davanti
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
@@ -752,3 +754,22 @@ Step serio aperto in `N.labor.rules.1`:
 - tenere in backlog, dopo Nora proprietaria AI e Brain/Director, la costruzione di `N.sources.official.1`: fonti ufficiali aggiornabili e governate per CCNL, NAS/ASL, HACCP, privacy e consulenti, con validita/versione/revisione e citazioni solo quando realmente disponibili
 - chiudi uno step serio end-to-end, aggiorna sempre questi tre documenti, controlli finali come comandi, push solo dopo `verde`
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale
+
+## Nota Operativa 2026-04-23 - Director Cron Legacy / pg_net
+- Verifica Supabase: il piano Free era stato saturato quasi interamente da `cron.job_run_details`, causato da due job Director ogni 2 minuti falliti per mesi:
+- `director-engine-every-2m` (`jobid 2`)
+- `director-notifier-every-2m` (`jobid 3`)
+- Errore reale confermato: `ERROR: schema "net" does not exist` su `select net.http_post(...)`; quindi il fallimento avveniva prima della chiamata HTTP.
+- Stato operativo ricevuto: i job 2/3 sono gia rimossi/disattivati, `cron.job_run_details` svuotata, resta attivo solo `reset-table-occupancy-6am`.
+- Ricerca repo: nessuna migration viva crea quei due `cron.schedule`; `supabase/migrations/20260222184042_remote_schema.sql` crea `pg_cron` ma fa `drop extension if exists "pg_net"`, quindi `pg_net/net.http_post` non e dipendenza supportata dal repo attuale.
+- Flusso Director attuale da verificare in integrazione: Edge/Next app layer, non cron DB legacy. File vivi: `supabase/functions/ops-director-engine/index.ts`, `supabase/functions/ops-director-notifier/index.ts`, `app/api/director/notifier-run/route.ts`, `app/api/director/notifier/test/route.ts`, `app/api/notify/director/route.ts`.
+- Secret/dipendenze vive: `DIRECTOR_NOTIFIER_SECRET` coerente tra Next e Edge, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, eventuali canali in `restaurant_ai_config.notify_channels` e `telegram_chat_id`.
+- Patch minima aggiunta: `supabase/migrations/202630012054_unschedule_legacy_director_pg_net_crons.sql`; rimuove solo i due job legacy se ricompaiono, non installa `pg_net`, non tocca `reset-table-occupancy-6am`, tabelle runtime o dati tenant.
+- Patch integrazione aggiunta: `app/api/notify/director/route.ts` ora e protetta da `x-director-secret` oppure sessione utente + membership tenant prima di usare il service role; `app/api/ops/rules/run/route.ts` passa il secret al notifier interno quando configurato.
+- Fix Telegram notifier aggiunto: `app/api/director/notifier/test`, `app/api/director/notifier-run` e `app/api/notify/director` supportano gli alias Vercel `BOTFATHER_CHAT_ID`/`BOTFATHER_TOKEN`; la Edge `ops-director-notifier` accetta `x-telegram-chat-id` solo dopo secret Director valido. Il caso visto `has_token=true, has_chat=false` indica chat id mancante lato Edge/DB, non mismatch del Director secret.
+- Decisione consigliata: non reinstallare `pg_net` come fix rapido. Se serve schedulare Director, usare Vercel Cron o scheduler esterno verso route/Edge protette da secret e tenant esplicito, non `net.http_post` dentro DB.
+- Verifiche integrazione da fare dopo push migration:
+- `select jobid, jobname, active, schedule, command from cron.job order by jobid;`
+- `select * from cron.job where jobname in ('director-engine-every-2m','director-notifier-every-2m');` deve tornare 0 righe.
+- `select count(*) as rows, pg_size_pretty(pg_total_relation_size('cron.job_run_details')) as size from cron.job_run_details;`
+- `select extname from pg_extension where extname in ('pg_cron','pg_net');`

@@ -640,6 +640,8 @@
 - `N.labor.rules.3` promuove solo 40 regole FIPE core a `reviewed/practice_rule`, rende citabili le fonti FIPE web `TITOLO V/VII/VIII`, aggiunge il gate `valid_from <= current_date` nella vista Nora e lascia in draft le durate puntuali prova/preavviso piu la riga allegati non citabile
 - `N.labor.rules.3.trial_hint` risolve il gap live sui giorni di prova: se l'utente chiede un livello preciso, Nora mostra la durata Filcams ancora draft come indicazione da confermare, prima delle regole generali FIPE, senza promuoverla ne spacciarla per tabella primaria
 - `N.labor.rules.4` aggiunge ferie 26 giorni e ROL 104 ore annue da FIPE Titolo V; `N.labor.level_sheet.1` compone la scheda unica livello+ore e aggiorna anche l'export CSV/DOCX con sezione contrattuale
+- polish scheda livello: netto e periodo di prova evidenziati in chat; DOCX con tabella istituti e valori chiave in grassetto/evidenza, CSV con colonne esplicite per stampa Excel
+- `N.labor.level_sheet.2` rifinisce l'answer shaping live: meno rumore tecnico, apertura da ristoratore, netto/prova davanti, una sola nota finale, e risposta diretta ai giorni di prova per livello senza affogare il numero nelle regole generali
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
@@ -651,3 +653,13 @@
 - usare `N.arch.guard.1` come base
 - prossimo step consigliato: testare dal tenant reale final response rehearsal, final response contract probe, live probe e risposta finale con allergene/intolleranza, tracciabilita/scadenze, temperature frigo, CCNL, privacy e NAS/ASL senza fonte regolata citabile
 - focus naturale: usare il verdict end-to-end prima di ampliare davvero le fonti, tenendo i nuovi segnali fuori da `3_groq_and_rag.ts`
+
+Continuity note Director cron / Supabase 2026-04-23:
+- Due job DB cron legacy Director (`director-engine-every-2m`, `director-notifier-every-2m`) hanno saturato `cron.job_run_details` fallendo ogni 2 minuti per assenza schema `net`: `net.http_post(...)` non poteva partire.
+- I job sono gia stati rimossi e `cron.job_run_details` svuotata; lasciare attivo solo il cron valido `reset-table-occupancy-6am`.
+- Nel repo non esiste una migration viva che schedula quei due job; esiste invece `20260222184042_remote_schema.sql` che droppa `pg_net`. Trattare quindi quei cron come legacy/fuori governance.
+- Aggiunta migration guardrail `supabase/migrations/202630012054_unschedule_legacy_director_pg_net_crons.sql`: unschedule idempotente solo dei due job legacy, senza installare `pg_net` e senza toccare dati tenant.
+- Aggiunto guardrail app-layer: `POST /api/notify/director` richiede secret Director o membership tenant autenticata; il runner regole passa il secret se presente.
+- Fix Telegram gateway: le route Next passano `BOTFATHER_CHAT_ID`/`TELEGRAM_CHAT_ID` alla Edge con header protetto, e la Edge lo usa come chat id solo dopo `x-director-secret` valido; utile quando Vercel ha il chat id ma Supabase Edge non lo ha ancora nei secrets o in `restaurant_ai_config`.
+- Per integrazione futura Director usare app/Edge layer con secret (`DIRECTOR_NOTIFIER_SECRET`) e tenant esplicito, oppure decidere formalmente una nuova strategia scheduler. Non ripristinare `net.http_post` nel DB come default.
+- Verifica obbligatoria: `cron.job` non deve contenere i due job legacy; `cron.job_run_details` deve restare basso; controllare secret Next/Edge e canali `restaurant_ai_config.notify_channels` prima dei test notifier.

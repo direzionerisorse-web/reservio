@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { supabaseServer } from "@/lib/supabase/server";
 
 type DirectorSeverity = "info" | "warn" | "danger" | "critical";
 type DirectorKind =
@@ -133,6 +134,89 @@ function getAdminClient(): SupabaseClient | null {
   });
 }
 
+function directorSecretOk(req: NextRequest): boolean {
+  const expected = (process.env.DIRECTOR_NOTIFIER_SECRET || "").trim();
+  const got = (req.headers.get("x-director-secret") || "").trim();
+  return !!expected && !!got && got === expected;
+}
+
+async function isRestaurantMember(params: {
+  supabase: SupabaseClient;
+  restaurantId: string;
+  userId: string;
+}): Promise<boolean> {
+  const { supabase, restaurantId, userId } = params;
+
+  try {
+    const a = await supabase.rpc("is_restaurant_member", {
+      p_restaurant_id: restaurantId,
+    });
+    if (!a.error) return typeof a.data === "boolean" ? a.data : !!a.data;
+
+    const b = await supabase.rpc("is_restaurant_member", {
+      restaurant_id: restaurantId,
+    });
+    if (!b.error) return typeof b.data === "boolean" ? b.data : !!b.data;
+  } catch {
+    // fallback below
+  }
+
+  const tryMembership = async (userCol: "user_id" | "auth_user_id") => {
+    try {
+      return await supabase
+        .from("restaurant_members")
+        .select("id")
+        .eq("restaurant_id", restaurantId)
+        .eq(userCol, userId)
+        .maybeSingle();
+    } catch (error: any) {
+      return {
+        data: null,
+        error: { message: error?.message || "Membership check failed" },
+      } as any;
+    }
+  };
+
+  const first = await tryMembership("user_id");
+  if (first?.data) return true;
+
+  const second = await tryMembership("auth_user_id");
+  return !!second?.data && !second?.error;
+}
+
+async function authorizeDirectorNotifyRequest(req: NextRequest, restaurantId: string) {
+  if (directorSecretOk(req)) {
+    return { ok: true as const };
+  }
+
+  const supabase = await supabaseServer();
+  if (!supabase) {
+    return {
+      ok: false as const,
+      status: 503,
+      error:
+        "Supabase not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)",
+    };
+  }
+
+  const { data, error } = await supabase.auth.getUser();
+  const userId = data?.user?.id || "";
+  if (error || !userId) {
+    return { ok: false as const, status: 401, error: "Not authenticated" };
+  }
+
+  const allowed = await isRestaurantMember({
+    supabase: supabase as unknown as SupabaseClient,
+    restaurantId,
+    userId,
+  });
+  if (!allowed) {
+    return { ok: false as const, status: 403, error: "Forbidden" };
+  }
+
+  return { ok: true as const };
+}
+
 // ---------------------
 // PHONE NORMALIZATION
 // ---------------------
@@ -176,7 +260,10 @@ async function fetchRestaurantNotifyConfig(
       .eq("restaurant_id", restaurantId)
       .maybeSingle();
 
-    if (q.error || !q.data) return {};
+    if (q.error || !q.data) {
+      const envTelegramChatId = getEnvAny(["TELEGRAM_CHAT_ID", "BOTFATHER_CHAT_ID"]);
+      return envTelegramChatId ? { telegramChatId: envTelegramChatId } : {};
+    }
     const row: any = q.data;
 
     const ch = (row.notify_channels ||
@@ -212,6 +299,7 @@ async function fetchRestaurantNotifyConfig(
       row.telegramChatId ||
       row.director_telegram_chat_id ||
       row.directorTelegramChatId ||
+      getEnvAny(["TELEGRAM_CHAT_ID", "BOTFATHER_CHAT_ID"]) ||
       null;
 
     const directorPhone =
@@ -236,7 +324,8 @@ async function fetchRestaurantNotifyConfig(
       twilioAuthToken: twilioAuthToken ? String(twilioAuthToken) : null,
     };
   } catch {
-    return {};
+    const envTelegramChatId = getEnvAny(["TELEGRAM_CHAT_ID", "BOTFATHER_CHAT_ID"]);
+    return envTelegramChatId ? { telegramChatId: envTelegramChatId } : {};
   }
 }
 
@@ -449,7 +538,7 @@ async function sendTelegramMessage(
   message: string,
 ): Promise<{ ok: boolean; error?: string; messageId?: string; provider?: string }> {
   try {
-    const botToken = process.env.TELEGRAM_BOT_TOKEN;
+    const botToken = getEnvAny(["TELEGRAM_BOT_TOKEN", "BOTFATHER_TOKEN"]);
     if (!botToken) {
       return { ok: false, error: "TELEGRAM_BOT_TOKEN non configurato", provider: "telegram" };
     }
@@ -528,13 +617,18 @@ async function shouldSkipByCooldown(params: {
 
 export async function POST(req: NextRequest) {
   try {
-    const sb = getAdminClient();
-
     const body = (await req.json()) as AnyPayload;
     const restaurantId = String(body.restaurantId || "").trim();
     if (!restaurantId) {
       return NextResponse.json({ ok: false, error: "restaurantId obbligatorio" }, { status: 400 });
     }
+
+    const auth = await authorizeDirectorNotifyRequest(req, restaurantId);
+    if (!auth.ok) {
+      return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+    }
+
+    const sb = getAdminClient();
 
     const cfg = await fetchRestaurantNotifyConfig(sb, restaurantId);
 

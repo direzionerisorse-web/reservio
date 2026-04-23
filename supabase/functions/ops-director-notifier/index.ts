@@ -258,6 +258,28 @@ function pickTelegramConfig(channels: NotifyChannel[]) {
   } as const;
 }
 
+function applyGatewayTelegramOverrides(
+  channels: NotifyChannel[],
+  req: Request,
+): NotifyChannel[] {
+  const chatId = asNonEmptyString(req.headers.get("x-telegram-chat-id"));
+  if (!chatId) return channels;
+
+  const next = [...channels];
+  let tg = next.find((c) => c.type === "telegram") as
+    | TelegramChannel
+    | undefined;
+
+  if (!tg) {
+    tg = { type: "telegram", enabled: true };
+    next.unshift(tg);
+  }
+
+  tg.enabled = tg.enabled ?? true;
+  tg.chat_id = tg.chat_id ?? chatId;
+  return next;
+}
+
 function normalizePhoneE164ish(phone: string): string | null {
   const s = (phone ?? "").trim();
   if (!s) return null;
@@ -1324,9 +1346,9 @@ Deno.serve(async (req: Request) => {
       .eq("restaurant_id", restaurantId)
       .maybeSingle();
 
-    const channels = normalizeNotifyChannels(
+    const channels = applyGatewayTelegramOverrides(normalizeNotifyChannels(
       cfgRes.data?.notify_channels as unknown,
-    );
+    ), req);
 
     // 2) Cards attive, ma NOTIFICA SOLO warn+critical
     const cardsRes = await admin

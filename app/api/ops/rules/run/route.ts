@@ -900,9 +900,13 @@ export async function POST(req: Request) {
             },
           };
 
+          const directorSecret = (process.env.DIRECTOR_NOTIFIER_SECRET || "").trim();
           const nr = await fetch(`${origin}/api/notify/director`, {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: {
+              "content-type": "application/json",
+              ...(directorSecret ? { "x-director-secret": directorSecret } : {}),
+            },
             body: JSON.stringify(notifyPayload),
           });
 

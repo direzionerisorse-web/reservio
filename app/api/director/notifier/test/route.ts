@@ -82,6 +82,14 @@ function headerSecretOk(req: Request): boolean {
   return !!directorSecret && !!hdr && hdr === directorSecret;
 }
 
+function getTelegramChatIdEnv(): string {
+  return (
+    process.env.TELEGRAM_CHAT_ID ||
+    process.env.BOTFATHER_CHAT_ID ||
+    ""
+  ).trim();
+}
+
 async function callNotifier(params: {
   restaurantId: string;
   limit?: string | number;
@@ -124,6 +132,9 @@ async function callNotifier(params: {
     method: "GET",
     headers: {
       "x-director-secret": directorSecret,
+      ...(getTelegramChatIdEnv()
+        ? { "x-telegram-chat-id": getTelegramChatIdEnv() }
+        : {}),
       "content-type": "application/json",
     },
     cache: "no-store",

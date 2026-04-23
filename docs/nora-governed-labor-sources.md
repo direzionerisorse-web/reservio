@@ -116,6 +116,8 @@ After `N.labor.rules.4` and `N.labor.level_sheet.1`, Nora can prepare a single h
 
 After the sheet polish, Nora highlights the net range and trial-period days in chat. The DOCX export uses a clearer band table plus a contract-summary table, with the net range and trial-period value emphasized; CSV keeps explicit value columns for Excel filtering/printing.
 
+After `N.labor.level_sheet.2`, the live chat answer is shaped for the restaurant owner: it opens with the usable number, keeps net range and trial period visible, reduces technical listing, uses one final caution note, and answers level-specific trial-period questions with the duration first.
+
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
 - based on governed WePAX sources available at that moment

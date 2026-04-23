@@ -484,6 +484,8 @@ Prossimo focus consigliato:
 - Prossimo stato DB preparato: `N.labor.rules.3` promuove 40 regole FIPE core e lascia in bozza le durate esatte di prova/preavviso; Nora potra rispondere su regole generali lavoro ma non inventare durate tabellari non validate
 - Fix live da tenere: per domande tipo "4 livello quanti giorni di prova", Nora puo dare i giorni solo come indicazione da confermare da riga Filcams draft, e deve dire che prima della lettera di assunzione serve conferma consulente/tabella primaria
 - Nuovo focus vivo: `N.labor.level_sheet.1` deve rispondere a "preparami la scheda di un 6 livello 40 ore" con una scheda unica: lordo/netto/costo, giorni prova, ferie 26 giorni, ROL 104 ore, 13a/14a lordo tabellare, TFR, malattia e maggiorazioni principali; export Word/Excel deve contenere anche questi istituti
+- Polish attuale: nella scheda, netto e giorni prova devono essere messi in evidenza; DOCX deve essere stampabile e piu pulito, con tabella retribuzione e tabella istituti
+- Polish live chiuso in `N.labor.level_sheet.2`: la risposta scheda livello ora e piu corta e concreta, evita linguaggio da sviluppo, mette subito netto/prova e lascia solo una nota prudenziale finale; la domanda secca sui giorni di prova risponde prima col numero
 - Nora deve evitare la risposta debole "chiedo al consulente" come blocco quotidiano: in colloquio deve dare una forchetta onesta e usabile, con ipotesi e scostamento, e riservare la conferma consulente al cedolino o al contratto finale
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
@@ -496,3 +498,14 @@ Prima mossa:
 - tieni presente anche il quadro globale WePAX appena integrato
 - verifica i file vivi Nora
 - proponi e chiudi il prossimo step serio lato intelligenza Nora
+
+Nota integrazione Director/Supabase del 2026-04-23:
+- Fatto verificato: saturazione DB Free causata da `cron.job_run_details`, riempita da due cron Director legacy ogni 2 minuti: `director-engine-every-2m` e `director-notifier-every-2m`.
+- Errore reale: `schema "net" does not exist` su `net.http_post(...)`; quindi mancava `pg_net/net`, ma il repo attuale non lo considera dipendenza viva (`20260222184042_remote_schema.sql` droppa `pg_net`).
+- Stato ricevuto: i due job sono gia rimossi/disattivati e la tabella run details e stata svuotata; resta solo `reset-table-occupancy-6am`.
+- Patch minima presente: `supabase/migrations/202630012054_unschedule_legacy_director_pg_net_crons.sql`, guardrail idempotente che unschedule-a solo quei due job se ricompaiono.
+- Patch app-layer presente: `POST /api/notify/director` e protetta da `x-director-secret` o membership tenant; `app/api/ops/rules/run/route.ts` inoltra il secret se configurato.
+- Fix Telegram presente: gateway Next legge `BOTFATHER_CHAT_ID`/`TELEGRAM_CHAT_ID` e lo passa alla Edge con header protetto; `app/api/notify/director` usa anche `BOTFATHER_TOKEN` come alias del bot token. Se il test mostra `has_token=true` e `has_chat=false`, deployare sia Next sia Edge o salvare il chat id in Supabase/tenant.
+- Non reintrodurre i cron DB Director con `net.http_post` senza decisione esplicita. Se Director va schedulato, preferire Vercel Cron/scheduler esterno verso route/Edge protette da `DIRECTOR_NOTIFIER_SECRET` e con `restaurantId` esplicito.
+- File da verificare quando si testa l'integrazione: `supabase/functions/ops-director-engine/index.ts`, `supabase/functions/ops-director-notifier/index.ts`, `app/api/director/notifier-run/route.ts`, `app/api/director/notifier/test/route.ts`, `app/api/notify/director/route.ts`, `supabase/config.toml`.
+- Query di controllo: `select * from cron.job where jobname in ('director-engine-every-2m','director-notifier-every-2m');` deve tornare 0 righe; controllare anche dimensione e count di `cron.job_run_details`.

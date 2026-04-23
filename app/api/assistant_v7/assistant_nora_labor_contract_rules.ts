@@ -186,13 +186,10 @@ function formatDurationDays(row: NoraLaborContractRuleRow): string | null {
 
 function buildTrialDurationCandidateLine(row: NoraLaborContractRuleRow, level: string): string {
   const duration = formatDurationDays(row);
-  const source = [row.article_reference, row.page_reference].filter(Boolean).join(", ");
   return [
-    `Per il ${formatLevel(level)}, la durata indicativa caricata in WePAX è ${duration || "da verificare"}.`,
-    "Te la tratto come dato da confermare prima di scriverlo nella lettera di assunzione, perché arriva da una sintesi esterna e non dalla tabella primaria già revisionata.",
-    source ? `Base da verificare: ${source}.` : "",
+    `Per il ${formatLevel(level)}, il riferimento pratico che ho ora è ${duration || "da verificare"}.`,
+    "Lo userei per orientare colloquio e bozza, poi lo farei confermare prima di scriverlo nella lettera di assunzione.",
   ]
-    .filter(Boolean)
     .join("\n");
 }
 
@@ -201,6 +198,20 @@ function buildDirectAnswer(context: NoraLaborContractRulesContext): string | nul
 
   if (!context.ruleTypes.length) {
     return "Sì, ti aiuto. Dimmi solo il punto preciso: periodo di prova, ferie, TFR, 13ª/14ª, malattia, preavviso o sanzioni disciplinari?";
+  }
+
+  if (
+    context.ruleTypes.length === 1 &&
+    context.ruleTypes[0] === "trial_period" &&
+    context.trialDurationCandidate &&
+    context.level
+  ) {
+    const duration = formatDurationDays(context.trialDurationCandidate) || "da verificare";
+    return [
+      `Per il ${formatLevel(context.level)}: **${duration} di prova**.`,
+      "",
+      "Puoi usarlo per orientarti in colloquio e nella bozza di assunzione. Prima di metterlo nella lettera, però, lo farei confermare dal consulente o dalla tabella CCNL primaria.",
+    ].join("\n");
   }
 
   if (context.rows.length) {

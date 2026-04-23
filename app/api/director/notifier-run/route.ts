@@ -140,6 +140,14 @@ function detectBaseUrl(req: Request): string | null {
   }
 }
 
+function getTelegramChatIdEnv(): string {
+  return (
+    process.env.TELEGRAM_CHAT_ID ||
+    process.env.BOTFATHER_CHAT_ID ||
+    ""
+  ).trim();
+}
+
 async function fetchEdge(params: {
   fnUrl: string;
   anon: string;
@@ -157,6 +165,9 @@ async function fetchEdge(params: {
       "x-director-secret": directorSecret,
       // Base URL per CTA assolute (deep link Telegram)
       ...(baseUrl ? { "x-base-url": baseUrl } : {}),
+      ...(getTelegramChatIdEnv()
+        ? { "x-telegram-chat-id": getTelegramChatIdEnv() }
+        : {}),
       // Lasciamo comunque Authorization con service role (non fa male, utile in debug/telemetry)
       Authorization: `Bearer ${serviceRole}`,
       apikey: anon,
