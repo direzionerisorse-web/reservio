@@ -2,6 +2,7 @@ import { buildHospitalityCanonPromptBlock } from "./assistant_hospitality_canon"
 import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
 import { buildNoraConversationalFewShotsText } from "./assistant_conversational_few_shots";
 import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_source_contract";
+import { buildNoraConversationRhythm } from "./assistant_nora_conversation_rhythm";
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workbench";
@@ -224,6 +225,15 @@ export function buildRightHemispherePromptPayload(args: {
       humanResponseMoves: noraHumanResponseMoves,
       sourceResponsePolicy: restaurantSourceResponsePolicy,
     });
+  const noraConversationRhythm = buildNoraConversationRhythm({
+    userMessage: args.userMessage,
+    conversationalIntelligence: args.conversationalIntelligence,
+    interlocutorAdaptation: args.interlocutorAdaptation,
+    humanResponseMoves: noraHumanResponseMoves,
+    ownerOperatingResponseContract: noraOwnerOperatingResponseContract,
+    memoryContextItems: args.memoryContextItems,
+    memoryDayContextItems: args.memoryDayContextItems,
+  });
   const noraOwnerOperatingResponseContractProbe =
     buildNoraOwnerOperatingResponseContractProbe({
       restaurantId: args.restaurantId,
@@ -761,6 +771,35 @@ export function buildRightHemispherePromptPayload(args: {
       noraOwnerOperatingResponseContract.audit.usesRestaurantVoice,
     noraOwnerOperatingResponseContractSummary:
       noraOwnerOperatingResponseContract.summary,
+    noraConversationRhythmUsed: noraConversationRhythm.shouldUse,
+    noraConversationRhythmVersion: noraConversationRhythm.version,
+    noraConversationRhythmCadence: noraConversationRhythm.cadence,
+    noraConversationRhythmReason: noraConversationRhythm.reason,
+    noraConversationRhythmOpeningShape:
+      noraConversationRhythm.openingShape,
+    noraConversationRhythmMemoryUse: noraConversationRhythm.memoryUse,
+    noraConversationRhythmInteractionRule:
+      noraConversationRhythm.interactionRule,
+    noraConversationRhythmClosingMove: noraConversationRhythm.closingMove,
+    noraConversationRhythmForbiddenPatterns:
+      noraConversationRhythm.forbiddenPatterns,
+    noraConversationRhythmAuditVerdict:
+      noraConversationRhythm.audit.verdict,
+    noraConversationRhythmAuditWarnings:
+      noraConversationRhythm.audit.warnings,
+    noraConversationRhythmAuditCheckedCases:
+      noraConversationRhythm.audit.checkedCases,
+    noraConversationRhythmOpensHumanly:
+      noraConversationRhythm.audit.opensHumanly,
+    noraConversationRhythmUsesOneQuestionMax:
+      noraConversationRhythm.audit.usesOneQuestionMax,
+    noraConversationRhythmUsesMemoryWithoutInventing:
+      noraConversationRhythm.audit.usesMemoryWithoutInventing,
+    noraConversationRhythmGivesNextMove:
+      noraConversationRhythm.audit.givesNextMove,
+    noraConversationRhythmAvoidsChatbotFillers:
+      noraConversationRhythm.audit.avoidsChatbotFillers,
+    noraConversationRhythmSummary: noraConversationRhythm.summary,
     noraOwnerOperatingResponseContractProbeUsed:
       noraOwnerOperatingResponseContractProbe.shouldUse,
     noraOwnerOperatingResponseContractProbeVersion:
@@ -892,6 +931,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantApprenticeshipRehearsal.promptBlock,
       noraHumanResponseMoves.promptBlock,
       noraOwnerOperatingResponseContract.promptBlock,
+      noraConversationRhythm.promptBlock,
       noraOwnerOperatingResponseContractProbe.promptBlock,
       noraLaborCostWorkbench.promptBlock,
       noraLaborInterviewBands?.promptBlock || "",
@@ -1449,6 +1489,36 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraOwnerOperatingResponseContractUsesRestaurantVoice,
     noraOwnerOperatingResponseContractSummary:
       payload.noraOwnerOperatingResponseContractSummary,
+    noraConversationRhythmUsed: payload.noraConversationRhythmUsed,
+    noraConversationRhythmVersion: payload.noraConversationRhythmVersion,
+    noraConversationRhythmCadence: payload.noraConversationRhythmCadence,
+    noraConversationRhythmReason: payload.noraConversationRhythmReason,
+    noraConversationRhythmOpeningShape:
+      payload.noraConversationRhythmOpeningShape,
+    noraConversationRhythmMemoryUse: payload.noraConversationRhythmMemoryUse,
+    noraConversationRhythmInteractionRule:
+      payload.noraConversationRhythmInteractionRule,
+    noraConversationRhythmClosingMove:
+      payload.noraConversationRhythmClosingMove,
+    noraConversationRhythmForbiddenPatterns:
+      payload.noraConversationRhythmForbiddenPatterns,
+    noraConversationRhythmAuditVerdict:
+      payload.noraConversationRhythmAuditVerdict,
+    noraConversationRhythmAuditWarnings:
+      payload.noraConversationRhythmAuditWarnings,
+    noraConversationRhythmAuditCheckedCases:
+      payload.noraConversationRhythmAuditCheckedCases,
+    noraConversationRhythmOpensHumanly:
+      payload.noraConversationRhythmOpensHumanly,
+    noraConversationRhythmUsesOneQuestionMax:
+      payload.noraConversationRhythmUsesOneQuestionMax,
+    noraConversationRhythmUsesMemoryWithoutInventing:
+      payload.noraConversationRhythmUsesMemoryWithoutInventing,
+    noraConversationRhythmGivesNextMove:
+      payload.noraConversationRhythmGivesNextMove,
+    noraConversationRhythmAvoidsChatbotFillers:
+      payload.noraConversationRhythmAvoidsChatbotFillers,
+    noraConversationRhythmSummary: payload.noraConversationRhythmSummary,
     noraOwnerOperatingResponseContractProbeUsed:
       payload.noraOwnerOperatingResponseContractProbeUsed,
     noraOwnerOperatingResponseContractProbeVersion:
@@ -2115,6 +2185,38 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraOwnerOperatingResponseContractUsesRestaurantVoice,
     nora_owner_operating_response_contract_summary:
       payload.noraOwnerOperatingResponseContractSummary,
+    nora_conversation_rhythm_used: payload.noraConversationRhythmUsed,
+    nora_conversation_rhythm_version: payload.noraConversationRhythmVersion,
+    nora_conversation_rhythm_cadence: payload.noraConversationRhythmCadence,
+    nora_conversation_rhythm_reason: payload.noraConversationRhythmReason,
+    nora_conversation_rhythm_opening_shape:
+      payload.noraConversationRhythmOpeningShape,
+    nora_conversation_rhythm_memory_use:
+      payload.noraConversationRhythmMemoryUse,
+    nora_conversation_rhythm_interaction_rule:
+      payload.noraConversationRhythmInteractionRule,
+    nora_conversation_rhythm_closing_move:
+      payload.noraConversationRhythmClosingMove,
+    nora_conversation_rhythm_forbidden_patterns:
+      payload.noraConversationRhythmForbiddenPatterns,
+    nora_conversation_rhythm_audit_verdict:
+      payload.noraConversationRhythmAuditVerdict,
+    nora_conversation_rhythm_audit_warnings:
+      payload.noraConversationRhythmAuditWarnings,
+    nora_conversation_rhythm_audit_checked_cases:
+      payload.noraConversationRhythmAuditCheckedCases,
+    nora_conversation_rhythm_opens_humanly:
+      payload.noraConversationRhythmOpensHumanly,
+    nora_conversation_rhythm_uses_one_question_max:
+      payload.noraConversationRhythmUsesOneQuestionMax,
+    nora_conversation_rhythm_uses_memory_without_inventing:
+      payload.noraConversationRhythmUsesMemoryWithoutInventing,
+    nora_conversation_rhythm_gives_next_move:
+      payload.noraConversationRhythmGivesNextMove,
+    nora_conversation_rhythm_avoids_chatbot_fillers:
+      payload.noraConversationRhythmAvoidsChatbotFillers,
+    nora_conversation_rhythm_summary:
+      payload.noraConversationRhythmSummary,
     nora_owner_operating_response_contract_probe_used:
       payload.noraOwnerOperatingResponseContractProbeUsed,
     nora_owner_operating_response_contract_probe_version:

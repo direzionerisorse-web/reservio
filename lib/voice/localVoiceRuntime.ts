@@ -17,6 +17,7 @@ export type VoiceOutputMode =
   | "premium_tts";
 export type VoiceProfileId =
   | "browser_italian_natural"
+  | "nora_italian_warm_serious"
   | "wepax_local_italian"
   | "wepax_premium_italian";
 
@@ -68,20 +69,61 @@ export const PREMIUM_VOICE_AVAILABLE = false;
 
 const SPEECH_LOOP_GUARD_MS = 1200;
 
-function pickBestItalianVoice(
-  voices: SpeechSynthesisVoice[],
-): SpeechSynthesisVoice | null {
-  if (!Array.isArray(voices) || !voices.length) return null;
+type SpeechVoiceProfile = {
+  rate: number;
+  pitch: number;
+  volume: number;
+  preferredVoiceHints: string[];
+  feminineVoiceHints: string[];
+  avoidVoiceHints: string[];
+};
 
-  const italianVoices = voices.filter((v) => {
-    const lang = String(v.lang || "").toLowerCase();
-    const name = String(v.name || "").toLowerCase();
-    return lang.startsWith("it") || name.includes("ital");
-  });
+const NORA_WARM_SERIOUS_PROFILE: SpeechVoiceProfile = {
+  rate: 0.9,
+  pitch: 1.02,
+  volume: 0.96,
+  preferredVoiceHints: [
+    "microsoft elsa online",
+    "elsa",
+    "isabella",
+    "federica",
+    "google italiano",
+    "italiano",
+    "italian",
+    "natural",
+    "neural",
+  ],
+  feminineVoiceHints: [
+    "elsa",
+    "isabella",
+    "federica",
+    "giulia",
+    "bianca",
+    "alice",
+    "sara",
+    "sofia",
+    "serena",
+    "paola",
+    "female",
+    "woman",
+  ],
+  avoidVoiceHints: [
+    "luca",
+    "cosimo",
+    "diego",
+    "male",
+    "man",
+    "boy",
+    "compact",
+  ],
+};
 
-  const pool = italianVoices.length ? italianVoices : voices;
-
-  const feminineHints = [
+const DEFAULT_SPEECH_PROFILE: SpeechVoiceProfile = {
+  rate: 0.94,
+  pitch: 1.08,
+  volume: 1,
+  preferredVoiceHints: ["google", "microsoft", "natural", "neural", "premium"],
+  feminineVoiceHints: [
     "elsa",
     "isabella",
     "federica",
@@ -94,9 +136,35 @@ function pickBestItalianVoice(
     "female",
     "woman",
     "girl",
-  ];
+  ],
+  avoidVoiceHints: ["luca", "cosimo", "male", "man", "boy"],
+};
 
-  const masculineHints = ["luca", "cosimo", "male", "man", "boy"];
+function resolveSpeechVoiceProfile(profileId?: string): SpeechVoiceProfile {
+  if (
+    profileId === "nora_italian_warm_serious" ||
+    profileId === "wepax_local_italian" ||
+    profileId === "wepax_premium_italian"
+  ) {
+    return NORA_WARM_SERIOUS_PROFILE;
+  }
+
+  return DEFAULT_SPEECH_PROFILE;
+}
+
+function pickBestItalianVoice(
+  voices: SpeechSynthesisVoice[],
+  profile: SpeechVoiceProfile = DEFAULT_SPEECH_PROFILE,
+): SpeechSynthesisVoice | null {
+  if (!Array.isArray(voices) || !voices.length) return null;
+
+  const italianVoices = voices.filter((v) => {
+    const lang = String(v.lang || "").toLowerCase();
+    const name = String(v.name || "").toLowerCase();
+    return lang.startsWith("it") || name.includes("ital");
+  });
+
+  const pool = italianVoices.length ? italianVoices : voices;
 
   const scored = pool
     .map((voice) => {
@@ -113,8 +181,15 @@ function pickBestItalianVoice(
       if (name.includes("online")) score += 3;
       if (name.includes("premium")) score += 4;
       if (name.includes("enhanced")) score += 3;
-      if (feminineHints.some((hint) => name.includes(hint))) score += 7;
-      if (masculineHints.some((hint) => name.includes(hint))) score -= 2;
+      profile.preferredVoiceHints.forEach((hint, index) => {
+        if (name.includes(hint)) score += Math.max(2, 12 - index);
+      });
+      if (profile.feminineVoiceHints.some((hint) => name.includes(hint))) {
+        score += 9;
+      }
+      if (profile.avoidVoiceHints.some((hint) => name.includes(hint))) {
+        score -= 6;
+      }
 
       return { voice, score };
     })
@@ -197,7 +272,7 @@ export function buildVoiceRuntimeConfig(opts: {
     return {
       tier: "local",
       engine: "local",
-      profileId: "wepax_local_italian",
+      profileId: "nora_italian_warm_serious",
       inputMode: localCanTranscribe ? "local_runtime" : "manual_text",
       outputMode:
         voiceOutputEnabled && localCanSpeak ? "local_tts" : "muted",
@@ -206,14 +281,14 @@ export function buildVoiceRuntimeConfig(opts: {
       canSpeakReplies: voiceOutputEnabled && localCanSpeak,
       premiumAvailable: false,
       localAvailable: true,
-      statusLabel: voiceOutputEnabled ? "Voce attiva" : "Voce pronta",
+      statusLabel: voiceOutputEnabled ? "Voce Nora attiva" : "Voce Nora pronta",
     };
   }
 
   return {
     tier: "fallback",
     engine: "browser",
-    profileId: "browser_italian_natural",
+    profileId: "nora_italian_warm_serious",
     inputMode: hasSpeechInput ? "wake_word_browser" : "manual_text",
     outputMode: voiceOutputEnabled ? "browser_tts" : "muted",
     listenSupported: hasSpeechInput,
@@ -221,7 +296,7 @@ export function buildVoiceRuntimeConfig(opts: {
     canSpeakReplies: voiceOutputEnabled,
     premiumAvailable: false,
     localAvailable: false,
-    statusLabel: voiceOutputEnabled ? "Voce attiva" : "Voce pronta",
+    statusLabel: voiceOutputEnabled ? "Voce Nora attiva" : "Voce Nora pronta",
   };
 }
 
@@ -419,13 +494,17 @@ function createDefaultLocalVoiceRuntime(): LocalVoiceRuntime {
 
         await new Promise<void>((resolve) => {
           const utterance = new SpeechSynthesisUtterance(clean);
-          const bestVoice = pickBestItalianVoice(synth.getVoices());
+          const speechProfile = resolveSpeechVoiceProfile(args?.profileId);
+          const bestVoice = pickBestItalianVoice(
+            synth.getVoices(),
+            speechProfile,
+          );
 
           if (bestVoice) utterance.voice = bestVoice;
           utterance.lang = args?.lang || bestVoice?.lang || "it-IT";
-          utterance.rate = 0.94;
-          utterance.pitch = 1.08;
-          utterance.volume = 1;
+          utterance.rate = speechProfile.rate;
+          utterance.pitch = speechProfile.pitch;
+          utterance.volume = speechProfile.volume;
 
           utterance.onend = () => resolve();
           utterance.onerror = () => resolve();

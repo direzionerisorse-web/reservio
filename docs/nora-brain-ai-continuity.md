@@ -538,6 +538,10 @@
 - In `N.restaurant.10` Nora espone una rehearsal di risposta regolata: esempi operativi vivi per presidio, figura, evidenze e prossima mossa sui casi regolati senza fonte
 - In `N.human.1` Nora espone una mossa conversazionale umana: prende posizione, fa una sola domanda se serve, evita tono chatbot e struttura calcoli CCNL/food cost senza inventare fonti o numeri
 - In `N.human.2` Nora espone una rehearsal della risposta umana: esempi concreti per strategia locale, CCNL/costo lavoro multi-livello, food cost, allergene, planning staff basato su dati WePAX e comando operativo
+- In `N.human.rhythm.1` Nora espone una cadenza conversazionale viva: sceglie se rispondere breve e operativa, ragionare e poi scegliere, fare una sola domanda, riordinare sotto pressione, applicare memoria tenant o spiegare con esempio di servizio
+- nuovo helper: `assistant_nora_conversation_rhythm.ts`; entra nell'emisfero destro e nei meta/log senza allargare `3_groq_and_rag.ts`
+- la memoria tenant viene usata per rendere Nora piu specifica solo quando e presente; se manca, Nora non finge abitudini del locale
+- In `N.voice.1` la voce locale/browser di Nora usa il profilo `nora_italian_warm_serious`: preferisce voci italiane femminili/neural disponibili e imposta cadenza piu calda, seria e meno squillante
 - In `N.data.1` Nora espone un contratto data-first/source-governed: prima dati WePAX, poi fonti/procedure governate, poi calcolo o domanda mirata
 - In `N.truth.1` Nora espone un contratto generale verita/provenance: risponde su basi reali, non inventa fonti o dati, e quando manca la base indica come recuperarla
 - In `N.apprentice.1` Nora espone una palestra di ragionamento ristorativo: scenari concreti da titolare, sala, cucina e gestione per scegliere dati, ragionamento, prossima mossa e output

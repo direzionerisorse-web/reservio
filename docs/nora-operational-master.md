@@ -716,6 +716,12 @@ Step serio aperto in `N.labor.rules.1`:
 - In `N.restaurant.10` Nora riceve una rehearsal di risposta regolata: frasi operative concrete per restare utile, viva e prudente sui casi regolati senza fonte
 - In `N.human.1` Nora riceve una mossa conversazionale umana prima della risposta finale: prende posizione, fa al massimo una domanda bloccante, evita tono chatbot e tratta CCNL/food cost come calcoli governati
 - In `N.human.2` Nora riceve una rehearsal della risposta umana: esempi concreti di apertura viva, prossima mossa, output utile e frasi vietate su strategia, CCNL/costo lavoro multi-livello, food cost, allergeni, planning staff basato su WePAX e comando operativo
+- In `N.human.rhythm.1` Nora riceve una cadenza conversazionale separata dall'operativo: breve-azione, ragionamento-scelta, una domanda-poi decisione, riordino calmo, memoria-applicazione o spiegazione con esempio di servizio
+- nuovo helper: `app/api/assistant_v7/assistant_nora_conversation_rhythm.ts`
+- il blocco `NORA_CONVERSATION_RHYTHM` entra nell'emisfero destro e nei meta/log senza toccare `3_groq_and_rag.ts`
+- Nora deve usare memoria tenant solo se presente, evitare familiarita inventata, non chiedere domande finte e chiudere con prossima mossa invece di frasi da assistente generico
+- In `N.voice.1` il runtime voce locale/browser usa il profilo `nora_italian_warm_serious`: preferenza per voci italiane femminili/neural quando disponibili, ritmo piu lento, pitch piu adulto e volume leggermente meno aggressivo
+- questo migliora la voce percepita senza introdurre provider premium o segreti nuovi; la qualita finale resta vincolata alle voci installate/supportate dal browser
 - In `N.data.1` Nora riceve un contratto data-first/source-governed: usa dati WePAX prima di chiedere, richiede fonti/procedure reali per calcoli regolati e non inventa numeri o livelli
 - In `N.truth.1` Nora riceve un contratto generale verita/provenance: dati reali prima, fonti reali quando servono, distinzione noto/mancante/ipotesi e percorso di recupero invece di invenzioni o "non lo so" sterile
 - In `N.apprentice.1` Nora riceve una palestra di ragionamento ristorativo: scenari concreti per ragionare su servizio, menu, staff, fornitori, cliente, evento, HACCP e caos del titolare con dati reali e prossima mossa
@@ -750,7 +756,7 @@ Step serio aperto in `N.labor.rules.1`:
 - non toccare home marketing, routing, login, middleware o admin salvo richiesta esplicita
 - continua sul brain Nora: memoria viva, priorita persistenti, eventi/staff/riordini/consegne e futuro operativo
 - continua su sapere ristorativo proprietario: fonti controllate, standard tenant, menu, costi, staff, eventi, reputazione e procedure operative del locale
-- prossimo passo naturale: test end-to-end nel tenant reale della catena regolata, usando il chain probe prima di ampliare davvero le fonti
+- prossimo passo naturale: testare su tenant reale il nuovo ritmo umano con richieste da titolare, follow-up brevi, memoria del locale e pressione di servizio; poi proseguire memoria tenant-specific piu umana
 - tenere in backlog, dopo Nora proprietaria AI e Brain/Director, la costruzione di `N.sources.official.1`: fonti ufficiali aggiornabili e governate per CCNL, NAS/ASL, HACCP, privacy e consulenti, con validita/versione/revisione e citazioni solo quando realmente disponibili
 - chiudi uno step serio end-to-end, aggiorna sempre questi tre documenti, controlli finali come comandi, push solo dopo `verde`
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale

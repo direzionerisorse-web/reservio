@@ -102,6 +102,10 @@ After `N.labor.negotiation.3`, draft/candidate rows can be used for interview co
 
 After the export cleanup, CSV/DOCX outputs must be usable in a real hiring conversation: no restaurant UUID, no confidence/debug fields, no raw `MANCANTE` text. The DOCX should present one readable band table plus a short candidate wording and final verification notes.
 
+After `N.human.rhythm.1`, no labor source/schema rule changes. The new rhythm block only shapes the conversation: Nora should keep hiring answers natural, avoid internal words, use existing interview bands when present, and end with one practical next move plus the consultant verification note when needed.
+
+After `N.voice.1`, no labor source/schema rule changes. The browser/local voice profile is only output shaping for spoken Nora replies and does not change governed labor values, eligibility, export rules or consultant verification notes.
+
 After the live wording/carryover cleanup, a broad new hiring-pay question must not inherit the previous level/hours automatically. Runtime can carry previous level or hours only for short or comparative follow-ups, while exported and spoken amounts should use Italian money formatting and natural restaurant-owner wording.
 
 After `N.labor.rules.1`, Nora has a fail-closed runtime lane for non-payroll labor rules. If reviewed rows exist in `v_nora_labor_contract_rules`, Nora can answer from them with source/article/page references. If no reviewed row exists, Nora must not invent days, accruals, TFR, disciplinary steps or notice periods; she should say the rule is not yet reviewed inside WePAX and ask for the minimum source/level needed.
