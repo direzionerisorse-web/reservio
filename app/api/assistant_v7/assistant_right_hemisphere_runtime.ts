@@ -9,6 +9,7 @@ import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workben
 import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
 import { buildNoraOwnerOperatingResponseContractProbe } from "./assistant_nora_owner_operating_response_contract_probe";
+import { buildNoraRestaurantDecisionContinuity } from "./assistant_nora_restaurant_decision_continuity";
 import { buildNoraRestaurantOperatingPreferences } from "./assistant_nora_restaurant_operating_preferences";
 import { buildNoraRestaurantWorkingMemory } from "./assistant_nora_restaurant_working_memory";
 import { buildNoraRestaurantApprenticeship } from "./assistant_nora_restaurant_apprenticeship";
@@ -139,6 +140,12 @@ export function buildRightHemispherePromptPayload(args: {
   });
   const noraRestaurantOperatingPreferences =
     buildNoraRestaurantOperatingPreferences({
+      memoryContextItems: args.memoryContextItems,
+      memoryDayContextItems: args.memoryDayContextItems,
+    });
+  const noraRestaurantDecisionContinuity =
+    buildNoraRestaurantDecisionContinuity({
+      userMessage: args.userMessage,
       memoryContextItems: args.memoryContextItems,
       memoryDayContextItems: args.memoryDayContextItems,
     });
@@ -330,6 +337,40 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantOperatingPreferences.audit.staysSoftNotAbsolute,
     noraRestaurantOperatingPreferencesSummary:
       noraRestaurantOperatingPreferences.summary,
+    noraRestaurantDecisionContinuityUsed:
+      noraRestaurantDecisionContinuity.shouldUse,
+    noraRestaurantDecisionContinuityVersion:
+      noraRestaurantDecisionContinuity.version,
+    noraRestaurantDecisionContinuityMode:
+      noraRestaurantDecisionContinuity.mode,
+    noraRestaurantDecisionContinuityReason:
+      noraRestaurantDecisionContinuity.reason,
+    noraRestaurantDecisionContinuityAnchors:
+      noraRestaurantDecisionContinuity.anchors.map((anchor) => anchor.theme),
+    noraRestaurantDecisionContinuityAnchorLabels:
+      noraRestaurantDecisionContinuity.anchors.map((anchor) => anchor.label),
+    noraRestaurantDecisionContinuityAnchorReasons:
+      noraRestaurantDecisionContinuity.anchors.map((anchor) => anchor.reason),
+    noraRestaurantDecisionContinuityAnchorSoftLines:
+      noraRestaurantDecisionContinuity.anchors.map(
+        (anchor) => anchor.softLine,
+      ),
+    noraRestaurantDecisionContinuityAuditVerdict:
+      noraRestaurantDecisionContinuity.audit.verdict,
+    noraRestaurantDecisionContinuityAuditWarnings:
+      noraRestaurantDecisionContinuity.audit.warnings,
+    noraRestaurantDecisionContinuityAuditCheckedCases:
+      noraRestaurantDecisionContinuity.audit.checkedCases,
+    noraRestaurantDecisionContinuityUsesRealMemoryOnly:
+      noraRestaurantDecisionContinuity.audit.usesRealMemoryOnly,
+    noraRestaurantDecisionContinuityAvoidsInventedContinuity:
+      noraRestaurantDecisionContinuity.audit.avoidsInventedContinuity,
+    noraRestaurantDecisionContinuityKeepsRestaurantSpecificity:
+      noraRestaurantDecisionContinuity.audit.keepsRestaurantSpecificity,
+    noraRestaurantDecisionContinuityStaysSoftNotAbsolute:
+      noraRestaurantDecisionContinuity.audit.staysSoftNotAbsolute,
+    noraRestaurantDecisionContinuitySummary:
+      noraRestaurantDecisionContinuity.summary,
     restaurantSourceGovernanceUsed: restaurantSourceGovernance.shouldUse,
     restaurantSourceGovernanceMode: restaurantSourceGovernance.mode,
     restaurantSourceGovernanceReason: restaurantSourceGovernance.reason,
@@ -990,6 +1031,7 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantOperationsKnowledgeBlock,
       noraRestaurantWorkingMemory.promptBlock,
       noraRestaurantOperatingPreferences.promptBlock,
+      noraRestaurantDecisionContinuity.promptBlock,
       tenantRestaurantConvergence.promptBlock,
       controlledSourceIngestion.promptBlock,
       restaurantSourceGovernance.promptBlock,
@@ -1103,6 +1145,38 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraRestaurantOperatingPreferencesStaysSoftNotAbsolute,
     noraRestaurantOperatingPreferencesSummary:
       payload.noraRestaurantOperatingPreferencesSummary,
+    noraRestaurantDecisionContinuityUsed:
+      payload.noraRestaurantDecisionContinuityUsed,
+    noraRestaurantDecisionContinuityVersion:
+      payload.noraRestaurantDecisionContinuityVersion,
+    noraRestaurantDecisionContinuityMode:
+      payload.noraRestaurantDecisionContinuityMode,
+    noraRestaurantDecisionContinuityReason:
+      payload.noraRestaurantDecisionContinuityReason,
+    noraRestaurantDecisionContinuityAnchors:
+      payload.noraRestaurantDecisionContinuityAnchors,
+    noraRestaurantDecisionContinuityAnchorLabels:
+      payload.noraRestaurantDecisionContinuityAnchorLabels,
+    noraRestaurantDecisionContinuityAnchorReasons:
+      payload.noraRestaurantDecisionContinuityAnchorReasons,
+    noraRestaurantDecisionContinuityAnchorSoftLines:
+      payload.noraRestaurantDecisionContinuityAnchorSoftLines,
+    noraRestaurantDecisionContinuityAuditVerdict:
+      payload.noraRestaurantDecisionContinuityAuditVerdict,
+    noraRestaurantDecisionContinuityAuditWarnings:
+      payload.noraRestaurantDecisionContinuityAuditWarnings,
+    noraRestaurantDecisionContinuityAuditCheckedCases:
+      payload.noraRestaurantDecisionContinuityAuditCheckedCases,
+    noraRestaurantDecisionContinuityUsesRealMemoryOnly:
+      payload.noraRestaurantDecisionContinuityUsesRealMemoryOnly,
+    noraRestaurantDecisionContinuityAvoidsInventedContinuity:
+      payload.noraRestaurantDecisionContinuityAvoidsInventedContinuity,
+    noraRestaurantDecisionContinuityKeepsRestaurantSpecificity:
+      payload.noraRestaurantDecisionContinuityKeepsRestaurantSpecificity,
+    noraRestaurantDecisionContinuityStaysSoftNotAbsolute:
+      payload.noraRestaurantDecisionContinuityStaysSoftNotAbsolute,
+    noraRestaurantDecisionContinuitySummary:
+      payload.noraRestaurantDecisionContinuitySummary,
     noraRestaurantSourceGovernanceUsed:
       payload.restaurantSourceGovernanceUsed,
     noraRestaurantSourceGovernanceMode:
@@ -1859,6 +1933,38 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraRestaurantOperatingPreferencesStaysSoftNotAbsolute,
     nora_restaurant_operating_preferences_summary:
       payload.noraRestaurantOperatingPreferencesSummary,
+    nora_restaurant_decision_continuity_used:
+      payload.noraRestaurantDecisionContinuityUsed,
+    nora_restaurant_decision_continuity_version:
+      payload.noraRestaurantDecisionContinuityVersion,
+    nora_restaurant_decision_continuity_mode:
+      payload.noraRestaurantDecisionContinuityMode,
+    nora_restaurant_decision_continuity_reason:
+      payload.noraRestaurantDecisionContinuityReason,
+    nora_restaurant_decision_continuity_anchors:
+      payload.noraRestaurantDecisionContinuityAnchors,
+    nora_restaurant_decision_continuity_anchor_labels:
+      payload.noraRestaurantDecisionContinuityAnchorLabels,
+    nora_restaurant_decision_continuity_anchor_reasons:
+      payload.noraRestaurantDecisionContinuityAnchorReasons,
+    nora_restaurant_decision_continuity_anchor_soft_lines:
+      payload.noraRestaurantDecisionContinuityAnchorSoftLines,
+    nora_restaurant_decision_continuity_audit_verdict:
+      payload.noraRestaurantDecisionContinuityAuditVerdict,
+    nora_restaurant_decision_continuity_audit_warnings:
+      payload.noraRestaurantDecisionContinuityAuditWarnings,
+    nora_restaurant_decision_continuity_audit_checked_cases:
+      payload.noraRestaurantDecisionContinuityAuditCheckedCases,
+    nora_restaurant_decision_continuity_uses_real_memory_only:
+      payload.noraRestaurantDecisionContinuityUsesRealMemoryOnly,
+    nora_restaurant_decision_continuity_avoids_invented_continuity:
+      payload.noraRestaurantDecisionContinuityAvoidsInventedContinuity,
+    nora_restaurant_decision_continuity_keeps_restaurant_specificity:
+      payload.noraRestaurantDecisionContinuityKeepsRestaurantSpecificity,
+    nora_restaurant_decision_continuity_stays_soft_not_absolute:
+      payload.noraRestaurantDecisionContinuityStaysSoftNotAbsolute,
+    nora_restaurant_decision_continuity_summary:
+      payload.noraRestaurantDecisionContinuitySummary,
     nora_restaurant_source_governance_used:
       payload.restaurantSourceGovernanceUsed,
     nora_restaurant_source_governance_mode:

@@ -114,6 +114,8 @@ After `N.memory.restaurant.1`, no labor source/schema rule changes. The restaura
 
 After `N.memory.preferences.1`, no labor source/schema rule changes. The restaurant-operating-preferences block only helps Nora read recurring operating preferences already visible in tenant memory and saved decisions; it must stay soft, avoid invented procedures or hierarchies, and never override governed labor data, interview bands, export eligibility or consultant verification notes.
 
+After `N.memory.decisions.1`, no labor source/schema rule changes. The restaurant-decision-continuity block only helps Nora read recurring decision continuity already visible in tenant memory and saved decisions; it must stay soft, avoid invented priorities or owners, and never override governed labor data, interview bands, export eligibility or consultant verification notes.
+
 After the live wording/carryover cleanup, a broad new hiring-pay question must not inherit the previous level/hours automatically. Runtime can carry previous level or hours only for short or comparative follow-ups, while exported and spoken amounts should use Italian money formatting and natural restaurant-owner wording.
 
 After `N.labor.rules.1`, Nora has a fail-closed runtime lane for non-payroll labor rules. If reviewed rows exist in `v_nora_labor_contract_rules`, Nora can answer from them with source/article/page references. If no reviewed row exists, Nora must not invent days, accruals, TFR, disciplinary steps or notice periods; she should say the rule is not yet reviewed inside WePAX and ask for the minimum source/level needed.
