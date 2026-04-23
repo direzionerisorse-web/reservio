@@ -74,6 +74,7 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - `N.labor.rules.1` adds `labor_contract_rules`, a separate governed table for non-payroll CCNL rules: trial period, paid leave, ROL/permits, TFR, 13th/14th month, sick leave, notice, disciplinary rules, overtime, night work and Sunday/holiday work. It does not seed or promote any rule yet.
 - `docs/nora-labor-contract-rules-gpt-brief.md` defines the candidate-pack prompt for extracting those rules without inventing values.
 - `N.labor.rules.2` imports the external-enriched contract-rule pack as draft/candidate only and adds `docs/nora-labor-contract-rules-review-shortlist.md` to separate FIPE-official rows from consultant-check rows.
+- `N.labor.rules.2.fix` normalizes the seasonal-overtime candidate row in `202630012051_seed_labor_contract_rules_candidate.sql`: `valid_from` is now `2024-06-05` instead of `null`, matching the table's required date gate while keeping the row `draft/candidate`.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:

@@ -480,6 +480,7 @@ Prossimo focus consigliato:
 - testare UI/assistant action gia collegata alla rotta export CSV/DOCX: livello e ore arrivano dalla fascia trovata, non da testo inventato
 - testare ora anche la lane candidate: `nora quanto mi costa un cameriere chef de rang 4° livello a 40 ore?`, `sono in fase di colloquio, aiutami con le retribuzioni`, `ok aiutami con le assunzioni`
 - tenere separati: fonte CCNL reviewed, parametri netto/costo, fasce colloquio pratiche, cedolino definitivo
+- Nota DB `N.labor.rules.2`: se `supabase db push` lasciava `labor_contract_rules` a zero, la causa corretta localmente era una riga seed sugli straordinari stagionali con `valid_from = null`; la migration `202630012051_seed_labor_contract_rules_candidate.sql` ora usa `2024-06-05` su quella riga
 - Nora deve evitare la risposta debole "chiedo al consulente" come blocco quotidiano: in colloquio deve dare una forchetta onesta e usabile, con ipotesi e scostamento, e riservare la conferma consulente al cedolino o al contratto finale
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti

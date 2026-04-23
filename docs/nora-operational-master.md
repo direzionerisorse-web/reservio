@@ -737,6 +737,7 @@ Step serio aperto in `N.labor.rules.1`:
 - In `N.labor.export.1` nasce la rotta export tenant-safe per scheda assunzione CSV/DOCX da `v_nora_labor_interview_bands`
 - In `N.labor.export.2` il widget Nora mostra pulsanti Excel e Word solo quando la fascia colloquio e pronta nei meta runtime, e scarica dalla rotta export con bearer token
 - In `N.labor.negotiation.3` Nora ha una lane diretta `labor_interview_negotiation` che puo usare righe `draft/candidate` da `labor_interview_bands` per colloquio, senza confonderle con payroll definitivo o parametri costo produzione
+- In `N.labor.rules.2.fix` la seed `202630012051_seed_labor_contract_rules_candidate.sql` e stata corretta: la riga candidata sugli straordinari stagionali aveva `valid_from = null`, incompatibile con `labor_contract_rules.valid_from not null`; ora usa `2024-06-05` e resta `draft/candidate`
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
