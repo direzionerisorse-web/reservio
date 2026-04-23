@@ -180,16 +180,16 @@ function buildDirectAnswer(context: NoraLaborContractRulesContext): string | nul
   if (!context.shouldUse) return null;
 
   if (!context.ruleTypes.length) {
-    return "Su quel punto lavoro posso aiutarti, ma mi serve il tema preciso: periodo di prova, ferie, TFR, 13ª/14ª, malattia, preavviso o sanzioni disciplinari?";
+    return "Sì, ti aiuto. Dimmi solo il punto preciso: periodo di prova, ferie, TFR, 13ª/14ª, malattia, preavviso o sanzioni disciplinari?";
   }
 
   if (context.rows.length) {
     return [
-      `Qui ho una regola governata per ${formatRuleTypeList(context.ruleTypes)}${context.level ? ` sul ${formatLevel(context.level)}` : ""}:`,
+      `Per ${formatRuleTypeList(context.ruleTypes)}${context.level ? ` sul ${formatLevel(context.level)}` : ""}, tieni questo riferimento:`,
       "",
       ...context.rows.map(buildRowLine),
       "",
-      "La uso come riferimento operativo WePAX: per chiudere contratto, lettera di assunzione o provvedimenti disciplinari resta comunque da allineare al consulente del lavoro.",
+      "Per decidere cosa scrivere in contratto, lettera di assunzione o contestazione disciplinare, fai comunque l'ultimo passaggio con il consulente del lavoro.",
     ].join("\n");
   }
 
@@ -197,9 +197,9 @@ function buildDirectAnswer(context: NoraLaborContractRulesContext): string | nul
     ? `Ho preso il ${formatLevel(context.level)}.`
     : "Mi manca anche il livello, se la regola cambia per inquadramento.";
   return [
-    `Su ${formatRuleTypeList(context.ruleTypes)} non ho ancora una riga CCNL revisionata dentro WePAX.`,
+    `Su ${formatRuleTypeList(context.ruleTypes)} non ho ancora un riferimento CCNL verificato dentro WePAX.`,
     levelLine,
-    "Non ti invento giorni o regole: serve caricare e revisionare la voce dal CCNL/fonte consulente, poi Nora potrà dirtela come dato governato.",
+    "Non ti invento giorni o regole: serve verificare quella voce dal CCNL o dal consulente.",
     "Intanto posso prepararti la scheda con: livello, ruolo, contratto applicato, fonte da verificare e domanda precisa da fare al consulente.",
   ].join("\n");
 }

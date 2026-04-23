@@ -637,6 +637,7 @@
 - aggiunto `docs/nora-labor-contract-rules-gpt-brief.md` per produrre il pack candidato: righe draft/candidate, fonti, note, nessun SQL e nessun valore inventato
 - `N.labor.rules.2` importa il pack enriched in due migration: fix indice naturale e seed 81 righe `draft/candidate`; shortlist review separa 41 righe FIPE piu solide da 40 righe da consulente su durate prova/preavviso
 - `N.labor.rules.2.fix` corregge la seed 81 righe prima del push DB definitivo: una riga sugli straordinari stagionali usciva con `valid_from = null`, ma la tabella richiede data valida; ora parte da `2024-06-05` e resta non promossa
+- `N.labor.rules.3` promuove solo 40 regole FIPE core a `reviewed/practice_rule`, rende citabili le fonti FIPE web `TITOLO V/VII/VIII`, aggiunge il gate `valid_from <= current_date` nella vista Nora e lascia in draft le durate puntuali prova/preavviso piu la riga allegati non citabile
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning

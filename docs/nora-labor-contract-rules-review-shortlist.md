@@ -51,3 +51,10 @@ Total consultant-check rows: 40.
 
 ## Runtime Rule
 Nora must not use draft/candidate rows as final contract truth. Until rows are promoted into `v_nora_labor_contract_rules`, she can only say that the topic is recognized and the rule is not yet reviewed inside WePAX.
+
+## N.labor.rules.3 Promotion
+- Migration: `supabase/migrations/202630012052_review_labor_contract_rules_fipe_core.sql`
+- Promoted: 40 FIPE core rows from `SRC-FIPE-RINNOVO-2024`, `SRC-FIPE-TITOLO-V-2025`, `SRC-FIPE-TITOLO-VII-2025`, `SRC-FIPE-TITOLO-VIII-2025`
+- Source promotion: FIPE official web-text sources `TITOLO V/VII/VIII` become `reviewed/citable`; `SRC-FIPE-RINNOVO-2024` was already reviewed/citable.
+- Held back: 40 secondary-source rows for exact trial/notice durations plus 1 `SRC-FIPE-ALLEGATI-2024` seasonal-overtime accessory row, for 41 rows still `draft/candidate`.
+- Guardrail added: `v_nora_labor_contract_rules` now requires `r.valid_from <= current_date`, so future-dated rules do not appear early.

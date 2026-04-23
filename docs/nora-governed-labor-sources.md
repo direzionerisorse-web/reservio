@@ -75,6 +75,7 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - `docs/nora-labor-contract-rules-gpt-brief.md` defines the candidate-pack prompt for extracting those rules without inventing values.
 - `N.labor.rules.2` imports the external-enriched contract-rule pack as draft/candidate only and adds `docs/nora-labor-contract-rules-review-shortlist.md` to separate FIPE-official rows from consultant-check rows.
 - `N.labor.rules.2.fix` normalizes the seasonal-overtime candidate row in `202630012051_seed_labor_contract_rules_candidate.sql`: `valid_from` is now `2024-06-05` instead of `null`, matching the table's required date gate while keeping the row `draft/candidate`.
+- `N.labor.rules.3` promotes 40 FIPE core rules to `reviewed/practice_rule` and makes the FIPE web-text sources `TITOLO V/VII/VIII` reviewed/citable. It deliberately keeps 40 secondary trial/notice duration rows and the non-citable `SRC-FIPE-ALLEGATI-2024` seasonal-overtime row in draft. The Nora view now also requires `valid_from <= current_date`.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -104,6 +105,8 @@ After the live wording/carryover cleanup, a broad new hiring-pay question must n
 After `N.labor.rules.1`, Nora has a fail-closed runtime lane for non-payroll labor rules. If reviewed rows exist in `v_nora_labor_contract_rules`, Nora can answer from them with source/article/page references. If no reviewed row exists, Nora must not invent days, accruals, TFR, disciplinary steps or notice periods; she should say the rule is not yet reviewed inside WePAX and ask for the minimum source/level needed.
 
 After `N.labor.rules.2`, the database can receive 81 candidate contract-rule rows. They remain invisible to Nora's authoritative view until both source and rule rows are reviewed. The initial split is 41 FIPE-official rows closer to review and 40 consultant-check rows for trial durations and notice durations.
+
+After `N.labor.rules.3`, Nora can answer from the 40 reviewed FIPE core labor rules: general trial-period rules, holidays/ferie, ROL absence accrual, paid leaves, sick leave/comporto basics, TFR basics, 13th/14th month clauses, disciplinary ladder/procedure, overtime authorization/annual cap, night work, Sunday/holiday work and non-duration notice rules. Exact trial durations by level and exact notice durations by level/seniority remain unavailable until primary-table or consultant review.
 
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
