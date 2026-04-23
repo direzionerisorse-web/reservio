@@ -242,6 +242,7 @@ const ASSISTANT_WIDGET_SESSION_FALLBACK_KEY = "wepax:assistant-widget:session:la
 const ASSISTANT_WIDGET_FLOATING_POSITION_KEY =
   "wepax:assistant-widget:floating-position:v1";
 const ASSISTANT_WIDGET_VOICE_NAME_KEY = "wepax:nora:voice-name:v1";
+const NORA_PREFERRED_BROWSER_VOICE_HINT = "google italiano";
 const ASSISTANT_WIDGET_TRIGGER_WIDTH = 152;
 const ASSISTANT_WIDGET_TRIGGER_HEIGHT = 190;
 const ASSISTANT_WIDGET_TRIGGER_MARGIN = 12;
@@ -259,6 +260,20 @@ function normalizeSpeechText(input: string) {
     .replace(/[^\w\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function normalizeVoiceName(value: unknown) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isPreferredNoraBrowserVoice(name: unknown) {
+  const normalized = normalizeVoiceName(name);
+  return normalized.includes(NORA_PREFERRED_BROWSER_VOICE_HINT);
 }
 
 function normalizeOperationalText(input: string) {
@@ -1591,13 +1606,19 @@ export default function AssistantWidget() {
         const name = String(voice.name || "").toLowerCase();
         return lang.startsWith("it") || name.includes("ital");
       });
-      const voiceNames = Array.from(
+      const allVoiceNames = Array.from(
         new Set(
           (italianVoices.length ? italianVoices : voices)
             .map((voice) => String(voice.name || "").trim())
             .filter(Boolean),
         ),
       ).slice(0, 40);
+      const preferredVoiceNames = allVoiceNames.filter((voiceName) =>
+        isPreferredNoraBrowserVoice(voiceName),
+      );
+      const voiceNames = preferredVoiceNames.length
+        ? preferredVoiceNames
+        : [];
 
       setAvailableVoiceNames(voiceNames);
     };
@@ -1605,9 +1626,9 @@ export default function AssistantWidget() {
     syncLocalVoice();
 
     try {
-      setSelectedVoiceName(
-        window.localStorage.getItem(ASSISTANT_WIDGET_VOICE_NAME_KEY) || "",
-      );
+      const storedVoiceName =
+        window.localStorage.getItem(ASSISTANT_WIDGET_VOICE_NAME_KEY) || "";
+      setSelectedVoiceName(storedVoiceName);
     } catch {
       //
     }
@@ -1652,6 +1673,33 @@ export default function AssistantWidget() {
       );
     };
   }, []);
+
+  useEffect(() => {
+    if (!availableVoiceNames.length) {
+      if (selectedVoiceName) {
+        setSelectedVoiceName("");
+      }
+      return;
+    }
+
+    const currentStillAllowed = availableVoiceNames.some(
+      (voiceName) => voiceName === selectedVoiceName,
+    );
+    if (currentStillAllowed) return;
+
+    const preferredVoiceName = availableVoiceNames[0] || "";
+    setSelectedVoiceName(preferredVoiceName);
+    try {
+      if (preferredVoiceName) {
+        window.localStorage.setItem(
+          ASSISTANT_WIDGET_VOICE_NAME_KEY,
+          preferredVoiceName,
+        );
+      }
+    } catch {
+      //
+    }
+  }, [availableVoiceNames, selectedVoiceName]);
 
   const voiceRuntime = useMemo<VoiceRuntimeConfig>(() => {
     return buildVoiceRuntimeConfig({

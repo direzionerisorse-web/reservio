@@ -9,6 +9,7 @@ import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workben
 import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
 import { buildNoraOwnerOperatingResponseContractProbe } from "./assistant_nora_owner_operating_response_contract_probe";
+import { buildNoraRestaurantWorkingMemory } from "./assistant_nora_restaurant_working_memory";
 import { buildNoraRestaurantApprenticeship } from "./assistant_nora_restaurant_apprenticeship";
 import { buildNoraRestaurantApprenticeshipRehearsal } from "./assistant_nora_restaurant_apprenticeship_rehearsal";
 import { buildNoraTruthProvenanceContract } from "./assistant_nora_truth_provenance_contract";
@@ -129,6 +130,11 @@ export function buildRightHemispherePromptPayload(args: {
     memoryDayContextItems: args.memoryDayContextItems,
     directorContextUsed: args.directorContextUsed,
     operationalSignalsUsed: args.operationalSignalsUsed,
+  });
+  const noraRestaurantWorkingMemory = buildNoraRestaurantWorkingMemory({
+    userMessage: args.userMessage,
+    memoryContextItems: args.memoryContextItems,
+    memoryDayContextItems: args.memoryDayContextItems,
   });
   const restaurantSourceGovernance = buildNoraRestaurantSourceGovernance({
     userMessage: args.userMessage,
@@ -256,6 +262,34 @@ export function buildRightHemispherePromptPayload(args: {
     tenantRestaurantConvergenceMode: tenantRestaurantConvergence.mode,
     tenantRestaurantConvergenceReason: tenantRestaurantConvergence.reason,
     tenantRestaurantConvergenceAnchors: tenantRestaurantConvergence.anchors,
+    noraRestaurantWorkingMemoryUsed: noraRestaurantWorkingMemory.shouldUse,
+    noraRestaurantWorkingMemoryVersion: noraRestaurantWorkingMemory.version,
+    noraRestaurantWorkingMemoryMode: noraRestaurantWorkingMemory.mode,
+    noraRestaurantWorkingMemoryReason: noraRestaurantWorkingMemory.reason,
+    noraRestaurantWorkingMemoryAnchors:
+      noraRestaurantWorkingMemory.anchors.map((anchor) => anchor.theme),
+    noraRestaurantWorkingMemoryAnchorLabels:
+      noraRestaurantWorkingMemory.anchors.map((anchor) => anchor.label),
+    noraRestaurantWorkingMemoryAnchorReasons:
+      noraRestaurantWorkingMemory.anchors.map((anchor) => anchor.reason),
+    noraRestaurantWorkingMemoryAnchorSoftLines:
+      noraRestaurantWorkingMemory.anchors.map((anchor) => anchor.softLine),
+    noraRestaurantWorkingMemoryAuditVerdict:
+      noraRestaurantWorkingMemory.audit.verdict,
+    noraRestaurantWorkingMemoryAuditWarnings:
+      noraRestaurantWorkingMemory.audit.warnings,
+    noraRestaurantWorkingMemoryAuditCheckedCases:
+      noraRestaurantWorkingMemory.audit.checkedCases,
+    noraRestaurantWorkingMemoryUsesRealMemoryOnly:
+      noraRestaurantWorkingMemory.audit.usesRealMemoryOnly,
+    noraRestaurantWorkingMemoryAvoidsInventedHabits:
+      noraRestaurantWorkingMemory.audit.avoidsInventedHabits,
+    noraRestaurantWorkingMemoryKeepsRestaurantSpecificity:
+      noraRestaurantWorkingMemory.audit.keepsRestaurantSpecificity,
+    noraRestaurantWorkingMemoryStaysSoftNotAbsolute:
+      noraRestaurantWorkingMemory.audit.staysSoftNotAbsolute,
+    noraRestaurantWorkingMemorySummary:
+      noraRestaurantWorkingMemory.summary,
     restaurantSourceGovernanceUsed: restaurantSourceGovernance.shouldUse,
     restaurantSourceGovernanceMode: restaurantSourceGovernance.mode,
     restaurantSourceGovernanceReason: restaurantSourceGovernance.reason,
@@ -914,6 +948,7 @@ export function buildRightHemispherePromptPayload(args: {
     promptRagBlocks: [
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
+      noraRestaurantWorkingMemory.promptBlock,
       tenantRestaurantConvergence.promptBlock,
       controlledSourceIngestion.promptBlock,
       restaurantSourceGovernance.promptBlock,
@@ -963,6 +998,38 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.tenantRestaurantConvergenceReason,
     noraTenantRestaurantConvergenceAnchors:
       payload.tenantRestaurantConvergenceAnchors,
+    noraRestaurantWorkingMemoryUsed:
+      payload.noraRestaurantWorkingMemoryUsed,
+    noraRestaurantWorkingMemoryVersion:
+      payload.noraRestaurantWorkingMemoryVersion,
+    noraRestaurantWorkingMemoryMode:
+      payload.noraRestaurantWorkingMemoryMode,
+    noraRestaurantWorkingMemoryReason:
+      payload.noraRestaurantWorkingMemoryReason,
+    noraRestaurantWorkingMemoryAnchors:
+      payload.noraRestaurantWorkingMemoryAnchors,
+    noraRestaurantWorkingMemoryAnchorLabels:
+      payload.noraRestaurantWorkingMemoryAnchorLabels,
+    noraRestaurantWorkingMemoryAnchorReasons:
+      payload.noraRestaurantWorkingMemoryAnchorReasons,
+    noraRestaurantWorkingMemoryAnchorSoftLines:
+      payload.noraRestaurantWorkingMemoryAnchorSoftLines,
+    noraRestaurantWorkingMemoryAuditVerdict:
+      payload.noraRestaurantWorkingMemoryAuditVerdict,
+    noraRestaurantWorkingMemoryAuditWarnings:
+      payload.noraRestaurantWorkingMemoryAuditWarnings,
+    noraRestaurantWorkingMemoryAuditCheckedCases:
+      payload.noraRestaurantWorkingMemoryAuditCheckedCases,
+    noraRestaurantWorkingMemoryUsesRealMemoryOnly:
+      payload.noraRestaurantWorkingMemoryUsesRealMemoryOnly,
+    noraRestaurantWorkingMemoryAvoidsInventedHabits:
+      payload.noraRestaurantWorkingMemoryAvoidsInventedHabits,
+    noraRestaurantWorkingMemoryKeepsRestaurantSpecificity:
+      payload.noraRestaurantWorkingMemoryKeepsRestaurantSpecificity,
+    noraRestaurantWorkingMemoryStaysSoftNotAbsolute:
+      payload.noraRestaurantWorkingMemoryStaysSoftNotAbsolute,
+    noraRestaurantWorkingMemorySummary:
+      payload.noraRestaurantWorkingMemorySummary,
     noraRestaurantSourceGovernanceUsed:
       payload.restaurantSourceGovernanceUsed,
     noraRestaurantSourceGovernanceMode:
@@ -1655,6 +1722,38 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.tenantRestaurantConvergenceReason,
     nora_tenant_restaurant_convergence_anchors:
       payload.tenantRestaurantConvergenceAnchors,
+    nora_restaurant_working_memory_used:
+      payload.noraRestaurantWorkingMemoryUsed,
+    nora_restaurant_working_memory_version:
+      payload.noraRestaurantWorkingMemoryVersion,
+    nora_restaurant_working_memory_mode:
+      payload.noraRestaurantWorkingMemoryMode,
+    nora_restaurant_working_memory_reason:
+      payload.noraRestaurantWorkingMemoryReason,
+    nora_restaurant_working_memory_anchors:
+      payload.noraRestaurantWorkingMemoryAnchors,
+    nora_restaurant_working_memory_anchor_labels:
+      payload.noraRestaurantWorkingMemoryAnchorLabels,
+    nora_restaurant_working_memory_anchor_reasons:
+      payload.noraRestaurantWorkingMemoryAnchorReasons,
+    nora_restaurant_working_memory_anchor_soft_lines:
+      payload.noraRestaurantWorkingMemoryAnchorSoftLines,
+    nora_restaurant_working_memory_audit_verdict:
+      payload.noraRestaurantWorkingMemoryAuditVerdict,
+    nora_restaurant_working_memory_audit_warnings:
+      payload.noraRestaurantWorkingMemoryAuditWarnings,
+    nora_restaurant_working_memory_audit_checked_cases:
+      payload.noraRestaurantWorkingMemoryAuditCheckedCases,
+    nora_restaurant_working_memory_uses_real_memory_only:
+      payload.noraRestaurantWorkingMemoryUsesRealMemoryOnly,
+    nora_restaurant_working_memory_avoids_invented_habits:
+      payload.noraRestaurantWorkingMemoryAvoidsInventedHabits,
+    nora_restaurant_working_memory_keeps_restaurant_specificity:
+      payload.noraRestaurantWorkingMemoryKeepsRestaurantSpecificity,
+    nora_restaurant_working_memory_stays_soft_not_absolute:
+      payload.noraRestaurantWorkingMemoryStaysSoftNotAbsolute,
+    nora_restaurant_working_memory_summary:
+      payload.noraRestaurantWorkingMemorySummary,
     nora_restaurant_source_governance_used:
       payload.restaurantSourceGovernanceUsed,
     nora_restaurant_source_governance_mode:

@@ -108,6 +108,10 @@ After `N.voice.1`, no labor source/schema rule changes. The browser/local voice 
 
 After `N.voice.2`, no labor source/schema rule changes. The per-device voice selector affects only spoken output preference in the widget and does not alter labor answers, export eligibility or governed data.
 
+If `Google italiano` is available on the device, the widget may expose only that browser voice and hide the rest. This is still output shaping only and does not change any governed labor logic.
+
+After `N.memory.restaurant.1`, no labor source/schema rule changes. The restaurant-working-memory block only helps Nora read recurring operational traces already present in tenant memory; it must stay soft, avoid invented habits, and never override governed labor data, interview bands, export eligibility or consultant verification notes.
+
 After the live wording/carryover cleanup, a broad new hiring-pay question must not inherit the previous level/hours automatically. Runtime can carry previous level or hours only for short or comparative follow-ups, while exported and spoken amounts should use Italian money formatting and natural restaurant-owner wording.
 
 After `N.labor.rules.1`, Nora has a fail-closed runtime lane for non-payroll labor rules. If reviewed rows exist in `v_nora_labor_contract_rules`, Nora can answer from them with source/article/page references. If no reviewed row exists, Nora must not invent days, accruals, TFR, disciplinary steps or notice periods; she should say the rule is not yet reviewed inside WePAX and ask for the minimum source/level needed.

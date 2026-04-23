@@ -720,10 +720,15 @@ Step serio aperto in `N.labor.rules.1`:
 - nuovo helper: `app/api/assistant_v7/assistant_nora_conversation_rhythm.ts`
 - il blocco `NORA_CONVERSATION_RHYTHM` entra nell'emisfero destro e nei meta/log senza toccare `3_groq_and_rag.ts`
 - Nora deve usare memoria tenant solo se presente, evitare familiarita inventata, non chiedere domande finte e chiudere con prossima mossa invece di frasi da assistente generico
+- In `N.memory.restaurant.1` Nora trasforma la memoria operativa gia presente in una lettura piu umana del modo di lavorare del locale: handover, coperture squadra, presidio HACCP, riordini, eventi e pressione servizio
+- nuovo helper: `app/api/assistant_v7/assistant_nora_restaurant_working_memory.ts`
+- il blocco `NORA_RESTAURANT_WORKING_MEMORY` entra nell'emisfero destro e nei meta/log senza toccare `3_groq_and_rag.ts`
+- usa solo tracce ricorrenti gia emerse in memoria, richiede almeno due segnali coerenti per tema, resta morbido e non assoluto, e vieta di inventare abitudini o procedure del locale
 - In `N.voice.1` il runtime voce locale/browser usa il profilo `nora_italian_warm_serious`: preferenza per voci italiane femminili/neural quando disponibili, ritmo piu lento, pitch piu adulto e volume leggermente meno aggressivo
 - questo migliora la voce percepita senza introdurre provider premium o segreti nuovi; la qualita finale resta vincolata alle voci installate/supportate dal browser
 - In `N.voice.2` il widget espone una scelta voce per dispositivo nella barra scorciatoie: elenco voci browser disponibili, opzione automatica, prova voce e preferenza salvata in `localStorage`
 - questa scelta rende Nora piu governabile su PC/mobile diversi senza costi API e senza imporre una voce uguale quando il dispositivo non la possiede
+- correzione pratica successiva: se il browser espone `Google italiano`, il widget mostra solo quella come scelta Nora; le altre voci locali mediocri non vengono piu proposte
 - In `N.data.1` Nora riceve un contratto data-first/source-governed: usa dati WePAX prima di chiedere, richiede fonti/procedure reali per calcoli regolati e non inventa numeri o livelli
 - In `N.truth.1` Nora riceve un contratto generale verita/provenance: dati reali prima, fonti reali quando servono, distinzione noto/mancante/ipotesi e percorso di recupero invece di invenzioni o "non lo so" sterile
 - In `N.apprentice.1` Nora riceve una palestra di ragionamento ristorativo: scenari concreti per ragionare su servizio, menu, staff, fornitori, cliente, evento, HACCP e caos del titolare con dati reali e prossima mossa
