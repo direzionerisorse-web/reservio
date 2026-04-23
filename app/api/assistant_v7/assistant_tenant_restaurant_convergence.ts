@@ -11,6 +11,7 @@ export type TenantRestaurantMemoryItem = {
   kind?: string | null;
   title?: string | null;
   summary?: string | null;
+  evidence?: unknown | null;
   service_date?: string | null;
 };
 

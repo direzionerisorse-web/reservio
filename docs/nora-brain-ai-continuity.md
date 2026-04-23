@@ -544,6 +544,9 @@
 - In `N.memory.restaurant.1` Nora espone una memoria di lavoro del ristorante: legge pattern ricorrenti gia presenti nella memoria operativa e li usa per capire meglio come quel locale si sta muovendo
 - nuovo helper: `assistant_nora_restaurant_working_memory.ts`; entra nell'emisfero destro e nei meta/log senza allargare `3_groq_and_rag.ts`
 - `N.memory.restaurant.1` resta fail-closed sull'invenzione: usa solo evidenze reali, chiede almeno due segnali coerenti per tema, resta morbida e non assoluta, e non trasforma preferenze episodiche in abitudini dichiarate del locale
+- In `N.memory.preferences.1` Nora espone preferenze operative del locale gia emerse nelle decisioni salvate: chi deve riprendere il punto, quando ricontrollarlo, come lasciare il passaggio consegne, come tenere vivi staff, riordini ed eventi
+- nuovo helper: `assistant_nora_restaurant_operating_preferences.ts`; entra nell'emisfero destro e nei meta/log senza allargare `3_groq_and_rag.ts`
+- `N.memory.preferences.1` resta fail-closed: usa solo tracce ripetute in memoria, richiede almeno due segnali coerenti per tema, non inventa gerarchie o procedure e tratta ogni preferenza come segnale morbido del locale
 - In `N.voice.1` la voce locale/browser di Nora usa il profilo `nora_italian_warm_serious`: preferisce voci italiane femminili/neural disponibili e imposta cadenza piu calda, seria e meno squillante
 - In `N.voice.2` ogni dispositivo puo scegliere la propria voce Nora dal widget, provarla e salvarla localmente; resta senza costi API e con fallback automatico
 - correzione pratica successiva: quando esiste `Google italiano`, Nora smette di proporre le altre voci browser peggiori e resta fissata sulla meno peggio disponibile

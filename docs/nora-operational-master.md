@@ -724,6 +724,10 @@ Step serio aperto in `N.labor.rules.1`:
 - nuovo helper: `app/api/assistant_v7/assistant_nora_restaurant_working_memory.ts`
 - il blocco `NORA_RESTAURANT_WORKING_MEMORY` entra nell'emisfero destro e nei meta/log senza toccare `3_groq_and_rag.ts`
 - usa solo tracce ricorrenti gia emerse in memoria, richiede almeno due segnali coerenti per tema, resta morbido e non assoluto, e vieta di inventare abitudini o procedure del locale
+- In `N.memory.preferences.1` Nora fa un passo in piu: legge dalle decisioni e memorie operative gia salvate le preferenze ricorrenti del locale su proprietario chiaro, prossimo controllo, passaggio consegne, coperture staff, riordini ed eventi
+- nuovo helper: `app/api/assistant_v7/assistant_nora_restaurant_operating_preferences.ts`
+- il blocco `NORA_RESTAURANT_OPERATING_PREFERENCES` entra nell'emisfero destro e nei meta/log senza toccare `3_groq_and_rag.ts`
+- usa solo tracce ripetute in memoria, richiede almeno due segnali coerenti per tema e tiene queste preferenze come segnali morbidi, non come regole rigide o gerarchie inventate
 - In `N.voice.1` il runtime voce locale/browser usa il profilo `nora_italian_warm_serious`: preferenza per voci italiane femminili/neural quando disponibili, ritmo piu lento, pitch piu adulto e volume leggermente meno aggressivo
 - questo migliora la voce percepita senza introdurre provider premium o segreti nuovi; la qualita finale resta vincolata alle voci installate/supportate dal browser
 - In `N.voice.2` il widget espone una scelta voce per dispositivo nella barra scorciatoie: elenco voci browser disponibili, opzione automatica, prova voce e preferenza salvata in `localStorage`

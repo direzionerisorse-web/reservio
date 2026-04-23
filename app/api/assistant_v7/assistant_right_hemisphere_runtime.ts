@@ -9,6 +9,7 @@ import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workben
 import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
 import { buildNoraOwnerOperatingResponseContractProbe } from "./assistant_nora_owner_operating_response_contract_probe";
+import { buildNoraRestaurantOperatingPreferences } from "./assistant_nora_restaurant_operating_preferences";
 import { buildNoraRestaurantWorkingMemory } from "./assistant_nora_restaurant_working_memory";
 import { buildNoraRestaurantApprenticeship } from "./assistant_nora_restaurant_apprenticeship";
 import { buildNoraRestaurantApprenticeshipRehearsal } from "./assistant_nora_restaurant_apprenticeship_rehearsal";
@@ -136,6 +137,11 @@ export function buildRightHemispherePromptPayload(args: {
     memoryContextItems: args.memoryContextItems,
     memoryDayContextItems: args.memoryDayContextItems,
   });
+  const noraRestaurantOperatingPreferences =
+    buildNoraRestaurantOperatingPreferences({
+      memoryContextItems: args.memoryContextItems,
+      memoryDayContextItems: args.memoryDayContextItems,
+    });
   const restaurantSourceGovernance = buildNoraRestaurantSourceGovernance({
     userMessage: args.userMessage,
     restaurantOperationsKnowledgeUsed: !!restaurantOperationsKnowledgeBlock,
@@ -290,6 +296,40 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantWorkingMemory.audit.staysSoftNotAbsolute,
     noraRestaurantWorkingMemorySummary:
       noraRestaurantWorkingMemory.summary,
+    noraRestaurantOperatingPreferencesUsed:
+      noraRestaurantOperatingPreferences.shouldUse,
+    noraRestaurantOperatingPreferencesVersion:
+      noraRestaurantOperatingPreferences.version,
+    noraRestaurantOperatingPreferencesMode:
+      noraRestaurantOperatingPreferences.mode,
+    noraRestaurantOperatingPreferencesReason:
+      noraRestaurantOperatingPreferences.reason,
+    noraRestaurantOperatingPreferencesAnchors:
+      noraRestaurantOperatingPreferences.anchors.map((anchor) => anchor.theme),
+    noraRestaurantOperatingPreferencesAnchorLabels:
+      noraRestaurantOperatingPreferences.anchors.map((anchor) => anchor.label),
+    noraRestaurantOperatingPreferencesAnchorReasons:
+      noraRestaurantOperatingPreferences.anchors.map((anchor) => anchor.reason),
+    noraRestaurantOperatingPreferencesAnchorSoftLines:
+      noraRestaurantOperatingPreferences.anchors.map(
+        (anchor) => anchor.softLine,
+      ),
+    noraRestaurantOperatingPreferencesAuditVerdict:
+      noraRestaurantOperatingPreferences.audit.verdict,
+    noraRestaurantOperatingPreferencesAuditWarnings:
+      noraRestaurantOperatingPreferences.audit.warnings,
+    noraRestaurantOperatingPreferencesAuditCheckedCases:
+      noraRestaurantOperatingPreferences.audit.checkedCases,
+    noraRestaurantOperatingPreferencesUsesRealMemoryOnly:
+      noraRestaurantOperatingPreferences.audit.usesRealMemoryOnly,
+    noraRestaurantOperatingPreferencesAvoidsInventedPreferences:
+      noraRestaurantOperatingPreferences.audit.avoidsInventedPreferences,
+    noraRestaurantOperatingPreferencesKeepsRestaurantSpecificity:
+      noraRestaurantOperatingPreferences.audit.keepsRestaurantSpecificity,
+    noraRestaurantOperatingPreferencesStaysSoftNotAbsolute:
+      noraRestaurantOperatingPreferences.audit.staysSoftNotAbsolute,
+    noraRestaurantOperatingPreferencesSummary:
+      noraRestaurantOperatingPreferences.summary,
     restaurantSourceGovernanceUsed: restaurantSourceGovernance.shouldUse,
     restaurantSourceGovernanceMode: restaurantSourceGovernance.mode,
     restaurantSourceGovernanceReason: restaurantSourceGovernance.reason,
@@ -949,6 +989,7 @@ export function buildRightHemispherePromptPayload(args: {
       rightHemisphereRuntimeBlock,
       restaurantOperationsKnowledgeBlock,
       noraRestaurantWorkingMemory.promptBlock,
+      noraRestaurantOperatingPreferences.promptBlock,
       tenantRestaurantConvergence.promptBlock,
       controlledSourceIngestion.promptBlock,
       restaurantSourceGovernance.promptBlock,
@@ -1030,6 +1071,38 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraRestaurantWorkingMemoryStaysSoftNotAbsolute,
     noraRestaurantWorkingMemorySummary:
       payload.noraRestaurantWorkingMemorySummary,
+    noraRestaurantOperatingPreferencesUsed:
+      payload.noraRestaurantOperatingPreferencesUsed,
+    noraRestaurantOperatingPreferencesVersion:
+      payload.noraRestaurantOperatingPreferencesVersion,
+    noraRestaurantOperatingPreferencesMode:
+      payload.noraRestaurantOperatingPreferencesMode,
+    noraRestaurantOperatingPreferencesReason:
+      payload.noraRestaurantOperatingPreferencesReason,
+    noraRestaurantOperatingPreferencesAnchors:
+      payload.noraRestaurantOperatingPreferencesAnchors,
+    noraRestaurantOperatingPreferencesAnchorLabels:
+      payload.noraRestaurantOperatingPreferencesAnchorLabels,
+    noraRestaurantOperatingPreferencesAnchorReasons:
+      payload.noraRestaurantOperatingPreferencesAnchorReasons,
+    noraRestaurantOperatingPreferencesAnchorSoftLines:
+      payload.noraRestaurantOperatingPreferencesAnchorSoftLines,
+    noraRestaurantOperatingPreferencesAuditVerdict:
+      payload.noraRestaurantOperatingPreferencesAuditVerdict,
+    noraRestaurantOperatingPreferencesAuditWarnings:
+      payload.noraRestaurantOperatingPreferencesAuditWarnings,
+    noraRestaurantOperatingPreferencesAuditCheckedCases:
+      payload.noraRestaurantOperatingPreferencesAuditCheckedCases,
+    noraRestaurantOperatingPreferencesUsesRealMemoryOnly:
+      payload.noraRestaurantOperatingPreferencesUsesRealMemoryOnly,
+    noraRestaurantOperatingPreferencesAvoidsInventedPreferences:
+      payload.noraRestaurantOperatingPreferencesAvoidsInventedPreferences,
+    noraRestaurantOperatingPreferencesKeepsRestaurantSpecificity:
+      payload.noraRestaurantOperatingPreferencesKeepsRestaurantSpecificity,
+    noraRestaurantOperatingPreferencesStaysSoftNotAbsolute:
+      payload.noraRestaurantOperatingPreferencesStaysSoftNotAbsolute,
+    noraRestaurantOperatingPreferencesSummary:
+      payload.noraRestaurantOperatingPreferencesSummary,
     noraRestaurantSourceGovernanceUsed:
       payload.restaurantSourceGovernanceUsed,
     noraRestaurantSourceGovernanceMode:
@@ -1754,6 +1827,38 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraRestaurantWorkingMemoryStaysSoftNotAbsolute,
     nora_restaurant_working_memory_summary:
       payload.noraRestaurantWorkingMemorySummary,
+    nora_restaurant_operating_preferences_used:
+      payload.noraRestaurantOperatingPreferencesUsed,
+    nora_restaurant_operating_preferences_version:
+      payload.noraRestaurantOperatingPreferencesVersion,
+    nora_restaurant_operating_preferences_mode:
+      payload.noraRestaurantOperatingPreferencesMode,
+    nora_restaurant_operating_preferences_reason:
+      payload.noraRestaurantOperatingPreferencesReason,
+    nora_restaurant_operating_preferences_anchors:
+      payload.noraRestaurantOperatingPreferencesAnchors,
+    nora_restaurant_operating_preferences_anchor_labels:
+      payload.noraRestaurantOperatingPreferencesAnchorLabels,
+    nora_restaurant_operating_preferences_anchor_reasons:
+      payload.noraRestaurantOperatingPreferencesAnchorReasons,
+    nora_restaurant_operating_preferences_anchor_soft_lines:
+      payload.noraRestaurantOperatingPreferencesAnchorSoftLines,
+    nora_restaurant_operating_preferences_audit_verdict:
+      payload.noraRestaurantOperatingPreferencesAuditVerdict,
+    nora_restaurant_operating_preferences_audit_warnings:
+      payload.noraRestaurantOperatingPreferencesAuditWarnings,
+    nora_restaurant_operating_preferences_audit_checked_cases:
+      payload.noraRestaurantOperatingPreferencesAuditCheckedCases,
+    nora_restaurant_operating_preferences_uses_real_memory_only:
+      payload.noraRestaurantOperatingPreferencesUsesRealMemoryOnly,
+    nora_restaurant_operating_preferences_avoids_invented_preferences:
+      payload.noraRestaurantOperatingPreferencesAvoidsInventedPreferences,
+    nora_restaurant_operating_preferences_keeps_restaurant_specificity:
+      payload.noraRestaurantOperatingPreferencesKeepsRestaurantSpecificity,
+    nora_restaurant_operating_preferences_stays_soft_not_absolute:
+      payload.noraRestaurantOperatingPreferencesStaysSoftNotAbsolute,
+    nora_restaurant_operating_preferences_summary:
+      payload.noraRestaurantOperatingPreferencesSummary,
     nora_restaurant_source_governance_used:
       payload.restaurantSourceGovernanceUsed,
     nora_restaurant_source_governance_mode:
