@@ -482,6 +482,7 @@ Prossimo focus consigliato:
 - tenere separati: fonte CCNL reviewed, parametri netto/costo, fasce colloquio pratiche, cedolino definitivo
 - Nota DB `N.labor.rules.2`: se `supabase db push` lasciava `labor_contract_rules` a zero, la causa corretta localmente era una riga seed sugli straordinari stagionali con `valid_from = null`; la migration `202630012051_seed_labor_contract_rules_candidate.sql` ora usa `2024-06-05` su quella riga
 - Prossimo stato DB preparato: `N.labor.rules.3` promuove 40 regole FIPE core e lascia in bozza le durate esatte di prova/preavviso; Nora potra rispondere su regole generali lavoro ma non inventare durate tabellari non validate
+- Fix live da tenere: per domande tipo "4 livello quanti giorni di prova", Nora puo dare i giorni solo come indicazione da confermare da riga Filcams draft, e deve dire che prima della lettera di assunzione serve conferma consulente/tabella primaria
 - Nora deve evitare la risposta debole "chiedo al consulente" come blocco quotidiano: in colloquio deve dare una forchetta onesta e usabile, con ipotesi e scostamento, e riservare la conferma consulente al cedolino o al contratto finale
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti

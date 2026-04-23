@@ -108,6 +108,8 @@ After `N.labor.rules.2`, the database can receive 81 candidate contract-rule row
 
 After `N.labor.rules.3`, Nora can answer from the 40 reviewed FIPE core labor rules: general trial-period rules, holidays/ferie, ROL absence accrual, paid leaves, sick leave/comporto basics, TFR basics, 13th/14th month clauses, disciplinary ladder/procedure, overtime authorization/annual cap, night work, Sunday/holiday work and non-duration notice rules. Exact trial durations by level and exact notice durations by level/seniority remain unavailable until primary-table or consultant review.
 
+After `N.labor.rules.3.trial_hint`, Nora may show a level-specific trial-period duration only as an explicit "indicazione da confermare" when the user asks for a concrete level. This reads the still-draft `SRC-FILCAMS-SINTESI-2025` row directly and separately from `v_nora_labor_contract_rules`; it does not promote the row, does not make the source citable and must not present the duration as final CCNL truth.
+
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
 - based on governed WePAX sources available at that moment

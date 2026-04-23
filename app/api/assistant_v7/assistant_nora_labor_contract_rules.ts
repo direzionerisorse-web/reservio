@@ -51,6 +51,7 @@ export type NoraLaborContractRulesContext = {
   level: string | null;
   sourceState: "off" | "missing_admin" | "missing_rule" | "no_reviewed_rule" | "ready";
   rows: NoraLaborContractRuleRow[];
+  trialDurationCandidate: NoraLaborContractRuleRow | null;
   summary: string;
   directAnswer: string | null;
 };
@@ -176,6 +177,25 @@ function buildRowLine(row: NoraLaborContractRuleRow): string {
     .join("\n");
 }
 
+function formatDurationDays(row: NoraLaborContractRuleRow): string | null {
+  if (row.duration_days_min === null || row.duration_days_max === null) return null;
+  return row.duration_days_min === row.duration_days_max
+    ? `${row.duration_days_min} giorni`
+    : `${row.duration_days_min}-${row.duration_days_max} giorni`;
+}
+
+function buildTrialDurationCandidateLine(row: NoraLaborContractRuleRow, level: string): string {
+  const duration = formatDurationDays(row);
+  const source = [row.article_reference, row.page_reference].filter(Boolean).join(", ");
+  return [
+    `Per il ${formatLevel(level)}, la durata indicativa caricata in WePAX è ${duration || "da verificare"}.`,
+    "Te la tratto come dato da confermare prima di scriverlo nella lettera di assunzione, perché arriva da una sintesi esterna e non dalla tabella primaria già revisionata.",
+    source ? `Base da verificare: ${source}.` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 function buildDirectAnswer(context: NoraLaborContractRulesContext): string | null {
   if (!context.shouldUse) return null;
 
@@ -184,12 +204,30 @@ function buildDirectAnswer(context: NoraLaborContractRulesContext): string | nul
   }
 
   if (context.rows.length) {
+    const candidateBlock =
+      context.trialDurationCandidate && context.level
+        ? [
+            buildTrialDurationCandidateLine(context.trialDurationCandidate, context.level),
+            "",
+          ]
+        : [];
     return [
       `Per ${formatRuleTypeList(context.ruleTypes)}${context.level ? ` sul ${formatLevel(context.level)}` : ""}, tieni questo riferimento:`,
       "",
+      ...candidateBlock,
       ...context.rows.map(buildRowLine),
       "",
       "Per decidere cosa scrivere in contratto, lettera di assunzione o contestazione disciplinare, fai comunque l'ultimo passaggio con il consulente del lavoro.",
+    ].join("\n");
+  }
+
+  if (context.trialDurationCandidate && context.level) {
+    return [
+      `Per periodo di prova sul ${formatLevel(context.level)}, ho una durata indicativa ma non ancora verificata come dato finale:`,
+      "",
+      buildTrialDurationCandidateLine(context.trialDurationCandidate, context.level),
+      "",
+      "Quindi puoi usarla per orientarti nel colloquio o nella bozza, ma prima di firmare va confermata dal consulente o dalla tabella CCNL primaria.",
     ].join("\n");
   }
 
@@ -205,14 +243,22 @@ function buildDirectAnswer(context: NoraLaborContractRulesContext): string | nul
 }
 
 function emptyContext(
-  args: Pick<NoraLaborContractRulesContext, "shouldUse" | "reason" | "ruleTypes" | "level" | "sourceState" | "rows">,
+  args: Pick<
+    NoraLaborContractRulesContext,
+    "shouldUse" | "reason" | "ruleTypes" | "level" | "sourceState" | "rows"
+  > & {
+    trialDurationCandidate?: NoraLaborContractRuleRow | null;
+  },
 ): NoraLaborContractRulesContext {
   const base: NoraLaborContractRulesContext = {
     version: "N.labor.rules.1",
     directAnswer: null,
     summary: args.shouldUse
-      ? `labor_contract_rules:${args.sourceState}:${args.ruleTypes.join(",") || "missing_rule"}`
+      ? `labor_contract_rules:${args.sourceState}:${args.ruleTypes.join(",") || "missing_rule"}${
+          args.trialDurationCandidate ? ":trial_duration_candidate" : ""
+        }`
       : "labor_contract_rules:off",
+    trialDurationCandidate: args.trialDurationCandidate || null,
     ...args,
   };
   return {
@@ -266,11 +312,35 @@ export async function fetchNoraLaborContractRulesContext(args: {
   }
 
   try {
+    const selectColumns =
+      "rule_key,contract_family,rule_type,level_code,employment_shape,valid_from,valid_to,rule_label,rule_value_text,duration_days_min,duration_days_max,duration_months,accrual_value,accrual_unit,paid,source_key,article_reference,page_reference,notes,owner_phrase,not_to_decide_line,confidence,review_status";
+
+    let trialDurationCandidate: NoraLaborContractRuleRow | null = null;
+    if (ruleTypes.includes("trial_period") && level) {
+      const { data: candidateData, error: candidateError } = await args.admin
+        .from("labor_contract_rules")
+        .select(selectColumns)
+        .eq("contract_family", "pubblici_esercizi_confcommercio")
+        .eq("rule_type", "trial_period")
+        .eq("level_code", level)
+        .eq("source_key", "SRC-FILCAMS-SINTESI-2025")
+        .eq("review_status", "draft")
+        .eq("confidence", "candidate")
+        .eq("use_context", "labor_rule")
+        .lte("valid_from", new Date().toISOString().slice(0, 10))
+        .or(`valid_to.is.null,valid_to.gte.${new Date().toISOString().slice(0, 10)}`)
+        .limit(1);
+
+      if (candidateError) {
+        console.warn("fetchNoraLaborContractRulesContext trial duration candidate error:", candidateError);
+      } else if (candidateData?.[0]) {
+        trialDurationCandidate = normalizeRuleRow(candidateData[0] as NoraLaborContractRuleRow);
+      }
+    }
+
     let query = args.admin
       .from("v_nora_labor_contract_rules")
-      .select(
-        "rule_key,contract_family,rule_type,level_code,employment_shape,valid_from,valid_to,rule_label,rule_value_text,duration_days_min,duration_days_max,duration_months,accrual_value,accrual_unit,paid,source_key,article_reference,page_reference,notes,owner_phrase,not_to_decide_line,confidence,review_status",
-      )
+      .select(selectColumns)
       .eq("contract_family", "pubblici_esercizi_confcommercio")
       .in("rule_type", ruleTypes)
       .order("rule_type", { ascending: true })
@@ -291,19 +361,11 @@ export async function fetchNoraLaborContractRulesContext(args: {
         level,
         sourceState: "no_reviewed_rule",
         rows: [],
+        trialDurationCandidate,
       });
     }
 
-    const rows = ((data || []) as NoraLaborContractRuleRow[]).map((row) => ({
-      ...row,
-      duration_days_min:
-        row.duration_days_min === null ? null : Number(row.duration_days_min),
-      duration_days_max:
-        row.duration_days_max === null ? null : Number(row.duration_days_max),
-      duration_months:
-        row.duration_months === null ? null : Number(row.duration_months),
-      accrual_value: row.accrual_value === null ? null : Number(row.accrual_value),
-    }));
+    const rows = ((data || []) as NoraLaborContractRuleRow[]).map(normalizeRuleRow);
 
     return emptyContext({
       shouldUse,
@@ -312,6 +374,7 @@ export async function fetchNoraLaborContractRulesContext(args: {
       level,
       sourceState: rows.length ? "ready" : "no_reviewed_rule",
       rows,
+      trialDurationCandidate,
     });
   } catch (err) {
     console.warn("fetchNoraLaborContractRulesContext exception:", err);
@@ -324,4 +387,17 @@ export async function fetchNoraLaborContractRulesContext(args: {
       rows: [],
     });
   }
+}
+
+function normalizeRuleRow(row: NoraLaborContractRuleRow): NoraLaborContractRuleRow {
+  return {
+    ...row,
+    duration_days_min:
+      row.duration_days_min === null ? null : Number(row.duration_days_min),
+    duration_days_max:
+      row.duration_days_max === null ? null : Number(row.duration_days_max),
+    duration_months:
+      row.duration_months === null ? null : Number(row.duration_months),
+    accrual_value: row.accrual_value === null ? null : Number(row.accrual_value),
+  };
 }
