@@ -59,3 +59,4 @@ Nora must not use draft/candidate rows as final contract truth. Until rows are p
 - Held back: 40 secondary-source rows for exact trial/notice durations plus 1 `SRC-FIPE-ALLEGATI-2024` seasonal-overtime accessory row, for 41 rows still `draft/candidate`.
 - Guardrail added: `v_nora_labor_contract_rules` now requires `r.valid_from <= current_date`, so future-dated rules do not appear early.
 - Runtime hint: level-specific trial durations may be read from `SRC-FILCAMS-SINTESI-2025` only as non-final guidance when the user asks for a concrete level. They are not promoted into the authoritative Nora view.
+- `N.labor.rules.4`: FIPE Titolo V numeric additions reviewed for sheet use: annual holidays/ferie 26 days (`Art. 134`) and ROL 104 annual hours (`Art. 114`).

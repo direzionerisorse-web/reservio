@@ -168,6 +168,7 @@ import {
 } from "./assistant_meta_capability";
 import { fetchNoraLaborContractRulesContext } from "./assistant_nora_labor_contract_rules";
 import { fetchNoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
+import { fetchNoraLaborLevelSheetContext } from "./assistant_nora_labor_level_sheet";
 import {
   applyRightHemisphereRefinement,
   buildRightHemispherePromptOptions,
@@ -1154,6 +1155,100 @@ export async function processUserMessageWithGroqBrain(
   const metaCapabilityIntent = detectNoraMetaCapabilityIntent(
     normalizedUserMessage,
   );
+
+  const noraLaborLevelSheet = await fetchNoraLaborLevelSheetContext({
+    admin: sbAdminOrNull(),
+    userMessage: normalizedUserMessage,
+    previousUserMessage,
+  });
+
+  if (noraLaborLevelSheet.shouldUse && noraLaborLevelSheet.directAnswer) {
+    const reply = buildReply(
+      noraLaborLevelSheet.directAnswer,
+      { type: "none" },
+      {
+        intent: parsed,
+        restaurantId,
+        sessionId,
+        uiContext: compactUiContextForMeta(uiContext),
+        noraLaborLevelSheetUsed: true,
+        noraLaborLevelSheetVersion: noraLaborLevelSheet.version,
+        noraLaborLevelSheetReason: noraLaborLevelSheet.reason,
+        noraLaborLevelSheetLevel: noraLaborLevelSheet.level,
+        noraLaborLevelSheetWeeklyHours: noraLaborLevelSheet.weeklyHours,
+        noraLaborLevelSheetSourceState: noraLaborLevelSheet.sourceState,
+        noraLaborLevelSheetRulesCount: noraLaborLevelSheet.rules.length,
+        noraLaborLevelSheetSummary: noraLaborLevelSheet.summary,
+        noraLaborInterviewBandsUsed: !!noraLaborLevelSheet.band,
+        noraLaborInterviewBandsVersion: "N.labor.level_sheet.1",
+        noraLaborInterviewBandsLane: "labor_level_sheet",
+        noraLaborInterviewBandsReason: noraLaborLevelSheet.reason,
+        noraLaborInterviewBandsLevel: noraLaborLevelSheet.level,
+        noraLaborInterviewBandsWeeklyHours: noraLaborLevelSheet.weeklyHours,
+        noraLaborInterviewBandsSourceState: noraLaborLevelSheet.sourceState,
+        noraLaborInterviewBandsRowsCount: noraLaborLevelSheet.band ? 1 : 0,
+        noraLaborInterviewBandsExportable: noraLaborLevelSheet.exportable,
+        noraLaborInterviewBandsSummary: noraLaborLevelSheet.summary,
+      },
+    );
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        nora_labor_level_sheet_direct: true,
+        nora_labor_level_sheet_reason: noraLaborLevelSheet.reason,
+        nora_labor_level_sheet_level: noraLaborLevelSheet.level,
+        nora_labor_level_sheet_weekly_hours:
+          noraLaborLevelSheet.weeklyHours,
+        nora_labor_level_sheet_source_state:
+          noraLaborLevelSheet.sourceState,
+        nora_labor_level_sheet_rules_count:
+          noraLaborLevelSheet.rules.length,
+        restaurantId,
+        sessionId,
+        ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+        latency_ms: Date.now() - t0,
+      },
+      {
+        restaurant_id: rid,
+        session_id: sid,
+        latency_ms: Date.now() - t0,
+      },
+    );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+    writeLocalOperationalMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      userMessage: normalizedUserMessage,
+      answer: reply.answer,
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      clientRecentTurn: effectiveClientRecentTurn,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: activeTaskState,
+    });
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
 
   const noraLaborContractRules = await fetchNoraLaborContractRulesContext({
     admin: sbAdminOrNull(),

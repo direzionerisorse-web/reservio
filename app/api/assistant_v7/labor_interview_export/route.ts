@@ -27,6 +27,27 @@ type LaborInterviewBand = {
   not_to_promise_line: string | null;
 };
 
+type SupabaseLike = {
+  from: (table: string) => any;
+};
+
+type LaborContractRule = {
+  rule_key: string;
+  rule_type: string;
+  level_code: string | null;
+  rule_label: string;
+  rule_value_text: string | null;
+  duration_days_min: number | null;
+  duration_days_max: number | null;
+  accrual_value: number | null;
+  accrual_unit: string | null;
+  article_reference: string | null;
+  page_reference: string | null;
+  source_key: string;
+  confidence: string;
+  review_status: string | null;
+};
+
 function getBearer(req: NextRequest): string | null {
   const header = req.headers.get("authorization") || "";
   const match = header.match(/^Bearer\s+(.+)$/i);
@@ -89,7 +110,179 @@ function compactBoundary(row: LaborInterviewBand): string {
   );
 }
 
-function buildCsv(rows: LaborInterviewBand[]): string {
+function todayISO(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function normalizeRule(row: LaborContractRule): LaborContractRule {
+  return {
+    ...row,
+    duration_days_min:
+      row.duration_days_min === null ? null : Number(row.duration_days_min),
+    duration_days_max:
+      row.duration_days_max === null ? null : Number(row.duration_days_max),
+    accrual_value: row.accrual_value === null ? null : Number(row.accrual_value),
+  };
+}
+
+function findRule(
+  rules: LaborContractRule[],
+  predicate: (row: LaborContractRule) => boolean,
+): LaborContractRule | null {
+  return rules.find(predicate) || null;
+}
+
+function durationDays(row: LaborContractRule | null): string {
+  if (!row || row.duration_days_min === null || row.duration_days_max === null) return "";
+  return row.duration_days_min === row.duration_days_max
+    ? `${row.duration_days_min} giorni`
+    : `${row.duration_days_min}-${row.duration_days_max} giorni`;
+}
+
+function accrual(row: LaborContractRule | null): string {
+  if (!row || row.accrual_value === null || !row.accrual_unit) return "";
+  if (row.accrual_unit === "ore_anno") return `${row.accrual_value.toFixed(0)} ore annue`;
+  if (row.accrual_unit === "percentuale_maggiorazione") {
+    return `${row.accrual_value.toFixed(0)}%`;
+  }
+  return `${row.accrual_value} ${row.accrual_unit}`;
+}
+
+async function fetchContractRules(sb: SupabaseLike, level: string) {
+  const selectColumns =
+    "rule_key,rule_type,level_code,rule_label,rule_value_text,duration_days_min,duration_days_max,accrual_value,accrual_unit,article_reference,page_reference,source_key,confidence,review_status";
+
+  const { data: reviewedRules } = await sb
+    .from("v_nora_labor_contract_rules")
+    .select(selectColumns)
+    .eq("contract_family", "pubblici_esercizi_confcommercio")
+    .in("rule_type", [
+      "trial_period",
+      "holiday",
+      "rol_permits",
+      "thirteenth_month",
+      "fourteenth_month",
+      "tfr",
+      "sick_leave",
+      "notice_period",
+      "overtime",
+      "night_work",
+      "sunday_holiday_work",
+    ])
+    .or(`level_code.is.null,level_code.eq.${level}`);
+
+  const { data: trialCandidate } = await sb
+    .from("labor_contract_rules")
+    .select(selectColumns)
+    .eq("contract_family", "pubblici_esercizi_confcommercio")
+    .eq("rule_type", "trial_period")
+    .eq("level_code", level)
+    .eq("source_key", "SRC-FILCAMS-SINTESI-2025")
+    .eq("review_status", "draft")
+    .eq("confidence", "candidate")
+    .eq("use_context", "labor_rule")
+    .lte("valid_from", todayISO())
+    .or(`valid_to.is.null,valid_to.gte.${todayISO()}`)
+    .limit(1);
+
+  return [
+    ...(((reviewedRules || []) as LaborContractRule[]).map(normalizeRule)),
+    ...(((trialCandidate || []) as LaborContractRule[]).map(normalizeRule)),
+  ];
+}
+
+function buildContractSummaryRows(rows: LaborInterviewBand[], rules: LaborContractRule[]) {
+  const reference = rows[0];
+  const trialCandidate = findRule(
+    rules,
+    (row) => row.rule_type === "trial_period" && row.level_code === reference.level_code,
+  );
+  const holidayAnnual = findRule(
+    rules,
+    (row) => row.rule_type === "holiday" && row.rule_key.includes("HOL-ANNUAL-26D"),
+  );
+  const rolAnnual = findRule(
+    rules,
+    (row) => row.rule_type === "rol_permits" && row.rule_key.includes("ROL-ANNUAL-104H"),
+  );
+  const sickConservation = findRule(
+    rules,
+    (row) => row.rule_type === "sick_leave" && row.rule_key.includes("SICK-CONSERVATION"),
+  );
+  const tfrRight = findRule(
+    rules,
+    (row) => row.rule_type === "tfr" && row.rule_key.includes("TFR-RIGHT"),
+  );
+  const nightMajoration = findRule(
+    rules,
+    (row) => row.rule_type === "night_work" && row.rule_key.includes("NIGHT-MAJ"),
+  );
+  const sundayMajoration = findRule(
+    rules,
+    (row) => row.rule_type === "sunday_holiday_work" && row.rule_key.includes("SUNDAY"),
+  );
+  const festiveMajoration = findRule(
+    rules,
+    (row) => row.rule_type === "sunday_holiday_work" && row.rule_key.includes("FESTIVE"),
+  );
+
+  return [
+    {
+      voce: "Periodo di prova",
+      valore: durationDays(trialCandidate) || "da confermare",
+      nota: trialCandidate
+        ? "Indicazione da confermare prima della lettera di assunzione"
+        : "Durata puntuale non presente",
+    },
+    {
+      voce: "Ferie",
+      valore: durationDays(holidayAnnual) || "da confermare",
+      nota: holidayAnnual ? "Annui, computo contrattuale su sei giornate" : "Numero annuo non presente",
+    },
+    {
+      voce: "ROL/riduzione orario",
+      valore: accrual(rolAnnual) || "da confermare",
+      nota: rolAnnual ? "Comparto generale, esclusi casi speciali" : "Ore annue non presenti",
+    },
+    {
+      voce: "13ª",
+      valore: formatMoneyText(reference.gross_monthly_table),
+      nota: "Lordo tabellare orientativo; netto da cedolino",
+    },
+    {
+      voce: "14ª",
+      valore: formatMoneyText(reference.gross_monthly_table),
+      nota: "Lordo tabellare orientativo; netto da cedolino",
+    },
+    {
+      voce: "TFR",
+      valore: tfrRight ? "spetta alla cessazione" : "da confermare",
+      nota: "Importo da calcolare con paghe/consulente",
+    },
+    {
+      voce: "Malattia/comporto",
+      valore: durationDays(sickConservation) || "da confermare",
+      nota: sickConservation ? "Per anno civile, con conteggio eventi" : "Dato non presente",
+    },
+    {
+      voce: "Notturno",
+      valore: accrual(nightMajoration) || "da confermare",
+      nota: "Verificare fascia e accordi di miglior favore",
+    },
+    {
+      voce: "Domenica",
+      valore: accrual(sundayMajoration) || "da confermare",
+      nota: "Se il riposo settimanale cade in altro giorno",
+    },
+    {
+      voce: "Festivo",
+      valore: accrual(festiveMajoration) || "da confermare",
+      nota: "Verificare cumuli e caso concreto",
+    },
+  ];
+}
+
+function buildCsv(rows: LaborInterviewBand[], rules: LaborContractRule[]): string {
   const headers = [
     "livello",
     "ore_settimanali",
@@ -122,6 +315,11 @@ function buildCsv(rows: LaborInterviewBand[]): string {
       ]
         .map(csvEscape)
         .join(";"),
+    ),
+    "",
+    ["voce", "valore", "nota"].join(";"),
+    ...buildContractSummaryRows(rows, rules).map((row) =>
+      [row.voce, row.valore, row.nota].map(csvEscape).join(";"),
     ),
   ];
 
@@ -183,6 +381,7 @@ function buildBandsTable(rows: LaborInterviewBand[]): Table {
 async function buildDocx(args: {
   level: string;
   rows: LaborInterviewBand[];
+  rules: LaborContractRule[];
 }): Promise<Buffer> {
   const singleRow = args.rows.length === 1 ? args.rows[0] : null;
   const phraseRow = singleRow || args.rows[args.rows.length - 1];
@@ -204,6 +403,14 @@ async function buildDocx(args: {
           ),
           new Paragraph({ text: "" }),
           buildBandsTable(args.rows),
+          new Paragraph({ text: "" }),
+          new Paragraph({
+            heading: HeadingLevel.HEADING_2,
+            text: "Istituti da mettere in scheda",
+          }),
+          ...buildContractSummaryRows(args.rows, args.rules).map((row) =>
+            p(`${row.voce}: ${row.valore}. ${row.nota}`),
+          ),
           new Paragraph({ text: "" }),
           new Paragraph({
             heading: HeadingLevel.HEADING_2,
@@ -325,6 +532,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "No reviewed band found" }, { status: 404 });
     }
 
+    const rules = await fetchContractRules(sb, level);
+
     const suffix = [
       cleanFilenamePart(level),
       hoursRaw ? `${cleanFilenamePart(hoursRaw)}h` : "fasce",
@@ -333,7 +542,7 @@ export async function GET(req: NextRequest) {
       .join("_");
 
     if (format === "docx") {
-      const buffer = await buildDocx({ level, rows });
+      const buffer = await buildDocx({ level, rows, rules });
       return new NextResponse(buffer as BodyInit, {
         status: 200,
         headers: {
@@ -345,7 +554,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const csv = buildCsv(rows);
+    const csv = buildCsv(rows, rules);
     return new NextResponse(csv, {
       status: 200,
       headers: {

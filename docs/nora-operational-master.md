@@ -740,6 +740,7 @@ Step serio aperto in `N.labor.rules.1`:
 - In `N.labor.rules.2.fix` la seed `202630012051_seed_labor_contract_rules_candidate.sql` e stata corretta: la riga candidata sugli straordinari stagionali aveva `valid_from = null`, incompatibile con `labor_contract_rules.valid_from not null`; ora usa `2024-06-05` e resta `draft/candidate`
 - In `N.labor.rules.3` Nora riceve le prime 40 regole lavoro FIPE core davvero visibili da runtime (`reviewed/practice_rule`): prova generale, ferie, ROL, permessi, malattia, TFR, 13a/14a, disciplinare, straordinari, notturno, domeniche/festivi e preavviso non tabellare. Restano ferme le durate puntuali prova/preavviso e la riga allegati non citabile
 - In `N.labor.rules.3.trial_hint` Nora puo mostrare i giorni prova per livello solo come indicazione da confermare, leggendo la riga `draft/candidate` Filcams separata dalla vista ufficiale; non e verita finale e non viene promossa
+- In `N.labor.rules.4` entrano due regole numeriche FIPE per scheda assunzione: ferie 26 giorni annui e ROL 104 ore annue. In `N.labor.level_sheet.1` Nora compone una scheda unica per livello+ore con retribuzione, prova, ferie, ROL, 13a/14a, TFR, malattia e maggiorazioni principali; export CSV/DOCX include anche la sezione contrattuale
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

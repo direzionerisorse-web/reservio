@@ -76,6 +76,8 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - `N.labor.rules.2` imports the external-enriched contract-rule pack as draft/candidate only and adds `docs/nora-labor-contract-rules-review-shortlist.md` to separate FIPE-official rows from consultant-check rows.
 - `N.labor.rules.2.fix` normalizes the seasonal-overtime candidate row in `202630012051_seed_labor_contract_rules_candidate.sql`: `valid_from` is now `2024-06-05` instead of `null`, matching the table's required date gate while keeping the row `draft/candidate`.
 - `N.labor.rules.3` promotes 40 FIPE core rules to `reviewed/practice_rule` and makes the FIPE web-text sources `TITOLO V/VII/VIII` reviewed/citable. It deliberately keeps 40 secondary trial/notice duration rows and the non-citable `SRC-FIPE-ALLEGATI-2024` seasonal-overtime row in draft. The Nora view now also requires `valid_from <= current_date`.
+- `N.labor.rules.4` adds two reviewed numeric rules from FIPE Titolo V for complete hiring sheets: annual holidays/ferie = 26 days and ROL/reduction = 104 annual hours. It requires `SRC-FIPE-TITOLO-V-2025` to be reviewed/citable before applying.
+- `N.labor.level_sheet.1` adds a composed owner sheet lane for prompts like `preparami la scheda di un 6 livello 40 ore`: it combines interview compensation bands, trial-period candidate days, ferie/ROL numeric rules, 13th/14th gross references, TFR, sick leave and selected premiums in one answer.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -109,6 +111,8 @@ After `N.labor.rules.2`, the database can receive 81 candidate contract-rule row
 After `N.labor.rules.3`, Nora can answer from the 40 reviewed FIPE core labor rules: general trial-period rules, holidays/ferie, ROL absence accrual, paid leaves, sick leave/comporto basics, TFR basics, 13th/14th month clauses, disciplinary ladder/procedure, overtime authorization/annual cap, night work, Sunday/holiday work and non-duration notice rules. Exact trial durations by level and exact notice durations by level/seniority remain unavailable until primary-table or consultant review.
 
 After `N.labor.rules.3.trial_hint`, Nora may show a level-specific trial-period duration only as an explicit "indicazione da confermare" when the user asks for a concrete level. This reads the still-draft `SRC-FILCAMS-SINTESI-2025` row directly and separately from `v_nora_labor_contract_rules`; it does not promote the row, does not make the source citable and must not present the duration as final CCNL truth.
+
+After `N.labor.rules.4` and `N.labor.level_sheet.1`, Nora can prepare a single hiring sheet for a level/hour combination. The sheet may include gross table pay, net range, employer-cost range, trial days as candidate-to-confirm, 26 annual holidays/ferie, 104 annual ROL hours, 13th/14th gross monthly references, TFR note, sick leave/comporto and key premium notes. Export CSV/DOCX now includes the same contract-summary section.
 
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
