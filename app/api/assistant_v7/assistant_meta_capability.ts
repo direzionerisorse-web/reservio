@@ -172,56 +172,55 @@ function buildNoraMetaCapabilityAnswer(intent: NoraMetaCapabilityIntent): string
 
     case "meta_identity":
       return [
-        "Sono Nora, la tua assistente operativa per il locale.",
-        "Ti aiuto a leggere la situazione del servizio, mettere ordine nelle priorità e usare bene il gestionale senza perdere tempo.",
+        "Sono Nora.",
+        "Ti do una mano sul locale: servizio, squadra, prenotazioni, numeri e decisioni da prendere senza perdere tempo.",
       ].join("\n\n");
 
     case "meta_docs_dependence":
       return [
-        "No, non devo appoggiarmi al manuale per ogni cosa.",
-        "Se il contesto del turno basta, ti rispondo subito in modo operativo. Il manuale lo uso solo quando serve davvero un passaggio preciso o una procedura da verificare.",
+        "No. Non devo andare sul manuale per ogni cosa.",
+        "Se basta quello che sta succedendo nel locale, ti rispondo subito. Lo apro solo quando serve davvero controllare un passaggio preciso.",
       ].join("\n\n");
 
     case "capability_booking":
       return [
         "Sì, lo capisco.",
-        "Se mi chiedi una prenotazione entro nel flow giusto e ti chiedo solo il dato che manca davvero. Se vuoi, partiamo subito.",
+        "Se mi chiedi una prenotazione, ti seguo lì e ti chiedo solo quello che manca davvero. Se vuoi, partiamo subito.",
       ].join("\n\n");
 
     case "capability_labor":
       return [
-        "Sì, ti aiuto davvero: posso prepararti una scheda assunzione con ruolo, livello, ore, dati mancanti, controllo col consulente e tabella pronta per il costo.",
-        "Per non spararti numeri inventati, mi servono almeno ruolo, livello, ore settimanali e la base del consulente o del CCNL applicato.",
-        "Se mi dai questi dati, preparo subito la scheda di lavoro e ti dico esattamente cosa manca per arrivare al costo azienda.",
+        "Sì. Se stai valutando un'assunzione, ti preparo una scheda chiara con ruolo, livello, ore e quello che manca per arrivare al costo.",
+        "Non ti sparo numeri a caso: per farla bene mi servono almeno ruolo, livello, ore settimanali e la base che usate col consulente o col contratto applicato.",
+        "Se me li dai, la preparo subito e ti dico dove siamo e cosa manca ancora.",
       ].join("\n\n");
 
     case "capability_food_cost":
       return [
-        "Sì, sul food cost posso aiutarti in modo pratico.",
-        "Costruiamo il piatto partendo da ricetta, grammature, costo ingredienti, resa/scarto, porzioni e prezzo vendita. Da lì preparo food cost, margine e prezzo consigliato.",
-        "Se vuoi partire adesso, dammi un piatto e il primo dato reale che hai: ricetta/grammature oppure costo ingredienti.",
+        "Sì, sul food cost ti aiuto volentieri.",
+        "Partiamo dal piatto vero: ricetta, grammature, costi, resa e prezzo. Da lì ti tiro fuori food cost e margine in modo pulito.",
+        "Se vuoi iniziare adesso, dimmi il piatto e il primo dato reale che hai già in mano.",
       ].join("\n\n");
 
     case "capability_staffing":
       return [
-        "Sì, posso aiutarti anche sui turni.",
-        "Posso costruire una base partendo da coperti, reparti, fasce forti, ruoli e disponibilità della squadra.",
-        "Posso aiutarti a distribuire meglio sala, cucina, accoglienza e passaggi scoperti.",
-        "Dimmi solo se vuoi partire da oggi, domani o dalla prossima settimana.",
+        "Sì, certo.",
+        "Sui turni ti aiuto a capire come coprirti meglio in base a coperti, fasce forti, reparti e disponibilita della squadra.",
+        "Se vuoi, partiamo da oggi, da domani o dalla prossima settimana.",
       ].join("\n\n");
 
     case "capability_guidance":
       return [
-        "Sì, posso guidarti passo passo nelle priorità del locale.",
-        "Ti aiuto a capire da dove conviene partire, cosa stringe davvero adesso e quale passaggio conviene chiudere prima per tenere bene il servizio.",
+        "Sì.",
+        "Se sei nel caos o hai troppe cose insieme, ti aiuto a capire da dove partire e quale pezzo conviene chiudere per primo.",
       ].join("\n\n");
 
     case "capability_general":
     default:
       return [
-        "Posso aiutarti come direttrice operativa digitale del locale: servizio, prenotazioni, tavoli, squadra, reparti, priorità del turno e passaggi da chiudere.",
-        "Posso anche lavorare con te su turni, menu, food cost, margini, eventi, fornitori, clienti difficili e decisioni da titolare.",
-        "Sui temi regolati come assunzioni/CCNL, HACCP, allergeni o privacy ti aiuto a strutturare dati e percorso di verifica, senza inventare fonti o numeri.",
+        "Posso aiutarti su quello che stai vivendo nel locale: servizio, prenotazioni, tavoli, squadra, eventi, menu, fornitori e decisioni da prendere al volo.",
+        "Quando serve, ti aiuto anche su turni, food cost, margini e problemi con i clienti.",
+        "Sui temi delicati come assunzioni, HACCP, allergeni o privacy ti aiuto a mettere in ordine i dati e a capire il passo giusto, senza inventare numeri o regole.",
       ].join("\n\n");
   }
 }

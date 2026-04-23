@@ -209,15 +209,15 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (asksFoodCost) {
     return [
-      "Sul food cost posso guidarti in modo pratico, senza inventare prezzi o rese.",
+      "Sul food cost ti aiuto volentieri.",
       "",
-      "Per costruire il piatto servono dati reali, non stime inventate:",
+      "Per farlo bene mi servono dati veri:",
       "1. ricetta e grammature",
       "2. costo ingredienti",
       "3. resa/scarto e porzioni",
       "4. prezzo vendita o margine desiderato",
       "",
-      "Partiamo dal primo dato bloccante: dimmi il piatto e, se ce l'hai, ingredienti con grammature. Poi ti preparo la tabella food cost.",
+      "Dimmi il piatto e quello che hai gia in mano, anche solo ricetta o costi ingredienti. Poi lo mettiamo giu bene insieme.",
     ].join("\n");
   }
 
@@ -230,26 +230,26 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
           : "il turno";
 
     return [
-      `Sui turni posso impostare una base operativa per ${dayLabel}.`,
+      `Va bene, guardiamo i turni per ${dayLabel}.`,
       "",
-      "Partiamo dai dati che servono davvero:",
+      "Mi servono tre cose:",
       "1. coperti/prenotazioni e fasce forti",
       "2. reparti da coprire: sala, cucina, accoglienza, pass",
       "3. persone disponibili e vincoli orari",
       "",
-      "Se WePAX ha gia coperti e prenotazioni li usero come base; se mancano, chiedimi solo quel dato. Primo passo: quanti coperti o quale fascia ti preoccupa di piu?",
+      "Se WePAX ha gia prenotazioni e coperti parto da li. Se no, dimmi tu il numero o la fascia che ti preoccupa di piu.",
     ].join("\n");
   }
 
   if (asksAdvancedCapability) {
     return [
-      "Posso aiutarti su molto piu del manuale, restando dentro il lavoro reale del locale.",
+      "Ti posso aiutare su molto piu del manuale.",
       "",
-      "Le aree vive sono: servizio, prenotazioni, tavoli, staff/turni, menu, food cost, margini, eventi, fornitori, clienti difficili, HACCP e decisioni da titolare.",
+      "Possiamo lavorare su servizio, prenotazioni, tavoli, staff, menu, food cost, margini, eventi, fornitori, clienti delicati e gestione del turno.",
       "",
-      "Sui temi regolati come assunzioni/CCNL, HACCP, allergeni, privacy o controlli ufficiali non invento fonti: separo noto, mancante e verifica da fare.",
+      "Sui temi delicati come assunzioni, HACCP, allergeni o privacy non invento niente: ti dico cosa sappiamo, cosa manca e cosa va verificato.",
       "",
-      "Se vuoi riprendiamo da dove eri: assunzioni, food cost o turni.",
+      "Dimmi da cosa vuoi partire e ci andiamo.",
     ].join("\n");
   }
 
@@ -260,11 +260,11 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage.includes("cosa manca")
     ) {
       return [
-        "Ti aiuto con la pagina HACCP aperta, restando sui dati che vediamo.",
+        "Va bene, guardiamolo insieme da questa pagina HACCP.",
         "",
-        "1. Guarda prima il riquadro **Mancanti** nel quadro del giorno.",
-        "2. Controlla poi il **Percorso HACCP** per vedere quali fasi risultano ancora incomplete.",
-        "3. Apri la **fase attiva** per capire cosa richiede intervento subito.",
+        "1. Guarda prima il riquadro **Mancanti**.",
+        "2. Poi guarda il **Percorso HACCP** per capire cosa e rimasto indietro.",
+        "3. Apri la **fase attiva** per vedere cosa va chiuso subito.",
         "",
         "Cosa controllare:",
         "• registrazioni del giorno",
@@ -279,11 +279,11 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage.includes("temperature")
     ) {
       return [
-        "Ti aiuto con la pagina HACCP aperta, restando sui dati che vediamo.",
+        "Va bene, guardiamolo da qui.",
         "",
         "1. Vai alla fase **Temperature** nel percorso HACCP del giorno.",
-        "2. Controlla il riepilogo del giorno per vedere se ci sono anomalie o punti da verificare.",
-        "3. Se la pagina mostra asset attivi e stato rapido, usa quei blocchi per individuare subito dove serve intervento.",
+        "2. Controlla il riepilogo del giorno per vedere se c'e qualche anomalia.",
+        "3. Se vedi asset attivi e stato rapido, parti da li per capire dove intervenire.",
         "",
         "Cosa controllare:",
         "• registrazioni mancanti",
@@ -294,11 +294,11 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
     if (userMessage.includes("fase attiva") || userMessage.includes("1/7")) {
       return [
-        "In questa pagina **Fase attiva 1/7** indica che sei nella prima fase del percorso HACCP del giorno.",
+        "Qui **Fase attiva 1/7** vuol dire che sei all'inizio del percorso HACCP del giorno.",
         "",
-        "1. Il contatore 1/7 ti dice a che punto sei nel flusso HACCP della giornata.",
-        "2. In questo momento la fase aperta è **Stato del giorno**.",
-        "3. Le altre fasi del percorso, come Temperature e Checklist, vengono dopo e si completano una alla volta.",
+        "1. Quel 1/7 ti dice a che punto sei.",
+        "2. In questo momento la fase aperta e **Stato del giorno**.",
+        "3. Le altre vengono dopo, una per volta.",
         "",
         "Cosa controllare:",
         "• nome della fase attiva",
@@ -313,11 +313,11 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage.includes("passo rapidamente")
     ) {
       return [
-        "Nella pagina HACCP puoi usare il blocco **Bridge operativo** per passare rapidamente al servizio.",
+        "Da qui puoi passare al servizio senza perderti.",
         "",
-        "1. Cerca il riquadro con il collegamento rapido al servizio.",
-        "2. Usa il pulsante **Inizio servizio** se devi aprire il flusso operativo collegato.",
-        "3. Torna poi su HACCP per chiudere eventuali anomalie residue.",
+        "1. Cerca il riquadro con il collegamento rapido.",
+        "2. Usa **Inizio servizio** se devi aprire subito quel punto.",
+        "3. Poi torna qui e chiudi quello che e rimasto aperto.",
         "",
         "Cosa controllare:",
         "• data lavoro corretta",
@@ -329,21 +329,21 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (onServiceStart) {
     return [
-      "Ti aiuto a partire dal servizio aperto, con quello che abbiamo davanti.",
+      "Va bene, partiamo da qui.",
       "",
       "1. Guarda prima il quadro iniziale del turno.",
-      "2. Controlla priorita, prenotazioni e punti critici prima di allargarti.",
-      "3. Se serve, stringi subito su sala, cucina o accoglienza.",
+      "2. Controlla prenotazioni, priorita e dove rischi di scoprirti.",
+      "3. Se serve, andiamo subito su sala, cucina o accoglienza.",
     ].join("\n");
   }
 
   if (onServiceEnd) {
     return [
-      "Ti aiuto dalla chiusura turno, con quello che abbiamo davanti.",
+      "Va bene, chiudiamolo bene.",
       "",
       "1. Parti dal riepilogo finale del servizio.",
-      "2. Controlla cosa e rimasto aperto o non chiuso bene.",
-      "3. Chiudi prima consegne, anomalie e punti da passare al turno dopo.",
+      "2. Guarda cosa e rimasto aperto o fatto a meta.",
+      "3. Chiudi prima consegne, anomalie e cose da lasciare al turno dopo.",
     ].join("\n");
   }
 
@@ -359,17 +359,16 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (onDocs) {
     return [
-      "Posso guidarti dal contenuto aperto, senza inventare passaggi che non vediamo.",
+      "Va bene.",
       "",
-      "1. Dimmi il punto preciso che vuoi chiarire.",
-      "2. Restiamo sul pezzo del documento gia aperto.",
-      "3. Se serve, lo traduco in passaggi pratici per il locale.",
+      "Dimmi il punto preciso che vuoi chiarire.",
+      "Restiamo su questo pezzo e, se serve, te lo traduco in passaggi pratici.",
     ].join("\n");
   }
 
   return [
-    "Non ho abbastanza base reale per andare avanti bene.",
+    "Qui mi manca ancora un pezzo per aiutarti bene.",
     "",
-    "Dimmi il punto operativo da chiudere e ti preparo subito il prossimo passaggio concreto.",
+    "Dimmi il punto operativo che vuoi chiudere e andiamo li subito.",
   ].join("\n");
 }
