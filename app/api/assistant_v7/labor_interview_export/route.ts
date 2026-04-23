@@ -333,15 +333,24 @@ function p(text: string, bold = false): Paragraph {
   });
 }
 
-function cell(text: string, bold = false): TableCell {
+function richP(parts: Array<{ text: string; bold?: boolean }>): Paragraph {
+  return new Paragraph({
+    spacing: { after: 120 },
+    children: parts.map((part) => new TextRun({ text: part.text, bold: part.bold })),
+  });
+}
+
+function cell(text: string, bold = false, shade?: string): TableCell {
   return new TableCell({
+    shading: shade ? { fill: shade } : undefined,
     children: [p(text, bold)],
   });
 }
 
-function rangeCell(range: string, mid: string): TableCell {
+function rangeCell(range: string, mid: string, highlight = false): TableCell {
   return new TableCell({
-    children: [p(range), p(`Centro: ${mid}`)],
+    shading: highlight ? { fill: "FFF2CC" } : undefined,
+    children: [p(range, highlight), p(`Centro: ${mid}`, highlight)],
   });
 }
 
@@ -351,10 +360,10 @@ function buildBandsTable(rows: LaborInterviewBand[]): Table {
     rows: [
       new TableRow({
         children: [
-          cell("Ore", true),
-          cell("Lordo tabellare", true),
-          cell("Netto indicativo", true),
-          cell("Costo azienda", true),
+          cell("Ore", true, "EAF3F8"),
+          cell("Lordo tabellare", true, "EAF3F8"),
+          cell("Netto indicativo", true, "FFF2CC"),
+          cell("Costo azienda", true, "EAF3F8"),
         ],
       }),
       ...rows.map(
@@ -366,11 +375,41 @@ function buildBandsTable(rows: LaborInterviewBand[]): Table {
               rangeCell(
                 `${formatMoneyText(row.net_low_monthly)} - ${formatMoneyText(row.net_high_monthly)}`,
                 formatMoneyText(row.net_mid_monthly),
+                true,
               ),
               rangeCell(
                 `${formatMoneyText(row.employer_cost_low_monthly)} - ${formatMoneyText(row.employer_cost_high_monthly)}`,
                 formatMoneyText(row.employer_cost_mid_monthly),
               ),
+            ],
+          }),
+      ),
+    ],
+  });
+}
+
+function buildContractTable(rows: LaborInterviewBand[], rules: LaborContractRule[]): Table {
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({
+        children: [
+          cell("Voce", true, "EAF3F8"),
+          cell("Valore", true, "EAF3F8"),
+          cell("Nota", true, "EAF3F8"),
+        ],
+      }),
+      ...buildContractSummaryRows(rows, rules).map(
+        (row) =>
+          new TableRow({
+            children: [
+              cell(row.voce, row.voce === "Periodo di prova"),
+              cell(
+                row.valore,
+                row.voce === "Periodo di prova",
+                row.voce === "Periodo di prova" ? "FFF2CC" : undefined,
+              ),
+              cell(row.nota),
             ],
           }),
       ),
@@ -408,9 +447,7 @@ async function buildDocx(args: {
             heading: HeadingLevel.HEADING_2,
             text: "Istituti da mettere in scheda",
           }),
-          ...buildContractSummaryRows(args.rows, args.rules).map((row) =>
-            p(`${row.voce}: ${row.valore}. ${row.nota}`),
-          ),
+          buildContractTable(args.rows, args.rules),
           new Paragraph({ text: "" }),
           new Paragraph({
             heading: HeadingLevel.HEADING_2,
@@ -422,9 +459,12 @@ async function buildDocx(args: {
             heading: HeadingLevel.HEADING_2,
             text: "Da verificare prima della chiusura",
           }),
-          p(
-            "Addizionali, detrazioni personali, INAIL, eventuali agevolazioni, distribuzione oraria e situazione del lavoratore possono spostare il netto e il costo finale.",
-          ),
+          richP([
+            { text: "Confermare prima della firma: ", bold: true },
+            {
+              text: "durata della prova, addizionali, detrazioni personali, INAIL, eventuali agevolazioni, distribuzione oraria e situazione del lavoratore. Netto e costo finale possono spostarsi.",
+            },
+          ]),
         ],
       },
     ],

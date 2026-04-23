@@ -114,6 +114,8 @@ After `N.labor.rules.3.trial_hint`, Nora may show a level-specific trial-period 
 
 After `N.labor.rules.4` and `N.labor.level_sheet.1`, Nora can prepare a single hiring sheet for a level/hour combination. The sheet may include gross table pay, net range, employer-cost range, trial days as candidate-to-confirm, 26 annual holidays/ferie, 104 annual ROL hours, 13th/14th gross monthly references, TFR note, sick leave/comporto and key premium notes. Export CSV/DOCX now includes the same contract-summary section.
 
+After the sheet polish, Nora highlights the net range and trial-period days in chat. The DOCX export uses a clearer band table plus a contract-summary table, with the net range and trial-period value emphasized; CSV keeps explicit value columns for Excel filtering/printing.
+
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
 - based on governed WePAX sources available at that moment

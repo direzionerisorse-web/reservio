@@ -190,6 +190,9 @@ function durationDays(row: RuleRow | null): string | null {
 function accrual(row: RuleRow | null): string | null {
   if (!row || row.accrual_value === null || !row.accrual_unit) return null;
   if (row.accrual_unit === "ore_anno") return `${row.accrual_value.toFixed(0)} ore annue`;
+  if (row.accrual_unit === "percentuale_maggiorazione") {
+    return `${row.accrual_value.toFixed(0)}%`;
+  }
   return `${row.accrual_value} ${row.accrual_unit}`;
 }
 
@@ -240,17 +243,19 @@ function buildDirectAnswer(context: NoraLaborLevelSheetContext): string | null {
 
   const thirteenthAmount = context.band.gross_monthly_table;
   const fourteenthAmount = context.band.gross_monthly_table;
+  const trialDays = durationDays(trialCandidate) || "durata non ancora caricata";
+  const netRange = `${formatMoney(context.band.net_low_monthly)} / ${formatMoney(context.band.net_mid_monthly)} / ${formatMoney(context.band.net_high_monthly)}`;
 
   return [
     `Scheda assunzione - ${formatLevel(context.level)}, ${context.weeklyHours} ore`,
     "",
-    "Retribuzione mensile indicativa:",
+    "Retribuzione mensile",
     `- Lordo tabellare: ${formatMoney(context.band.gross_monthly_table)}`,
-    `- Netto indicativo: ${formatMoney(context.band.net_low_monthly)} / ${formatMoney(context.band.net_mid_monthly)} / ${formatMoney(context.band.net_high_monthly)}`,
+    `- **Netto indicativo: ${netRange}**`,
     `- Costo azienda indicativo: ${formatMoney(context.band.employer_cost_low_monthly)} / ${formatMoney(context.band.employer_cost_mid_monthly)} / ${formatMoney(context.band.employer_cost_high_monthly)}`,
     "",
     "Istituti da mettere in scheda:",
-    `- Periodo di prova: ${durationDays(trialCandidate) || "durata non ancora caricata"}${trialCandidate ? " indicativi, da confermare prima della lettera di assunzione" : ""}`,
+    `- **Periodo di prova: ${trialDays}**${trialCandidate ? " indicativi, da confermare prima della lettera di assunzione" : ""}`,
     `- Ferie: ${durationDays(holidayAnnual) || "numero annuo non ancora verificato"}${holidayAnnual ? " annui" : ""}`,
     `- ROL/riduzione orario: ${accrual(rolAnnual) || "ore annue non ancora verificate"}`,
     `- 13ª: importo lordo tabellare orientativo ${formatMoney(thirteenthAmount)}; il netto dipende dal cedolino`,
