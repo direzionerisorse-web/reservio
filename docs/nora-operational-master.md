@@ -655,6 +655,15 @@
 - `3_groq_and_rag.ts` chiama il resolver prima di meta-capability/fallback, cosi la lane colloquio non viene schiacciata dal prudenziale generico
 - `assistant_right_hemisphere_runtime.ts` espone anche `noraLaborInterviewBandsExportable`
 - `components/assistant-widget/AssistantWidgetChatBody.tsx` non mostra Excel/Word quando la fascia e draft/candidate non esportabile
+
+Step serio aperto in `N.labor.rules.1`:
+
+- nuova migration `supabase/migrations/202630012049_labor_contract_rules_schema.sql`
+- nuova tabella `labor_contract_rules` per regole CCNL non economiche: periodo di prova, ferie, ROL/permessi, TFR, 13a/14a, malattia, preavviso, disciplinare, straordinari, notturno, domeniche/festivi
+- nuova vista `v_nora_labor_contract_rules`, gated su fonte reviewed/citable, riga reviewed, `confidence` practice/governed/consultant e `use_context='labor_rule'`
+- nuovo helper `app/api/assistant_v7/assistant_nora_labor_contract_rules.ts`
+- `3_groq_and_rag.ts` aggancia il helper con risposta deterministica: se la regola reviewed esiste, Nora la usa; se manca, non inventa giorni o regole e chiede fonte/livello minimo
+- nessun seed numerico o normativo e nessuna promotion: questo step crea il binario governato, non popola ancora periodi prova, ferie, TFR o sanzioni
 - Prossimo passo consigliato:
 - test tenant reale: `nora quanto mi costa un cameriere chef de rang 4° livello a 40 ore?`, `sono in fase di colloquio, aiutami con le retribuzioni`, `ok aiutami con le assunzioni`, `e se lo faccio a 30 ore?`
 

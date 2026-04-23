@@ -17,6 +17,7 @@ Run the Supabase migrations in timestamp order:
 7. `supabase/migrations/202630012046_labor_interview_bands_schema.sql`
 8. `supabase/migrations/202630012047_seed_labor_interview_bands_candidate.sql`
 9. `supabase/migrations/202630012048_review_labor_interview_bands_practice.sql`
+10. `supabase/migrations/202630012049_labor_contract_rules_schema.sql`
 
 The seed imports metadata and structured rows only. It does not upload physical PDF/XLS files.
 
@@ -68,6 +69,7 @@ The current seed already stores `storage_path`, `file_name`, `file_hash_sha256`,
 - `N.labor.export.1` adds a tenant-safe export route for the same governed bands: `GET /api/assistant_v7/labor_interview_export?restaurantId=...&level=4&hours=40&format=csv|docx`. It requires a bearer token, checks `restaurant_members`, reads only `v_nora_labor_interview_bands`, and returns an Excel-friendly CSV or Word DOCX.
 - `N.labor.export.2` connects the Nora widget to that route. The UI shows Excel/Word actions only when runtime meta confirms a ready governed band; the client downloads through the export route with the current Supabase bearer token.
 - `N.labor.negotiation.3` adds a separate runtime lane for hiring negotiation. It may read `labor_interview_bands` rows with `review_status='draft'` and `confidence='candidate'` only when `use_context='interview'`, `source_key='SRC-FIPE-TAB-2024'`, the current date is inside validity, and the request is a colloquio/assunzione/retribuzione negotiation request.
+- `N.labor.rules.1` adds `labor_contract_rules`, a separate governed table for non-payroll CCNL rules: trial period, paid leave, ROL/permits, TFR, 13th/14th month, sick leave, notice, disciplinary rules, overtime, night work and Sunday/holiday work. It does not seed or promote any rule yet.
 
 ## Nora Behavior
 Until the relevant rows and sources are reviewed:
@@ -93,6 +95,8 @@ After `N.labor.negotiation.3`, draft/candidate rows can be used for interview co
 After the export cleanup, CSV/DOCX outputs must be usable in a real hiring conversation: no restaurant UUID, no confidence/debug fields, no raw `MANCANTE` text. The DOCX should present one readable band table plus a short candidate wording and final verification notes.
 
 After the live wording/carryover cleanup, a broad new hiring-pay question must not inherit the previous level/hours automatically. Runtime can carry previous level or hours only for short or comparative follow-ups, while exported and spoken amounts should use Italian money formatting and natural restaurant-owner wording.
+
+After `N.labor.rules.1`, Nora has a fail-closed runtime lane for non-payroll labor rules. If reviewed rows exist in `v_nora_labor_contract_rules`, Nora can answer from them with source/article/page references. If no reviewed row exists, Nora must not invent days, accruals, TFR, disciplinary steps or notice periods; she should say the rule is not yet reviewed inside WePAX and ask for the minimum source/level needed.
 
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
@@ -121,6 +125,7 @@ After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are govern
 - `labor_cost_parameters`: contribution/cost parameters, still to be populated later
 - `labor_cost_reference_cases`: consultant/simulation cases for validation and tests
 - `labor_interview_bands`: practical candidate interview ranges for negotiation, separate from definitive payroll calculations
+- `labor_contract_rules`: governed non-payroll CCNL rules, separate from compensation bands and payroll calculations
 
 ## Nora Views
 - `v_nora_regulated_sources`
@@ -128,6 +133,7 @@ After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are govern
 - `v_nora_labor_extra_surroga_rates`
 - `v_nora_labor_cost_parameters`
 - `v_nora_labor_interview_bands`
+- `v_nora_labor_contract_rules`
 
 The authoritative views use the reviewed/citable gate. The migration also enables RLS on source tables and uses security-invoker views so tenant access policies are not bypassed by accident.
 Reference cases intentionally stay outside Nora's authoritative citation views; they are for later reviewed validation/comparison flows.

@@ -350,6 +350,9 @@ Stato reale da assumere come base:
 - queste righe restano separate dal payroll definitivo: niente `labor_cost_parameters`, niente cedolino promesso, niente fonte production; sono fasce operative da colloquio
 - `3_groq_and_rag.ts` chiama il resolver prima di meta-capability/fallback e mantiene continuita dal messaggio precedente
 - risposta desiderata: fascia costo azienda low/mid/high, fascia netto low/mid/high, lordo tabellare, scostamento, frase candidato, limite da non promettere e ipotesi mancanti, con tono da ristoratore
+- `N.labor.rules.1` crea il binario governato per regole CCNL non economiche: nuova migration `202630012049_labor_contract_rules_schema.sql`, tabella `labor_contract_rules`, vista `v_nora_labor_contract_rules`, helper `assistant_nora_labor_contract_rules.ts` e micro-aggancio in `3_groq_and_rag.ts`
+- copertura prevista: periodo di prova, ferie, ROL/permessi, TFR, 13a/14a, malattia, preavviso, disciplinare, straordinari, notturno, domeniche/festivi
+- per ora nessun valore e nessuna promotion: se manca una riga reviewed Nora non inventa giorni/regole, ma chiede livello/fonte minima e prepara la scheda da verificare
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
 - Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement

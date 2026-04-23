@@ -626,6 +626,14 @@
 - `3_groq_and_rag.ts` chiama questa lane prima di meta-capability e fallback, cosi "sono in fase di colloquio" e "ok aiutami con le assunzioni" non cadono nel generico
 - La risposta diretta mostra lordo tabellare, netto low/mid/high, costo azienda low/mid/high, scostamento, frase candidato, limite da non promettere e ipotesi mancanti
 - Il widget non mostra Excel/Word se la riga e draft/candidate non esportabile
+
+`N.labor.rules.1` avviato:
+
+- creata la struttura governata `labor_contract_rules` + vista `v_nora_labor_contract_rules` per regole CCNL non economiche
+- copertura prevista: periodo di prova, ferie, ROL/permessi, TFR, 13a/14a, malattia, preavviso, disciplinare, straordinari, notturno, domeniche/festivi
+- nuovo helper runtime `assistant_nora_labor_contract_rules.ts`, agganciato a `3_groq_and_rag.ts` prima dei rami generici
+- comportamento: con righe reviewed Nora risponde da fonte; senza righe reviewed non inventa valori e prepara la richiesta minima di fonte/livello per il consulente o la review CCNL
+- lo step non semina valori e non promuove righe: prepara il binario fail-closed
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
