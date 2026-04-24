@@ -1,4 +1,5 @@
 import type { NoraConversationalIntelligence } from "./assistant_conversational_intelligence";
+import type { NoraLocalVoice } from "./assistant_nora_local_voice";
 import type { NoraStressPosture } from "./assistant_nora_stress_posture";
 import type { NoraRestaurantRegulatedFinalResponseRehearsal } from "./assistant_restaurant_regulated_final_response_rehearsal";
 import type { NoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
@@ -53,6 +54,7 @@ export type NoraHumanResponseMoves = {
 type BuildNoraHumanResponseMovesArgs = {
   userMessage: string;
   conversationalIntelligence?: NoraConversationalIntelligence | null;
+  localVoice?: NoraLocalVoice | null;
   stressPosture?: NoraStressPosture | null;
   sourceResponsePolicy?: NoraRestaurantSourceResponsePolicy | null;
   regulatedFinalResponseRehearsal?: NoraRestaurantRegulatedFinalResponseRehearsal | null;
@@ -205,6 +207,7 @@ function openingDirectiveForMove(
 function buildHumanMoves(args: {
   move: NoraHumanResponseMove;
   calculationIntent: NoraCalculationIntent;
+  localVoice?: NoraLocalVoice | null;
   stressPosture?: NoraStressPosture | null;
 }): string[] {
   if (args.calculationIntent === "labor_ccnl_cost") {
@@ -248,12 +251,22 @@ function buildHumanMoves(args: {
         "rimetti ordine nel locale",
         "isola il rischio",
         "dai sequenza corta",
+        ...(args.localVoice?.shouldUse
+          ? ["se il contesto lo regge, puoi usare una voce piu del locale senza perdere pulizia"]
+          : []),
         ...(args.stressPosture?.shouldMirrorRestaurantRegister
           ? ["puoi usare un registro piu da locale vero, ma senza fare scena"]
           : []),
       ];
     case "owner_strategy":
-      return ["leggi il locale come sistema", "pesa staff/ospite/margine", "prendi posizione"];
+      return [
+        "leggi il locale come sistema",
+        "pesa staff/ospite/margine",
+        "prendi posizione",
+        ...(args.localVoice?.shouldUse
+          ? ["se coerente, lascia sentire il lessico vero del ristorante senza imitazione finta"]
+          : []),
+      ];
     case "regulated_prudent_frame":
       return ["presidio immediato", "figura competente", "evidenze", "niente via libera"];
     case "take_position":
@@ -416,6 +429,7 @@ export function buildNoraHumanResponseMoves(
     buildHumanMoves({
       move,
       calculationIntent,
+      localVoice: args.localVoice,
       stressPosture: args.stressPosture,
     }),
   );

@@ -307,6 +307,9 @@ Stato reale da assumere come base:
 - `N.human.stress.1` ha introdotto `assistant_nora_stress_posture.ts`: Nora regge meglio stress, parolacce e tono duro del locale senza moralizzare, senza fare la vittima e senza scadere in volgarita da scena
 - `N.human.stress.1` entra nell'emisfero destro e nei meta/log senza toccare `3_groq_and_rag.ts`; Nora distingue pressione di servizio, lessico ruvido da ristorazione vera e attacco personale, e resta sempre sul punto operativo
 - detector monte rinforzati: `assistant_interlocutor_adaptation.ts` e `assistant_guidance_distress.ts` leggono meglio espressioni reali come `siamo in merda`, `non siamo allineati`, `non ti incazzare` e `cliente rompicoglioni`
+- `N.human.voice.local.1` ha introdotto `assistant_nora_local_voice.ts`: Nora puo assorbire il lessico vero del singolo locale solo se quel linguaggio esiste gia in memoria e torna piu volte
+- `N.human.voice.local.1` entra nell'emisfero destro e nei meta/log senza toccare `3_groq_and_rag.ts`; registri ammessi e morbidi: allineamento, casino del servizio, cliente difficile, calma sotto pressione
+- guardrail vivi: niente macchietta, niente volgarita gratuita, niente trascinamento di questa voce su clienti o messaggi delicati; `assistant_nora_human_response_moves.ts` la usa solo quando il contesto lo regge
 - `N.voice.1` ha introdotto il profilo voce `nora_italian_warm_serious` in `lib/voice/localVoiceRuntime.ts`: preferenza per voci italiane femminili/neural, parlato piu lento, piu caldo e piu serio sui runtime browser/local
 - `N.voice.2` ha introdotto selettore voce per dispositivo nel widget: voci disponibili dal browser, scelta manuale, prova voce e salvataggio locale senza costi API
 - correzione pratica successiva: se il browser ha `Google italiano`, Nora propone solo quella e non mostra piu le altre voci locali peggiori
@@ -519,6 +522,7 @@ Prossimo focus consigliato:
 - Nora deve evitare la risposta debole "chiedo al consulente" come blocco quotidiano: in colloquio deve dare una forchetta onesta e usabile, con ipotesi e scostamento, e riservare la conferma consulente al cedolino o al contratto finale
 - dopo questo tornare a memoria Nora, palestra, addestramento e sviluppo memoria sempre piu umana come richiesto
 - nuovo focus vivo lato voce/prodotto: dopo `N.human.stress.1` il passo naturale e `N.human.voice.local.1`, cioe far apprendere a Nora il lessico reale del singolo locale in modo morbido, tenant-specific e non caricaturale
+- passo naturale dopo questo: tornare su memoria/apprendimento vero, cioe Nora che capisce non solo come parla il locale ma anche quali formule, scelte e letture poi funzionano davvero nel ristorante
 - confrontare meta/log human response rehearsal, human response moves, final response rehearsal, final response contract probe, final response contract, live probe, chain probe, audit routing, audit playbook e risposta finale prima di ampliare davvero le fonti
 - dopo evidenza reale, tornare ai casi eventi/staff/riordini/consegne/memoria del turno dopo o aprire solo il disegno governato di `N.sources.official.1`
 - vincolo operativo: non ingrandire `3_groq_and_rag.ts`; creare o usare file collegati per nuovi segnali Nora

@@ -563,6 +563,11 @@
 - `N.human.stress.1` entra nell'emisfero destro e nei meta/log, cosi il comportamento resta leggibile e verificabile fuori dal monolite
 - Nora puo ora parlare piu diretta quando il locale e nel casino, puo reggere parolacce e sfoghi come rumore di servizio, ma non copia insulti o volgarita pesanti per fare scena
 - `assistant_interlocutor_adaptation.ts` e `assistant_guidance_distress.ts` leggono meglio segnali reali del ristoratore come `siamo in merda`, `non siamo allineati`, `non ti incazzare` e `cliente rompicoglioni`
+- In `N.human.voice.local.1` Nora espone una memoria morbida del lessico del singolo locale: riconosce formule ricorrenti gia emerse in memoria e puo usarle solo quando il contesto e interno e coerente
+- nuovo helper: `app/api/assistant_v7/assistant_nora_local_voice.ts`
+- `N.human.voice.local.1` entra nell'emisfero destro e nei meta/log, cosi la voce locale resta osservabile e non viene improvvisata dal modello
+- registri ammessi: allineamento, casino del servizio, cliente difficile e calma sotto pressione; restano vietati caricatura, volgarita gratuita e uso di questo lessico in contesti clienti o delicati
+- `assistant_nora_human_response_moves.ts` riceve ora anche questo segnale e puo lasciare sentire una voce piu da locale vero senza perdere pulizia
 - In `N.voice.1` la voce locale/browser di Nora usa il profilo `nora_italian_warm_serious`: preferisce voci italiane femminili/neural disponibili e imposta cadenza piu calda, seria e meno squillante
 - In `N.voice.2` ogni dispositivo puo scegliere la propria voce Nora dal widget, provarla e salvarla localmente; resta senza costi API e con fallback automatico
 - correzione pratica successiva: quando esiste `Google italiano`, Nora smette di proporre le altre voci browser peggiori e resta fissata sulla meno peggio disponibile

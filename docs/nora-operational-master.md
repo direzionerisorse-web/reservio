@@ -747,6 +747,12 @@ Step serio aperto in `N.labor.rules.1`:
 - Nora distingue ora tra pressione servizio, registro ruvido da ristorazione vera e attacco personale: resta sul punto operativo, puo diventare piu diretta e puo assorbire lessico locale solo quando aiuta davvero a capirsi meglio
 - restano vietati imitazione volgare gratuita, prediche sul tono, frasi tipo `mantieni un tono rispettoso` e risposta specchio agli insulti
 - rafforzati anche i detector monte: `assistant_interlocutor_adaptation.ts` e `assistant_guidance_distress.ts` leggono meglio segnali come `siamo in merda`, `non siamo allineati`, `non ti incazzare` e `cliente rompicoglioni`
+- In `N.human.voice.local.1` Nora riceve una lettura morbida del lessico reale del locale: puo assorbire parole e formule ricorrenti gia emerse in memoria senza diventare caricatura o parlare sporco a caso
+- nuovo helper: `app/api/assistant_v7/assistant_nora_local_voice.ts`
+- il blocco `NORA_LOCAL_VOICE` entra nell'emisfero destro e nei meta/log senza toccare `3_groq_and_rag.ts`
+- usa solo segnali ripetuti in memoria e decisioni gia salvate del locale; richiede almeno due tracce coerenti e resta tenant-specific
+- i registri ammessi restano controllati: allineamento, casino del servizio, cliente difficile, calma sotto pressione; vietato trascinare questo tono su clienti, formazione o messaggi delicati
+- `assistant_nora_human_response_moves.ts` puo ora far sentire una voce piu del locale quando il contesto lo regge, ma senza imitazione finta o volgarita gratuita
 - In `N.voice.1` il runtime voce locale/browser usa il profilo `nora_italian_warm_serious`: preferenza per voci italiane femminili/neural quando disponibili, ritmo piu lento, pitch piu adulto e volume leggermente meno aggressivo
 - questo migliora la voce percepita senza introdurre provider premium o segreti nuovi; la qualita finale resta vincolata alle voci installate/supportate dal browser
 - In `N.voice.2` il widget espone una scelta voce per dispositivo nella barra scorciatoie: elenco voci browser disponibili, opzione automatica, prova voce e preferenza salvata in `localStorage`

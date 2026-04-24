@@ -6,6 +6,7 @@ import { buildNoraConversationRhythm } from "./assistant_nora_conversation_rhyth
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workbench";
+import { buildNoraLocalVoice } from "./assistant_nora_local_voice";
 import { buildNoraStressPosture } from "./assistant_nora_stress_posture";
 import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
@@ -231,12 +232,18 @@ export function buildRightHemispherePromptPayload(args: {
     buildNoraRestaurantApprenticeshipRehearsal({
       restaurantId: args.restaurantId,
     });
+  const noraLocalVoice = buildNoraLocalVoice({
+    userMessage: args.userMessage,
+    memoryContextItems: args.memoryContextItems,
+    memoryDayContextItems: args.memoryDayContextItems,
+  });
   const noraStressPosture = buildNoraStressPosture({
     userMessage: args.userMessage,
   });
   const noraHumanResponseMoves = buildNoraHumanResponseMoves({
     userMessage: args.userMessage,
     conversationalIntelligence: args.conversationalIntelligence,
+    localVoice: noraLocalVoice,
     stressPosture: noraStressPosture,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
     regulatedFinalResponseRehearsal: restaurantRegulatedFinalResponseRehearsal,
@@ -814,6 +821,31 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantApprenticeshipRehearsal.warnings,
     noraRestaurantApprenticeshipRehearsalSummary:
       noraRestaurantApprenticeshipRehearsal.summary,
+    noraLocalVoiceUsed: noraLocalVoice.shouldUse,
+    noraLocalVoiceVersion: noraLocalVoice.version,
+    noraLocalVoiceMode: noraLocalVoice.mode,
+    noraLocalVoiceReason: noraLocalVoice.reason,
+    noraLocalVoiceAnchors: noraLocalVoice.anchors.map((anchor) => anchor.theme),
+    noraLocalVoiceAnchorLabels:
+      noraLocalVoice.anchors.map((anchor) => anchor.label),
+    noraLocalVoiceAnchorReasons:
+      noraLocalVoice.anchors.map((anchor) => anchor.reason),
+    noraLocalVoiceAnchorSoftLines:
+      noraLocalVoice.anchors.map((anchor) => anchor.softLine),
+    noraLocalVoiceAllowedRegisters:
+      noraLocalVoice.anchors.flatMap((anchor) => anchor.allowedRegisters),
+    noraLocalVoiceAuditVerdict: noraLocalVoice.audit.verdict,
+    noraLocalVoiceAuditWarnings: noraLocalVoice.audit.warnings,
+    noraLocalVoiceAuditCheckedCases: noraLocalVoice.audit.checkedCases,
+    noraLocalVoiceUsesRealSignalsOnly:
+      noraLocalVoice.audit.usesRealSignalsOnly,
+    noraLocalVoiceAvoidsCaricature:
+      noraLocalVoice.audit.avoidsCaricature,
+    noraLocalVoiceKeepsContextLimits:
+      noraLocalVoice.audit.keepsContextLimits,
+    noraLocalVoiceStaysSoftNotAbsolute:
+      noraLocalVoice.audit.staysSoftNotAbsolute,
+    noraLocalVoiceSummary: noraLocalVoice.summary,
     noraStressPostureUsed: noraStressPosture.shouldUse,
     noraStressPostureVersion: noraStressPosture.version,
     noraStressPostureMode: noraStressPosture.mode,
@@ -1082,6 +1114,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraDataFirstSourceContract.promptBlock,
       noraRestaurantApprenticeship.promptBlock,
       noraRestaurantApprenticeshipRehearsal.promptBlock,
+      noraLocalVoice.promptBlock,
       noraStressPosture.promptBlock,
       noraHumanResponseMoves.promptBlock,
       noraOwnerOperatingResponseContract.promptBlock,
@@ -1661,6 +1694,27 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraRestaurantApprenticeshipRehearsalWarnings,
     noraRestaurantApprenticeshipRehearsalSummary:
       payload.noraRestaurantApprenticeshipRehearsalSummary,
+    noraLocalVoiceUsed: payload.noraLocalVoiceUsed,
+    noraLocalVoiceVersion: payload.noraLocalVoiceVersion,
+    noraLocalVoiceMode: payload.noraLocalVoiceMode,
+    noraLocalVoiceReason: payload.noraLocalVoiceReason,
+    noraLocalVoiceAnchors: payload.noraLocalVoiceAnchors,
+    noraLocalVoiceAnchorLabels: payload.noraLocalVoiceAnchorLabels,
+    noraLocalVoiceAnchorReasons: payload.noraLocalVoiceAnchorReasons,
+    noraLocalVoiceAnchorSoftLines: payload.noraLocalVoiceAnchorSoftLines,
+    noraLocalVoiceAllowedRegisters: payload.noraLocalVoiceAllowedRegisters,
+    noraLocalVoiceAuditVerdict: payload.noraLocalVoiceAuditVerdict,
+    noraLocalVoiceAuditWarnings: payload.noraLocalVoiceAuditWarnings,
+    noraLocalVoiceAuditCheckedCases: payload.noraLocalVoiceAuditCheckedCases,
+    noraLocalVoiceUsesRealSignalsOnly:
+      payload.noraLocalVoiceUsesRealSignalsOnly,
+    noraLocalVoiceAvoidsCaricature:
+      payload.noraLocalVoiceAvoidsCaricature,
+    noraLocalVoiceKeepsContextLimits:
+      payload.noraLocalVoiceKeepsContextLimits,
+    noraLocalVoiceStaysSoftNotAbsolute:
+      payload.noraLocalVoiceStaysSoftNotAbsolute,
+    noraLocalVoiceSummary: payload.noraLocalVoiceSummary,
     noraStressPostureUsed: payload.noraStressPostureUsed,
     noraStressPostureVersion: payload.noraStressPostureVersion,
     noraStressPostureMode: payload.noraStressPostureMode,
@@ -2481,6 +2535,30 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraRestaurantApprenticeshipRehearsalWarnings,
     nora_restaurant_apprenticeship_rehearsal_summary:
       payload.noraRestaurantApprenticeshipRehearsalSummary,
+    nora_local_voice_used: payload.noraLocalVoiceUsed,
+    nora_local_voice_version: payload.noraLocalVoiceVersion,
+    nora_local_voice_mode: payload.noraLocalVoiceMode,
+    nora_local_voice_reason: payload.noraLocalVoiceReason,
+    nora_local_voice_anchors: payload.noraLocalVoiceAnchors,
+    nora_local_voice_anchor_labels: payload.noraLocalVoiceAnchorLabels,
+    nora_local_voice_anchor_reasons: payload.noraLocalVoiceAnchorReasons,
+    nora_local_voice_anchor_soft_lines:
+      payload.noraLocalVoiceAnchorSoftLines,
+    nora_local_voice_allowed_registers:
+      payload.noraLocalVoiceAllowedRegisters,
+    nora_local_voice_audit_verdict: payload.noraLocalVoiceAuditVerdict,
+    nora_local_voice_audit_warnings: payload.noraLocalVoiceAuditWarnings,
+    nora_local_voice_audit_checked_cases:
+      payload.noraLocalVoiceAuditCheckedCases,
+    nora_local_voice_uses_real_signals_only:
+      payload.noraLocalVoiceUsesRealSignalsOnly,
+    nora_local_voice_avoids_caricature:
+      payload.noraLocalVoiceAvoidsCaricature,
+    nora_local_voice_keeps_context_limits:
+      payload.noraLocalVoiceKeepsContextLimits,
+    nora_local_voice_stays_soft_not_absolute:
+      payload.noraLocalVoiceStaysSoftNotAbsolute,
+    nora_local_voice_summary: payload.noraLocalVoiceSummary,
     nora_stress_posture_used: payload.noraStressPostureUsed,
     nora_stress_posture_version: payload.noraStressPostureVersion,
     nora_stress_posture_mode: payload.noraStressPostureMode,
