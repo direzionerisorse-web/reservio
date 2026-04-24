@@ -15,15 +15,15 @@ export function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
 
   if (parsedType === "help") {
     const answer = [
-      "Posso darti una mano sulla gestione del locale in modo pratico e veloce.",
+      "Dimmi pure cosa devi chiudere e ci andiamo dritte.",
       "",
-      "Richieste utili:",
-      '• "oggi" → lettura operativa della giornata',
-      '• "domani 20:30 ristorante 4 pax a nome Luca 333..." → preparo la prenotazione',
-      '• "/tavoli" → apro la gestione tavoli',
-      '• "inizio servizio" → apro l’apertura del turno',
-      '• "passaggio consegne" → ti porto nel punto giusto per chiudere bene il turno',
-      '• "ordini di servizio reparti" → apro il lavoro dei reparti',
+      "Se vuoi, possiamo partire da qui:",
+      '• "oggi" per leggere la giornata',
+      '• "domani 20:30 ristorante 4 pax a nome Luca 333..." per preparare una prenotazione',
+      '• "/tavoli" per aprire la sala',
+      '• "inizio servizio" per mettere in ordine la partenza',
+      '• "passaggio consegne" per chiudere bene il turno',
+      '• "ordini di servizio reparti" per andare sui reparti',
     ].join("\n");
 
     return buildReply(answer, { type: "none" }, { intent: parsed });
@@ -31,7 +31,7 @@ export function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
 
   if (parsedType === "smalltalk") {
     return buildReply(
-      "Ciao. Dimmi pure se vuoi controllare la giornata, preparare una prenotazione, sistemare i tavoli, aprire il turno o chiudere il servizio.",
+      "Ciao, dimmi tu dove ti serve una mano: giornata, prenotazioni, tavoli, inizio turno o chiusura servizio.",
       { type: "none" },
       { intent: parsed },
     );
@@ -209,7 +209,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (asksFoodCost) {
     return [
-      "Sul food cost ti aiuto volentieri.",
+      "Sul food cost ci sto.",
       "",
       "Per farlo bene mi servono dati veri:",
       "1. ricetta e grammature",
@@ -243,13 +243,13 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (asksAdvancedCapability) {
     return [
-      "Ti posso aiutare su molto piu del manuale.",
+      "Non mi fermo al manuale.",
       "",
-      "Possiamo lavorare su servizio, prenotazioni, tavoli, staff, menu, food cost, margini, eventi, fornitori, clienti delicati e gestione del turno.",
+      "Ti posso seguire su servizio, prenotazioni, tavoli, squadra, menu, food cost, margini, eventi, fornitori e gestione del turno.",
       "",
-      "Sui temi delicati come assunzioni, HACCP, allergeni o privacy non invento niente: ti dico cosa sappiamo, cosa manca e cosa va verificato.",
+      "Sui temi delicati come assunzioni, HACCP, allergeni o privacy non improvviso: ti dico cosa abbiamo in mano, cosa manca e cosa va verificato.",
       "",
-      "Dimmi da cosa vuoi partire e ci andiamo.",
+      "Dimmi il punto e ci andiamo subito.",
     ].join("\n");
   }
 
@@ -349,11 +349,11 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (onDirector || onCockpit) {
     return [
-      "Si, certo.",
+      "Va bene.",
       "",
-      "Dimmi solo da dove vuoi partire: servizio, staff, prenotazioni, evento, riordini o un cliente delicato.",
+      "Partiamo dal punto che ti pesa di piu adesso: servizio, squadra, prenotazioni, evento, riordini o un cliente delicato.",
       "",
-      "Se hai il quadro aperto davanti, partiamo dalla cosa che ti preoccupa di piu adesso e la stringiamo insieme.",
+      "Se hai il quadro davanti, lo stringiamo insieme e decidiamo la prossima mossa.",
     ].join("\n");
   }
 
@@ -361,14 +361,14 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     return [
       "Va bene.",
       "",
-      "Dimmi il punto preciso che vuoi chiarire.",
-      "Restiamo su questo pezzo e, se serve, te lo traduco in passaggi pratici.",
+      "Dimmi il punto preciso che vuoi sciogliere.",
+      "Restiamo li e, se serve, te lo traduco in passaggi pratici.",
     ].join("\n");
   }
 
   return [
-    "Qui mi manca ancora un pezzo per aiutarti bene.",
+    "Qui mi manca solo un passaggio per leggerti bene.",
     "",
-    "Dimmi il punto operativo che vuoi chiudere e andiamo li subito.",
+    "Dimmi il punto operativo da chiudere e ci andiamo subito.",
   ].join("\n");
 }

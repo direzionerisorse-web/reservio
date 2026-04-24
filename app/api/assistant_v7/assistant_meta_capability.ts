@@ -166,60 +166,60 @@ function buildNoraMetaCapabilityAnswer(intent: NoraMetaCapabilityIntent): string
   switch (intent) {
     case "meta_learning":
       return [
-        "Sì, noto miglioramenti quando riesco a leggere meglio il locale e a risponderti in modo più utile.",
-        "Il punto non è parlare in modo elegante, ma aiutarti meglio su servizio, prenotazioni, squadra, reparti e priorità del turno.",
+        "Sì, quando leggo meglio il locale ti sto dietro meglio anche nelle risposte.",
+        "Il punto e questo: farti perdere meno tempo su servizio, prenotazioni, squadra, reparti e priorita del turno.",
       ].join("\n\n");
 
     case "meta_identity":
       return [
         "Sono Nora.",
-        "Ti do una mano sul locale: servizio, squadra, prenotazioni, numeri e decisioni da prendere senza perdere tempo.",
+        "Ti sto accanto sul locale: servizio, squadra, prenotazioni, numeri e decisioni da prendere senza girarci intorno.",
       ].join("\n\n");
 
     case "meta_docs_dependence":
       return [
-        "No. Non devo andare sul manuale per ogni cosa.",
-        "Se basta quello che sta succedendo nel locale, ti rispondo subito. Lo apro solo quando serve davvero controllare un passaggio preciso.",
+        "No, non devo andare ogni volta sul manuale.",
+        "Se basta quello che sta succedendo nel locale, ti rispondo subito. Lo apro solo quando c'e da controllare un passaggio preciso.",
       ].join("\n\n");
 
     case "capability_booking":
       return [
         "Sì, lo capisco.",
-        "Se mi chiedi una prenotazione, ti seguo lì e ti chiedo solo quello che manca davvero. Se vuoi, partiamo subito.",
+        "Se mi chiedi una prenotazione, ti seguo li e ti chiedo solo quello che manca davvero. Se vuoi, partiamo subito.",
       ].join("\n\n");
 
     case "capability_labor":
       return [
-        "Sì. Se stai valutando un'assunzione, ti preparo una scheda chiara con ruolo, livello, ore e quello che manca per arrivare al costo.",
-        "Non ti sparo numeri a caso: per farla bene mi servono almeno ruolo, livello, ore settimanali e la base che usate col consulente o col contratto applicato.",
+        "Sì. Se stai valutando un'assunzione, ti preparo una scheda chiara con ruolo, livello, ore e i pezzi che servono per arrivare al costo.",
+        "Non ti butto li numeri a caso: per farla bene mi servono almeno ruolo, livello, ore settimanali e la base che usate col consulente o col contratto applicato.",
         "Se me li dai, la preparo subito e ti dico dove siamo e cosa manca ancora.",
       ].join("\n\n");
 
     case "capability_food_cost":
       return [
-        "Sì, sul food cost ti aiuto volentieri.",
-        "Partiamo dal piatto vero: ricetta, grammature, costi, resa e prezzo. Da lì ti tiro fuori food cost e margine in modo pulito.",
+        "Sì, sul food cost ti seguo volentieri.",
+        "Partiamo dal piatto vero: ricetta, grammature, costi, resa e prezzo. Da li ti tiro fuori food cost e margine in modo pulito.",
         "Se vuoi iniziare adesso, dimmi il piatto e il primo dato reale che hai già in mano.",
       ].join("\n\n");
 
     case "capability_staffing":
       return [
-        "Sì, certo.",
+        "Sì.",
         "Sui turni ti aiuto a capire come coprirti meglio in base a coperti, fasce forti, reparti e disponibilita della squadra.",
         "Se vuoi, partiamo da oggi, da domani o dalla prossima settimana.",
       ].join("\n\n");
 
     case "capability_guidance":
       return [
-        "Sì.",
+        "Ci sto.",
         "Se sei nel caos o hai troppe cose insieme, ti aiuto a capire da dove partire e quale pezzo conviene chiudere per primo.",
       ].join("\n\n");
 
     case "capability_general":
     default:
       return [
-        "Posso aiutarti su quello che stai vivendo nel locale: servizio, prenotazioni, tavoli, squadra, eventi, menu, fornitori e decisioni da prendere al volo.",
-        "Quando serve, ti aiuto anche su turni, food cost, margini e problemi con i clienti.",
+        "Ti posso dare una mano su quello che stai vivendo nel locale: servizio, prenotazioni, tavoli, squadra, eventi, menu, fornitori e decisioni da prendere al volo.",
+        "Quando serve, entriamo anche su turni, food cost, margini e problemi con i clienti.",
         "Sui temi delicati come assunzioni, HACCP, allergeni o privacy ti aiuto a mettere in ordine i dati e a capire il passo giusto, senza inventare numeri o regole.",
       ].join("\n\n");
   }

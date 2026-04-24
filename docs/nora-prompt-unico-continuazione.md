@@ -10,8 +10,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `2752619`
-- Ultimo commit main noto al passaggio: `0c38f15`
+- Ultimo commit Nora pushato noto: `62e1baf`
+- Ultimo commit main noto al passaggio: `62e1baf`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Direzione vera del ramo
@@ -41,6 +41,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Backlog post-Nora: `W.communication.1` / `Director.ops.inbox.1`, sistema proprietario WePAX di comunicazione interna, non clone chat generica
 - Componenti desiderati: Ops Inbox tenant-safe, card azionabili, stati, destinatari/reparti, priorita, presa in carico, avvisi, criticita, riordini, link sicuri fornitori e notifiche web dove possibile
 - Obiettivo: evitare API WhatsApp/SMS a pagamento per comunicazioni interne; usare canali esterni solo per clienti/fornitori fuori WePAX quando serve raggiungerli davvero
+- Visione confermata il 2026-04-24: modulo ufficiale `Centro Comunicazioni` / `ops_communications`, event-first e non chat-first, collegato ai moduli veri del ristorante
+- Moduli sorgente previsti nella visione: Riordini, HACCP, Prenotazioni, Eventi, Service Orders, Director alerts, Briefing / Debrief
+- Guardrail futuri confermati: non fare clone WhatsApp, non mischiare task e comunicazione, `source_module/source_entity_*` sempre autorevoli, tenant-safe con `restaurant_id` ovunque, Nora/Director prima in lettura/riassunto e solo dopo in eventuale generazione
+- Visione futura confermata anche per la surface staff: proprieta/manager con accesso completo a WePAX; staff operativo con login dedicato e interfaccia Nora installabile/PWA molto piu stretta, centrata su comunicazioni, riordini, HACCP, event/service orders e lavoro del giorno
+- Questa surface staff non deve essere una Nora identica al proprietario: stessa infrastruttura, ma permessi, tono, ingressi e azioni diverse per ruolo
 - Calcoli futuri da tenere in traiettoria Nora:
 - CCNL/costo assunzione: costo azienda, netto in busta, contributi, periodo di prova, 13a/14a, ferie, malattia, busta paga e qualsiasi livello richiesto richiedono fonti/versioni governate o consulente/procedura tenant; nessun livello va hardcoded
 - Menu/food cost: ricette, ingredienti, grammature, resa/scarto, porzioni, prezzo vendita, margine, tabelle e file scaricabili vanno gestiti con dati reali del tenant o input utente
@@ -209,6 +214,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
 - non riaprire `N.arch.1` adesso: focus su intelligenza Nora, memoria viva e futuro operativo proprietario
 - prossimo focus consigliato:
+- continuare la bonifica del linguaggio Nora nei punti ancora troppo "da sistema", soprattutto ingressi generici, capability answers, fallback pagina e messaggi meta
 - testare dal tenant reale `N.data.1`, `N.human.2`, `N.human.1`, `N.restaurant.10`, `N.restaurant.9.check`, `N.restaurant.9`, live probe, chain probe, audit routing/playbook e risposta finale
 - usare casi allergeni/intolleranze, tracciabilita/lotti, freddo/scadenze, privacy/GDPR, CCNL/costo assunzione, food cost e NAS/ASL senza fonte regolata citabile
 - verificare nei meta/log human response rehearsal, human response move, modo finale, no greenlight, owner/evidenze, citazioni bloccate, procedure tenant non normative e voce da ristoratore
@@ -218,6 +224,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - aggiorna sempre:
 - `docs/nora-operational-master.md`
 - `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
 - questo file di prompt unico di continuazione
 
 ### Prompt pronto per ripartire
@@ -289,6 +296,11 @@ Stato reale da assumere come base:
 - `N.memory.decisions.1` ha introdotto `assistant_nora_restaurant_decision_continuity.ts`: Nora puo leggere come il locale si porta dietro le decisioni vive tra adesso, turno dopo e prossima verifica, con proprietario, checkpoint e punti aperti leggibili
 - `N.memory.decisions.1` entra nei prompt dell'emisfero destro e nei meta/log senza modificare `3_groq_and_rag.ts`; usa solo decisioni e memorie gia emerse, richiede almeno due segnali coerenti per tema, e vieta di inventare nuove priorita o responsabilita
 - `N.human.tone.1` ha ripulito il linguaggio utente piu esposto: capability answers, fallback di pagina e risposte generiche devono suonare vive, corte e naturali; niente frasi da framework, niente dashboard che parla, niente inglesismi tecnici gratuiti
+- `N.human.tone.2` ha ripulito anche il primo contatto piu visibile: help senza LLM, smalltalk, capability meta, fallback generico, fallback Director/Cockpit e quick action `/admin`
+- obiettivo chiuso nello step: Nora deve attaccare piu dal punto operativo e meno da formule tipo `posso aiutarti su...`, `dashboard` o spiegazioni meta sul manuale
+- file toccati nello step: `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`, `app/api/assistant_v7/assistant_meta_capability.ts`, `components/AssistantWidget.tsx`
+- correzione pratica successiva: eliminare anche espressioni rigide o da schema mentale Nora tipo `collo di bottiglia`, `quadro operativo aperto`, `direttrice operativa digitale` quando nella voce utente suonano artificiali
+- linea viva confermata: Nora deve parlare come una persona capace dentro il locale, non come un sistema che descrive il proprio framework
 - `N.voice.1` ha introdotto il profilo voce `nora_italian_warm_serious` in `lib/voice/localVoiceRuntime.ts`: preferenza per voci italiane femminili/neural, parlato piu lento, piu caldo e piu serio sui runtime browser/local
 - `N.voice.2` ha introdotto selettore voce per dispositivo nel widget: voci disponibili dal browser, scelta manuale, prova voce e salvataggio locale senza costi API
 - correzione pratica successiva: se il browser ha `Google italiano`, Nora propone solo quella e non mostra piu le altre voci locali peggiori

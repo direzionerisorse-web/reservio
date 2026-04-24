@@ -734,6 +734,10 @@ Step serio aperto in `N.labor.rules.1`:
 - usa solo decisioni e memorie operative gia emerse, richiede almeno due segnali coerenti per tema e resta morbido: aiuta Nora a lasciare il filo meglio, non a inventare nuove priorita o responsabilita
 - In `N.human.tone.1` Nora ripulisce il linguaggio utente piu esposto: meno frasi da framework, dashboard o manuale parlante; piu voce breve, naturale, da persona che si affianca al ristoratore
 - questa pulizia tocca soprattutto fallback pagina e capability answers: niente parole come `flow` nella conversazione utente, niente elenchi rigidi quando basta una frase viva, niente tono da sistema embedded
+- In `N.human.tone.2` Nora ripulisce anche i punti ancora piu esposti del primo contatto: help senza LLM, smalltalk, capability meta, fallback generico, lettura Director/Cockpit e quick action verso `/admin`
+- la voce ora apre piu da presenza nel locale e meno da pannello che si presenta: niente `dashboard`, meno formule tipo `posso aiutarti su...`, meno frasi meta sul manuale, piu aggancio diretto al punto da chiudere
+- file toccati nello step: `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`, `app/api/assistant_v7/assistant_meta_capability.ts`, `components/AssistantWidget.tsx`
+- step volutamente leggero di perimetro ma ad alta visibilita utente: continua la bonifica del linguaggio senza allargare `3_groq_and_rag.ts` e senza toccare routing, login, middleware o admin
 - In `N.voice.1` il runtime voce locale/browser usa il profilo `nora_italian_warm_serious`: preferenza per voci italiane femminili/neural quando disponibili, ritmo piu lento, pitch piu adulto e volume leggermente meno aggressivo
 - questo migliora la voce percepita senza introdurre provider premium o segreti nuovi; la qualita finale resta vincolata alle voci installate/supportate dal browser
 - In `N.voice.2` il widget espone una scelta voce per dispositivo nella barra scorciatoie: elenco voci browser disponibili, opzione automatica, prova voce e preferenza salvata in `localStorage`

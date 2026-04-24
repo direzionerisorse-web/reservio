@@ -552,6 +552,9 @@
 - `N.memory.decisions.1` resta fail-closed: usa solo decisioni e memorie gia emerse, richiede almeno due segnali coerenti per tema, non inventa nuovi punti aperti o responsabili e tratta la continuita come segnale morbido
 - In `N.human.tone.1` Nora ripulisce le risposte utente piu esposte: capability, fallback pagina e ingressi generici devono suonare come una persona utile nel locale, non come un framework che spiega se stesso
 - `N.human.tone.1` vieta nella conversazione utente parole e costruzioni da sviluppo o dashboard parlante quando non servono davvero; la risposta deve sembrare detta da qualcuno che ha capito il problema, non da un motore che descrive il proprio schema
+- In `N.human.tone.2` Nora pulisce il primo strato di contatto piu visibile: help senza LLM, smalltalk, capability meta, fallback generico, Director/Cockpit fallback e quick action `/admin`
+- `N.human.tone.2` sposta la voce da pannello che si presenta a presenza operativa del locale: meno `posso aiutarti su`, niente `dashboard`, meno meta sul manuale e piu aggancio diretto al punto da chiudere
+- file toccati: `assistant_groq_fallback_helpers.ts`, `assistant_meta_capability.ts`, `components/AssistantWidget.tsx`
 - In `N.voice.1` la voce locale/browser di Nora usa il profilo `nora_italian_warm_serious`: preferisce voci italiane femminili/neural disponibili e imposta cadenza piu calda, seria e meno squillante
 - In `N.voice.2` ogni dispositivo puo scegliere la propria voce Nora dal widget, provarla e salvarla localmente; resta senza costi API e con fallback automatico
 - correzione pratica successiva: quando esiste `Google italiano`, Nora smette di proporre le altre voci browser peggiori e resta fissata sulla meno peggio disponibile

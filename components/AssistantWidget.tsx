@@ -905,7 +905,7 @@ function buildQuickActionAssistantCopy(action: QuickAction) {
 
     case "/admin":
       return buildGuidedAssistantNote({
-        intro: "Ti apro la dashboard.",
+        intro: "Ti porto sul quadro generale del locale.",
         whatYouFind:
           "situazione generale del locale e accesso rapido ai moduli principali",
         whyNow:
