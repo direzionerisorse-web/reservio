@@ -217,25 +217,25 @@ function buildServiceLoadReason(
   switch (serviceLoad) {
     case "critical":
       return primaryArea
-        ? `Il servizio è in carico critico e ${primaryArea.area} risulta il punto più sensibile del momento.`
-        : "Il servizio è in carico critico e richiede presidio immediato.";
+        ? `Il servizio e sotto pressione forte e ${primaryArea.area} e il punto che pesa di piu adesso.`
+        : "Il servizio e sotto pressione forte e va preso subito in mano.";
     case "busy":
       return primaryArea
-        ? `Il servizio è alto e ${primaryArea.area} merita attenzione prioritaria.`
-        : "Il servizio è alto e va tenuto ordinato sui punti più delicati.";
+        ? `Il servizio e carico e ${primaryArea.area} e il primo punto da tenere d'occhio bene.`
+        : "Il servizio e carico e va tenuto ordinato sui punti piu delicati.";
     case "steady":
-      return "Il servizio è regolare, ma conviene presidiare i punti che possono salire di pressione.";
+      return "Il servizio e regolare, ma conviene tenere d'occhio i punti che possono salire di pressione.";
     default:
-      return "Il quadro è stabile e non emergono segnali forti di pressione.";
+      return "Per ora il quadro regge e non stanno uscendo segnali forti di pressione.";
   }
 }
 
 function buildAreaReason(area: NoraOperationalAreaPressure) {
   if (area.level === "high") {
-    return `${area.area} è il punto più sotto pressione adesso: ${area.reason}.`;
+    return `${area.area} e il punto piu sotto pressione adesso: ${area.reason}.`;
   }
 
-  return `${area.area} è l'area che merita il primo presidio: ${area.reason}.`;
+  return `${area.area} e l'area da tenere per prima in mano: ${area.reason}.`;
 }
 
 function buildWaitingReason(todayStatus?: TodayOperationalStatusLike) {
@@ -247,7 +247,7 @@ function buildWaitingReason(todayStatus?: TodayOperationalStatusLike) {
   }
 
   if (waitingCount > 0) {
-    return `La lista d'attesa è un punto da presidiare: ${waitingCount} richieste aperte.`;
+    return `La lista d'attesa e un punto da tenere d'occhio: ${waitingCount} richieste aperte.`;
   }
 
   return "La lista d'attesa sta diventando un punto sensibile del servizio.";
@@ -256,10 +256,10 @@ function buildWaitingReason(todayStatus?: TodayOperationalStatusLike) {
 function buildIssuesReason(issues: string[]) {
   const firstIssue = String(issues[0] || "").trim();
   if (!firstIssue) {
-    return "Ci sono criticità operative aperte che possono sporcare il turno.";
+    return "Ci sono criticita operative aperte che possono sporcare il turno.";
   }
 
-  return `La criticità più visibile adesso è questa: ${firstIssue}`;
+  return `La criticita che si vede di piu adesso e questa: ${firstIssue}`;
 }
 
 function buildSpecialNotesReason(todayStatus?: TodayOperationalStatusLike) {
@@ -268,7 +268,7 @@ function buildSpecialNotesReason(todayStatus?: TodayOperationalStatusLike) {
     : [];
 
   if (!specialNotes.length) {
-    return "Ci sono note operative sensibili da presidiare meglio adesso.";
+    return "Ci sono note operative sensibili da tenere meglio in mano adesso.";
   }
 
   const firstNote = specialNotes[0];
@@ -293,44 +293,44 @@ function buildStableReason(
     : 0;
 
   if (serviceLoad === "steady" && area) {
-    return `Non vedo una criticità forte aperta adesso. Il punto più vivo resta ${area.area}, ma il quadro è ancora gestibile.`;
+    return `Non vedo una criticita forte aperta adesso. Il punto piu vivo resta ${area.area}, ma il turno e ancora gestibile.`;
   }
 
   if (waitingCount > 0) {
-    return `Non vedo una criticità forte aperta adesso. Il primo controllo utile è capire se la lista d'attesa resta davvero fluida su ${waitingCount} richieste ancora presenti.`;
+    return `Non vedo una criticita forte aperta adesso. Il primo controllo utile e capire se la lista d'attesa resta davvero fluida con ${waitingCount} richieste ancora presenti.`;
   }
 
   if (specialNotesCount > 0) {
-    return `Non vedo una criticità forte aperta adesso. Il punto più delicato da non perdere sono le note sensibili ancora vive nel turno.`;
+    return `Non vedo una criticita forte aperta adesso. Il punto piu delicato da non perdere sono le note sensibili ancora vive nel turno.`;
   }
 
   if (serviceLoad === "steady") {
-    return "Non vedo una criticità forte aperta adesso. Il turno è regolare, ma va tenuto pulito sui primi controlli utili.";
+    return "Non vedo una criticita forte aperta adesso. Il turno e regolare, ma va tenuto pulito sui primi controlli utili.";
   }
 
-  return "In questo momento non emerge una criticità dominante. Il quadro è sotto controllo, ma conviene restare presenti sul primo segnale che cambia ritmo al servizio.";
+  return "In questo momento non sta uscendo una criticita dominante. Il quadro e sotto controllo, ma conviene restare presenti sul primo segnale che cambia ritmo al servizio.";
 }
 
 function buildNextActionForArea(area: NoraOperationalAreaPressure) {
   if (area.level === "high") {
-    return `Parti da ${area.area}, verifica tenuta tavoli, arrivi e distribuzione del carico prima di allargarti al resto del servizio.`;
+    return `Parti da ${area.area} e guarda subito tavoli, arrivi e distribuzione del carico prima di allargarti al resto del servizio.`;
   }
 
-  return `Presidia prima ${area.area} e verifica che il carico resti distribuito senza accumuli sulla fascia più viva.`;
+  return `Parti prima da ${area.area} e verifica che il carico resti distribuito senza accumuli sulla fascia piu viva.`;
 }
 
 function buildNextActionForWaiting(todayStatus?: TodayOperationalStatusLike) {
   const waitingCount = asNumber(todayStatus?.waitingCount);
 
   if (waitingCount >= 4) {
-    return "Controlla subito la lista d'attesa e valuta se redistribuire gli ingressi sulle aree o sulle fasce meno tese.";
+    return "Guarda subito la lista d'attesa e valuta se redistribuire gli ingressi sulle aree o sulle fasce meno tese.";
   }
 
-  return "Dai priorità alla lista d'attesa e verifica se conviene alleggerire il punto più carico prima che salga di pressione.";
+  return "Parti dalla lista d'attesa e verifica se conviene alleggerire il punto piu carico prima che salga di pressione.";
 }
 
 function buildNextActionForIssues() {
-  return "Controlla prima le criticità aperte e chiudi il punto che impatta di più il servizio in corso.";
+  return "Guarda prima le criticita aperte e chiudi il punto che impatta di piu sul servizio in corso.";
 }
 
 function buildNextActionForSpecialNotes(todayStatus?: TodayOperationalStatusLike) {
@@ -341,10 +341,10 @@ function buildNextActionForSpecialNotes(todayStatus?: TodayOperationalStatusLike
   const noteWithArea = specialNotes.find((x) => String(x?.area || "").trim());
 
   if (noteWithArea?.area) {
-    return `Passa prima sulle prenotazioni con note sensibili, soprattutto in ${noteWithArea.area}, e verifica che il reparto sia pronto.`;
+    return `Passa prima sulle prenotazioni con note sensibili, soprattutto in ${noteWithArea.area}, e guarda che il reparto sia pronto.`;
   }
 
-  return "Passa prima sulle prenotazioni con note sensibili e verifica che richieste speciali e accoglienza siano coperte bene.";
+  return "Passa prima sulle prenotazioni con note sensibili e guarda che richieste speciali e accoglienza siano coperte bene.";
 }
 
 function buildStableConcreteCheck(args: {

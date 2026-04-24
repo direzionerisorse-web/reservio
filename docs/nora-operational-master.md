@@ -764,6 +764,7 @@ Step serio aperto in `N.labor.rules.1`:
 - file toccato nello step: `app/api/assistant_v7/assistant_operational_answer_shaping.ts`
 - In `N.human.tone.5` Nora ripulisce anche i passaggi successivi del grounding operativo: meno `subito dopo`, `quadro generale`, `punto di regia` e formule da controllo, piu passaggi brevi e naturali dentro il turno
 - file toccato nello step: `app/api/assistant_v7/assistant_operational_answer_grounding.ts`
+- rifinitura pratica subito dopo: nello stesso grounding operativo Nora ripulisce anche ragioni e prossime mosse base, con meno `presidiare`, `criticita piu visibile`, `quadro stabile` e piu frasi corte tipo `tenere d'occhio`, `parti da`, `guarda`, `prendi in mano`
 - In `N.voice.1` il runtime voce locale/browser usa il profilo `nora_italian_warm_serious`: preferenza per voci italiane femminili/neural quando disponibili, ritmo piu lento, pitch piu adulto e volume leggermente meno aggressivo
 - questo migliora la voce percepita senza introdurre provider premium o segreti nuovi; la qualita finale resta vincolata alle voci installate/supportate dal browser
 - In `N.voice.2` il widget espone una scelta voce per dispositivo nella barra scorciatoie: elenco voci browser disponibili, opzione automatica, prova voce e preferenza salvata in `localStorage`
