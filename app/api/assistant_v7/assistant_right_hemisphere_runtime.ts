@@ -6,6 +6,7 @@ import { buildNoraConversationRhythm } from "./assistant_nora_conversation_rhyth
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workbench";
+import { buildNoraStressPosture } from "./assistant_nora_stress_posture";
 import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
 import { buildNoraOwnerOperatingResponseContractProbe } from "./assistant_nora_owner_operating_response_contract_probe";
@@ -230,9 +231,13 @@ export function buildRightHemispherePromptPayload(args: {
     buildNoraRestaurantApprenticeshipRehearsal({
       restaurantId: args.restaurantId,
     });
+  const noraStressPosture = buildNoraStressPosture({
+    userMessage: args.userMessage,
+  });
   const noraHumanResponseMoves = buildNoraHumanResponseMoves({
     userMessage: args.userMessage,
     conversationalIntelligence: args.conversationalIntelligence,
+    stressPosture: noraStressPosture,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
     regulatedFinalResponseRehearsal: restaurantRegulatedFinalResponseRehearsal,
   });
@@ -809,6 +814,36 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantApprenticeshipRehearsal.warnings,
     noraRestaurantApprenticeshipRehearsalSummary:
       noraRestaurantApprenticeshipRehearsal.summary,
+    noraStressPostureUsed: noraStressPosture.shouldUse,
+    noraStressPostureVersion: noraStressPosture.version,
+    noraStressPostureMode: noraStressPosture.mode,
+    noraStressPostureReason: noraStressPosture.reason,
+    noraStressPostureRegister: noraStressPosture.register,
+    noraStressPostureIgnoreToneNoise:
+      noraStressPosture.shouldIgnoreToneNoise,
+    noraStressPostureKeepOperationalFocus:
+      noraStressPosture.shouldKeepOperationalFocus,
+    noraStressPostureMirrorRestaurantRegister:
+      noraStressPosture.shouldMirrorRestaurantRegister,
+    noraStressPostureHoldBoundaryWithoutMoralizing:
+      noraStressPosture.shouldHoldBoundaryWithoutMoralizing,
+    noraStressPostureOpeningRule: noraStressPosture.openingRule,
+    noraStressPostureResponseRules: noraStressPosture.responseRules,
+    noraStressPostureForbiddenMoves: noraStressPosture.forbiddenMoves,
+    noraStressPostureAuditVerdict: noraStressPosture.audit.verdict,
+    noraStressPostureAuditWarnings: noraStressPosture.audit.warnings,
+    noraStressPostureAuditCheckedCases:
+      noraStressPosture.audit.checkedCases,
+    noraStressPostureIgnoresToneNoise:
+      noraStressPosture.audit.ignoresToneNoise,
+    noraStressPostureAvoidsMoralizing:
+      noraStressPosture.audit.avoidsMoralizing,
+    noraStressPostureKeepsOperationalFocus:
+      noraStressPosture.audit.keepsOperationalFocus,
+    noraStressPostureAvoidsPerformativeVulgarity:
+      noraStressPosture.audit.avoidsPerformativeVulgarity,
+    noraStressPostureBlocksMirrorInsults:
+      noraStressPosture.audit.blocksMirrorInsults,
     noraHumanResponseMovesUsed: noraHumanResponseMoves.shouldUse,
     noraHumanResponseMovesVersion: noraHumanResponseMoves.version,
     noraHumanResponseMovesMove: noraHumanResponseMoves.move,
@@ -1047,6 +1082,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraDataFirstSourceContract.promptBlock,
       noraRestaurantApprenticeship.promptBlock,
       noraRestaurantApprenticeshipRehearsal.promptBlock,
+      noraStressPosture.promptBlock,
       noraHumanResponseMoves.promptBlock,
       noraOwnerOperatingResponseContract.promptBlock,
       noraConversationRhythm.promptBlock,
@@ -1625,6 +1661,36 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraRestaurantApprenticeshipRehearsalWarnings,
     noraRestaurantApprenticeshipRehearsalSummary:
       payload.noraRestaurantApprenticeshipRehearsalSummary,
+    noraStressPostureUsed: payload.noraStressPostureUsed,
+    noraStressPostureVersion: payload.noraStressPostureVersion,
+    noraStressPostureMode: payload.noraStressPostureMode,
+    noraStressPostureReason: payload.noraStressPostureReason,
+    noraStressPostureRegister: payload.noraStressPostureRegister,
+    noraStressPostureIgnoreToneNoise:
+      payload.noraStressPostureIgnoreToneNoise,
+    noraStressPostureKeepOperationalFocus:
+      payload.noraStressPostureKeepOperationalFocus,
+    noraStressPostureMirrorRestaurantRegister:
+      payload.noraStressPostureMirrorRestaurantRegister,
+    noraStressPostureHoldBoundaryWithoutMoralizing:
+      payload.noraStressPostureHoldBoundaryWithoutMoralizing,
+    noraStressPostureOpeningRule: payload.noraStressPostureOpeningRule,
+    noraStressPostureResponseRules: payload.noraStressPostureResponseRules,
+    noraStressPostureForbiddenMoves: payload.noraStressPostureForbiddenMoves,
+    noraStressPostureAuditVerdict: payload.noraStressPostureAuditVerdict,
+    noraStressPostureAuditWarnings: payload.noraStressPostureAuditWarnings,
+    noraStressPostureAuditCheckedCases:
+      payload.noraStressPostureAuditCheckedCases,
+    noraStressPostureIgnoresToneNoise:
+      payload.noraStressPostureIgnoresToneNoise,
+    noraStressPostureAvoidsMoralizing:
+      payload.noraStressPostureAvoidsMoralizing,
+    noraStressPostureKeepsOperationalFocus:
+      payload.noraStressPostureKeepsOperationalFocus,
+    noraStressPostureAvoidsPerformativeVulgarity:
+      payload.noraStressPostureAvoidsPerformativeVulgarity,
+    noraStressPostureBlocksMirrorInsults:
+      payload.noraStressPostureBlocksMirrorInsults,
     noraHumanResponseMovesUsed: payload.noraHumanResponseMovesUsed,
     noraHumanResponseMovesVersion: payload.noraHumanResponseMovesVersion,
     noraHumanResponseMovesMove: payload.noraHumanResponseMovesMove,
@@ -2415,6 +2481,41 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraRestaurantApprenticeshipRehearsalWarnings,
     nora_restaurant_apprenticeship_rehearsal_summary:
       payload.noraRestaurantApprenticeshipRehearsalSummary,
+    nora_stress_posture_used: payload.noraStressPostureUsed,
+    nora_stress_posture_version: payload.noraStressPostureVersion,
+    nora_stress_posture_mode: payload.noraStressPostureMode,
+    nora_stress_posture_reason: payload.noraStressPostureReason,
+    nora_stress_posture_register: payload.noraStressPostureRegister,
+    nora_stress_posture_ignore_tone_noise:
+      payload.noraStressPostureIgnoreToneNoise,
+    nora_stress_posture_keep_operational_focus:
+      payload.noraStressPostureKeepOperationalFocus,
+    nora_stress_posture_mirror_restaurant_register:
+      payload.noraStressPostureMirrorRestaurantRegister,
+    nora_stress_posture_hold_boundary_without_moralizing:
+      payload.noraStressPostureHoldBoundaryWithoutMoralizing,
+    nora_stress_posture_opening_rule:
+      payload.noraStressPostureOpeningRule,
+    nora_stress_posture_response_rules:
+      payload.noraStressPostureResponseRules,
+    nora_stress_posture_forbidden_moves:
+      payload.noraStressPostureForbiddenMoves,
+    nora_stress_posture_audit_verdict:
+      payload.noraStressPostureAuditVerdict,
+    nora_stress_posture_audit_warnings:
+      payload.noraStressPostureAuditWarnings,
+    nora_stress_posture_audit_checked_cases:
+      payload.noraStressPostureAuditCheckedCases,
+    nora_stress_posture_ignores_tone_noise:
+      payload.noraStressPostureIgnoresToneNoise,
+    nora_stress_posture_avoids_moralizing:
+      payload.noraStressPostureAvoidsMoralizing,
+    nora_stress_posture_keeps_operational_focus:
+      payload.noraStressPostureKeepsOperationalFocus,
+    nora_stress_posture_avoids_performative_vulgarity:
+      payload.noraStressPostureAvoidsPerformativeVulgarity,
+    nora_stress_posture_blocks_mirror_insults:
+      payload.noraStressPostureBlocksMirrorInsults,
     nora_human_response_moves_used: payload.noraHumanResponseMovesUsed,
     nora_human_response_moves_version: payload.noraHumanResponseMovesVersion,
     nora_human_response_moves_move: payload.noraHumanResponseMovesMove,

@@ -558,6 +558,11 @@
 - In `N.human.tone.3` Nora pulisce anche le superfici di supporto fuori dal cuore LLM: widget fallback su dashboard/cockpit, fallback Cockpit live server-side e testi prenotazioni di conferma, errore e doppione
 - `N.human.tone.3` toglie altro linguaggio da pannello e da sistema: meno `analisi cockpit`, meno `registrata nel sistema`, meno frasi dure da backoffice; piu voce corta e locale nei punti che l'utente vede subito
 - file toccati: `components/assistant-widget/text-helpers.ts`, `route.ts`, `reservations/formatters.ts`, `reservations/flows.ts`
+- In `N.human.stress.1` Nora espone una postura esplicita sotto stress: riconosce pressione vera del servizio, lessico ruvido da locale e attacco personale, ma resta sul punto operativo senza moralizzare
+- nuovo helper: `app/api/assistant_v7/assistant_nora_stress_posture.ts`
+- `N.human.stress.1` entra nell'emisfero destro e nei meta/log, cosi il comportamento resta leggibile e verificabile fuori dal monolite
+- Nora puo ora parlare piu diretta quando il locale e nel casino, puo reggere parolacce e sfoghi come rumore di servizio, ma non copia insulti o volgarita pesanti per fare scena
+- `assistant_interlocutor_adaptation.ts` e `assistant_guidance_distress.ts` leggono meglio segnali reali del ristoratore come `siamo in merda`, `non siamo allineati`, `non ti incazzare` e `cliente rompicoglioni`
 - In `N.voice.1` la voce locale/browser di Nora usa il profilo `nora_italian_warm_serious`: preferisce voci italiane femminili/neural disponibili e imposta cadenza piu calda, seria e meno squillante
 - In `N.voice.2` ogni dispositivo puo scegliere la propria voce Nora dal widget, provarla e salvarla localmente; resta senza costi API e con fallback automatico
 - correzione pratica successiva: quando esiste `Google italiano`, Nora smette di proporre le altre voci browser peggiori e resta fissata sulla meno peggio disponibile

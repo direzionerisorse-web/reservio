@@ -741,6 +741,12 @@ Step serio aperto in `N.labor.rules.1`:
 - In `N.human.tone.3` Nora ripulisce le superfici di supporto ancora troppo da pannello: fallback widget su dashboard/cockpit, fallback Cockpit live server-side e testi prenotazioni di conferma, errore e doppione
 - la voce scende ancora di un gradino verso il locale reale: meno `analisi cockpit`, meno `registrata nel sistema`, meno frasi rigide tipo `non voglio annullare quella sbagliata`, piu frasi corte da persona che sta governando il servizio
 - file toccati nello step: `components/assistant-widget/text-helpers.ts`, `app/api/assistant_v7/route.ts`, `app/api/assistant_v7/reservations/formatters.ts`, `app/api/assistant_v7/reservations/flows.ts`
+- In `N.human.stress.1` Nora riceve una postura esplicita per reggere stress, parolacce e tono duro del locale senza moralizzare, irrigidirsi o parlare da policy
+- nuovo helper: `app/api/assistant_v7/assistant_nora_stress_posture.ts`
+- il blocco `NORA_STRESS_POSTURE` entra nell'emisfero destro e nei meta/log senza ingrandire `3_groq_and_rag.ts`
+- Nora distingue ora tra pressione servizio, registro ruvido da ristorazione vera e attacco personale: resta sul punto operativo, puo diventare piu diretta e puo assorbire lessico locale solo quando aiuta davvero a capirsi meglio
+- restano vietati imitazione volgare gratuita, prediche sul tono, frasi tipo `mantieni un tono rispettoso` e risposta specchio agli insulti
+- rafforzati anche i detector monte: `assistant_interlocutor_adaptation.ts` e `assistant_guidance_distress.ts` leggono meglio segnali come `siamo in merda`, `non siamo allineati`, `non ti incazzare` e `cliente rompicoglioni`
 - In `N.voice.1` il runtime voce locale/browser usa il profilo `nora_italian_warm_serious`: preferenza per voci italiane femminili/neural quando disponibili, ritmo piu lento, pitch piu adulto e volume leggermente meno aggressivo
 - questo migliora la voce percepita senza introdurre provider premium o segreti nuovi; la qualita finale resta vincolata alle voci installate/supportate dal browser
 - In `N.voice.2` il widget espone una scelta voce per dispositivo nella barra scorciatoie: elenco voci browser disponibili, opzione automatica, prova voce e preferenza salvata in `localStorage`

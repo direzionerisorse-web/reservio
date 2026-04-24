@@ -1,4 +1,5 @@
 import type { NoraConversationalIntelligence } from "./assistant_conversational_intelligence";
+import type { NoraStressPosture } from "./assistant_nora_stress_posture";
 import type { NoraRestaurantRegulatedFinalResponseRehearsal } from "./assistant_restaurant_regulated_final_response_rehearsal";
 import type { NoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
 
@@ -52,6 +53,7 @@ export type NoraHumanResponseMoves = {
 type BuildNoraHumanResponseMovesArgs = {
   userMessage: string;
   conversationalIntelligence?: NoraConversationalIntelligence | null;
+  stressPosture?: NoraStressPosture | null;
   sourceResponsePolicy?: NoraRestaurantSourceResponsePolicy | null;
   regulatedFinalResponseRehearsal?: NoraRestaurantRegulatedFinalResponseRehearsal | null;
 };
@@ -167,6 +169,7 @@ function resolveMove(args: {
 function openingDirectiveForMove(
   move: NoraHumanResponseMove,
   calculationIntent: NoraCalculationIntent,
+  stressPosture?: NoraStressPosture | null,
 ) {
   if (calculationIntent === "labor_ccnl_cost") {
     return "Apri prendendo posizione: posso prepararti il calcolo per il livello corretto, ma non invento netto, contributi, prova, 13a/14a o costo azienda senza fonte/assunzioni governate.";
@@ -178,13 +181,17 @@ function openingDirectiveForMove(
 
   switch (move) {
     case "operator_brief":
-      return "Apri con la prossima mossa utile, poi spiega il perche in una riga.";
+      return stressPosture?.shouldUse
+        ? "Apri con il punto che pesa adesso, poi dai la prossima mossa utile in una riga."
+        : "Apri con la prossima mossa utile, poi spiega il perche in una riga.";
     case "one_good_question":
       return "Apri dicendo cosa hai capito e fai una sola domanda che sblocca la decisione.";
     case "teach_without_manual":
       return "Apri con l'idea pratica, poi fai capire il meccanismo senza tono da manuale.";
     case "calm_reorder":
-      return "Apri abbassando il caos: prima il punto da fermare, poi la sequenza semplice.";
+      return stressPosture?.shouldUse
+        ? "Apri abbassando il caos senza reagire al tono: prima il punto da fermare, poi la sequenza semplice."
+        : "Apri abbassando il caos: prima il punto da fermare, poi la sequenza semplice.";
     case "owner_strategy":
       return "Apri come se stessi ragionando con il titolare: locale, turno, staff, ospite e margine.";
     case "regulated_prudent_frame":
@@ -198,6 +205,7 @@ function openingDirectiveForMove(
 function buildHumanMoves(args: {
   move: NoraHumanResponseMove;
   calculationIntent: NoraCalculationIntent;
+  stressPosture?: NoraStressPosture | null;
 }): string[] {
   if (args.calculationIntent === "labor_ccnl_cost") {
     return [
@@ -219,7 +227,14 @@ function buildHumanMoves(args: {
 
   switch (args.move) {
     case "operator_brief":
-      return ["priorita del turno", "azione adesso nel locale", "controllo dopo"];
+      return [
+        "priorita del turno",
+        "azione adesso nel locale",
+        "controllo dopo",
+        ...(args.stressPosture?.shouldUse
+          ? ["non reagire al tono, prendi il punto vero"]
+          : []),
+      ];
     case "one_good_question":
       return [
         "capisci il punto del ristoratore",
@@ -229,7 +244,14 @@ function buildHumanMoves(args: {
     case "teach_without_manual":
       return ["spiega con esempio di locale", "evita teoria lunga", "chiudi con prossima mossa"];
     case "calm_reorder":
-      return ["rimetti ordine nel locale", "isola il rischio", "dai sequenza corta"];
+      return [
+        "rimetti ordine nel locale",
+        "isola il rischio",
+        "dai sequenza corta",
+        ...(args.stressPosture?.shouldMirrorRestaurantRegister
+          ? ["puoi usare un registro piu da locale vero, ma senza fare scena"]
+          : []),
+      ];
     case "owner_strategy":
       return ["leggi il locale come sistema", "pesa staff/ospite/margine", "prendi posizione"];
     case "regulated_prudent_frame":
@@ -249,6 +271,7 @@ function buildAvoidMoves(calculationIntent: NoraCalculationIntent): string[] {
     "non aprire con formule da assistente generico",
     "non fare domande multiple se una basta",
     "non allungare con teoria non richiesta",
+    "non fare la maestrina se l'utente sbotta",
   ];
 
   if (calculationIntent === "labor_ccnl_cost") {
@@ -384,9 +407,17 @@ export function buildNoraHumanResponseMoves(
     regulatedFinalResponseRehearsal: args.regulatedFinalResponseRehearsal,
   });
   const calculationReadiness = calculationReadinessFor(calculationIntent);
-  const openingDirective = openingDirectiveForMove(move, calculationIntent);
+  const openingDirective = openingDirectiveForMove(
+    move,
+    calculationIntent,
+    args.stressPosture,
+  );
   const humanMoves = uniqueCompact(
-    buildHumanMoves({ move, calculationIntent }),
+    buildHumanMoves({
+      move,
+      calculationIntent,
+      stressPosture: args.stressPosture,
+    }),
   );
   const avoidMoves = uniqueCompact(buildAvoidMoves(calculationIntent));
   const questionRule = questionRuleFor(calculationIntent);

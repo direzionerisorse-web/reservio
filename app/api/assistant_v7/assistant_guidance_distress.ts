@@ -132,7 +132,12 @@ export function detectGuidanceDistressIntent(
   if (
     [
       /\bsono incasinat[oa]\b/,
+      /\bsiamo incasinat[oi]\b/,
       /\bsono nel casino\b/,
+      /\bsiamo in merda\b/,
+      /\bnon siamo allineat[oi]\b/,
+      /\bnon ti incazzare\b/,
+      /\bcliente rompicoglion[ei]\b/,
       /\bnon ci sto capendo niente\b/,
       /\bnon ci sto dietro\b/,
       /\bsto scoppiando\b/,
