@@ -572,6 +572,7 @@
 - nuovo helper: `app/api/assistant_v7/assistant_nora_restaurant_learning_hints.ts`
 - `N.learning.soft.1` entra nell'emisfero destro e nei meta/log come corsia intermedia prima del vero apprendimento da esito: niente DB nuovo, niente regole rigide, solo letture morbide e tenant-specific
 - hint ammessi: proprietario + checkpoint chiari, squadra rimessa in asse presto, riordini lasciati visibili, eventi preparati con anticipo, punti HACCP chiusi in fretta
+- rifinitura pratica subito dopo: gli hint locali possono ora pesare anche in `assistant_nora_owner_operating_response_contract.ts` e `assistant_nora_conversation_rhythm.ts`, cosi Nora chiude piu spesso con una mossa davvero piu adatta al locale
 - In `N.voice.1` la voce locale/browser di Nora usa il profilo `nora_italian_warm_serious`: preferisce voci italiane femminili/neural disponibili e imposta cadenza piu calda, seria e meno squillante
 - In `N.voice.2` ogni dispositivo puo scegliere la propria voce Nora dal widget, provarla e salvarla localmente; resta senza costi API e con fallback automatico
 - correzione pratica successiva: quando esiste `Google italiano`, Nora smette di proporre le altre voci browser peggiori e resta fissata sulla meno peggio disponibile

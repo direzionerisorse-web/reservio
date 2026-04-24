@@ -260,6 +260,7 @@ export function buildRightHemispherePromptPayload(args: {
       truthProvenanceContract: noraTruthProvenanceContract,
       dataFirstSourceContract: noraDataFirstSourceContract,
       humanResponseMoves: noraHumanResponseMoves,
+      learningHints: noraRestaurantLearningHints,
       sourceResponsePolicy: restaurantSourceResponsePolicy,
     });
   const noraConversationRhythm = buildNoraConversationRhythm({
@@ -268,6 +269,7 @@ export function buildRightHemispherePromptPayload(args: {
     interlocutorAdaptation: args.interlocutorAdaptation,
     humanResponseMoves: noraHumanResponseMoves,
     ownerOperatingResponseContract: noraOwnerOperatingResponseContract,
+    learningHints: noraRestaurantLearningHints,
     memoryContextItems: args.memoryContextItems,
     memoryDayContextItems: args.memoryDayContextItems,
   });

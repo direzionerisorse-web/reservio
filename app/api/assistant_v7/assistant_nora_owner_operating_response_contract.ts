@@ -1,5 +1,6 @@
 import type { NoraDataFirstSourceContract } from "./assistant_nora_data_first_source_contract";
 import type { NoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
+import type { NoraRestaurantLearningHints } from "./assistant_nora_restaurant_learning_hints";
 import type { NoraRestaurantApprenticeship } from "./assistant_nora_restaurant_apprenticeship";
 import type { NoraTruthProvenanceContract } from "./assistant_nora_truth_provenance_contract";
 import type { NoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
@@ -53,6 +54,7 @@ type BuildNoraOwnerOperatingResponseContractArgs = {
   truthProvenanceContract: NoraTruthProvenanceContract;
   dataFirstSourceContract: NoraDataFirstSourceContract;
   humanResponseMoves: NoraHumanResponseMoves;
+  learningHints?: NoraRestaurantLearningHints | null;
   sourceResponsePolicy: NoraRestaurantSourceResponsePolicy;
 };
 
@@ -207,7 +209,11 @@ function buildBlockingQuestion(args: BuildNoraOwnerOperatingResponseContractArgs
 function buildNextMoveLine(args: {
   mode: NoraOwnerOperatingResponseMode;
   apprenticeship: NoraRestaurantApprenticeship;
+  learningHints?: NoraRestaurantLearningHints | null;
 }) {
+  const learningHint = args.learningHints?.hints[0]?.hintLine || "";
+  if (learningHint) return `Prossima mossa: ${learningHint}`;
+
   const scenarioNextMove = args.apprenticeship.scenarios[0]?.nextMove;
   if (scenarioNextMove) return `Prossima mossa: ${scenarioNextMove}.`;
 
@@ -227,10 +233,12 @@ function buildUsefulOutput(args: {
   mode: NoraOwnerOperatingResponseMode;
   apprenticeship: NoraRestaurantApprenticeship;
   dataFirstSourceContract: NoraDataFirstSourceContract;
+  learningHints?: NoraRestaurantLearningHints | null;
 }): string[] {
   const scenarioOutput = args.apprenticeship.scenarios[0]?.outputShape;
   const outputs = compact([
     scenarioOutput || "",
+    args.learningHints?.hints[0]?.label || "",
     ...args.dataFirstSourceContract.allowedOutputs,
   ], 5);
 
@@ -380,11 +388,13 @@ export function buildNoraOwnerOperatingResponseContract(
   const nextMoveLine = buildNextMoveLine({
     mode,
     apprenticeship: args.apprenticeship,
+    learningHints: args.learningHints,
   });
   const usefulOutput = buildUsefulOutput({
     mode,
     apprenticeship: args.apprenticeship,
     dataFirstSourceContract: args.dataFirstSourceContract,
+    learningHints: args.learningHints,
   });
   const forbiddenMoves = buildForbiddenMoves(args);
   const audit = buildAudit({

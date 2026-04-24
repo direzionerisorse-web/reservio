@@ -2,6 +2,7 @@ import type { NoraConversationalIntelligence } from "./assistant_conversational_
 import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
 import type { NoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import type { NoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
+import type { NoraRestaurantLearningHints } from "./assistant_nora_restaurant_learning_hints";
 import type { TenantRestaurantMemoryItem } from "./assistant_tenant_restaurant_convergence";
 
 export type NoraConversationRhythmCadence =
@@ -44,6 +45,7 @@ type BuildNoraConversationRhythmArgs = {
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
   humanResponseMoves: NoraHumanResponseMoves;
   ownerOperatingResponseContract: NoraOwnerOperatingResponseContract;
+  learningHints?: NoraRestaurantLearningHints | null;
   memoryContextItems?: TenantRestaurantMemoryItem[] | null;
   memoryDayContextItems?: TenantRestaurantMemoryItem[] | null;
 };
@@ -165,9 +167,14 @@ function interactionRuleFor(cadence: NoraConversationRhythmCadence) {
 function memoryUseFor(args: BuildNoraConversationRhythmArgs) {
   const memoryCount =
     (args.memoryContextItems?.length ?? 0) + (args.memoryDayContextItems?.length ?? 0);
+  const learningHint = args.learningHints?.hints[0]?.label || "";
 
   if (memoryCount <= 0) {
     return "Nessuna memoria tenant utilizzabile: non fingere familiarita con abitudini del locale.";
+  }
+
+  if (learningHint) {
+    return `Memoria tenant disponibile: usala per rendere la risposta specifica al locale. Tieni anche presente questo segnale morbido: ${learningHint}.`;
   }
 
   return "Memoria tenant disponibile: usala per rendere la risposta specifica al locale, ma non inventare procedure, preferenze o decisioni non presenti.";
