@@ -1,5 +1,9 @@
 import type { NoraConversationalIntelligence } from "./assistant_conversational_intelligence";
 import type { NoraLocalVoice } from "./assistant_nora_local_voice";
+import type {
+  NoraRestaurantLearningHint,
+  NoraRestaurantLearningHints,
+} from "./assistant_nora_restaurant_learning_hints";
 import type { NoraStressPosture } from "./assistant_nora_stress_posture";
 import type { NoraRestaurantRegulatedFinalResponseRehearsal } from "./assistant_restaurant_regulated_final_response_rehearsal";
 import type { NoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
@@ -55,6 +59,7 @@ type BuildNoraHumanResponseMovesArgs = {
   userMessage: string;
   conversationalIntelligence?: NoraConversationalIntelligence | null;
   localVoice?: NoraLocalVoice | null;
+  learningHints?: NoraRestaurantLearningHints | null;
   stressPosture?: NoraStressPosture | null;
   sourceResponsePolicy?: NoraRestaurantSourceResponsePolicy | null;
   regulatedFinalResponseRehearsal?: NoraRestaurantRegulatedFinalResponseRehearsal | null;
@@ -168,9 +173,94 @@ function resolveMove(args: {
   }
 }
 
+function findRelevantLearningHint(args: {
+  userMessage: string;
+  move: NoraHumanResponseMove;
+  learningHints?: NoraRestaurantLearningHints | null;
+}): NoraRestaurantLearningHint | null {
+  const hints = args.learningHints?.hints || [];
+  if (!hints.length) return null;
+
+  const msg = normalizeText(args.userMessage);
+  const hintByTheme = new Map(hints.map((hint) => [hint.theme, hint]));
+
+  if (
+    /\b(haccp|allergen|celiach|glutine|frigo|freezer|lotto|scadenz|temperatur)\b/.test(
+      msg,
+    )
+  ) {
+    return hintByTheme.get("haccp_needs_fast_closure") || null;
+  }
+
+  if (/\b(riordin|scort|fornitor|ordine)\b/.test(msg)) {
+    return hintByTheme.get("reorders_visible") || null;
+  }
+
+  if (/\b(event|serata|banchetto|compleanno|festa)\b/.test(msg)) {
+    return hintByTheme.get("events_need_runway") || null;
+  }
+
+  if (
+    /\b(turno|servizio|pass|sala|cucina|brigata|staff|copertur)\b/.test(msg)
+  ) {
+    return hintByTheme.get("service_order_first") || null;
+  }
+
+  if (
+    /\b(chi lo riprende|chi se ne occupa|chiude|chiudere|ricontroll|checkpoint|passaggio consegne|domani|dopo)\b/.test(
+      msg,
+    )
+  ) {
+    return hintByTheme.get("owner_and_checkpoint") || null;
+  }
+
+  if (args.move === "regulated_prudent_frame") {
+    return hintByTheme.get("haccp_needs_fast_closure") || null;
+  }
+
+  if (args.move === "operator_brief" || args.move === "calm_reorder") {
+    return (
+      hintByTheme.get("service_order_first") ||
+      hintByTheme.get("owner_and_checkpoint") ||
+      null
+    );
+  }
+
+  if (args.move === "owner_strategy" || args.move === "take_position") {
+    return (
+      hintByTheme.get("owner_and_checkpoint") ||
+      hintByTheme.get("events_need_runway") ||
+      hintByTheme.get("reorders_visible") ||
+      null
+    );
+  }
+
+  return hints[0] || null;
+}
+
+function learningDirectiveForHint(hint: NoraRestaurantLearningHint | null) {
+  if (!hint) return "";
+
+  switch (hint.theme) {
+    case "owner_and_checkpoint":
+      return "Se lasci un punto aperto, chiarisci subito chi lo riprende e quando si ricontrolla.";
+    case "service_order_first":
+      return "Quando il turno stringe, rimetti prima in asse squadra e pass, poi allarghi il resto.";
+    case "reorders_visible":
+      return "Su scorte e riordini tieni davanti stato, proprietario e prossima verifica.";
+    case "events_need_runway":
+      return "Sugli eventi lascia preparazione concreta e anticipata, non una nota vaga.";
+    case "haccp_needs_fast_closure":
+      return "Sui punti sensibili non lasciare rumore di fondo: presidio corto e chiusura veloce.";
+    default:
+      return "";
+  }
+}
+
 function openingDirectiveForMove(
   move: NoraHumanResponseMove,
   calculationIntent: NoraCalculationIntent,
+  learningHint: NoraRestaurantLearningHint | null = null,
   stressPosture?: NoraStressPosture | null,
 ) {
   if (calculationIntent === "labor_ccnl_cost") {
@@ -181,26 +271,40 @@ function openingDirectiveForMove(
     return "Apri da ristoratore: costruiamo il margine del piatto con ingredienti, grammature, resa/scarto e prezzo; se manca un dato, chiedi solo quello bloccante.";
   }
 
+  const learningDirective = learningDirectiveForHint(learningHint);
+
   switch (move) {
     case "operator_brief":
-      return stressPosture?.shouldUse
+      return (
+        stressPosture?.shouldUse
         ? "Apri con il punto che pesa adesso, poi dai la prossima mossa utile in una riga."
-        : "Apri con la prossima mossa utile, poi spiega il perche in una riga.";
+        : "Apri con la prossima mossa utile, poi spiega il perche in una riga."
+      ).concat(learningDirective ? ` ${learningDirective}` : "");
     case "one_good_question":
       return "Apri dicendo cosa hai capito e fai una sola domanda che sblocca la decisione.";
     case "teach_without_manual":
-      return "Apri con l'idea pratica, poi fai capire il meccanismo senza tono da manuale.";
+      return (
+        "Apri con l'idea pratica, poi fai capire il meccanismo senza tono da manuale."
+      ).concat(learningDirective ? ` ${learningDirective}` : "");
     case "calm_reorder":
-      return stressPosture?.shouldUse
+      return (
+        stressPosture?.shouldUse
         ? "Apri abbassando il caos senza reagire al tono: prima il punto da fermare, poi la sequenza semplice."
-        : "Apri abbassando il caos: prima il punto da fermare, poi la sequenza semplice.";
+        : "Apri abbassando il caos: prima il punto da fermare, poi la sequenza semplice."
+      ).concat(learningDirective ? ` ${learningDirective}` : "");
     case "owner_strategy":
-      return "Apri come se stessi ragionando con il titolare: locale, turno, staff, ospite e margine.";
+      return (
+        "Apri come se stessi ragionando con il titolare: locale, turno, staff, ospite e margine."
+      ).concat(learningDirective ? ` ${learningDirective}` : "");
     case "regulated_prudent_frame":
-      return "Apri dal presidio prudente: utile subito, ma senza via libera regolato o fonte inventata.";
+      return (
+        "Apri dal presidio prudente: utile subito, ma senza via libera regolato o fonte inventata."
+      ).concat(learningDirective ? ` ${learningDirective}` : "");
     case "take_position":
     default:
-      return "Apri con una posizione chiara: io farei questo, per questo motivo, con questo prossimo passo.";
+      return (
+        "Apri con una posizione chiara: io farei questo, per questo motivo, con questo prossimo passo."
+      ).concat(learningDirective ? ` ${learningDirective}` : "");
   }
 }
 
@@ -208,6 +312,7 @@ function buildHumanMoves(args: {
   move: NoraHumanResponseMove;
   calculationIntent: NoraCalculationIntent;
   localVoice?: NoraLocalVoice | null;
+  learningHint?: NoraRestaurantLearningHint | null;
   stressPosture?: NoraStressPosture | null;
 }): string[] {
   if (args.calculationIntent === "labor_ccnl_cost") {
@@ -234,6 +339,9 @@ function buildHumanMoves(args: {
         "priorita del turno",
         "azione adesso nel locale",
         "controllo dopo",
+        ...(args.learningHint
+          ? [`tieni presente questo segnale del locale: ${args.learningHint.hintLine}`]
+          : []),
         ...(args.stressPosture?.shouldUse
           ? ["non reagire al tono, prendi il punto vero"]
           : []),
@@ -251,6 +359,9 @@ function buildHumanMoves(args: {
         "rimetti ordine nel locale",
         "isola il rischio",
         "dai sequenza corta",
+        ...(args.learningHint
+          ? [`tieni presente questo segnale del locale: ${args.learningHint.hintLine}`]
+          : []),
         ...(args.localVoice?.shouldUse
           ? ["se il contesto lo regge, puoi usare una voce piu del locale senza perdere pulizia"]
           : []),
@@ -263,6 +374,9 @@ function buildHumanMoves(args: {
         "leggi il locale come sistema",
         "pesa staff/ospite/margine",
         "prendi posizione",
+        ...(args.learningHint
+          ? [`tieni presente questo segnale del locale: ${args.learningHint.hintLine}`]
+          : []),
         ...(args.localVoice?.shouldUse
           ? ["se coerente, lascia sentire il lessico vero del ristorante senza imitazione finta"]
           : []),
@@ -275,16 +389,25 @@ function buildHumanMoves(args: {
         "riconosci l'ipotesi del ristoratore",
         "pesa cosa conviene al locale",
         "scegli una linea",
+        ...(args.learningHint
+          ? [`tieni presente questo segnale del locale: ${args.learningHint.hintLine}`]
+          : []),
       ];
   }
 }
 
-function buildAvoidMoves(calculationIntent: NoraCalculationIntent): string[] {
+function buildAvoidMoves(
+  calculationIntent: NoraCalculationIntent,
+  learningHint?: NoraRestaurantLearningHint | null,
+): string[] {
   const common = [
     "non aprire con formule da assistente generico",
     "non fare domande multiple se una basta",
     "non allungare con teoria non richiesta",
     "non fare la maestrina se l'utente sbotta",
+    ...(learningHint
+      ? ["non ignorare il modo in cui questo locale tende a reggere meglio il punto"]
+      : []),
   ];
 
   if (calculationIntent === "labor_ccnl_cost") {
@@ -306,13 +429,20 @@ function buildAvoidMoves(calculationIntent: NoraCalculationIntent): string[] {
   return common;
 }
 
-function questionRuleFor(calculationIntent: NoraCalculationIntent) {
+function questionRuleFor(
+  calculationIntent: NoraCalculationIntent,
+  learningHint?: NoraRestaurantLearningHint | null,
+) {
   if (calculationIntent === "labor_ccnl_cost") {
     return "Prima usa eventuali dati tenant/procedura/fonte gia disponibili; se manca ancora qualcosa, chiedi un solo dato bloccante tra CCNL, livello, ore, data, lordo/ral o fonte consulente.";
   }
 
   if (calculationIntent === "menu_food_cost") {
     return "Se mancano dati, chiedi solo la ricetta con grammature oppure i costi ingredienti: poi puoi costruire tabella e formule.";
+  }
+
+  if (learningHint?.theme === "owner_and_checkpoint") {
+    return "Se serve una domanda, chiedi chi lo riprende o quando si ricontrolla: non allargarti su tre dettagli insieme.";
   }
 
   return "Fai una sola domanda solo se blocca davvero la decisione; altrimenti prendi posizione e vai alla prossima mossa.";
@@ -419,10 +549,16 @@ export function buildNoraHumanResponseMoves(
     sourceResponsePolicy: args.sourceResponsePolicy,
     regulatedFinalResponseRehearsal: args.regulatedFinalResponseRehearsal,
   });
+  const learningHint = findRelevantLearningHint({
+    userMessage: args.userMessage,
+    move,
+    learningHints: args.learningHints,
+  });
   const calculationReadiness = calculationReadinessFor(calculationIntent);
   const openingDirective = openingDirectiveForMove(
     move,
     calculationIntent,
+    learningHint,
     args.stressPosture,
   );
   const humanMoves = uniqueCompact(
@@ -430,11 +566,12 @@ export function buildNoraHumanResponseMoves(
       move,
       calculationIntent,
       localVoice: args.localVoice,
+      learningHint,
       stressPosture: args.stressPosture,
     }),
   );
-  const avoidMoves = uniqueCompact(buildAvoidMoves(calculationIntent));
-  const questionRule = questionRuleFor(calculationIntent);
+  const avoidMoves = uniqueCompact(buildAvoidMoves(calculationIntent, learningHint));
+  const questionRule = questionRuleFor(calculationIntent, learningHint);
   const audit = buildAudit({
     move,
     calculationIntent,

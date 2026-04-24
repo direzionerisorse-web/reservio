@@ -250,6 +250,7 @@ export function buildRightHemispherePromptPayload(args: {
     userMessage: args.userMessage,
     conversationalIntelligence: args.conversationalIntelligence,
     localVoice: noraLocalVoice,
+    learningHints: noraRestaurantLearningHints,
     stressPosture: noraStressPosture,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
     regulatedFinalResponseRehearsal: restaurantRegulatedFinalResponseRehearsal,

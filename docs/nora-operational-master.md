@@ -759,6 +759,7 @@ Step serio aperto in `N.labor.rules.1`:
 - questi hint restano morbidi e tenant-specific: proprietario + checkpoint chiari, squadra rimessa in asse presto, riordini lasciati visibili, eventi preparati prima e punti HACCP chiusi in fretta
 - non e ancora autoapprendimento da esito finale: e una corsia intermedia che aiuta Nora a scegliere meglio la prossima mossa usando segnali gia presenti e coerenti
 - rifinitura pratica subito dopo: `N.learning.soft.1` pesa ora anche nella chiusura della risposta owner/rhythm, cosi gli hint locali non restano solo nei meta ma possono guidare prossima mossa e taglio finale quando coerenti
+- rifinitura pratica successiva: gli stessi hint locali pesano ora anche dentro `assistant_nora_human_response_moves.ts`, cosi Nora puo impostare meglio apertura, domanda e prossima manovra gia dalla postura iniziale, non solo nella chiusura
 - In `N.voice.1` il runtime voce locale/browser usa il profilo `nora_italian_warm_serious`: preferenza per voci italiane femminili/neural quando disponibili, ritmo piu lento, pitch piu adulto e volume leggermente meno aggressivo
 - questo migliora la voce percepita senza introdurre provider premium o segreti nuovi; la qualita finale resta vincolata alle voci installate/supportate dal browser
 - In `N.voice.2` il widget espone una scelta voce per dispositivo nella barra scorciatoie: elenco voci browser disponibili, opzione automatica, prova voce e preferenza salvata in `localStorage`
