@@ -299,6 +299,9 @@ Stato reale da assumere come base:
 - `N.human.tone.2` ha ripulito anche il primo contatto piu visibile: help senza LLM, smalltalk, capability meta, fallback generico, fallback Director/Cockpit e quick action `/admin`
 - obiettivo chiuso nello step: Nora deve attaccare piu dal punto operativo e meno da formule tipo `posso aiutarti su...`, `dashboard` o spiegazioni meta sul manuale
 - file toccati nello step: `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`, `app/api/assistant_v7/assistant_meta_capability.ts`, `components/AssistantWidget.tsx`
+- `N.human.tone.3` ha ripulito un secondo strato di superfici visibili: widget fallback su dashboard/cockpit, fallback Cockpit live server-side e testi prenotazioni di conferma, errore e doppione
+- obiettivo chiuso nello step: meno frasi da pannello o backoffice (`analisi cockpit`, `registrata nel sistema`, formulazioni rigide da selezione/annullo), piu voce corta e locale nei messaggi di supporto
+- file toccati nello step: `components/assistant-widget/text-helpers.ts`, `app/api/assistant_v7/route.ts`, `app/api/assistant_v7/reservations/formatters.ts`, `app/api/assistant_v7/reservations/flows.ts`
 - correzione pratica successiva: eliminare anche espressioni rigide o da schema mentale Nora tipo `collo di bottiglia`, `quadro operativo aperto`, `direttrice operativa digitale` quando nella voce utente suonano artificiali
 - linea viva confermata: Nora deve parlare come una persona capace dentro il locale, non come un sistema che descrive il proprio framework
 - `N.voice.1` ha introdotto il profilo voce `nora_italian_warm_serious` in `lib/voice/localVoiceRuntime.ts`: preferenza per voci italiane femminili/neural, parlato piu lento, piu caldo e piu serio sui runtime browser/local

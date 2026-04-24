@@ -555,6 +555,9 @@
 - In `N.human.tone.2` Nora pulisce il primo strato di contatto piu visibile: help senza LLM, smalltalk, capability meta, fallback generico, Director/Cockpit fallback e quick action `/admin`
 - `N.human.tone.2` sposta la voce da pannello che si presenta a presenza operativa del locale: meno `posso aiutarti su`, niente `dashboard`, meno meta sul manuale e piu aggancio diretto al punto da chiudere
 - file toccati: `assistant_groq_fallback_helpers.ts`, `assistant_meta_capability.ts`, `components/AssistantWidget.tsx`
+- In `N.human.tone.3` Nora pulisce anche le superfici di supporto fuori dal cuore LLM: widget fallback su dashboard/cockpit, fallback Cockpit live server-side e testi prenotazioni di conferma, errore e doppione
+- `N.human.tone.3` toglie altro linguaggio da pannello e da sistema: meno `analisi cockpit`, meno `registrata nel sistema`, meno frasi dure da backoffice; piu voce corta e locale nei punti che l'utente vede subito
+- file toccati: `components/assistant-widget/text-helpers.ts`, `route.ts`, `reservations/formatters.ts`, `reservations/flows.ts`
 - In `N.voice.1` la voce locale/browser di Nora usa il profilo `nora_italian_warm_serious`: preferisce voci italiane femminili/neural disponibili e imposta cadenza piu calda, seria e meno squillante
 - In `N.voice.2` ogni dispositivo puo scegliere la propria voce Nora dal widget, provarla e salvarla localmente; resta senza costi API e con fallback automatico
 - correzione pratica successiva: quando esiste `Google italiano`, Nora smette di proporre le altre voci browser peggiori e resta fissata sulla meno peggio disponibile

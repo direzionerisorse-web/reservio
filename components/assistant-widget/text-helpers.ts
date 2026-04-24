@@ -160,19 +160,19 @@ export function buildContextAwareFallback(
     if (asksGenericHelp) {
       return compactOperationalReply({
         intro:
-          "Da qui ti aiuto a leggere il quadro operativo senza farti perdere tempo.",
+          "Da qui leggiamo al volo dove oggi il locale ti puo sporcare il servizio.",
         priority:
           "capire dove oggi c'è più pressione tra sala, prenotazioni e squadra",
         action:
-          "posso darti un riepilogo operativo, dirti il primo controllo da fare o portarti sulla schermata giusta",
+          "posso leggerti il quadro, dirti il primo controllo da fare o stringere subito sul punto piu caldo",
         note:
-          "se vuoi partire bene, chiedimi: cosa controllare prima da questa dashboard",
+          "se vuoi partire bene, chiedimi: cosa controllare prima da qui",
       });
     }
 
     if (asksForSummary || asksForPriority) {
       return compactOperationalReply({
-        intro: "Sei sulla dashboard operativa.",
+        intro: "Qui hai il quadro operativo del momento.",
         priority:
           "leggere subito il segnale che cambia davvero il prossimo passo",
         action:
@@ -183,14 +183,14 @@ export function buildContextAwareFallback(
     }
 
     return guidedScreenReply({
-      intro: "Ti accompagno dalla dashboard.",
+      intro: "Ti accompagno da qui.",
       readNow: [
         "guarda dove oggi il servizio è più sotto pressione",
         "verifica se il nodo è prenotazioni, sala o squadra",
         "stringi poi su un solo fronte per decidere bene",
       ],
       nextStep: "chiedimi il primo controllo da fare qui",
-      goal: "trasformare la dashboard in una decisione utile adesso",
+      goal: "trasformare questo quadro in una decisione utile adesso",
     });
   }
 

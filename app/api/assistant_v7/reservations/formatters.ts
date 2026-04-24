@@ -136,7 +136,7 @@ export function buildReservationCreatedAnswer(args: {
 
   if (base) lines.push(base);
 
-  lines.push("✅ Prenotazione registrata nel sistema.");
+  lines.push("✅ Prenotazione segnata.");
   lines.push("");
   lines.push("Riepilogo:");
   lines.push(
@@ -166,11 +166,11 @@ export function buildReservationUpdateConfirmationText(args: {
   lines: string[];
 }) {
   return [
-    "Ho trovato questa prenotazione:",
+    "Ho trovato la prenotazione giusta:",
     "",
     formatReservationLiteForUser(args.reservation),
     "",
-    "Modifica proposta:",
+    "Ti propongo questa modifica:",
     "",
     ...args.lines,
     "",
@@ -186,7 +186,7 @@ export function buildReservationCancelConfirmationText(args: {
     "",
     formatReservationLiteForUser(args.reservation),
     "",
-    "Confermi che posso procedere con l’annullo?",
+    "Confermi che vado?",
   ].join("\n");
 }
 

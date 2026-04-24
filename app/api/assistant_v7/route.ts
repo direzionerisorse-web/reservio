@@ -873,9 +873,9 @@ function fallbackCockpitAnalysis(opts: {
   const { config, metrics } = opts;
 
   const lines: string[] = [
-    "# 📊 ANALISI COCKPIT",
+    "# Quadro live del locale",
     "",
-    "## 🎯 SITUAZIONE ATTUALE",
+    "## Situazione adesso",
     `- **Occupancy**: ${metrics?.occupancy || 0}%`,
     `- **In sala**: ${metrics?.inHousePax || 0} persone`,
     `- **Tempo medio**: ${metrics?.avgTime || 0} min`,
@@ -883,21 +883,21 @@ function fallbackCockpitAnalysis(opts: {
   ];
 
   if ((metrics?.noShowArrivalsCount || 0) > 0) {
-    lines.push("## 🚨 NO-SHOW");
+    lines.push("## No-show da chiudere");
     lines.push(`- Conteggio: **${metrics.noShowArrivalsCount}**`);
     lines.push("- AZIONE: chiama subito i clienti e valuta rilascio tavoli (urgenza: alta).");
     lines.push("");
   }
 
   if ((metrics?.serviceQueueCritical || 0) > 0) {
-    lines.push("## ⚠️ SERVICE QUEUE");
+    lines.push("## Sala e cucina sotto pressione");
     lines.push(`- Richieste critiche: **${metrics.serviceQueueCritical}**`);
     lines.push("- AZIONE: assegna un runner e fai check cucina (urgenza: alta).");
     lines.push("");
   }
 
   if ((metrics?.pos?.unpaidTickets || 0) > 0) {
-    lines.push("## 💳 POS");
+    lines.push("## Conti ancora aperti");
     lines.push(`- Non pagati: **${metrics.pos.unpaidTickets}** conti`);
     lines.push(`- Importo: **€${metrics.pos.openAmount || 0}**`);
     lines.push("- AZIONE: chiudi i conti più vecchi e verifica pagamenti (urgenza: media).");
@@ -905,20 +905,20 @@ function fallbackCockpitAnalysis(opts: {
   }
 
   if ((metrics?.occupancy || 0) >= 85) {
-    lines.push("## 🔥 OCCUPANCY ALTA");
+    lines.push("## Sala piena");
     lines.push(`- Percentuale: **${metrics.occupancy}%**`);
     lines.push("- AZIONE: prepara lista attesa e velocizza seating (urgenza: alta).");
     lines.push("");
   }
 
   if ((metrics?.avgTime || 0) > (config?.long_occ_min || 110)) {
-    lines.push("## 📏 PERMANENZA LUNGA");
+    lines.push("## Tavoli che stanno girando lenti");
     lines.push(`- Media: **${metrics.avgTime} min** (soglia: ${config?.long_occ_min} min)`);
     lines.push("- AZIONE: check discreto e proposta conto (urgenza: media).");
     lines.push("");
   }
 
-  lines.push("## ✅ 4 MOSSE RAPIDE");
+  lines.push("## 4 mosse da fare adesso");
   lines.push("1) Controllo service queue ogni 5 min (urgenza: alta)");
   lines.push("2) Gestione no-show: chiamata immediata (urgenza: alta)");
   lines.push("3) Tavoli lunghi: proposta dolce/caffè + conto (urgenza: media)");

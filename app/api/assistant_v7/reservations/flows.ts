@@ -1540,7 +1540,7 @@ async function handleSelectReservationToModifyFlow(
   }
 
   return buildSimpleReply(
-    `Ho ancora più prenotazioni compatibili e non voglio toccare quella sbagliata.\n\n${buildReservationCandidateChoiceText(pending.candidates)}\n\nRispondimi per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ristorante".`,
+    `Qui ne vedo ancora piu di una e non voglio toccare quella sbagliata.\n\n${buildReservationCandidateChoiceText(pending.candidates)}\n\nRispondimi per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ristorante".`,
     args.reply,
     {
       reservationModifyAmbiguous: true,
@@ -1633,7 +1633,7 @@ async function handleConfirmReservationCancelFlow(
   }
 
   return buildSimpleReply(
-    "Ho la prenotazione pronta per l’annullo, ma mi serve una conferma breve: scrivi sì per procedere oppure no per lasciarla attiva.",
+    "Ho tutto pronto per annullarla. Mi basta una conferma breve: scrivi sì per procedere oppure no per lasciarla attiva.",
     args.reply,
     {
       confirmReservationCancelPending: true,
@@ -1664,7 +1664,7 @@ async function handleSelectReservationToCancelFlow(
     !pending.candidates.length
   ) {
     return buildSimpleReply(
-      "Non ho più una selezione affidabile aperta. Dimmi di nuovo quale prenotazione vuoi annullare e la recupero subito.",
+      "Mi si e persa la selezione giusta. Dimmi di nuovo quale prenotazione vuoi annullare e la recupero subito.",
       args.reply,
       { flowSuggested: { type: "none" } },
     );
@@ -1712,7 +1712,7 @@ async function handleSelectReservationToCancelFlow(
   }
 
   return buildSimpleReply(
-    `Ho trovato più prenotazioni compatibili e non voglio annullare quella sbagliata.\n\n${buildReservationCandidateChoiceText(pending.candidates)}\n\nRispondimi per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ristorante".`,
+    `Qui ne vedo piu di una e non voglio annullare quella sbagliata.\n\n${buildReservationCandidateChoiceText(pending.candidates)}\n\nRispondimi per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ristorante".`,
     args.reply,
     {
       reservationCancelAmbiguous: true,
@@ -1759,7 +1759,7 @@ async function startReservationCancelFlow(
 
   if (!candidates.length) {
     return buildSimpleReply(
-      "Non ho trovato una prenotazione chiara da annullare con questi dati. Dimmi almeno nome cliente, data oppure telefono e la recupero subito.",
+      "Con questi dati non ne trovo una giusta da annullare. Dimmi almeno nome cliente, data oppure telefono e la recupero subito.",
       args.reply,
       { reservationCancelNotFound: true },
     );
@@ -1767,7 +1767,7 @@ async function startReservationCancelFlow(
 
   if (candidates.length > 1) {
     return buildSimpleReply(
-      `Ho trovato più prenotazioni compatibili.\n\n${buildReservationCandidateChoiceText(candidates)}\n\nDimmi quale vuoi annullare, per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ${candidates.find((r) => !!r.area)?.area || "ristorante"}".`,
+      `Ne ho trovate piu di una compatibile.\n\n${buildReservationCandidateChoiceText(candidates)}\n\nDimmi quale vuoi annullare, per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ${candidates.find((r) => !!r.area)?.area || "ristorante"}".`,
       args.reply,
       {
         reservationCancelAmbiguous: true,
@@ -1840,7 +1840,7 @@ async function startReservationModifyFlow(
 
   if (!candidates.length) {
     return buildSimpleReply(
-      "Non ho trovato una prenotazione chiara da modificare con questi dati. Dimmi almeno nome cliente, data oppure telefono e la recupero subito.",
+      "Con questi dati non ne trovo una giusta da modificare. Dimmi almeno nome cliente, data oppure telefono e la recupero subito.",
       args.reply,
       { reservationModifyNotFound: true },
     );
@@ -1848,7 +1848,7 @@ async function startReservationModifyFlow(
 
   if (candidates.length > 1) {
     return buildSimpleReply(
-      `Ho trovato più prenotazioni compatibili.\n\n${buildReservationCandidateChoiceText(candidates)}\n\nDimmi quale vuoi aggiornare, per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ${candidates.find((r) => !!r.area)?.area || "ristorante"}".`,
+      `Ne ho trovate piu di una compatibile.\n\n${buildReservationCandidateChoiceText(candidates)}\n\nDimmi quale vuoi aggiornare, per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ${candidates.find((r) => !!r.area)?.area || "ristorante"}".`,
       args.reply,
       {
         reservationModifyAmbiguous: true,
@@ -1882,7 +1882,7 @@ async function startReservationModifyFlow(
 
   if (!hasReservationUpdatePatch(computedPatch.patch)) {
     return buildSimpleReply(
-      `Ho trovato la prenotazione, ma non vedo ancora una modifica chiara da applicare.\n\n${formatReservationLiteForUser(targetReservation)}\n\nDimmi solo cosa vuoi cambiare, per esempio: porta i pax a 6, sposta alle 21:30 oppure cambia area.`,
+      `Ho trovato la prenotazione, ma non vedo ancora cosa vuoi cambiare davvero.\n\n${formatReservationLiteForUser(targetReservation)}\n\nDimmi solo la modifica, per esempio: porta i pax a 6, sposta alle 21:30 oppure cambia area.`,
       args.reply,
       { reservationModifyNoEffectiveChanges: true },
     );
@@ -1930,7 +1930,7 @@ async function maybeHandleReservationCreate(
     if (duplicates.length > 0) {
       const top = duplicates[0];
       return buildSimpleReply(
-        `⚠️ Ho trovato una prenotazione già presente molto simile.\n\n${formatReservationLiteForUser(top)}\n\nVuoi registrarla come nuova prenotazione oppure è un doppione?`,
+        `⚠️ Qui ne vedo una molto simile gia segnata.\n\n${formatReservationLiteForUser(top)}\n\nDimmi tu se la vuoi inserire comunque oppure se la trattiamo come doppione.`,
         args.reply,
         {
           duplicateReservationCandidate: {
@@ -1987,7 +1987,7 @@ async function maybeHandleReservationCreate(
     }
 
     return buildSimpleReply(
-      "⚠️ Non sono riuscita a registrare la prenotazione nel sistema in modo affidabile. Controllo da rifare prima di confermarla al cliente.",
+      "⚠️ La prenotazione non mi si e chiusa bene. Prima di confermarla al cliente rifacciamo un controllo rapido.",
       args.reply,
       { reservationCreateError: createResult.error || true },
       reservationModuleAction(args.reply, args.effective?.uiContext),

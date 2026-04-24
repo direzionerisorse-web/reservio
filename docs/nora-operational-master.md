@@ -738,6 +738,9 @@ Step serio aperto in `N.labor.rules.1`:
 - la voce ora apre piu da presenza nel locale e meno da pannello che si presenta: niente `dashboard`, meno formule tipo `posso aiutarti su...`, meno frasi meta sul manuale, piu aggancio diretto al punto da chiudere
 - file toccati nello step: `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`, `app/api/assistant_v7/assistant_meta_capability.ts`, `components/AssistantWidget.tsx`
 - step volutamente leggero di perimetro ma ad alta visibilita utente: continua la bonifica del linguaggio senza allargare `3_groq_and_rag.ts` e senza toccare routing, login, middleware o admin
+- In `N.human.tone.3` Nora ripulisce le superfici di supporto ancora troppo da pannello: fallback widget su dashboard/cockpit, fallback Cockpit live server-side e testi prenotazioni di conferma, errore e doppione
+- la voce scende ancora di un gradino verso il locale reale: meno `analisi cockpit`, meno `registrata nel sistema`, meno frasi rigide tipo `non voglio annullare quella sbagliata`, piu frasi corte da persona che sta governando il servizio
+- file toccati nello step: `components/assistant-widget/text-helpers.ts`, `app/api/assistant_v7/route.ts`, `app/api/assistant_v7/reservations/formatters.ts`, `app/api/assistant_v7/reservations/flows.ts`
 - In `N.voice.1` il runtime voce locale/browser usa il profilo `nora_italian_warm_serious`: preferenza per voci italiane femminili/neural quando disponibili, ritmo piu lento, pitch piu adulto e volume leggermente meno aggressivo
 - questo migliora la voce percepita senza introdurre provider premium o segreti nuovi; la qualita finale resta vincolata alle voci installate/supportate dal browser
 - In `N.voice.2` il widget espone una scelta voce per dispositivo nella barra scorciatoie: elenco voci browser disponibili, opzione automatica, prova voce e preferenza salvata in `localStorage`
