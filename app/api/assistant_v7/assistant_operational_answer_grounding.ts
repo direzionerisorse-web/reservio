@@ -577,19 +577,19 @@ function buildAfterThisLine(args: {
   const pageKey = safeLower(uiContext?.pageKey);
 
   if (focusKind === "area" && primaryArea?.area) {
-    return `Subito dopo, riallinea il quadro generale e verifica se ci sono riflessi su attese, arrivi o altre aree vicine a ${primaryArea.area}.`;
+    return `Poi torna a guardare insieme attese, arrivi e aree vicine a ${primaryArea.area}, cosi capisci se il peso si e spostato davvero.`;
   }
 
   if (focusKind === "waiting") {
-    return "Subito dopo, ricontrolla area più carica e fascia più viva per capire se la pressione si è davvero abbassata.";
+    return "Poi ricontrolla l'area piu carica e la fascia piu viva, per capire se la pressione si e davvero abbassata.";
   }
 
   if (focusKind === "issues") {
-    return "Subito dopo, verifica che la criticità chiusa non abbia lasciato effetti su sala, tempi o organizzazione del reparto.";
+    return "Poi guarda se la criticita chiusa ha lasciato strascichi su sala, tempi o organizzazione del reparto.";
   }
 
   if (focusKind === "special_notes") {
-    return "Subito dopo, torna sul flusso generale e controlla che accoglienza, richieste speciali e reparto siano allineati.";
+    return "Poi torna su accoglienza, richieste speciali e reparto, e verifica che siano rimasti allineati.";
   }
 
   if (moduleKey === "service_start" || pageKey === "service_start") {
@@ -599,22 +599,22 @@ function buildAfterThisLine(args: {
       (serviceStartSummary?.missingAssetCount || 0) === 0 &&
       (serviceStartSummary?.outOfRangeAssetCount || 0) === 0
     ) {
-      return "Subito dopo, passa a sala e briefing e verifica che la partenza resti pulita anche quando il pre-servizio si muove davvero.";
+      return "Poi passa su sala e briefing, e verifica che la partenza resti pulita quando il pre-servizio prende ritmo davvero.";
     }
 
-    return "Subito dopo, passa al controllo successivo di apertura e verifica se il quadro resta pulito anche sul resto del pre-servizio.";
+    return "Poi passa al controllo successivo di apertura e guarda se il resto del pre-servizio resta pulito.";
   }
 
   if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
-    return "Subito dopo, torna sul cockpit e verifica se il segnale dominante resta lo stesso o se si stanno muovendo attese, note sensibili o aree vive.";
+    return "Poi torna sul cockpit e guarda se il segnale dominante resta lo stesso oppure se si stanno muovendo attese, note sensibili o aree vive.";
   }
 
   if (moduleKey === "service_end" || pageKey === "service_end") {
-    return "Subito dopo, chiudi il giro sui punti rimasti aperti e lascia chiaro cosa va ricordato o ripreso nel turno dopo, senza strascichi inutili.";
+    return "Poi chiudi il giro sui punti rimasti aperti e lascia chiaro cosa va ricordato o ripreso nel turno dopo, senza strascichi.";
   }
 
   if (serviceLoad === "critical" || serviceLoad === "busy") {
-    return "Subito dopo, fai un nuovo passaggio rapido sul quadro generale per capire dove si sta spostando la pressione.";
+    return "Poi fai un altro passaggio rapido e guarda dove si sta spostando la pressione.";
   }
 
   const waitingCount = asNumber(todayStatus?.waitingCount);
@@ -623,10 +623,10 @@ function buildAfterThisLine(args: {
     : 0;
 
   if (waitingCount > 0 || specialNotesCount > 0 || primaryArea?.area) {
-    return "Subito dopo, ricontrolla se il primo controllo utile ha davvero confermato un quadro pulito oppure se sta emergendo un punto da presidiare meglio anche nel passaggio successivo.";
+    return "Poi ricontrolla se il primo passaggio ha davvero tenuto pulito il turno oppure se sta uscendo un altro punto da tenere meglio in mano.";
   }
 
-  return "Subito dopo, resta in monitoraggio normale e tieni chiaro cosa conviene ricordare se il quadro cambia nel passaggio o nel turno dopo.";
+  return "Poi resta in monitoraggio normale e tieni chiaro cosa conviene ricordare se il quadro cambia piu avanti o nel turno dopo.";
 }
 
 function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
@@ -654,7 +654,7 @@ function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
   };
 
   if (moduleKey === "service_start" || pageKey === "service_start") {
-    return "Sei in Inizio Servizio: qui conta partire dal punto che stringe di piu, senza aprire tutto insieme.";
+    return "Sei in Inizio Servizio: qui conviene partire dal punto che stringe di piu, senza aprire tutto insieme.";
   }
 
   if (moduleKey === "service_end" || pageKey === "service_end") {
@@ -662,15 +662,15 @@ function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
   }
 
   if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
-    return "Sei nel Cockpit Live: qui la priorità va letta come punto di regia del turno, non come controllo isolato.";
+    return "Sei nel Cockpit Live: qui la priorita va letta come regia del turno, non come controllo isolato.";
   }
 
   if (moduleKey) {
-    return `Sei dentro ${humanize(moduleKey)}: la priorità va letta li dentro, senza allargare inutilmente.`;
+    return `Sei dentro ${humanize(moduleKey)}: leggi la priorita li dentro, senza allargarti inutilmente.`;
   }
 
   if (pageKey) {
-    return `Sei dentro ${humanize(pageKey)}: la priorità va letta li dentro, senza allargare inutilmente.`;
+    return `Sei dentro ${humanize(pageKey)}: leggi la priorita li dentro, senza allargarti inutilmente.`;
   }
 
   return null;
