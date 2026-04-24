@@ -346,52 +346,50 @@ function buildPriorityFrameLine(args: {
 
   if (priorityLevel === "urgent") {
     if (primaryFocus) {
-      return ensureSentence(`La priorità adesso è ${primaryFocus}`);
+      return ensureSentence(`Partirei da ${primaryFocus}`);
     }
 
     if (focusKind === "waiting") {
-      return "La priorità adesso è tenere la lista d'attesa sotto controllo stretto.";
+      return "Partirei dalla lista d'attesa, tenendola stretta finche non si abbassa la pressione.";
     }
 
     if (focusKind === "issues") {
-      return "La priorità adesso è chiudere la criticità aperta che pesa di più sul turno.";
+      return "Partirei dalla criticita aperta che ti pesa di piu sul turno.";
     }
 
     if (focusKind === "special_notes") {
-      return "La priorità adesso è presidiare le note sensibili che possono crearti errore operativo.";
+      return "Partirei dalle note sensibili che ti possono far sbagliare sul turno.";
     }
 
     if (priorityLabel) {
-      return ensureSentence(
-        `La priorità adesso è tenere ${priorityLabel} come primo presidio`,
-      );
+      return ensureSentence(`Partirei da ${priorityLabel} come primo presidio`);
     }
 
-    return "La priorità adesso è presidiare il punto che può metterti in difficoltà per primo.";
+    return "Partirei dal punto che ti puo mettere in difficolta per primo.";
   }
 
   if (priorityLevel === "attention") {
     if (primaryFocus) {
-      return ensureSentence(`Il primo punto da tenere in mano bene è ${primaryFocus}`);
+      return ensureSentence(`Terrei bene in mano ${primaryFocus}`);
     }
 
     if (focusKind === "waiting") {
-      return "Il primo punto da tenere in mano bene è la lista d'attesa, prima che inizi a fare pressione.";
+      return "Terrei bene in mano la lista d'attesa prima che inizi a fare pressione.";
     }
 
     if (focusKind === "issues") {
-      return "Il primo punto da tenere in mano bene è la criticità aperta che può allargarsi nel turno.";
+      return "Terrei bene in mano la criticita aperta che puo allargarsi nel turno.";
     }
 
     if (focusKind === "special_notes") {
-      return "Il primo punto da tenere in mano bene sono le note sensibili che possono crearti errore più avanti.";
+      return "Terrei bene in mano le note sensibili che ti possono far inciampare piu avanti.";
     }
 
     if (priorityLabel) {
-      return ensureSentence(`Il primo punto da tenere in mano bene è ${priorityLabel}`);
+      return ensureSentence(`Terrei bene in mano ${priorityLabel}`);
     }
 
-    return "Il primo punto da tenere in mano bene è il segnale operativo più sensibile del momento.";
+    return "Terrei bene in mano il segnale operativo piu sensibile del momento.";
   }
 
   if (primaryFocus) {
@@ -475,18 +473,18 @@ function buildImmediateActionLine(args: {
         return nextAction;
       }
 
-      return `Il primo controllo utile adesso è ${nextAction}`;
+      return `Come primo controllo, ${nextAction}`;
     }
 
     if (actionFrame) {
-      return `Fai così: ${actionFrame}`;
+      return `Parti cosi: ${actionFrame}`;
     }
 
     return "";
   }
 
   if (actionFrame && nextAction) {
-    return `Fai così: ${actionFrame} ${nextAction}`;
+    return `Adesso farei cosi: ${actionFrame} ${nextAction}`;
   }
 
   if (nextAction) {
@@ -503,11 +501,11 @@ function buildImmediateActionLine(args: {
       return nextAction;
     }
 
-    return `Fai subito questo: ${nextAction}`;
+    return `Adesso farei questo: ${nextAction}`;
   }
 
   if (actionFrame) {
-    return `Impostazione immediata: ${actionFrame}`;
+    return `Parti cosi: ${actionFrame}`;
   }
 
   return "";
@@ -531,7 +529,7 @@ function buildAfterThisLine(args: {
     return afterThisLine;
   }
 
-  return `Subito dopo, ${afterThisLine}`;
+  return `Poi ${afterThisLine.replace(/^[A-ZÀ-Ý]/, (x) => x.toLowerCase())}`;
 }
 
 function looksWeakForGroundedOperationalAnswer(args: {
@@ -1098,7 +1096,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
   if (shouldAppendVoiceFrame) {
     return {
       answer: applyInterlocutorAdaptationToText({
-      answer: `${modelAnswer}\n\nFai così: ${ensureSentence(grounding.voiceActionFrameLine)}`,
+      answer: `${modelAnswer}\n\nAdesso farei cosi: ${ensureSentence(grounding.voiceActionFrameLine)}`,
         interlocutorAdaptation: args.interlocutorAdaptation ?? null,
         grounding,
         allowDocsStyle: args.allowDocsStyle,

@@ -574,6 +574,7 @@
 - hint ammessi: proprietario + checkpoint chiari, squadra rimessa in asse presto, riordini lasciati visibili, eventi preparati con anticipo, punti HACCP chiusi in fretta
 - rifinitura pratica subito dopo: gli hint locali possono ora pesare anche in `assistant_nora_owner_operating_response_contract.ts` e `assistant_nora_conversation_rhythm.ts`, cosi Nora chiude piu spesso con una mossa davvero piu adatta al locale
 - rifinitura pratica successiva: gli hint locali entrano ora anche in `assistant_nora_human_response_moves.ts`, cosi Nora puo partire gia con l'apertura, la domanda e la manovra piu coerenti col modo in cui quel locale tende a reggere meglio il punto
+- In `N.human.tone.4` la rifinitura finale grounded perde alcune formule troppo da sistema: `assistant_operational_answer_shaping.ts` usa ora aperture e passaggi piu naturali come `partirei da`, `terrei bene in mano`, `adesso farei cosi` e `poi`, invece di etichette piu rigide da schema
 - In `N.voice.1` la voce locale/browser di Nora usa il profilo `nora_italian_warm_serious`: preferisce voci italiane femminili/neural disponibili e imposta cadenza piu calda, seria e meno squillante
 - In `N.voice.2` ogni dispositivo puo scegliere la propria voce Nora dal widget, provarla e salvarla localmente; resta senza costi API e con fallback automatico
 - correzione pratica successiva: quando esiste `Google italiano`, Nora smette di proporre le altre voci browser peggiori e resta fissata sulla meno peggio disponibile

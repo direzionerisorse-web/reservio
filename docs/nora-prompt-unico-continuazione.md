@@ -315,6 +315,7 @@ Stato reale da assumere come base:
 - non e ancora apprendimento da esito finale: e una corsia intermedia che rende Nora piu proprietaria del locale prima di aprire il learning loop vero
 - rifinitura pratica subito dopo: questi hint locali pesano ora anche nella `next move` e nel ritmo finale della risposta, quindi Nora non li porta solo nei meta ma li usa di piu nella chiusura operativa quando coerenti
 - rifinitura pratica successiva: questi hint locali pesano ora anche in `assistant_nora_human_response_moves.ts`, quindi Nora puo aprire, chiedere e impostare la manovra gia in modo piu coerente con il modo in cui quel locale tende a lavorare meglio
+- `N.human.tone.4` ha ripulito anche la rifinitura finale grounded in `assistant_operational_answer_shaping.ts`: meno formule stock tipo `la priorita adesso e`, `il primo punto da tenere in mano bene`, `fai cosi` e `impostazione immediata`, piu chiusure e passaggi brevi da parlato naturale
 - `N.voice.1` ha introdotto il profilo voce `nora_italian_warm_serious` in `lib/voice/localVoiceRuntime.ts`: preferenza per voci italiane femminili/neural, parlato piu lento, piu caldo e piu serio sui runtime browser/local
 - `N.voice.2` ha introdotto selettore voce per dispositivo nel widget: voci disponibili dal browser, scelta manuale, prova voce e salvataggio locale senza costi API
 - correzione pratica successiva: se il browser ha `Google italiano`, Nora propone solo quella e non mostra piu le altre voci locali peggiori
