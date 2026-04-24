@@ -12,6 +12,7 @@ import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_inte
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
 import { buildNoraOwnerOperatingResponseContractProbe } from "./assistant_nora_owner_operating_response_contract_probe";
 import { buildNoraRestaurantDecisionContinuity } from "./assistant_nora_restaurant_decision_continuity";
+import { buildNoraRestaurantLearningHints } from "./assistant_nora_restaurant_learning_hints";
 import { buildNoraRestaurantOperatingPreferences } from "./assistant_nora_restaurant_operating_preferences";
 import { buildNoraRestaurantWorkingMemory } from "./assistant_nora_restaurant_working_memory";
 import { buildNoraRestaurantApprenticeship } from "./assistant_nora_restaurant_apprenticeship";
@@ -151,6 +152,11 @@ export function buildRightHemispherePromptPayload(args: {
       memoryContextItems: args.memoryContextItems,
       memoryDayContextItems: args.memoryDayContextItems,
     });
+  const noraRestaurantLearningHints = buildNoraRestaurantLearningHints({
+    workingMemory: noraRestaurantWorkingMemory,
+    operatingPreferences: noraRestaurantOperatingPreferences,
+    decisionContinuity: noraRestaurantDecisionContinuity,
+  });
   const restaurantSourceGovernance = buildNoraRestaurantSourceGovernance({
     userMessage: args.userMessage,
     restaurantOperationsKnowledgeUsed: !!restaurantOperationsKnowledgeBlock,
@@ -383,6 +389,34 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantDecisionContinuity.audit.staysSoftNotAbsolute,
     noraRestaurantDecisionContinuitySummary:
       noraRestaurantDecisionContinuity.summary,
+    noraRestaurantLearningHintsUsed: noraRestaurantLearningHints.shouldUse,
+    noraRestaurantLearningHintsVersion: noraRestaurantLearningHints.version,
+    noraRestaurantLearningHintsMode: noraRestaurantLearningHints.mode,
+    noraRestaurantLearningHintsReason: noraRestaurantLearningHints.reason,
+    noraRestaurantLearningHintsThemes:
+      noraRestaurantLearningHints.hints.map((hint) => hint.theme),
+    noraRestaurantLearningHintsLabels:
+      noraRestaurantLearningHints.hints.map((hint) => hint.label),
+    noraRestaurantLearningHintsReasons:
+      noraRestaurantLearningHints.hints.map((hint) => hint.reason),
+    noraRestaurantLearningHintsLines:
+      noraRestaurantLearningHints.hints.map((hint) => hint.hintLine),
+    noraRestaurantLearningHintsAuditVerdict:
+      noraRestaurantLearningHints.audit.verdict,
+    noraRestaurantLearningHintsAuditWarnings:
+      noraRestaurantLearningHints.audit.warnings,
+    noraRestaurantLearningHintsAuditCheckedCases:
+      noraRestaurantLearningHints.audit.checkedCases,
+    noraRestaurantLearningHintsUsesExistingSignalsOnly:
+      noraRestaurantLearningHints.audit.usesExistingSignalsOnly,
+    noraRestaurantLearningHintsAvoidsFakeLearning:
+      noraRestaurantLearningHints.audit.avoidsFakeLearning,
+    noraRestaurantLearningHintsKeepsHintsSoft:
+      noraRestaurantLearningHints.audit.keepsHintsSoft,
+    noraRestaurantLearningHintsStaysRestaurantSpecific:
+      noraRestaurantLearningHints.audit.staysRestaurantSpecific,
+    noraRestaurantLearningHintsSummary:
+      noraRestaurantLearningHints.summary,
     restaurantSourceGovernanceUsed: restaurantSourceGovernance.shouldUse,
     restaurantSourceGovernanceMode: restaurantSourceGovernance.mode,
     restaurantSourceGovernanceReason: restaurantSourceGovernance.reason,
@@ -1099,6 +1133,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantWorkingMemory.promptBlock,
       noraRestaurantOperatingPreferences.promptBlock,
       noraRestaurantDecisionContinuity.promptBlock,
+      noraRestaurantLearningHints.promptBlock,
       tenantRestaurantConvergence.promptBlock,
       controlledSourceIngestion.promptBlock,
       restaurantSourceGovernance.promptBlock,
@@ -1246,6 +1281,36 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraRestaurantDecisionContinuityStaysSoftNotAbsolute,
     noraRestaurantDecisionContinuitySummary:
       payload.noraRestaurantDecisionContinuitySummary,
+    noraRestaurantLearningHintsUsed: payload.noraRestaurantLearningHintsUsed,
+    noraRestaurantLearningHintsVersion:
+      payload.noraRestaurantLearningHintsVersion,
+    noraRestaurantLearningHintsMode: payload.noraRestaurantLearningHintsMode,
+    noraRestaurantLearningHintsReason:
+      payload.noraRestaurantLearningHintsReason,
+    noraRestaurantLearningHintsThemes:
+      payload.noraRestaurantLearningHintsThemes,
+    noraRestaurantLearningHintsLabels:
+      payload.noraRestaurantLearningHintsLabels,
+    noraRestaurantLearningHintsReasons:
+      payload.noraRestaurantLearningHintsReasons,
+    noraRestaurantLearningHintsLines:
+      payload.noraRestaurantLearningHintsLines,
+    noraRestaurantLearningHintsAuditVerdict:
+      payload.noraRestaurantLearningHintsAuditVerdict,
+    noraRestaurantLearningHintsAuditWarnings:
+      payload.noraRestaurantLearningHintsAuditWarnings,
+    noraRestaurantLearningHintsAuditCheckedCases:
+      payload.noraRestaurantLearningHintsAuditCheckedCases,
+    noraRestaurantLearningHintsUsesExistingSignalsOnly:
+      payload.noraRestaurantLearningHintsUsesExistingSignalsOnly,
+    noraRestaurantLearningHintsAvoidsFakeLearning:
+      payload.noraRestaurantLearningHintsAvoidsFakeLearning,
+    noraRestaurantLearningHintsKeepsHintsSoft:
+      payload.noraRestaurantLearningHintsKeepsHintsSoft,
+    noraRestaurantLearningHintsStaysRestaurantSpecific:
+      payload.noraRestaurantLearningHintsStaysRestaurantSpecific,
+    noraRestaurantLearningHintsSummary:
+      payload.noraRestaurantLearningHintsSummary,
     noraRestaurantSourceGovernanceUsed:
       payload.restaurantSourceGovernanceUsed,
     noraRestaurantSourceGovernanceMode:
@@ -2085,6 +2150,38 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraRestaurantDecisionContinuityStaysSoftNotAbsolute,
     nora_restaurant_decision_continuity_summary:
       payload.noraRestaurantDecisionContinuitySummary,
+    nora_restaurant_learning_hints_used:
+      payload.noraRestaurantLearningHintsUsed,
+    nora_restaurant_learning_hints_version:
+      payload.noraRestaurantLearningHintsVersion,
+    nora_restaurant_learning_hints_mode:
+      payload.noraRestaurantLearningHintsMode,
+    nora_restaurant_learning_hints_reason:
+      payload.noraRestaurantLearningHintsReason,
+    nora_restaurant_learning_hints_themes:
+      payload.noraRestaurantLearningHintsThemes,
+    nora_restaurant_learning_hints_labels:
+      payload.noraRestaurantLearningHintsLabels,
+    nora_restaurant_learning_hints_reasons:
+      payload.noraRestaurantLearningHintsReasons,
+    nora_restaurant_learning_hints_lines:
+      payload.noraRestaurantLearningHintsLines,
+    nora_restaurant_learning_hints_audit_verdict:
+      payload.noraRestaurantLearningHintsAuditVerdict,
+    nora_restaurant_learning_hints_audit_warnings:
+      payload.noraRestaurantLearningHintsAuditWarnings,
+    nora_restaurant_learning_hints_audit_checked_cases:
+      payload.noraRestaurantLearningHintsAuditCheckedCases,
+    nora_restaurant_learning_hints_uses_existing_signals_only:
+      payload.noraRestaurantLearningHintsUsesExistingSignalsOnly,
+    nora_restaurant_learning_hints_avoids_fake_learning:
+      payload.noraRestaurantLearningHintsAvoidsFakeLearning,
+    nora_restaurant_learning_hints_keeps_hints_soft:
+      payload.noraRestaurantLearningHintsKeepsHintsSoft,
+    nora_restaurant_learning_hints_stays_restaurant_specific:
+      payload.noraRestaurantLearningHintsStaysRestaurantSpecific,
+    nora_restaurant_learning_hints_summary:
+      payload.noraRestaurantLearningHintsSummary,
     nora_restaurant_source_governance_used:
       payload.restaurantSourceGovernanceUsed,
     nora_restaurant_source_governance_mode:

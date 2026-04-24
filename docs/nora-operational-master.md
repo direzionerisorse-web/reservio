@@ -753,6 +753,11 @@ Step serio aperto in `N.labor.rules.1`:
 - usa solo segnali ripetuti in memoria e decisioni gia salvate del locale; richiede almeno due tracce coerenti e resta tenant-specific
 - i registri ammessi restano controllati: allineamento, casino del servizio, cliente difficile, calma sotto pressione; vietato trascinare questo tono su clienti, formazione o messaggi delicati
 - `assistant_nora_human_response_moves.ts` puo ora far sentire una voce piu del locale quando il contesto lo regge, ma senza imitazione finta o volgarita gratuita
+- In `N.learning.soft.1` Nora inizia a leggere non solo come parla il locale, ma anche cosa tende a funzionare meglio dentro quel ristorante usando memoria di lavoro, preferenze operative e continuita delle decisioni gia vive
+- nuovo helper: `app/api/assistant_v7/assistant_nora_restaurant_learning_hints.ts`
+- il blocco `NORA_RESTAURANT_LEARNING_HINTS` entra nell'emisfero destro e nei meta/log senza DB nuovo e senza toccare `3_groq_and_rag.ts`
+- questi hint restano morbidi e tenant-specific: proprietario + checkpoint chiari, squadra rimessa in asse presto, riordini lasciati visibili, eventi preparati prima e punti HACCP chiusi in fretta
+- non e ancora autoapprendimento da esito finale: e una corsia intermedia che aiuta Nora a scegliere meglio la prossima mossa usando segnali gia presenti e coerenti
 - In `N.voice.1` il runtime voce locale/browser usa il profilo `nora_italian_warm_serious`: preferenza per voci italiane femminili/neural quando disponibili, ritmo piu lento, pitch piu adulto e volume leggermente meno aggressivo
 - questo migliora la voce percepita senza introdurre provider premium o segreti nuovi; la qualita finale resta vincolata alle voci installate/supportate dal browser
 - In `N.voice.2` il widget espone una scelta voce per dispositivo nella barra scorciatoie: elenco voci browser disponibili, opzione automatica, prova voce e preferenza salvata in `localStorage`

@@ -568,6 +568,10 @@
 - `N.human.voice.local.1` entra nell'emisfero destro e nei meta/log, cosi la voce locale resta osservabile e non viene improvvisata dal modello
 - registri ammessi: allineamento, casino del servizio, cliente difficile e calma sotto pressione; restano vietati caricatura, volgarita gratuita e uso di questo lessico in contesti clienti o delicati
 - `assistant_nora_human_response_moves.ts` riceve ora anche questo segnale e puo lasciare sentire una voce piu da locale vero senza perdere pulizia
+- In `N.learning.soft.1` Nora espone piccoli hint su cosa tende a funzionare meglio nel locale usando solo segnali gia vivi: working memory, operating preferences e decision continuity
+- nuovo helper: `app/api/assistant_v7/assistant_nora_restaurant_learning_hints.ts`
+- `N.learning.soft.1` entra nell'emisfero destro e nei meta/log come corsia intermedia prima del vero apprendimento da esito: niente DB nuovo, niente regole rigide, solo letture morbide e tenant-specific
+- hint ammessi: proprietario + checkpoint chiari, squadra rimessa in asse presto, riordini lasciati visibili, eventi preparati con anticipo, punti HACCP chiusi in fretta
 - In `N.voice.1` la voce locale/browser di Nora usa il profilo `nora_italian_warm_serious`: preferisce voci italiane femminili/neural disponibili e imposta cadenza piu calda, seria e meno squillante
 - In `N.voice.2` ogni dispositivo puo scegliere la propria voce Nora dal widget, provarla e salvarla localmente; resta senza costi API e con fallback automatico
 - correzione pratica successiva: quando esiste `Google italiano`, Nora smette di proporre le altre voci browser peggiori e resta fissata sulla meno peggio disponibile
