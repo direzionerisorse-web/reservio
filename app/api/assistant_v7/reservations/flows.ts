@@ -211,18 +211,18 @@ function buildReservationPostCreateOperationalNotes(args: {
   if (args.notificationRequested) {
     switch (args.notificationStage) {
       case "sent":
-        lines.push("- Conferma cliente: inviata dal provider");
+        lines.push("- Conferma cliente: inviata");
         break;
       case "failed":
         lines.push(
-          "- Conferma cliente: tentativo provider fallito, meglio gestirla manualmente.",
+          "- Conferma cliente: invio non riuscito, meglio gestirla manualmente.",
         );
         break;
       case "requested":
-        lines.push("- Conferma cliente: richiesta al provider, verifica in corso.");
+        lines.push("- Conferma cliente: richiesta inviata, verifica in corso.");
         break;
       default:
-        lines.push("- Conferma cliente: richiesta provider non ancora confermata.");
+        lines.push("- Conferma cliente: richiesta non ancora confermata.");
         break;
     }
   } else if (args.manualCustomerConfirmationReady) {

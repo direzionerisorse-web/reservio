@@ -37,6 +37,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Director 2050: card piu leggibili per fase reale del turno, action queue utile, meno rumore, memoria, service flows e segnali vivi
 - AI Docs: guide vere per moduli/wizard/procedure collegate ai controlli reali
 - Memory/Forecast: carryover/follow-up/payload strutturati, Service Radar, Forecast Engine, heatmap e funnel
+- POS Bridge / Multi-POS Foundation V1: nuovo blocco strategico post-Nora per collegare POS/casse multiple a un modello unico WePAX. Guida: `docs/pos-bridge-multi-pos-foundation-v1.md`
 - Futuro stabile: menu locale, Marketing AI, Procurement/Suppliers e comunicazione operativa interna solo dopo i blocchi core vivi
 - Backlog post-Nora: `W.communication.1` / `Director.ops.inbox.1`, sistema proprietario WePAX di comunicazione interna, non clone chat generica
 - Componenti desiderati: Ops Inbox tenant-safe, card azionabili, stati, destinatari/reparti, priorita, presa in carico, avvisi, criticita, riordini, link sicuri fornitori e notifiche web dove possibile
@@ -318,6 +319,8 @@ Stato reale da assumere come base:
 - `N.human.tone.4` ha ripulito anche la rifinitura finale grounded in `assistant_operational_answer_shaping.ts`: meno formule stock tipo `la priorita adesso e`, `il primo punto da tenere in mano bene`, `fai cosi` e `impostazione immediata`, piu chiusure e passaggi brevi da parlato naturale
 - `N.human.tone.5` ha ripulito anche il grounding operativo in `assistant_operational_answer_grounding.ts`: meno `subito dopo`, `quadro generale` e frasi da controllo rigido, piu passaggi naturali da servizio vivo come `poi`, `guarda`, `torna su` e `lascia chiaro`
 - rifinitura pratica subito dopo: nello stesso grounding operativo sono state alleggerite anche le ragioni e le prossime mosse base, con meno parole come `presidiare` o `criticita piu visibile` e piu parlato naturale tipo `tenere d'occhio`, `parti da`, `guarda`, `prendi in mano`
+- `N.human.tone.6` ha ripulito fallback e messaggio di provider mancante: `assistant_groq_fallback_helpers.ts` e `3_groq_and_rag.ts` parlano meno di motore/modalita/anomalia e piu di cosa Nora puo ancora fare per aiutare il locale in quel momento
+- `N.human.tone.7` ha ripulito altri testi visibili su prenotazioni e accessi: meno `provider`, `record`, `accessi al sistema`, `anomalia`; piu lingua semplice da ristoratore, senza cambiare logica o dati
 - `N.voice.1` ha introdotto il profilo voce `nora_italian_warm_serious` in `lib/voice/localVoiceRuntime.ts`: preferenza per voci italiane femminili/neural, parlato piu lento, piu caldo e piu serio sui runtime browser/local
 - `N.voice.2` ha introdotto selettore voce per dispositivo nel widget: voci disponibili dal browser, scelta manuale, prova voce e salvataggio locale senza costi API
 - correzione pratica successiva: se il browser ha `Google italiano`, Nora propone solo quella e non mostra piu le altre voci locali peggiori
@@ -398,7 +401,8 @@ Stato reale da assumere come base:
 - `N.labor.rules.2`: migration `202630012050_labor_contract_rules_unique_fix.sql`, seed `202630012051_seed_labor_contract_rules_candidate.sql` da pack enriched, 81 righe draft/candidate; shortlist review in `docs/nora-labor-contract-rules-review-shortlist.md`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - Backlog futuro: Nora dovra avere una base di fonti ufficiali/procedure tenant aggiornata e governata, non prompt statici, per rispondere in modo corretto ed esaustivo sui temi regolati quando la fonte e presente e valida
-- Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
+- Dopo Nora proprietaria AI, riprendere WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, POS Bridge / Multi-POS Foundation, Front of House unification, AI Docs vive, Memory/Forecast, poi menu/marketing/procurement
+- Step futuro da non aprire ora: `POS.bridge.foundation.1`, con migration additive, canonical POS model, connector interface, mapping tavoli, live state, timeline, pressione reparti, matching prenotazione/tavolo/check-in/ordine e primo connector reale Syrve sopra infrastruttura multi-vendor
 - nuovo helper vivo: `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_decision.ts`
 - nuovo helper vivo: `app/api/assistant_v7/assistant_persistent_operational_memory_candidate.ts`

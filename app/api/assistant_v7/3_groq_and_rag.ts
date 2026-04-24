@@ -1860,8 +1860,8 @@ export async function processUserMessageWithGroqBrain(
 
   if (!GROQ_API_KEY) {
     const msg = isReservationIntentNow
-      ? "Procedo con la prenotazione in modalità operativa locale."
-      : "Il motore avanzato di Nora non è configurato. Posso comunque aiutarti con lettura della schermata, funzioni base e passaggi rapidi.";
+      ? "Va bene, preparo la prenotazione con quello che abbiamo qui."
+      : "In questo momento non ho la parte più ragionata disponibile, ma posso ancora aiutarti a leggere la pagina, fare i passaggi rapidi e mettere ordine sul punto aperto.";
 
     const reply = buildReply(
       msg,
@@ -1879,8 +1879,8 @@ export async function processUserMessageWithGroqBrain(
 
     notificationManager.addAlert(
       "warning",
-      "Motore avanzato Nora non configurato",
-      "Configura GROQ_API_KEY o un provider equivalente per abilitare il motore avanzato, mantenendo i flow locali già operativi.",
+      "Nora non ha la parte ragionata attiva",
+      "Configura GROQ_API_KEY o un provider equivalente per riattivarla, mantenendo comunque vivi i passaggi locali.",
     );
 
     await safeLogInteraction(
@@ -2436,7 +2436,7 @@ export async function processUserMessageWithGroqBrain(
 
     notificationManager.addAlert(
       "warning",
-      "Errore motore avanzato Nora",
+      "Nora non ha risposto con la parte ragionata",
       String(err?.message || err),
     );
 

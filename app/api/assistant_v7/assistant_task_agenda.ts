@@ -1089,7 +1089,7 @@ function buildRestaurantSetupTeamAccessReply(draft?: SetupTeamAccessDraft | null
   if (!(draft.roles || []).length && !(draft.inviteChannels || []).length) {
     lines.push("Mi servono almeno i ruoli che devono entrare in WePAX e come li vuoi invitare.");
   } else if (!(draft.roles || []).length) {
-    lines.push("Mi mancano solo i ruoli che devono usare il sistema.");
+    lines.push("Mi mancano solo i ruoli che devono entrare in WePAX.");
   } else if (!(draft.inviteChannels || []).length) {
     lines.push("Mi manca solo come vuoi invitarli: mail, telefono o WhatsApp.");
   } else {
@@ -1121,7 +1121,7 @@ function buildRestaurantSetupReadyReply(
     return "Perfetto. Team e accessi sono piu chiari. Adesso il passo piu naturale e chiudere orari e prenotazioni oppure sale e tavoli, cosi il locale diventa davvero operativo. Se serve, rifiniamo prima l'anagrafica.";
   }
 
-  return "Perfetto. Questa base del setup e chiara. Dimmi quale pezzo vuoi chiudere subito dopo.";
+  return "Perfetto. Questa base iniziale e chiara. Dimmi quale pezzo vuoi chiudere subito dopo.";
 }
 
 function shouldConsumeSetupAreasTablesFollowUp(args: {

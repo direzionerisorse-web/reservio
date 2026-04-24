@@ -309,7 +309,7 @@ export function buildOperationalAssessmentLead(args: {
         : "Vedo una prenotazione molto sospetta da verificare come possibile doppione.";
     case "consistency_anomaly":
       return anomalyMode
-        ? "Qui vedo un’anomalia di coerenza nei dati."
+        ? "Qui vedo qualcosa che non torna bene nei dati."
         : "Qui vedo dati che si assomigliano, ma non tornano del tutto.";
     case "incomplete_data_anomaly":
       return "Qui il controllo è parziale perché alcuni dati sono incompleti.";
@@ -318,7 +318,7 @@ export function buildOperationalAssessmentLead(args: {
     case "suspicious_similarity":
     default:
       return anomalyMode
-        ? "Non vedo un’anomalia forte, ma ci sono prenotazioni abbastanza simili da meritare controllo."
+        ? "Non vedo un problema forte, ma ci sono prenotazioni abbastanza simili da meritare controllo."
         : "Non vedo un doppione certo, ma ci sono prenotazioni abbastanza simili da meritare verifica.";
   }
 }
@@ -362,7 +362,7 @@ export function buildReservationDuplicateNextStepHint(args: {
     case "review_cancel_duplicate":
       return 'Se vuoi, posso prepararti subito il passo successivo. Per esempio: "annulla la seconda", "tieni la prima" oppure "controlliamo quella delle 20:30".';
     case "review_area_assignment":
-      return 'Se vuoi, posso concentrarmi subito sull’area o sul record che torna meno. Per esempio: "controlla quella in area bimbi" oppure "verifica il telefono".';
+      return 'Se vuoi, posso concentrarmi subito sull’area o sulla prenotazione che torna meno. Per esempio: "controlla quella in area bimbi" oppure "verifica il telefono".';
     case "monitor_slot":
       return "Se vuoi, posso stringere il controllo su una fascia precisa oppure su un’area sola.";
     default:

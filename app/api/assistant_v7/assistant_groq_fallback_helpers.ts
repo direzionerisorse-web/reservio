@@ -230,14 +230,14 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
           : "il turno";
 
     return [
-      `Va bene, guardiamo i turni per ${dayLabel}.`,
+      `Va bene, guardiamo la squadra per ${dayLabel}.`,
       "",
-      "Mi servono tre cose:",
-      "1. coperti/prenotazioni e fasce forti",
-      "2. reparti da coprire: sala, cucina, accoglienza, pass",
+      "Partirei da tre cose:",
+      "1. prenotazioni e fasce piu cariche",
+      "2. reparti scoperti: sala, cucina, accoglienza, pass",
       "3. persone disponibili e vincoli orari",
       "",
-      "Se WePAX ha gia prenotazioni e coperti parto da li. Se no, dimmi tu il numero o la fascia che ti preoccupa di piu.",
+      "Se WePAX ha gia prenotazioni e coperti parto da li. Se manca qualcosa, dimmi solo la fascia che ti preoccupa di piu.",
     ].join("\n");
   }
 
@@ -245,9 +245,9 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     return [
       "Non mi fermo al manuale.",
       "",
-      "Ti posso seguire su servizio, prenotazioni, tavoli, squadra, menu, food cost, margini, eventi, fornitori e gestione del turno.",
+      "Ti posso seguire su servizio, prenotazioni, tavoli, squadra, menu, food cost, margini, eventi, fornitori e problemi del turno.",
       "",
-      "Sui temi delicati come assunzioni, HACCP, allergeni o privacy non improvviso: ti dico cosa abbiamo in mano, cosa manca e cosa va verificato.",
+      "Sui temi delicati come assunzioni, HACCP, allergeni o privacy non improvviso: ti dico cosa abbiamo in mano, cosa manca e chi deve dare conferma.",
       "",
       "Dimmi il punto e ci andiamo subito.",
     ].join("\n");
@@ -260,7 +260,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage.includes("cosa manca")
     ) {
       return [
-        "Va bene, guardiamolo insieme da questa pagina HACCP.",
+        "Va bene, guardiamolo insieme da qui.",
         "",
         "1. Guarda prima il riquadro **Mancanti**.",
         "2. Poi guarda il **Percorso HACCP** per capire cosa e rimasto indietro.",
@@ -282,7 +282,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
         "Va bene, guardiamolo da qui.",
         "",
         "1. Vai alla fase **Temperature** nel percorso HACCP del giorno.",
-        "2. Controlla il riepilogo del giorno per vedere se c'e qualche anomalia.",
+        "2. Controlla il riepilogo del giorno per vedere se c'e qualcosa fuori posto.",
         "3. Se vedi asset attivi e stato rapido, parti da li per capire dove intervenire.",
         "",
         "Cosa controllare:",
@@ -294,7 +294,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
     if (userMessage.includes("fase attiva") || userMessage.includes("1/7")) {
       return [
-        "Qui **Fase attiva 1/7** vuol dire che sei all'inizio del percorso HACCP del giorno.",
+        "Qui **Fase attiva 1/7** vuol dire che sei al primo passaggio HACCP del giorno.",
         "",
         "1. Quel 1/7 ti dice a che punto sei.",
         "2. In questo momento la fase aperta e **Stato del giorno**.",
@@ -331,8 +331,8 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     return [
       "Va bene, partiamo da qui.",
       "",
-      "1. Guarda prima il quadro iniziale del turno.",
-      "2. Controlla prenotazioni, priorita e dove rischi di scoprirti.",
+      "1. Guarda prima come parte il turno.",
+      "2. Controlla prenotazioni, priorita e dove rischi di restare scoperto.",
       "3. Se serve, andiamo subito su sala, cucina o accoglienza.",
     ].join("\n");
   }
@@ -353,7 +353,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       "",
       "Partiamo dal punto che ti pesa di piu adesso: servizio, squadra, prenotazioni, evento, riordini o un cliente delicato.",
       "",
-      "Se hai il quadro davanti, lo stringiamo insieme e decidiamo la prossima mossa.",
+      "Se ce l'hai davanti, lo stringiamo insieme e decidiamo la prossima mossa.",
     ].join("\n");
   }
 

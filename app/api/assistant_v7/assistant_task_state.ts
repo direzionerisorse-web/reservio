@@ -639,7 +639,7 @@ function buildPendingQuestionsFromAgenda(
         {
           key: "setup_team_access",
           question:
-            "Chi deve poter usare WePAX, con quale ruolo, e quali contatti usi per invitarlo? Qui parliamo di accessi al sistema, non dello staff del turno.",
+            "Chi deve poter entrare in WePAX, con quale ruolo, e quali contatti usi per invitarlo? Qui parliamo delle persone che usano WePAX, non dello staff del turno.",
           required: true,
         },
       ];
@@ -654,7 +654,7 @@ function buildPendingQuestionsFromAgenda(
         : setupScope === "areas_tables"
           ? "Adesso chiudiamo orari e prenotazioni oppure team e accessi? Se vuoi, partiamo dagli slot prenotabili."
           : setupScope === "booking_rules"
-            ? "Adesso chiudiamo team e accessi oppure sale e tavoli? Se vuoi, partiamo da chi deve usare il sistema."
+            ? "Adesso chiudiamo team e accessi oppure sale e tavoli? Se vuoi, partiamo da chi deve entrare in WePAX."
             : setupScope === "team_access"
               ? "Adesso chiudiamo orari e prenotazioni oppure sale e tavoli? Se vuoi, partiamo dagli slot prenotabili."
               : "Quale blocco vuoi chiudere adesso: anagrafica locale, sale e tavoli, orari e prenotazioni oppure team e accessi?";

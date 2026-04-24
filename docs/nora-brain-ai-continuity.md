@@ -46,6 +46,7 @@
 - Director 2050: card piu leggibili per fase reale del turno, action queue utile, meno rumore, memoria e segnali vivi
 - AI Docs: guide reali per wizard e procedure vive, collegate ai controlli veri dei moduli
 - Analytics/Future Intelligence: Service Radar, Forecast Engine, heatmap e funnel su HACCP, Start/End, controlli e criticita
+- POS Bridge / Multi-POS Foundation V1: blocco strategico post-Nora per telemetria servizio reale da POS/casse, con core multi-vendor e connettori separati. Guida dedicata: `docs/pos-bridge-multi-pos-foundation-v1.md`
 - Futuro stabile: menu locale, Marketing AI, Procurement/Suppliers e comunicazione operativa interna solo dopo i blocchi core vivi
 - Backlog post-Nora comunicazione proprietaria: `W.communication.1` / `Director.ops.inbox.1`, una Ops Inbox WePAX tenant-safe per messaggi interni, card azionabili, avvisi, criticita, riordini, presa in carico e link sicuri fornitori
 - Scopo: evitare API WhatsApp/SMS a pagamento per la comunicazione interna; usare canali esterni solo quando destinatari fuori WePAX devono essere raggiunti davvero
@@ -577,6 +578,8 @@
 - In `N.human.tone.4` la rifinitura finale grounded perde alcune formule troppo da sistema: `assistant_operational_answer_shaping.ts` usa ora aperture e passaggi piu naturali come `partirei da`, `terrei bene in mano`, `adesso farei cosi` e `poi`, invece di etichette piu rigide da schema
 - In `N.human.tone.5` anche `assistant_operational_answer_grounding.ts` perde una parte del lessico piu rigido da controllo: i passaggi successivi usano ora `poi`, `guarda`, `torna su`, `lascia chiaro`, con meno `subito dopo`, `quadro generale` e formulazioni piu da sistema
 - rifinitura pratica subito dopo: nello stesso `assistant_operational_answer_grounding.ts` vengono ammorbidite anche le righe-base di reason/next-action, cosi Nora dice piu spesso `tenere d'occhio`, `parti da`, `guarda`, `prendi in mano` invece di appoggiarsi a formule piu fredde come `presidiare` o `criticita piu visibile`
+- In `N.human.tone.6` i fallback locali e il messaggio di provider mancante parlano meno da sistema: `assistant_groq_fallback_helpers.ts` e `3_groq_and_rag.ts` evitano `motore avanzato`, `modalita operativa locale`, `anomalia` e formule simili nelle risposte visibili al ristoratore
+- In `N.human.tone.7` anche prenotazioni, note post-salvataggio e accessi setup perdono parole piu tecniche: `provider`, `record`, `accessi al sistema` e `anomalia` vengono sostituiti con frasi piu semplici e leggibili per chi lavora nel locale
 - In `N.voice.1` la voce locale/browser di Nora usa il profilo `nora_italian_warm_serious`: preferisce voci italiane femminili/neural disponibili e imposta cadenza piu calda, seria e meno squillante
 - In `N.voice.2` ogni dispositivo puo scegliere la propria voce Nora dal widget, provarla e salvarla localmente; resta senza costi API e con fallback automatico
 - correzione pratica successiva: quando esiste `Google italiano`, Nora smette di proporre le altre voci browser peggiori e resta fissata sulla meno peggio disponibile
@@ -687,8 +690,9 @@
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
-- Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
+- Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, POS Bridge / Multi-POS Foundation, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
+- Dopo Nora proprietaria AI e sistemazione del brain operativo, andra tenuto in pipeline anche `POS.bridge.foundation.1`: foundation multi-vendor per collegare Syrve, One Touch e futuri POS al modello unico WePAX, senza rompere `pos_table_state` e i flussi Cockpit gia vivi
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante, sempre piu pronta per Director 2050
 - Prossimo terminale:
 - non ripartire da refactor architetturale
