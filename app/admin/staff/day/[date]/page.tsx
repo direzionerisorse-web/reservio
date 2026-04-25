@@ -455,70 +455,64 @@ function hashStr(input: string) {
   return h >>> 0;
 }
 
-function deptAccentClasses(deptName: string) {
-  const normalized = deptName.trim().toLowerCase();
+function deptAccentClasses(seed: string) {
+  const h = hashStr(seed || "default");
 
-  if (normalized.includes("sala")) {
-    return {
+  const accents = [
+    {
       shell: "border-cyan-400/28 bg-cyan-500/[0.075] ring-cyan-400/16",
       header: "border-cyan-400/20 bg-cyan-500/12",
       title: "text-cyan-50",
       chip: "border-cyan-300/25 bg-cyan-400/12 text-cyan-50",
       soft: "border-cyan-300/20 bg-cyan-500/10 text-cyan-50",
+      bar: "bg-cyan-300",
+      row: "hover:bg-cyan-500/[0.045]",
+      selected: "bg-cyan-500/[0.09]",
       glow: "shadow-[0_18px_70px_rgba(34,211,238,0.08)]",
-    };
-  }
-
-  if (normalized.includes("bar") || normalized.includes("chiosco")) {
-    return {
-      shell: "border-fuchsia-400/28 bg-fuchsia-500/[0.075] ring-fuchsia-400/16",
-      header: "border-fuchsia-400/20 bg-fuchsia-500/12",
-      title: "text-fuchsia-50",
-      chip: "border-fuchsia-300/25 bg-fuchsia-400/12 text-fuchsia-50",
-      soft: "border-fuchsia-300/20 bg-fuchsia-500/10 text-fuchsia-50",
-      glow: "shadow-[0_18px_70px_rgba(217,70,239,0.08)]",
-    };
-  }
-
-  if (
-    normalized.includes("cucina") ||
-    normalized.includes("pizzeria") ||
-    normalized.includes("kitchen")
-  ) {
-    return {
-      shell: "border-amber-400/28 bg-amber-500/[0.075] ring-amber-400/16",
-      header: "border-amber-400/20 bg-amber-500/12",
-      title: "text-amber-50",
-      chip: "border-amber-300/25 bg-amber-400/12 text-amber-50",
-      soft: "border-amber-300/20 bg-amber-500/10 text-amber-50",
-      glow: "shadow-[0_18px_70px_rgba(245,158,11,0.08)]",
-    };
-  }
-
-  if (
-    normalized.includes("direzione") ||
-    normalized.includes("office") ||
-    normalized.includes("amministr")
-  ) {
-    return {
-      shell: "border-violet-400/24 bg-violet-500/[0.06] ring-violet-400/14",
-      header: "border-violet-400/18 bg-violet-500/10",
-      title: "text-violet-50",
-      chip: "border-violet-300/22 bg-violet-400/10 text-violet-50",
-      soft: "border-violet-300/18 bg-violet-500/10 text-violet-50",
-      glow: "shadow-[0_18px_70px_rgba(139,92,246,0.07)]",
-    };
-  }
-
-  const h = hashStr(deptName);
-  const accents = [
+    },
     {
       shell: "border-emerald-400/26 bg-emerald-500/[0.07] ring-emerald-400/15",
       header: "border-emerald-400/20 bg-emerald-500/11",
       title: "text-emerald-50",
       chip: "border-emerald-300/24 bg-emerald-400/12 text-emerald-50",
       soft: "border-emerald-300/20 bg-emerald-500/10 text-emerald-50",
+      bar: "bg-emerald-300",
+      row: "hover:bg-emerald-500/[0.045]",
+      selected: "bg-emerald-500/[0.09]",
       glow: "shadow-[0_18px_70px_rgba(16,185,129,0.08)]",
+    },
+    {
+      shell: "border-amber-400/28 bg-amber-500/[0.075] ring-amber-400/16",
+      header: "border-amber-400/20 bg-amber-500/12",
+      title: "text-amber-50",
+      chip: "border-amber-300/25 bg-amber-400/12 text-amber-50",
+      soft: "border-amber-300/20 bg-amber-500/10 text-amber-50",
+      bar: "bg-amber-300",
+      row: "hover:bg-amber-500/[0.045]",
+      selected: "bg-amber-500/[0.09]",
+      glow: "shadow-[0_18px_70px_rgba(245,158,11,0.08)]",
+    },
+    {
+      shell: "border-fuchsia-400/28 bg-fuchsia-500/[0.075] ring-fuchsia-400/16",
+      header: "border-fuchsia-400/20 bg-fuchsia-500/12",
+      title: "text-fuchsia-50",
+      chip: "border-fuchsia-300/25 bg-fuchsia-400/12 text-fuchsia-50",
+      soft: "border-fuchsia-300/20 bg-fuchsia-500/10 text-fuchsia-50",
+      bar: "bg-fuchsia-300",
+      row: "hover:bg-fuchsia-500/[0.045]",
+      selected: "bg-fuchsia-500/[0.09]",
+      glow: "shadow-[0_18px_70px_rgba(217,70,239,0.08)]",
+    },
+    {
+      shell: "border-violet-400/24 bg-violet-500/[0.06] ring-violet-400/14",
+      header: "border-violet-400/18 bg-violet-500/10",
+      title: "text-violet-50",
+      chip: "border-violet-300/22 bg-violet-400/10 text-violet-50",
+      soft: "border-violet-300/18 bg-violet-500/10 text-violet-50",
+      bar: "bg-violet-300",
+      row: "hover:bg-violet-500/[0.045]",
+      selected: "bg-violet-500/[0.09]",
+      glow: "shadow-[0_18px_70px_rgba(139,92,246,0.07)]",
     },
     {
       shell: "border-sky-400/26 bg-sky-500/[0.07] ring-sky-400/15",
@@ -526,7 +520,21 @@ function deptAccentClasses(deptName: string) {
       title: "text-sky-50",
       chip: "border-sky-300/24 bg-sky-400/12 text-sky-50",
       soft: "border-sky-300/20 bg-sky-500/10 text-sky-50",
+      bar: "bg-sky-300",
+      row: "hover:bg-sky-500/[0.045]",
+      selected: "bg-sky-500/[0.09]",
       glow: "shadow-[0_18px_70px_rgba(14,165,233,0.08)]",
+    },
+    {
+      shell: "border-rose-400/24 bg-rose-500/[0.06] ring-rose-400/14",
+      header: "border-rose-400/18 bg-rose-500/10",
+      title: "text-rose-50",
+      chip: "border-rose-300/22 bg-rose-400/10 text-rose-50",
+      soft: "border-rose-300/18 bg-rose-500/10 text-rose-50",
+      bar: "bg-rose-300",
+      row: "hover:bg-rose-500/[0.045]",
+      selected: "bg-rose-500/[0.09]",
+      glow: "shadow-[0_18px_70px_rgba(244,63,94,0.07)]",
     },
   ];
 
@@ -2643,7 +2651,7 @@ const cardClass =
           </div>
         ) : null}
 
-        <div className="mt-4 grid gap-4">
+        <div className="mt-4 grid gap-3">
           {loading ? (
             <div className={cx(cardClass, "p-6 text-sm text-slate-300")}>
               Caricamento…
@@ -2685,7 +2693,7 @@ const cardClass =
                 if (ok0 || ok1) inTurnoCount += 1;
               }
 
-              const accent = deptAccentClasses(deptName);
+              const accent = deptAccentClasses(deptId);
 
 return (
   <div
@@ -3183,7 +3191,7 @@ const shouldExpandEditors = showAdv;
                         <div
   key={p.id}
   className={cx(
-    "px-4 py-3 transition-colors hover:bg-white/[0.03]",
+    "px-4 py-2.5 transition-colors hover:bg-white/[0.03]",
     isSelectedPerson && "bg-cyan-500/[0.06]",
   )}
 >
@@ -3276,7 +3284,7 @@ const shouldExpandEditors = showAdv;
                                   busyKey != null
                                 }
                                 className={cx(
-                                  "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
+                                  "rounded-xl border px-3 py-2 text-xs font-semibold inline-flex items-center gap-2",
                                   isPresent
                                     ? "border-rose-400/25 bg-rose-500/10 text-rose-100 hover:bg-rose-500/15"
                                     : "border-emerald-400/25 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/15",
@@ -3289,23 +3297,42 @@ const shouldExpandEditors = showAdv;
                                     : "Segna la presenza reale di questa persona"
                                 }
                               >
-                                <CheckCircle2 className="h-4 w-4" />
-                                {isPresent ? "Annulla presenza" : "Segna presente"}
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {isPresent ? "Annulla" : "Presente"}
                               </button>
 
                               <button
-  onClick={() => toggleAdvanced(p.id, deptId)}
-  className={cx(
-    "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
-    isSelectedPerson
-      ? "border-cyan-300/35 bg-cyan-500/15 text-cyan-50"
-      : "border-white/10 bg-white/5 hover:bg-white/10",
-  )}
-  title="Apri o chiudi modifica turno"
->
-  <SlidersHorizontal className="h-4 w-4" />
-  {isSelectedPerson ? "Chiudi" : "Modifica"}
-</button>
+                                onClick={async () => {
+                                  if (!hasAssignedShift && !absence) {
+                                    setPlannerSelection({ deptId, staffId: p.id });
+                                    setAdvancedOpen((prev) => {
+                                      const next = new Set(prev);
+                                      next.add(p.id);
+                                      return next;
+                                    });
+                                    await addShift(p.id, 0, deptId);
+                                    return;
+                                  }
+
+                                  toggleAdvanced(p.id, deptId);
+                                }}
+                                className={cx(
+                                  "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
+                                  isSelectedPerson
+                                    ? "border-cyan-300/35 bg-cyan-500/15 text-cyan-50"
+                                    : hasAssignedShift
+                                      ? "border-cyan-300/20 bg-cyan-500/10 text-cyan-50 hover:bg-cyan-500/15"
+                                      : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10",
+                                )}
+                                title="Apri o chiudi modifica turno"
+                              >
+                                <SlidersHorizontal className="h-4 w-4" />
+                                {isSelectedPerson
+                                  ? "Chiudi"
+                                  : hasAssignedShift
+                                    ? "Modifica"
+                                    : "Turno"}
+                              </button>
 
                               {isSelectedPerson && !a1 && !absence ? (
                                 <button
@@ -3365,45 +3392,7 @@ const shouldExpandEditors = showAdv;
                                 />
                               </div>
                             </div>
-                          ) : (
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/8 bg-black/18 px-3 py-2.5">
-                              <div>
-                                <div className="text-xs font-semibold text-slate-300">
-  Riposo / non assegnato
-</div>
-<div className="mt-1 text-xs text-slate-500">
-  Apri un turno solo se serve copertura.
-</div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <button
-  onClick={async () => {
-    setPlannerSelection({ deptId, staffId: p.id });
-    setAdvancedOpen((prev) => {
-      const next = new Set(prev);
-      next.add(p.id);
-      return next;
-    });
-    await addShift(p.id, 0, deptId);
-  }}
-  disabled={busyKey != null}
-  className={cx(
-    "rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-50 hover:bg-cyan-500/15 inline-flex items-center gap-2",
-    busyKey != null && "opacity-60 cursor-not-allowed",
-  )}
->
-  <Plus className="h-4 w-4" />
-  Apri turno
-</button>
-<button
-  onClick={() => toggleAdvanced(p.id, deptId)}
-  className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
->
-  Modifica
-</button>
-                              </div>
-                            </div>
-                          )}
+                          ) : null}
                         </div>
                       );
                     })}
