@@ -2278,74 +2278,86 @@ const cardClass =
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/80">
-            Quadro Nora
+        <div className="mt-4 rounded-[1.5rem] border border-cyan-400/20 bg-cyan-500/[0.08] p-4 shadow-[0_18px_70px_rgba(34,211,238,0.08)]">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-100/75">
+                Nora · Regia del giorno
+              </div>
+
+              <div className="mt-2 text-base font-semibold text-white">
+                {noraTelemetry.readyToApply > 0
+                  ? `${noraTelemetry.readyToApply} reparti hanno una proposta pronta da chiudere.`
+                  : noraTelemetry.withBlockers > 0
+                    ? `${noraTelemetry.withBlockers} reparti hanno ancora punti da sistemare.`
+                    : "Il piano del giorno è leggibile: controlla i reparti e chiudi solo dove serve."}
+              </div>
+
+              <div className="mt-2 max-w-3xl text-sm leading-6 text-cyan-50/78">
+                Nora tiene insieme copertura, persone disponibili, proposte e nodi aperti.
+                Nei reparti trovi solo i badge essenziali: apri il dettaglio Nora solo quando vuoi rifinire o applicare una proposta.
+              </div>
+
+              {noraFocus ? (
+                <div className="mt-3 rounded-2xl border border-cyan-300/20 bg-black/15 px-3 py-2 text-xs text-cyan-50/85">
+                  Sei rientrato da una review Nora: i reparti più pronti vengono tenuti in evidenza per chiudere il piano senza rumore.
+                </div>
+              ) : null}
+
+              {noraTelemetry.focusDeptName ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="rounded-full border border-cyan-300/20 bg-cyan-500/10 px-3 py-1 font-semibold text-cyan-50">
+                    Focus · {noraTelemetry.focusDeptName}
+                  </span>
+                  {noraTelemetry.focusReviewState ? (
+                    <span className="rounded-full border border-white/10 bg-black/15 px-3 py-1 text-white/80">
+                      {noraTelemetry.focusReviewState}
+                    </span>
+                  ) : null}
+                  {noraTelemetry.focusReviewEntries > 0 ? (
+                    <span className="rounded-full border border-emerald-300/20 bg-emerald-500/10 px-3 py-1 text-emerald-100">
+                      {noraTelemetry.focusReviewEntries} righe
+                    </span>
+                  ) : null}
+                  {noraTelemetry.focusReviewMissing > 0 ? (
+                    <span className="rounded-full border border-amber-300/25 bg-amber-500/10 px-3 py-1 text-amber-100">
+                      {noraTelemetry.focusReviewMissing} da coprire
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="grid min-w-[280px] grid-cols-2 gap-2 text-xs sm:min-w-[360px]">
+              <div className="rounded-2xl border border-white/10 bg-black/15 p-3">
+                <div className="text-cyan-100/60">Pronti</div>
+                <div className="mt-1 text-xl font-semibold text-white">
+                  {noraTelemetry.readyToApply}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-black/15 p-3">
+                <div className="text-cyan-100/60">Nodi aperti</div>
+                <div className="mt-1 text-xl font-semibold text-white">
+                  {noraTelemetry.withBlockers}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-black/15 p-3">
+                <div className="text-cyan-100/60">Piano pronto</div>
+                <div className="mt-1 text-xl font-semibold text-white">
+                  {noraTelemetry.backendFirst}
+                  <span className="ml-1 text-xs font-normal text-cyan-100/55">
+                    / {noraTelemetry.totalDepts}
+                  </span>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-black/15 p-3">
+                <div className="text-cyan-100/60">Da rifinire</div>
+                <div className="mt-1 text-xl font-semibold text-white">
+                  {noraTelemetry.localFallback + noraTelemetry.localOnly}
+                </div>
+              </div>
+            </div>
           </div>
-          {noraFocus ? (
-            <div className="mt-2 rounded-xl border border-cyan-300/20 bg-black/10 px-3 py-2 text-xs text-cyan-50/85">
-              Sei rientrato sulla review Nora: ti apro i reparti piu pronti da chiudere o da rifinire sul planner.
-            </div>
-          ) : null}
-          <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-5">
-            <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-              <div className="text-[11px] text-cyan-100/70">Piano gia pronto</div>
-              <div className="mt-1 text-lg font-semibold text-white">
-                {noraTelemetry.backendFirst}
-                <span className="ml-1 text-xs font-normal text-cyan-100/60">
-                  / {noraTelemetry.totalDepts}
-                </span>
-              </div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-              <div className="text-[11px] text-cyan-100/70">Da rifinire qui</div>
-              <div className="mt-1 text-lg font-semibold text-white">
-                {noraTelemetry.localFallback}
-              </div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-              <div className="text-[11px] text-cyan-100/70">Base solo interna</div>
-              <div className="mt-1 text-lg font-semibold text-white">
-                {noraTelemetry.localOnly}
-              </div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-              <div className="text-[11px] text-cyan-100/70">Con nodi aperti</div>
-              <div className="mt-1 text-lg font-semibold text-white">
-                {noraTelemetry.withBlockers}
-              </div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-              <div className="text-[11px] text-cyan-100/70">Pronti da chiudere</div>
-              <div className="mt-1 text-lg font-semibold text-white">
-                {noraTelemetry.readyToApply}
-              </div>
-            </div>
-          </div>
-          <div className="mt-2 text-xs text-cyan-50/75">
-            Lettura rapida del giorno: dove Nora ha gia una proposta solida,
-            dove serve ancora rifinitura sul planner e quanti reparti restano
-            con punti aperti prima di chiudere il piano.
-          </div>
-          {noraTelemetry.focusDeptName ? (
-            <div className="mt-3 rounded-xl border border-cyan-300/20 bg-black/10 px-3 py-2 text-xs text-cyan-50/85">
-              <div className="mb-1 flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-cyan-300/20 bg-cyan-500/10 px-2 py-0.5 text-[11px] text-cyan-100">
-                  {noraTelemetry.focusReviewState}
-                </span>
-              </div>
-              Focus Nora attivo su {noraTelemetry.focusDeptName}:{" "}
-              {noraTelemetry.focusReviewReady
-                ? `${noraTelemetry.focusReviewEntries} righe gia pronte da chiudere`
-                : `${noraTelemetry.focusReviewEntries} righe in review`}
-              {!noraTelemetry.focusReviewReady && noraTelemetry.focusReviewEntries > 0
-                ? ` · ${noraTelemetry.focusReviewEntries} gia leggibili sul planner`
-                : ""}
-              {noraTelemetry.focusReviewMissing > 0
-                ? ` · ${noraTelemetry.focusReviewMissing} ancora da coprire`
-                : ""}.
-            </div>
-          ) : null}
         </div>
 
         <div
@@ -2738,26 +2750,23 @@ return (
 
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       {noraAssist ? (
-                        <div className="max-w-[380px] rounded-2xl border border-cyan-300/18 bg-[#071827]/85 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-                         <div className="flex flex-wrap items-center justify-between gap-2">
-  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/75">
-    Nora
-  </div>
-  <div className="rounded-full border border-cyan-300/20 bg-black/10 px-2 py-0.5 text-[10px] text-cyan-50/75">
-    {noraAssist.entries.length} proposte
-  </div>
-</div>
-<div className="mt-1 line-clamp-1 text-xs leading-5 text-cyan-50/72">
-  {noraAssist.summary}
-</div>
-                          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-cyan-50/80">
-                            <span className="rounded-full border border-cyan-300/15 bg-black/10 px-2 py-0.5">
-                              Fascia {noraAssist.targetWindowLabel}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={cx(
+                              "rounded-full border px-3 py-1 text-xs font-semibold",
+                              noraAssist.entries.length > 0
+                                ? "border-cyan-300/25 bg-cyan-500/10 text-cyan-50"
+                                : "border-white/10 bg-black/10 text-slate-300",
+                            )}
+                          >
+                            Nora · {noraAssist.entries.length} proposte
+                          </span>
+
+                          {noraAssist.needed > noraAssist.entries.length ? (
+                            <span className="rounded-full border border-amber-300/25 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-100">
+                              {noraAssist.needed - noraAssist.entries.length} scoperti
                             </span>
-                            <span className="rounded-full border border-cyan-300/15 bg-black/10 px-2 py-0.5">
-                              {noraAssist.targetRoleLabel}
-                            </span>
-                          </div>
+                          ) : null}
                         </div>
                       ) : null}
 
@@ -2784,30 +2793,17 @@ return (
                           disabled={busyKey != null}
                           className={cx(
                             "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
-                            "border-cyan-400/30 bg-cyan-500/10 hover:bg-cyan-500/15",
+                            "border-cyan-400/30 bg-cyan-500/10 text-cyan-50 hover:bg-cyan-500/15",
                             busyKey != null && "opacity-60 cursor-not-allowed",
                           )}
-                          title="Applica solo la bozza Nora suggerita per questo reparto"
+                          title="Apri la proposta Nora del reparto"
                         >
                           <Zap className="h-4 w-4" />
                           {(() => {
                             const preview = buildNoraApplyPreview(deptId);
-                            if (preview?.confirmCount) {
-                              return noraFocusDeptId === deptId
-                                ? "Conferma righe Nora"
-                                : "Apri conferme Nora";
-                            }
-                            if (noraFocusDeptId === deptId) {
-                              return noraAssist.plannerReady
-                                ? "Chiudi review Nora"
-                                : "Riprendi review Nora";
-                            }
-                            if (noraAssist.plannerReady) {
-                              return noraAssist.needed > noraAssist.entries.length
-                                ? "Chiudi parte pronta Nora"
-                                : "Chiudi review Nora";
-                            }
-                            return "Apri review Nora";
+                            if (preview?.confirmCount) return "Conferma Nora";
+                            if (noraAssist.plannerReady) return "Chiudi Nora";
+                            return "Apri Nora";
                           })()}
                         </button>
                       ) : null}
@@ -2820,8 +2816,13 @@ return (
                               [deptId]: !prev[deptId],
                             }))
                           }
-                          className="rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2 border-white/10 bg-white/5 hover:bg-white/10"
-                          title="Mostra la preview esplicita della bozza Nora"
+                          className={cx(
+                            "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
+                            openNoraPreview[deptId]
+                              ? "border-cyan-300/30 bg-cyan-500/10 text-cyan-50"
+                              : "border-white/10 bg-white/5 hover:bg-white/10",
+                          )}
+                          title="Mostra o nasconde la preview Nora"
                         >
                           <ChevronRight
                             className={cx(
@@ -2829,7 +2830,7 @@ return (
                               openNoraPreview[deptId] && "rotate-90",
                             )}
                           />
-                          {noraFocusDeptId === deptId ? "Mostra dettaglio" : "Apri dettaglio"}
+                          Preview
                         </button>
                       ) : null}
 
@@ -2839,9 +2840,8 @@ return (
                           disabled={busyKey != null}
                           className={cx(
                             "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
-                            "border-amber-400/30 bg-amber-500/10 hover:bg-amber-500/15",
-                            busyKey != null &&
-                              "opacity-60 cursor-not-allowed",
+                            "border-amber-400/30 bg-amber-500/10 text-amber-50 hover:bg-amber-500/15",
+                            busyKey != null && "opacity-60 cursor-not-allowed",
                           )}
                           title={
                             safeApply
@@ -2860,52 +2860,39 @@ return (
                           title="Crea un preset per questo reparto"
                         >
                           <Sparkles className="h-4 w-4" />
-                          Crea preset reparto
+                          Crea preset
                         </button>
                       )}
                     </div>
                   </div>
 
                   {noraAssist && openNoraPreview[deptId] ? (
-                    <div className="border-b border-white/10 bg-white/[0.03] px-4 py-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
-                        Preview Bozza Nora
-                      </div>
-                      <div className="mt-1 text-sm text-white/85">
-                        {noraAssist.previewSummary}
-                      </div>
-                      <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-4">
-                        <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-                          <div className="text-[11px] uppercase tracking-[0.14em] text-slate-400">
-                            Fascia Obiettivo
+                    <div className="border-b border-white/10 bg-black/15 px-4 py-3">
+                      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                        <div>
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/70">
+                            Preview Nora
                           </div>
-                          <div className="mt-1 text-sm text-white">
+                          <div className="mt-1 text-sm text-white/85">
+                            {noraAssist.previewSummary}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 text-xs">
+                          <span className="rounded-full border border-cyan-300/20 bg-cyan-500/10 px-3 py-1 text-cyan-50">
                             {noraAssist.targetWindowLabel}
-                          </div>
-                        </div>
-                        <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-                          <div className="text-[11px] uppercase tracking-[0.14em] text-slate-400">
-                            Base Nora
-                          </div>
-                          <div className="mt-1 text-sm text-white">
+                          </span>
+                          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-slate-200">
                             {noraAssist.targetRoleLabel}
-                          </div>
-                        </div>
-                        <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-                          <div className="text-[11px] uppercase tracking-[0.14em] text-slate-400">
-                            Pronti Ora
-                          </div>
-                          <div className="mt-1 text-sm text-white">
-                            {noraAssist.entries.length}
-                          </div>
-                        </div>
-                        <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-                          <div className="text-[11px] uppercase tracking-[0.14em] text-slate-400">
-                            Scoperti
-                          </div>
-                          <div className="mt-1 text-sm text-white">
-                            {Math.max(0, noraAssist.needed - noraAssist.entries.length)}
-                          </div>
+                          </span>
+                          <span className="rounded-full border border-emerald-300/20 bg-emerald-500/10 px-3 py-1 text-emerald-100">
+                            {noraAssist.entries.length} pronti
+                          </span>
+                          {Math.max(0, noraAssist.needed - noraAssist.entries.length) > 0 ? (
+                            <span className="rounded-full border border-amber-300/25 bg-amber-500/10 px-3 py-1 text-amber-100">
+                              {Math.max(0, noraAssist.needed - noraAssist.entries.length)} scoperti
+                            </span>
+                          ) : null}
                         </div>
                       </div>
 
@@ -3245,23 +3232,37 @@ const shouldExpandEditors = showAdv;
                                 )}
                               </div>
 
-                              <div className="text-xs text-slate-400">
-                                Ruolo base: {baseRole}
+                              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                                <span>{baseRole}</span>
+
+                                {hasTurno0 ? (
+                                  <span className="rounded-full border border-cyan-300/20 bg-cyan-500/10 px-2 py-0.5 text-cyan-50">
+                                    {formatShiftCompact(a0?.start_time, a0?.end_time, a0?.role)}
+                                  </span>
+                                ) : null}
+
+                                {hasTurno1 ? (
+                                  <span className="rounded-full border border-violet-300/20 bg-violet-500/10 px-2 py-0.5 text-violet-50">
+                                    {formatShiftCompact(a1?.start_time, a1?.end_time, a1?.role)}
+                                  </span>
+                                ) : null}
+
+                                {!hasAssignedShift && !absence ? (
+                                  <span className="text-slate-500">Riposo</span>
+                                ) : null}
+
+                                {isPresent && presentAt ? (
+                                  <span className="text-emerald-100/85">
+                                    presente dalle {presentAt}
+                                  </span>
+                                ) : null}
+
+                                {noraEntryForPerson && !hasAssignedShift ? (
+                                  <span className="rounded-full border border-amber-300/25 bg-amber-500/10 px-2 py-0.5 text-amber-100">
+                                    Nora: {noraEntryForPerson.startTime}-{noraEntryForPerson.endTime}
+                                  </span>
+                                ) : null}
                               </div>
-                              {isPresent && presentAt ? (
-                                <div className="mt-1 text-xs text-emerald-100/85">
-                                  Segnata alle {presentAt}
-                                </div>
-                              ) : null}
-                              {noraEntryForPerson ? (
-                                <div className="mt-1 text-xs text-slate-300">
-                                  Nora: {noraEntryForPerson.role} ·{" "}
-                                  {noraEntryForPerson.startTime} - {noraEntryForPerson.endTime}
-                                  {noraEntryForPerson.coverage
-                                    ? ` · ${coverageLabel(noraEntryForPerson.coverage)}`
-                                    : ""}
-                                </div>
-                              ) : null}
                             </div>
 
                             <div className="flex items-center gap-2">
@@ -3306,20 +3307,19 @@ const shouldExpandEditors = showAdv;
   {isSelectedPerson ? "Chiudi" : "Modifica"}
 </button>
 
-                              {!a1 && !absence && (
+                              {isSelectedPerson && !a1 && !absence ? (
                                 <button
                                   onClick={() => addShift(p.id, 1, deptId)}
                                   disabled={busyKey != null}
                                   className={cx(
-                                    "rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2",
-                                    busyKey != null &&
-                                      "opacity-60 cursor-not-allowed",
+                                    "rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 py-2 text-sm text-violet-50 hover:bg-violet-500/15 inline-flex items-center gap-2",
+                                    busyKey != null && "opacity-60 cursor-not-allowed",
                                   )}
                                   title="Aggiungi Turno 2"
                                 >
-                                  <Plus className="h-4 w-4" /> Doppio turno
+                                  <Plus className="h-4 w-4" /> Turno 2
                                 </button>
-                              )}
+                              ) : null}
                             </div>
                           </div>
 
@@ -3350,7 +3350,7 @@ const shouldExpandEditors = showAdv;
 
                               <div
                                 className={cx(
-                                  "rounded-2xl border border-white/10 bg-slate-950/40 p-3",
+                                  "rounded-2xl border border-white/8 bg-black/20 p-3",
                                   !a1 && !showAdv && "hidden",
                                 )}
                               >
