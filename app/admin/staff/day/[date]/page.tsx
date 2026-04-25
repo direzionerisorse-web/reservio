@@ -2961,6 +2961,14 @@ return (
                     </div>
                   ) : null}
 
+                  <div className="hidden border-b border-white/10 bg-black/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45 md:grid md:grid-cols-[1.25fr_1fr_1.6fr_1fr_220px] md:items-center md:gap-3">
+                    <div>Persona</div>
+                    <div>Ruolo</div>
+                    <div>Turno</div>
+                    <div>Stato</div>
+                    <div className="text-right">Azioni</div>
+                  </div>
+
                   <div className="divide-y divide-white/10">
                     {people.map((p) => {
                       const absence = absencesByStaff.get(p.id);
@@ -2968,7 +2976,6 @@ return (
 
                       const a0 = findAssignment(p.id, 0);
                       const a1 = findAssignment(p.id, 1);
-                      const hasAnyAssignmentRow = !!a0 || !!a1;
                       const hasTurno0 =
                         !!a0 &&
                         minutesBetween(
@@ -3010,6 +3017,37 @@ const shouldExpandEditors = showAdv;
                       const baseRole = p.role_id
                         ? (byRole.get(String(p.role_id))?.name ?? "—")
                         : "—";
+
+                      const turnoSummary = hasAssignedShift
+                        ? [
+                            hasTurno0
+                              ? formatShiftCompact(
+                                  a0?.start_time,
+                                  a0?.end_time,
+                                  a0?.role ?? roleNameFromStaffBase(p),
+                                )
+                              : "",
+                            hasTurno1
+                              ? formatShiftCompact(
+                                  a1?.start_time,
+                                  a1?.end_time,
+                                  a1?.role ?? roleNameFromStaffBase(p),
+                                )
+                              : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" + ")
+                        : absence
+                          ? "Assente"
+                          : "Riposo";
+
+                      const statoSummary = absence
+                        ? "Assente"
+                        : isPresent
+                          ? presentAt
+                            ? `Presente dalle ${presentAt}`
+                            : "Presente"
+                          : "Non segnato";
 
                       function RoleSelect(props: {
                         valueRoleText: string;
@@ -3189,92 +3227,101 @@ const shouldExpandEditors = showAdv;
 
                       return (
                         <div
-  key={p.id}
-  className={cx(
-    "px-4 py-2.5 transition-colors hover:bg-white/[0.03]",
-    isSelectedPerson && "bg-cyan-500/[0.06]",
-  )}
->
-                          <div className="flex flex-wrap items-center justify-between gap-3">
+                          key={p.id}
+                          className={cx(
+                            "px-4 py-2.5 transition-colors",
+                            accent.row,
+                            isSelectedPerson && accent.selected,
+                          )}
+                        >
+                          <div className="grid grid-cols-1 gap-2 md:grid-cols-[1.25fr_1fr_1.6fr_1fr_220px] md:items-center md:gap-3">
                             <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <div className="text-sm font-semibold tracking-tight text-white truncate">
-  {p.display_name}
-</div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div className={cx("truncate text-sm font-semibold tracking-tight", accent.title)}>
+                                  {p.display_name}
+                                </div>
 
-                                {hasAssignedShift && (
-                                  <div className="inline-flex items-center gap-1 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-2 py-0.5 text-xs text-cyan-100">
-                                    Gia assegnato
-                                  </div>
-                                )}
+                                {isNoraSuggested ? (
+                                  <span className="rounded-full border border-amber-400/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-100">
+                                    Nora
+                                  </span>
+                                ) : null}
 
-                                {isNoraSuggested && (
-                                  <div className="inline-flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-100">
-                                    Bozza Nora
-                                  </div>
-                                )}
-
-                                {isPresent && (
-                                  <div className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-100">
-                                    <CheckCircle2 className="h-3.5 w-3.5" />{" "}
-                                    Presente
-                                  </div>
-                                )}
-
-                                {isPresent && !hasAssignedShift && !hasAnyAssignmentRow && (
-                                  <div className="inline-flex items-center gap-1 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-2 py-0.5 text-xs text-cyan-100">
-                                    Presente fuori piano
-                                  </div>
-                                )}
-
-                                {absence && (
-                                  <div className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-xs text-red-100">
-                                    Assente
-                                  </div>
-                                )}
-
-                                {hasPresenceConflict && (
-                                  <div className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-100">
-                                    Verifica presenza vs assenza
-                                  </div>
-                                )}
+                                {hasPresenceConflict ? (
+                                  <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-100">
+                                    Verifica
+                                  </span>
+                                ) : null}
                               </div>
 
-                              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                                <span>{baseRole}</span>
-
-                                {hasTurno0 ? (
-                                  <span className="rounded-full border border-cyan-300/20 bg-cyan-500/10 px-2 py-0.5 text-cyan-50">
-                                    {formatShiftCompact(a0?.start_time, a0?.end_time, a0?.role)}
-                                  </span>
-                                ) : null}
-
-                                {hasTurno1 ? (
-                                  <span className="rounded-full border border-violet-300/20 bg-violet-500/10 px-2 py-0.5 text-violet-50">
-                                    {formatShiftCompact(a1?.start_time, a1?.end_time, a1?.role)}
-                                  </span>
-                                ) : null}
-
-                                {!hasAssignedShift && !absence ? (
-                                  <span className="text-slate-500">Riposo</span>
-                                ) : null}
-
-                                {isPresent && presentAt ? (
-                                  <span className="text-emerald-100/85">
-                                    presente dalle {presentAt}
-                                  </span>
-                                ) : null}
-
-                                {noraEntryForPerson && !hasAssignedShift ? (
-                                  <span className="rounded-full border border-amber-300/25 bg-amber-500/10 px-2 py-0.5 text-amber-100">
-                                    Nora: {noraEntryForPerson.startTime}-{noraEntryForPerson.endTime}
-                                  </span>
-                                ) : null}
+                              <div className="mt-0.5 text-xs text-slate-500 md:hidden">
+                                {baseRole}
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2">
-                              <button
+                            <div className="text-xs text-slate-300">
+                              {baseRole}
+                            </div>
+
+                            <div className="min-w-0">
+                              {hasAssignedShift ? (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {hasTurno0 ? (
+                                    <span className="rounded-full border border-cyan-300/20 bg-cyan-500/10 px-2.5 py-1 text-xs font-semibold text-cyan-50">
+                                      {formatShiftCompact(
+                                        a0?.start_time,
+                                        a0?.end_time,
+                                        a0?.role ?? roleNameFromStaffBase(p),
+                                      )}
+                                    </span>
+                                  ) : null}
+
+                                  {hasTurno1 ? (
+                                    <span className="rounded-full border border-violet-300/20 bg-violet-500/10 px-2.5 py-1 text-xs font-semibold text-violet-50">
+                                      {formatShiftCompact(
+                                        a1?.start_time,
+                                        a1?.end_time,
+                                        a1?.role ?? roleNameFromStaffBase(p),
+                                      )}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              ) : (
+                                <div
+                                  className={cx(
+                                    "text-xs font-semibold",
+                                    absence ? "text-rose-100" : "text-slate-500",
+                                  )}
+                                >
+                                  {turnoSummary}
+                                </div>
+                              )}
+
+                              {noraEntryForPerson && !hasAssignedShift ? (
+                                <div className="mt-1 text-[11px] text-amber-100/85">
+                                  Nora propone {noraEntryForPerson.startTime}-{noraEntryForPerson.endTime}
+                                </div>
+                              ) : null}
+                            </div>
+
+                            <div className="text-xs">
+                              {absence ? (
+                                <span className="rounded-full border border-rose-400/25 bg-rose-500/10 px-2.5 py-1 font-semibold text-rose-100">
+                                  Assente
+                                </span>
+                              ) : isPresent ? (
+                                <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 font-semibold text-emerald-100">
+                                  {statoSummary}
+                                </span>
+                              ) : (
+                                <span className="text-slate-500">
+                                  Non segnato
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-start gap-2 md:justify-end">
+                                                           <button
                                 onClick={() =>
                                   toggleStaffPresence(p.id, !isPresent)
                                 }
@@ -3317,7 +3364,7 @@ const shouldExpandEditors = showAdv;
                                   toggleAdvanced(p.id, deptId);
                                 }}
                                 className={cx(
-                                  "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
+                                  "rounded-xl border px-3 py-2 text-xs font-semibold inline-flex items-center gap-2",
                                   isSelectedPerson
                                     ? "border-cyan-300/35 bg-cyan-500/15 text-cyan-50"
                                     : hasAssignedShift
@@ -3326,7 +3373,7 @@ const shouldExpandEditors = showAdv;
                                 )}
                                 title="Apri o chiudi modifica turno"
                               >
-                                <SlidersHorizontal className="h-4 w-4" />
+                                <SlidersHorizontal className="h-3.5 w-3.5" />
                                 {isSelectedPerson
                                   ? "Chiudi"
                                   : hasAssignedShift
@@ -3339,34 +3386,34 @@ const shouldExpandEditors = showAdv;
                                   onClick={() => addShift(p.id, 1, deptId)}
                                   disabled={busyKey != null}
                                   className={cx(
-                                    "rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 py-2 text-sm text-violet-50 hover:bg-violet-500/15 inline-flex items-center gap-2",
+                                    "rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-50 hover:bg-violet-500/15 inline-flex items-center gap-2",
                                     busyKey != null && "opacity-60 cursor-not-allowed",
                                   )}
                                   title="Aggiungi Turno 2"
                                 >
-                                  <Plus className="h-4 w-4" /> Turno 2
+                                  <Plus className="h-3.5 w-3.5" /> Turno 2
                                 </button>
                               ) : null}
                             </div>
                           </div>
 
                           {shouldExpandEditors ? (
-                            <div className="mt-3 space-y-3">
+                            <div className="mt-3 space-y-3 rounded-2xl border border-white/10 bg-black/15 p-3">
                               <div className="flex flex-wrap gap-2 text-[11px]">
-  <div className="rounded-full border border-cyan-300/20 bg-cyan-500/10 px-2.5 py-1 font-semibold text-cyan-50">
-    Turno 1 · {formatShiftCompact(a0?.start_time, a0?.end_time, a0?.role ?? roleNameFromStaffBase(p))}
-  </div>
-  {(a1 || showAdv) && (
-    <div className="rounded-full border border-violet-300/20 bg-violet-500/10 px-2.5 py-1 font-semibold text-violet-50">
-      Turno 2 · {formatShiftCompact(a1?.start_time, a1?.end_time, a1?.role ?? roleNameFromStaffBase(p))}
-    </div>
-  )}
-</div>
+                                <div className="rounded-full border border-cyan-300/20 bg-cyan-500/10 px-2.5 py-1 font-semibold text-cyan-50">
+                                  Turno 1 · {formatShiftCompact(a0?.start_time, a0?.end_time, a0?.role ?? roleNameFromStaffBase(p))}
+                                </div>
+                                {(a1 || showAdv) && (
+                                  <div className="rounded-full border border-violet-300/20 bg-violet-500/10 px-2.5 py-1 font-semibold text-violet-50">
+                                    Turno 2 · {formatShiftCompact(a1?.start_time, a1?.end_time, a1?.role ?? roleNameFromStaffBase(p))}
+                                  </div>
+                                )}
+                              </div>
 
-                              <div className="rounded-2xl border border-white/8 bg-black/20 p-3">
-                               <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-  Turno 1
-</div>
+                              <div className="rounded-xl border border-white/8 bg-black/20 p-3">
+                                <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                                  Turno 1
+                                </div>
                                 <ShiftEditor
                                   row={a0}
                                   priority={0}
@@ -3377,13 +3424,13 @@ const shouldExpandEditors = showAdv;
 
                               <div
                                 className={cx(
-                                  "rounded-2xl border border-white/8 bg-black/20 p-3",
+                                  "rounded-xl border border-white/8 bg-black/20 p-3",
                                   !a1 && !showAdv && "hidden",
                                 )}
                               >
                                 <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-  Turno 2
-</div>
+                                  Turno 2
+                                </div>
                                 <ShiftEditor
                                   row={a1}
                                   priority={1}
