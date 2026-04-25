@@ -973,60 +973,100 @@ const [openNoraPreview, setOpenNoraPreview] = useState<Record<string, boolean>>(
   }
 
   async function toggleStaffPresence(staffId: string, makePresent: boolean) {
-    if (!restaurantId || !shiftId) return;
+  if (!restaurantId || !shiftId || !isISODate(dateStr)) return;
 
-    const key = `presence:${staffId}`;
-    setBusyKey(key);
-    setErr(null);
-    pulse("saving");
+  const key = `presence:${staffId}`;
+  setBusyKey(key);
+  setErr(null);
+  pulse("saving");
 
-    try {
-      if (makePresent) {
-        const payload = {
-          restaurant_id: restaurantId,
-          shift_id: shiftId,
-          staff_id: staffId,
-          service_date: dateStr,
-          status: "present",
-          check_in_at: new Date().toISOString(),
-          check_out_at: null,
-        };
+  try {
+    if (makePresent) {
+      const nowIso = new Date().toISOString();
 
-        setCheckins((prev) => {
-          const next = prev.filter(
-            (row) => String((row as AnyRow).staff_id ?? "") !== staffId,
-          );
-          return [...next, payload];
-        });
+      const optimisticPayload: AnyRow = {
+        restaurant_id: restaurantId,
+        shift_id: shiftId,
+        staff_id: staffId,
+        service_date: dateStr,
+        status: "present",
+        check_in_at: nowIso,
+        check_out_at: null,
+      };
 
-        const { error } = await sb
-          .from("service_shift_checkins")
-          .upsert([payload], { onConflict: "shift_id,staff_id" });
-        if (error) throw error;
-      } else {
-        setCheckins((prev) =>
-          prev.filter((row) => String((row as AnyRow).staff_id ?? "") !== staffId),
+      setCheckins((prev) => {
+        const next = prev.filter(
+          (row) => String((row as AnyRow).staff_id ?? "") !== staffId,
         );
+        return [...next, optimisticPayload];
+      });
 
-        const { error } = await sb
-          .from("service_shift_checkins")
-          .delete()
-          .eq("restaurant_id", restaurantId)
-          .eq("shift_id", shiftId)
-          .eq("staff_id", staffId);
-        if (error) throw error;
+      const existing = await sb
+        .from("service_shift_checkins")
+        .select("id,check_in_at")
+        .eq("restaurant_id", restaurantId)
+        .eq("shift_id", shiftId)
+        .eq("staff_id", staffId)
+        .maybeSingle();
+
+      if (existing.error && existing.status !== 406) {
+        throw existing.error;
       }
 
-      pulse("saved");
-    } catch (e: any) {
-      if (process.env.NODE_ENV !== "production") console.error(e);
-      setErr("Non sono riuscito ad aggiornare la presenza. Riprova.");
-      pulse("error");
-      scheduleQuietRefresh();
-    } finally {
-      setBusyKey(null);
+      if (existing.data?.id) {
+        const { error } = await sb
+          .from("service_shift_checkins")
+          .update({
+            status: "present",
+            service_date: dateStr,
+            check_in_at: existing.data.check_in_at || nowIso,
+            check_out_at: null,
+          })
+          .eq("restaurant_id", restaurantId)
+          .eq("id", existing.data.id);
+
+        if (error) throw error;
+      } else {
+        const { error } = await sb.from("service_shift_checkins").insert([
+          {
+            restaurant_id: restaurantId,
+            shift_id: shiftId,
+            staff_id: staffId,
+            service_date: dateStr,
+            status: "present",
+            check_in_at: nowIso,
+            check_out_at: null,
+          },
+        ]);
+
+        if (error) throw error;
+      }
+    } else {
+      setCheckins((prev) =>
+        prev.filter((row) => String((row as AnyRow).staff_id ?? "") !== staffId),
+      );
+
+      const { error } = await sb
+        .from("service_shift_checkins")
+        .delete()
+        .eq("restaurant_id", restaurantId)
+        .eq("shift_id", shiftId)
+        .eq("staff_id", staffId);
+
+      if (error) throw error;
     }
+
+    pulse("saved");
+    scheduleQuietRefresh();
+  } catch (e: any) {
+    if (process.env.NODE_ENV !== "production") console.error(e);
+    setErr("Non sono riuscito ad aggiornare la presenza. Riprova.");
+    pulse("error");
+    scheduleQuietRefresh();
+  } finally {
+    setBusyKey(null);
   }
+}
 
   // ===== CRUD Turni (auto-save) =====
   async function upsertAssignment(
