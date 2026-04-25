@@ -447,6 +447,92 @@ function formatShiftCompact(
   return `${startTime}-${endTime}${roleLabel ? ` · ${roleLabel}` : ""}`;
 }
 
+function hashStr(input: string) {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h = (h ^ input.charCodeAt(i)) * 16777619;
+  }
+  return h >>> 0;
+}
+
+function deptAccentClasses(deptName: string) {
+  const normalized = deptName.trim().toLowerCase();
+
+  if (normalized.includes("sala")) {
+    return {
+      shell: "border-cyan-400/28 bg-cyan-500/[0.075] ring-cyan-400/16",
+      header: "border-cyan-400/20 bg-cyan-500/12",
+      title: "text-cyan-50",
+      chip: "border-cyan-300/25 bg-cyan-400/12 text-cyan-50",
+      soft: "border-cyan-300/20 bg-cyan-500/10 text-cyan-50",
+      glow: "shadow-[0_18px_70px_rgba(34,211,238,0.08)]",
+    };
+  }
+
+  if (normalized.includes("bar") || normalized.includes("chiosco")) {
+    return {
+      shell: "border-fuchsia-400/28 bg-fuchsia-500/[0.075] ring-fuchsia-400/16",
+      header: "border-fuchsia-400/20 bg-fuchsia-500/12",
+      title: "text-fuchsia-50",
+      chip: "border-fuchsia-300/25 bg-fuchsia-400/12 text-fuchsia-50",
+      soft: "border-fuchsia-300/20 bg-fuchsia-500/10 text-fuchsia-50",
+      glow: "shadow-[0_18px_70px_rgba(217,70,239,0.08)]",
+    };
+  }
+
+  if (
+    normalized.includes("cucina") ||
+    normalized.includes("pizzeria") ||
+    normalized.includes("kitchen")
+  ) {
+    return {
+      shell: "border-amber-400/28 bg-amber-500/[0.075] ring-amber-400/16",
+      header: "border-amber-400/20 bg-amber-500/12",
+      title: "text-amber-50",
+      chip: "border-amber-300/25 bg-amber-400/12 text-amber-50",
+      soft: "border-amber-300/20 bg-amber-500/10 text-amber-50",
+      glow: "shadow-[0_18px_70px_rgba(245,158,11,0.08)]",
+    };
+  }
+
+  if (
+    normalized.includes("direzione") ||
+    normalized.includes("office") ||
+    normalized.includes("amministr")
+  ) {
+    return {
+      shell: "border-violet-400/24 bg-violet-500/[0.06] ring-violet-400/14",
+      header: "border-violet-400/18 bg-violet-500/10",
+      title: "text-violet-50",
+      chip: "border-violet-300/22 bg-violet-400/10 text-violet-50",
+      soft: "border-violet-300/18 bg-violet-500/10 text-violet-50",
+      glow: "shadow-[0_18px_70px_rgba(139,92,246,0.07)]",
+    };
+  }
+
+  const h = hashStr(deptName);
+  const accents = [
+    {
+      shell: "border-emerald-400/26 bg-emerald-500/[0.07] ring-emerald-400/15",
+      header: "border-emerald-400/20 bg-emerald-500/11",
+      title: "text-emerald-50",
+      chip: "border-emerald-300/24 bg-emerald-400/12 text-emerald-50",
+      soft: "border-emerald-300/20 bg-emerald-500/10 text-emerald-50",
+      glow: "shadow-[0_18px_70px_rgba(16,185,129,0.08)]",
+    },
+    {
+      shell: "border-sky-400/26 bg-sky-500/[0.07] ring-sky-400/15",
+      header: "border-sky-400/20 bg-sky-500/11",
+      title: "text-sky-50",
+      chip: "border-sky-300/24 bg-sky-400/12 text-sky-50",
+      soft: "border-sky-300/20 bg-sky-500/10 text-sky-50",
+      glow: "shadow-[0_18px_70px_rgba(14,165,233,0.08)]",
+    },
+  ];
+
+  return accents[h % accents.length];
+}
+
 export default function StaffDayPlannerPage() {
   const params = useParams();
   const router = useRouter();
@@ -1953,9 +2039,9 @@ export default function StaffDayPlannerPage() {
   ]);
 
   const containerClass =
-    "min-h-screen bg-slate-950 text-slate-50 selection:bg-emerald-400/30";
-  const cardClass =
-    "rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl shadow-[0_0_0_1px_rgba(255,255,255,0.04)]";
+  "min-h-screen bg-[#050816] text-slate-50 selection:bg-cyan-400/30";
+const cardClass =
+  "rounded-[1.5rem] border border-white/10 bg-white/[0.045] shadow-[0_18px_80px_rgba(0,0,0,0.28)]";
 
   function gotoDay(iso: string) {
     router.push(`/admin/staff/day/${iso}`);
@@ -2578,17 +2664,40 @@ export default function StaffDayPlannerPage() {
                 if (ok0 || ok1) inTurnoCount += 1;
               }
 
-              return (
-                <div key={deptId} className={cx(cardClass, "overflow-hidden")}>
-                  <div className="px-4 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-white/5">
+              const accent = deptAccentClasses(deptName);
+
+return (
+  <div
+    key={deptId}
+    className={cx(
+      cardClass,
+      "overflow-hidden ring-1",
+      accent.shell,
+      accent.glow,
+    )}
+  >
+    <div
+      className={cx(
+        "border-b px-4 py-3",
+        "flex flex-wrap items-center justify-between gap-3",
+        accent.header,
+      )}
+    >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold truncate">
-                        {deptName}
-                      </div>
-                      <div className="text-xs text-slate-300 mt-0.5">
-                        {headcount} persone · {presentCount} presenti ·{" "}
-                        {inTurnoCount} con turno attivo
-                      </div>
+                     <div className={cx("text-base font-semibold truncate", accent.title)}>
+  {deptName}
+</div>
+<div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+  <span className={cx("rounded-full border px-2 py-0.5", accent.chip)}>
+    {headcount} persone
+  </span>
+  <span className="rounded-full border border-emerald-300/20 bg-emerald-500/10 px-2 py-0.5 text-emerald-100">
+    {presentCount} presenti
+  </span>
+  <span className="rounded-full border border-white/10 bg-black/10 px-2 py-0.5 text-slate-200">
+    {inTurnoCount} con turno
+  </span>
+</div>
                       {noraAssist ? (
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
                           <span
@@ -2620,7 +2729,7 @@ export default function StaffDayPlannerPage() {
 
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       {noraAssist ? (
-                        <div className="max-w-[420px] rounded-xl border border-cyan-400/20 bg-cyan-500/10 px-3 py-2">
+                        <div className="max-w-[380px] rounded-2xl border border-cyan-300/18 bg-[#071827]/85 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/80">
                               Nora
@@ -2629,9 +2738,9 @@ export default function StaffDayPlannerPage() {
                               {noraSourceModeLabel(noraAssist.sourceMode)}
                             </div>
                           </div>
-                          <div className="mt-1 text-xs text-cyan-50/90">
-                            {noraAssist.summary}
-                          </div>
+                          <div className="mt-1 line-clamp-2 text-xs leading-5 text-cyan-50/82">
+  {noraAssist.summary}
+</div>
                           <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-cyan-50/80">
                             <span className="rounded-full border border-cyan-300/15 bg-black/10 px-2 py-0.5">
                               Fascia {noraAssist.targetWindowLabel}
@@ -3074,13 +3183,13 @@ export default function StaffDayPlannerPage() {
                       }
 
                       return (
-                        <div key={p.id} className="px-4 py-3">
+                        <div key={p.id} className="px-4 py-3 transition-colors hover:bg-white/[0.025]">
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <div className="text-sm font-semibold truncate">
-                                  {p.display_name}
-                                </div>
+                                <div className="text-sm font-semibold tracking-tight text-white truncate">
+  {p.display_name}
+</div>
 
                                 {hasAssignedShift && (
                                   <div className="inline-flex items-center gap-1 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-2 py-0.5 text-xs text-cyan-100">
@@ -3206,10 +3315,10 @@ export default function StaffDayPlannerPage() {
                                 )}
                               </div>
 
-                              <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-3">
-                                <div className="text-xs text-slate-300 mb-2 font-semibold">
-                                  Turno 1
-                                </div>
+                              <div className="rounded-2xl border border-white/8 bg-black/20 p-3">
+                               <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+  Turno 1
+</div>
                                 <ShiftEditor
                                   row={a0}
                                   priority={0}
@@ -3224,9 +3333,9 @@ export default function StaffDayPlannerPage() {
                                   !a1 && !showAdv && "hidden",
                                 )}
                               >
-                                <div className="text-xs text-slate-300 mb-2 font-semibold">
-                                  Turno 2
-                                </div>
+                                <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+  Turno 2
+</div>
                                 <ShiftEditor
                                   row={a1}
                                   priority={1}
@@ -3236,14 +3345,14 @@ export default function StaffDayPlannerPage() {
                               </div>
                             </div>
                           ) : (
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/30 px-3 py-3">
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/8 bg-black/18 px-3 py-2.5">
                               <div>
-                                <div className="text-xs font-semibold text-slate-200">
-                                  Nessun turno ancora impostato
-                                </div>
-                                <div className="mt-1 text-xs text-slate-400">
-                                  Riga compatta finche non assegni un turno o apri i dettagli.
-                                </div>
+                                <div className="text-xs font-semibold text-slate-300">
+  Riposo / non assegnato
+</div>
+<div className="mt-1 text-xs text-slate-500">
+  Apri un turno solo se serve copertura.
+</div>
                               </div>
                               <div className="flex items-center gap-2">
                                 <button
