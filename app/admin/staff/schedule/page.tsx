@@ -129,6 +129,15 @@ type NoraBackendScheduleInsight = {
   } | null;
 } | null;
 
+type SelectedCell = {
+  staff: Staff;
+  dayIso: string;
+  deptId: string;
+  deptName: string;
+  assignments: AssignmentRow[];
+  absentKind: string | null;
+};
+
 function noraDepartmentLabel(
   department?: "kitchen" | "dining_room" | "bar" | "hosting" | "unassigned" | null,
 ) {
@@ -147,7 +156,9 @@ function readNoraPlannerReviewBadge(insight?: NoraScheduleInsight | null) {
   const deptSuffix = deptLabel ? ` ${deptLabel}` : review.deptId ? " reparto aperto" : "";
 
   if (review.reviewState === "ready_to_close") {
-    return `Review Nora${deptSuffix} pronta da chiudere${review.willApplyCount > 0 ? ` · ${review.willApplyCount} pronte` : ""}`;
+    return `Review Nora${deptSuffix} pronta da chiudere${
+      review.willApplyCount > 0 ? ` · ${review.willApplyCount} pronte` : ""
+    }`;
   }
 
   if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
@@ -155,15 +166,17 @@ function readNoraPlannerReviewBadge(insight?: NoraScheduleInsight | null) {
   }
 
   if (review.lastEvent === "apply_executed") {
-    return `Bozza Nora${deptSuffix} gia riportata`;
+    return `Bozza Nora${deptSuffix} già riportata`;
   }
 
   if (review.lastEvent === "line_promoted" || review.lastEvent === "line_excluded") {
-    return `Review Nora${deptSuffix} in corso${review.willApplyCount > 0 ? ` · ${review.willApplyCount} pronte` : ""}`;
+    return `Review Nora${deptSuffix} in corso${
+      review.willApplyCount > 0 ? ` · ${review.willApplyCount} pronte` : ""
+    }`;
   }
 
   if (review.lastEvent === "preview_opened") {
-    return `Bozza Nora${deptSuffix} gia aperta`;
+    return `Bozza Nora${deptSuffix} già aperta`;
   }
 
   return "";
@@ -202,17 +215,9 @@ function readNoraPlannerReviewState(insight?: NoraScheduleInsight | null) {
   const review = insight?.plannerReview;
   if (!review?.lastEvent) return "";
 
-  if (review.reviewState === "ready_to_close") {
-    return "Pronta da chiudere";
-  }
-
-  if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
-    return "Righe da confermare";
-  }
-
-  if (review.lastEvent === "apply_executed") {
-    return "Planner gia aggiornato";
-  }
+  if (review.reviewState === "ready_to_close") return "Pronta da chiudere";
+  if (review.lastEvent === "apply_executed" && review.confirmCount > 0) return "Righe da confermare";
+  if (review.lastEvent === "apply_executed") return "Planner già aggiornato";
 
   if (
     review.lastEvent === "line_promoted" ||
@@ -227,9 +232,6 @@ function readNoraPlannerReviewState(insight?: NoraScheduleInsight | null) {
 
 const sb: any = supabase as any;
 
-// ==========================
-// DBRaw → UI helpers
-// ==========================
 function isRecord(x: unknown): x is Record<string, unknown> {
   return !!x && typeof x === "object" && !Array.isArray(x);
 }
@@ -301,7 +303,6 @@ function normalizePreset(raw: unknown): StaffDayPreset | null {
 
   const dept_id = asString(getUnknown(raw, "dept_id"));
   const name = String(getUnknown(raw, "name") ?? "Preset");
-
   const default_start = asString(getUnknown(raw, "default_start"));
   const default_end = asString(getUnknown(raw, "default_end"));
   const default_area_id = asString(getUnknown(raw, "default_area_id"));
@@ -402,7 +403,7 @@ function toISO(d: Date) {
 
 function startOfWeekMonday(d: Date) {
   const x = new Date(d);
-  const wd = (x.getDay() + 6) % 7; // Mon=0
+  const wd = (x.getDay() + 6) % 7;
   x.setDate(x.getDate() - wd);
   x.setHours(0, 0, 0, 0);
   return x;
@@ -462,34 +463,39 @@ function deptTintClasses(name: string) {
   const h = hashStr(name);
   const picks = [
     {
-      ring: "ring-cyan-400/25",
-      bg: "bg-cyan-500/10",
-      border: "border-cyan-400/20",
+      ring: "ring-cyan-400/20",
+      bg: "bg-cyan-500/7",
+      border: "border-cyan-400/18",
       text: "text-cyan-100",
+      pill: "bg-cyan-500/10 text-cyan-50 border-cyan-400/20",
     },
     {
-      ring: "ring-emerald-400/25",
-      bg: "bg-emerald-500/10",
-      border: "border-emerald-400/20",
+      ring: "ring-emerald-400/20",
+      bg: "bg-emerald-500/7",
+      border: "border-emerald-400/18",
       text: "text-emerald-100",
+      pill: "bg-emerald-500/10 text-emerald-50 border-emerald-400/20",
     },
     {
-      ring: "ring-violet-400/25",
-      bg: "bg-violet-500/10",
-      border: "border-violet-400/20",
+      ring: "ring-violet-400/20",
+      bg: "bg-violet-500/7",
+      border: "border-violet-400/18",
       text: "text-violet-100",
+      pill: "bg-violet-500/10 text-violet-50 border-violet-400/20",
     },
     {
-      ring: "ring-amber-400/25",
-      bg: "bg-amber-500/10",
-      border: "border-amber-400/20",
+      ring: "ring-amber-400/20",
+      bg: "bg-amber-500/7",
+      border: "border-amber-400/18",
       text: "text-amber-100",
+      pill: "bg-amber-500/10 text-amber-50 border-amber-400/20",
     },
     {
-      ring: "ring-rose-400/25",
-      bg: "bg-rose-500/10",
-      border: "border-rose-400/20",
+      ring: "ring-rose-400/20",
+      bg: "bg-rose-500/7",
+      border: "border-rose-400/18",
       text: "text-rose-100",
+      pill: "bg-rose-500/10 text-rose-50 border-rose-400/20",
     },
   ];
   return picks[h % picks.length];
@@ -500,9 +506,9 @@ function weekCellStateLabel(args: {
   ranges: string[];
 }) {
   if (args.absentKind) return "assente";
-  if (args.ranges.length >= 2) return "coperto";
-  if (args.ranges.length === 1) return "presidio";
-  return "scoperto";
+  if (args.ranges.length >= 2) return "doppio";
+  if (args.ranges.length === 1) return "turno";
+  return "riposo";
 }
 
 async function probeFirstWorkingColumn(
@@ -536,18 +542,19 @@ export default function StaffSchedulePage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
 
-  const [weekStart, setWeekStart] = useState<Date>(() =>
-    startOfWeekMonday(new Date()),
-  );
+  const [weekStart, setWeekStart] = useState<Date>(() => startOfWeekMonday(new Date()));
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
     [weekStart],
   );
   const dayKeys = useMemo(() => days.map(toISO), [days]);
 
-  const [expandedDepts, setExpandedDepts] = useState<Record<string, boolean>>(
-    {},
-  );
+  const [expandedDepts, setExpandedDepts] = useState<Record<string, boolean>>({});
+  const [deptFilter, setDeptFilter] = useState<string>("ALL");
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [showNoraHints, setShowNoraHints] = useState(true);
+  const [compactView, setCompactView] = useState(true);
+  const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null);
 
   const [shifts, setShifts] = useState<ShiftRow[]>([]);
   const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
@@ -576,10 +583,17 @@ export default function StaffSchedulePage() {
   const deptIds = useMemo(() => {
     const keys = Array.from(staffByDept.keys());
     keys.sort((a, b) =>
-      (byDept.get(a)?.name ?? "").localeCompare(byDept.get(b)?.name ?? ""),
+      (byDept.get(a)?.name ?? "Senza reparto").localeCompare(
+        byDept.get(b)?.name ?? "Senza reparto",
+      ),
     );
     return keys;
   }, [staffByDept, byDept]);
+
+  const visibleDeptIds = useMemo(() => {
+    if (deptFilter === "ALL") return deptIds;
+    return deptIds.filter((id) => id === deptFilter);
+  }, [deptFilter, deptIds]);
 
   const shiftIdByDate = useMemo(() => {
     const m = new Map<string, string>();
@@ -589,8 +603,9 @@ export default function StaffSchedulePage() {
 
   const paxByDate = useMemo(() => {
     const m = new Map<string, number>();
-    for (const s of shifts)
+    for (const s of shifts) {
       m.set(s.service_date, Math.max(0, Number(s.expected_pax ?? 0) || 0));
+    }
     return m;
   }, [shifts]);
 
@@ -623,17 +638,20 @@ export default function StaffSchedulePage() {
     return m;
   }, [absences]);
 
-  const isAbsentOnDay = useCallback((staffId: string, dayISO: string): string | null => {
-    const list = absencesByStaff.get(staffId) ?? [];
-    for (const r of list) {
-      const from = r.date_from;
-      const to = r.date_to;
-      if (from && to && from <= dayISO && dayISO <= to) {
-        return r.kind || "ASSENZA";
+  const isAbsentOnDay = useCallback(
+    (staffId: string, dayISO: string): string | null => {
+      const list = absencesByStaff.get(staffId) ?? [];
+      for (const r of list) {
+        const from = r.date_from;
+        const to = r.date_to;
+        if (from && to && from <= dayISO && dayISO <= to) {
+          return r.kind || "ASSENZA";
+        }
       }
-    }
-    return null;
-  }, [absencesByStaff]);
+      return null;
+    },
+    [absencesByStaff],
+  );
 
   const noraDaySummaries = useMemo(() => {
     if (!dayKeys.length || !staff.length) return null;
@@ -641,6 +659,7 @@ export default function StaffSchedulePage() {
     return dayKeys.map((dayIso) => {
       const shiftId = shiftIdByDate.get(dayIso);
       const assignedIds = new Set<string>();
+
       if (shiftId) {
         for (const assignment of assignments) {
           if (assignment.shift_id === shiftId) assignedIds.add(assignment.staff_id);
@@ -691,29 +710,31 @@ export default function StaffSchedulePage() {
 
     const summary =
       focusDay.status === "critical"
-        ? `Settimana con punto caldo su ${focusDay.label}: ${focusDay.pax} pax, ${focusDay.assigned} gia in turno, ${focusDay.absent} assenze e margine quasi nullo.`
+        ? `Settimana con punto caldo su ${focusDay.label}: ${focusDay.pax} pax, ${focusDay.assigned} già in turno, ${focusDay.absent} assenze e margine quasi nullo.`
         : focusDay.status === "watch"
-          ? `Punto da sorvegliare su ${focusDay.label}: ${focusDay.pax} pax con ${focusDay.assigned} gia in turno e ${focusDay.movable} persone ancora muovibili.`
-          : `Settimana regolare: il giorno piu carico e ${focusDay.label} con ${focusDay.pax} pax e margine staff ancora gestibile.`;
+          ? `Punto da sorvegliare su ${focusDay.label}: ${focusDay.pax} pax con ${focusDay.assigned} già in turno e ${focusDay.movable} persone ancora muovibili.`
+          : `Settimana regolare: il giorno più carico è ${focusDay.label} con ${focusDay.pax} pax e margine staff ancora gestibile.`;
 
     const action =
       focusDay.status === "critical"
-        ? "Proteggi subito il giorno forte: tieni ferme le assegnazioni gia buone, usa i liberi solo sul blocco centrale e non allargare il perimetro."
+        ? "Proteggi subito il giorno forte: tieni ferme le assegnazioni già buone e usa i liberi solo sul blocco centrale."
         : focusDay.status === "watch"
-          ? "Chiudi prima il blocco principale del giorno forte e tieni il resto flessibile finche non hai conferma del ritmo."
+          ? "Chiudi prima il blocco principale del giorno forte e tieni il resto flessibile finché non hai conferma del ritmo."
           : "Puoi partire con una base pulita e rifinire solo i giorni che salgono davvero.";
+
     const decisionMode: NoraScheduleInsight["decisionMode"] =
       focusDay.status === "critical"
         ? "needs_director_confirmation"
         : focusDay.status === "watch"
           ? "close_with_hold"
           : "close_now";
+
     const decisionSummary =
       decisionMode === "needs_director_confirmation"
         ? "Chiudi solo il minimo che regge il servizio e tieni il resto in conferma."
         : decisionMode === "close_with_hold"
           ? "Chiudi il blocco forte e lascia flessibili i supporti."
-          : "La settimana puo essere chiusa subito sui giorni gia stabili.";
+          : "La settimana può essere chiusa subito sui giorni già stabili.";
 
     return {
       focusDayIso: focusDay.dayIso,
@@ -745,10 +766,7 @@ export default function StaffSchedulePage() {
   }, [noraDaySummaries]);
 
   const noraWeeklyInsight = useMemo<NoraScheduleInsight | null>(() => {
-    if (
-      backendNoraInsight &&
-      dayKeys.includes(backendNoraInsight.focusDayIso)
-    ) {
+    if (backendNoraInsight && dayKeys.includes(backendNoraInsight.focusDayIso)) {
       const focusLabel = formatShortWeekday(backendNoraInsight.focusDayIso);
       const supportDays =
         (noraDaySummaries ?? [])
@@ -776,15 +794,10 @@ export default function StaffSchedulePage() {
 
   function goDay(dayISO: string, opts?: { noraFocus?: "review"; noraDeptId?: string | null }) {
     const qs = new URLSearchParams();
-    if (opts?.noraFocus === "review") {
-      qs.set("noraFocus", "review");
-    }
-    if (opts?.noraDeptId) {
-      qs.set("noraDeptId", opts.noraDeptId);
-    }
-    router.push(
-      `/admin/staff/day/${dayISO}${qs.toString() ? `?${qs.toString()}` : ""}`,
-    );
+    if (opts?.noraFocus === "review") qs.set("noraFocus", "review");
+    if (opts?.noraDeptId) qs.set("noraDeptId", opts.noraDeptId);
+
+    router.push(`/admin/staff/day/${dayISO}${qs.toString() ? `?${qs.toString()}` : ""}`);
   }
 
   function roleBaseName(p: Staff): string {
@@ -793,9 +806,24 @@ export default function StaffSchedulePage() {
     return "—";
   }
 
+  const deptNameOf = useCallback(
+  (deptId: string) =>
+    byDept.get(deptId)?.name ?? (deptId === "NO_DEPT" ? "Senza reparto" : deptId),
+  [byDept],
+);
+
+  const cellAssignments = useCallback(
+  (person: Staff, dayIso: string) => {
+    const sid = shiftIdByDate.get(dayIso);
+    if (!sid) return [];
+    return assignmentsByStaffShift.get(`${person.id}::${sid}`) ?? [];
+  },
+  [assignmentsByStaffShift, shiftIdByDate],
+);
+
   async function loadAll() {
     if (!restaurantId) {
-      setErr("Restaurant non selezionato (restaurantId nullo).");
+      setErr("Restaurant non selezionato.");
       setLoading(false);
       return;
     }
@@ -804,11 +832,7 @@ export default function StaffSchedulePage() {
     setErr(null);
 
     try {
-      const dcol = await probeFirstWorkingColumn("ops_departments", [
-        "name",
-        "label",
-        "title",
-      ]);
+      const dcol = await probeFirstWorkingColumn("ops_departments", ["name", "label", "title"]);
       setDeptCol(dcol ?? "name");
 
       const sncol = await probeFirstWorkingColumn("staff_people", [
@@ -836,9 +860,7 @@ export default function StaffSchedulePage() {
           .order(sncol ?? "full_name", { ascending: true }),
         sb
           .from("staff_day_presets")
-          .select(
-            "id,restaurant_id,dept_id,name,default_start,default_end,default_area_id",
-          )
+          .select("id,restaurant_id,dept_id,name,default_start,default_end,default_area_id")
           .eq("restaurant_id", restaurantId)
           .order("name", { ascending: true }),
       ]);
@@ -846,8 +868,9 @@ export default function StaffSchedulePage() {
       if (deptRes.error) throw deptRes.error;
       if (roleRes.error) throw roleRes.error;
       if (staffRes.error) throw staffRes.error;
-      if (presetRes.error && (presetRes as { status?: number }).status !== 406)
+      if (presetRes.error && (presetRes as { status?: number }).status !== 406) {
         throw presetRes.error;
+      }
 
       const deptUI: Dept[] = [];
       for (const r of asArray(deptRes.data)) {
@@ -900,9 +923,7 @@ export default function StaffSchedulePage() {
       if (shiftIds.length) {
         const ass = await sb
           .from("service_shift_assignments")
-          .select(
-            "id,shift_id,staff_id,role,area_id,start_time,end_time,priority",
-          )
+          .select("id,shift_id,staff_id,role,area_id,start_time,end_time,priority")
           .eq("restaurant_id", restaurantId)
           .in("shift_id", shiftIds);
 
@@ -936,23 +957,23 @@ export default function StaffSchedulePage() {
 
       setExpandedDepts((prev) => {
         const next = { ...prev };
-
         const currentDeptIds = Array.from(
           new Set<string>([
-            ...deptIds,
             ...deptUI.map((d) => d.id),
             ...staffUI.map((s) => String(s.department_id ?? "NO_DEPT")),
           ]),
         );
 
-        for (const id of currentDeptIds) if (next[id] == null) next[id] = true;
+        for (const id of currentDeptIds) {
+          if (next[id] == null) next[id] = true;
+        }
         return next;
       });
     } catch (e: unknown) {
       console.error(e);
       const msg =
         (isRecord(e) && typeof e.message === "string" && e.message) ||
-        "Errore caricamento schedule.";
+        "Errore caricamento turni.";
       setErr(msg);
     } finally {
       setLoading(false);
@@ -974,6 +995,7 @@ export default function StaffSchedulePage() {
           `/api/assistant_v7/staff_planning_schedule_insight?${qs.toString()}`,
           { cache: "no-store" },
         );
+
         if (!res.ok) {
           if (!cancelled) setBackendNoraInsight(null);
           return;
@@ -984,9 +1006,7 @@ export default function StaffSchedulePage() {
           insight?: NoraBackendScheduleInsight;
         };
 
-        if (!cancelled) {
-          setBackendNoraInsight(data?.ok ? data.insight ?? null : null);
-        }
+        if (!cancelled) setBackendNoraInsight(data?.ok ? data.insight ?? null : null);
       } catch {
         if (!cancelled) setBackendNoraInsight(null);
       }
@@ -1006,9 +1026,11 @@ export default function StaffSchedulePage() {
   function prevWeek() {
     setWeekStart((d) => addDays(d, -7));
   }
+
   function nextWeek() {
     setWeekStart((d) => addDays(d, 7));
   }
+
   function thisWeek() {
     setWeekStart(startOfWeekMonday(new Date()));
   }
@@ -1021,12 +1043,34 @@ export default function StaffSchedulePage() {
         m.set(dk, 0);
         continue;
       }
+
       const set = new Set<string>();
-      for (const a of assignments) if (a.shift_id === sid) set.add(a.staff_id);
+      for (const a of assignments) {
+        if (a.shift_id === sid) set.add(a.staff_id);
+      }
       m.set(dk, set.size);
     }
     return m;
   }, [dayKeys, shiftIdByDate, assignments]);
+
+  const totalAssignments = useMemo(() => {
+    const people = new Set(assignments.map((a) => a.staff_id));
+    return {
+      shifts: assignments.length,
+      people: people.size,
+    };
+  }, [assignments]);
+
+  const totalOpenCells = useMemo(() => {
+  let open = 0;
+  for (const p of staff) {
+    for (const dk of dayKeys) {
+      if (isAbsentOnDay(p.id, dk)) continue;
+      if (cellAssignments(p, dk).length === 0) open += 1;
+    }
+  }
+  return open;
+}, [cellAssignments, dayKeys, staff, isAbsentOnDay]);
 
   const presetsByDept = useMemo(() => {
     const m = new Map<string, StaffDayPreset[]>();
@@ -1043,9 +1087,7 @@ export default function StaffSchedulePage() {
   }, [presets]);
 
   function openDayWithPreset(dayISO: string, presetId: string) {
-    router.push(
-      `/admin/staff/day/${dayISO}?preset=${encodeURIComponent(presetId)}`,
-    );
+    router.push(`/admin/staff/day/${dayISO}?preset=${encodeURIComponent(presetId)}`);
   }
 
   const printCss = useMemo(() => {
@@ -1071,41 +1113,44 @@ th, td { padding: 6px 8px !important; }
 
   const containerClass = isPrint
     ? "printRoot bg-white text-slate-900 min-h-screen"
-    : "min-h-screen bg-slate-950 text-slate-50 selection:bg-emerald-400/30";
+    : "min-h-screen bg-[#050816] text-slate-50 selection:bg-cyan-400/30";
 
   const cardClass = isPrint
     ? "printCard"
-    : "rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl shadow-[0_0_0_1px_rgba(255,255,255,0.04)]";
+    : "rounded-[1.5rem] border border-white/10 bg-white/[0.045] shadow-[0_18px_80px_rgba(0,0,0,0.28)]";
 
   const colHint = useMemo(() => {
     const parts: string[] = [];
     if (deptCol && deptCol !== "name") parts.push(`reparti: ${deptCol}`);
-    if (staffNameCol && staffNameCol !== "full_name")
-      parts.push(`staff: ${staffNameCol}`);
+    if (staffNameCol && staffNameCol !== "full_name") parts.push(`staff: ${staffNameCol}`);
     return parts.join(" · ");
   }, [deptCol, staffNameCol]);
 
   const presetDeptEntries = useMemo(() => {
     const entries = Array.from(presetsByDept.entries());
     entries.sort((a, b) => {
-      const an =
-        a[0] === "GLOBAL" ? "ZZZ_GLOBAL" : (byDept.get(a[0])?.name ?? a[0]);
-      const bn =
-        b[0] === "GLOBAL" ? "ZZZ_GLOBAL" : (byDept.get(b[0])?.name ?? b[0]);
+      const an = a[0] === "GLOBAL" ? "ZZZ_GLOBAL" : (byDept.get(a[0])?.name ?? a[0]);
+      const bn = b[0] === "GLOBAL" ? "ZZZ_GLOBAL" : (byDept.get(b[0])?.name ?? b[0]);
       return an.localeCompare(bn);
     });
     return entries;
   }, [presetsByDept, byDept]);
 
+  const quickDeptFilters = useMemo(() => {
+  return deptIds.map((id) => ({
+    id,
+    name: deptNameOf(id),
+    count: staffByDept.get(id)?.length ?? 0,
+  }));
+}, [deptIds, deptNameOf, staffByDept]);
+
   return (
     <div className={containerClass}>
       {isPrint && <style dangerouslySetInnerHTML={{ __html: printCss }} />}
 
-      <div
-        className={cx("mx-auto max-w-7xl px-4 py-5", isPrint && "printScale")}
-      >
+      <div className={cx("mx-auto max-w-[1500px] px-4 py-5", isPrint && "printScale")}>
         {returnTo && !isPrint ? (
-          <section className="mb-4 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4 shadow-[0_12px_40px_rgba(0,0,0,0.18)]">
+          <section className="mb-4 rounded-[1.5rem] border border-cyan-400/20 bg-cyan-500/10 p-4 shadow-[0_12px_40px_rgba(0,0,0,0.18)]">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-100/75">
@@ -1116,16 +1161,8 @@ th, td { padding: 6px 8px !important; }
                 </div>
                 <div className="mt-1 text-sm text-white/70">
                   Sei entrato qui dallo step{" "}
-                  <span className="font-semibold text-white">
-                    {returnLabel}
-                  </span>
-                  {returnStep ? (
-                    <>
-                      {" "}
-                      · torna lì appena chiudi il controllo staff
-                    </>
-                  ) : null}
-                  .
+                  <span className="font-semibold text-white">{returnLabel}</span>
+                  {returnStep ? " · torna lì appena chiudi il controllo staff." : "."}
                 </div>
               </div>
 
@@ -1140,51 +1177,24 @@ th, td { padding: 6px 8px !important; }
           </section>
         ) : null}
 
-        <div
-          className={cx(
-            "flex flex-wrap items-center justify-between gap-3",
-            isPrint && "noprint",
-          )}
-        >
-          <div className="flex items-center gap-2">
+        <header className={cx("flex flex-wrap items-center justify-between gap-3", isPrint && "noprint")}>
+          <div className="flex items-center gap-3">
             <div
               className={cx(
-                "h-10 w-10 rounded-2xl grid place-items-center border",
-                isPrint
-                  ? "bg-white border-slate-200"
-                  : "bg-white/10 border-white/10",
+                "grid h-11 w-11 place-items-center rounded-2xl border",
+                isPrint ? "bg-white border-slate-200" : "bg-white/8 border-white/10",
               )}
             >
-              <Calendar
-                className={cx(
-                  "h-5 w-5",
-                  isPrint ? "text-slate-900" : "text-slate-50",
-                )}
-              />
+              <Calendar className={cx("h-5 w-5", isPrint ? "text-slate-900" : "text-cyan-100")} />
             </div>
             <div>
-              <div
-                className={cx(
-                  "text-lg font-semibold tracking-tight",
-                  isPrint ? "text-slate-900" : "text-slate-50",
-                )}
-              >
-                STAFF · Schedule (Settimana)
+              <div className={cx("text-xl font-semibold tracking-tight", isPrint ? "text-slate-900" : "text-white")}>
+                Turni staff
               </div>
-              <div
-                className={cx(
-                  "text-xs",
-                  isPrint ? "text-slate-600" : "text-slate-300",
-                )}
-              >
+              <div className={cx("text-xs", isPrint ? "text-slate-600" : "text-slate-300")}>
                 {toISO(days[0])} → {toISO(days[6])}
                 {colHint ? (
-                  <span
-                    className={cx(
-                      "ml-2",
-                      isPrint ? "text-slate-500" : "text-slate-400",
-                    )}
-                  >
+                  <span className={cx("ml-2", isPrint ? "text-slate-500" : "text-slate-500")}>
                     · colonne: {colHint}
                   </span>
                 ) : null}
@@ -1194,60 +1204,66 @@ th, td { padding: 6px 8px !important; }
 
           {!isPrint && (
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-2">
+              <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.045] p-1">
                 <button
                   onClick={prevWeek}
-                  className="rounded-lg px-3 py-2 text-sm hover:bg-white/10"
+                  className="rounded-xl px-3 py-2 text-sm text-slate-100 hover:bg-white/10"
+                  type="button"
                 >
                   ← Settimana
                 </button>
                 <button
                   onClick={thisWeek}
-                  className="rounded-lg bg-white/10 px-3 py-2 text-sm hover:bg-white/15"
+                  className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/15"
+                  type="button"
                 >
                   Oggi
                 </button>
                 <button
                   onClick={nextWeek}
-                  className="rounded-lg px-3 py-2 text-sm hover:bg-white/10"
+                  className="rounded-xl px-3 py-2 text-sm text-slate-100 hover:bg-white/10"
+                  type="button"
                 >
                   Settimana →
                 </button>
               </div>
 
-              <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-2">
-                <button
-                  onClick={loadAll}
-                  className="rounded-lg px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
-                >
-                  <RefreshCw className="h-4 w-4" /> Refresh
-                </button>
-                <Link
-                  href="/admin/staff/schedule?print=1"
-                  className="rounded-lg px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
-                  title="Stampa (A4 Landscape)"
-                >
-                  <Printer className="h-4 w-4" /> Stampa
-                </Link>
-              </div>
+              <button
+                onClick={loadAll}
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-2 text-sm text-slate-100 transition hover:bg-white/10"
+                type="button"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Refresh
+              </button>
+
+              <Link
+                href="/admin/staff/schedule?print=1"
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-2 text-sm text-slate-100 transition hover:bg-white/10"
+                title="Stampa A4 landscape"
+              >
+                <Printer className="h-4 w-4" />
+                Stampa
+              </Link>
 
               <Link
                 href="/admin/staff/presets"
-                className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm hover:bg-emerald-500/15 inline-flex items-center gap-2"
-                title="Gestisci preset turni (multi-tenant)"
+                className="inline-flex items-center gap-2 rounded-2xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2 text-sm font-semibold text-cyan-50 transition hover:bg-cyan-500/15"
+                title="Gestisci preset turni"
               >
-                <Zap className="h-4 w-4" /> Preset
+                <Zap className="h-4 w-4" />
+                Preset
               </Link>
 
               <Link
                 href="/admin/staff/hub"
-                className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                className="rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-2 text-sm text-slate-100 transition hover:bg-white/10"
               >
                 Torna a Hub
               </Link>
             </div>
           )}
-        </div>
+        </header>
 
         {err && (
           <div
@@ -1262,544 +1278,646 @@ th, td { padding: 6px 8px !important; }
           </div>
         )}
 
-        <div
-          className={cx(
-            "mt-4 rounded-2xl p-4",
-            cardClass,
-            isPrint && "printSmall",
-          )}
-        >
-          <div
-            className={cx(
-              "text-xs font-semibold mb-2",
-              isPrint ? "text-slate-700" : "text-slate-300",
-            )}
-          >
-            Riepilogo settimana
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {dayKeys.map((dk) => {
-              const d = new Date(dk + "T00:00:00");
-              const label = d.toLocaleDateString("it-IT", { weekday: "short" });
-              const pax = paxByDate.get(dk) ?? 0;
-              const sc = staffCountByDay.get(dk) ?? 0;
-
-              return (
-                <div
-                  key={dk}
-                  className={cx(
-                    "rounded-full px-3 py-1 text-xs border",
-                    isPrint
-                      ? "border-slate-200 bg-slate-50 text-slate-900"
-                      : "border-white/10 bg-white/5 text-slate-100",
-                  )}
-                >
-                  <span className="font-semibold">{label}</span>{" "}
-                  <span
-                    className={cx(isPrint ? "text-slate-700" : "text-slate-300")}
-                  >
-                    Pax {pax} · {sc} staff
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {!isPrint && presets.length > 0 && (
-            <div className="mt-3">
-              <div className="text-xs text-slate-300 font-semibold mb-2">
-                Preset (1 click) → apre Day Planner del giorno
+        <section className={cx("mt-4 grid gap-3 lg:grid-cols-4", isPrint && "printSmall")}>
+          {[
+            { label: "Persone attive", value: staff.length, hint: "anagrafica staff" },
+            { label: "Turni inseriti", value: totalAssignments.shifts, hint: `${totalAssignments.people} persone coinvolte` },
+            { label: "Celle vuote", value: totalOpenCells, hint: "da valutare solo dove serve" },
+            {
+              label: "Giorno più carico",
+              value: noraWeeklyInsight?.focusLabel ?? "—",
+              hint: noraWeeklyInsight ? `${noraWeeklyInsight.pax} pax previsti` : "Nora in lettura",
+            },
+          ].map((item) => (
+            <div key={item.label} className={cx(cardClass, "p-4")}>
+              <div className={cx("text-[11px] font-semibold uppercase tracking-[0.16em]", isPrint ? "text-slate-600" : "text-slate-400")}>
+                {item.label}
               </div>
-
-              <div className="space-y-3">
-                {presetDeptEntries.map(([deptId, list]) => {
-                  const deptName =
-                    deptId === "GLOBAL"
-                      ? "Preset"
-                      : (byDept.get(deptId)?.name ?? deptId);
-                  const tint = deptTintClasses(deptName);
-                  const todayISO = toISO(new Date());
-
-                  return (
-                    <div key={deptId}>
-                      <div className={cx("text-xs font-semibold mb-2", tint.text)}>
-                        {deptName}
-                        <span className="ml-2 text-[11px] text-slate-400">
-                          ({list.length})
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        {list.map((p) => (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => openDayWithPreset(todayISO, p.id)}
-                            className={cx(
-                              "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
-                              "transition-colors hover:brightness-110",
-                              tint.border,
-                              "bg-white/5 hover:bg-white/10",
-                            )}
-                            title={`Apri ${todayISO} con preset "${p.name}" (${deptName})`}
-                          >
-                            <Zap className={cx("h-4 w-4", tint.text)} />
-                            <span className="font-semibold">{p.name}</span>
-                            <span className="text-xs text-slate-300">
-                              · {deptName}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className={cx("mt-2 text-2xl font-semibold", isPrint ? "text-slate-950" : "text-white")}>
+                {item.value}
+              </div>
+              <div className={cx("mt-1 text-xs", isPrint ? "text-slate-600" : "text-slate-400")}>
+                {item.hint}
               </div>
             </div>
-          )}
-        </div>
+          ))}
+        </section>
+
+        {!isPrint ? (
+          <section className={cx(cardClass, "mt-4 p-3")}>
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeptFilter("ALL")}
+                  className={cx(
+                    "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                    deptFilter === "ALL"
+                      ? "border-cyan-300/40 bg-cyan-400/15 text-cyan-50"
+                      : "border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10",
+                  )}
+                >
+                  Tutti
+                </button>
+
+                {quickDeptFilters.map((dept) => (
+                  <button
+                    key={dept.id}
+                    type="button"
+                    onClick={() => setDeptFilter(dept.id)}
+                    className={cx(
+                      "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                      deptFilter === dept.id
+                        ? "border-cyan-300/40 bg-cyan-400/15 text-cyan-50"
+                        : "border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10",
+                    )}
+                  >
+                    {dept.name}
+                    <span className="ml-1 text-white/45">{dept.count}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOnlyOpen((v) => !v)}
+                  className={cx(
+                    "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                    onlyOpen
+                      ? "border-amber-300/35 bg-amber-400/15 text-amber-50"
+                      : "border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10",
+                  )}
+                >
+                  Solo vuoti
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowNoraHints((v) => !v)}
+                  className={cx(
+                    "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                    showNoraHints
+                      ? "border-cyan-300/35 bg-cyan-400/15 text-cyan-50"
+                      : "border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10",
+                  )}
+                >
+                  Nora
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCompactView((v) => !v)}
+                  className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-white/10"
+                >
+                  {compactView ? "Vista compatta" : "Vista estesa"}
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         {!isPrint && noraWeeklyInsight ? (
-          <div
+          <section
             className={cx(
-              "mt-4 rounded-2xl border p-4",
+              "mt-4 rounded-[1.5rem] border p-4",
               noraWeeklyInsight.status === "critical"
-                ? "border-amber-400/30 bg-amber-500/10"
+                ? "border-amber-400/25 bg-amber-500/10"
                 : noraWeeklyInsight.status === "watch"
                   ? "border-cyan-400/20 bg-cyan-500/10"
                   : "border-emerald-400/20 bg-emerald-500/10",
             )}
           >
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
-                  Nora · Lettura Operativa
+                <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/65">
+                  Nora · Regia turni
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                  <div className="rounded-full border border-amber-300/25 bg-amber-500/15 px-3 py-1 font-semibold text-amber-50">
+                  <span className="rounded-full border border-amber-300/25 bg-amber-500/15 px-3 py-1 font-semibold text-amber-50">
                     Giorno forte · {noraWeeklyInsight.focusLabel}
-                  </div>
-                  <div className="rounded-full border border-white/10 bg-black/10 px-3 py-1 text-white/90">
+                  </span>
+                  <span className="rounded-full border border-white/10 bg-black/10 px-3 py-1 text-white/90">
                     {noraWeeklyInsight.decisionMode === "needs_director_confirmation"
                       ? "Richiede conferma"
                       : noraWeeklyInsight.decisionMode === "close_with_hold"
                         ? "Chiudi con margine"
                         : "Chiudibile ora"}
-                  </div>
+                  </span>
                   {readNoraPlannerReviewState(noraWeeklyInsight) ? (
-                    <div className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-3 py-1 font-semibold text-cyan-50">
+                    <span className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-3 py-1 font-semibold text-cyan-50">
                       {readNoraPlannerReviewState(noraWeeklyInsight)}
-                    </div>
-                  ) : null}
-                  {readNoraPlannerReviewBadge(noraWeeklyInsight) ? (
-                    <div className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-3 py-1 font-semibold text-cyan-50">
-                      {readNoraPlannerReviewBadge(noraWeeklyInsight)}
-                    </div>
+                    </span>
                   ) : null}
                 </div>
-                <div className="mt-1 text-sm font-semibold text-white">
+
+                <div className="mt-3 text-sm font-semibold leading-6 text-white">
                   {noraWeeklyInsight.summary}
                 </div>
-                <div className="mt-2 text-sm text-white/80">
+                <div className="mt-2 text-sm leading-6 text-white/78">
                   {noraWeeklyInsight.action}
                 </div>
-                <div className="mt-2 text-xs font-semibold text-white/70">
-                  Decisione Nora: {noraWeeklyInsight.decisionSummary}
+                <div className="mt-2 text-xs font-semibold text-white/60">
+                  {noraWeeklyInsight.decisionSummary}
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 text-xs">
-                <div className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-white">
-                  {noraWeeklyInsight.focusLabel} · {noraWeeklyInsight.pax} pax
-                </div>
-                <div className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-white/90">
-                  {noraWeeklyInsight.assigned} gia assegnati
-                </div>
-                <div className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-white/90">
-                  {noraWeeklyInsight.movable} muovibili
-                </div>
-                <div className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-white/90">
-                  {noraWeeklyInsight.absent} assenze
-                </div>
-                {noraWeeklyInsight.plannerReview?.willApplyCount ? (
-                  <div className="rounded-full border border-cyan-400/20 bg-cyan-500/10 px-3 py-1 text-cyan-50">
-                    {noraWeeklyInsight.plannerReview.willApplyCount} pronte Nora
+              <div className="rounded-2xl border border-white/10 bg-black/15 p-3">
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                    <div className="text-white/45">Pax</div>
+                    <div className="mt-1 text-lg font-semibold text-white">{noraWeeklyInsight.pax}</div>
                   </div>
-                ) : null}
-                {noraWeeklyInsight.plannerReview?.confirmCount ? (
-                  <div className="rounded-full border border-amber-400/20 bg-amber-500/10 px-3 py-1 text-amber-50">
-                    {noraWeeklyInsight.plannerReview.confirmCount} da confermare
+                  <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                    <div className="text-white/45">Assegnati</div>
+                    <div className="mt-1 text-lg font-semibold text-white">{noraWeeklyInsight.assigned}</div>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                    <div className="text-white/45">Muovibili</div>
+                    <div className="mt-1 text-lg font-semibold text-white">{noraWeeklyInsight.movable}</div>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                    <div className="text-white/45">Assenze</div>
+                    <div className="mt-1 text-lg font-semibold text-white">{noraWeeklyInsight.absent}</div>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      goDay(noraWeeklyInsight.focusDayIso, {
+                        noraFocus: "review",
+                        noraDeptId: noraWeeklyInsight.plannerReview?.deptId || null,
+                      })
+                    }
+                    className="rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2 text-left text-xs font-semibold text-cyan-50 transition hover:bg-cyan-500/15"
+                    title={`Apri Day Planner · ${noraWeeklyInsight.focusDayIso}`}
+                  >
+                    {readNoraPlannerReviewCta(noraWeeklyInsight) || "Apri giorno forte"}
+                  </button>
+
+                  {noraWeeklyInsight.supportDays.map((day) => (
+                    <button
+                      key={day.dayIso}
+                      type="button"
+                      onClick={() => goDay(day.dayIso)}
+                      className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-left text-xs text-white/80 transition hover:bg-white/10"
+                      title={`Apri Day Planner · ${day.dayIso}`}
+                    >
+                      {day.label} · {day.pax} pax
+                    </button>
+                  ))}
+                </div>
+
+                {readNoraPlannerReviewBadge(noraWeeklyInsight) ? (
+                  <div className="mt-3 rounded-xl border border-cyan-400/20 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-50">
+                    {readNoraPlannerReviewBadge(noraWeeklyInsight)}
                   </div>
                 ) : null}
               </div>
             </div>
-
-            {noraWeeklyInsight.supportDays.length > 0 ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  goDay(noraWeeklyInsight.focusDayIso, {
-                    noraFocus: "review",
-                    noraDeptId: noraWeeklyInsight.plannerReview?.deptId || null,
-                  })
-                }
-                className="rounded-xl border border-cyan-400/20 bg-cyan-500/10 px-3 py-2 text-left text-xs font-semibold text-cyan-50 transition hover:bg-cyan-500/15"
-                title={`Apri Day Planner · ${noraWeeklyInsight.focusDayIso}`}
-              >
-                {readNoraPlannerReviewCta(noraWeeklyInsight) || "Apri giorno forte"} · {noraWeeklyInsight.focusLabel}
-              </button>
-              {noraWeeklyInsight.supportDays.map((day) => (
-                <button
-                  key={day.dayIso}
-                    type="button"
-                    onClick={() => goDay(day.dayIso)}
-                    className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left text-xs text-white/85 transition hover:bg-white/10"
-                    title={`Apri Day Planner · ${day.dayIso}`}
-                  >
-                    {day.label} · {day.pax} pax · {day.assigned}/{day.available} coperti
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          </section>
         ) : null}
 
-        <div className="mt-4 grid gap-4">
-          {loading ? (
-            <div
-              className={cx(
-                cardClass,
-                "p-6 text-sm",
-                isPrint ? "text-slate-600" : "text-slate-300",
-              )}
-            >
-              Caricamento…
-            </div>
-          ) : (
-            deptIds.map((deptId) => {
-              const deptName =
-                byDept.get(deptId)?.name ??
-                (deptId === "NO_DEPT" ? "Senza reparto" : deptId);
-              const people = staffByDept.get(deptId) ?? [];
-              const open = expandedDepts[deptId] ?? true;
-              const tint = deptTintClasses(deptName);
-              const deptDayStates = dayKeys.map((dk) => {
-                let covered = 0;
-                let absent = 0;
-                for (const p of people) {
-                  const absentKind = isAbsentOnDay(p.id, dk);
-                  if (absentKind) {
-                    absent += 1;
-                    continue;
-                  }
-                  const sid = shiftIdByDate.get(dk);
-                  const list = sid
-                    ? (assignmentsByStaffShift.get(`${p.id}::${sid}`) ?? [])
-                    : [];
-                  const a0 = list.find((x) => x.priority === 0);
-                  const a1 = list.find((x) => x.priority === 1);
-                  const hasRange =
-                    !!formatRange(a0?.start_time, a0?.end_time) ||
-                    !!formatRange(a1?.start_time, a1?.end_time);
-                  if (hasRange) covered += 1;
-                }
-                return {
-                  dayIso: dk,
-                  covered,
-                  absent,
-                  state:
-                    covered >= Math.max(2, Math.ceil(people.length / 2))
-                      ? "covered"
-                      : covered > 0
-                        ? "watch"
-                        : "open",
-                };
-              });
-              const strongDays = deptDayStates.filter((d) => d.state === "covered").length;
-              const watchDays = deptDayStates.filter((d) => d.state === "watch").length;
-              const openDays = deptDayStates.filter((d) => d.state === "open").length;
-              const focusOnDept = noraWeeklyInsight?.focusDayIso;
+        {!isPrint && presets.length > 0 ? (
+          <section className={cx(cardClass, "mt-4 p-4")}>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                  Preset rapidi
+                </div>
+                <div className="mt-1 text-sm text-slate-300">
+                  Aprono il Day Planner di oggi con una base già pronta.
+                </div>
+              </div>
 
-              return (
-                <div
-                  key={deptId}
-                  className={cx(
-                    cardClass,
-                    !isPrint && "overflow-hidden ring-1",
-                    !isPrint && tint.ring,
-                  )}
-                >
-                  <div
-                    className={cx(
-                      isPrint
-                        ? "printDeptBar"
-                        : "px-4 py-3 border-b flex items-center justify-between",
-                      !isPrint && "border-white/10",
-                      !isPrint && tint.bg,
-                    )}
-                  >
+              <div className="flex max-w-4xl flex-wrap justify-start gap-2 lg:justify-end">
+                {presetDeptEntries.flatMap(([deptId, list]) => {
+                  const deptName =
+                    deptId === "GLOBAL" ? "Preset" : (byDept.get(deptId)?.name ?? deptId);
+                  const tint = deptTintClasses(deptName);
+                  const todayISO = toISO(new Date());
+
+                  return list.map((p) => (
                     <button
+                      key={p.id}
                       type="button"
-                      onClick={() =>
-                        setExpandedDepts((p) => ({
-                          ...p,
-                          [deptId]: !(p[deptId] ?? true),
-                        }))
-                      }
+                      onClick={() => openDayWithPreset(todayISO, p.id)}
                       className={cx(
-                        "flex items-center gap-2 text-left",
-                        isPrint ? "cursor-default" : "w-full",
+                        "inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition hover:brightness-110",
+                        tint.border,
+                        "bg-white/[0.04] text-slate-100 hover:bg-white/10",
                       )}
-                      disabled={isPrint}
-                      title={isPrint ? "" : "Apri/chiudi reparto"}
+                      title={`Apri ${todayISO} con preset "${p.name}" (${deptName})`}
                     >
-                      {!isPrint &&
-                        (open ? (
-                          <ChevronDown className="h-4 w-4 text-slate-200" />
-                        ) : (
-                          <ChevronRight className="h-4 w-4 text-slate-200" />
-                        ))}
-                      <div
-                        className={cx(
-                          "text-sm font-semibold",
-                          isPrint ? "text-white" : tint.text,
-                        )}
-                      >
-                        {deptName}
-                      </div>
-                      <div
-                        className={cx(
-                          "text-xs",
-                          isPrint ? "text-white/80" : "text-slate-300",
-                        )}
-                      >
-                        ({people.length})
-                      </div>
-                      {!isPrint ? (
-                        <div className="ml-3 flex flex-wrap gap-2 text-[11px]">
-                          <span className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-emerald-100">
-                            {strongDays} coperti
-                          </span>
-                          {watchDays > 0 ? (
-                            <span className="rounded-full border border-amber-300/30 bg-amber-500/20 px-2 py-0.5 font-semibold text-amber-50">
-                              {watchDays} fragili
-                            </span>
-                          ) : null}
-                          {openDays > 0 ? (
-                            <span className="rounded-full border border-rose-400/20 bg-rose-500/10 px-2 py-0.5 text-rose-100">
-                              {openDays} aperti
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : null}
+                      <Zap className={cx("h-3.5 w-3.5", tint.text)} />
+                      {p.name}
+                      <span className="text-white/40">· {deptName}</span>
                     </button>
-                  </div>
+                  ));
+                })}
+              </div>
+            </div>
+          </section>
+        ) : null}
 
-                  {(isPrint || open) && (
-                    <div className="overflow-x-auto">
-                      <table
-                        className={cx("w-full", isPrint ? "printSmall" : "text-sm")}
+        <main className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <section className="grid gap-4">
+            {loading ? (
+              <div className={cx(cardClass, "p-6 text-sm", isPrint ? "text-slate-600" : "text-slate-300")}>
+                Caricamento turni…
+              </div>
+            ) : visibleDeptIds.length === 0 ? (
+              <div className={cx(cardClass, "p-6 text-sm text-slate-300")}>
+                Nessun reparto da mostrare.
+              </div>
+            ) : (
+              visibleDeptIds.map((deptId) => {
+                const deptName = deptNameOf(deptId);
+                const people = staffByDept.get(deptId) ?? [];
+                const open = expandedDepts[deptId] ?? true;
+                const tint = deptTintClasses(deptName);
+                const focusDay = noraWeeklyInsight?.focusDayIso ?? null;
+
+                const deptDayStates = dayKeys.map((dk) => {
+                  let covered = 0;
+                  let absent = 0;
+
+                  for (const p of people) {
+                    const absentKind = isAbsentOnDay(p.id, dk);
+                    if (absentKind) {
+                      absent += 1;
+                      continue;
+                    }
+
+                    const list = cellAssignments(p, dk);
+                    const hasRange = list.some((item) => formatRange(item.start_time, item.end_time));
+                    if (hasRange) covered += 1;
+                  }
+
+                  return {
+                    dayIso: dk,
+                    covered,
+                    absent,
+                    state:
+                      covered >= Math.max(2, Math.ceil(people.length / 2))
+                        ? "covered"
+                        : covered > 0
+                          ? "watch"
+                          : "open",
+                  };
+                });
+
+                const coveredDays = deptDayStates.filter((d) => d.state === "covered").length;
+                const watchDays = deptDayStates.filter((d) => d.state === "watch").length;
+                const openDays = deptDayStates.filter((d) => d.state === "open").length;
+
+                const visiblePeople = onlyOpen
+                  ? people.filter((p) =>
+                      dayKeys.some((dk) => !isAbsentOnDay(p.id, dk) && cellAssignments(p, dk).length === 0),
+                    )
+                  : people;
+
+                return (
+                  <div key={deptId} className={cx(cardClass, !isPrint && "overflow-hidden ring-1", !isPrint && tint.ring)}>
+                    <div
+                      className={cx(
+                        isPrint ? "printDeptBar" : "flex items-center justify-between border-b px-4 py-3",
+                        !isPrint && "border-white/10",
+                        !isPrint && tint.bg,
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedDepts((p) => ({
+                            ...p,
+                            [deptId]: !(p[deptId] ?? true),
+                          }))
+                        }
+                        className={cx("flex items-center gap-2 text-left", isPrint ? "cursor-default" : "w-full")}
+                        disabled={isPrint}
+                        title={isPrint ? "" : "Apri o chiudi reparto"}
                       >
-                        <thead>
-                          <tr
-                            className={cx(
-                              "text-left",
-                              isPrint ? "text-slate-700" : "text-slate-300",
-                            )}
-                          >
-                            <th
-                              className={cx(
-                                "px-4 py-2 w-[260px]",
-                                isPrint && "printTiny",
-                              )}
-                            >
-                              Staff
-                            </th>
-                            {days.map((d, i) => {
-                              const dayIso = toISO(d);
-                              return (
-                              <th
-                                key={i}
-                                className={cx(
-                                  "px-3 py-2 min-w-[150px]",
-                                  isPrint && "min-w-[132px] printTiny",
-                                )}
-                              >
-                                {d.toLocaleDateString("it-IT", {
-                                  weekday: "short",
-                                  day: "2-digit",
-                                  month: "2-digit",
-                                })}
-                                {!isPrint && dayIso === focusOnDept ? (
-                                  <div className="mt-1 inline-flex rounded-full border border-amber-300/25 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-50">
-                                    Giorno forte
-                                  </div>
-                                ) : null}
+                        {!isPrint &&
+                          (open ? (
+                            <ChevronDown className="h-4 w-4 text-slate-200" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 text-slate-200" />
+                          ))}
+
+                        <div className={cx("text-sm font-semibold", isPrint ? "text-white" : tint.text)}>
+                          {deptName}
+                        </div>
+
+                        <div className={cx("text-xs", isPrint ? "text-white/80" : "text-slate-400")}>
+                          {people.length} persone
+                        </div>
+
+                        {!isPrint ? (
+                          <div className="ml-3 flex flex-wrap gap-2 text-[11px]">
+                            <span className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-emerald-100">
+                              {coveredDays} coperti
+                            </span>
+                            {watchDays > 0 ? (
+                              <span className="rounded-full border border-amber-300/30 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-50">
+                                {watchDays} parziali
+                              </span>
+                            ) : null}
+                            {openDays > 0 ? (
+                              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-slate-300">
+                                {openDays} vuoti
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </button>
+                    </div>
+
+                    {(isPrint || open) && (
+                      <div className="overflow-x-auto">
+                        <table className={cx("w-full", isPrint ? "printSmall" : "text-sm")}>
+                          <thead>
+                            <tr className={cx("text-left", isPrint ? "text-slate-700" : "text-slate-400")}>
+                              <th className={cx("sticky left-0 z-10 w-[230px] px-4 py-3", !isPrint && "bg-[#0b1020]")}>
+                                Staff
                               </th>
-                              );
-                            })}
-                          </tr>
-                        </thead>
-
-                        <tbody className={cx(isPrint ? "" : "divide-y divide-white/10")}>
-                          {people.map((p) => (
-                            <tr key={p.id} className="align-top">
-                              <td className="px-4 py-3">
-                                <div
-                                  className={cx(
-                                    "font-semibold",
-                                    isPrint ? "text-slate-900" : "text-slate-50",
-                                  )}
-                                >
-                                  {p.display_name}
-                                </div>
-                                <div
-                                  className={cx(
-                                    "text-xs",
-                                    isPrint ? "text-slate-600" : "text-slate-400",
-                                  )}
-                                >
-                                  Ruolo: {roleBaseName(p)}
-                                </div>
-                              </td>
-
-                              {dayKeys.map((dk) => {
-                                const sid = shiftIdByDate.get(dk);
-                                const absentKind = isAbsentOnDay(p.id, dk);
-
-                                const list = sid
-                                  ? (assignmentsByStaffShift.get(`${p.id}::${sid}`) ?? [])
-                                  : [];
-                                const a0 = list.find((x) => x.priority === 0);
-                                const a1 = list.find((x) => x.priority === 1);
-
-                                const r0 = a0 ? formatRange(a0.start_time, a0.end_time) : "";
-                                const r1 = a1 ? formatRange(a1.start_time, a1.end_time) : "";
-                                const ranges = [r0, r1].filter(Boolean);
-
-                                const has = !!(r0 || r1);
-                                const cellState = weekCellStateLabel({
-                                  absentKind,
-                                  ranges,
-                                });
-
-                                const cellInner = absentKind ? (
-                                  <div
-                                    className={cx(
-                                      isPrint ? "printTiny" : "text-sm",
-                                      "font-semibold",
-                                    )}
-                                  >
-                                    <div>{absentKind}</div>
-                                    {!isPrint ? (
-                                      <div className="mt-1 text-[10px] font-normal uppercase tracking-[0.12em] text-red-100/80">
-                                        assente
-                                      </div>
-                                    ) : null}
-                                  </div>
-                                ) : has ? (
-                                  <div className="space-y-1">
-                                    {!isPrint ? (
-                                      <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-100">
-                                        {cellState}
-                                      </div>
-                                    ) : null}
-                                    {r0 && (
-                                      <div
-                                        className={cx(
-                                          isPrint ? "printTiny" : "text-xs",
-                                          "font-semibold",
-                                        )}
-                                      >
-                                        {r0}
-                                      </div>
-                                    )}
-                                    {r1 && (
-                                      <div
-                                        className={cx(
-                                          isPrint ? "printTiny" : "text-xs",
-                                          "font-semibold",
-                                        )}
-                                      >
-                                        {r1}
-                                      </div>
-                                    )}
-                                    {!r0 && r1 && (
-                                      <div className={cx(isPrint ? "printTiny" : "text-xs")}>
-                                        {r1}
-                                      </div>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <div
-                                    className={cx(
-                                      isPrint ? "printTiny" : "text-xs",
-                                      isPrint ? "text-slate-500" : "text-slate-400",
-                                    )}
-                                  >
-                                    {!isPrint ? (
-                                      <div className="font-semibold uppercase tracking-[0.12em] text-rose-200/80">
-                                        scoperto
-                                      </div>
-                                    ) : null}
-                                    <div className="mt-1">Vuoto</div>
-                                  </div>
-                                );
-
-                                const baseButtonClass = isPrint
-                                  ? cx(
-                                      "w-full rounded-xl px-3 py-3 text-left",
-                                      "printCell",
-                                      !has && "printCellEmpty",
-                                      absentKind && "printCellAbs",
-                                    )
-                                  : cx(
-                                      "w-full rounded-xl border px-3 py-3 text-left transition-colors",
-                                      "border-white/10",
-                                      "hover:bg-white/10",
-                                      absentKind && "bg-red-500/10 border-red-500/30",
-                                      has &&
-                                        !absentKind &&
-                                        list.length >= 2 &&
-                                        "bg-emerald-500/10 border-emerald-400/20",
-                                      has &&
-                                        !absentKind &&
-                                        list.length < 2 &&
-                                        "bg-amber-500/10 border-amber-400/20",
-                                      !has &&
-                                        !absentKind &&
-                                        "bg-white/5 border-white/10",
-                                    );
+                              {days.map((d, i) => {
+                                const dayIso = toISO(d);
+                                const isFocus = showNoraHints && dayIso === focusDay;
 
                                 return (
-                                  <td key={dk} className="px-3 py-3">
-                                    {isPrint ? (
-                                      <div className={baseButtonClass}>{cellInner}</div>
-                                    ) : (
-                                      <button
-                                        onClick={() => goDay(dk)}
-                                        className={baseButtonClass}
-                                        title={`Apri Day Planner · ${dk}`}
-                                      >
-                                        {cellInner}
-                                      </button>
-                                    )}
-                                  </td>
+                                  <th key={i} className={cx("min-w-[138px] px-2 py-3", !compactView && "min-w-[165px]")}>
+                                    <div className="flex items-center gap-2">
+                                      <span>
+                                        {d.toLocaleDateString("it-IT", {
+                                          weekday: "short",
+                                          day: "2-digit",
+                                          month: "2-digit",
+                                        })}
+                                      </span>
+                                      {isFocus ? (
+                                        <span className="rounded-full border border-amber-300/25 bg-amber-500/15 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-amber-50">
+                                          Nora
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    {!isPrint ? (
+                                      <div className="mt-1 text-[11px] font-normal text-slate-500">
+                                        Pax {paxByDate.get(dayIso) ?? 0} · {staffCountByDay.get(dayIso) ?? 0} staff
+                                      </div>
+                                    ) : null}
+                                  </th>
                                 );
                               })}
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                          </thead>
+
+                          <tbody className={cx(isPrint ? "" : "divide-y divide-white/10")}>
+                            {visiblePeople.map((p) => (
+                              <tr key={p.id} className="align-top">
+                                <td className={cx("sticky left-0 z-10 px-4 py-3", !isPrint && "bg-[#0b1020]")}>
+                                  <div className={cx("font-semibold", isPrint ? "text-slate-900" : "text-white")}>
+                                    {p.display_name}
+                                  </div>
+                                  <div className={cx("mt-1 text-xs", isPrint ? "text-slate-600" : "text-slate-500")}>
+                                    {roleBaseName(p)}
+                                  </div>
+                                </td>
+
+                                {dayKeys.map((dk) => {
+                                  const absentKind = isAbsentOnDay(p.id, dk);
+                                  const list = cellAssignments(p, dk);
+                                  const a0 = list.find((x) => x.priority === 0);
+                                  const a1 = list.find((x) => x.priority === 1);
+                                  const r0 = a0 ? formatRange(a0.start_time, a0.end_time) : "";
+                                  const r1 = a1 ? formatRange(a1.start_time, a1.end_time) : "";
+                                  const ranges = [r0, r1].filter(Boolean);
+                                  const has = ranges.length > 0;
+                                  const cellState = weekCellStateLabel({ absentKind, ranges });
+                                  const isNoraFocus = showNoraHints && dk === focusDay;
+                                  const isSelected =
+                                    selectedCell?.staff.id === p.id && selectedCell.dayIso === dk;
+
+                                  if (onlyOpen && (absentKind || has)) return <td key={dk} className="px-2 py-2" />;
+
+                                  const cellInner = absentKind ? (
+                                    <div>
+                                      <div className="text-xs font-semibold text-rose-100">{absentKind}</div>
+                                      {!compactView ? (
+                                        <div className="mt-1 text-[10px] uppercase tracking-[0.12em] text-rose-100/55">
+                                          assenza
+                                        </div>
+                                      ) : null}
+                                    </div>
+                                  ) : has ? (
+                                    <div>
+                                      <div className="text-sm font-semibold text-white">{r0 || r1}</div>
+                                      {r0 && r1 ? (
+                                        <div className="mt-1 text-xs font-semibold text-white/75">{r1}</div>
+                                      ) : null}
+                                      {!compactView ? (
+                                        <div className="mt-2 flex flex-wrap gap-1">
+                                          <span className={cx("rounded-full border px-2 py-0.5 text-[10px]", tint.pill)}>
+                                            {deptName}
+                                          </span>
+                                          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-slate-300">
+                                            {cellState}
+                                          </span>
+                                        </div>
+                                      ) : (
+                                        <div className="mt-1 truncate text-[11px] text-slate-400">
+                                          {deptName}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <div>
+                                      <div className="text-xs font-semibold text-slate-500">Riposo</div>
+                                      {!compactView ? (
+                                        <div className="mt-1 text-[10px] text-slate-600">nessun turno</div>
+                                      ) : null}
+                                    </div>
+                                  );
+
+                                  const baseButtonClass = isPrint
+                                    ? cx(
+                                        "w-full rounded-xl px-3 py-3 text-left",
+                                        "printCell",
+                                        !has && "printCellEmpty",
+                                        absentKind && "printCellAbs",
+                                      )
+                                    : cx(
+                                        "w-full rounded-2xl border px-3 text-left transition",
+                                        compactView ? "py-2.5" : "py-3.5",
+                                        isSelected && "ring-2 ring-cyan-300/50",
+                                        absentKind && "border-rose-400/25 bg-rose-500/10 hover:bg-rose-500/15",
+                                        has &&
+                                          !absentKind &&
+                                          ranges.length >= 2 &&
+                                          "border-emerald-400/20 bg-emerald-500/10 hover:bg-emerald-500/15",
+                                        has &&
+                                          !absentKind &&
+                                          ranges.length < 2 &&
+                                          "border-cyan-400/18 bg-cyan-500/9 hover:bg-cyan-500/14",
+                                        !has &&
+                                          !absentKind &&
+                                          "border-white/8 bg-white/[0.03] hover:border-white/15 hover:bg-white/[0.06]",
+                                        isNoraFocus && !absentKind && "shadow-[inset_0_0_0_1px_rgba(251,191,36,0.18)]",
+                                      );
+
+                                  return (
+                                    <td key={dk} className="px-2 py-2">
+                                      {isPrint ? (
+                                        <div className={baseButtonClass}>{cellInner}</div>
+                                      ) : (
+                                        <button
+                                          onClick={() =>
+                                            setSelectedCell({
+                                              staff: p,
+                                              dayIso: dk,
+                                              deptId,
+                                              deptName,
+                                              assignments: list,
+                                              absentKind,
+                                            })
+                                          }
+                                          className={baseButtonClass}
+                                          title={`${p.display_name} · ${formatShortWeekday(dk)}`}
+                                          type="button"
+                                        >
+                                          {cellInner}
+                                        </button>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+
+                        {visiblePeople.length === 0 ? (
+                          <div className="border-t border-white/10 px-4 py-5 text-sm text-slate-400">
+                            Nessuna persona da mostrare con i filtri attuali.
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </section>
+
+          {!isPrint ? (
+            <aside className="xl:sticky xl:top-4 xl:self-start">
+              <div className={cx(cardClass, "p-4")}>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                  Dettaglio turno
                 </div>
-              );
-            })
-          )}
-        </div>
+
+                {selectedCell ? (
+                  <div className="mt-4">
+                    <div className="text-lg font-semibold text-white">{selectedCell.staff.display_name}</div>
+                    <div className="mt-1 text-sm text-slate-400">
+                      {formatShortWeekday(selectedCell.dayIso)} · {selectedCell.deptName}
+                    </div>
+
+                    <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.035] p-3">
+                      <div className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                        Stato
+                      </div>
+
+                      {selectedCell.absentKind ? (
+                        <div className="mt-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-sm font-semibold text-rose-100">
+                          {selectedCell.absentKind}
+                        </div>
+                      ) : selectedCell.assignments.length > 0 ? (
+                        <div className="mt-2 space-y-2">
+                          {selectedCell.assignments.map((item, index) => (
+                            <div
+                              key={item.id}
+                              className="rounded-xl border border-cyan-400/18 bg-cyan-500/10 px-3 py-2"
+                            >
+                              <div className="text-xs font-semibold text-cyan-100">
+                                Turno {index + 1}
+                              </div>
+                              <div className="mt-1 text-base font-semibold text-white">
+                                {formatRange(item.start_time, item.end_time) || "Orario non impostato"}
+                              </div>
+                              {item.role ? (
+                                <div className="mt-1 text-xs text-slate-300">{item.role}</div>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-400">
+                          Nessun turno impostato.
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mt-4 grid gap-2">
+                      <button
+                        type="button"
+                        onClick={() => goDay(selectedCell.dayIso)}
+                        className="rounded-2xl border border-cyan-400/25 bg-cyan-500/10 px-4 py-3 text-sm font-semibold text-cyan-50 transition hover:bg-cyan-500/15"
+                      >
+                        Apri Day Planner
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCell(null)}
+                        className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-semibold text-slate-300 transition hover:bg-white/10"
+                      >
+                        Chiudi dettaglio
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-400">
+                    Clicca una cella del planning per vedere turno, assenza o giorno da compilare.
+                  </div>
+                )}
+              </div>
+
+              <div className={cx(cardClass, "mt-4 p-4")}>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                  Riepilogo settimana
+                </div>
+                <div className="mt-3 grid gap-2">
+                  {dayKeys.map((dk) => {
+                    const d = new Date(`${dk}T00:00:00`);
+                    const label = d.toLocaleDateString("it-IT", { weekday: "short" });
+                    const pax = paxByDate.get(dk) ?? 0;
+                    const sc = staffCountByDay.get(dk) ?? 0;
+                    const isFocus = noraWeeklyInsight?.focusDayIso === dk;
+
+                    return (
+                      <button
+                        key={dk}
+                        type="button"
+                        onClick={() => goDay(dk)}
+                        className={cx(
+                          "flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition",
+                          isFocus
+                            ? "border-amber-300/25 bg-amber-500/10 text-amber-50"
+                            : "border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07]",
+                        )}
+                      >
+                        <span className="font-semibold">{label}</span>
+                        <span>Pax {pax} · {sc} staff</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </aside>
+          ) : null}
+        </main>
 
         {isPrint && (
           <div className="noprint mt-4 flex gap-2">
