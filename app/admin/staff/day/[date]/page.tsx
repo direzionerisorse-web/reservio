@@ -879,34 +879,56 @@ const [openNoraPreview, setOpenNoraPreview] = useState<Record<string, boolean>>(
             : null,
         })),
       );
+const sid = await getOrCreateShiftId(dateStr, restaurantId);
+setShiftId(sid);
 
-      const sid = await getOrCreateShiftId(dateStr, restaurantId);
-      setShiftId(sid);
+const [assRes, absRes, chkRes] = await Promise.all([
+  sb
+    .from("service_shift_assignments")
+    .select("*")
+    .eq("restaurant_id", restaurantId)
+    .eq("shift_id", sid),
+  sb
+    .from("staff_absences")
+    .select("*")
+    .eq("restaurant_id", restaurantId)
+    .lte("date_from", dateStr)
+    .gte("date_to", dateStr),
+  fetch(
+    `/api/staff/checkins/day?${new URLSearchParams({
+      restaurantId,
+      shiftId: sid,
+      serviceDate: dateStr,
+    }).toString()}`,
+    {
+      cache: "no-store",
+      headers: {
+        "x-tenant-id": restaurantId,
+      },
+    },
+  ),
+]);
 
-      const [assRes, absRes, chkRes] = await Promise.all([
-        sb
-          .from("service_shift_assignments")
-          .select("*")
-          .eq("restaurant_id", restaurantId)
-          .eq("shift_id", sid),
-        sb
-          .from("staff_absences")
-          .select("*")
-          .eq("restaurant_id", restaurantId)
-          .lte("date_from", dateStr)
-          .gte("date_to", dateStr),
-        sb
-          .from("service_shift_checkins")
-          .select("*")
-          .eq("restaurant_id", restaurantId)
-          .eq("service_date", dateStr),
-      ]);
+let checkinsData: AnyRow[] = [];
 
-      setAssignments(
-        assRes.error ? [] : ((assRes.data ?? []) as AssignmentRow[]),
-      );
-      setAbsences(absRes.error ? [] : ((absRes.data ?? []) as AnyRow[]));
-      setCheckins(chkRes.error ? [] : ((chkRes.data ?? []) as AnyRow[]));
+if (chkRes.ok) {
+  const payload = (await chkRes.json().catch(() => null)) as
+    | {
+        ok?: boolean;
+        checkins?: AnyRow[];
+      }
+    | null;
+
+  checkinsData = payload?.ok && Array.isArray(payload.checkins)
+    ? payload.checkins
+    : [];
+}
+
+setAssignments(
+  assRes.error ? [] : ((assRes.data ?? []) as AssignmentRow[]),
+);
+setAbsences(absRes.error ? [] : ((absRes.data ?? []) as AnyRow[]));
+setCheckins(checkinsData);
     } catch (e: any) {
       if (process.env.NODE_ENV !== "production") console.error(e);
       setErr("Qualcosa non ha caricato. Riprova con Refresh.");
@@ -972,7 +994,7 @@ const [openNoraPreview, setOpenNoraPreview] = useState<Record<string, boolean>>(
     );
   }
 
-  async function toggleStaffPresence(staffId: string, makePresent: boolean) {
+ async function toggleStaffPresence(staffId: string, makePresent: boolean) {
   if (!restaurantId || !shiftId || !isISODate(dateStr)) return;
 
   const key = `presence:${staffId}`;
@@ -980,86 +1002,74 @@ const [openNoraPreview, setOpenNoraPreview] = useState<Record<string, boolean>>(
   setErr(null);
   pulse("saving");
 
+  const previousCheckins = checkins;
+
+  const optimisticPayload: AnyRow = {
+    restaurant_id: restaurantId,
+    shift_id: shiftId,
+    staff_id: staffId,
+    service_date: dateStr,
+    status: "present",
+    check_in_at: new Date().toISOString(),
+    check_out_at: null,
+  };
+
+  if (makePresent) {
+    setCheckins((prev) => {
+      const next = prev.filter(
+        (row) => String((row as AnyRow).staff_id ?? "") !== staffId,
+      );
+      return [...next, optimisticPayload];
+    });
+  } else {
+    setCheckins((prev) =>
+      prev.filter((row) => String((row as AnyRow).staff_id ?? "") !== staffId),
+    );
+  }
+
   try {
-    if (makePresent) {
-      const nowIso = new Date().toISOString();
+    const res = await fetch("/api/staff/checkins/toggle", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-tenant-id": restaurantId,
+      },
+      body: JSON.stringify({
+        restaurantId,
+        shiftId,
+        staffId,
+        serviceDate: dateStr,
+        makePresent,
+      }),
+    });
 
-      const optimisticPayload: AnyRow = {
-        restaurant_id: restaurantId,
-        shift_id: shiftId,
-        staff_id: staffId,
-        service_date: dateStr,
-        status: "present",
-        check_in_at: nowIso,
-        check_out_at: null,
-      };
+    const data = (await res.json().catch(() => null)) as
+      | {
+          ok?: boolean;
+          reason?: string;
+          checkin?: AnyRow;
+          deleted?: AnyRow[];
+        }
+      | null;
 
+    if (!res.ok || !data?.ok) {
+      throw new Error(data?.reason || "toggle_failed");
+    }
+
+    if (makePresent && data.checkin) {
       setCheckins((prev) => {
         const next = prev.filter(
           (row) => String((row as AnyRow).staff_id ?? "") !== staffId,
         );
-        return [...next, optimisticPayload];
+        return [...next, data.checkin as AnyRow];
       });
-
-      const existing = await sb
-        .from("service_shift_checkins")
-        .select("id,check_in_at")
-        .eq("restaurant_id", restaurantId)
-        .eq("shift_id", shiftId)
-        .eq("staff_id", staffId)
-        .maybeSingle();
-
-      if (existing.error && existing.status !== 406) {
-        throw existing.error;
-      }
-
-      if (existing.data?.id) {
-        const { error } = await sb
-          .from("service_shift_checkins")
-          .update({
-            status: "present",
-            service_date: dateStr,
-            check_in_at: existing.data.check_in_at || nowIso,
-            check_out_at: null,
-          })
-          .eq("restaurant_id", restaurantId)
-          .eq("id", existing.data.id);
-
-        if (error) throw error;
-      } else {
-        const { error } = await sb.from("service_shift_checkins").insert([
-          {
-            restaurant_id: restaurantId,
-            shift_id: shiftId,
-            staff_id: staffId,
-            service_date: dateStr,
-            status: "present",
-            check_in_at: nowIso,
-            check_out_at: null,
-          },
-        ]);
-
-        if (error) throw error;
-      }
-    } else {
-      setCheckins((prev) =>
-        prev.filter((row) => String((row as AnyRow).staff_id ?? "") !== staffId),
-      );
-
-      const { error } = await sb
-        .from("service_shift_checkins")
-        .delete()
-        .eq("restaurant_id", restaurantId)
-        .eq("shift_id", shiftId)
-        .eq("staff_id", staffId);
-
-      if (error) throw error;
     }
 
     pulse("saved");
     scheduleQuietRefresh();
-  } catch (e: any) {
+  } catch (e: unknown) {
     if (process.env.NODE_ENV !== "production") console.error(e);
+    setCheckins(previousCheckins);
     setErr("Non sono riuscito ad aggiornare la presenza. Riprova.");
     pulse("error");
     scheduleQuietRefresh();
