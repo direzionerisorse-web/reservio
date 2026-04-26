@@ -403,22 +403,6 @@ export async function GET(
       );
     }
 
-    const { searchParams } = new URL(req.url);
-    const restaurantId = String(
-      searchParams.get("restaurantId") ||
-        searchParams.get("restaurant_id") ||
-        req.headers.get("x-restaurant-id") ||
-        req.headers.get("x-tenant-id") ||
-        "",
-    ).trim();
-
-    if (!restaurantId) {
-      return NextResponse.json(
-        { ok: false, error: "Ristorante mancante." },
-        { status: 400 },
-      );
-    }
-
     const url = getSupabaseUrl();
     const anonKey = getAnonKey();
     const serviceKey = getServiceRoleKey();
@@ -457,6 +441,44 @@ export async function GET(
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { "X-Client-Info": "wepax-admin-events-route" } },
     });
+
+    const { searchParams } = new URL(req.url);
+    const requestedRestaurantId = String(
+      searchParams.get("restaurantId") ||
+        searchParams.get("restaurant_id") ||
+        req.headers.get("x-restaurant-id") ||
+        req.headers.get("x-tenant-id") ||
+        "",
+    ).trim();
+
+    let restaurantId = requestedRestaurantId;
+
+    if (!restaurantId) {
+      const { data: scopeRow, error: scopeErr } = await admin
+        .from("event_inquiries")
+        .select("id,restaurant_id")
+        .eq("id", inquiryId)
+        .maybeSingle();
+
+      if (scopeErr) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: scopeErr.message || "Errore lettura ristorante scheda evento.",
+          },
+          { status: 500 },
+        );
+      }
+
+      restaurantId = String((scopeRow as any)?.restaurant_id || "").trim();
+    }
+
+    if (!restaurantId) {
+      return NextResponse.json(
+        { ok: false, error: "Ristorante mancante." },
+        { status: 400 },
+      );
+    }
 
     const { data: mem, error: memErr } = await admin
       .from("restaurant_members")
