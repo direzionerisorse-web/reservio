@@ -24,7 +24,7 @@ import {
   UtensilsCrossed,
   ExternalLink,
 } from "lucide-react";
-import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
 
 type Inquiry = {
   id: string;
@@ -1014,6 +1014,14 @@ export default function EventsManagePage() {
     requestedView === "calendar" ? "calendar" : "list",
   );
 
+  const restaurantId = useRestaurantStore(
+    (state: any) =>
+      state.restaurantId ??
+      state.restaurant_id ??
+      state.currentRestaurantId ??
+      state.restaurant?.id,
+  ) as string | null | undefined;
+
   useEffect(() => {
     setViewMode(requestedView === "calendar" ? "calendar" : "list");
   }, [requestedView]);
@@ -1025,33 +1033,74 @@ export default function EventsManagePage() {
   }, [createMode]);
 
   useEffect(() => {
+    let cancelled = false;
+
     async function load() {
-      setLoadError("");
-
-      const { data, error } = await supabase
-        .from("event_inquiries")
-        .select(
-          "id,full_name,phone,email,guests_total,preferred_date,preferred_time,status,message,event_id,created_at,updated_at,meta",
-        )
-        .order("preferred_date", { ascending: true })
-        .order("preferred_time", { ascending: true });
-
-      if (error) {
-        setLoadError(error.message || "Caricamento schede evento non riuscito.");
-        setLoading(false);
+      if (!restaurantId) {
+        if (!cancelled) {
+          setRows([]);
+          setLoadError("Seleziona prima un ristorante.");
+          setLoading(false);
+        }
         return;
       }
 
-      const normalizedRows = safeArray(data)
-        .map((item) => normalizeInquiryRow(item))
-        .filter((item): item is Inquiry => item !== null);
+      setLoading(true);
+      setLoadError("");
 
-      setRows(normalizedRows);
-      setLoading(false);
+      try {
+        const qs = new URLSearchParams({
+          restaurantId,
+        });
+
+        const res = await fetch(`/api/events/manage?${qs.toString()}`, {
+          method: "GET",
+          cache: "no-store",
+          headers: {
+            "x-restaurant-id": restaurantId,
+          },
+        });
+
+        const payload = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          reason?: string;
+          rows?: unknown[];
+        } | null;
+
+        if (!res.ok || !payload?.ok) {
+          if (!cancelled) {
+            setRows([]);
+            setLoadError(
+              payload?.reason || "Caricamento schede evento non riuscito.",
+            );
+            setLoading(false);
+          }
+          return;
+        }
+
+        const normalizedRows = safeArray(payload.rows)
+          .map((item) => normalizeInquiryRow(item))
+          .filter((item): item is Inquiry => item !== null);
+
+        if (!cancelled) {
+          setRows(normalizedRows);
+          setLoading(false);
+        }
+      } catch {
+        if (!cancelled) {
+          setRows([]);
+          setLoadError("Caricamento schede evento non riuscito.");
+          setLoading(false);
+        }
+      }
     }
 
     void load();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId]);
 
   const counts = useMemo(() => {
     let today = 0;
