@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
 import {
   ArrowLeft,
@@ -22,18 +21,29 @@ import {
 } from "lucide-react";
 
 type EventInquiryRowRaw = {
-  id: string;
-  restaurant_id: string;
-  full_name: string | null;
-  phone: string | null;
-  email: string | null;
-  preferred_date: string | null;
-  preferred_time: string | null;
-  guests_total: number | null;
-  status: string | null;
-  message: string | null;
-  created_at: string | null;
-  updated_at: string | null;
+  id?: string | null;
+  restaurant_id?: string | null;
+  full_name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  preferred_date?: string | null;
+  preferred_time?: string | null;
+  guests_total?: number | string | null;
+  status?: string | null;
+  message?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+type EventsManageApiResponse = {
+  ok?: boolean;
+  rows?: EventInquiryRowRaw[];
+  inquiries?: EventInquiryRowRaw[];
+  data?: EventInquiryRowRaw[];
+  count?: number;
+  error?: string;
+  message?: string;
+  reason?: string;
 };
 
 type EventBookingRow = {
@@ -53,23 +63,34 @@ type EventBookingRow = {
 
 type TimeFilter = "today" | "future" | "past" | "all";
 
-function safeText(value: string | null | undefined) {
+function safeText(value: unknown) {
   return String(value || "").trim();
 }
 
-function normalizeEventRow(raw: EventInquiryRowRaw): EventBookingRow {
+function safeNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+
+  if (typeof value === "string") {
+    const parsed = Number(value.replace(",", ".").trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  return null;
+}
+
+function normalizeEventRow(raw: EventInquiryRowRaw): EventBookingRow | null {
+  const id = safeText(raw.id);
+  if (!id) return null;
+
   return {
-    id: safeText(raw.id),
+    id,
     restaurantId: safeText(raw.restaurant_id),
     customerName: safeText(raw.full_name) || "Cliente da definire",
     phone: safeText(raw.phone),
     email: safeText(raw.email),
     eventDate: safeText(raw.preferred_date),
     eventTime: safeText(raw.preferred_time),
-    guestsTotal:
-      typeof raw.guests_total === "number" && Number.isFinite(raw.guests_total)
-        ? raw.guests_total
-        : null,
+    guestsTotal: safeNumber(raw.guests_total),
     status: safeText(raw.status).toLowerCase() || "new",
     notes: safeText(raw.message),
     createdAt: safeText(raw.created_at),
@@ -154,6 +175,57 @@ function getServiceMomentLabel(value: string) {
   return `${raw} • Cena`;
 }
 
+async function fetchConfirmedEventBookings(input: {
+  restaurantId: string;
+}): Promise<EventBookingRow[]> {
+  const qp = new URLSearchParams();
+  qp.set("restaurantId", input.restaurantId);
+  qp.set("status", "confirmed");
+  qp.set("time", "all");
+  qp.set("page", "1");
+  qp.set("pageSize", "250");
+
+  const res = await fetch(`/api/events/manage?${qp.toString()}`, {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  let payload: EventsManageApiResponse | null = null;
+
+  try {
+    payload = (await res.json()) as EventsManageApiResponse;
+  } catch {
+    // La risposta non è JSON: gestiamo sotto con messaggio pulito.
+  }
+
+  if (!res.ok || payload?.ok === false) {
+    throw new Error(
+      payload?.error ||
+        payload?.message ||
+        payload?.reason ||
+        `Caricamento agenda eventi non riuscito. Codice ${res.status}`,
+    );
+  }
+
+  const sourceRows = Array.isArray(payload?.rows)
+    ? payload.rows
+    : Array.isArray(payload?.inquiries)
+      ? payload.inquiries
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+
+  return sourceRows
+    .map((row) => normalizeEventRow(row))
+    .filter((row): row is EventBookingRow => row !== null)
+    .filter((row) => row.status === "confirmed")
+    .sort((a, b) => {
+      const byDate = a.eventDate.localeCompare(b.eventDate);
+      if (byDate !== 0) return byDate;
+      return a.eventTime.localeCompare(b.eventTime);
+    });
+}
+
 export default function EventsBookingsPage() {
   const activeRestaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId || s?.restaurant_id || s?.selectedRestaurantId || "")
@@ -195,31 +267,24 @@ export default function EventsBookingsPage() {
     setRefreshBusy(true);
     setLoadError("");
 
-    const { data, error } = await supabase
-      .from("event_inquiries")
-      .select(
-        "id, restaurant_id, full_name, phone, email, preferred_date, preferred_time, guests_total, status, message, created_at, updated_at",
-      )
-      .eq("restaurant_id", activeRestaurantId)
-      .eq("status", "confirmed")
-      .order("preferred_date", { ascending: true })
-      .order("preferred_time", { ascending: true });
+    try {
+      const normalized = await fetchConfirmedEventBookings({
+        restaurantId: activeRestaurantId,
+      });
 
-    if (error) {
+      setRows(normalized);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Caricamento agenda eventi non riuscito.";
+
       setRows([]);
-      setLoadError(error.message || "Caricamento agenda eventi non riuscito.");
+      setLoadError(message);
+    } finally {
       setLoading(false);
       setRefreshBusy(false);
-      return;
     }
-
-    const normalized = Array.isArray(data)
-      ? data.map((row) => normalizeEventRow(row as EventInquiryRowRaw))
-      : [];
-
-    setRows(normalized);
-    setLoading(false);
-    setRefreshBusy(false);
   }, [activeRestaurantId]);
 
   useEffect(() => {
