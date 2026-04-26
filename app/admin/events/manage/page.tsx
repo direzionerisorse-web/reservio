@@ -24,6 +24,8 @@ import {
   Sparkles,
   Users2,
   UtensilsCrossed,
+  UserRound,
+  PanelTop,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -61,7 +63,7 @@ type BoardColumnDef = {
   icon: ReactNode;
   shellClass: string;
   badgeClass: string;
-  ctaLabel: string;
+  stripeClass: string;
 };
 
 function cx(...parts: Array<string | false | null | undefined>) {
@@ -225,7 +227,7 @@ function extractCommunicationPreview(item: Inquiry): CommunicationPreview | null
     return tb - ta;
   });
 
-  return candidates[0] || null;
+  return candidates[0];
 }
 
 function getMetaSearchParts(meta: Record<string, unknown> | null): string[] {
@@ -368,11 +370,9 @@ function statusChipCls(status: string | null) {
   if (lane === "confirmed") {
     return "border-emerald-400/30 bg-emerald-500/15 text-emerald-100";
   }
-
   if (lane === "working") {
     return "border-sky-400/30 bg-sky-500/15 text-sky-100";
   }
-
   if (lane === "archived") {
     return "border-slate-400/20 bg-slate-500/12 text-slate-300";
   }
@@ -537,6 +537,20 @@ function groupRowsByDate(rows: Inquiry[]) {
   });
 }
 
+function getInitials(name: string | null) {
+  const raw = String(name || "").trim();
+  if (!raw) return "CL";
+
+  const parts = raw.split(/\s+/).filter(Boolean);
+  if (!parts.length) return "CL";
+
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+
+  return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
+}
+
 function FilterButton({
   active,
   label,
@@ -638,22 +652,87 @@ function MetricCard({
   );
 }
 
+function InfoPill({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  tone: "cyan" | "amber" | "emerald" | "slate";
+}) {
+  const toneClass =
+    tone === "cyan"
+      ? "border-cyan-400/15 bg-cyan-500/[0.07]"
+      : tone === "amber"
+        ? "border-amber-400/15 bg-amber-500/[0.07]"
+        : tone === "emerald"
+          ? "border-emerald-400/15 bg-emerald-500/[0.07]"
+          : "border-white/10 bg-white/[0.04]";
+
+  return (
+    <div className={cx("rounded-2xl border p-3", toneClass)}>
+      <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+        {icon}
+        {label}
+      </div>
+      <div className="mt-1 text-sm font-bold text-slate-100">{value}</div>
+    </div>
+  );
+}
+
+function SectionBlock({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-black/15 p-3">
+      <div className="mb-2 flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.15em] text-slate-400">
+        {icon}
+        {title}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function InquiryCard({ item, compact = false }: { item: Inquiry; compact?: boolean }) {
   const communicationPreview = extractCommunicationPreview(item);
   const menuHref = getMenuBuilderHref(item);
   const bookingsHref = getBookingsHref(item);
   const hasBookings = Boolean(item.event_id);
   const areaLabel = getAreaLabel(item);
+  const initials = getInitials(item.full_name);
 
   return (
-    <article className="group rounded-3xl border border-white/10 bg-[#0b1020]/80 p-4 shadow-[0_14px_40px_rgba(0,0,0,0.18)] transition hover:border-white/16 hover:bg-[#10162a]">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
+    <article className="group overflow-hidden rounded-3xl border border-white/10 bg-[#0b1020]/85 shadow-[0_16px_40px_rgba(0,0,0,0.22)] transition hover:border-white/18 hover:shadow-[0_22px_50px_rgba(0,0,0,0.28)]">
+      <div className="border-b border-white/8 bg-gradient-to-r from-white/[0.035] to-transparent px-4 py-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-sm font-black text-slate-100">
+              {initials}
+            </div>
+
+            <div className="min-w-0">
+              <div className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">
+                <UserRound className="h-3.5 w-3.5" />
+                Cliente
+              </div>
+              <h3 className="truncate text-base font-black text-slate-50">
+                {item.full_name || "Cliente da definire"}
+              </h3>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
             <span className={cx("h-2.5 w-2.5 rounded-full", statusDotCls(item.status))} />
-            <h3 className="truncate text-base font-black text-slate-50">
-              {item.full_name || "Cliente da definire"}
-            </h3>
             <span
               className={cx(
                 "rounded-full border px-2.5 py-1 text-[11px] font-bold",
@@ -663,131 +742,144 @@ function InquiryCard({ item, compact = false }: { item: Inquiry; compact?: boole
               {statusLabel(item.status)}
             </span>
           </div>
-
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="rounded-2xl border border-cyan-400/15 bg-cyan-500/[0.07] p-2.5">
-              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-cyan-200/80">
-                <Calendar className="h-3 w-3" />
-                Data
-              </div>
-              <div className="mt-1 text-xs font-bold text-slate-100">
-                {formatDateLabel(item.preferred_date)}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-amber-400/15 bg-amber-500/[0.07] p-2.5">
-              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-amber-200/80">
-                <Clock3 className="h-3 w-3" />
-                Ora
-              </div>
-              <div className="mt-1 text-xs font-bold text-slate-100">
-                {formatTimeLabel(item.preferred_time)}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-emerald-400/15 bg-emerald-500/[0.07] p-2.5">
-              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-200/80">
-                <Users2 className="h-3 w-3" />
-                Pax
-              </div>
-              <div className="mt-1 text-xs font-bold text-slate-100">
-                {typeof item.guests_total === "number" ? item.guests_total : "Da definire"}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full border border-white/10 bg-white/[0.035] px-2.5 py-1 text-slate-300">
-              Area: {areaLabel || "da definire"}
-            </span>
-
-            {item.phone ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.035] px-2.5 py-1 text-slate-300">
-                <Phone className="h-3 w-3" />
-                {item.phone}
-              </span>
-            ) : null}
-
-            {item.email && !compact ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.035] px-2.5 py-1 text-slate-300">
-                <Mail className="h-3 w-3" />
-                {item.email}
-              </span>
-            ) : null}
-          </div>
         </div>
-
-        <Link
-          href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
-          prefetch={false}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
-        >
-          Apri
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
       </div>
 
-      {communicationPreview ? (
-        <div className="mt-3 rounded-2xl border border-violet-400/15 bg-violet-500/[0.06] p-3">
-          <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.14em] text-violet-200/80">
-            <MessageSquare className="h-3.5 w-3.5" />
-            Ultimo contatto
-            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 normal-case tracking-normal text-slate-300">
-              {communicationPreview.label}
-            </span>
-          </div>
-          <p className="mt-2 line-clamp-2 text-sm leading-5 text-slate-200">
-            {communicationPreview.text}
-          </p>
-          <div className="mt-2 text-[11px] text-slate-500">
-            {formatDateTimeLabel(communicationPreview.at)}
+      <div className="p-4">
+        <div className="grid gap-3">
+          <SectionBlock title="Evento" icon={<PanelTop className="h-3.5 w-3.5" />}>
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+              <InfoPill
+                icon={<Calendar className="h-3 w-3" />}
+                label="Data"
+                value={formatDateLabel(item.preferred_date)}
+                tone="cyan"
+              />
+              <InfoPill
+                icon={<Clock3 className="h-3 w-3" />}
+                label="Ora"
+                value={formatTimeLabel(item.preferred_time)}
+                tone="amber"
+              />
+              <InfoPill
+                icon={<Users2 className="h-3 w-3" />}
+                label="Pax"
+                value={
+                  typeof item.guests_total === "number"
+                    ? String(item.guests_total)
+                    : "Da definire"
+                }
+                tone="emerald"
+              />
+              <InfoPill
+                icon={<Sparkles className="h-3 w-3" />}
+                label="Area"
+                value={areaLabel || "Da definire"}
+                tone="slate"
+              />
+            </div>
+          </SectionBlock>
+
+          <SectionBlock title="Contatti" icon={<Phone className="h-3.5 w-3.5" />}>
+            <div className="flex flex-wrap gap-2">
+              {item.phone ? (
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200">
+                  <Phone className="h-3.5 w-3.5 text-slate-400" />
+                  {item.phone}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-full border border-dashed border-white/10 bg-white/[0.02] px-3 py-1.5 text-xs font-medium text-slate-500">
+                  <Phone className="h-3.5 w-3.5" />
+                  Telefono non presente
+                </span>
+              )}
+
+              {item.email && !compact ? (
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200">
+                  <Mail className="h-3.5 w-3.5 text-slate-400" />
+                  {item.email}
+                </span>
+              ) : null}
+            </div>
+          </SectionBlock>
+
+          {communicationPreview ? (
+            <SectionBlock
+              title="Ultimo contatto"
+              icon={<MessageSquare className="h-3.5 w-3.5" />}
+            >
+              <div className="rounded-2xl border border-violet-400/15 bg-violet-500/[0.06] p-3">
+                <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.14em] text-violet-200/80">
+                  <span>{communicationPreview.label}</span>
+                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 normal-case tracking-normal text-slate-300">
+                    {formatDateTimeLabel(communicationPreview.at)}
+                  </span>
+                </div>
+                <p className="mt-2 line-clamp-3 text-sm leading-5 text-slate-200">
+                  {communicationPreview.text}
+                </p>
+              </div>
+            </SectionBlock>
+          ) : item.message ? (
+            <SectionBlock
+              title="Richiesta cliente"
+              icon={<MessageSquare className="h-3.5 w-3.5" />}
+            >
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                <p className="line-clamp-3 text-sm leading-5 text-slate-300">
+                  {item.message}
+                </p>
+              </div>
+            </SectionBlock>
+          ) : null}
+
+          <div className="border-t border-white/8 pt-3">
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
+                prefetch={false}
+                className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-500/18"
+              >
+                <FileText className="h-4 w-4" />
+                Scheda
+              </Link>
+
+              <Link
+                href={menuHref}
+                prefetch={false}
+                className="inline-flex items-center gap-2 rounded-xl border border-violet-400/30 bg-violet-500/10 px-3 py-2 text-xs font-bold text-violet-100 hover:bg-violet-500/18"
+              >
+                <UtensilsCrossed className="h-4 w-4" />
+                Menu
+              </Link>
+
+              {hasBookings ? (
+                <Link
+                  href={bookingsHref}
+                  prefetch={false}
+                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-500/18"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Check-in
+                </Link>
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-bold text-slate-500">
+                  <ExternalLink className="h-4 w-4" />
+                  Check-in dopo conferma
+                </span>
+              )}
+
+              <Link
+                href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
+                prefetch={false}
+                className="ml-auto inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.08]"
+              >
+                Apri
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
         </div>
-      ) : item.message ? (
-        <div className="mt-3 rounded-2xl border border-white/10 bg-black/15 p-3">
-          <div className="mb-1 text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
-            Richiesta cliente
-          </div>
-          <p className="line-clamp-2 text-sm leading-5 text-slate-300">
-            {item.message}
-          </p>
-        </div>
-      ) : null}
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link
-          href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
-          prefetch={false}
-          className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-500/18"
-        >
-          <FileText className="h-4 w-4" />
-          Scheda
-        </Link>
-
-        <Link
-          href={menuHref}
-          prefetch={false}
-          className="inline-flex items-center gap-2 rounded-xl border border-violet-400/30 bg-violet-500/10 px-3 py-2 text-xs font-bold text-violet-100 hover:bg-violet-500/18"
-        >
-          <UtensilsCrossed className="h-4 w-4" />
-          Menu
-        </Link>
-
-        {hasBookings ? (
-          <Link
-            href={bookingsHref}
-            prefetch={false}
-            className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-500/18"
-          >
-            <ExternalLink className="h-4 w-4" />
-            Check-in
-          </Link>
-        ) : (
-          <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-bold text-slate-500">
-            <ExternalLink className="h-4 w-4" />
-            Check-in dopo conferma
-          </span>
-        )}
       </div>
     </article>
   );
@@ -801,37 +893,41 @@ function BoardColumn({
   rows: Inquiry[];
 }) {
   return (
-    <section className={cx("rounded-[1.8rem] border p-3", column.shellClass)}>
-      <div className="mb-3 flex items-start justify-between gap-3 px-1">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="rounded-2xl border border-white/10 bg-black/15 p-2">
-              {column.icon}
+    <section className={cx("overflow-hidden rounded-[1.8rem] border", column.shellClass)}>
+      <div className={cx("h-1.5 w-full", column.stripeClass)} />
+
+      <div className="p-4">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <div className="rounded-2xl border border-white/10 bg-black/15 p-2">
+                {column.icon}
+              </div>
+              <div>
+                <h2 className="text-sm font-black uppercase tracking-[0.16em] text-white">
+                  {column.title}
+                </h2>
+                <p className="mt-0.5 text-xs leading-5 text-slate-400">
+                  {column.subtitle}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-sm font-black uppercase tracking-[0.16em] text-white">
-                {column.title}
-              </h2>
-              <p className="mt-0.5 text-xs leading-5 text-slate-400">
-                {column.subtitle}
-              </p>
-            </div>
+          </div>
+
+          <div className={cx("rounded-full border px-3 py-1 text-sm font-black", column.badgeClass)}>
+            {rows.length}
           </div>
         </div>
 
-        <div className={cx("rounded-full border px-3 py-1 text-sm font-black", column.badgeClass)}>
-          {rows.length}
+        <div className="grid gap-3">
+          {rows.length ? (
+            rows.map((item) => <InquiryCard key={item.id} item={item} compact />)
+          ) : (
+            <div className="rounded-3xl border border-dashed border-white/10 bg-black/15 p-5 text-sm leading-6 text-slate-400">
+              {column.emptyText}
+            </div>
+          )}
         </div>
-      </div>
-
-      <div className="grid gap-3">
-        {rows.length ? (
-          rows.map((item) => <InquiryCard key={item.id} item={item} compact />)
-        ) : (
-          <div className="rounded-3xl border border-dashed border-white/10 bg-black/15 p-5 text-sm leading-6 text-slate-400">
-            {column.emptyText}
-          </div>
-        )}
       </div>
     </section>
   );
@@ -881,9 +977,9 @@ const BOARD_COLUMNS: BoardColumnDef[] = [
     emptyText: "Nessuna richiesta nuova. Il banco è pulito.",
     icon: <Clock3 className="h-4 w-4 text-amber-100" />,
     shellClass:
-      "border-amber-400/18 bg-gradient-to-b from-amber-500/[0.08] to-white/[0.025]",
+      "border-amber-400/18 bg-gradient-to-b from-amber-500/[0.07] to-white/[0.02]",
     badgeClass: "border-amber-400/25 bg-amber-500/12 text-amber-100",
-    ctaLabel: "Lavora richiesta",
+    stripeClass: "bg-gradient-to-r from-amber-300 to-amber-500",
   },
   {
     lane: "working",
@@ -892,9 +988,9 @@ const BOARD_COLUMNS: BoardColumnDef[] = [
     emptyText: "Nessuna richiesta in lavorazione.",
     icon: <MessageSquare className="h-4 w-4 text-sky-100" />,
     shellClass:
-      "border-sky-400/18 bg-gradient-to-b from-sky-500/[0.08] to-white/[0.025]",
+      "border-sky-400/18 bg-gradient-to-b from-sky-500/[0.07] to-white/[0.02]",
     badgeClass: "border-sky-400/25 bg-sky-500/12 text-sky-100",
-    ctaLabel: "Continua",
+    stripeClass: "bg-gradient-to-r from-sky-300 to-sky-500",
   },
   {
     lane: "confirmed",
@@ -903,9 +999,9 @@ const BOARD_COLUMNS: BoardColumnDef[] = [
     emptyText: "Nessun evento confermato nei filtri attuali.",
     icon: <CheckCircle2 className="h-4 w-4 text-emerald-100" />,
     shellClass:
-      "border-emerald-400/18 bg-gradient-to-b from-emerald-500/[0.08] to-white/[0.025]",
+      "border-emerald-400/18 bg-gradient-to-b from-emerald-500/[0.07] to-white/[0.02]",
     badgeClass: "border-emerald-400/25 bg-emerald-500/12 text-emerald-100",
-    ctaLabel: "Organizza",
+    stripeClass: "bg-gradient-to-r from-emerald-300 to-emerald-500",
   },
 ];
 
@@ -1134,8 +1230,8 @@ export default function EventsManagePage() {
               </h1>
 
               <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
-                Richieste, lavorazione e conferme in un’unica bacheca. Apri la scheda
-                solo quando devi decidere, chiamare o organizzare.
+                Richieste, lavorazione e conferme in un’unica bacheca. Cliente e
+                scheda restano separati e leggibili a colpo d’occhio.
               </p>
             </div>
           </div>
@@ -1332,43 +1428,34 @@ export default function EventsManagePage() {
           ) : null}
 
           {rowsByLane.archived.length ? (
-            <section className="mt-5 rounded-[1.8rem] border border-slate-400/15 bg-slate-500/[0.045] p-4">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <div>
-                  <div className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-slate-300">
-                    <Archive className="h-3.5 w-3.5" />
-                    Archivio
+            <section className="mt-5 overflow-hidden rounded-[1.8rem] border border-slate-400/15 bg-slate-500/[0.045]">
+              <div className="h-1.5 w-full bg-gradient-to-r from-slate-300 to-slate-500" />
+              <div className="p-4">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-slate-300">
+                      <Archive className="h-3.5 w-3.5" />
+                      Archivio
+                    </div>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Schede chiuse o annullate, tenute separate per non sporcare il lavoro.
+                    </p>
                   </div>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Schede chiuse o annullate, tenute separate per non sporcare il lavoro.
-                  </p>
+                  <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-sm font-black text-slate-300">
+                    {rowsByLane.archived.length}
+                  </div>
                 </div>
-                <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-sm font-black text-slate-300">
-                  {rowsByLane.archived.length}
-                </div>
-              </div>
 
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {rowsByLane.archived.map((item) => (
-                  <InquiryCard key={item.id} item={item} compact />
-                ))}
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {rowsByLane.archived.map((item) => (
+                    <InquiryCard key={item.id} item={item} compact />
+                  ))}
+                </div>
               </div>
             </section>
           ) : null}
         </>
       )}
-
-      <section className="mt-6 rounded-[1.8rem] border border-dashed border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/[0.05] to-white/[0.02] p-5">
-        <div className="mb-2 flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-fuchsia-200">
-          <Archive className="h-3.5 w-3.5" />
-          Lettura rapida
-        </div>
-
-        <p className="text-sm leading-6 text-slate-300">
-          Lavora da sinistra a destra: richieste nuove, richieste in lavorazione,
-          eventi confermati. Data, ora, pax e area restano sempre in primo piano.
-        </p>
-      </section>
-    </div>
+   </div>
   );
 }
