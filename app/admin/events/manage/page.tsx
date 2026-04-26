@@ -12,6 +12,8 @@ import {
   Calendar,
   CalendarRange,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock3,
   ExternalLink,
   FileText,
@@ -19,14 +21,13 @@ import {
   Mail,
   MessageCircle,
   MessageSquare,
+  PanelTop,
   Phone,
   Plus,
   Search,
   Sparkles,
   Users2,
   UtensilsCrossed,
-  UserRound,
-  PanelTop,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -65,6 +66,7 @@ type BoardColumnDef = {
   shellClass: string;
   badgeClass: string;
   stripeClass: string;
+  titleClass: string;
 };
 
 function cx(...parts: Array<string | false | null | undefined>) {
@@ -88,12 +90,15 @@ function safeArray(value: unknown): unknown[] {
 
 function safeNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
+
   if (typeof value === "string") {
     const normalized = value.replace(",", ".").trim();
     if (!normalized) return null;
+
     const parsed = Number(normalized);
     return Number.isFinite(parsed) ? parsed : null;
   }
+
   return null;
 }
 
@@ -369,25 +374,63 @@ function statusChipCls(status: string | null) {
   const lane = getWorkLane(status);
 
   if (lane === "confirmed") {
-    return "border-emerald-400/30 bg-emerald-500/15 text-emerald-100";
+    return "border-emerald-400/35 bg-emerald-500/15 text-emerald-100";
   }
+
   if (lane === "working") {
-    return "border-sky-400/30 bg-sky-500/15 text-sky-100";
+    return "border-sky-400/35 bg-sky-500/15 text-sky-100";
   }
+
   if (lane === "archived") {
     return "border-slate-400/20 bg-slate-500/12 text-slate-300";
   }
 
-  return "border-amber-400/30 bg-amber-500/15 text-amber-100";
+  return "border-amber-400/35 bg-amber-500/15 text-amber-100";
 }
 
 function statusDotCls(status: string | null) {
   const lane = getWorkLane(status);
 
-  if (lane === "confirmed") return "bg-emerald-300";
-  if (lane === "working") return "bg-sky-300";
+  if (lane === "confirmed") return "bg-emerald-300 shadow-[0_0_14px_rgba(110,231,183,0.45)]";
+  if (lane === "working") return "bg-sky-300 shadow-[0_0_14px_rgba(125,211,252,0.45)]";
   if (lane === "archived") return "bg-slate-400";
-  return "bg-amber-300";
+  return "bg-amber-300 shadow-[0_0_14px_rgba(252,211,77,0.45)]";
+}
+
+function laneCardClass(status: string | null) {
+  const lane = getWorkLane(status);
+
+  if (lane === "confirmed") {
+    return "border-emerald-400/22 hover:border-emerald-300/35";
+  }
+
+  if (lane === "working") {
+    return "border-sky-400/22 hover:border-sky-300/35";
+  }
+
+  if (lane === "archived") {
+    return "border-slate-400/18 hover:border-slate-300/28 opacity-85";
+  }
+
+  return "border-amber-400/22 hover:border-amber-300/35";
+}
+
+function laneSoftHeaderClass(status: string | null) {
+  const lane = getWorkLane(status);
+
+  if (lane === "confirmed") {
+    return "from-emerald-500/[0.10] via-white/[0.035] to-transparent";
+  }
+
+  if (lane === "working") {
+    return "from-sky-500/[0.10] via-white/[0.035] to-transparent";
+  }
+
+  if (lane === "archived") {
+    return "from-slate-500/[0.09] via-white/[0.025] to-transparent";
+  }
+
+  return "from-amber-500/[0.10] via-white/[0.035] to-transparent";
 }
 
 function formatDateLabel(date: string | null) {
@@ -493,6 +536,36 @@ function getAreaLabel(item: Inquiry) {
   );
 }
 
+function normalizePhoneForWhatsApp(phone: string | null) {
+  const raw = String(phone || "").trim();
+  if (!raw) return "";
+
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return "";
+
+  if (raw.startsWith("+")) return digits;
+  if (digits.startsWith("39")) return digits;
+  return `39${digits}`;
+}
+
+function getWhatsAppHref(item: Inquiry) {
+  const phone = normalizePhoneForWhatsApp(item.phone);
+  if (!phone) return "";
+
+  const parts = [
+    `Ciao ${item.full_name || ""}`.trim(),
+    "ti contatto per la richiesta evento.",
+    `Data: ${formatDateLabel(item.preferred_date)}`,
+    `Ora: ${formatTimeLabel(item.preferred_time)}`,
+    `Persone: ${
+      typeof item.guests_total === "number" ? item.guests_total : "da definire"
+    }`,
+  ];
+
+  const text = encodeURIComponent(parts.filter(Boolean).join("\n"));
+  return `https://wa.me/${phone}?text=${text}`;
+}
+
 function getMenuBuilderHref(item: Inquiry) {
   const qp = new URLSearchParams();
   qp.set("mode", "custom");
@@ -550,68 +623,6 @@ function getInitials(name: string | null) {
   }
 
   return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
-}
-
-function digitsOnly(value: string) {
-  return String(value || "").replace(/[^\d]/g, "");
-}
-
-function normalizePhoneForLink(phone: string | null) {
-  const raw = String(phone || "").trim();
-  if (!raw) return "";
-
-  const digits = digitsOnly(raw);
-  if (!digits) return "";
-
-  if (raw.startsWith("+")) return `+${digits}`;
-  if (digits.startsWith("39")) return `+${digits}`;
-
-  return `+39${digits}`;
-}
-
-function getPhoneHref(phone: string | null) {
-  const normalized = normalizePhoneForLink(phone);
-  return normalized ? `tel:${normalized}` : "";
-}
-
-function getWhatsAppHref(phone: string | null, item: Inquiry) {
-  const normalized = normalizePhoneForLink(phone);
-  if (!normalized) return "";
-
-  const text = [
-    `Ciao ${item.full_name || ""}`.trim(),
-    "ti contatto per la richiesta evento.",
-    item.preferred_date ? `Data: ${formatDateLabel(item.preferred_date)}` : "",
-    item.preferred_time ? `Ora: ${formatTimeLabel(item.preferred_time)}` : "",
-    typeof item.guests_total === "number" ? `Persone: ${item.guests_total}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  return `https://wa.me/${normalized.replace("+", "")}?text=${encodeURIComponent(
-    text,
-  )}`;
-}
-
-function getEmailHref(email: string | null, item: Inquiry) {
-  const cleanEmail = String(email || "").trim();
-  if (!cleanEmail) return "";
-
-  const subject = "Richiesta evento";
-  const body = [
-    `Ciao ${item.full_name || ""}`.trim(),
-    "",
-    "ti contatto per la richiesta evento.",
-    item.preferred_date ? `Data: ${formatDateLabel(item.preferred_date)}` : "",
-    item.preferred_time ? `Ora: ${formatTimeLabel(item.preferred_time)}` : "",
-    typeof item.guests_total === "number" ? `Persone: ${item.guests_total}` : "",
-  ]
-    .filter((line) => line !== "")
-    .join("\n");
-
-  return `mailto:${cleanEmail}?subject=${encodeURIComponent(
-    subject,
-  )}&body=${encodeURIComponent(body)}`;
 }
 
 function FilterButton({
@@ -715,7 +726,7 @@ function MetricCard({
   );
 }
 
-function InfoPill({
+function CompactFact({
   icon,
   label,
   value,
@@ -728,25 +739,25 @@ function InfoPill({
 }) {
   const toneClass =
     tone === "cyan"
-      ? "border-cyan-400/15 bg-cyan-500/[0.07]"
+      ? "border-cyan-400/18 bg-cyan-500/[0.08] text-cyan-100"
       : tone === "amber"
-        ? "border-amber-400/15 bg-amber-500/[0.07]"
+        ? "border-amber-400/18 bg-amber-500/[0.08] text-amber-100"
         : tone === "emerald"
-          ? "border-emerald-400/15 bg-emerald-500/[0.07]"
-          : "border-white/10 bg-white/[0.04]";
+          ? "border-emerald-400/18 bg-emerald-500/[0.08] text-emerald-100"
+          : "border-white/10 bg-white/[0.04] text-slate-200";
 
   return (
-    <div className={cx("rounded-2xl border p-3", toneClass)}>
-      <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+    <div className={cx("rounded-2xl border px-3 py-2", toneClass)}>
+      <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.12em] opacity-75">
         {icon}
         {label}
       </div>
-      <div className="mt-1 text-sm font-bold text-slate-100">{value}</div>
+      <div className="mt-1 truncate text-sm font-black">{value}</div>
     </div>
   );
 }
 
-function SectionBlock({
+function DetailBlock({
   title,
   icon,
   children,
@@ -766,224 +777,277 @@ function SectionBlock({
   );
 }
 
-function InquiryCard({ item, compact = false }: { item: Inquiry; compact?: boolean }) {
+function InquiryCard({
+  item,
+  expanded,
+  onToggle,
+}: {
+  item: Inquiry;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
   const communicationPreview = extractCommunicationPreview(item);
-  const menuHref = getMenuBuilderHref(item);
   const bookingsHref = getBookingsHref(item);
+  const whatsAppHref = getWhatsAppHref(item);
   const hasBookings = Boolean(item.event_id);
   const areaLabel = getAreaLabel(item);
   const initials = getInitials(item.full_name);
-  const phoneHref = getPhoneHref(item.phone);
-  const whatsAppHref = getWhatsAppHref(item.phone, item);
-  const emailHref = getEmailHref(item.email, item);
+  const hasExtraDetails =
+    Boolean(item.email) ||
+    Boolean(item.message) ||
+    Boolean(communicationPreview) ||
+    Boolean(areaLabel);
 
   return (
-    <article className="group overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0a1020]/90 shadow-[0_18px_48px_rgba(0,0,0,0.25)] transition hover:border-white/20 hover:bg-[#0d1428] hover:shadow-[0_24px_60px_rgba(0,0,0,0.32)]">
-      <div className="border-b border-white/10 bg-gradient-to-r from-white/[0.06] via-white/[0.025] to-transparent px-4 py-3">
+    <article
+      className={cx(
+        "group overflow-hidden rounded-[1.55rem] border bg-[#090f1f]/90 shadow-[0_14px_34px_rgba(0,0,0,0.22)] transition",
+        "hover:shadow-[0_18px_44px_rgba(0,0,0,0.30)]",
+        laneCardClass(item.status),
+      )}
+    >
+      <div
+        className={cx(
+          "border-b border-white/8 bg-gradient-to-r px-3.5 py-3",
+          laneSoftHeaderClass(item.status),
+        )}
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-400/15 to-sky-500/10 text-sm font-black text-cyan-50 shadow-[0_12px_30px_rgba(34,211,238,0.10)]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.055] text-sm font-black text-slate-100">
               {initials}
-              <span
-                className={cx(
-                  "absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full ring-2 ring-[#0a1020]",
-                  statusDotCls(item.status),
-                )}
-              />
             </div>
 
             <div className="min-w-0">
-              <div className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">
-                <UserRound className="h-3.5 w-3.5" />
-                Cliente
+              <div className="flex items-center gap-2">
+                <span className={cx("h-2.5 w-2.5 rounded-full", statusDotCls(item.status))} />
+                <span className="truncate text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
+                  Cliente
+                </span>
               </div>
 
-              <h3 className="truncate text-base font-black text-slate-50">
+              <h3 className="mt-0.5 truncate text-base font-black text-slate-50">
                 {item.full_name || "Cliente da definire"}
               </h3>
-
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <span
-                  className={cx(
-                    "rounded-full border px-2.5 py-1 text-[11px] font-bold",
-                    statusChipCls(item.status),
-                  )}
-                >
-                  {statusLabel(item.status)}
-                </span>
-
-                {areaLabel ? (
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-slate-300">
-                    {areaLabel}
-                  </span>
-                ) : null}
-              </div>
             </div>
           </div>
 
-          <Link
-            href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
-            prefetch={false}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/[0.08]"
+          <button
+            type="button"
+            onClick={onToggle}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/15 px-2.5 py-1 text-[11px] font-bold text-slate-300 transition hover:bg-white/[0.06]"
+            title={expanded ? "Chiudi dettagli" : "Apri dettagli"}
           >
-            Apri
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+            {expanded ? (
+              <>
+                Chiudi
+                <ChevronUp className="h-3.5 w-3.5" />
+              </>
+            ) : (
+              <>
+                Apri
+                <ChevronDown className="h-3.5 w-3.5" />
+              </>
+            )}
+          </button>
+        </div>
+
+        <div className="mt-2 flex flex-wrap gap-2">
+          <span
+            className={cx(
+              "rounded-full border px-2.5 py-1 text-[11px] font-bold",
+              statusChipCls(item.status),
+            )}
+          >
+            {statusLabel(item.status)}
+          </span>
+
+          {item.phone ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-slate-300">
+              <Phone className="h-3.5 w-3.5 text-slate-500" />
+              {item.phone}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-white/10 bg-white/[0.02] px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+              <Phone className="h-3.5 w-3.5" />
+              Telefono mancante
+            </span>
+          )}
         </div>
       </div>
 
-      <div className="space-y-3 p-4">
-        <SectionBlock title="Evento" icon={<PanelTop className="h-3.5 w-3.5" />}>
-          <div className="grid grid-cols-3 gap-2">
-            <InfoPill
-              icon={<Calendar className="h-3 w-3" />}
-              label="Data"
-              value={formatDateLabel(item.preferred_date)}
-              tone="cyan"
-            />
-            <InfoPill
-              icon={<Clock3 className="h-3 w-3" />}
-              label="Ora"
-              value={formatTimeLabel(item.preferred_time)}
-              tone="amber"
-            />
-            <InfoPill
-              icon={<Users2 className="h-3 w-3" />}
-              label="Pax"
-              value={
-                typeof item.guests_total === "number"
-                  ? String(item.guests_total)
-                  : "Da definire"
-              }
-              tone="emerald"
-            />
-          </div>
-        </SectionBlock>
+      <div className="p-3.5">
+        <div className="grid grid-cols-2 gap-2">
+          <CompactFact
+            icon={<Calendar className="h-3 w-3" />}
+            label="Data"
+            value={formatDateLabel(item.preferred_date)}
+            tone="cyan"
+          />
 
-        <SectionBlock title="Contatti" icon={<Phone className="h-3.5 w-3.5" />}>
-          <div className="grid gap-2">
-            {item.phone ? (
-              <div className="rounded-2xl border border-emerald-400/15 bg-emerald-500/[0.06] p-3">
-                <div className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.14em] text-emerald-200/80">
-                  <Phone className="h-3.5 w-3.5" />
-                  Telefono
-                </div>
+          <CompactFact
+            icon={<Clock3 className="h-3 w-3" />}
+            label="Ora"
+            value={formatTimeLabel(item.preferred_time)}
+            tone="amber"
+          />
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    href={phoneHref || undefined}
-                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-100 transition hover:bg-emerald-500/18"
-                  >
-                    <Phone className="h-4 w-4" />
-                    {item.phone}
-                  </a>
+          <CompactFact
+            icon={<Users2 className="h-3 w-3" />}
+            label="Pax"
+            value={
+              typeof item.guests_total === "number"
+                ? String(item.guests_total)
+                : "Da definire"
+            }
+            tone="emerald"
+          />
 
-                  {whatsAppHref ? (
-                    <a
-                      href={whatsAppHref}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-2 rounded-xl border border-green-400/25 bg-green-500/10 px-3 py-2 text-xs font-bold text-green-100 transition hover:bg-green-500/18"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      WhatsApp
-                    </a>
-                  ) : null}
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.025] p-3 text-xs font-medium text-slate-500">
-                Telefono non presente
-              </div>
-            )}
-
-            {item.email && !compact ? (
-              <div className="rounded-2xl border border-sky-400/15 bg-sky-500/[0.06] p-3">
-                <div className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.14em] text-sky-200/80">
-                  <Mail className="h-3.5 w-3.5" />
-                  Email
-                </div>
-
-                <a
-                  href={emailHref || undefined}
-                  className="inline-flex max-w-full items-center gap-2 rounded-xl border border-sky-400/25 bg-sky-500/10 px-3 py-2 text-xs font-bold text-sky-100 transition hover:bg-sky-500/18"
-                >
-                  <Mail className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.email}</span>
-                </a>
-              </div>
-            ) : null}
-          </div>
-        </SectionBlock>
-
-        {communicationPreview ? (
-          <SectionBlock
-            title="Ultimo contatto"
-            icon={<MessageSquare className="h-3.5 w-3.5" />}
-          >
-            <div className="rounded-2xl border border-violet-400/15 bg-violet-500/[0.06] p-3">
-              <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.14em] text-violet-200/80">
-                <span>{communicationPreview.label}</span>
-                <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 normal-case tracking-normal text-slate-300">
-                  {formatDateTimeLabel(communicationPreview.at)}
-                </span>
-              </div>
-
-              <p className="mt-2 line-clamp-3 text-sm leading-5 text-slate-200">
-                {communicationPreview.text}
-              </p>
-            </div>
-          </SectionBlock>
-        ) : item.message ? (
-          <SectionBlock
-            title="Richiesta cliente"
-            icon={<MessageSquare className="h-3.5 w-3.5" />}
-          >
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-              <p className="line-clamp-3 text-sm leading-5 text-slate-300">
-                {item.message}
-              </p>
-            </div>
-          </SectionBlock>
-        ) : null}
-
-        <div className="border-t border-white/10 pt-3">
-          <div className="grid grid-cols-2 gap-2">
-            <Link
-              href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
-              prefetch={false}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3 py-2 text-xs font-bold text-cyan-100 transition hover:bg-cyan-500/18"
-            >
-              <FileText className="h-4 w-4" />
-              Scheda
-            </Link>
-
-            <Link
-              href={menuHref}
-              prefetch={false}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-violet-400/30 bg-violet-500/10 px-3 py-2 text-xs font-bold text-violet-100 transition hover:bg-violet-500/18"
-            >
-              <UtensilsCrossed className="h-4 w-4" />
-              Menu
-            </Link>
-
-            {hasBookings ? (
-              <Link
-                href={bookingsHref}
-                prefetch={false}
-                className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-100 transition hover:bg-emerald-500/18"
-              >
-                <ExternalLink className="h-4 w-4" />
-                Check-in
-              </Link>
-            ) : (
-              <span className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-bold text-slate-500">
-                <ExternalLink className="h-4 w-4" />
-                Check-in dopo conferma
-              </span>
-            )}
-          </div>
+          <CompactFact
+            icon={<PanelTop className="h-3 w-3" />}
+            label="Area"
+            value={areaLabel || "Da definire"}
+            tone="slate"
+          />
         </div>
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link
+            href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
+            prefetch={false}
+            className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-500/18"
+          >
+            <FileText className="h-4 w-4" />
+            Scheda
+          </Link>
+
+          {whatsAppHref ? (
+            <a
+              href={whatsAppHref}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-500/18"
+            >
+              <MessageCircle className="h-4 w-4" />
+              WhatsApp
+            </a>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={onToggle}
+            className="ml-auto inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.08]"
+          >
+            {expanded ? "Meno" : "Dettagli"}
+            {expanded ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+
+        {expanded ? (
+          <div className="mt-3 grid gap-3 border-t border-white/8 pt-3">
+            {hasExtraDetails ? (
+              <>
+                <DetailBlock title="Contatti" icon={<Phone className="h-3.5 w-3.5" />}>
+                  <div className="flex flex-wrap gap-2">
+                    {item.phone ? (
+                      <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200">
+                        <Phone className="h-3.5 w-3.5 text-slate-400" />
+                        {item.phone}
+                      </span>
+                    ) : null}
+
+                    {item.email ? (
+                      <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200">
+                        <Mail className="h-3.5 w-3.5 text-slate-400" />
+                        {item.email}
+                      </span>
+                    ) : null}
+
+                    {!item.phone && !item.email ? (
+                      <span className="text-xs text-slate-500">
+                        Nessun contatto salvato.
+                      </span>
+                    ) : null}
+                  </div>
+                </DetailBlock>
+
+                {communicationPreview ? (
+                  <DetailBlock
+                    title="Ultimo contatto"
+                    icon={<MessageSquare className="h-3.5 w-3.5" />}
+                  >
+                    <div className="rounded-2xl border border-violet-400/15 bg-violet-500/[0.06] p-3">
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.14em] text-violet-200/80">
+                        <span>{communicationPreview.label}</span>
+                        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 normal-case tracking-normal text-slate-300">
+                          {formatDateTimeLabel(communicationPreview.at)}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm leading-5 text-slate-200">
+                        {communicationPreview.text}
+                      </p>
+                    </div>
+                  </DetailBlock>
+                ) : item.message ? (
+                  <DetailBlock
+                    title="Richiesta cliente"
+                    icon={<MessageSquare className="h-3.5 w-3.5" />}
+                  >
+                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                      <p className="text-sm leading-5 text-slate-300">
+                        {item.message}
+                      </p>
+                    </div>
+                  </DetailBlock>
+                ) : null}
+              </>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-3 text-sm text-slate-500">
+                Nessun dettaglio aggiuntivo disponibile.
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2 border-t border-white/8 pt-3">
+              <Link
+                href={getMenuBuilderHref(item)}
+                prefetch={false}
+                className="inline-flex items-center gap-2 rounded-xl border border-violet-400/30 bg-violet-500/10 px-3 py-2 text-xs font-bold text-violet-100 hover:bg-violet-500/18"
+              >
+                <UtensilsCrossed className="h-4 w-4" />
+                Menu
+              </Link>
+
+              {hasBookings ? (
+                <Link
+                  href={bookingsHref}
+                  prefetch={false}
+                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-500/18"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Check-in
+                </Link>
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-bold text-slate-500">
+                  <ExternalLink className="h-4 w-4" />
+                  Check-in dopo conferma
+                </span>
+              )}
+
+              <Link
+                href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
+                prefetch={false}
+                className="ml-auto inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.08]"
+              >
+                Apri scheda
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        ) : null}
       </div>
     </article>
   );
@@ -992,9 +1056,13 @@ function InquiryCard({ item, compact = false }: { item: Inquiry; compact?: boole
 function BoardColumn({
   column,
   rows,
+  expandedIds,
+  onToggleCard,
 }: {
   column: BoardColumnDef;
   rows: Inquiry[];
+  expandedIds: Set<string>;
+  onToggleCard: (id: string) => void;
 }) {
   return (
     <section className={cx("overflow-hidden rounded-[1.8rem] border", column.shellClass)}>
@@ -1002,19 +1070,17 @@ function BoardColumn({
 
       <div className="p-4">
         <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="rounded-2xl border border-white/10 bg-black/15 p-2">
-                {column.icon}
-              </div>
-              <div>
-                <h2 className="text-sm font-black uppercase tracking-[0.16em] text-white">
-                  {column.title}
-                </h2>
-                <p className="mt-0.5 text-xs leading-5 text-slate-400">
-                  {column.subtitle}
-                </p>
-              </div>
+          <div className="flex items-center gap-2">
+            <div className="rounded-2xl border border-white/10 bg-black/15 p-2">
+              {column.icon}
+            </div>
+            <div>
+              <h2 className={cx("text-sm font-black uppercase tracking-[0.16em]", column.titleClass)}>
+                {column.title}
+              </h2>
+              <p className="mt-0.5 text-xs leading-5 text-slate-400">
+                {column.subtitle}
+              </p>
             </div>
           </div>
 
@@ -1025,7 +1091,14 @@ function BoardColumn({
 
         <div className="grid gap-3">
           {rows.length ? (
-            rows.map((item) => <InquiryCard key={item.id} item={item} compact />)
+            rows.map((item) => (
+              <InquiryCard
+                key={item.id}
+                item={item}
+                expanded={expandedIds.has(item.id)}
+                onToggle={() => onToggleCard(item.id)}
+              />
+            ))
           ) : (
             <div className="rounded-3xl border border-dashed border-white/10 bg-black/15 p-5 text-sm leading-6 text-slate-400">
               {column.emptyText}
@@ -1040,9 +1113,13 @@ function BoardColumn({
 function CalendarDateSection({
   dateKey,
   list,
+  expandedIds,
+  onToggleCard,
 }: {
   dateKey: string;
   list: Inquiry[];
+  expandedIds: Set<string>;
+  onToggleCard: (id: string) => void;
 }) {
   if (!list.length) return null;
 
@@ -1064,9 +1141,14 @@ function CalendarDateSection({
         </div>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {list.map((item) => (
-          <InquiryCard key={item.id} item={item} />
+          <InquiryCard
+            key={item.id}
+            item={item}
+            expanded={expandedIds.has(item.id)}
+            onToggle={() => onToggleCard(item.id)}
+          />
         ))}
       </div>
     </section>
@@ -1081,31 +1163,34 @@ const BOARD_COLUMNS: BoardColumnDef[] = [
     emptyText: "Nessuna richiesta nuova.",
     icon: <Clock3 className="h-4 w-4 text-amber-100" />,
     shellClass:
-      "border-amber-400/18 bg-gradient-to-b from-amber-500/[0.07] to-white/[0.02]",
-    badgeClass: "border-amber-400/25 bg-amber-500/12 text-amber-100",
-    stripeClass: "bg-gradient-to-r from-amber-300 to-amber-500",
+      "border-amber-400/28 bg-gradient-to-b from-amber-500/[0.095] to-white/[0.02] shadow-[0_0_0_1px_rgba(251,191,36,0.04)]",
+    badgeClass: "border-amber-400/35 bg-amber-500/16 text-amber-100",
+    stripeClass: "bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400",
+    titleClass: "text-amber-100",
   },
   {
     lane: "working",
     title: "In lavorazione",
-    subtitle: "Contatto avviato, da chiudere.",
+    subtitle: "Contatto avviato.",
     emptyText: "Nessuna richiesta in lavorazione.",
     icon: <MessageSquare className="h-4 w-4 text-sky-100" />,
     shellClass:
-      "border-sky-400/18 bg-gradient-to-b from-sky-500/[0.07] to-white/[0.02]",
-    badgeClass: "border-sky-400/25 bg-sky-500/12 text-sky-100",
-    stripeClass: "bg-gradient-to-r from-sky-300 to-sky-500",
+      "border-sky-400/28 bg-gradient-to-b from-sky-500/[0.095] to-white/[0.02] shadow-[0_0_0_1px_rgba(56,189,248,0.04)]",
+    badgeClass: "border-sky-400/35 bg-sky-500/16 text-sky-100",
+    stripeClass: "bg-gradient-to-r from-sky-300 via-cyan-400 to-sky-500",
+    titleClass: "text-sky-100",
   },
   {
     lane: "confirmed",
     title: "Confermate",
-    subtitle: "Pronte per menu, sala e servizio.",
+    subtitle: "Pronte per menu e servizio.",
     emptyText: "Nessun evento confermato nei filtri attuali.",
     icon: <CheckCircle2 className="h-4 w-4 text-emerald-100" />,
     shellClass:
-      "border-emerald-400/18 bg-gradient-to-b from-emerald-500/[0.07] to-white/[0.02]",
-    badgeClass: "border-emerald-400/25 bg-emerald-500/12 text-emerald-100",
-    stripeClass: "bg-gradient-to-r from-emerald-300 to-emerald-500",
+      "border-emerald-400/28 bg-gradient-to-b from-emerald-500/[0.095] to-white/[0.02] shadow-[0_0_0_1px_rgba(52,211,153,0.04)]",
+    badgeClass: "border-emerald-400/35 bg-emerald-500/16 text-emerald-100",
+    stripeClass: "bg-gradient-to-r from-emerald-300 via-emerald-400 to-teal-400",
+    titleClass: "text-emerald-100",
   },
 ];
 
@@ -1127,6 +1212,7 @@ export default function EventsManagePage() {
   const [loadError, setLoadError] = useState("");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
   const [search, setSearch] = useState("");
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<ViewMode>(
     requestedView === "calendar" ? "calendar" : "board",
   );
@@ -1209,6 +1295,15 @@ export default function EventsManagePage() {
     };
   }, [restaurantId]);
 
+  const toggleCard = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const filteredRows = useMemo(() => {
     let base =
       timeFilter === "all"
@@ -1243,7 +1338,6 @@ export default function EventsManagePage() {
     let working = 0;
     let confirmed = 0;
     let archived = 0;
-    let guests = 0;
 
     for (const row of rows) {
       const kind = groupDateKind(row.preferred_date);
@@ -1256,8 +1350,6 @@ export default function EventsManagePage() {
       else if (lane === "working") working += 1;
       else if (lane === "confirmed") confirmed += 1;
       else archived += 1;
-
-      guests += row.guests_total || 0;
     }
 
     return {
@@ -1269,25 +1361,21 @@ export default function EventsManagePage() {
       working,
       confirmed,
       archived,
-      guests,
     };
   }, [rows]);
 
   const visibleCounts = useMemo(() => {
     let guests = 0;
-    let today = 0;
     let confirmed = 0;
 
     for (const row of filteredRows) {
       guests += row.guests_total || 0;
-      if (groupDateKind(row.preferred_date) === "today") today += 1;
       if (getWorkLane(row.status) === "confirmed") confirmed += 1;
     }
 
     return {
       total: filteredRows.length,
       guests,
-      today,
       confirmed,
     };
   }, [filteredRows]);
@@ -1326,7 +1414,7 @@ export default function EventsManagePage() {
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-cyan-100">
                 <Sparkles className="h-3.5 w-3.5" />
-                Eventi
+                Regia eventi
               </div>
 
               <h1 className="mt-3 text-3xl font-black tracking-tight text-white">
@@ -1334,7 +1422,8 @@ export default function EventsManagePage() {
               </h1>
 
               <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
-                Richieste, lavorazione e conferme in un’unica bacheca chiara.
+                Richieste, lavorazione e conferme in un’unica bacheca. Le schede
+                restano compatte e si aprono solo quando serve.
               </p>
             </div>
           </div>
@@ -1373,7 +1462,7 @@ export default function EventsManagePage() {
                   Nuova scheda
                 </div>
                 <p className="mt-1 text-sm leading-6 text-slate-300">
-                  Parti dalla richiesta cliente e porta il contatto in lavorazione.
+                  Parti dalla richiesta cliente e porta il contatto nel percorso corretto.
                 </p>
               </div>
 
@@ -1491,6 +1580,8 @@ export default function EventsManagePage() {
                 key={`calendar-${group.dateKey}`}
                 dateKey={group.dateKey}
                 list={group.list}
+                expandedIds={expandedIds}
+                onToggleCard={toggleCard}
               />
             ))}
           </div>
@@ -1513,6 +1604,8 @@ export default function EventsManagePage() {
                 key={column.lane}
                 column={column}
                 rows={rowsByLane[column.lane]}
+                expandedIds={expandedIds}
+                onToggleCard={toggleCard}
               />
             ))}
           </section>
@@ -1540,7 +1633,7 @@ export default function EventsManagePage() {
                       Archivio
                     </div>
                     <p className="mt-1 text-sm text-slate-500">
-                      Schede chiuse o annullate.
+                      Schede chiuse o annullate, separate dal lavoro del giorno.
                     </p>
                   </div>
                   <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-sm font-black text-slate-300">
@@ -1550,7 +1643,12 @@ export default function EventsManagePage() {
 
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {rowsByLane.archived.map((item) => (
-                    <InquiryCard key={item.id} item={item} compact />
+                    <InquiryCard
+                      key={item.id}
+                      item={item}
+                      expanded={expandedIds.has(item.id)}
+                      onToggle={() => toggleCard(item.id)}
+                    />
                   ))}
                 </div>
               </div>
