@@ -27,7 +27,6 @@ import {
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
-import { listEventInquiries, type EventInquiryUI } from "@/lib/supabase";
 
 type InquiryStatusUI = "new" | "contacted" | "confirmed" | "cancelled" | "closed";
 type InquiryStatusFilter = "all" | InquiryStatusUI;
@@ -180,6 +179,50 @@ function linkedCustomerIdFromMeta(meta: unknown): string | null {
   return id || null;
 }
 
+async function listEventInquiriesFromApi(input: {
+  restaurantId: string;
+  status: InquiryStatusFilter;
+  search: string;
+  page: number;
+  pageSize: number;
+}) {
+  const qp = new URLSearchParams();
+  qp.set("restaurantId", input.restaurantId);
+  qp.set("status", input.status);
+  qp.set("search", input.search);
+  qp.set("page", String(input.page));
+  qp.set("pageSize", String(input.pageSize));
+
+  const res = await fetch(`/api/events/manage?${qp.toString()}`, {
+  method: "GET",
+  cache: "no-store",
+});
+
+const payload = (await res
+  .json()
+  .catch(() => null)) as EventInquiriesApiResponse | null;
+
+  if (!res.ok || payload?.ok === false) {
+    const message =
+      payload?.error ||
+      payload?.message ||
+      payload?.reason ||
+      `Caricamento richieste non riuscito (codice ${res.status})`;
+    throw new Error(String(message));
+  }
+
+  const rows = Array.isArray(payload?.rows)
+    ? payload.rows
+    : Array.isArray(payload?.inquiries)
+      ? payload.inquiries
+      : [];
+
+  return {
+    inquiries: rows,
+    count: typeof payload?.count === "number" ? payload.count : rows.length,
+  };
+}
+
 async function patchInquiryStatusEnterprise(input: {
   id: string;
   restaurantId: string;
@@ -197,25 +240,46 @@ async function patchInquiryStatusEnterprise(input: {
     },
   );
 
-  let payload: any;
-  try {
-    payload = await res.json();
-  } catch {
-    payload = null;
-  }
+  const payload = await res.json().catch(() => null);
 
-  if (!res.ok) {
-    const msg =
-      (payload && (payload.error || payload.message)) ||
-      `Aggiornamento non riuscito (codice ${res.status})`;
-    throw new Error(String(msg));
-  }
-
-  return payload;
+if (!res.ok) {
+  const msg =
+    (payload && (payload.error || payload.message)) ||
+    `Aggiornamento non riuscito (codice ${res.status})`;
+  throw new Error(String(msg));
 }
 
-type EventInquiryRow = EventInquiryUI & {
+return payload;
+}
+
+type EventInquiryRow = {
+  id: string;
+  restaurant_id?: string | null;
+  full_name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  adults?: number | null;
+  children?: number | null;
+  guests_total?: number | null;
+  preferred_date?: string | null;
+  preferred_time?: string | null;
+  status?: string | null;
+  message?: string | null;
+  event_id?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  meta?: Record<string, unknown> | null;
   service_order_id?: string | null;
+};
+
+type EventInquiriesApiResponse = {
+  ok?: boolean;
+  rows?: EventInquiryRow[];
+  inquiries?: EventInquiryRow[];
+  count?: number;
+  error?: string;
+  message?: string;
+  reason?: string;
 };
 
 export default function AdminEventInquiriesPage() {
@@ -275,17 +339,14 @@ export default function AdminEventInquiriesPage() {
       }
 
       const usePage = Math.max(1, opts?.pageOverride ?? page);
-      const backendStatus = status === "all" ? "all" : status;
 
-      const res = await listEventInquiries({
+      const res = await listEventInquiriesFromApi({
         restaurantId: rid,
-        status: backendStatus as any,
+        status,
         search,
         page: usePage,
         pageSize,
       });
-
-      if (res.error) throw res.error;
 
       const nextItems = (res.inquiries || []) as EventInquiryRow[];
       setItems(nextItems);
@@ -345,28 +406,8 @@ export default function AdminEventInquiriesPage() {
   }, [search]);
 
   useEffect(() => {
-    if (!rid) return;
-
-    const channel = supabase
-      .channel(`admin-event-inquiries:${rid}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "event_inquiries",
-          filter: `restaurant_id=eq.${rid}`,
-        },
-        () => {
-          void reload();
-        },
-      )
-      .subscribe();
-
-    return () => {
-      channel.unsubscribe();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Lettura richieste evento via route server.
+    // La realtime diretta su event_inquiries resta disattivata qui per evitare rumore RLS lato browser.
   }, [rid, status, page, pageSize, search]);
 
   const totalPages = useMemo(() => {
