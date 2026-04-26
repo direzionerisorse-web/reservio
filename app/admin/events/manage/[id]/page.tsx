@@ -704,29 +704,6 @@ async function loadInquiryFromApi(id: string): Promise<InquiryDetail> {
   return payload;
 }
 
-async function loadInquiryFromSupabase(id: string): Promise<InquiryDetail> {
-  const { data, error } = await supabase
-    .from("event_inquiries")
-    .select(
-      "id, restaurant_id, event_id, full_name, phone, email, adults, children, guests_total, preferred_date, preferred_time, message, status, source, created_at, updated_at, request_id, actor_user_id, meta",
-    )
-    .eq("id", id)
-    .maybeSingle();
-
-  if (error) {
-    throw new Error(error.message || "Errore lettura scheda evento.");
-  }
-
-  if (!data || typeof data !== "object" || !("id" in data)) {
-    throw new Error("Scheda evento non trovata.");
-  }
-
-  return {
-    ...(data as InquiryDetail),
-    service_order_id: null,
-  };
-}
-
 async function patchInquiryStatusEnterprise(input: {
   id: string;
   restaurantId: string;
@@ -859,13 +836,8 @@ export default function EventManageDetailPage() {
     setErr(null);
 
     try {
-      try {
-        const payload = await loadInquiryFromApi(id);
-        setRow(payload);
-      } catch {
-        const payload = await loadInquiryFromSupabase(id);
-        setRow(payload);
-      }
+      const payload = await loadInquiryFromApi(id);
+      setRow(payload);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Errore caricamento scheda.");
     }
@@ -884,20 +856,8 @@ export default function EventManageDetailPage() {
       try {
         setErr(null);
 
-        try {
-          const payload = await loadInquiryFromApi(id);
-          if (!cancelled) setRow(payload);
-        } catch (apiError) {
-          const payload = await loadInquiryFromSupabase(id);
-          if (!cancelled) setRow(payload);
-
-          if (process.env.NODE_ENV !== "production") {
-            console.warn(
-              "[events/manage/[id]] fallback lettura diretta event_inquiries dopo errore API:",
-              apiError,
-            );
-          }
-        }
+        const payload = await loadInquiryFromApi(id);
+        if (!cancelled) setRow(payload);
       } catch (e) {
         if (!cancelled) {
           setErr(
