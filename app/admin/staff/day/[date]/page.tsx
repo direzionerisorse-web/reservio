@@ -336,17 +336,6 @@ function nonZeroTimeOrNull(value: unknown) {
   return hhmm && hhmm !== "00:00" ? hhmm : null;
 }
 
-async function probeFirstWorkingColumn(
-  table: string,
-  candidates: string[],
-): Promise<string | null> {
-  for (const col of candidates) {
-    const { error } = await sb.from(table).select(col).limit(1);
-    if (!error) return col;
-  }
-  return null;
-}
-
 function noraDepartmentLabel(
   department?:
     | "kitchen"
@@ -777,18 +766,9 @@ const [openNoraPreview, setOpenNoraPreview] = useState<Record<string, boolean>>(
     setErr(null);
 
     try {
-      const dcol =
-        (await probeFirstWorkingColumn("ops_departments", [
-          "name",
-          "label",
-          "title",
-        ])) ?? "name";
-      const sncol =
-        (await probeFirstWorkingColumn("staff_people", [
-          "display_name",
-          "full_name",
-          "name",
-        ])) ?? "display_name";
+      const dcol = "name";
+      const sncol = "full_name";
+
       setDeptCol(dcol);
       setStaffNameCol(sncol);
 
