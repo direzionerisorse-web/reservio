@@ -15,18 +15,20 @@ import {
   ArrowLeft,
   CalendarDays,
   Clock4,
-  Tag,
   MessageCircle,
-  Send,
   AtSign,
   X,
   ClipboardCheck,
   FileText,
   ArrowRight,
   LayoutList,
+  UsersRound,
+  ChevronRight,
+  Inbox,
+  Archive,
+  Sparkles,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
-import { supabase } from "@/lib/supabaseClient";
 
 type InquiryStatusUI = "new" | "contacted" | "confirmed" | "cancelled" | "closed";
 type InquiryStatusFilter = "all" | InquiryStatusUI;
@@ -34,12 +36,20 @@ type InquiryStatusFilter = "all" | InquiryStatusUI;
 const STATUS_LABEL: Record<InquiryStatusUI, string> = {
   new: "Da richiamare",
   contacted: "In lavorazione",
-  confirmed: "Confermato",
-  cancelled: "Annullato",
+  confirmed: "Confermata",
+  cancelled: "Annullata",
   closed: "Chiusa",
 };
 
-function asStatusUI(v: any): InquiryStatusUI {
+const STATUS_SHORT_LABEL: Record<InquiryStatusUI, string> = {
+  new: "Da richiamare",
+  contacted: "In lavorazione",
+  confirmed: "Confermata",
+  cancelled: "Annullata",
+  closed: "Chiusa",
+};
+
+function asStatusUI(v: unknown): InquiryStatusUI {
   const s = String(v || "").trim().toLowerCase();
   if (s === "contacted") return "contacted";
   if (s === "confirmed") return "confirmed";
@@ -63,8 +73,14 @@ function fmtDT(iso?: string | null) {
 
 function fmtDateOnly(dateISO?: string | null) {
   if (!dateISO) return "—";
-  const d = new Date(dateISO);
-  if (Number.isNaN(d.getTime())) return String(dateISO);
+  const raw = String(dateISO || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split("-");
+    return `${d}/${m}/${y}`;
+  }
+
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw || "—";
   return d.toLocaleDateString("it-IT", {
     year: "numeric",
     month: "2-digit",
@@ -103,13 +119,6 @@ function whatsappHref(phoneRaw?: string | null, text?: string) {
   return t ? `${base}?text=${t}` : base;
 }
 
-function telegramHref(text?: string, phoneRaw?: string | null) {
-  const p = normalizePhoneForLinks(phoneRaw);
-  const prefix = p ? `Telefono: ${p}\n` : "";
-  const full = encodeURIComponent(`${prefix}${String(text || "").trim()}`);
-  return `https://t.me/share/url?text=${full}`;
-}
-
 function mailtoHref(email?: string | null, subject?: string, body?: string) {
   const e = String(email || "").trim();
   if (!e) return "";
@@ -120,40 +129,110 @@ function mailtoHref(email?: string | null, subject?: string, body?: string) {
 }
 
 function statusPillCls(s: InquiryStatusUI) {
-  if (s === "new")
-    return "bg-cyan-500/15 text-cyan-100 border-cyan-500/30";
-  if (s === "contacted")
-    return "bg-amber-500/15 text-amber-100 border-amber-500/30";
-  if (s === "confirmed")
-    return "bg-emerald-500/15 text-emerald-100 border-emerald-500/30";
-  if (s === "cancelled")
-    return "bg-rose-500/15 text-rose-100 border-rose-500/30";
-  return "bg-slate-500/15 text-slate-200 border-slate-500/30";
+  if (s === "new") {
+    return "border-amber-400/30 bg-amber-400/10 text-amber-100";
+  }
+  if (s === "contacted") {
+    return "border-sky-400/30 bg-sky-400/10 text-sky-100";
+  }
+  if (s === "confirmed") {
+    return "border-emerald-400/30 bg-emerald-400/10 text-emerald-100";
+  }
+  if (s === "cancelled") {
+    return "border-rose-400/25 bg-rose-400/10 text-rose-100";
+  }
+  return "border-slate-500/30 bg-slate-500/10 text-slate-200";
+}
+
+function statusColumnCls(s: InquiryStatusUI) {
+  if (s === "new") {
+    return "border-amber-400/20 bg-amber-400/[0.035]";
+  }
+  if (s === "contacted") {
+    return "border-sky-400/20 bg-sky-400/[0.035]";
+  }
+  if (s === "confirmed") {
+    return "border-emerald-400/20 bg-emerald-400/[0.035]";
+  }
+  if (s === "cancelled") {
+    return "border-rose-400/15 bg-rose-400/[0.025]";
+  }
+  return "border-slate-600/30 bg-slate-500/[0.025]";
+}
+
+function statusDotCls(s: InquiryStatusUI) {
+  if (s === "new") return "bg-amber-300";
+  if (s === "contacted") return "bg-sky-300";
+  if (s === "confirmed") return "bg-emerald-300";
+  if (s === "cancelled") return "bg-rose-300";
+  return "bg-slate-400";
 }
 
 function statusIcon(s: InquiryStatusUI) {
-  if (s === "new") return <Clock className="w-4 h-4" />;
-  if (s === "contacted") return <CheckCircle2 className="w-4 h-4" />;
-  if (s === "confirmed") return <CheckCircle2 className="w-4 h-4" />;
-  if (s === "cancelled") return <XCircle className="w-4 h-4" />;
-  return <X className="w-4 h-4" />;
+  if (s === "new") return <Clock className="h-4 w-4" />;
+  if (s === "contacted") return <MessageSquare className="h-4 w-4" />;
+  if (s === "confirmed") return <CheckCircle2 className="h-4 w-4" />;
+  if (s === "cancelled") return <XCircle className="h-4 w-4" />;
+  return <X className="h-4 w-4" />;
 }
 
-type EventMini = {
-  id: string;
-  title: string | null;
-  event_type_code: string | null;
-};
+function safeText(v: unknown) {
+  return String(v || "").trim();
+}
 
-function normalizeEventMini(row: any): EventMini | null {
-  if (!row) return null;
-  const id = String(row.id || "").trim();
-  if (!id) return null;
-  return {
-    id,
-    title: row.title ? String(row.title) : null,
-    event_type_code: row.event_type_code ? String(row.event_type_code) : null,
-  };
+function readMetaString(meta: unknown, keys: string[]) {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return "";
+  const src = meta as Record<string, unknown>;
+  for (const key of keys) {
+    const value = safeText(src[key]);
+    if (value) return value;
+  }
+  return "";
+}
+
+function linkedCustomerIdFromMeta(meta: unknown): string | null {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null;
+  const raw = (meta as Record<string, unknown>).customer_id;
+  const id = typeof raw === "string" ? raw.trim() : "";
+  return id || null;
+}
+
+function booleanFromMeta(meta: unknown, keys: string[]) {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return false;
+  const src = meta as Record<string, unknown>;
+  return keys.some((key) => src[key] === true);
+}
+
+function eventLabelFromInquiry(it: EventInquiryRow) {
+  const fromMeta = readMetaString(it.meta, [
+    "event_title",
+    "event_type_title",
+    "event_type_label",
+    "event_type",
+    "event_type_code",
+    "type",
+  ]);
+
+  return fromMeta || "Evento";
+}
+
+function areaLabelFromInquiry(it: EventInquiryRow) {
+  const fromMeta = readMetaString(it.meta, [
+    "area_name",
+    "area_label",
+    "area",
+    "preferred_area",
+  ]);
+
+  return fromMeta || "";
+}
+
+function getPax(it: EventInquiryRow) {
+  return Math.max(
+    0,
+    Number(it.guests_total ?? 0) ||
+      (Number(it.adults ?? 0) || 0) + (Number(it.children ?? 0) || 0),
+  );
 }
 
 function getInquirySheetHref(input: { id?: string | null }) {
@@ -172,13 +251,6 @@ function hasOperationalSheetLike(input: {
   return status !== "new";
 }
 
-function linkedCustomerIdFromMeta(meta: unknown): string | null {
-  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null;
-  const raw = (meta as Record<string, unknown>).customer_id;
-  const id = typeof raw === "string" ? raw.trim() : "";
-  return id || null;
-}
-
 async function listEventInquiriesFromApi(input: {
   restaurantId: string;
   status: InquiryStatusFilter;
@@ -194,13 +266,13 @@ async function listEventInquiriesFromApi(input: {
   qp.set("pageSize", String(input.pageSize));
 
   const res = await fetch(`/api/events/manage?${qp.toString()}`, {
-  method: "GET",
-  cache: "no-store",
-});
+    method: "GET",
+    cache: "no-store",
+  });
 
-const payload = (await res
-  .json()
-  .catch(() => null)) as EventInquiriesApiResponse | null;
+  const payload = (await res
+    .json()
+    .catch(() => null)) as EventInquiriesApiResponse | null;
 
   if (!res.ok || payload?.ok === false) {
     const message =
@@ -223,7 +295,7 @@ const payload = (await res
   };
 }
 
-async function patchInquiryStatusEnterprise(input: {
+async function patchInquiryStatus(input: {
   id: string;
   restaurantId: string;
   status: InquiryStatusUI;
@@ -242,14 +314,14 @@ async function patchInquiryStatusEnterprise(input: {
 
   const payload = await res.json().catch(() => null);
 
-if (!res.ok) {
-  const msg =
-    (payload && (payload.error || payload.message)) ||
-    `Aggiornamento non riuscito (codice ${res.status})`;
-  throw new Error(String(msg));
-}
+  if (!res.ok) {
+    const msg =
+      (payload && (payload.error || payload.message)) ||
+      `Aggiornamento non riuscito (codice ${res.status})`;
+    throw new Error(String(msg));
+  }
 
-return payload;
+  return payload;
 }
 
 type EventInquiryRow = {
@@ -282,6 +354,264 @@ type EventInquiriesApiResponse = {
   reason?: string;
 };
 
+type InquiryColumn = {
+  key: InquiryStatusUI;
+  title: string;
+  subtitle: string;
+};
+
+const ACTIVE_COLUMNS: InquiryColumn[] = [
+  {
+    key: "new",
+    title: "Da richiamare",
+    subtitle: "Nuove richieste da prendere in mano",
+  },
+  {
+    key: "contacted",
+    title: "In lavorazione",
+    subtitle: "Contatti aperti e preventivi da seguire",
+  },
+  {
+    key: "confirmed",
+    title: "Confermate",
+    subtitle: "Eventi pronti da gestire in scheda",
+  },
+];
+
+function InquiryCard(props: {
+  item: EventInquiryRow;
+  busy: boolean;
+  onOpen: () => void;
+  onSetStatus: (status: InquiryStatusUI) => void;
+}) {
+  const { item, busy, onOpen, onSetStatus } = props;
+
+  const status = asStatusUI(item.status);
+  const pax = getPax(item);
+  const sheetHref = getInquirySheetHref(item);
+  const hasSheet = hasOperationalSheetLike(item);
+  const wa = whatsappHref(item.phone, buildContactText(item));
+  const mail = mailtoHref(
+    item.email,
+    "Richiesta preventivo evento",
+    buildContactText(item),
+  );
+  const phoneOk = Boolean(normalizePhoneForLinks(item.phone));
+  const emailOk = Boolean(safeText(item.email));
+  const area = areaLabelFromInquiry(item);
+  const eventLabel = eventLabelFromInquiry(item);
+
+  return (
+    <article className="group rounded-3xl border border-white/10 bg-slate-950/55 p-4 shadow-[0_18px_55px_rgba(0,0,0,0.24)] transition hover:-translate-y-0.5 hover:border-white/16 hover:bg-slate-950/75">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="block w-full text-left"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className={`h-2.5 w-2.5 rounded-full ${statusDotCls(status)}`} />
+              <p className="truncate text-base font-black tracking-tight text-slate-50">
+                {safeText(item.full_name) || "Cliente senza nome"}
+              </p>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+              {item.phone ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1">
+                  <Phone className="h-3.5 w-3.5" />
+                  {item.phone}
+                </span>
+              ) : null}
+
+              {item.email ? (
+                <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1">
+                  <Mail className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{item.email}</span>
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          <span
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${statusPillCls(
+              status,
+            )}`}
+          >
+            {statusIcon(status)}
+            {STATUS_SHORT_LABEL[status]}
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+              Data
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-slate-100">
+              <CalendarDays className="h-4 w-4 text-slate-400" />
+              {fmtDateOnly(item.preferred_date)}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+              Ora
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-slate-100">
+              <Clock4 className="h-4 w-4 text-slate-400" />
+              {fmtTimeHHMM(item.preferred_time)}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+              Persone
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-slate-100">
+              <UsersRound className="h-4 w-4 text-slate-400" />
+              {pax}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-3 rounded-2xl border border-white/10 bg-black/10 p-3">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-200">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <Sparkles className="h-4 w-4 text-slate-400" />
+              {eventLabel}
+            </span>
+            {area ? (
+              <span className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-slate-300">
+                {area}
+              </span>
+            ) : null}
+          </div>
+
+          {item.message ? (
+            <p className="mt-2 line-clamp-2 text-sm leading-5 text-slate-400">
+              {item.message}
+            </p>
+          ) : null}
+        </div>
+      </button>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Link
+          href={sheetHref}
+          prefetch={false}
+          onClick={(e) => e.stopPropagation()}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+            hasSheet
+              ? "border-cyan-400/30 bg-cyan-400/10 text-cyan-100 hover:bg-cyan-400/16"
+              : "border-emerald-400/30 bg-emerald-400/10 text-emerald-100 hover:bg-emerald-400/16"
+          }`}
+          title={hasSheet ? "Apri scheda evento" : "Crea scheda evento"}
+        >
+          <FileText className="h-4 w-4" />
+          {hasSheet ? "Scheda" : "Crea scheda"}
+        </Link>
+
+        <a
+          href={wa || "#"}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+            phoneOk
+              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-100 hover:bg-emerald-400/16"
+              : "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-600"
+          }`}
+          title="Apri WhatsApp"
+        >
+          <MessageCircle className="h-4 w-4" />
+          WhatsApp
+        </a>
+
+        <a
+          href={mail || "#"}
+          onClick={(e) => e.stopPropagation()}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+            emailOk
+              ? "border-violet-400/30 bg-violet-400/10 text-violet-100 hover:bg-violet-400/16"
+              : "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-600"
+          }`}
+          title="Invia email"
+        >
+          <AtSign className="h-4 w-4" />
+          Email
+        </a>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+          className="ml-auto inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/[0.07]"
+        >
+          Dettagli
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
+
+      {status !== "confirmed" && status !== "cancelled" && status !== "closed" ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
+          {status === "new" ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSetStatus("contacted");
+              }}
+              className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs font-bold text-sky-100 transition hover:bg-sky-400/16 disabled:opacity-50"
+            >
+              In lavorazione
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSetStatus("confirmed");
+            }}
+            className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-bold text-emerald-100 transition hover:bg-emerald-400/16 disabled:opacity-50"
+          >
+            Conferma
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSetStatus("cancelled");
+            }}
+            className="rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2 text-xs font-bold text-rose-100 transition hover:bg-rose-400/16 disabled:opacity-50"
+          >
+            Annulla
+          </button>
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+function buildContactText(it: EventInquiryRow) {
+  const who = safeText(it.full_name);
+  const date = fmtDateOnly(it.preferred_date);
+  const time = fmtTimeHHMM(it.preferred_time);
+  const pax = getPax(it);
+  const eventLabel = eventLabelFromInquiry(it);
+  const eventPart = eventLabel && eventLabel !== "Evento" ? ` (${eventLabel})` : "";
+
+  return `Ciao ${who || ""}, ho visto la tua richiesta per un evento${eventPart}.\nData: ${date}\nOre: ${time}\nPersone: ${pax}\nPossiamo sentirci?`;
+}
+
 export default function AdminEventInquiriesPage() {
   const restaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId ||
@@ -308,18 +638,10 @@ export default function AdminEventInquiriesPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const [eventsMap, setEventsMap] = useState<Record<string, EventMini>>({});
-
   const selected = useMemo(() => {
     if (!selectedId) return null;
     return items.find((x) => x.id === selectedId) ?? null;
   }, [selectedId, items]);
-
-  const selectedEvent = useMemo(() => {
-    const eid = String((selected as any)?.event_id || "").trim();
-    if (!eid) return null;
-    return eventsMap[eid] ?? null;
-  }, [selected, eventsMap]);
 
   useEffect(() => {
     setSelectedId(null);
@@ -333,7 +655,6 @@ export default function AdminEventInquiriesPage() {
       if (!rid) {
         setItems([]);
         setCount(0);
-        setEventsMap({});
         setLoading(false);
         return;
       }
@@ -351,36 +672,6 @@ export default function AdminEventInquiriesPage() {
       const nextItems = (res.inquiries || []) as EventInquiryRow[];
       setItems(nextItems);
       setCount(res.count || 0);
-
-      const eids = Array.from(
-        new Set(
-          nextItems
-            .map((x: any) => String(x?.event_id || "").trim())
-            .filter(Boolean),
-        ),
-      );
-
-      if (eids.length === 0) {
-        setEventsMap({});
-        setLoading(false);
-        return;
-      }
-
-      const { data: evData } = await supabase
-        .from("events")
-        .select("id,title,event_type_code")
-        .eq("restaurant_id", rid)
-        .in("id", eids);
-
-      if (Array.isArray(evData)) {
-        const map: Record<string, EventMini> = {};
-        for (const r of evData) {
-          const nm = normalizeEventMini(r);
-          if (nm) map[nm.id] = nm;
-        }
-        setEventsMap(map);
-      }
-
       setLoading(false);
     } catch (e: any) {
       setLoading(false);
@@ -405,11 +696,6 @@ export default function AdminEventInquiriesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  useEffect(() => {
-    // Lettura richieste evento via route server.
-    // La realtime diretta su event_inquiries resta disattivata qui per evitare rumore RLS lato browser.
-  }, [rid, status, page, pageSize, search]);
-
   const totalPages = useMemo(() => {
     if (!count) return 1;
     return Math.max(1, Math.ceil(count / pageSize));
@@ -418,8 +704,24 @@ export default function AdminEventInquiriesPage() {
   const filteredItems = useMemo(() => {
     if (status === "all") return items;
     const want = status;
-    return items.filter((x: any) => asStatusUI(x?.status) === want);
+    return items.filter((x) => asStatusUI(x.status) === want);
   }, [items, status]);
+
+  const grouped = useMemo(() => {
+    const out: Record<InquiryStatusUI, EventInquiryRow[]> = {
+      new: [],
+      contacted: [],
+      confirmed: [],
+      cancelled: [],
+      closed: [],
+    };
+
+    for (const item of filteredItems) {
+      out[asStatusUI(item.status)].push(item);
+    }
+
+    return out;
+  }, [filteredItems]);
 
   const quickCounts = useMemo(() => {
     const out: Record<InquiryStatusUI, number> = {
@@ -429,17 +731,20 @@ export default function AdminEventInquiriesPage() {
       cancelled: 0,
       closed: 0,
     };
-    for (const it of items as any[]) {
-      const s = asStatusUI(it?.status);
+
+    for (const it of items) {
+      const s = asStatusUI(it.status);
       out[s] = (out[s] || 0) + 1;
     }
+
     return out;
   }, [items]);
 
-  const followupCount = useMemo(
-    () => quickCounts.new + quickCounts.contacted,
-    [quickCounts],
-  );
+  const followupCount = quickCounts.new + quickCounts.contacted;
+  const closedCount = quickCounts.cancelled + quickCounts.closed;
+  const visibleActiveCount =
+    grouped.new.length + grouped.contacted.length + grouped.confirmed.length;
+  const closedItems = [...grouped.cancelled, ...grouped.closed];
 
   const setInquiryStatus = async (id: string, next: InquiryStatusUI) => {
     try {
@@ -449,27 +754,32 @@ export default function AdminEventInquiriesPage() {
 
       if (!rid) throw new Error("Seleziona prima il ristorante.");
 
-      const payload = await patchInquiryStatusEnterprise({
+      const payload = await patchInquiryStatus({
         id,
         restaurantId: rid,
         status: next,
       });
 
-      const updatedRow = (payload?.inquiry ?? payload?.data ?? null) as any;
+      const updatedRow = (payload?.inquiry ?? payload?.data ?? null) as
+        | EventInquiryRow
+        | null;
       const serviceOrderId = payload?.service_order_id
         ? String(payload.service_order_id)
         : null;
 
       if (updatedRow) {
         setItems((old) =>
-          old.map((x: any) => {
+          old.map((x) => {
             if (x.id !== String(updatedRow.id)) return x;
-            const merged: any = { ...x, ...updatedRow };
+            const merged: EventInquiryRow = { ...x, ...updatedRow };
             if (serviceOrderId) merged.service_order_id = serviceOrderId;
-            return merged as any;
+            return merged;
           }),
         );
       } else {
+        setItems((old) =>
+          old.map((x) => (x.id === id ? { ...x, status: next } : x)),
+        );
         await reload();
       }
     } catch (e: any) {
@@ -479,78 +789,58 @@ export default function AdminEventInquiriesPage() {
     }
   };
 
-  const contactTextFor = (it: any) => {
-    const who = String(it?.full_name || "").trim();
-    const date = fmtDateOnly(it?.preferred_date);
-    const time = fmtTimeHHMM(it?.preferred_time);
-    const pax = Math.max(
-      0,
-      Number(it?.guests_total ?? 0) ||
-        (Number(it?.adults ?? 0) || 0) + (Number(it?.children ?? 0) || 0),
-    );
-    const evTitle = (() => {
-      const eid = String(it?.event_id || "").trim();
-      const ev = eid ? eventsMap[eid] : null;
-      return ev?.title || ev?.event_type_code || "";
-    })();
-    const evPart = evTitle ? ` (${evTitle})` : "";
-    return `Ciao ${who || ""}, ho visto la tua richiesta per un evento${evPart}.\nData: ${date} Ore: ${time}\nPersone: ${pax}\nPossiamo sentirci?`;
-  };
-
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-7xl">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="mt-1">
-            <Link
-              href="/admin/events"
-              prefetch={false}
-              className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-sm text-slate-200"
-              title="Torna a Eventi & Preventivi"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Torna a Eventi & Preventivi
-            </Link>
+        <div className="min-w-0">
+          <Link
+            href="/admin/events"
+            prefetch={false}
+            className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-slate-200 transition hover:bg-white/[0.07]"
+            title="Torna a Eventi e preventivi"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Torna a Eventi e preventivi
+          </Link>
+
+          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-amber-100">
+            <Inbox className="h-3.5 w-3.5" />
+            Richieste clienti
           </div>
 
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-200">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Richieste cliente
-            </div>
+          <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-50 md:text-4xl">
+            Richieste eventi
+          </h1>
 
-            <h1 className="mt-3 text-2xl md:text-3xl font-black tracking-tight text-slate-50">
-              Richieste eventi
-            </h1>
-            <p className="text-xs md:text-sm text-slate-400 mt-1">
-              Qui lavori le richieste in arrivo e le porti alla scheda evento.
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+            Prendi in mano le richieste arrivate, richiama il cliente e porta
+            ogni evento alla sua scheda operativa.
+          </p>
+
+          {!rid ? (
+            <p className="mt-3 rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+              Per vedere le richieste, seleziona prima il ristorante.
             </p>
-
-            {!rid ? (
-              <p className="mt-2 text-xs text-amber-200/90">
-                Per vedere le richieste, prima seleziona il ristorante nelle impostazioni.
-              </p>
-            ) : null}
-          </div>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/admin/events/manage"
             prefetch={false}
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-sm text-slate-200"
+            className="inline-flex items-center gap-2 rounded-2xl border border-cyan-400/25 bg-cyan-400/10 px-4 py-3 text-sm font-bold text-cyan-100 transition hover:bg-cyan-400/16"
           >
-            <LayoutList className="w-4 h-4" />
-            Apri agenda eventi
+            <LayoutList className="h-4 w-4" />
+            Agenda eventi
           </Link>
 
           <button
             type="button"
             onClick={() => void reload()}
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-sm text-slate-200"
+            className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.035] px-4 py-3 text-sm font-bold text-slate-200 transition hover:bg-white/[0.07]"
           >
             <RefreshCw
-              className={`w-4 h-4 ${
+              className={`h-4 w-4 ${
                 loading ? "animate-spin motion-reduce:animate-none" : ""
               }`}
             />
@@ -559,111 +849,106 @@ export default function AdminEventInquiriesPage() {
         </div>
       </header>
 
-      <section className="mt-6 rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="text-xs uppercase tracking-[0.18em] text-cyan-200">
-              Passaggio operativo
+      <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => {
+            setPage(1);
+            setStatus("new");
+          }}
+          className="rounded-3xl border border-amber-400/20 bg-gradient-to-br from-amber-400/[0.12] via-white/[0.035] to-white/[0.02] p-5 text-left transition hover:border-amber-300/35 hover:bg-amber-400/[0.08]"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-xs font-bold uppercase tracking-[0.18em] text-amber-100">
+              Da richiamare
             </div>
-            <p className="mt-1 text-sm text-slate-300">
-              Parti dalla richiesta cliente, fai il contatto e apri la scheda evento senza creare doppioni.
-            </p>
+            <Clock className="h-5 w-5 text-amber-100" />
           </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setPage(1);
-                setStatus("new");
-              }}
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100 hover:bg-amber-500/20"
-            >
-              <Clock className="w-4 h-4" />
-              Solo da richiamare
-            </button>
-
-            <Link
-              href="/admin/events/manage"
-              prefetch={false}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-200 hover:bg-white/[0.06]"
-            >
-              <FileText className="w-4 h-4" />
-              Vai alle schede
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="mt-6 grid gap-4 md:grid-cols-4">
-        <div className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-cyan-200">
-            Richieste visibili
-          </div>
-          <div className="text-3xl font-black text-slate-50">{filteredItems.length}</div>
-          <p className="mt-2 text-sm text-slate-400">Richieste nel filtro attuale.</p>
-        </div>
-
-        <div className="rounded-3xl border border-amber-500/15 bg-gradient-to-br from-amber-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-amber-200">
-            Da seguire
-          </div>
-          <div className="text-3xl font-black text-slate-50">{followupCount}</div>
-          <p className="mt-2 text-sm text-slate-400">Da richiamare o in lavorazione.</p>
-        </div>
-
-        <div className="rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-emerald-200">
-            Confermate
-          </div>
-          <div className="text-3xl font-black text-slate-50">{quickCounts.confirmed}</div>
-          <p className="mt-2 text-sm text-slate-400">Richieste già confermate.</p>
-        </div>
-
-        <div className="rounded-3xl border border-violet-500/15 bg-gradient-to-br from-violet-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-violet-200">
-            Scheda pronta
-          </div>
-          <div className="text-3xl font-black text-slate-50">
-            {items.filter((row) => hasOperationalSheetLike(row)).length}
+          <div className="mt-3 text-4xl font-black text-slate-50">
+            {quickCounts.new}
           </div>
           <p className="mt-2 text-sm text-slate-400">
-            Richieste che puoi aprire direttamente come scheda.
+            Nuove richieste da contattare.
           </p>
-        </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setPage(1);
+            setStatus("contacted");
+          }}
+          className="rounded-3xl border border-sky-400/20 bg-gradient-to-br from-sky-400/[0.12] via-white/[0.035] to-white/[0.02] p-5 text-left transition hover:border-sky-300/35 hover:bg-sky-400/[0.08]"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-xs font-bold uppercase tracking-[0.18em] text-sky-100">
+              In lavorazione
+            </div>
+            <MessageSquare className="h-5 w-5 text-sky-100" />
+          </div>
+          <div className="mt-3 text-4xl font-black text-slate-50">
+            {quickCounts.contacted}
+          </div>
+          <p className="mt-2 text-sm text-slate-400">
+            Clienti già contattati da seguire.
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setPage(1);
+            setStatus("confirmed");
+          }}
+          className="rounded-3xl border border-emerald-400/20 bg-gradient-to-br from-emerald-400/[0.12] via-white/[0.035] to-white/[0.02] p-5 text-left transition hover:border-emerald-300/35 hover:bg-emerald-400/[0.08]"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-100">
+              Confermate
+            </div>
+            <CheckCircle2 className="h-5 w-5 text-emerald-100" />
+          </div>
+          <div className="mt-3 text-4xl font-black text-slate-50">
+            {quickCounts.confirmed}
+          </div>
+          <p className="mt-2 text-sm text-slate-400">
+            Eventi pronti per la gestione.
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setPage(1);
+            setStatus("all");
+          }}
+          className="rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-white/[0.02] p-5 text-left transition hover:border-white/20 hover:bg-white/[0.06]"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-300">
+              Da seguire
+            </div>
+            <ClipboardCheck className="h-5 w-5 text-slate-300" />
+          </div>
+          <div className="mt-3 text-4xl font-black text-slate-50">
+            {followupCount}
+          </div>
+          <p className="mt-2 text-sm text-slate-400">
+            Somma tra nuove e in lavorazione.
+          </p>
+        </button>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="flex-1 flex items-center gap-3 rounded-xl bg-slate-900/60 border border-slate-700/60 px-3 py-2 focus-within:border-cyan-400/70">
-              <Search className="w-4 h-4 text-slate-400" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cerca per nome, email o telefono…"
-                className="w-full bg-transparent outline-none text-sm placeholder:text-slate-500 text-slate-100"
-              />
-            </div>
-
-            <div className="flex items-center gap-2">
-              <select
-                value={status}
-                onChange={(e) => {
-                  setPage(1);
-                  setStatus(e.target.value as InquiryStatusFilter);
-                }}
-                className="rounded-xl bg-slate-900/60 border border-slate-700/60 px-3 py-2 text-sm text-slate-100"
-                aria-label="Filtro stato"
-              >
-                <option value="all">Tutte</option>
-                <option value="new">Da richiamare</option>
-                <option value="contacted">In lavorazione</option>
-                <option value="confirmed">Confermati</option>
-                <option value="cancelled">Annullati</option>
-                <option value="closed">Chiuse</option>
-              </select>
-            </div>
+      <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-1 items-center gap-3 rounded-2xl border border-slate-700/60 bg-slate-950/70 px-4 py-3 focus-within:border-cyan-300/60">
+            <Search className="h-4 w-4 text-slate-500" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cerca cliente, telefono o email…"
+              className="w-full bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -686,13 +971,13 @@ export default function AdminEventInquiriesPage() {
                     setPage(1);
                     setStatus(k);
                   }}
-                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition ${
+                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold transition ${
                     active
-                      ? "border-white/20 bg-white/10 text-slate-50"
-                      : "border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.06]"
+                      ? "border-white/25 bg-white/12 text-slate-50"
+                      : "border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07]"
                   }`}
                 >
-                  <span className="font-semibold">{label}</span>
+                  <span>{label}</span>
                   <span className="rounded-full bg-black/20 px-2 py-0.5 text-[11px] text-slate-200">
                     {n}
                   </span>
@@ -700,530 +985,492 @@ export default function AdminEventInquiriesPage() {
               );
             })}
           </div>
-
-          {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
-              {error}
-            </div>
-          )}
         </div>
+
+        {error ? (
+          <div className="mt-4 rounded-2xl border border-rose-400/25 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">
+            {error}
+          </div>
+        ) : null}
       </section>
 
-      <section className="mt-6 rounded-2xl border border-white/10 overflow-hidden">
-        <div className="grid grid-cols-12 bg-white/[0.03] px-4 py-3 text-[11px] uppercase tracking-[0.2em] text-slate-400">
-          <div className="col-span-4">Cliente</div>
-          <div className="col-span-2">Data</div>
-          <div className="col-span-2">Orario</div>
-          <div className="col-span-2">Tipo evento</div>
-          <div className="col-span-1">Persone</div>
-          <div className="col-span-1 text-right">Stato</div>
-        </div>
-
+      <section className="mt-6">
         {loading ? (
-          <div className="px-4 py-10 text-center text-slate-400 text-sm">
-            Caricamento…
+          <div className="rounded-3xl border border-white/10 bg-white/[0.03] px-4 py-14 text-center text-sm text-slate-400">
+            Caricamento richieste…
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="px-4 py-10 text-center text-slate-400 text-sm">
-            Nessuna richiesta trovata.
+          <div className="rounded-3xl border border-white/10 bg-white/[0.03] px-4 py-14 text-center">
+            <Inbox className="mx-auto h-10 w-10 text-slate-600" />
+            <div className="mt-4 text-base font-bold text-slate-200">
+              Nessuna richiesta trovata
+            </div>
+            <p className="mt-2 text-sm text-slate-500">
+              Cambia filtro o ricerca per controllare altre richieste.
+            </p>
           </div>
         ) : (
-          <div className="divide-y divide-white/5">
-            {filteredItems.map((it: any) => {
-              const s = asStatusUI(it?.status);
-              const pax = Math.max(
-                0,
-                Number(it?.guests_total ?? 0) ||
-                  (Number(it?.adults ?? 0) || 0) + (Number(it?.children ?? 0) || 0),
-              );
-              const isBusy = busyId === String(it.id);
-              const eid = String(it?.event_id || "").trim();
-              const ev = eid ? eventsMap[eid] : null;
-              const evLabel = ev?.title || ev?.event_type_code || "—";
-              const sheetHref = getInquirySheetHref(it);
-              const hasSheet = hasOperationalSheetLike(it);
-              const linkedCustomerId = linkedCustomerIdFromMeta(it?.meta);
+          <>
+            <div className="grid gap-4 xl:grid-cols-3">
+              {ACTIVE_COLUMNS.map((column) => {
+                const rows = grouped[column.key];
 
-              return (
-                <div
-                  key={String(it.id)}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setSelectedId(String(it.id))}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelectedId(String(it.id));
-                    }
-                  }}
-                  className="w-full grid grid-cols-12 px-4 py-3 text-left hover:bg-white/[0.03] transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
-                >
-                  <div className="col-span-4">
-                    <div className="text-sm font-semibold text-slate-100">
-                      {it.full_name || "—"}
-                    </div>
+                if (status !== "all" && status !== column.key && rows.length === 0) {
+                  return null;
+                }
 
-                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-400">
-                      <span className="inline-flex items-center gap-1">
-                        <Mail className="w-3.5 h-3.5" /> {it.email || "—"}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Phone className="w-3.5 h-3.5" /> {it.phone || "—"}
+                return (
+                  <div
+                    key={column.key}
+                    className={`rounded-3xl border p-3 ${statusColumnCls(
+                      column.key,
+                    )}`}
+                  >
+                    <div className="mb-3 flex items-start justify-between gap-3 px-1">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`h-2.5 w-2.5 rounded-full ${statusDotCls(
+                              column.key,
+                            )}`}
+                          />
+                          <h2 className="text-base font-black text-slate-50">
+                            {column.title}
+                          </h2>
+                        </div>
+                        <p className="mt-1 text-xs leading-5 text-slate-400">
+                          {column.subtitle}
+                        </p>
+                      </div>
+
+                      <span className="rounded-full border border-white/10 bg-black/15 px-2.5 py-1 text-xs font-bold text-slate-200">
+                        {rows.length}
                       </span>
                     </div>
 
-                    <div className="mt-1 text-[11px] text-slate-500">
-                      Arrivata: {fmtDT(it.created_at)}
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Link
-                        href={sheetHref}
-                        prefetch={false}
-                        onClick={(e) => e.stopPropagation()}
-                        className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                          hasSheet
-                            ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/15"
-                            : "border-emerald-500/30 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/15"
-                        }`}
-                        title={hasSheet ? "Apri scheda evento" : "Crea scheda evento"}
-                      >
-                        <FileText className="w-4 h-4" />
-                        {hasSheet ? "Apri scheda" : "Crea scheda"}
-                      </Link>
-
-                      {linkedCustomerId ? (
-                        <Link
-                          href={`/admin/customers?customerId=${encodeURIComponent(linkedCustomerId)}`}
-                          prefetch={false}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-2 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-100 transition hover:bg-violet-500/15"
-                          title="Apri scheda cliente collegata"
-                        >
-                          <ArrowRight className="w-4 h-4" />
-                          Scheda cliente
-                        </Link>
-                      ) : null}
+                    <div className="space-y-3">
+                      {rows.length === 0 ? (
+                        <div className="rounded-3xl border border-dashed border-white/10 bg-black/10 p-6 text-center text-sm text-slate-500">
+                          Nessuna richiesta qui.
+                        </div>
+                      ) : (
+                        rows.map((item) => (
+                          <InquiryCard
+                            key={item.id}
+                            item={item}
+                            busy={busyId === item.id}
+                            onOpen={() => setSelectedId(item.id)}
+                            onSetStatus={(next) =>
+                              void setInquiryStatus(item.id, next)
+                            }
+                          />
+                        ))
+                      )}
                     </div>
                   </div>
-
-                  <div className="col-span-2 flex items-center gap-2 text-sm text-slate-100">
-                    <CalendarDays className="w-4 h-4 text-slate-400" />
-                    {fmtDateOnly(it.preferred_date)}
-                  </div>
-
-                  <div className="col-span-2 flex items-center gap-2 text-sm text-slate-100">
-                    <Clock4 className="w-4 h-4 text-slate-400" />
-                    <span className="font-semibold">
-                      {fmtTimeHHMM(it.preferred_time)}
-                    </span>
-                  </div>
-
-                  <div className="col-span-2 flex items-center gap-2 text-sm text-slate-100 min-w-0">
-                    <Tag className="w-4 h-4 text-slate-400 shrink-0" />
-                    <span className="truncate">{evLabel}</span>
-                  </div>
-
-                  <div className="col-span-1 flex items-center">
-                    <div className="text-sm font-semibold text-slate-100">
-                      {pax}
-                    </div>
-                  </div>
-
-                  <div className="col-span-1 flex items-center justify-end">
-                    <span
-                      className={`inline-flex items-center gap-2 rounded-full border ${
-                        s === "contacted"
-                          ? "px-3 py-1.5 text-[13px] font-bold"
-                          : "px-2.5 py-1 text-xs font-semibold"
-                      } ${statusPillCls(s)}`}
-                      title={STATUS_LABEL[s]}
-                    >
-                      {statusIcon(s)}
-                      {STATUS_LABEL[s]}
-                    </span>
-                    {isBusy ? (
-                      <span className="ml-2 text-[11px] text-slate-500">…</span>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="flex items-center justify-between px-4 py-3 bg-white/[0.02] text-xs text-slate-400">
-          <div>
-            Totale:{" "}
-            <span className="text-slate-200 font-semibold">{count}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg px-2 py-1 border border-white/10 bg-white/5 hover:bg-white/10 disabled:opacity-50"
-            >
-              Prev
-            </button>
-            <div className="text-slate-300">
-              Pagina <span className="font-semibold">{page}</span> / {totalPages}
+                );
+              })}
             </div>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="rounded-lg px-2 py-1 border border-white/10 bg-white/5 hover:bg-white/10 disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      </section>
 
-      {selected && (
-        <div className="fixed inset-0 z-[80]">
-          <div
-            className="absolute inset-0 bg-black/60"
-            onClick={() => setSelectedId(null)}
-          />
-          <div className="absolute right-0 top-0 h-full w-full max-w-xl bg-slate-950 border-l border-white/10 p-5 overflow-y-auto">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <div className="text-xs text-slate-400 uppercase tracking-[0.2em]">
-                  Richiesta cliente
-                </div>
-                <div className="text-xl font-black text-slate-50 mt-1 truncate">
-                  {selected.full_name || "—"}
-                </div>
-                <div className="text-xs text-slate-400 mt-1">
-                  Arrivata: {fmtDT((selected as any).created_at)}
+            {closedItems.length > 0 ? (
+              <div className="mt-5 rounded-3xl border border-white/10 bg-white/[0.025] p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Archive className="h-4 w-4 text-slate-400" />
+                      <h2 className="text-base font-black text-slate-100">
+                        Chiuse e annullate
+                      </h2>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Richieste già archiviate, tenute separate dal lavoro aperto.
+                    </p>
+                  </div>
+
+                  <span className="rounded-full border border-white/10 bg-black/15 px-2.5 py-1 text-xs font-bold text-slate-300">
+                    {closedCount}
+                  </span>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {(() => {
-                    const s = asStatusUI((selected as any)?.status);
-                    return (
-                      <span
-                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] font-bold ${statusPillCls(
-                          s,
-                        )}`}
-                      >
-                        {statusIcon(s)}
-                        {STATUS_LABEL[s]}
-                      </span>
-                    );
-                  })()}
+                <div className="grid gap-3 lg:grid-cols-2">
+                  {closedItems.map((item) => (
+                    <InquiryCard
+                      key={item.id}
+                      item={item}
+                      busy={busyId === item.id}
+                      onOpen={() => setSelectedId(item.id)}
+                      onSetStatus={(next) => void setInquiryStatus(item.id, next)}
+                    />
+                  ))}
                 </div>
               </div>
+            ) : null}
+          </>
+        )}
+      </section>
 
+      <div className="mt-6 flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.025] px-4 py-3 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          Totale nel filtro:{" "}
+          <span className="font-bold text-slate-200">{count}</span>
+          <span className="mx-2 text-slate-600">•</span>
+          Visibili in pagina:{" "}
+          <span className="font-bold text-slate-200">
+            {filteredItems.length}
+          </span>
+          <span className="mx-2 text-slate-600">•</span>
+          Aperte:{" "}
+          <span className="font-bold text-slate-200">{visibleActiveCount}</span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 font-bold text-slate-200 transition hover:bg-white/[0.08] disabled:opacity-50"
+          >
+            Indietro
+          </button>
+
+          <div className="text-slate-300">
+            Pagina <span className="font-bold">{page}</span> / {totalPages}
+          </div>
+
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 font-bold text-slate-200 transition hover:bg-white/[0.08] disabled:opacity-50"
+          >
+            Avanti
+          </button>
+        </div>
+      </div>
+
+      {selected ? (
+        <InquiryDrawer
+          item={selected}
+          busy={busyId === selected.id}
+          onClose={() => setSelectedId(null)}
+          onSetStatus={(next) => void setInquiryStatus(selected.id, next)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function InquiryDrawer(props: {
+  item: EventInquiryRow;
+  busy: boolean;
+  onClose: () => void;
+  onSetStatus: (status: InquiryStatusUI) => void;
+}) {
+  const { item, busy, onClose, onSetStatus } = props;
+  const status = asStatusUI(item.status);
+  const msgText = buildContactText(item);
+  const wa = whatsappHref(item.phone, msgText);
+  const mail = mailtoHref(item.email, "Richiesta preventivo evento", msgText);
+  const phoneOk = Boolean(normalizePhoneForLinks(item.phone));
+  const emailOk = Boolean(safeText(item.email));
+  const sheetHref = getInquirySheetHref(item);
+  const hasSheet = hasOperationalSheetLike(item);
+  const linkedCustomerId = linkedCustomerIdFromMeta(item.meta);
+  const privacyAccepted = booleanFromMeta(item.meta, [
+    "privacy_consent",
+    "privacy_accepted",
+    "privacyConsent",
+  ]);
+  const marketingConsent = booleanFromMeta(item.meta, [
+    "marketing_consent",
+    "marketing_accepted",
+    "marketingConsent",
+  ]);
+  const serviceOrderId = item.service_order_id
+    ? String(item.service_order_id)
+    : null;
+  const showServiceOrder = status === "confirmed" && Boolean(serviceOrderId);
+  const area = areaLabelFromInquiry(item);
+  const eventLabel = eventLabelFromInquiry(item);
+
+  return (
+    <div className="fixed inset-0 z-[80]">
+      <div className="absolute inset-0 bg-black/65" onClick={onClose} />
+
+      <aside className="absolute right-0 top-0 h-full w-full max-w-2xl overflow-y-auto border-l border-white/10 bg-slate-950 p-5 shadow-[0_0_80px_rgba(0,0,0,0.5)]">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">
+              Richiesta cliente
+            </div>
+
+            <h2 className="mt-1 truncate text-2xl font-black tracking-tight text-slate-50">
+              {safeText(item.full_name) || "Cliente senza nome"}
+            </h2>
+
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+              <span>Arrivata: {fmtDT(item.created_at)}</span>
+              {item.updated_at ? <span>Ultimo aggiornamento: {fmtDT(item.updated_at)}</span> : null}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold ${statusPillCls(
+                  status,
+                )}`}
+              >
+                {statusIcon(status)}
+                {STATUS_LABEL[status]}
+              </span>
+
+              <span className="rounded-full border border-white/10 bg-white/[0.035] px-3 py-1.5 text-xs font-bold text-slate-300">
+                {linkedCustomerId ? "Cliente collegato" : "Cliente da collegare"}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm font-bold text-slate-200 transition hover:bg-white/[0.08]"
+            onClick={onClose}
+          >
+            Chiudi
+          </button>
+        </div>
+
+        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
+            <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+              Data
+            </div>
+            <div className="mt-2 flex items-center gap-2 text-lg font-black text-slate-50">
+              <CalendarDays className="h-5 w-5 text-slate-400" />
+              {fmtDateOnly(item.preferred_date)}
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
+            <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+              Ora
+            </div>
+            <div className="mt-2 flex items-center gap-2 text-lg font-black text-slate-50">
+              <Clock4 className="h-5 w-5 text-slate-400" />
+              {fmtTimeHHMM(item.preferred_time)}
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
+            <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+              Persone
+            </div>
+            <div className="mt-2 flex items-center gap-2 text-lg font-black text-slate-50">
+              <UsersRound className="h-5 w-5 text-slate-400" />
+              {getPax(item)}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-3xl border border-white/10 bg-white/[0.035] p-4">
+          <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+            Evento
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="rounded-2xl border border-white/10 bg-black/10 px-3 py-2 text-sm font-bold text-slate-100">
+              {eventLabel}
+            </span>
+
+            {area ? (
+              <span className="rounded-2xl border border-white/10 bg-black/10 px-3 py-2 text-sm font-bold text-slate-100">
+                {area}
+              </span>
+            ) : null}
+
+            <span className="rounded-2xl border border-white/10 bg-black/10 px-3 py-2 text-sm text-slate-300">
+              {Number(item.adults ?? 0) || 0} adulti
+            </span>
+
+            <span className="rounded-2xl border border-white/10 bg-black/10 px-3 py-2 text-sm text-slate-300">
+              {Number(item.children ?? 0) || 0} bimbi
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+          <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
+            <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+              Contatti
+            </div>
+
+            <div className="mt-3 space-y-2 text-sm text-slate-300">
+              <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-black/10 px-3 py-2">
+                <Phone className="h-4 w-4 text-slate-500" />
+                <span>{item.phone || "Telefono non indicato"}</span>
+              </div>
+
+              <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-black/10 px-3 py-2">
+                <Mail className="h-4 w-4 text-slate-500" />
+                <span className="truncate">{item.email || "Email non indicata"}</span>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a
+                href={wa || "#"}
+                target="_blank"
+                rel="noreferrer"
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold transition ${
+                  phoneOk
+                    ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-100 hover:bg-emerald-400/16"
+                    : "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-600"
+                }`}
+                title="Apri WhatsApp"
+              >
+                <MessageCircle className="h-4 w-4" />
+                WhatsApp
+              </a>
+
+              <a
+                href={mail || "#"}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold transition ${
+                  emailOk
+                    ? "border-violet-400/30 bg-violet-400/10 text-violet-100 hover:bg-violet-400/16"
+                    : "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-600"
+                }`}
+                title="Invia email"
+              >
+                <AtSign className="h-4 w-4" />
+                Email
+              </a>
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
+            <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+              Cliente
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              <span className="rounded-2xl border border-white/10 bg-black/10 px-3 py-2 text-sm text-slate-300">
+                {linkedCustomerId ? "Scheda cliente collegata" : "Scheda cliente non collegata"}
+              </span>
+
+              <span className="rounded-2xl border border-white/10 bg-black/10 px-3 py-2 text-sm text-slate-300">
+                Privacy: {privacyAccepted ? "acquisita" : "non tracciata"}
+              </span>
+
+              <span className="rounded-2xl border border-white/10 bg-black/10 px-3 py-2 text-sm text-slate-300">
+                Marketing: {marketingConsent ? "consentito" : "non consentito"}
+              </span>
+            </div>
+
+            {linkedCustomerId ? (
+              <Link
+                href={`/admin/customers?customerId=${encodeURIComponent(
+                  linkedCustomerId,
+                )}`}
+                prefetch={false}
+                className="mt-4 inline-flex items-center gap-2 rounded-xl border border-violet-400/30 bg-violet-400/10 px-3 py-2 text-sm font-bold text-violet-100 transition hover:bg-violet-400/16"
+                title="Apri scheda cliente"
+              >
+                <ArrowRight className="h-4 w-4" />
+                Apri scheda cliente
+              </Link>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-3xl border border-white/10 bg-white/[0.035] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+              Messaggio del cliente
+            </div>
+            <MessageSquare className="h-4 w-4 text-slate-500" />
+          </div>
+
+          <div className="mt-3 whitespace-pre-wrap rounded-2xl border border-white/10 bg-black/10 p-4 text-sm leading-6 text-slate-200">
+            {item.message || "Nessun messaggio aggiuntivo."}
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-3xl border border-white/10 bg-white/[0.035] p-4">
+          <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+            Azioni
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Link
+              href={sheetHref}
+              prefetch={false}
+              className={`inline-flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-bold transition ${
+                hasSheet
+                  ? "border-cyan-400/30 bg-cyan-400/10 text-cyan-100 hover:bg-cyan-400/16"
+                  : "border-emerald-400/30 bg-emerald-400/10 text-emerald-100 hover:bg-emerald-400/16"
+              }`}
+              title={hasSheet ? "Apri scheda evento" : "Crea scheda evento"}
+            >
+              <FileText className="h-5 w-5" />
+              {hasSheet ? "Apri scheda evento" : "Crea scheda evento"}
+            </Link>
+
+            {showServiceOrder ? (
+              <Link
+                href={`/admin/service-orders/${encodeURIComponent(serviceOrderId!)}`}
+                prefetch={false}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm font-bold text-emerald-100 transition hover:bg-emerald-400/16"
+                title="Apri ordine di servizio"
+              >
+                <ClipboardCheck className="h-5 w-5" />
+                Ordine di servizio
+              </Link>
+            ) : null}
+
+            {status === "new" ? (
               <button
                 type="button"
-                className="rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-sm text-slate-200"
-                onClick={() => setSelectedId(null)}
+                disabled={busy}
+                onClick={() => onSetStatus("contacted")}
+                className="rounded-2xl border border-sky-400/30 bg-sky-400/10 px-4 py-3 text-sm font-bold text-sky-100 transition hover:bg-sky-400/16 disabled:opacity-50"
+              >
+                In lavorazione
+              </button>
+            ) : null}
+
+            {status !== "confirmed" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onSetStatus("confirmed")}
+                className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm font-bold text-emerald-100 transition hover:bg-emerald-400/16 disabled:opacity-50"
+              >
+                Conferma
+              </button>
+            ) : null}
+
+            {status !== "cancelled" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onSetStatus("cancelled")}
+                className="rounded-2xl border border-rose-400/25 bg-rose-400/10 px-4 py-3 text-sm font-bold text-rose-100 transition hover:bg-rose-400/16 disabled:opacity-50"
+              >
+                Annulla
+              </button>
+            ) : null}
+
+            {status !== "closed" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onSetStatus("closed")}
+                className="rounded-2xl border border-slate-500/30 bg-slate-500/10 px-4 py-3 text-sm font-bold text-slate-100 transition hover:bg-slate-500/16 disabled:opacity-50"
               >
                 Chiudi
               </button>
-            </div>
-
-            {(() => {
-              const it: any = selected;
-              const msgText = contactTextFor(it);
-              const wa = whatsappHref(it?.phone, msgText);
-              const tg = telegramHref(msgText, it?.phone);
-              const mail = mailtoHref(
-                it?.email,
-                "Richiesta preventivo evento",
-                msgText,
-              );
-              const phoneOk = Boolean(normalizePhoneForLinks(it?.phone));
-              const emailOk = Boolean(String(it?.email || "").trim());
-
-              const st = asStatusUI(it?.status);
-              const serviceOrderId = it?.service_order_id
-                ? String(it.service_order_id)
-                : null;
-
-              const showServiceOrder =
-                st === "confirmed" && Boolean(serviceOrderId);
-
-              const sheetHref = getInquirySheetHref(it);
-              const hasSheet = hasOperationalSheetLike(it);
-              const linkedCustomerId = linkedCustomerIdFromMeta(it?.meta);
-              const privacyAccepted =
-                it?.meta && typeof it.meta === "object"
-                  ? (it.meta as Record<string, unknown>).privacy_consent === true
-                  : false;
-              const marketingConsent =
-                it?.meta && typeof it.meta === "object"
-                  ? (it.meta as Record<string, unknown>).marketing_consent === true
-                  : false;
-
-              return (
-                <>
-                  <div className="mt-5 space-y-3 text-sm">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        href={sheetHref}
-                        prefetch={false}
-                        className={`inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 border ${
-                          hasSheet
-                            ? "border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-100"
-                            : "border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-100"
-                        }`}
-                        title={hasSheet ? "Apri la scheda evento" : "Crea la scheda evento"}
-                      >
-                        <FileText className="w-5 h-5" />
-                        {hasSheet ? "Apri scheda evento" : "Crea scheda evento"}
-                      </Link>
-
-                      {showServiceOrder ? (
-                        <Link
-                          href={`/admin/service-orders/${encodeURIComponent(
-                            serviceOrderId!,
-                          )}`}
-                          prefetch={false}
-                          className="inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-100"
-                          title="Apri l'ordine di servizio"
-                        >
-                          <ClipboardCheck className="w-5 h-5" />
-                          Apri ordine di servizio
-                        </Link>
-                      ) : null}
-
-                      {linkedCustomerId ? (
-                        <Link
-                          href={`/admin/customers?customerId=${encodeURIComponent(linkedCustomerId)}`}
-                          prefetch={false}
-                          className="inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 border border-violet-500/30 bg-violet-500/10 hover:bg-violet-500/20 text-violet-100"
-                          title="Apri scheda cliente collegata"
-                        >
-                          <ArrowRight className="w-5 h-5" />
-                          Apri scheda cliente
-                        </Link>
-                      ) : null}
-                    </div>
-
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                      <div className="text-xs text-slate-400 uppercase tracking-[0.18em]">
-                        Scheda cliente
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-200">
-                        <span className="rounded-full border border-white/10 bg-black/10 px-3 py-1.5">
-                          {linkedCustomerId
-                            ? "Cliente collegato"
-                            : "Cliente non ancora collegato"}
-                        </span>
-                        <span className="rounded-full border border-white/10 bg-black/10 px-3 py-1.5">
-                          Privacy: {privacyAccepted ? "acquisita" : "non tracciata"}
-                        </span>
-                        <span className="rounded-full border border-white/10 bg-black/10 px-3 py-1.5">
-                          Marketing: {marketingConsent ? "consentito" : "non consentito"}
-                        </span>
-                      </div>
-
-                      {linkedCustomerId ? (
-                        <div className="mt-3 text-xs text-slate-500">
-                          Customer ID: {linkedCustomerId}
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                      <div className="text-xs text-slate-400 uppercase tracking-[0.18em]">
-                        Contatti rapidi
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <a
-                          href={wa || "#"}
-                          target="_blank"
-                          rel="noreferrer"
-                          className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 border text-sm ${
-                            phoneOk
-                              ? "border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-100"
-                              : "border-white/10 bg-white/5 text-slate-500 cursor-not-allowed pointer-events-none"
-                          }`}
-                          title="Apri WhatsApp"
-                        >
-                          <MessageCircle className="w-4 h-4" />
-                          WhatsApp
-                        </a>
-
-                        <a
-                          href={tg}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-100 text-sm"
-                          title="Apri Telegram"
-                        >
-                          <Send className="w-4 h-4" />
-                          Telegram
-                        </a>
-
-                        <a
-                          href={mail || "#"}
-                          className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 border text-sm ${
-                            emailOk
-                              ? "border-violet-500/30 bg-violet-500/10 hover:bg-violet-500/20 text-violet-100"
-                              : "border-white/10 bg-white/5 text-slate-500 cursor-not-allowed pointer-events-none"
-                          }`}
-                          title="Invia email"
-                        >
-                          <AtSign className="w-4 h-4" />
-                          Email
-                        </a>
-                      </div>
-
-                      <div className="mt-3 text-xs text-slate-400">
-                        {it?.email ? (
-                          <span className="inline-flex items-center gap-1 mr-3">
-                            <Mail className="w-3.5 h-3.5" /> {it.email}
-                          </span>
-                        ) : null}
-                        {it?.phone ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Phone className="w-3.5 h-3.5" /> {it.phone}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                      <div className="text-xs text-slate-400 uppercase tracking-[0.18em]">
-                        Dettagli evento
-                      </div>
-
-                      <div className="mt-2 grid grid-cols-2 gap-3">
-                        <div className="rounded-xl border border-white/10 bg-black/10 p-3">
-                          <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
-                            Data
-                          </div>
-                          <div className="mt-1 text-slate-100 font-semibold">
-                            {fmtDateOnly(it?.preferred_date)}
-                          </div>
-                        </div>
-
-                        <div className="rounded-xl border border-white/10 bg-black/10 p-3">
-                          <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
-                            Orario
-                          </div>
-                          <div className="mt-1 text-slate-100 font-semibold">
-                            {fmtTimeHHMM(it?.preferred_time)}
-                          </div>
-                        </div>
-
-                        <div className="rounded-xl border border-white/10 bg-black/10 p-3 col-span-2">
-                          <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
-                            Tipo evento
-                          </div>
-                          <div className="mt-1 text-slate-100 font-semibold">
-                            {selectedEvent?.title ||
-                              selectedEvent?.event_type_code ||
-                              "—"}
-                          </div>
-                        </div>
-
-                        <div className="rounded-xl border border-white/10 bg-black/10 p-3 col-span-2">
-                          <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
-                            Persone
-                          </div>
-                          <div className="mt-1 text-slate-100 font-semibold">
-                            {Math.max(
-                              0,
-                              Number(it?.guests_total ?? 0) ||
-                                (Number(it?.adults ?? 0) || 0) +
-                                  (Number(it?.children ?? 0) || 0),
-                            )}{" "}
-                            <span className="text-slate-400 text-sm font-normal">
-                              ({Number(it?.adults ?? 0) || 0} adulti,{" "}
-                              {Number(it?.children ?? 0) || 0} bimbi)
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                      <div className="text-xs text-slate-400 uppercase tracking-[0.18em]">
-                        Messaggio cliente
-                      </div>
-                      <div className="mt-2 text-slate-200 whitespace-pre-wrap">
-                        {it?.message || "—"}
-                      </div>
-                      <div className="mt-3 text-xs text-slate-500 inline-flex items-center gap-2">
-                        <MessageSquare className="w-4 h-4" />
-                        Messaggio già pronto per WhatsApp, Telegram o email.
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busyId === String(it?.id)}
-                        onClick={() =>
-                          void setInquiryStatus(String(it?.id), "contacted")
-                        }
-                        className="rounded-xl px-4 py-2 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-100 disabled:opacity-50"
-                        title="Metti in lavorazione"
-                      >
-                        In lavorazione
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={busyId === String(it?.id)}
-                        onClick={() =>
-                          void setInquiryStatus(String(it?.id), "confirmed")
-                        }
-                        className="rounded-xl px-4 py-2 border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-100 disabled:opacity-50"
-                        title="Conferma"
-                      >
-                        Conferma
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={busyId === String(it?.id)}
-                        onClick={() =>
-                          void setInquiryStatus(String(it?.id), "cancelled")
-                        }
-                        className="rounded-xl px-4 py-2 border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-100 disabled:opacity-50"
-                        title="Annulla"
-                      >
-                        Annulla
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={busyId === String(it?.id)}
-                        onClick={() =>
-                          void setInquiryStatus(String(it?.id), "closed")
-                        }
-                        className="rounded-xl px-4 py-2 border border-slate-500/30 bg-slate-500/10 hover:bg-slate-500/20 text-slate-100 disabled:opacity-50"
-                        title="Chiudi"
-                      >
-                        Chiudi
-                      </button>
-
-                      <Link
-                        href={sheetHref}
-                        prefetch={false}
-                        className="inline-flex items-center gap-2 rounded-xl px-4 py-2 border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-100"
-                        title="Apri gestione operativa della richiesta"
-                      >
-                        <ArrowRight className="w-4 h-4" />
-                        Vai alla scheda
-                      </Link>
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
+            ) : null}
           </div>
         </div>
-      )}
+      </aside>
     </div>
   );
 }
