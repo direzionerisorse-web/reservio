@@ -48,6 +48,70 @@ function safeStr(v: unknown, max = 4000) {
   return s.length > max ? s.slice(0, max) : s;
 }
 
+function safeRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function safeNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const parsed = Number(value.replace(",", ".").trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function normalizeInquiryPayload(value: unknown): EventInquiryRow | null {
+  const row = safeRecord(value);
+  if (!row) return null;
+
+  const id = safeStr(row.id, 120);
+  const restaurantId = safeStr(row.restaurant_id, 120);
+  if (!id || !restaurantId) return null;
+
+  return {
+    id,
+    restaurant_id: restaurantId,
+    full_name: safeStr(row.full_name, 240) || null,
+    phone: safeStr(row.phone, 80) || null,
+    email: safeStr(row.email, 240) || null,
+    guests_total: safeNumber(row.guests_total),
+    preferred_date: safeStr(row.preferred_date, 40) || null,
+    preferred_time: safeStr(row.preferred_time, 40) || null,
+    message: safeStr(row.message, 12000) || null,
+    status: safeStr(row.status, 80) || null,
+    source: safeStr(row.source, 120) || null,
+  };
+}
+
+async function loadInquiryFromApi(id: string): Promise<EventInquiryRow | null> {
+  const cleanId = safeStr(id, 160);
+  if (!cleanId) return null;
+
+  const res = await fetch(`/api/admin/event-inquiries/${encodeURIComponent(cleanId)}`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  const json = (await res.json().catch(() => null)) as
+    | Record<string, unknown>
+    | null;
+
+  if (!res.ok) {
+    throw new Error(String(json?.error || json?.message || `HTTP ${res.status}`));
+  }
+
+  const payload =
+    json?.item ||
+    json?.inquiry ||
+    json?.data ||
+    json;
+
+  return normalizeInquiryPayload(payload);
+}
+
 function normalizeMenuItems(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
 
@@ -118,6 +182,13 @@ export default function EventMenuPrintPage() {
     store?.currentRestaurantId ??
     store?.restaurant?.id ??
     null;
+
+  const storeRestaurantName =
+    safeStr(store?.restaurantName, 200) ||
+    safeStr(store?.restaurant_name, 200) ||
+    safeStr(store?.selectedRestaurantName, 200) ||
+    safeStr(store?.name, 200) ||
+    safeStr(store?.restaurant?.name, 200);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -217,27 +288,38 @@ html, body { background: #ffffff !important; }
       const menu = menuRes.data;
       setMenuRow(menu);
 
-      const [inquiryRes, restaurantRes] = await Promise.all([
-        supabase
-          .from("event_inquiries")
-          .select(
-            "id, restaurant_id, full_name, phone, email, guests_total, preferred_date, preferred_time, message, status, source",
-          )
-          .eq("id", menu.inquiry_id)
-          .eq("restaurant_id", menu.restaurant_id)
-          .maybeSingle<EventInquiryRow>(),
-        supabase
-          .from("restaurants")
-          .select("id, name")
-          .eq("id", menu.restaurant_id)
-          .maybeSingle<RestaurantRow>(),
-      ]);
+      try {
+        const [inquiry, restaurantRes] = await Promise.all([
+          loadInquiryFromApi(menu.inquiry_id),
+          supabase
+            .from("restaurants")
+            .select("id, name")
+            .eq("id", menu.restaurant_id)
+            .maybeSingle<RestaurantRow>(),
+        ]);
 
-      if (cancelled) return;
+        if (cancelled) return;
 
-      setInquiryRow(inquiryRes.data || null);
-      setRestaurantName(restaurantRes.data?.name || "");
-      setLoading(false);
+        if (inquiry && inquiry.restaurant_id !== menu.restaurant_id) {
+          setError("Scheda evento non coerente con il ristorante attivo.");
+          setLoading(false);
+          return;
+        }
+
+        setInquiryRow(inquiry);
+        setRestaurantName(restaurantRes.data?.name || storeRestaurantName || "");
+        setLoading(false);
+      } catch (apiError) {
+        if (cancelled) return;
+
+        const message =
+          apiError instanceof Error
+            ? apiError.message
+            : "Scheda evento collegata non leggibile.";
+
+        setError(message || "Scheda evento collegata non leggibile.");
+        setLoading(false);
+      }
     }
 
     void run();
@@ -245,7 +327,7 @@ html, body { background: #ffffff !important; }
     return () => {
       cancelled = true;
     };
-  }, [menuId, restaurantId]);
+  }, [menuId, restaurantId, storeRestaurantName]);
 
   if (!restaurantId) {
     return (
