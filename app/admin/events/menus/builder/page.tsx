@@ -46,6 +46,27 @@ type MenuTemplate = {
 type EventInquiryRow = {
   id: string;
   restaurant_id: string;
+  full_name?: string | null;
+  preferred_date?: string | null;
+  guests_total?: number | null;
+};
+
+type AdminEventInquiryApiResponse = {
+  ok?: boolean;
+  item?: EventInquiryRow;
+  inquiry?: EventInquiryRow;
+  data?: EventInquiryRow;
+  error?: string;
+  message?: string;
+};
+
+type QuickEventInquiryApiResponse = {
+  ok?: boolean;
+  item?: EventInquiryRow;
+  inquiry?: EventInquiryRow;
+  data?: EventInquiryRow;
+  error?: string;
+  message?: string;
 };
 
 type EventMenuRow = {
@@ -376,7 +397,121 @@ function escapeHtml(value: string) {
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 }
+function pickEventInquiryFromApiPayload(
+  payload: AdminEventInquiryApiResponse | QuickEventInquiryApiResponse | null,
+): EventInquiryRow | null {
+  const candidate =
+    payload?.item ||
+    payload?.inquiry ||
+    payload?.data ||
+    null;
 
+  if (!candidate?.id || !candidate.restaurant_id) return null;
+
+  return {
+    id: String(candidate.id),
+    restaurant_id: String(candidate.restaurant_id),
+    full_name: candidate.full_name ?? null,
+    preferred_date: candidate.preferred_date ?? null,
+    guests_total:
+      typeof candidate.guests_total === "number"
+        ? candidate.guests_total
+        : null,
+  };
+}
+
+async function loadEventInquiryFromApi(id: string): Promise<EventInquiryRow> {
+  const cleanId = id.trim();
+
+  if (!cleanId) {
+    throw new Error("Scheda evento non valida.");
+  }
+
+  const res = await fetch(
+    `/api/admin/event-inquiries/${encodeURIComponent(cleanId)}`,
+    {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    },
+  );
+
+  const payload = (await res.json().catch(() => null)) as
+    | AdminEventInquiryApiResponse
+    | null;
+
+  if (!res.ok || payload?.ok === false) {
+    throw new Error(
+      String(
+        payload?.error ||
+          payload?.message ||
+          `Lettura scheda evento non riuscita (${res.status}).`,
+      ),
+    );
+  }
+
+  const inquiry = pickEventInquiryFromApiPayload(payload);
+
+  if (!inquiry) {
+    throw new Error("Scheda evento non trovata o non leggibile.");
+  }
+
+  return inquiry;
+}
+
+async function createQuickEventInquiryFromApi(input: {
+  restaurantId: string;
+  fullName: string;
+  phone: string | null;
+  email: string | null;
+  preferredDate: string | null;
+  preferredTime: string | null;
+  adults: number;
+  children: number;
+  message: string | null;
+}): Promise<EventInquiryRow> {
+  const res = await fetch("/api/public/event-inquiries", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      restaurant_id: input.restaurantId,
+      full_name: input.fullName,
+      phone: input.phone,
+      email: input.email,
+      preferred_date: input.preferredDate,
+      preferred_time: input.preferredTime,
+      adults: input.adults,
+      children: input.children,
+      guests_total: input.adults + input.children,
+      message: input.message,
+      status: "new",
+      source: "manual_builder",
+    }),
+  });
+
+  const payload = (await res.json().catch(() => null)) as
+    | QuickEventInquiryApiResponse
+    | null;
+
+  if (!res.ok || payload?.ok === false) {
+    throw new Error(
+      String(
+        payload?.error ||
+          payload?.message ||
+          `Creazione scheda evento non riuscita (${res.status}).`,
+      ),
+    );
+  }
+
+  const inquiry = pickEventInquiryFromApiPayload(payload);
+
+  if (!inquiry) {
+    throw new Error("Scheda evento creata ma risposta non leggibile.");
+  }
+
+  return inquiry;
+}
 function buildPdfPrintHtml(params: {
   restaurantName: string;
   logoUrl: string;
@@ -893,25 +1028,43 @@ export default function EventMenuBuilderPage() {
       setDocxError("");
       setPdfError("");
 
-      const inquiryRes = await supabase
-        .from("event_inquiries")
-        .select("id, restaurant_id")
-        .eq("id", linkedEventSheetId)
-        .maybeSingle<EventInquiryRow>();
+      let inquiry: EventInquiryRow;
 
-      if (cancelled) return;
+      try {
+        inquiry = await loadEventInquiryFromApi(linkedEventSheetId);
+      } catch (error) {
+        if (cancelled) return;
 
-      if (inquiryRes.error || !inquiryRes.data?.restaurant_id) {
         setRestaurantId("");
         setExistingMenuId("");
         setLoadError(
-          "Scheda evento non trovata o non accessibile. Salvataggio menu bloccato.",
+          error instanceof Error
+            ? error.message
+            : "Scheda evento non trovata o non accessibile. Salvataggio menu bloccato.",
         );
         setLoadingExisting(false);
         return;
       }
 
-      setRestaurantId(inquiryRes.data.restaurant_id);
+      if (cancelled) return;
+
+      setRestaurantId(inquiry.restaurant_id);
+
+      if (inquiry.full_name && !displayClientName) {
+        setDisplayClientName(inquiry.full_name);
+      }
+
+      if (inquiry.preferred_date && !displayEventDate) {
+        setDisplayEventDate(inquiry.preferred_date);
+      }
+
+      if (
+        typeof inquiry.guests_total === "number" &&
+        inquiry.guests_total > 0 &&
+        !displayGuests
+      ) {
+        setDisplayGuests(String(inquiry.guests_total));
+      }
 
       const menuRes = await supabase
         .from("event_menus")
@@ -919,7 +1072,7 @@ export default function EventMenuBuilderPage() {
           "id, inquiry_id, restaurant_id, name, notes, items, template_id, created_at, updated_at",
         )
         .eq("inquiry_id", linkedEventSheetId)
-        .eq("restaurant_id", inquiryRes.data.restaurant_id)
+        .eq("restaurant_id", inquiry.restaurant_id)
         .order("updated_at", { ascending: false })
         .limit(1);
 
@@ -953,7 +1106,13 @@ export default function EventMenuBuilderPage() {
     return () => {
       cancelled = true;
     };
-  }, [linkedEventSheetId, initialTitle]);
+  }, [
+    linkedEventSheetId,
+    initialTitle,
+    displayClientName,
+    displayEventDate,
+    displayGuests,
+  ]);
 
   async function handleCreateQuickEventSheet() {
     if (linkedEventSheetId) {
@@ -1010,16 +1169,26 @@ export default function EventMenuBuilderPage() {
       source: "manual_builder",
     };
 
-    const { data, error } = await supabase
-      .from("event_inquiries")
-      .insert(payload)
-      .select("id, restaurant_id")
-      .single<EventInquiryRow>();
+    let data: EventInquiryRow;
 
-    if (error || !data?.id || !data.restaurant_id) {
+    try {
+      data = await createQuickEventInquiryFromApi({
+        restaurantId,
+        fullName,
+        phone: payload.phone,
+        email: payload.email,
+        preferredDate: payload.preferred_date,
+        preferredTime: payload.preferred_time,
+        adults,
+        children,
+        message: payload.message,
+      });
+    } catch (error) {
       setQuickCreateBusy(false);
       setQuickCreateError(
-        error?.message || "Creazione scheda evento non riuscita.",
+        error instanceof Error
+          ? error.message
+          : "Creazione scheda evento non riuscita.",
       );
       return;
     }
