@@ -391,6 +391,146 @@ const ACTIVE_COLUMNS: InquiryColumn[] = [
   },
 ];
 
+function ClosedInquiryRow(props: {
+  item: EventInquiryRow;
+  busy: boolean;
+  onOpen: () => void;
+  onSetStatus: (status: InquiryStatusUI) => void;
+}) {
+  const { item, busy, onOpen, onSetStatus } = props;
+
+  const status = asStatusUI(item.status);
+  const pax = getPax(item);
+  const eventLabel = eventLabelFromInquiry(item);
+  const wa = whatsappHref(item.phone, buildContactText(item));
+  const mail = mailtoHref(
+    item.email,
+    "Richiesta preventivo evento",
+    buildContactText(item),
+  );
+  const phoneOk = Boolean(normalizePhoneForLinks(item.phone));
+  const emailOk = Boolean(safeText(item.email));
+
+  return (
+    <div className="group rounded-2xl bg-slate-950/55 px-3 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] ring-1 ring-white/[0.035] transition hover:bg-slate-950/75 hover:ring-white/[0.07]">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="min-w-0 flex-1 text-left"
+        >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className={`h-2.5 w-2.5 rounded-full ${statusDotCls(status)}`} />
+            <span className="font-black text-slate-100">
+              {safeText(item.full_name) || "Cliente senza nome"}
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-black ${statusPillCls(
+                status,
+              )}`}
+            >
+              {statusIcon(status)}
+              {STATUS_SHORT_LABEL[status]}
+            </span>
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-400">
+            {item.phone ? (
+              <span className="inline-flex items-center gap-1.5">
+                <Phone className="h-3.5 w-3.5 text-slate-500" />
+                {item.phone}
+              </span>
+            ) : null}
+
+            {item.email ? (
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <Mail className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                <span className="truncate">{item.email}</span>
+              </span>
+            ) : null}
+
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarDays className="h-3.5 w-3.5 text-slate-500" />
+              {fmtDateOnly(item.preferred_date)}
+            </span>
+
+            <span className="inline-flex items-center gap-1.5">
+              <Clock4 className="h-3.5 w-3.5 text-slate-500" />
+              {fmtTimeHHMM(item.preferred_time)}
+            </span>
+
+            <span className="inline-flex items-center gap-1.5">
+              <UsersRound className="h-3.5 w-3.5 text-slate-500" />
+              {pax}
+            </span>
+
+            <span className="font-semibold text-slate-300">{eventLabel}</span>
+          </div>
+        </button>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <a
+            href={wa || "#"}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-black transition ${
+              phoneOk
+                ? "bg-emerald-400/10 text-emerald-100 hover:bg-emerald-400/16"
+                : "pointer-events-none cursor-not-allowed bg-white/[0.035] text-slate-600"
+            }`}
+            title="Apri WhatsApp"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            WhatsApp
+          </a>
+
+          <a
+            href={mail || "#"}
+            onClick={(e) => e.stopPropagation()}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-black transition ${
+              emailOk
+                ? "bg-violet-400/10 text-violet-100 hover:bg-violet-400/16"
+                : "pointer-events-none cursor-not-allowed bg-white/[0.035] text-slate-600"
+            }`}
+            title="Invia email"
+          >
+            <AtSign className="h-3.5 w-3.5" />
+            Email
+          </a>
+
+          {status !== "closed" ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSetStatus("closed");
+              }}
+              className="rounded-xl bg-slate-500/10 px-2.5 py-1.5 text-[11px] font-black text-slate-200 transition hover:bg-slate-500/16 disabled:opacity-50"
+            >
+              Chiudi
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.045] px-2.5 py-1.5 text-[11px] font-black text-slate-300 transition hover:bg-white/[0.08] hover:text-slate-100"
+          >
+            Dettagli
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function InquiryCard(props: {
   item: EventInquiryRow;
   busy: boolean;
@@ -1113,38 +1253,48 @@ export default function AdminEventInquiriesPage() {
             </div>
 
             {closedItems.length > 0 ? (
-              <div className="mt-5 rounded-3xl border border-white/10 bg-white/[0.025] p-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <Archive className="h-4 w-4 text-slate-400" />
-                      <h2 className="text-base font-black text-slate-100">
-                        Chiuse e annullate
-                      </h2>
-                    </div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Richieste già archiviate, tenute separate dal lavoro aperto.
-                    </p>
-                  </div>
+  <div className="mt-5 overflow-hidden rounded-[2rem] bg-white/[0.018] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] ring-1 ring-white/[0.04]">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-1 py-1">
+      <div>
+        <div className="flex items-center gap-2">
+          <Archive className="h-4 w-4 text-slate-500" />
+          <h2 className="text-sm font-black text-slate-200">
+            Chiuse e annullate
+          </h2>
+          <span className="rounded-full bg-white/[0.055] px-2 py-0.5 text-[11px] font-black text-slate-300">
+            {closedCount}
+          </span>
+        </div>
+        <p className="mt-1 text-[12px] text-slate-600">
+          Archivio delle richieste non più aperte.
+        </p>
+      </div>
 
-                  <span className="rounded-full border border-white/10 bg-black/15 px-2.5 py-1 text-xs font-bold text-slate-300">
-                    {closedCount}
-                  </span>
-                </div>
+      <button
+        type="button"
+        onClick={() => {
+          setPage(1);
+          setStatus("all");
+        }}
+        className="rounded-xl bg-white/[0.04] px-3 py-2 text-[11px] font-black text-slate-300 transition hover:bg-white/[0.08] hover:text-slate-100"
+      >
+        Vedi tutto
+      </button>
+    </div>
 
-                <div className="grid gap-3 lg:grid-cols-2">
-                  {closedItems.map((item) => (
-                    <InquiryCard
-                      key={item.id}
-                      item={item}
-                      busy={busyId === item.id}
-                      onOpen={() => setSelectedId(item.id)}
-                      onSetStatus={(next) => void setInquiryStatus(item.id, next)}
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : null}
+    <div className="mt-3 max-h-[260px] space-y-2 overflow-y-auto pr-1">
+      {closedItems.map((item) => (
+        <ClosedInquiryRow
+          key={item.id}
+          item={item}
+          busy={busyId === item.id}
+          onOpen={() => setSelectedId(item.id)}
+          onSetStatus={(next) => void setInquiryStatus(item.id, next)}
+        />
+      ))}
+    </div>
+  </div>
+) : null}
           </>
         )}
       </section>
