@@ -26,7 +26,6 @@ import {
   ChevronRight,
   Inbox,
   Archive,
-  Sparkles,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -146,18 +145,18 @@ function statusPillCls(s: InquiryStatusUI) {
 
 function statusColumnCls(s: InquiryStatusUI) {
   if (s === "new") {
-    return "border-amber-400/20 bg-amber-400/[0.035]";
+    return "bg-amber-400/[0.045]";
   }
   if (s === "contacted") {
-    return "border-sky-400/20 bg-sky-400/[0.035]";
+    return "bg-sky-400/[0.045]";
   }
   if (s === "confirmed") {
-    return "border-emerald-400/20 bg-emerald-400/[0.035]";
+    return "bg-emerald-400/[0.045]";
   }
   if (s === "cancelled") {
-    return "border-rose-400/15 bg-rose-400/[0.025]";
+    return "bg-rose-400/[0.035]";
   }
-  return "border-slate-600/30 bg-slate-500/[0.025]";
+  return "bg-slate-500/[0.035]";
 }
 
 function statusDotCls(s: InquiryStatusUI) {
@@ -401,33 +400,51 @@ function InquiryCard(props: {
   const area = areaLabelFromInquiry(item);
   const eventLabel = eventLabelFromInquiry(item);
 
+  const accent =
+    status === "new"
+      ? "from-amber-300/24 via-amber-300/8 to-transparent"
+      : status === "contacted"
+        ? "from-sky-300/24 via-sky-300/8 to-transparent"
+        : status === "confirmed"
+          ? "from-emerald-300/24 via-emerald-300/8 to-transparent"
+          : status === "cancelled"
+            ? "from-rose-300/18 via-rose-300/6 to-transparent"
+            : "from-slate-300/14 via-slate-300/5 to-transparent";
+
+  const actionSoft =
+    "inline-flex items-center gap-2 rounded-2xl px-3 py-2 text-xs font-black transition active:scale-[0.98]";
+
   return (
-    <article className="group rounded-3xl border border-white/10 bg-slate-950/55 p-4 shadow-[0_18px_55px_rgba(0,0,0,0.24)] transition hover:-translate-y-0.5 hover:border-white/16 hover:bg-slate-950/75">
+    <article className="group relative overflow-hidden rounded-[1.75rem] bg-slate-950/72 p-4 shadow-[0_18px_60px_rgba(0,0,0,0.32)] transition duration-200 hover:-translate-y-0.5 hover:bg-slate-950/88 hover:shadow-[0_26px_80px_rgba(0,0,0,0.42)]">
+      <div
+        className={`pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b ${accent}`}
+      />
+
       <button
         type="button"
         onClick={onOpen}
-        className="block w-full text-left"
+        className="relative block w-full text-left"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className={`h-2.5 w-2.5 rounded-full ${statusDotCls(status)}`} />
-              <p className="truncate text-base font-black tracking-tight text-slate-50">
+              <p className="truncate text-[15px] font-black tracking-tight text-slate-50">
                 {safeText(item.full_name) || "Cliente senza nome"}
               </p>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-400">
               {item.phone ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1">
-                  <Phone className="h-3.5 w-3.5" />
+                <span className="inline-flex items-center gap-1.5">
+                  <Phone className="h-3.5 w-3.5 text-slate-500" />
                   {item.phone}
                 </span>
               ) : null}
 
               {item.email ? (
-                <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1">
-                  <Mail className="h-3.5 w-3.5 shrink-0" />
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                   <span className="truncate">{item.email}</span>
                 </span>
               ) : null}
@@ -435,7 +452,7 @@ function InquiryCard(props: {
           </div>
 
           <span
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${statusPillCls(
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-black ${statusPillCls(
               status,
             )}`}
           >
@@ -444,68 +461,57 @@ function InquiryCard(props: {
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-              Data
-            </div>
-            <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-slate-100">
-              <CalendarDays className="h-4 w-4 text-slate-400" />
-              {fmtDateOnly(item.preferred_date)}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-              Ora
-            </div>
-            <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-slate-100">
-              <Clock4 className="h-4 w-4 text-slate-400" />
-              {fmtTimeHHMM(item.preferred_time)}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-              Persone
-            </div>
-            <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-slate-100">
-              <UsersRound className="h-4 w-4 text-slate-400" />
-              {pax}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-3 rounded-2xl border border-white/10 bg-black/10 p-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-200">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <Sparkles className="h-4 w-4 text-slate-400" />
-              {eventLabel}
-            </span>
-            {area ? (
-              <span className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-slate-300">
-                {area}
+        <div className="mt-4 grid grid-cols-[1fr_auto] gap-3 rounded-[1.35rem] bg-white/[0.045] p-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-bold text-slate-100">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays className="h-4 w-4 text-slate-500" />
+                {fmtDateOnly(item.preferred_date)}
               </span>
-            ) : null}
+
+              <span className="inline-flex items-center gap-1.5">
+                <Clock4 className="h-4 w-4 text-slate-500" />
+                {fmtTimeHHMM(item.preferred_time)}
+              </span>
+
+              <span className="inline-flex items-center gap-1.5">
+                <UsersRound className="h-4 w-4 text-slate-500" />
+                {pax}
+              </span>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="truncate text-sm font-semibold text-slate-300">
+                {eventLabel}
+              </span>
+
+              {area ? (
+                <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-bold text-slate-300">
+                  {area}
+                </span>
+              ) : null}
+            </div>
           </div>
 
-          {item.message ? (
-            <p className="mt-2 line-clamp-2 text-sm leading-5 text-slate-400">
-              {item.message}
-            </p>
-          ) : null}
+          <ChevronRight className="mt-1 h-5 w-5 text-slate-600 transition group-hover:translate-x-0.5 group-hover:text-slate-300" />
         </div>
+
+        {item.message ? (
+          <p className="mt-3 line-clamp-2 text-sm leading-5 text-slate-400">
+            {item.message}
+          </p>
+        ) : null}
       </button>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="relative mt-4 flex flex-wrap items-center gap-2">
         <Link
           href={sheetHref}
           prefetch={false}
           onClick={(e) => e.stopPropagation()}
-          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+          className={`${actionSoft} ${
             hasSheet
-              ? "border-cyan-400/30 bg-cyan-400/10 text-cyan-100 hover:bg-cyan-400/16"
-              : "border-emerald-400/30 bg-emerald-400/10 text-emerald-100 hover:bg-emerald-400/16"
+              ? "bg-cyan-400/12 text-cyan-100 hover:bg-cyan-400/18"
+              : "bg-emerald-400/12 text-emerald-100 hover:bg-emerald-400/18"
           }`}
           title={hasSheet ? "Apri scheda evento" : "Crea scheda evento"}
         >
@@ -518,10 +524,10 @@ function InquiryCard(props: {
           target="_blank"
           rel="noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+          className={`${actionSoft} ${
             phoneOk
-              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-100 hover:bg-emerald-400/16"
-              : "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-600"
+              ? "bg-emerald-400/12 text-emerald-100 hover:bg-emerald-400/18"
+              : "pointer-events-none cursor-not-allowed bg-white/[0.035] text-slate-600"
           }`}
           title="Apri WhatsApp"
         >
@@ -532,10 +538,10 @@ function InquiryCard(props: {
         <a
           href={mail || "#"}
           onClick={(e) => e.stopPropagation()}
-          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+          className={`${actionSoft} ${
             emailOk
-              ? "border-violet-400/30 bg-violet-400/10 text-violet-100 hover:bg-violet-400/16"
-              : "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-600"
+              ? "bg-violet-400/12 text-violet-100 hover:bg-violet-400/18"
+              : "pointer-events-none cursor-not-allowed bg-white/[0.035] text-slate-600"
           }`}
           title="Invia email"
         >
@@ -549,7 +555,7 @@ function InquiryCard(props: {
             e.stopPropagation();
             onOpen();
           }}
-          className="ml-auto inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/[0.07]"
+          className="ml-auto inline-flex items-center gap-2 rounded-2xl bg-white/[0.045] px-3 py-2 text-xs font-black text-slate-300 transition hover:bg-white/[0.08] hover:text-slate-100 active:scale-[0.98]"
         >
           Dettagli
           <ChevronRight className="h-4 w-4" />
@@ -557,7 +563,7 @@ function InquiryCard(props: {
       </div>
 
       {status !== "confirmed" && status !== "cancelled" && status !== "closed" ? (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
+        <div className="relative mt-3 flex flex-wrap items-center gap-2 pt-1">
           {status === "new" ? (
             <button
               type="button"
@@ -566,7 +572,7 @@ function InquiryCard(props: {
                 e.stopPropagation();
                 onSetStatus("contacted");
               }}
-              className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs font-bold text-sky-100 transition hover:bg-sky-400/16 disabled:opacity-50"
+              className="rounded-2xl bg-sky-400/12 px-3 py-2 text-xs font-black text-sky-100 transition hover:bg-sky-400/18 disabled:opacity-50"
             >
               In lavorazione
             </button>
@@ -579,7 +585,7 @@ function InquiryCard(props: {
               e.stopPropagation();
               onSetStatus("confirmed");
             }}
-            className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-bold text-emerald-100 transition hover:bg-emerald-400/16 disabled:opacity-50"
+            className="rounded-2xl bg-emerald-400/12 px-3 py-2 text-xs font-black text-emerald-100 transition hover:bg-emerald-400/18 disabled:opacity-50"
           >
             Conferma
           </button>
@@ -591,7 +597,7 @@ function InquiryCard(props: {
               e.stopPropagation();
               onSetStatus("cancelled");
             }}
-            className="rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2 text-xs font-bold text-rose-100 transition hover:bg-rose-400/16 disabled:opacity-50"
+            className="rounded-2xl bg-rose-400/10 px-3 py-2 text-xs font-black text-rose-100 transition hover:bg-rose-400/16 disabled:opacity-50"
           >
             Annulla
           </button>
@@ -1020,12 +1026,12 @@ export default function AdminEventInquiriesPage() {
                 }
 
                 return (
-                  <div
-                    key={column.key}
-                    className={`rounded-3xl border p-3 ${statusColumnCls(
-                      column.key,
-                    )}`}
-                  >
+                 <div
+  key={column.key}
+  className={`rounded-[2rem] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] ${statusColumnCls(
+    column.key,
+  )}`}
+>
                     <div className="mb-3 flex items-start justify-between gap-3 px-1">
                       <div>
                         <div className="flex items-center gap-2">
@@ -1050,7 +1056,7 @@ export default function AdminEventInquiriesPage() {
 
                     <div className="space-y-3">
                       {rows.length === 0 ? (
-                        <div className="rounded-3xl border border-dashed border-white/10 bg-black/10 p-6 text-center text-sm text-slate-500">
+                        <div className="rounded-3xl bg-black/10 p-6 text-center text-sm text-slate-500">
                           Nessuna richiesta qui.
                         </div>
                       ) : (
