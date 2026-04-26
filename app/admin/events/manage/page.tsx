@@ -1,28 +1,29 @@
-//app/admin/events/manage/page.tsx
+// app/admin/events/manage/page.tsx
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Calendar,
-  Users2,
-  Phone,
-  Mail,
-  ArrowRight,
-  ChevronRight,
-  LayoutList,
-  Search,
-  MessageSquare,
-  CheckCircle2,
-  Clock3,
   AlertTriangle,
   Archive,
-  Plus,
-  FileText,
+  ArrowRight,
+  Calendar,
   CalendarRange,
-  UtensilsCrossed,
+  CheckCircle2,
+  Clock3,
   ExternalLink,
+  FileText,
+  LayoutList,
+  Mail,
+  MessageSquare,
+  Phone,
+  Plus,
+  Search,
+  Sparkles,
+  Users2,
+  UtensilsCrossed,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -43,14 +44,29 @@ type Inquiry = {
 };
 
 type TimeFilter = "all" | "today" | "future" | "past";
-type StatusFilter = "all" | "followup" | "confirmed" | "archived";
-type ViewMode = "list" | "calendar";
+type ViewMode = "board" | "calendar";
+type WorkLane = "new" | "working" | "confirmed" | "archived";
 
 type CommunicationPreview = {
   label: string;
   text: string;
   at: string | null;
 };
+
+type BoardColumnDef = {
+  lane: Exclude<WorkLane, "archived">;
+  title: string;
+  subtitle: string;
+  emptyText: string;
+  icon: ReactNode;
+  shellClass: string;
+  badgeClass: string;
+  ctaLabel: string;
+};
+
+function cx(...parts: Array<string | false | null | undefined>) {
+  return parts.filter(Boolean).join(" ");
+}
 
 function safeString(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -100,6 +116,14 @@ function normalizeInquiryRow(value: unknown): Inquiry | null {
     updated_at: safeString(row.updated_at),
     meta: safeRecord(row.meta),
   };
+}
+
+function normalizeSearchText(value: unknown): string {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 }
 
 function pickTimestamp(input: Record<string, unknown>): string | null {
@@ -168,9 +192,7 @@ function getMetaCommunicationCandidates(
 
 function extractCommunicationPreview(item: Inquiry): CommunicationPreview | null {
   const initialMessage = safeString(item.message);
-  const meta = safeRecord(item.meta);
-  const metaItems = getMetaCommunicationCandidates(meta);
-
+  const metaItems = getMetaCommunicationCandidates(item.meta);
   const candidates: CommunicationPreview[] = [];
 
   if (initialMessage) {
@@ -181,8 +203,8 @@ function extractCommunicationPreview(item: Inquiry): CommunicationPreview | null
     });
   }
 
-  for (let i = 0; i < metaItems.length; i += 1) {
-    const record = safeRecord(metaItems[i]);
+  for (const metaItem of metaItems) {
+    const record = safeRecord(metaItem);
     if (!record) continue;
 
     const body = pickBody(record);
@@ -206,19 +228,10 @@ function extractCommunicationPreview(item: Inquiry): CommunicationPreview | null
   return candidates[0] || null;
 }
 
-function normalizeSearchText(value: unknown): string {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
 function getMetaSearchParts(meta: Record<string, unknown> | null): string[] {
   if (!meta) return [];
 
   const parts: string[] = [];
-
   const directKeys = [
     "notes",
     "internal_notes",
@@ -234,6 +247,11 @@ function getMetaSearchParts(meta: Record<string, unknown> | null): string[] {
     "eventType",
     "last_contact_result",
     "lastContactResult",
+    "area",
+    "area_name",
+    "areaName",
+    "preferred_area",
+    "preferredArea",
   ];
 
   for (const key of directKeys) {
@@ -252,8 +270,8 @@ function getMetaSearchParts(meta: Record<string, unknown> | null): string[] {
 
         const rec = safeRecord(item);
         if (rec) {
-          const body = pickBody(rec);
           const title = pickTitle(rec);
+          const body = pickBody(rec);
           if (title) parts.push(title);
           if (body) parts.push(body);
         }
@@ -263,8 +281,8 @@ function getMetaSearchParts(meta: Record<string, unknown> | null): string[] {
 
     const rec = safeRecord(value);
     if (rec) {
-      const body = pickBody(rec);
       const title = pickTitle(rec);
+      const body = pickBody(rec);
       if (title) parts.push(title);
       if (body) parts.push(body);
     }
@@ -289,7 +307,6 @@ function getMetaSearchParts(meta: Record<string, unknown> | null): string[] {
 
 function getSearchIndex(item: Inquiry): string {
   const communicationPreview = extractCommunicationPreview(item);
-  const meta = safeRecord(item.meta);
 
   return normalizeSearchText(
     [
@@ -306,7 +323,8 @@ function getSearchIndex(item: Inquiry): string {
       communicationPreview?.at,
       item.created_at,
       item.updated_at,
-      ...getMetaSearchParts(meta),
+      getAreaLabel(item),
+      ...getMetaSearchParts(item.meta),
     ].join(" "),
   );
 }
@@ -335,81 +353,40 @@ function statusLabel(status: string | null) {
   return "Da richiamare";
 }
 
-function getStatusBucket(status: string | null): StatusFilter {
+function getWorkLane(status: string | null): WorkLane {
   const s = String(status || "").trim().toLowerCase();
 
+  if (s === "contacted") return "working";
   if (s === "confirmed") return "confirmed";
   if (s === "closed" || s === "cancelled" || s === "canceled") return "archived";
-  return "followup";
+  return "new";
 }
 
 function statusChipCls(status: string | null) {
-  const s = String(status || "").trim().toLowerCase();
+  const lane = getWorkLane(status);
 
-  if (s === "confirmed") {
-    return "border-emerald-500/30 bg-emerald-500/15 text-emerald-200";
-  }
-  if (s === "contacted") {
-    return "border-sky-500/30 bg-sky-500/15 text-sky-200";
-  }
-  if (s === "cancelled" || s === "canceled") {
-    return "border-rose-500/30 bg-rose-500/15 text-rose-200";
-  }
-  if (s === "closed") {
-    return "border-slate-500/30 bg-slate-500/15 text-slate-300";
+  if (lane === "confirmed") {
+    return "border-emerald-400/30 bg-emerald-500/15 text-emerald-100";
   }
 
-  return "border-amber-500/30 bg-amber-500/15 text-amber-200";
+  if (lane === "working") {
+    return "border-sky-400/30 bg-sky-500/15 text-sky-100";
+  }
+
+  if (lane === "archived") {
+    return "border-slate-400/20 bg-slate-500/12 text-slate-300";
+  }
+
+  return "border-amber-400/30 bg-amber-500/15 text-amber-100";
 }
 
-const STATUS_PANEL_ICONS = {
-  followup: Clock3,
-  confirmed: CheckCircle2,
-  archived: Archive,
-} as const;
+function statusDotCls(status: string | null) {
+  const lane = getWorkLane(status);
 
-function statusPanelCls(statusFilter: Exclude<StatusFilter, "all">) {
-  if (statusFilter === "followup") {
-    return "border-amber-500/20 bg-gradient-to-br from-amber-500/[0.08] via-white/[0.03] to-white/[0.02]";
-  }
-  if (statusFilter === "confirmed") {
-    return "border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.08] via-white/[0.03] to-white/[0.02]";
-  }
-  return "border-slate-500/20 bg-gradient-to-br from-slate-500/[0.10] via-white/[0.03] to-white/[0.02]";
-}
-
-function statusPanelTitle(statusFilter: Exclude<StatusFilter, "all">) {
-  if (statusFilter === "followup") return "Da seguire";
-  if (statusFilter === "confirmed") return "Confermate";
-  return "Archivio";
-}
-
-function statusPanelText(statusFilter: Exclude<StatusFilter, "all">) {
-  if (statusFilter === "followup") {
-    return "Schede da richiamare o ancora in lavorazione.";
-  }
-  if (statusFilter === "confirmed") {
-    return "Schede confermate, pronte per il passo operativo successivo.";
-  }
-  return "Schede chiuse o annullate, utili come storico.";
-}
-
-function statusPanelAccent(statusFilter: Exclude<StatusFilter, "all">) {
-  if (statusFilter === "followup") return "text-amber-200";
-  if (statusFilter === "confirmed") return "text-emerald-200";
-  return "text-slate-300";
-}
-
-function cardAccentCls(status: string | null) {
-  const bucket = getStatusBucket(status);
-
-  if (bucket === "followup") {
-    return "border-l-4 border-l-amber-400";
-  }
-  if (bucket === "confirmed") {
-    return "border-l-4 border-l-emerald-400";
-  }
-  return "border-l-4 border-l-slate-500";
+  if (lane === "confirmed") return "bg-emerald-300";
+  if (lane === "working") return "bg-sky-300";
+  if (lane === "archived") return "bg-slate-400";
+  return "bg-amber-300";
 }
 
 function formatDateLabel(date: string | null) {
@@ -428,26 +405,23 @@ function formatDateLabel(date: string | null) {
   const tomorrowKey = tomorrow.toISOString().slice(0, 10);
 
   if (key === todayKey) {
-    return `Oggi • ${d.toLocaleDateString("it-IT", {
+    return `Oggi, ${d.toLocaleDateString("it-IT", {
       day: "2-digit",
       month: "long",
-      year: "numeric",
     })}`;
   }
 
   if (key === tomorrowKey) {
-    return `Domani • ${d.toLocaleDateString("it-IT", {
+    return `Domani, ${d.toLocaleDateString("it-IT", {
       day: "2-digit",
       month: "long",
-      year: "numeric",
     })}`;
   }
 
   return d.toLocaleDateString("it-IT", {
-    weekday: "long",
+    weekday: "short",
     day: "2-digit",
     month: "long",
-    year: "numeric",
   });
 }
 
@@ -465,6 +439,16 @@ function formatDateTimeLabel(value: string | null | undefined) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function formatTimeLabel(time: string | null) {
+  const s = String(time || "").trim();
+  if (!s) return "Ora da definire";
+
+  const match = s.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return s;
+
+  return `${String(match[1]).padStart(2, "0")}:${match[2]}`;
 }
 
 function sortTime(a: string | null, b: string | null) {
@@ -489,11 +473,23 @@ function compareDateGroups(a: string, b: string) {
   if (pa !== pb) return pa - pb;
 
   const kindA = groupDateKind(a);
-  if (kindA === "past") {
-    return b.localeCompare(a);
-  }
+  if (kindA === "past") return b.localeCompare(a);
 
   return a.localeCompare(b);
+}
+
+function getAreaLabel(item: Inquiry) {
+  const meta = item.meta;
+  if (!meta) return "";
+
+  return (
+    safeString(meta.area_name) ||
+    safeString(meta.areaName) ||
+    safeString(meta.area) ||
+    safeString(meta.preferred_area) ||
+    safeString(meta.preferredArea) ||
+    ""
+  );
 }
 
 function getMenuBuilderHref(item: Inquiry) {
@@ -513,418 +509,6 @@ function getBookingsHref(item: Inquiry) {
   qp.set("inquiryId", item.id);
   if (item.event_id) qp.set("eventId", item.event_id);
   return `/admin/events/bookings?${qp.toString()}`;
-}
-
-function FilterButton({
-  active,
-  label,
-  count,
-  onClick,
-}: {
-  active: boolean;
-  label: string;
-  count: number;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={[
-        "inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm transition",
-        active
-          ? "border-cyan-500/30 bg-cyan-500/15 text-cyan-100"
-          : "border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.06]",
-      ].join(" ")}
-    >
-      <span>{label}</span>
-      <span
-        className={[
-          "rounded-full px-2 py-0.5 text-[11px]",
-          active ? "bg-cyan-400/20 text-cyan-100" : "bg-white/5 text-slate-400",
-        ].join(" ")}
-      >
-        {count}
-      </span>
-    </button>
-  );
-}
-
-function ViewToggleButton({
-  active,
-  label,
-  icon,
-  onClick,
-}: {
-  active: boolean;
-  label: string;
-  icon: JSX.Element;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={[
-        "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm transition",
-        active
-          ? "border-cyan-500/30 bg-cyan-500/15 text-cyan-100"
-          : "border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.06]",
-      ].join(" ")}
-    >
-      {icon}
-      {label}
-    </button>
-  );
-}
-
-function StatusOverviewButton({
-  bucket,
-  active,
-  count,
-  onClick,
-}: {
-  bucket: Exclude<StatusFilter, "all">;
-  active: boolean;
-  count: number;
-  onClick: () => void;
-}) {
-  const StatusIcon = STATUS_PANEL_ICONS[bucket];
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={[
-        "rounded-3xl border p-4 text-left transition",
-        statusPanelCls(bucket),
-        active ? "ring-2 ring-cyan-400/25" : "hover:bg-white/[0.05]",
-      ].join(" ")}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div
-            className={[
-              "inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em]",
-              statusPanelAccent(bucket),
-            ].join(" ")}
-          >
-            <StatusIcon className="h-3.5 w-3.5" />
-            {statusPanelTitle(bucket)}
-          </div>
-
-          <div className="mt-3 text-3xl font-black text-slate-50">{count}</div>
-          <p className="mt-2 text-sm text-slate-400">{statusPanelText(bucket)}</p>
-        </div>
-
-        <div className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-slate-300">
-          {active ? "Attivo" : "Apri"}
-        </div>
-      </div>
-    </button>
-  );
-}
-
-function InquiryCard({ item }: { item: Inquiry }) {
-  const communicationPreview = extractCommunicationPreview(item);
-  const menuHref = getMenuBuilderHref(item);
-  const bookingsHref = getBookingsHref(item);
-  const hasBookings = Boolean(item.event_id);
-
-  return (
-    <div
-      className={[
-        "group rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:bg-white/[0.05]",
-        cardAccentCls(item.status),
-      ].join(" ")}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="text-base font-bold text-slate-50">
-              {item.full_name || "Cliente"}
-            </div>
-
-            <span
-              className={`rounded-full border px-2 py-0.5 text-[11px] ${statusChipCls(
-                item.status,
-              )}`}
-            >
-              {statusLabel(item.status)}
-            </span>
-          </div>
-
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            <div className="rounded-2xl border border-cyan-500/15 bg-cyan-500/[0.06] px-3 py-2 text-xs text-slate-200">
-              <div className="mb-1 inline-flex items-center gap-1 text-cyan-200/80">
-                <Calendar className="h-3 w-3" />
-                Data
-              </div>
-              <div className="font-medium">{formatDateLabel(item.preferred_date)}</div>
-            </div>
-
-            <div className="rounded-2xl border border-amber-500/15 bg-amber-500/[0.06] px-3 py-2 text-xs text-slate-200">
-              <div className="mb-1 inline-flex items-center gap-1 text-amber-200/80">
-                <Clock3 className="h-3 w-3" />
-                Orario
-              </div>
-              <div className="font-medium">{item.preferred_time || "Da definire"}</div>
-            </div>
-
-            <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] px-3 py-2 text-xs text-slate-200">
-              <div className="mb-1 inline-flex items-center gap-1 text-emerald-200/80">
-                <Users2 className="h-3 w-3" />
-                Coperti
-              </div>
-              <div className="font-medium">
-                {typeof item.guests_total === "number"
-                  ? item.guests_total
-                  : "Da definire"}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
-            {item.phone ? (
-              <span className="inline-flex items-center gap-1">
-                <Phone className="h-3 w-3" />
-                {item.phone}
-              </span>
-            ) : null}
-
-            {item.email ? (
-              <span className="inline-flex items-center gap-1">
-                <Mail className="h-3 w-3" />
-                {item.email}
-              </span>
-            ) : null}
-          </div>
-
-          {communicationPreview ? (
-            <div className="mt-3 rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-3">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-violet-200/80">
-                <MessageSquare className="h-3.5 w-3.5" />
-                Ultimo contatto
-                <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 normal-case tracking-normal text-slate-300">
-                  {communicationPreview.label}
-                </span>
-              </div>
-
-              <div className="mt-2 line-clamp-2 text-sm leading-5 text-slate-200">
-                {communicationPreview.text}
-              </div>
-
-              <div className="mt-2 text-[11px] text-slate-500">
-                {formatDateTimeLabel(communicationPreview.at)}
-              </div>
-            </div>
-          ) : item.message ? (
-            <div className="mt-3 rounded-2xl border border-white/10 bg-black/10 p-3">
-              <div className="mb-2 text-[11px] uppercase tracking-[0.14em] text-slate-500">
-                Richiesta cliente
-              </div>
-              <div className="line-clamp-2 text-sm leading-5 text-slate-300">
-                {item.message}
-              </div>
-            </div>
-          ) : (
-            <div className="mt-3 rounded-2xl border border-dashed border-white/10 bg-black/10 p-3 text-xs text-slate-500">
-              Nessun contatto recente visibile.
-            </div>
-          )}
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link
-              href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
-              prefetch={false}
-              className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/20"
-            >
-              <FileText className="h-4 w-4" />
-              Apri scheda
-            </Link>
-
-            <Link
-              href={menuHref}
-              prefetch={false}
-              className="inline-flex items-center gap-2 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-100 hover:bg-violet-500/20"
-            >
-              <UtensilsCrossed className="h-4 w-4" />
-              Menu
-            </Link>
-
-            {hasBookings ? (
-              <Link
-                href={bookingsHref}
-                prefetch={false}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
-              >
-                <ExternalLink className="h-4 w-4" />
-                Check-in
-              </Link>
-            ) : (
-              <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-500">
-                <ExternalLink className="h-4 w-4" />
-                Check-in dopo collegamento evento
-              </span>
-            )}
-          </div>
-        </div>
-
-        <Link
-          href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
-          prefetch={false}
-          className="inline-flex shrink-0 items-center gap-1 text-xs text-slate-400 transition hover:text-slate-200"
-        >
-          Apri <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-function CalendarCard({ item }: { item: Inquiry }) {
-  const communicationPreview = extractCommunicationPreview(item);
-  const menuHref = getMenuBuilderHref(item);
-  const bookingsHref = getBookingsHref(item);
-  const hasBookings = Boolean(item.event_id);
-
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="text-base font-bold text-slate-50">
-              {item.full_name || "Cliente"}
-            </div>
-            <span
-              className={`rounded-full border px-2 py-0.5 text-[11px] ${statusChipCls(
-                item.status,
-              )}`}
-            >
-              {statusLabel(item.status)}
-            </span>
-          </div>
-
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-300">
-            <span className="inline-flex items-center gap-1">
-              <Clock3 className="h-4 w-4 text-slate-400" />
-              {item.preferred_time || "Da definire"}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Users2 className="h-4 w-4 text-slate-400" />
-              {typeof item.guests_total === "number" ? item.guests_total : "—"} coperti
-            </span>
-          </div>
-
-          {communicationPreview ? (
-            <div className="mt-3 line-clamp-2 text-xs text-slate-400">
-              Ultimo contatto: {communicationPreview.text}
-            </div>
-          ) : null}
-        </div>
-
-        <Link
-          href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
-          prefetch={false}
-          className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-200"
-        >
-          Apri <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link
-          href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
-          prefetch={false}
-          className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/20"
-        >
-          <FileText className="h-4 w-4" />
-          Scheda
-        </Link>
-
-        <Link
-          href={menuHref}
-          prefetch={false}
-          className="inline-flex items-center gap-2 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-100 hover:bg-violet-500/20"
-        >
-          <UtensilsCrossed className="h-4 w-4" />
-          Menu
-        </Link>
-
-        {hasBookings ? (
-          <Link
-            href={bookingsHref}
-            prefetch={false}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
-          >
-            <ExternalLink className="h-4 w-4" />
-            Check-in
-          </Link>
-        ) : (
-          <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-500">
-            <ExternalLink className="h-4 w-4" />
-            Check-in dopo collegamento evento
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function DateSection({
-  dateKey,
-  list,
-}: {
-  dateKey: string;
-  list: Inquiry[];
-}) {
-  if (!list.length) return null;
-
-  return (
-    <section className="mt-5">
-      <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-200">
-        <ChevronRight className="h-4 w-4 text-slate-500" />
-        <span>{formatDateLabel(dateKey)}</span>
-        <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-normal text-slate-400">
-          {list.length}
-        </span>
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-2">
-        {list.map((item) => (
-          <InquiryCard key={item.id} item={item} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function CalendarDateSection({
-  dateKey,
-  list,
-}: {
-  dateKey: string;
-  list: Inquiry[];
-}) {
-  if (!list.length) return null;
-
-  return (
-    <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-4">
-      <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-200">
-        <Calendar className="h-4 w-4 text-slate-400" />
-        <span>{formatDateLabel(dateKey)}</span>
-        <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-normal text-slate-400">
-          {list.length}
-        </span>
-      </div>
-
-      <div className="grid gap-3 xl:grid-cols-2">
-        {list.map((item) => (
-          <CalendarCard key={item.id} item={item} />
-        ))}
-      </div>
-    </section>
-  );
 }
 
 function groupRowsByDate(rows: Inquiry[]) {
@@ -953,66 +537,382 @@ function groupRowsByDate(rows: Inquiry[]) {
   });
 }
 
-function StatusSection({
-  bucket,
-  rows,
+function FilterButton({
+  active,
+  label,
+  count,
+  onClick,
 }: {
-  bucket: Exclude<StatusFilter, "all">;
-  rows: Inquiry[];
+  active: boolean;
+  label: string;
+  count: number;
+  onClick: () => void;
 }) {
-  if (!rows.length) return null;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(
+        "inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition",
+        active
+          ? "border-cyan-400/35 bg-cyan-500/15 text-cyan-50 shadow-[0_0_24px_rgba(34,211,238,0.08)]"
+          : "border-white/10 bg-white/[0.035] text-slate-300 hover:bg-white/[0.07]",
+      )}
+    >
+      <span>{label}</span>
+      <span
+        className={cx(
+          "rounded-full px-2 py-0.5 text-[11px]",
+          active ? "bg-cyan-400/20 text-cyan-50" : "bg-black/20 text-slate-400",
+        )}
+      >
+        {count}
+      </span>
+    </button>
+  );
+}
 
-  const StatusIcon = STATUS_PANEL_ICONS[bucket];
-  const grouped = groupRowsByDate(rows);
+function ViewToggleButton({
+  active,
+  label,
+  icon,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  icon: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(
+        "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm font-semibold transition",
+        active
+          ? "border-cyan-400/35 bg-cyan-500/15 text-cyan-50"
+          : "border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]",
+      )}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+function MetricCard({
+  label,
+  value,
+  help,
+  tone,
+  icon,
+}: {
+  label: string;
+  value: number;
+  help: string;
+  tone: "cyan" | "amber" | "sky" | "emerald";
+  icon: ReactNode;
+}) {
+  const toneClass =
+    tone === "cyan"
+      ? "border-cyan-400/20 bg-cyan-500/[0.07] text-cyan-100"
+      : tone === "amber"
+        ? "border-amber-400/20 bg-amber-500/[0.07] text-amber-100"
+        : tone === "sky"
+          ? "border-sky-400/20 bg-sky-500/[0.07] text-sky-100"
+          : "border-emerald-400/20 bg-emerald-500/[0.07] text-emerald-100";
 
   return (
-    <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div
-            className={[
-              "inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em]",
-              statusPanelAccent(bucket),
-            ].join(" ")}
-          >
-            <StatusIcon className="h-3.5 w-3.5" />
-            {statusPanelTitle(bucket)}
+    <div className={cx("rounded-[1.6rem] border p-4", toneClass)}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="text-[11px] font-black uppercase tracking-[0.18em] opacity-85">
+          {label}
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-black/15 p-2">
+          {icon}
+        </div>
+      </div>
+      <div className="mt-3 text-3xl font-black text-white">{value}</div>
+      <div className="mt-1 text-sm leading-5 text-slate-300">{help}</div>
+    </div>
+  );
+}
+
+function InquiryCard({ item, compact = false }: { item: Inquiry; compact?: boolean }) {
+  const communicationPreview = extractCommunicationPreview(item);
+  const menuHref = getMenuBuilderHref(item);
+  const bookingsHref = getBookingsHref(item);
+  const hasBookings = Boolean(item.event_id);
+  const areaLabel = getAreaLabel(item);
+
+  return (
+    <article className="group rounded-3xl border border-white/10 bg-[#0b1020]/80 p-4 shadow-[0_14px_40px_rgba(0,0,0,0.18)] transition hover:border-white/16 hover:bg-[#10162a]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cx("h-2.5 w-2.5 rounded-full", statusDotCls(item.status))} />
+            <h3 className="truncate text-base font-black text-slate-50">
+              {item.full_name || "Cliente da definire"}
+            </h3>
+            <span
+              className={cx(
+                "rounded-full border px-2.5 py-1 text-[11px] font-bold",
+                statusChipCls(item.status),
+              )}
+            >
+              {statusLabel(item.status)}
+            </span>
           </div>
-          <p className="mt-2 text-sm text-slate-400">{statusPanelText(bucket)}</p>
+
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="rounded-2xl border border-cyan-400/15 bg-cyan-500/[0.07] p-2.5">
+              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-cyan-200/80">
+                <Calendar className="h-3 w-3" />
+                Data
+              </div>
+              <div className="mt-1 text-xs font-bold text-slate-100">
+                {formatDateLabel(item.preferred_date)}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-amber-400/15 bg-amber-500/[0.07] p-2.5">
+              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-amber-200/80">
+                <Clock3 className="h-3 w-3" />
+                Ora
+              </div>
+              <div className="mt-1 text-xs font-bold text-slate-100">
+                {formatTimeLabel(item.preferred_time)}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-emerald-400/15 bg-emerald-500/[0.07] p-2.5">
+              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-200/80">
+                <Users2 className="h-3 w-3" />
+                Pax
+              </div>
+              <div className="mt-1 text-xs font-bold text-slate-100">
+                {typeof item.guests_total === "number" ? item.guests_total : "Da definire"}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-2 text-xs">
+            <span className="rounded-full border border-white/10 bg-white/[0.035] px-2.5 py-1 text-slate-300">
+              Area: {areaLabel || "da definire"}
+            </span>
+
+            {item.phone ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.035] px-2.5 py-1 text-slate-300">
+                <Phone className="h-3 w-3" />
+                {item.phone}
+              </span>
+            ) : null}
+
+            {item.email && !compact ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.035] px-2.5 py-1 text-slate-300">
+                <Mail className="h-3 w-3" />
+                {item.email}
+              </span>
+            ) : null}
+          </div>
         </div>
 
-        <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-slate-300">
-          {rows.length} schede
+        <Link
+          href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
+          prefetch={false}
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+        >
+          Apri
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      {communicationPreview ? (
+        <div className="mt-3 rounded-2xl border border-violet-400/15 bg-violet-500/[0.06] p-3">
+          <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.14em] text-violet-200/80">
+            <MessageSquare className="h-3.5 w-3.5" />
+            Ultimo contatto
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 normal-case tracking-normal text-slate-300">
+              {communicationPreview.label}
+            </span>
+          </div>
+          <p className="mt-2 line-clamp-2 text-sm leading-5 text-slate-200">
+            {communicationPreview.text}
+          </p>
+          <div className="mt-2 text-[11px] text-slate-500">
+            {formatDateTimeLabel(communicationPreview.at)}
+          </div>
+        </div>
+      ) : item.message ? (
+        <div className="mt-3 rounded-2xl border border-white/10 bg-black/15 p-3">
+          <div className="mb-1 text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
+            Richiesta cliente
+          </div>
+          <p className="line-clamp-2 text-sm leading-5 text-slate-300">
+            {item.message}
+          </p>
+        </div>
+      ) : null}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link
+          href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
+          prefetch={false}
+          className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-500/18"
+        >
+          <FileText className="h-4 w-4" />
+          Scheda
+        </Link>
+
+        <Link
+          href={menuHref}
+          prefetch={false}
+          className="inline-flex items-center gap-2 rounded-xl border border-violet-400/30 bg-violet-500/10 px-3 py-2 text-xs font-bold text-violet-100 hover:bg-violet-500/18"
+        >
+          <UtensilsCrossed className="h-4 w-4" />
+          Menu
+        </Link>
+
+        {hasBookings ? (
+          <Link
+            href={bookingsHref}
+            prefetch={false}
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-500/18"
+          >
+            <ExternalLink className="h-4 w-4" />
+            Check-in
+          </Link>
+        ) : (
+          <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-bold text-slate-500">
+            <ExternalLink className="h-4 w-4" />
+            Check-in dopo conferma
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function BoardColumn({
+  column,
+  rows,
+}: {
+  column: BoardColumnDef;
+  rows: Inquiry[];
+}) {
+  return (
+    <section className={cx("rounded-[1.8rem] border p-3", column.shellClass)}>
+      <div className="mb-3 flex items-start justify-between gap-3 px-1">
+        <div>
+          <div className="flex items-center gap-2">
+            <div className="rounded-2xl border border-white/10 bg-black/15 p-2">
+              {column.icon}
+            </div>
+            <div>
+              <h2 className="text-sm font-black uppercase tracking-[0.16em] text-white">
+                {column.title}
+              </h2>
+              <p className="mt-0.5 text-xs leading-5 text-slate-400">
+                {column.subtitle}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className={cx("rounded-full border px-3 py-1 text-sm font-black", column.badgeClass)}>
+          {rows.length}
         </div>
       </div>
 
-      <div className="mt-1">
-        {grouped.map((group) => (
-          <DateSection
-            key={`${bucket}-${group.dateKey}`}
-            dateKey={group.dateKey}
-            list={group.list}
-          />
+      <div className="grid gap-3">
+        {rows.length ? (
+          rows.map((item) => <InquiryCard key={item.id} item={item} compact />)
+        ) : (
+          <div className="rounded-3xl border border-dashed border-white/10 bg-black/15 p-5 text-sm leading-6 text-slate-400">
+            {column.emptyText}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function CalendarDateSection({
+  dateKey,
+  list,
+}: {
+  dateKey: string;
+  list: Inquiry[];
+}) {
+  if (!list.length) return null;
+
+  return (
+    <section className="mt-5 rounded-[1.8rem] border border-white/10 bg-white/[0.035] p-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <div className="rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-2 text-cyan-100">
+            <Calendar className="h-4 w-4" />
+          </div>
+          <div>
+            <div className="text-base font-black text-slate-50">
+              {formatDateLabel(dateKey)}
+            </div>
+            <div className="text-xs text-slate-500">
+              {list.length} {list.length === 1 ? "evento" : "eventi"}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        {list.map((item) => (
+          <InquiryCard key={item.id} item={item} />
         ))}
       </div>
     </section>
   );
 }
 
+const BOARD_COLUMNS: BoardColumnDef[] = [
+  {
+    lane: "new",
+    title: "Da richiamare",
+    subtitle: "Richieste appena arrivate.",
+    emptyText: "Nessuna richiesta nuova. Il banco è pulito.",
+    icon: <Clock3 className="h-4 w-4 text-amber-100" />,
+    shellClass:
+      "border-amber-400/18 bg-gradient-to-b from-amber-500/[0.08] to-white/[0.025]",
+    badgeClass: "border-amber-400/25 bg-amber-500/12 text-amber-100",
+    ctaLabel: "Lavora richiesta",
+  },
+  {
+    lane: "working",
+    title: "In lavorazione",
+    subtitle: "Contatto avviato, da chiudere.",
+    emptyText: "Nessuna richiesta in lavorazione.",
+    icon: <MessageSquare className="h-4 w-4 text-sky-100" />,
+    shellClass:
+      "border-sky-400/18 bg-gradient-to-b from-sky-500/[0.08] to-white/[0.025]",
+    badgeClass: "border-sky-400/25 bg-sky-500/12 text-sky-100",
+    ctaLabel: "Continua",
+  },
+  {
+    lane: "confirmed",
+    title: "Confermate",
+    subtitle: "Pronte per menu, sala e servizio.",
+    emptyText: "Nessun evento confermato nei filtri attuali.",
+    icon: <CheckCircle2 className="h-4 w-4 text-emerald-100" />,
+    shellClass:
+      "border-emerald-400/18 bg-gradient-to-b from-emerald-500/[0.08] to-white/[0.025]",
+    badgeClass: "border-emerald-400/25 bg-emerald-500/12 text-emerald-100",
+    ctaLabel: "Organizza",
+  },
+];
+
 export default function EventsManagePage() {
   const searchParams = useSearchParams();
   const createMode = searchParams.get("create") === "1";
   const requestedView = searchParams.get("view");
-
-  const [rows, setRows] = useState<Inquiry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [search, setSearch] = useState("");
-  const [viewMode, setViewMode] = useState<ViewMode>(
-    requestedView === "calendar" ? "calendar" : "list",
-  );
 
   const restaurantId = useRestaurantStore(
     (state: any) =>
@@ -1022,14 +922,23 @@ export default function EventsManagePage() {
       state.restaurant?.id,
   ) as string | null | undefined;
 
+  const [rows, setRows] = useState<Inquiry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
+  const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<ViewMode>(
+    requestedView === "calendar" ? "calendar" : "board",
+  );
+
   useEffect(() => {
-    setViewMode(requestedView === "calendar" ? "calendar" : "list");
+    setViewMode(requestedView === "calendar" ? "calendar" : "board");
   }, [requestedView]);
 
   useEffect(() => {
     if (!createMode) return;
-    setStatusFilter("followup");
     setTimeFilter("future");
+    setViewMode("board");
   }, [createMode]);
 
   useEffect(() => {
@@ -1049,9 +958,7 @@ export default function EventsManagePage() {
       setLoadError("");
 
       try {
-        const qs = new URLSearchParams({
-          restaurantId,
-        });
+        const qs = new URLSearchParams({ restaurantId });
 
         const res = await fetch(`/api/events/manage?${qs.toString()}`, {
           method: "GET",
@@ -1102,24 +1009,55 @@ export default function EventsManagePage() {
     };
   }, [restaurantId]);
 
+  const filteredRows = useMemo(() => {
+    let base =
+      timeFilter === "all"
+        ? rows
+        : rows.filter((row) => groupDateKind(row.preferred_date) === timeFilter);
+
+    const query = normalizeSearchText(search);
+    if (query) {
+      base = base.filter((row) => getSearchIndex(row).includes(query));
+    }
+
+    return [...base].sort((a, b) => {
+      const dateA = String(a.preferred_date || "9999-12-31");
+      const dateB = String(b.preferred_date || "9999-12-31");
+      const byDate = compareDateGroups(dateA, dateB);
+      if (byDate !== 0) return byDate;
+
+      const byTime = sortTime(a.preferred_time, b.preferred_time);
+      if (byTime !== 0) return byTime;
+
+      const ta = a.updated_at ? new Date(a.updated_at).getTime() : 0;
+      const tb = b.updated_at ? new Date(b.updated_at).getTime() : 0;
+      return tb - ta;
+    });
+  }, [rows, timeFilter, search]);
+
   const counts = useMemo(() => {
     let today = 0;
     let future = 0;
     let past = 0;
-    let followup = 0;
+    let newCount = 0;
+    let working = 0;
     let confirmed = 0;
     let archived = 0;
+    let guests = 0;
 
-    for (const r of rows) {
-      const kind = groupDateKind(r.preferred_date);
+    for (const row of rows) {
+      const kind = groupDateKind(row.preferred_date);
       if (kind === "today") today += 1;
       else if (kind === "future") future += 1;
       else past += 1;
 
-      const bucket = getStatusBucket(r.status);
-      if (bucket === "followup") followup += 1;
-      else if (bucket === "confirmed") confirmed += 1;
+      const lane = getWorkLane(row.status);
+      if (lane === "new") newCount += 1;
+      else if (lane === "working") working += 1;
+      else if (lane === "confirmed") confirmed += 1;
       else archived += 1;
+
+      guests += row.guests_total || 0;
     }
 
     return {
@@ -1127,83 +1065,77 @@ export default function EventsManagePage() {
       today,
       future,
       past,
-      followup,
+      new: newCount,
+      working,
       confirmed,
       archived,
+      guests,
     };
   }, [rows]);
 
-  const filteredRows = useMemo(() => {
-    let base =
-      timeFilter === "all"
-        ? rows
-        : rows.filter((r) => groupDateKind(r.preferred_date) === timeFilter);
+  const visibleCounts = useMemo(() => {
+    let guests = 0;
+    let today = 0;
+    let confirmed = 0;
 
-    if (statusFilter !== "all") {
-      base = base.filter((r) => getStatusBucket(r.status) === statusFilter);
+    for (const row of filteredRows) {
+      guests += row.guests_total || 0;
+      if (groupDateKind(row.preferred_date) === "today") today += 1;
+      if (getWorkLane(row.status) === "confirmed") confirmed += 1;
     }
 
-    const query = normalizeSearchText(search);
-    if (!query) return base;
-
-    return base.filter((r) => getSearchIndex(r).includes(query));
-  }, [rows, timeFilter, statusFilter, search]);
-
-  const groupedByDate = useMemo(() => {
-    return groupRowsByDate(filteredRows);
-  }, [filteredRows]);
-
-  const groupedByStatus = useMemo(() => {
     return {
-      followup: filteredRows.filter(
-        (row) => getStatusBucket(row.status) === "followup",
-      ),
-      confirmed: filteredRows.filter(
-        (row) => getStatusBucket(row.status) === "confirmed",
-      ),
-      archived: filteredRows.filter(
-        (row) => getStatusBucket(row.status) === "archived",
-      ),
+      total: filteredRows.length,
+      guests,
+      today,
+      confirmed,
     };
   }, [filteredRows]);
 
-  const totalGuests = useMemo(() => {
-    return filteredRows.reduce((sum, row) => sum + (row.guests_total || 0), 0);
+  const rowsByLane = useMemo(() => {
+    return {
+      new: filteredRows.filter((row) => getWorkLane(row.status) === "new"),
+      working: filteredRows.filter((row) => getWorkLane(row.status) === "working"),
+      confirmed: filteredRows.filter(
+        (row) => getWorkLane(row.status) === "confirmed",
+      ),
+      archived: filteredRows.filter((row) => getWorkLane(row.status) === "archived"),
+    };
   }, [filteredRows]);
 
-  const withCommunication = useMemo(() => {
-    return filteredRows.filter((row) => !!extractCommunicationPreview(row)).length;
-  }, [filteredRows]);
+  const groupedByDate = useMemo(() => groupRowsByDate(filteredRows), [filteredRows]);
 
-  const archivedVisible = useMemo(() => {
-    return filteredRows.filter((row) => getStatusBucket(row.status) === "archived").length;
-  }, [filteredRows]);
+  const boardHasVisibleRows =
+    rowsByLane.new.length > 0 ||
+    rowsByLane.working.length > 0 ||
+    rowsByLane.confirmed.length > 0;
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <header className="mb-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/15 to-emerald-500/10 shadow-[0_10px_30px_rgba(8,145,178,0.12)]">
+    <div className="mx-auto max-w-7xl">
+      <header className="mb-6 overflow-hidden rounded-[2rem] border border-white/10 bg-[radial-gradient(circle_at_top_left,rgba(34,211,238,0.16),transparent_28%),linear-gradient(135deg,rgba(15,23,42,0.96),rgba(2,6,23,0.92))] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.24)]">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+          <div className="flex items-start gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-400/25 bg-cyan-500/12 text-cyan-100 shadow-[0_12px_30px_rgba(34,211,238,0.12)]">
               {viewMode === "calendar" ? (
-                <CalendarRange className="h-5 w-5 text-cyan-100" />
+                <CalendarRange className="h-5 w-5" />
               ) : (
-                <LayoutList className="h-5 w-5 text-cyan-100" />
+                <LayoutList className="h-5 w-5" />
               )}
             </div>
 
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-200">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Schede evento
+              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-cyan-100">
+                <Sparkles className="h-3.5 w-3.5" />
+                Regia eventi
               </div>
 
-              <h1 className="mt-3 text-2xl font-black text-slate-50">
+              <h1 className="mt-3 text-3xl font-black tracking-tight text-white">
                 Agenda eventi
               </h1>
 
-              <p className="mt-1 text-sm text-slate-400">
-                Elenco, calendario e accessi rapidi a tutte le funzioni utili.
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+                Richieste, lavorazione e conferme in un’unica bacheca. Apri la scheda
+                solo quando devi decidere, chiamare o organizzare.
               </p>
             </div>
           </div>
@@ -1212,130 +1144,106 @@ export default function EventsManagePage() {
             <Link
               href="/admin/events/inquiries?create=1"
               prefetch={false}
-              className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
+              className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/12 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/18"
             >
               <Plus className="h-4 w-4" />
               Nuovo preventivo
             </Link>
 
             <ViewToggleButton
-              active={viewMode === "list"}
-              label="Vista lista"
+              active={viewMode === "board"}
+              label="Bacheca"
               icon={<LayoutList className="h-4 w-4" />}
-              onClick={() => setViewMode("list")}
+              onClick={() => setViewMode("board")}
             />
 
             <ViewToggleButton
               active={viewMode === "calendar"}
-              label="Vista calendario"
+              label="Calendario"
               icon={<CalendarRange className="h-4 w-4" />}
               onClick={() => setViewMode("calendar")}
             />
           </div>
         </div>
-      </header>
 
-      {createMode ? (
-        <section className="mb-6 rounded-3xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/[0.08] via-white/[0.03] to-white/[0.02] p-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div>
-              <div className="text-xs uppercase tracking-[0.18em] text-cyan-200">
-                Avvio scheda evento
+        {createMode ? (
+          <div className="mt-5 rounded-3xl border border-cyan-400/20 bg-cyan-500/[0.07] p-4">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div>
+                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-cyan-100">
+                  Avvio nuova scheda
+                </div>
+                <p className="mt-1 text-sm leading-6 text-slate-300">
+                  La scheda nasce da una richiesta cliente: parti dal contatto giusto e
+                  porta la richiesta in lavorazione senza duplicati.
+                </p>
               </div>
-              <p className="mt-1 text-sm text-slate-300">
-                La scheda operativa nasce da una richiesta cliente. Qui puoi aprire
-                una scheda già in gestione oppure tornare alle richieste per iniziare dal contatto corretto.
-              </p>
-            </div>
 
-            <div className="flex flex-wrap gap-2">
               <Link
                 href="/admin/events/inquiries"
                 prefetch={false}
-                className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15"
+                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-cyan-400/30 bg-cyan-500/12 px-4 py-2 text-sm font-bold text-cyan-100 transition hover:bg-cyan-500/18"
               >
-                <ArrowRight className="h-4 w-4" />
                 Vai alle richieste
+                <ArrowRight className="h-4 w-4" />
               </Link>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setStatusFilter("followup");
-                  setTimeFilter("future");
-                  setSearch("");
-                }}
-                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-slate-200 transition hover:bg-white/[0.06]"
-              >
-                <Clock3 className="h-4 w-4" />
-                Mostra da seguire
-              </button>
             </div>
           </div>
-        </section>
-      ) : null}
+        ) : null}
+      </header>
 
       <section className="grid gap-4 md:grid-cols-4">
-        <div className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-cyan-200">
-            Schede visibili
-          </div>
-          <div className="text-3xl font-black text-slate-50">{filteredRows.length}</div>
-          <p className="mt-2 text-sm text-slate-400">Schede presenti nel filtro attuale.</p>
-        </div>
-
-        <div className="rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-emerald-200">
-            Coperti previsti
-          </div>
-          <div className="text-3xl font-black text-slate-50">{totalGuests}</div>
-          <p className="mt-2 text-sm text-slate-400">
-            Totale coperti delle schede visibili.
-          </p>
-        </div>
-
-        <div className="rounded-3xl border border-fuchsia-500/15 bg-gradient-to-br from-fuchsia-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
-            Contatto recente
-          </div>
-          <div className="text-3xl font-black text-slate-50">{withCommunication}</div>
-          <p className="mt-2 text-sm text-slate-400">
-            Schede con un contatto leggibile.
-          </p>
-        </div>
-
-        <div className="rounded-3xl border border-amber-500/15 bg-gradient-to-br from-amber-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-amber-200">
-            Archivio visibile
-          </div>
-          <div className="text-3xl font-black text-slate-50">{archivedVisible}</div>
-          <p className="mt-2 text-sm text-slate-400">
-            Schede chiuse o annullate nei filtri attuali.
-          </p>
-        </div>
+        <MetricCard
+          label="Visibili"
+          value={visibleCounts.total}
+          help="Schede nei filtri attuali."
+          tone="cyan"
+          icon={<FileText className="h-4 w-4" />}
+        />
+        <MetricCard
+          label="Da fare"
+          value={counts.new + counts.working}
+          help="Richieste da richiamare o chiudere."
+          tone="amber"
+          icon={<Clock3 className="h-4 w-4" />}
+        />
+        <MetricCard
+          label="Confermate"
+          value={visibleCounts.confirmed}
+          help="Pronte per menu, sala e servizio."
+          tone="emerald"
+          icon={<CheckCircle2 className="h-4 w-4" />}
+        />
+        <MetricCard
+          label="Pax"
+          value={visibleCounts.guests}
+          help="Coperti delle schede visibili."
+          tone="sky"
+          icon={<Users2 className="h-4 w-4" />}
+        />
       </section>
 
-      <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-4">
-        <div className="grid gap-4 lg:grid-cols-[1.2fr_auto]">
+      <section className="mt-5 rounded-[1.8rem] border border-white/10 bg-white/[0.035] p-4">
+        <div className="grid gap-4 xl:grid-cols-[1.15fr_auto] xl:items-end">
           <label className="flex flex-col gap-2">
-            <span className="text-xs uppercase tracking-[0.18em] text-slate-500">
-              Cerca cliente, contatto, data, nota o stato
+            <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">
+              Cerca
             </span>
-            <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/10 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/15 px-4 py-3">
               <Search className="h-4 w-4 text-slate-500" />
               <input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Es. Rossi, compleanno, confermato, chiamata…"
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Cliente, telefono, data, nota, area, stato…"
                 className="w-full bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
               />
             </div>
           </label>
 
           <div className="flex flex-col gap-2">
-            <div className="text-xs uppercase tracking-[0.18em] text-slate-500">
+            <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">
               Periodo
-            </div>
+            </span>
             <div className="flex flex-wrap gap-2">
               <FilterButton
                 active={timeFilter === "all"}
@@ -1364,77 +1272,22 @@ export default function EventsManagePage() {
             </div>
           </div>
         </div>
-
-        <div className="mt-4 border-t border-white/10 pt-4">
-          <div className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-500">
-            Stato scheda
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <FilterButton
-              active={statusFilter === "all"}
-              label="Tutte"
-              count={counts.all}
-              onClick={() => setStatusFilter("all")}
-            />
-            <FilterButton
-              active={statusFilter === "followup"}
-              label="Da seguire"
-              count={counts.followup}
-              onClick={() => setStatusFilter("followup")}
-            />
-            <FilterButton
-              active={statusFilter === "confirmed"}
-              label="Confermate"
-              count={counts.confirmed}
-              onClick={() => setStatusFilter("confirmed")}
-            />
-            <FilterButton
-              active={statusFilter === "archived"}
-              label="Archivio"
-              count={counts.archived}
-              onClick={() => setStatusFilter("archived")}
-            />
-          </div>
-        </div>
       </section>
 
-      {!loading && !loadError && statusFilter === "all" && viewMode === "list" ? (
-        <section className="mt-6 grid gap-4 md:grid-cols-3">
-          <StatusOverviewButton
-            bucket="followup"
-            active={false}
-            count={groupedByStatus.followup.length}
-            onClick={() => setStatusFilter("followup")}
-          />
-          <StatusOverviewButton
-            bucket="confirmed"
-            active={false}
-            count={groupedByStatus.confirmed.length}
-            onClick={() => setStatusFilter("confirmed")}
-          />
-          <StatusOverviewButton
-            bucket="archived"
-            active={false}
-            count={groupedByStatus.archived.length}
-            onClick={() => setStatusFilter("archived")}
-          />
-        </section>
-      ) : null}
-
       {loading ? (
-        <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-sm text-slate-400">
-          Caricamento schede evento…
+        <div className="mt-6 rounded-[1.8rem] border border-white/10 bg-white/[0.035] p-6 text-sm text-slate-400">
+          Caricamento agenda eventi…
         </div>
       ) : loadError ? (
-        <div className="mt-6 rounded-3xl border border-rose-500/20 bg-rose-500/10 p-6 text-sm text-rose-100">
+        <div className="mt-6 rounded-[1.8rem] border border-rose-500/25 bg-rose-500/10 p-6 text-sm text-rose-100">
           <div className="inline-flex items-center gap-2">
             <AlertTriangle className="h-4 w-4" />
             {loadError}
           </div>
         </div>
-      ) : filteredRows.length ? (
-        viewMode === "calendar" ? (
-          <div className="mt-2">
+      ) : viewMode === "calendar" ? (
+        filteredRows.length ? (
+          <div className="mt-1">
             {groupedByDate.map((group) => (
               <CalendarDateSection
                 key={`calendar-${group.dateKey}`}
@@ -1443,37 +1296,77 @@ export default function EventsManagePage() {
               />
             ))}
           </div>
-        ) : statusFilter === "all" ? (
-          <div className="mt-2">
-            <StatusSection bucket="followup" rows={groupedByStatus.followup} />
-            <StatusSection bucket="confirmed" rows={groupedByStatus.confirmed} />
-            <StatusSection bucket="archived" rows={groupedByStatus.archived} />
-          </div>
         ) : (
-          <div className="mt-2">
-            {groupedByDate.map((group) => (
-              <DateSection
-                key={group.dateKey}
-                dateKey={group.dateKey}
-                list={group.list}
-              />
-            ))}
+          <div className="mt-6 rounded-[1.8rem] border border-white/10 bg-white/[0.035] p-8 text-center">
+            <CalendarRange className="mx-auto h-8 w-8 text-slate-500" />
+            <h3 className="mt-3 text-lg font-black text-slate-100">
+              Nessun evento trovato
+            </h3>
+            <p className="mt-2 text-sm text-slate-400">
+              Cambia periodo o ricerca per vedere altre schede.
+            </p>
           </div>
         )
       ) : (
-        <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-sm text-slate-400">
-          Nessuna scheda trovata con i filtri attuali.
-        </div>
+        <>
+          <section className="mt-5 grid gap-4 xl:grid-cols-3">
+            {BOARD_COLUMNS.map((column) => (
+              <BoardColumn
+                key={column.lane}
+                column={column}
+                rows={rowsByLane[column.lane]}
+              />
+            ))}
+          </section>
+
+          {!boardHasVisibleRows && rowsByLane.archived.length === 0 ? (
+            <div className="mt-6 rounded-[1.8rem] border border-white/10 bg-white/[0.035] p-8 text-center">
+              <FileText className="mx-auto h-8 w-8 text-slate-500" />
+              <h3 className="mt-3 text-lg font-black text-slate-100">
+                Nessuna scheda trovata
+              </h3>
+              <p className="mt-2 text-sm text-slate-400">
+                Non ci sono richieste con i filtri attuali.
+              </p>
+            </div>
+          ) : null}
+
+          {rowsByLane.archived.length ? (
+            <section className="mt-5 rounded-[1.8rem] border border-slate-400/15 bg-slate-500/[0.045] p-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <div className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-slate-300">
+                    <Archive className="h-3.5 w-3.5" />
+                    Archivio
+                  </div>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Schede chiuse o annullate, tenute separate per non sporcare il lavoro.
+                  </p>
+                </div>
+                <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-sm font-black text-slate-300">
+                  {rowsByLane.archived.length}
+                </div>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {rowsByLane.archived.map((item) => (
+                  <InquiryCard key={item.id} item={item} compact />
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </>
       )}
 
-      <section className="mt-6 rounded-3xl border border-dashed border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/[0.05] to-white/[0.02] p-5">
-        <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
+      <section className="mt-6 rounded-[1.8rem] border border-dashed border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/[0.05] to-white/[0.02] p-5">
+        <div className="mb-2 flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-fuchsia-200">
           <Archive className="h-3.5 w-3.5" />
-          Consiglio rapido
+          Lettura rapida
         </div>
 
-        <p className="text-sm text-slate-300">
-          Usa la vista lista per lavorare gli stati e la vista calendario per vedere al volo i prossimi eventi.
+        <p className="text-sm leading-6 text-slate-300">
+          Lavora da sinistra a destra: richieste nuove, richieste in lavorazione,
+          eventi confermati. Data, ora, pax e area restano sempre in primo piano.
         </p>
       </section>
     </div>
