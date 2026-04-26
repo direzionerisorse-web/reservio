@@ -160,12 +160,22 @@ function devIdempoBump(params: {
   try {
     const g = globalThis as any;
     if (!g.__WEPAX_IDEMPO__) {
-      g.__WEPAX_IDEMPO__ = { hits: 0, dedupes: 0, byEndpoint: {} as Record<string, { hits: number; dedupes: number }> };
+      g.__WEPAX_IDEMPO__ = {
+        hits: 0,
+        dedupes: 0,
+        byEndpoint: {} as Record<string, { hits: number; dedupes: number }>,
+      };
     }
     g.__WEPAX_IDEMPO__.hits = clampInt(g.__WEPAX_IDEMPO__.hits) + 1;
-    if (deduped) g.__WEPAX_IDEMPO__.dedupes = clampInt(g.__WEPAX_IDEMPO__.dedupes) + 1;
+    if (deduped) {
+      g.__WEPAX_IDEMPO__.dedupes =
+        clampInt(g.__WEPAX_IDEMPO__.dedupes) + 1;
+    }
 
-    const cur = g.__WEPAX_IDEMPO__.byEndpoint?.[endpoint] || { hits: 0, dedupes: 0 };
+    const cur = g.__WEPAX_IDEMPO__.byEndpoint?.[endpoint] || {
+      hits: 0,
+      dedupes: 0,
+    };
     cur.hits = clampInt(cur.hits) + 1;
     if (deduped) cur.dedupes = clampInt(cur.dedupes) + 1;
     g.__WEPAX_IDEMPO__.byEndpoint[endpoint] = cur;
@@ -276,7 +286,11 @@ async function ensureEventServiceOrder(args: {
       .maybeSingle();
 
     if (!byReqErr && (byReq as any)?.id) {
-      return { id: String((byReq as any).id), created: false as const, idempotent_hit: true as const };
+      return {
+        id: String((byReq as any).id),
+        created: false as const,
+        idempotent_hit: true as const,
+      };
     }
   }
 
@@ -294,7 +308,11 @@ async function ensureEventServiceOrder(args: {
     .maybeSingle();
 
   if (!exErr && (existing as any)?.id) {
-    return { id: String((existing as any).id), created: false as const, idempotent_hit: false as const };
+    return {
+      id: String((existing as any).id),
+      created: false as const,
+      idempotent_hit: false as const,
+    };
   }
 
   const when = `${fmtDateOnly(preferredDate)} ${fmtTimeHHMM(preferredTime)}`;
@@ -347,11 +365,20 @@ async function ensureEventServiceOrder(args: {
         .maybeSingle();
 
       if (!againErr && (again as any)?.id) {
-        return { id: String((again as any).id), created: false as const, idempotent_hit: true as const };
+        return {
+          id: String((again as any).id),
+          created: false as const,
+          idempotent_hit: true as const,
+        };
       }
     }
 
-    return { id: null as any, created: false as const, error: insErr, idempotent_hit: false as const };
+    return {
+      id: null as any,
+      created: false as const,
+      error: insErr,
+      idempotent_hit: false as const,
+    };
   }
 
   return {
@@ -359,6 +386,131 @@ async function ensureEventServiceOrder(args: {
     created: true as const,
     idempotent_hit: false as const,
   };
+}
+
+export async function GET(
+  req: NextRequest,
+  ctx: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await ctx.params;
+    const inquiryId = String(id || "").trim();
+
+    if (!inquiryId) {
+      return NextResponse.json(
+        { ok: false, error: "Richiesta non valida." },
+        { status: 400 },
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    const restaurantId = String(
+      searchParams.get("restaurantId") ||
+        searchParams.get("restaurant_id") ||
+        req.headers.get("x-restaurant-id") ||
+        req.headers.get("x-tenant-id") ||
+        "",
+    ).trim();
+
+    if (!restaurantId) {
+      return NextResponse.json(
+        { ok: false, error: "Ristorante mancante." },
+        { status: 400 },
+      );
+    }
+
+    const url = getSupabaseUrl();
+    const anonKey = getAnonKey();
+    const serviceKey = getServiceRoleKey();
+
+    if (!url || !anonKey || !serviceKey) {
+      return NextResponse.json(
+        { ok: false, error: "Configurazione server incompleta." },
+        { status: 500 },
+      );
+    }
+
+    const token = extractBearerToken(req);
+    if (!token) {
+      return NextResponse.json(
+        { ok: false, error: "Accesso non autorizzato." },
+        { status: 401 },
+      );
+    }
+
+    const authClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+
+    const { data: userData, error: userErr } = await authClient.auth.getUser();
+    const user = userData?.user ?? null;
+
+    if (userErr || !user?.id) {
+      return NextResponse.json(
+        { ok: false, error: "Accesso non autorizzato." },
+        { status: 401 },
+      );
+    }
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { "X-Client-Info": "wepax-admin-events-route" } },
+    });
+
+    const { data: mem, error: memErr } = await admin
+      .from("restaurant_members")
+      .select("user_id,restaurant_id,role")
+      .eq("restaurant_id", restaurantId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (memErr || !(mem as any)?.user_id) {
+      return NextResponse.json(
+        { ok: false, error: "Permesso negato per questo ristorante." },
+        { status: 403 },
+      );
+    }
+
+    const { data, error } = await admin
+      .from("event_inquiries")
+      .select(
+        "id,restaurant_id,event_id,full_name,phone,email,adults,children,guests_total,preferred_date,preferred_time,message,status,source,created_at,updated_at,request_id,actor_user_id,meta",
+      )
+      .eq("id", inquiryId)
+      .eq("restaurant_id", restaurantId)
+      .maybeSingle();
+
+    if (error) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: error.message || "Errore lettura scheda evento.",
+        },
+        { status: 500 },
+      );
+    }
+
+    if (!(data as any)?.id) {
+      return NextResponse.json(
+        { ok: false, error: "Scheda evento non trovata." },
+        { status: 404 },
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      item: {
+        ...(data as any),
+        service_order_id: null,
+      },
+    });
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "Errore imprevisto." },
+      { status: 500 },
+    );
+  }
 }
 
 export async function PATCH(
@@ -521,7 +673,7 @@ export async function PATCH(
       });
       return NextResponse.json({
         ok: true,
-        inquiry: (current as any),
+        inquiry: current as any,
         service_order_id: null,
         request_id: requestId,
         deduped: true,
