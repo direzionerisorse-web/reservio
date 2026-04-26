@@ -144,18 +144,18 @@ function statusPillCls(s: InquiryStatusUI) {
 
 function statusColumnCls(s: InquiryStatusUI) {
   if (s === "new") {
-    return "bg-amber-400/[0.03]";
+    return "from-amber-300/[0.075] via-amber-300/[0.025] to-transparent";
   }
   if (s === "contacted") {
-    return "bg-sky-400/[0.03]";
+    return "from-sky-300/[0.075] via-sky-300/[0.025] to-transparent";
   }
   if (s === "confirmed") {
-    return "bg-emerald-400/[0.03]";
+    return "from-emerald-300/[0.075] via-emerald-300/[0.025] to-transparent";
   }
   if (s === "cancelled") {
-    return "bg-rose-400/[0.025]";
+    return "from-rose-300/[0.055] via-rose-300/[0.02] to-transparent";
   }
-  return "bg-slate-500/[0.025]";
+  return "from-slate-300/[0.045] via-slate-300/[0.018] to-transparent";
 }
 
 function statusDotCls(s: InquiryStatusUI) {
@@ -1024,7 +1024,7 @@ export default function AdminEventInquiriesPage() {
           </div>
         ) : (
           <>
-            <div className="grid gap-4 xl:grid-cols-3">
+            <div className="grid gap-5 xl:grid-cols-3">
               {ACTIVE_COLUMNS.map((column) => {
                 const rows = grouped[column.key];
 
@@ -1035,35 +1035,39 @@ export default function AdminEventInquiriesPage() {
                 return (
                  <div
   key={column.key}
-  className={`rounded-[2rem] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] ${statusColumnCls(
-    column.key,
-  )}`}
+  className="relative overflow-hidden rounded-[2.15rem] bg-slate-950/42 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_20px_60px_rgba(0,0,0,0.18)] ring-1 ring-white/[0.045]"
 >
-                    <div className="mb-3 flex items-start justify-between gap-3 px-1">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`h-2.5 w-2.5 rounded-full ${statusDotCls(
-                              column.key,
-                            )}`}
-                          />
-                          <h2 className="text-base font-black text-slate-50">
-                            {column.title}
-                          </h2>
-                        </div>
-                        <p className="mt-1 text-xs leading-5 text-slate-400">
-                          {column.subtitle}
-                        </p>
-                      </div>
+  <div
+    className={`pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b ${statusColumnCls(
+      column.key,
+    )}`}
+  />
+  <div className="relative">
+                    <div className="mb-4 flex items-start justify-between gap-3 px-1.5 pt-1">
+  <div className="min-w-0">
+    <div className="flex items-center gap-2">
+      <span
+        className={`h-2.5 w-2.5 rounded-full shadow-[0_0_18px_currentColor] ${statusDotCls(
+          column.key,
+        )}`}
+      />
+      <h2 className="truncate text-[15px] font-black tracking-tight text-slate-50">
+        {column.title}
+      </h2>
+    </div>
+    <p className="mt-1 text-[12px] leading-5 text-slate-500">
+      {column.subtitle}
+    </p>
+  </div>
 
-                      <span className="rounded-full border border-white/10 bg-black/15 px-2.5 py-1 text-xs font-bold text-slate-200">
-                        {rows.length}
-                      </span>
-                    </div>
+  <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-xs font-black text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+    {rows.length}
+  </span>
+</div>
 
-                    <div className="space-y-3">
+                    <div className="space-y-4">
                       {rows.length === 0 ? (
-                        <div className="rounded-[1.8rem] bg-black/10 p-6 text-center text-sm text-slate-500 ring-1 ring-white/[0.04]">
+                        <div className="rounded-[1.8rem] bg-black/15 p-6 text-center text-sm text-slate-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] ring-1 ring-white/[0.035]">
                           Nessuna richiesta qui.
                         </div>
                       ) : (
@@ -1080,6 +1084,7 @@ export default function AdminEventInquiriesPage() {
                         ))
                       )}
                     </div>
+                  </div>
                   </div>
                 );
               })}
