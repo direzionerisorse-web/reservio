@@ -40,6 +40,7 @@ function MainActionCard({
   icon,
   tone,
   disabled,
+  primary,
 }: {
   title: string;
   eyebrow: string;
@@ -48,13 +49,14 @@ function MainActionCard({
   icon: JSX.Element;
   tone: "cyan" | "amber" | "emerald";
   disabled?: boolean;
+  primary?: boolean;
 }) {
   const toneCls =
     tone === "cyan"
-      ? "from-cyan-300/[0.18] via-cyan-300/[0.05] to-transparent ring-cyan-300/18"
+      ? "from-cyan-300/[0.16] via-cyan-300/[0.045] to-transparent ring-cyan-300/18"
       : tone === "amber"
-        ? "from-amber-300/[0.18] via-amber-300/[0.05] to-transparent ring-amber-300/18"
-        : "from-emerald-300/[0.18] via-emerald-300/[0.05] to-transparent ring-emerald-300/18";
+        ? "from-amber-300/[0.15] via-amber-300/[0.04] to-transparent ring-amber-300/18"
+        : "from-emerald-300/[0.2] via-emerald-300/[0.055] to-transparent ring-emerald-300/20";
 
   const iconCls =
     tone === "cyan"
@@ -66,20 +68,23 @@ function MainActionCard({
   const content = (
     <div
       className={[
-        "group relative min-h-[210px] overflow-hidden rounded-[2rem] bg-slate-950/70 p-5 shadow-[0_22px_70px_rgba(0,0,0,0.28)] ring-1 transition",
+        "group relative overflow-hidden rounded-[2rem] bg-slate-950/62 p-5 shadow-[0_18px_54px_rgba(0,0,0,0.22)] ring-1 transition",
+        primary ? "min-h-[230px]" : "min-h-[205px]",
         toneCls,
         disabled
           ? "cursor-not-allowed opacity-55"
-          : "cursor-pointer hover:-translate-y-0.5 hover:bg-slate-950/86 hover:shadow-[0_28px_90px_rgba(0,0,0,0.36)]",
+          : "cursor-pointer hover:-translate-y-0.5 hover:bg-slate-950/78 hover:shadow-[0_24px_72px_rgba(0,0,0,0.3)]",
       ].join(" ")}
     >
       <div className={`pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b ${toneCls}`} />
 
-      <div className="relative flex h-full flex-col justify-between gap-8">
+      <div className="relative flex h-full flex-col justify-between gap-7">
         <div>
           <div className="flex items-start justify-between gap-4">
             <div
-              className={`flex h-12 w-12 items-center justify-center rounded-2xl ${iconCls}`}
+              className={`flex ${
+                primary ? "h-13 w-13" : "h-12 w-12"
+              } items-center justify-center rounded-2xl ${iconCls}`}
             >
               {icon}
             </div>
@@ -98,11 +103,21 @@ function MainActionCard({
             </div>
           </div>
 
-          <h2 className="mt-5 text-2xl font-black tracking-tight text-slate-50">
+          <h2
+            className={[
+              "mt-5 font-black tracking-tight text-slate-50",
+              primary ? "text-3xl" : "text-2xl",
+            ].join(" ")}
+          >
             {title}
           </h2>
 
-          <p className="mt-2 max-w-sm text-sm leading-6 text-slate-300">
+          <p
+            className={[
+              "mt-2 max-w-sm leading-6 text-slate-300",
+              primary ? "text-[15px]" : "text-sm",
+            ].join(" ")}
+          >
             {desc}
           </p>
         </div>
@@ -152,15 +167,15 @@ function SmallActionCard({
   const content = (
     <div
       className={[
-        "group rounded-[1.6rem] bg-white/[0.045] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ring-1 ring-white/[0.055] transition",
+        "group rounded-[1.6rem] bg-slate-900/42 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] ring-1 ring-white/[0.05] transition",
         disabled
           ? "cursor-not-allowed opacity-55"
-          : "cursor-pointer hover:bg-white/[0.07] hover:ring-white/[0.09]",
+          : "cursor-pointer hover:bg-slate-900/62 hover:ring-white/[0.09]",
       ].join(" ")}
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-950/55 text-slate-200 ring-1 ring-white/[0.06]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-950/45 text-slate-200 ring-1 ring-white/[0.06]">
             {icon}
           </div>
 
@@ -210,7 +225,7 @@ function StepLine({
   desc: string;
 }) {
   return (
-    <div className="flex gap-3 rounded-2xl bg-white/[0.045] p-3 ring-1 ring-white/[0.045]">
+    <div className="flex gap-3 rounded-2xl bg-slate-900/42 p-3 ring-1 ring-white/[0.045]">
       <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-slate-950/65 text-xs font-black text-cyan-100 ring-1 ring-cyan-300/15">
         {n}
       </div>
@@ -236,7 +251,7 @@ export default function AdminEventsHubPage() {
   const locked = !rid;
 
   const newInquiryHref = useMemo(() => {
-    return "/admin/events/inquiries?create=1";
+    return "/admin/events/new";
   }, []);
 
   const newSheetHref = useMemo(() => {
@@ -253,8 +268,8 @@ export default function AdminEventsHubPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <section className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-900 via-slate-950 to-black p-6 shadow-[0_30px_90px_rgba(0,0,0,0.32)] ring-1 ring-white/[0.06] md:p-8">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-cyan-400/18 blur-3xl" />
+      <section className="relative overflow-hidden rounded-[2.35rem] bg-gradient-to-br from-slate-900/92 via-slate-950 to-black p-6 shadow-[0_24px_75px_rgba(0,0,0,0.26)] ring-1 ring-white/[0.06] md:p-8">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-cyan-400/14 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-amber-300/10 blur-3xl" />
 
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
@@ -265,13 +280,12 @@ export default function AdminEventsHubPage() {
             </div>
 
             <h1 className="mt-5 text-4xl font-black tracking-tight text-slate-50 md:text-5xl">
-              Organizza gli eventi senza perderti tra le pagine
+              Eventi e preventivi
             </h1>
 
             <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">
-              Inserisci una richiesta presa al telefono, segui i clienti da
-              richiamare, prepara gli eventi confermati e tieni sotto controllo
-              calendario, menu e sala.
+              Nuove richieste, preventivi, agenda, menu e giornata evento in un
+              unico punto.
             </p>
 
             {locked ? (
@@ -315,21 +329,22 @@ export default function AdminEventsHubPage() {
         </div>
       </section>
 
-      <section className="mt-6 grid gap-5 lg:grid-cols-3">
+      <section className="mt-6 grid gap-5 lg:grid-cols-[1.25fr_0.9fr_0.9fr]">
         <MainActionCard
           title="Nuovo preventivo"
           eyebrow="Cliente adesso"
-          desc="Usalo quando una richiesta arriva al telefono, su WhatsApp o direttamente al banco. Parti dai dati essenziali e apri la lavorazione."
+          desc="Per una richiesta presa al telefono, su WhatsApp o direttamente al banco. Inserisci i dati essenziali e apri la lavorazione."
           href={newInquiryHref}
           icon={<PhoneCall className="h-6 w-6" />}
           tone="emerald"
           disabled={locked}
+          primary
         />
 
         <MainActionCard
           title="Richieste clienti"
           eyebrow="Da seguire"
-          desc="Vedi chi è da richiamare, chi è già in lavorazione e quali richieste sono pronte per diventare scheda evento."
+          desc="Controlla chi è da richiamare, chi è già in lavorazione e quali richieste sono pronte."
           href="/admin/events/inquiries"
           icon={<Mail className="h-6 w-6" />}
           tone="amber"
@@ -339,7 +354,7 @@ export default function AdminEventsHubPage() {
         <MainActionCard
           title="Agenda eventi"
           eyebrow="Oggi e prossimi"
-          desc="Controlla eventi confermati, date future, bacheca operativa e calendario da una sola area di lavoro."
+          desc="Vedi eventi confermati, date future, bacheca operativa e calendario."
           href={agendaHref}
           icon={<LayoutList className="h-6 w-6" />}
           tone="cyan"
@@ -348,7 +363,7 @@ export default function AdminEventsHubPage() {
       </section>
 
       <section className="mt-6 grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
-        <div className="rounded-[2rem] bg-white/[0.035] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ring-1 ring-white/[0.055]">
+        <div className="rounded-[2rem] bg-slate-900/38 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ring-1 ring-white/[0.055]">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-300/10 text-cyan-100 ring-1 ring-cyan-300/20">
               <ClipboardList className="h-5 w-5" />
@@ -386,7 +401,7 @@ export default function AdminEventsHubPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <SmallActionCard
             title="Calendario eventi"
-            desc="Vista per data: utile per capire subito cosa succede oggi, nei prossimi giorni e nei periodi pieni."
+            desc="Vista per data: oggi, prossimi giorni e periodi pieni."
             href={calendarHref}
             icon={<CalendarRange className="h-5 w-5" />}
             badge="Date"
@@ -395,7 +410,7 @@ export default function AdminEventsHubPage() {
 
           <SmallActionCard
             title="Menu eventi"
-            desc="Menu standard, proposte dedicate e basi da usare per costruire l’offerta al cliente."
+            desc="Menu standard e proposte da usare per costruire l’offerta."
             href="/admin/events/menus"
             icon={<UtensilsCrossed className="h-5 w-5" />}
             badge="Menu"
@@ -413,7 +428,7 @@ export default function AdminEventsHubPage() {
 
           <SmallActionCard
             title="Partecipanti e check-in"
-            desc="Controlla presenze, accessi e dati utili nella giornata dell’evento."
+            desc="Presenze, accessi e dati utili nella giornata dell’evento."
             href="/admin/events/bookings"
             icon={<Users2 className="h-5 w-5" />}
             badge="Sala"
@@ -422,7 +437,7 @@ export default function AdminEventsHubPage() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-[2rem] bg-gradient-to-br from-amber-300/[0.08] via-white/[0.035] to-cyan-300/[0.05] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.045)] ring-1 ring-white/[0.06]">
+      <section className="mt-6 rounded-[2rem] bg-gradient-to-br from-amber-300/[0.07] via-slate-900/42 to-cyan-300/[0.045] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.045)] ring-1 ring-white/[0.06]">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-slate-200 ring-1 ring-white/10">
