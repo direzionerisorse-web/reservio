@@ -1419,20 +1419,25 @@ export default function EventsManagePage() {
   }, [rows]);
 
   const visibleCounts = useMemo(() => {
-    let guests = 0;
-    let confirmed = 0;
+  let guests = 0;
+  let confirmed = 0;
+  let todo = 0;
 
-    for (const row of filteredRows) {
-      guests += row.guests_total || 0;
-      if (getWorkLane(row.status) === "confirmed") confirmed += 1;
-    }
+  for (const row of filteredRows) {
+    guests += row.guests_total || 0;
 
-    return {
-      total: filteredRows.length,
-      guests,
-      confirmed,
-    };
-  }, [filteredRows]);
+    const lane = getWorkLane(row.status);
+    if (lane === "confirmed") confirmed += 1;
+    if (lane === "new" || lane === "working") todo += 1;
+  }
+
+  return {
+    total: filteredRows.length,
+    guests,
+    confirmed,
+    todo,
+  };
+}, [filteredRows]);
 
   const rowsByLane = useMemo(() => {
     return {
@@ -1446,11 +1451,6 @@ export default function EventsManagePage() {
   }, [filteredRows]);
 
   const groupedByDate = useMemo(() => groupRowsByDate(filteredRows), [filteredRows]);
-
-  const boardHasVisibleRows =
-    rowsByLane.new.length > 0 ||
-    rowsByLane.working.length > 0 ||
-    rowsByLane.confirmed.length > 0;
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -1544,12 +1544,12 @@ export default function EventsManagePage() {
           icon={<FileText className="h-4 w-4" />}
         />
         <MetricCard
-          label="Da fare"
-          value={counts.new + counts.working}
-          help="Richieste da richiamare o seguire."
-          tone="amber"
-          icon={<Clock3 className="h-4 w-4" />}
-        />
+  label="Da fare"
+  value={visibleCounts.todo}
+  help="Richieste da richiamare o seguire nei filtri attuali."
+  tone="amber"
+  icon={<Clock3 className="h-4 w-4" />}
+/>
         <MetricCard
           label="Confermate"
           value={visibleCounts.confirmed}
@@ -1672,17 +1672,6 @@ export default function EventsManagePage() {
             ))}
           </section>
 
-          {!boardHasVisibleRows && rowsByLane.archived.length === 0 ? (
-            <div className="mt-6 rounded-[1.8rem] border border-white/10 bg-white/[0.035] p-8 text-center">
-              <FileText className="mx-auto h-8 w-8 text-slate-500" />
-              <h3 className="mt-3 text-lg font-black text-slate-100">
-                Nessuna scheda trovata
-              </h3>
-              <p className="mt-2 text-sm text-slate-400">
-                Non ci sono richieste con i filtri attuali.
-              </p>
-            </div>
-          ) : null}
 
           {rowsByLane.archived.length ? (
             <section className="mt-5 overflow-hidden rounded-[1.8rem] border border-slate-400/15 bg-slate-500/[0.045]">
