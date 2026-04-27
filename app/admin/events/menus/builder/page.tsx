@@ -237,9 +237,7 @@ function inferSectionTitle(item: string) {
     return "Entrée";
   }
 
-  if (
-    normalized.includes("antipast")
-  ) return "Antipasti";
+  if (normalized.includes("antipast")) return "Antipasti";
 
   if (
     normalized.includes("primo") ||
@@ -397,14 +395,11 @@ function escapeHtml(value: string) {
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 }
+
 function pickEventInquiryFromApiPayload(
   payload: AdminEventInquiryApiResponse | QuickEventInquiryApiResponse | null,
 ): EventInquiryRow | null {
-  const candidate =
-    payload?.item ||
-    payload?.inquiry ||
-    payload?.data ||
-    null;
+  const candidate = payload?.item || payload?.inquiry || payload?.data || null;
 
   if (!candidate?.id || !candidate.restaurant_id) return null;
 
@@ -512,6 +507,7 @@ async function createQuickEventInquiryFromApi(input: {
 
   return inquiry;
 }
+
 function buildPdfPrintHtml(params: {
   restaurantName: string;
   logoUrl: string;
@@ -816,14 +812,14 @@ function buildPdfPrintHtml(params: {
             <div>
               <div class="brand-kicker">PROPOSTA MENU CLIENTE</div>
               <div class="brand-name">${restaurantName}</div>
-              <div class="brand-subtitle">Documento professionale generato da WePAX Events</div>
+              <div class="brand-subtitle">Menu preparato per l’evento</div>
             </div>
           </div>
         </div>
 
         <div class="menu-title">
           <h1>${menuName}</h1>
-          <p>Layout ottimizzato per stampa o salvataggio in PDF</p>
+          <p>Documento pronto per stampa o salvataggio in PDF</p>
         </div>
       </section>
 
@@ -844,8 +840,8 @@ function buildPdfPrintHtml(params: {
         </div>
 
         <div class="meta-card">
-          <div class="meta-label">FORMATO</div>
-          <div class="meta-value">Menu cliente professionale</div>
+          <div class="meta-label">TIPO DOCUMENTO</div>
+          <div class="meta-value">Proposta menu cliente</div>
         </div>
       </section>
 
@@ -855,7 +851,7 @@ function buildPdfPrintHtml(params: {
       </section>
 
       <footer class="footer">
-        Documento generato da WePAX • Event Menu Builder
+        Documento preparato con WePAX
       </footer>
     </main>
   </body>
@@ -1122,7 +1118,7 @@ export default function EventMenuBuilderPage() {
 
     if (!restaurantId) {
       setQuickCreateError(
-        "Tenant non disponibile. Apri il builder dal ristorante corretto o ricarica la pagina.",
+        "Ristorante non disponibile. Ricarica la pagina o seleziona il ristorante corretto.",
       );
       setQuickCreateSuccess("");
       return;
@@ -1225,7 +1221,7 @@ export default function EventMenuBuilderPage() {
     }
 
     if (!restaurantId) {
-      setSaveError("Restaurant non risolto dalla scheda evento. Salvataggio bloccato.");
+      setSaveError("Ristorante non disponibile. Salvataggio bloccato.");
       setSaveSuccess("");
       return;
     }
@@ -1320,8 +1316,8 @@ export default function EventMenuBuilderPage() {
         displayClientName || quickFullName || "Cliente da definire";
       const resolvedEventDate = formatEventDate(displayEventDate || quickEventDate);
       const resolvedGuests =
-  (displayGuests || (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "")).trim() ||
-  "Da definire";
+        (displayGuests || (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "")).trim() ||
+        "Da definire";
       const resolvedEventSheet =
         linkedEventSheetId.trim() || "Non ancora collegata";
       const resolvedNotes = menuNotes.trim();
@@ -1567,7 +1563,7 @@ export default function EventMenuBuilderPage() {
           spacing: { after: 260 },
           children: [
             new TextRun({
-              text: "Documento cliente - proposta professionale",
+              text: "Proposta menu cliente",
               italics: true,
               size: 22,
               color: "64748B",
@@ -1607,7 +1603,7 @@ export default function EventMenuBuilderPage() {
           alignment: AlignmentType.CENTER,
           children: [
             new TextRun({
-              text: "Documento generato da WePAX - Event Menu Builder",
+              text: "Documento preparato con WePAX",
               italics: true,
               size: 18,
               color: "94A3B8",
@@ -1619,7 +1615,7 @@ export default function EventMenuBuilderPage() {
       const doc = new Document({
         creator: "WePAX",
         title: cleanName,
-        description: "Menu cliente professionale esportato dal builder eventi",
+        description: "Proposta menu cliente",
         sections: [
           {
             properties: {
@@ -1643,7 +1639,7 @@ export default function EventMenuBuilderPage() {
       triggerBlobDownload(blob, `${fileBaseName}.docx`);
     } catch (error: any) {
       setDocxError(
-        error?.message || "Export DOCX non riuscito. Verifica libreria o branding disponibile.",
+        error?.message || "Esportazione DOCX non riuscita. Riprova tra poco.",
       );
     } finally {
       setDocxBusy(false);
@@ -1674,8 +1670,8 @@ export default function EventMenuBuilderPage() {
         displayClientName || quickFullName || "Cliente da definire";
       const resolvedEventDate = formatEventDate(displayEventDate || quickEventDate);
       const resolvedGuests =
-  (displayGuests || (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "")).trim() ||
-  "Da definire";
+        (displayGuests || (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "")).trim() ||
+        "Da definire";
       const resolvedNotes = menuNotes.trim();
 
       const printWindow = window.open("", "_blank", "noopener,noreferrer,width=980,height=1200");
@@ -1715,7 +1711,7 @@ export default function EventMenuBuilderPage() {
       }
     } catch (error: any) {
       setPdfError(
-        error?.message || "Export PDF non riuscito. Riprova con il popup abilitato.",
+        error?.message || "Esportazione PDF non riuscita. Riprova con il popup abilitato.",
       );
     } finally {
       setPdfBusy(false);
@@ -1733,7 +1729,7 @@ export default function EventMenuBuilderPage() {
             className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-cyan-200"
           >
             <ArrowLeft className="h-4 w-4" />
-            Torna a Menu Eventi
+            Torna ai menu eventi
           </Link>
 
           <div className="mt-3 flex items-start gap-3">
@@ -1744,27 +1740,22 @@ export default function EventMenuBuilderPage() {
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-200">
                 <Sparkles className="h-3.5 w-3.5" />
-                Events Enterprise 2030
+                Menu evento
               </div>
 
               <h1 className="mt-3 text-2xl font-black text-slate-50">
-                Builder Menu Evento
+                Crea menu evento
               </h1>
 
               <p className="mt-1 text-sm text-slate-400">
-                Componi una proposta menu personalizzata partendo da un template
-                o da zero.
+                Componi una proposta chiara per il cliente e una traccia utile
+                per sala, cucina e organizzazione.
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <div className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-sm text-emerald-200">
-            <Sparkles className="h-4 w-4" />
-            Builder V1
-          </div>
-
           <button
             type="button"
             onClick={() => window.print()}
@@ -1785,7 +1776,7 @@ export default function EventMenuBuilderPage() {
             ) : (
               <FileDown className="h-4 w-4" />
             )}
-            Export PDF
+            PDF
           </button>
 
           <button
@@ -1799,7 +1790,7 @@ export default function EventMenuBuilderPage() {
             ) : (
               <FileDown className="h-4 w-4" />
             )}
-            Export DOCX
+            DOCX
           </button>
 
           {existingMenuId ? (
@@ -1899,12 +1890,13 @@ export default function EventMenuBuilderPage() {
         <section className="mb-6 rounded-3xl border border-amber-500/20 bg-gradient-to-br from-amber-500/10 to-orange-500/5 p-5 print:hidden">
           <div className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-amber-200">
             <UserPlus2 className="h-4 w-4" />
-            Crea scheda evento rapida
+            Collega una scheda evento
           </div>
 
           <p className="mb-4 text-sm text-amber-100/90">
-            Questo menu non è ancora collegato a una scheda evento. Per evitare menu
-            orfani, crea prima una scheda evento rapida con i dati minimi del cliente.
+            Questo menu non è ancora collegato a un evento. Inserisci i dati
+            minimi del cliente per creare la scheda e salvare il menu nel posto
+            giusto.
           </p>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -1938,7 +1930,7 @@ export default function EventMenuBuilderPage() {
               />
             </label>
 
-            <div className="grid gap-4 md:grid-cols-3 md:col-span-2">
+            <div className="grid gap-4 md:col-span-2 md:grid-cols-3">
               <label className="flex flex-col gap-2">
                 <span className="text-sm text-slate-200">Adulti</span>
                 <input
@@ -1991,13 +1983,13 @@ export default function EventMenuBuilderPage() {
           </div>
 
           <label className="mt-4 flex flex-col gap-2">
-            <span className="text-sm text-slate-200">Nota iniziale richiesta</span>
+            <span className="text-sm text-slate-200">Note iniziali</span>
             <textarea
               value={quickMessage}
               onChange={(e) => setQuickMessage(e.target.value)}
               rows={4}
               className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-              placeholder="Es. Chiamata telefonica, richiesta per compleanno, preferenza tavolo, allergie, budget…"
+              placeholder="Es. Chiamata telefonica, richiesta per compleanno, preferenze, allergie, budget…"
             />
           </label>
 
@@ -2013,12 +2005,8 @@ export default function EventMenuBuilderPage() {
               ) : (
                 <UserPlus2 className="h-4 w-4" />
               )}
-              Crea scheda evento rapida
+              Crea scheda evento
             </button>
-
-            <div className="inline-flex items-center rounded-2xl border border-white/10 bg-black/10 px-4 py-2 text-sm text-slate-300">
-              Tenant attivo: {restaurantId || "non disponibile"}
-            </div>
           </div>
         </section>
       ) : null}
@@ -2026,7 +2014,7 @@ export default function EventMenuBuilderPage() {
       <section className="grid gap-4 md:grid-cols-3">
         <div className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5 md:col-span-2">
           <div className="mb-4 text-xs uppercase tracking-[0.18em] text-cyan-300">
-            Identità menu
+            Dati menu
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -2042,28 +2030,28 @@ export default function EventMenuBuilderPage() {
 
             <div className="rounded-2xl border border-cyan-500/15 bg-cyan-500/[0.06] p-4">
               <div className="text-[11px] uppercase tracking-[0.16em] text-cyan-200/80">
-                Modalità
+                Tipo proposta
               </div>
               <div className="mt-1 text-sm text-slate-100">
-                {mode === "custom" ? "Personalizzato" : "Template"}
+                {mode === "custom" ? "Personalizzata" : "Da modello"}
               </div>
             </div>
 
             <div className="rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-4">
               <div className="text-[11px] uppercase tracking-[0.16em] text-violet-200/80">
-                Template di partenza
+                Base di partenza
               </div>
               <div className="mt-1 text-sm text-slate-100">
-                {template?.name || "Nessun template"}
+                {template?.name || "Nessuna base selezionata"}
               </div>
             </div>
 
             <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] p-4">
               <div className="text-[11px] uppercase tracking-[0.16em] text-emerald-200/80">
-                Scheda evento collegata
+                Scheda evento
               </div>
               <div className="mt-1 text-sm text-slate-100">
-                {linkedEventSheetId || "Non collegata"}
+                {linkedEventSheetId ? "Collegata" : "Non collegata"}
               </div>
             </div>
           </div>
@@ -2082,7 +2070,7 @@ export default function EventMenuBuilderPage() {
 
         <div className="rounded-3xl border border-fuchsia-500/15 bg-gradient-to-br from-fuchsia-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
           <div className="mb-4 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
-            Contesto evento
+            Riepilogo evento
           </div>
 
           <div className="space-y-3 text-sm">
@@ -2115,28 +2103,28 @@ export default function EventMenuBuilderPage() {
 
             <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] p-3">
               <div className="text-[11px] uppercase tracking-[0.16em] text-emerald-200/80">
-                Stato persistenza
+                Stato menu
               </div>
               <div className="mt-1 text-slate-100">
                 {!linkedEventSheetId
-                  ? "Prima crea la scheda evento rapida"
+                  ? "Prima collega una scheda evento"
                   : existingMenuId
                     ? "Menu già salvato"
-                    : "Pronto per primo salvataggio"}
+                    : "Pronto per il primo salvataggio"}
               </div>
             </div>
 
             <div className="rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-3">
               <div className="text-[11px] uppercase tracking-[0.16em] text-violet-200/80">
-                Branding ristorante
+                Ristorante
               </div>
               <div className="mt-1 text-slate-100">
-                {restaurantDisplayName || "Non disponibile in store"}
+                {restaurantDisplayName || "Nome ristorante non disponibile"}
               </div>
               <div className="mt-1 text-xs text-slate-400">
                 {restaurantLogoUrl
-                  ? "Logo disponibile per export PDF e DOCX"
-                  : "Logo non trovato in store: export senza logo"}
+                  ? "Logo disponibile per PDF e DOCX"
+                  : "Logo non disponibile: il documento verrà creato senza logo"}
               </div>
             </div>
           </div>
@@ -2163,7 +2151,7 @@ export default function EventMenuBuilderPage() {
               ) : (
                 <FileDown className="h-4 w-4" />
               )}
-              Export PDF professionale
+              Esporta PDF
             </button>
 
             <button
@@ -2177,7 +2165,7 @@ export default function EventMenuBuilderPage() {
               ) : (
                 <FileDown className="h-4 w-4" />
               )}
-              Export DOCX professionale
+              Esporta DOCX
             </button>
 
             {existingMenuId ? (
@@ -2195,7 +2183,7 @@ export default function EventMenuBuilderPage() {
               className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-2 text-sm text-slate-100 transition hover:bg-white/[0.08]"
             >
               <PenSquare className="h-4 w-4" />
-              Cambia template
+              Cambia base menu
             </Link>
           </div>
         </div>
@@ -2205,10 +2193,10 @@ export default function EventMenuBuilderPage() {
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <div className="text-xs uppercase tracking-[0.18em] text-emerald-200">
-              Struttura menu
+              Composizione menu
             </div>
             <div className="mt-1 text-sm text-slate-300">
-              Aggiungi, modifica o rimuovi voci del menu.
+              Aggiungi, modifica o rimuovi le voci del menu.
             </div>
           </div>
 
@@ -2275,7 +2263,7 @@ export default function EventMenuBuilderPage() {
           </div>
 
           {menuNotes.trim() ? (
-            <div className="mt-4 rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-4 whitespace-pre-wrap text-sm leading-6 text-slate-300">
+            <div className="mt-4 whitespace-pre-wrap rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-4 text-sm leading-6 text-slate-300">
               {menuNotes}
             </div>
           ) : null}
@@ -2311,17 +2299,6 @@ export default function EventMenuBuilderPage() {
             )}
           </div>
         </div>
-      </section>
-
-      <section className="mt-6 rounded-3xl border border-dashed border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/[0.05] to-white/[0.02] p-5">
-        <div className="mb-2 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
-          Step successivo già pronto
-        </div>
-
-        <p className="text-sm text-slate-300">
-          Builder aggiornato con export PDF professionale, export DOCX professionale,
-          separazione portate e supporto branding/logo se presenti nello store attivo.
-        </p>
       </section>
     </div>
   );
