@@ -26,6 +26,7 @@ interface Area {
   id: string;
   name: string;
   public_visible?: boolean | null;
+  event_visible?: boolean | null;
   tables?: Table[];
 }
 
@@ -50,6 +51,10 @@ function isPublicVisible(area: Area) {
   return area.public_visible !== false;
 }
 
+function isEventVisible(area: Area) {
+  return area.event_visible === true;
+}
+
 export default function AreasManagementPage() {
   const [areas, setAreas] = useState<Area[]>([]);
   const [loading, setLoading] = useState(true);
@@ -63,6 +68,7 @@ export default function AreasManagementPage() {
 
   // per-area toggle busy state (no spam clicking)
   const [visBusy, setVisBusy] = useState<Record<string, boolean>>({});
+  const [eventVisBusy, setEventVisBusy] = useState<Record<string, boolean>>({});
 
   const restaurantIdFromStore = useRestaurantStore((s: any) => {
     return (s?.restaurantId ||
@@ -202,6 +208,80 @@ export default function AreasManagementPage() {
       setVisBusy((prev) => ({ ...prev, [areaId]: false }));
     }
   };
+
+  const toggleEventVisibility = async (areaId: string) => {
+  const area = areas.find((a) => a.id === areaId);
+  if (!area) return;
+
+  if (!restaurantId) {
+    setMessage({
+      type: "error",
+      text: "Nessun ristorante attivo. Vai su “Seleziona ristorante”.",
+    });
+    return;
+  }
+
+  if (eventVisBusy[areaId]) return;
+
+  const nextVal = !isEventVisible(area);
+
+  setAreas((prev) =>
+    prev.map((a) =>
+      a.id === areaId ? { ...a, event_visible: nextVal } : a,
+    ),
+  );
+  setEventVisBusy((prev) => ({ ...prev, [areaId]: true }));
+
+  try {
+    const token = await getAccessToken();
+
+    const res = await fetch("/api/areas", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      credentials: "include",
+      body: JSON.stringify({
+        id: areaId,
+        restaurant_id: restaurantId,
+        event_visible: nextVal,
+      }),
+    });
+
+    const result = await res.json().catch(() => ({}) as any);
+
+    if (!res.ok || (!result.ok && !result.success)) {
+      throw new Error(result.error || "Errore aggiornamento area eventi");
+    }
+
+    setMessage({
+      type: "success",
+      text: nextVal
+        ? "Area abilitata per gli eventi ✅"
+        : "Area rimossa dagli eventi ✅",
+    });
+    setTimeout(() => setMessage(null), 2500);
+  } catch (e: any) {
+    console.error("toggle event_visible error", e);
+
+    setAreas((prev) =>
+      prev.map((a) =>
+        a.id === areaId ? { ...a, event_visible: !nextVal } : a,
+      ),
+    );
+
+    setMessage({
+      type: "error",
+      text:
+        e?.message ||
+        "Errore: impossibile aggiornare l’utilizzo dell’area negli eventi.",
+    });
+    setTimeout(() => setMessage(null), 3500);
+  } finally {
+    setEventVisBusy((prev) => ({ ...prev, [areaId]: false }));
+  }
+};
 
   // Submit area + tavoli
   const handleSubmitArea = async (e: React.FormEvent) => {
@@ -602,8 +682,10 @@ export default function AreasManagementPage() {
                 </div>
               ) : (
                 areas.map((area) => {
-                  const visible = isPublicVisible(area);
-                  const busy = !!visBusy[area.id];
+                 const visible = isPublicVisible(area);
+const eventVisible = isEventVisible(area);
+const busy = !!visBusy[area.id];
+const eventBusy = !!eventVisBusy[area.id];
 
                   return (
                     <div
@@ -653,15 +735,41 @@ export default function AreasManagementPage() {
                                 {visible ? "ON" : "OFF"}
                               </span>
                             </button>
+                            <button
+  type="button"
+  onClick={() => toggleEventVisibility(area.id)}
+  disabled={eventBusy}
+  className={[
+    "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm font-extrabold tracking-wide transition",
+    eventBusy
+      ? "opacity-60 cursor-not-allowed"
+      : "hover:scale-[1.01]",
+    eventVisible
+      ? "border-cyan-400/25 bg-cyan-400/10 text-cyan-200"
+      : "border-slate-400/20 bg-slate-400/10 text-slate-300",
+  ].join(" ")}
+  title={
+    eventVisible
+      ? "Quest’area può essere scelta negli eventi"
+      : "Quest’area non compare negli eventi"
+  }
+>
+  {eventVisible ? (
+    <Eye className="h-4 w-4" />
+  ) : (
+    <EyeOff className="h-4 w-4" />
+  )}
+  {eventVisible ? "USABILE PER EVENTI" : "NON USABILE PER EVENTI"}
+  <span className="ml-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/80">
+    {eventVisible ? "ON" : "OFF"}
+  </span>
+</button>
                           </div>
 
                           <div className="mt-1 text-[11px] text-white/45">
-                            Questo flag controlla cosa vede il cliente in{" "}
-                            <span className="text-white/70 font-semibold">
-                              /r/[slug]
-                            </span>
-                            .
-                          </div>
+  “Visibile al pubblico” controlla le prenotazioni online. “Usabile per eventi”
+  controlla il form eventi e preventivi.
+</div>
                         </div>
 
                         <div className="flex gap-2">

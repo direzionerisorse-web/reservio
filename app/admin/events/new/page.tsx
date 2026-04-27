@@ -48,6 +48,7 @@ type RestaurantArea = {
   id: string;
   name: string;
   public_visible?: boolean | null;
+  event_visible?: boolean | null;
 };
 
 const INITIAL_FORM: FormState = {
@@ -107,13 +108,17 @@ function normalizeArea(row: unknown): RestaurantArea | null {
   if (!id || !name) return null;
 
   return {
-    id,
-    name,
-    public_visible:
-      typeof source.public_visible === "boolean"
-        ? source.public_visible
-        : null,
-  };
+  id,
+  name,
+  public_visible:
+    typeof source.public_visible === "boolean"
+      ? source.public_visible
+      : null,
+  event_visible:
+    typeof source.event_visible === "boolean"
+      ? source.event_visible
+      : null,
+};
 }
 
 function todayISODate() {
@@ -290,9 +295,9 @@ useEffect(() => {
   ? payload.areas
       .map((item) => normalizeArea(item))
       .filter((item): item is RestaurantArea => item !== null)
-      .filter((area) => area.public_visible !== false)
+      .filter((area) => area.event_visible === true)
   : [];
-  
+
       if (alive) {
         setAreas(nextAreas);
         setForm((old) => {
@@ -646,8 +651,8 @@ preferred_area_id: selectedArea?.id || "",
       {areasLoading
         ? "Caricamento aree…"
         : areas.length > 0
-          ? "Scegli area"
-          : "Nessuna area configurata"}
+  ? "Scegli area"
+  : "Nessuna area abilitata per eventi"}
     </option>
 
     {areas.map((area) => (
@@ -665,7 +670,7 @@ preferred_area_id: selectedArea?.id || "",
 
   {!areasLoading && areas.length === 0 && !areasError ? (
     <p className="mt-2 text-xs text-slate-500">
-      Le aree si configurano da Aree & Tavoli.
+      Abilita le aree evento da Aree & Tavoli.
     </p>
   ) : null}
 </div>

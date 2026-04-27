@@ -253,6 +253,14 @@ function normalizeAreaPublicVisible(a: any): boolean {
   return true;
 }
 
+function normalizeAreaEventVisible(a: any): boolean {
+  if (a && (a.event_visible === true || a.event_visible === false))
+    return Boolean(a.event_visible);
+  if (a && (a.eventVisible === true || a.eventVisible === false))
+    return Boolean(a.eventVisible);
+  return false;
+}
+
 async function buildAreasWithTables(db: any, restaurantId: string) {
   const areas = await fetchAreas(db, restaurantId);
   const rawTables = await fetchTables(db, restaurantId);
@@ -295,9 +303,9 @@ async function buildAreasWithTables(db: any, restaurantId: string) {
     const storedMaxCapacity = normalizeNullablePositiveInt(a?.max_capacity);
 
     return {
-      ...a,
-      public_visible: normalizeAreaPublicVisible(a),
-
+  ...a,
+  public_visible: normalizeAreaPublicVisible(a),
+  event_visible: normalizeAreaEventVisible(a),
       // max_tables può continuare a usare fallback dai tavoli se manca
       max_tables: storedMaxTables ?? derivedMaxTables,
 
@@ -559,13 +567,17 @@ export async function POST(req: Request) {
     const db = await getDbClient(token);
 
     const areaPayload: any = {
-      restaurant_id: restaurantId,
-      name,
-      public_visible: safeBool(
-        body?.public_visible ?? body?.publicVisible,
-        true,
-      ),
-    };
+  restaurant_id: restaurantId,
+  name,
+  public_visible: safeBool(
+    body?.public_visible ?? body?.publicVisible,
+    true,
+  ),
+  event_visible: safeBool(
+    body?.event_visible ?? body?.eventVisible,
+    false,
+  ),
+};
 
     if (body?.max_tables != null) {
       areaPayload.max_tables = normalizeNullablePositiveInt(body.max_tables);
@@ -659,6 +671,16 @@ export async function PUT(req: Request) {
         true,
       );
     }
+
+    if (
+  body?.event_visible !== undefined ||
+  body?.eventVisible !== undefined
+) {
+  areaPayload.event_visible = safeBool(
+    body?.event_visible ?? body?.eventVisible,
+    false,
+  );
+}
 
     if (body?.max_tables != null) {
       areaPayload.max_tables = normalizeNullablePositiveInt(body.max_tables);
