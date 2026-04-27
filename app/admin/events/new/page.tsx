@@ -287,11 +287,12 @@ useEffect(() => {
       }
 
       const nextAreas = Array.isArray(payload?.areas)
-        ? payload.areas
-            .map((item) => normalizeArea(item))
-            .filter((item): item is RestaurantArea => item !== null)
-        : [];
-
+  ? payload.areas
+      .map((item) => normalizeArea(item))
+      .filter((item): item is RestaurantArea => item !== null)
+      .filter((area) => area.public_visible !== false)
+  : [];
+  
       if (alive) {
         setAreas(nextAreas);
         setForm((old) => {
