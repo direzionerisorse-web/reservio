@@ -1,0 +1,716 @@
+// app/admin/events/new/page.tsx
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  CalendarDays,
+  CheckCircle2,
+  Plus,
+  Clock4,
+  FileText,
+  Loader2,
+  Mail,
+  MessageSquare,
+  Phone,
+  Save,
+  Sparkles,
+  UserRound,
+  UsersRound,
+  UtensilsCrossed,
+  MapPin,
+  ShieldCheck,
+} from "lucide-react";
+import { useRestaurantStore } from "@/lib/store";
+
+type SaveMode = "stay" | "open_inquiries";
+
+type FormState = {
+  fullName: string;
+  phone: string;
+  email: string;
+  preferredDate: string;
+  preferredTime: string;
+  guestsTotal: string;
+  adults: string;
+  children: string;
+  eventType: string;
+  preferredArea: string;
+  message: string;
+  privacyConsent: boolean;
+  marketingConsent: boolean;
+};
+
+const INITIAL_FORM: FormState = {
+  fullName: "",
+  phone: "",
+  email: "",
+  preferredDate: "",
+  preferredTime: "",
+  guestsTotal: "",
+  adults: "",
+  children: "",
+  eventType: "",
+  preferredArea: "",
+  message: "",
+  privacyConsent: false,
+  marketingConsent: false,
+};
+
+const EVENT_TYPES = [
+  "Compleanno",
+  "Battesimo",
+  "Comunione / Cresima",
+  "Cena aziendale",
+  "Laurea",
+  "Anniversario",
+  "Matrimonio",
+  "Evento privato",
+  "Altro",
+];
+
+const AREA_OPTIONS = [
+  "Sala interna",
+  "Terrazza",
+  "Giardino",
+  "Area riservata",
+  "Da decidere",
+];
+
+function safeText(value: unknown) {
+  return String(value || "").trim();
+}
+
+function numberFromText(value: string) {
+  const n = Number(String(value || "").replace(",", "."));
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.floor(n));
+}
+
+function todayISODate() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function FieldLabel({
+  icon,
+  label,
+  required,
+}: {
+  icon: JSX.Element;
+  label: string;
+  required?: boolean;
+}) {
+  return (
+    <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.14em] text-slate-500">
+      {icon}
+      <span>{label}</span>
+      {required ? <span className="text-amber-200">*</span> : null}
+    </div>
+  );
+}
+
+function TextInput({
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  required,
+  autoComplete,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  type?: string;
+  required?: boolean;
+  autoComplete?: string;
+}) {
+  return (
+    <input
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      type={type}
+      required={required}
+      autoComplete={autoComplete}
+      className="w-full rounded-2xl bg-slate-950/55 px-4 py-3 text-sm text-slate-100 outline-none ring-1 ring-white/[0.08] transition placeholder:text-slate-600 focus:ring-cyan-300/45"
+    />
+  );
+}
+
+function SelectInput({
+  value,
+  onChange,
+  options,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: string[];
+  placeholder: string;
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="w-full rounded-2xl bg-slate-950/55 px-4 py-3 text-sm text-slate-100 outline-none ring-1 ring-white/[0.08] transition focus:ring-cyan-300/45"
+    >
+      <option value="">{placeholder}</option>
+      {options.map((option) => (
+        <option key={option} value={option}>
+          {option}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function SummaryItem({
+  label,
+  value,
+}: {
+  label: string;
+  value: string | number;
+}) {
+  return (
+    <div className="rounded-2xl bg-slate-950/40 px-3 py-2 ring-1 ring-white/[0.05]">
+      <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-600">
+        {label}
+      </div>
+      <div className="mt-1 truncate text-sm font-black text-slate-100">
+        {value || "—"}
+      </div>
+    </div>
+  );
+}
+
+export default function AdminEventsNewPage() {
+  const router = useRouter();
+
+  const restaurantId = useRestaurantStore((s: any) => {
+    return (s?.restaurantId ||
+      s?.restaurant_id ||
+      s?.selectedRestaurantId ||
+      s?.selectedRestaurant?.id ||
+      null) as string | null;
+  });
+
+  const rid = useMemo(() => String(restaurantId || "").trim(), [restaurantId]);
+  const locked = !rid;
+
+  const [form, setForm] = useState<FormState>(INITIAL_FORM);
+  const [saving, setSaving] = useState<SaveMode | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [savedName, setSavedName] = useState<string | null>(null);
+
+  const adults = numberFromText(form.adults);
+  const children = numberFromText(form.children);
+  const guestsTotal = numberFromText(form.guestsTotal);
+  const calculatedGuests = guestsTotal > 0 ? guestsTotal : adults + children;
+
+  const canSave = useMemo(() => {
+    if (locked) return false;
+    if (!safeText(form.fullName)) return false;
+    if (!safeText(form.phone) && !safeText(form.email)) return false;
+    if (!safeText(form.preferredDate)) return false;
+    if (!safeText(form.preferredTime)) return false;
+    if (calculatedGuests <= 0) return false;
+    return true;
+  }, [locked, form, calculatedGuests]);
+
+  const updateForm = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    setForm((old) => ({ ...old, [key]: value }));
+    setSavedName(null);
+    setError(null);
+  };
+
+  const submit = async (mode: SaveMode) => {
+    try {
+      if (!canSave || saving) return;
+
+      setSaving(mode);
+      setError(null);
+      setSavedName(null);
+
+      const res = await fetch("/api/events/manage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          restaurant_id: rid,
+          full_name: form.fullName,
+          phone: form.phone,
+          email: form.email,
+          preferred_date: form.preferredDate,
+          preferred_time: form.preferredTime,
+          guests_total: calculatedGuests,
+          adults,
+          children,
+          event_type: form.eventType,
+          preferred_area: form.preferredArea,
+          message: form.message,
+          privacy_consent: form.privacyConsent,
+          marketing_consent: form.marketingConsent,
+        }),
+      });
+
+      const payload = (await res.json().catch(() => null)) as
+        | {
+            ok?: boolean;
+            reason?: string;
+            error?: string;
+            inquiry?: { id?: string; full_name?: string | null };
+          }
+        | null;
+
+      if (!res.ok || payload?.ok === false) {
+        throw new Error(
+          payload?.reason ||
+            payload?.error ||
+            `Salvataggio non riuscito (codice ${res.status})`,
+        );
+      }
+
+      const name = safeText(payload?.inquiry?.full_name) || safeText(form.fullName);
+      setSavedName(name);
+      setForm(INITIAL_FORM);
+
+      if (mode === "open_inquiries") {
+        router.push("/admin/events/inquiries");
+      }
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Salvataggio non riuscito. Controlla i dati e riprova.",
+      );
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <Link
+            href="/admin/events"
+            prefetch={false}
+            className="inline-flex items-center gap-2 rounded-2xl bg-white/[0.045] px-3 py-2 text-sm font-bold text-slate-300 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08] hover:text-slate-100"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Torna a eventi e preventivi
+          </Link>
+
+          <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-300/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-emerald-100 ring-1 ring-emerald-300/20">
+            <Plus className="h-3.5 w-3.5" />
+            Nuovo preventivo
+          </div>
+
+          <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-50 md:text-4xl">
+            Inserisci una richiesta evento
+          </h1>
+
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+            Usa questa pagina quando il cliente chiama, scrive o passa al banco.
+            Inserisci i dati essenziali e salva la richiesta da lavorare.
+          </p>
+
+          {locked ? (
+            <p className="mt-3 rounded-2xl bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100 ring-1 ring-amber-300/20">
+              Per salvare una richiesta, seleziona prima il ristorante.
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/admin/events/inquiries"
+            prefetch={false}
+            className="inline-flex items-center gap-2 rounded-2xl bg-amber-300/10 px-4 py-3 text-sm font-black text-amber-100 ring-1 ring-amber-300/20 transition hover:bg-amber-300/16"
+          >
+            <Mail className="h-4 w-4" />
+            Richieste clienti
+          </Link>
+
+          <Link
+            href="/admin/events/manage"
+            prefetch={false}
+            className="inline-flex items-center gap-2 rounded-2xl bg-cyan-300/10 px-4 py-3 text-sm font-black text-cyan-100 ring-1 ring-cyan-300/20 transition hover:bg-cyan-300/16"
+          >
+            <CalendarDays className="h-4 w-4" />
+            Agenda eventi
+          </Link>
+        </div>
+      </header>
+
+      <div className="mt-6 grid gap-5 xl:grid-cols-[1fr_360px]">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit("stay");
+          }}
+          className="rounded-[2rem] bg-slate-900/38 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ring-1 ring-white/[0.06]"
+        >
+          <section>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-300/10 text-emerald-100 ring-1 ring-emerald-300/20">
+                <UserRound className="h-5 w-5" />
+              </div>
+
+              <div>
+                <h2 className="text-lg font-black text-slate-50">
+                  Cliente
+                </h2>
+                <p className="text-sm text-slate-500">
+                  Servono nome e almeno un contatto.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <FieldLabel
+                  icon={<UserRound className="h-3.5 w-3.5" />}
+                  label="Nome cliente"
+                  required
+                />
+                <TextInput
+                  value={form.fullName}
+                  onChange={(value) => updateForm("fullName", value)}
+                  placeholder="Es. Mario Rossi"
+                  autoComplete="name"
+                  required
+                />
+              </div>
+
+              <div>
+                <FieldLabel
+                  icon={<Phone className="h-3.5 w-3.5" />}
+                  label="Telefono"
+                />
+                <TextInput
+                  value={form.phone}
+                  onChange={(value) => updateForm("phone", value)}
+                  placeholder="Es. +39 333 1234567"
+                  type="tel"
+                  autoComplete="tel"
+                />
+              </div>
+
+              <div>
+                <FieldLabel
+                  icon={<Mail className="h-3.5 w-3.5" />}
+                  label="Email"
+                />
+                <TextInput
+                  value={form.email}
+                  onChange={(value) => updateForm("email", value)}
+                  placeholder="cliente@email.it"
+                  type="email"
+                  autoComplete="email"
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="mt-8 border-t border-white/[0.06] pt-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-300/10 text-cyan-100 ring-1 ring-cyan-300/20">
+                <CalendarDays className="h-5 w-5" />
+              </div>
+
+              <div>
+                <h2 className="text-lg font-black text-slate-50">
+                  Evento
+                </h2>
+                <p className="text-sm text-slate-500">
+                  Data, ora, persone e prime indicazioni.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <div>
+                <FieldLabel
+                  icon={<CalendarDays className="h-3.5 w-3.5" />}
+                  label="Data evento"
+                  required
+                />
+                <TextInput
+                  value={form.preferredDate}
+                  onChange={(value) => updateForm("preferredDate", value)}
+                  type="date"
+                  required
+                />
+              </div>
+
+              <div>
+                <FieldLabel
+                  icon={<Clock4 className="h-3.5 w-3.5" />}
+                  label="Ora"
+                  required
+                />
+                <TextInput
+                  value={form.preferredTime}
+                  onChange={(value) => updateForm("preferredTime", value)}
+                  type="time"
+                  required
+                />
+              </div>
+
+              <div>
+                <FieldLabel
+                  icon={<UsersRound className="h-3.5 w-3.5" />}
+                  label="Persone totali"
+                  required
+                />
+                <TextInput
+                  value={form.guestsTotal}
+                  onChange={(value) => updateForm("guestsTotal", value)}
+                  placeholder="Es. 30"
+                  type="number"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <FieldLabel
+                    icon={<UsersRound className="h-3.5 w-3.5" />}
+                    label="Adulti"
+                  />
+                  <TextInput
+                    value={form.adults}
+                    onChange={(value) => updateForm("adults", value)}
+                    placeholder="0"
+                    type="number"
+                  />
+                </div>
+
+                <div>
+                  <FieldLabel
+                    icon={<UsersRound className="h-3.5 w-3.5" />}
+                    label="Bimbi"
+                  />
+                  <TextInput
+                    value={form.children}
+                    onChange={(value) => updateForm("children", value)}
+                    placeholder="0"
+                    type="number"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <FieldLabel
+                  icon={<UtensilsCrossed className="h-3.5 w-3.5" />}
+                  label="Tipo evento"
+                />
+                <SelectInput
+                  value={form.eventType}
+                  onChange={(value) => updateForm("eventType", value)}
+                  options={EVENT_TYPES}
+                  placeholder="Scegli tipo evento"
+                />
+              </div>
+
+              <div>
+                <FieldLabel
+                  icon={<MapPin className="h-3.5 w-3.5" />}
+                  label="Area preferita"
+                />
+                <SelectInput
+                  value={form.preferredArea}
+                  onChange={(value) => updateForm("preferredArea", value)}
+                  options={AREA_OPTIONS}
+                  placeholder="Scegli area"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <FieldLabel
+                  icon={<MessageSquare className="h-3.5 w-3.5" />}
+                  label="Note"
+                />
+                <textarea
+                  value={form.message}
+                  onChange={(e) => updateForm("message", e.target.value)}
+                  placeholder="Richieste particolari, torta, musica, allergie, menu preferito, orari da rispettare…"
+                  rows={5}
+                  className="w-full resize-none rounded-2xl bg-slate-950/55 px-4 py-3 text-sm leading-6 text-slate-100 outline-none ring-1 ring-white/[0.08] transition placeholder:text-slate-600 focus:ring-cyan-300/45"
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="mt-8 border-t border-white/[0.06] pt-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-300/10 text-amber-100 ring-1 ring-amber-300/20">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+
+              <div>
+                <h2 className="text-lg font-black text-slate-50">
+                  Consensi
+                </h2>
+                <p className="text-sm text-slate-500">
+                  Segna solo ciò che il cliente ha confermato.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-3 md:grid-cols-2">
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-slate-950/42 p-4 ring-1 ring-white/[0.06]">
+                <input
+                  type="checkbox"
+                  checked={form.privacyConsent}
+                  onChange={(e) =>
+                    updateForm("privacyConsent", e.target.checked)
+                  }
+                  className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-900"
+                />
+                <span>
+                  <span className="block text-sm font-black text-slate-100">
+                    Privacy acquisita
+                  </span>
+                  <span className="mt-1 block text-xs leading-5 text-slate-500">
+                    Il cliente ha autorizzato il trattamento per la richiesta.
+                  </span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-slate-950/42 p-4 ring-1 ring-white/[0.06]">
+                <input
+                  type="checkbox"
+                  checked={form.marketingConsent}
+                  onChange={(e) =>
+                    updateForm("marketingConsent", e.target.checked)
+                  }
+                  className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-900"
+                />
+                <span>
+                  <span className="block text-sm font-black text-slate-100">
+                    Marketing consentito
+                  </span>
+                  <span className="mt-1 block text-xs leading-5 text-slate-500">
+                    Il cliente accetta comunicazioni e proposte future.
+                  </span>
+                </span>
+              </label>
+            </div>
+          </section>
+
+          {error ? (
+            <div className="mt-6 rounded-2xl bg-rose-400/10 px-4 py-3 text-sm font-semibold text-rose-100 ring-1 ring-rose-300/20">
+              {error}
+            </div>
+          ) : null}
+
+          {savedName ? (
+            <div className="mt-6 rounded-2xl bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-300/20">
+              Richiesta salvata per {savedName}.
+            </div>
+          ) : null}
+
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+            <Link
+              href="/admin/events"
+              prefetch={false}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/[0.045] px-4 py-3 text-sm font-black text-slate-300 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08] hover:text-slate-100"
+            >
+              Annulla
+            </Link>
+
+            <button
+              type="submit"
+              disabled={!canSave || saving !== null}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-300/12 px-4 py-3 text-sm font-black text-emerald-100 ring-1 ring-emerald-300/25 transition hover:bg-emerald-300/18 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving === "stay" ? (
+                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              Salva richiesta
+            </button>
+
+            <button
+              type="button"
+              disabled={!canSave || saving !== null}
+              onClick={() => void submit("open_inquiries")}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-cyan-300/12 px-4 py-3 text-sm font-black text-cyan-100 ring-1 ring-cyan-300/25 transition hover:bg-cyan-300/18 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving === "open_inquiries" ? (
+                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              Salva e apri richieste
+            </button>
+          </div>
+        </form>
+
+        <aside className="space-y-4">
+          <div className="rounded-[2rem] bg-gradient-to-br from-emerald-300/[0.1] via-slate-900/45 to-cyan-300/[0.05] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.045)] ring-1 ring-white/[0.06]">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-slate-200 ring-1 ring-white/10">
+              <Sparkles className="h-3.5 w-3.5" />
+              Riepilogo
+            </div>
+
+            <h2 className="mt-3 text-xl font-black text-slate-50">
+              Controllo rapido
+            </h2>
+
+            <p className="mt-2 text-sm leading-6 text-slate-400">
+              Prima di salvare, verifica che data, ora, persone e contatto siano
+              corretti.
+            </p>
+
+            <div className="mt-5 grid gap-2">
+              <SummaryItem label="Cliente" value={form.fullName} />
+              <SummaryItem label="Data" value={form.preferredDate || todayISODate()} />
+              <SummaryItem label="Ora" value={form.preferredTime} />
+              <SummaryItem label="Persone" value={calculatedGuests || "—"} />
+              <SummaryItem label="Evento" value={form.eventType} />
+              <SummaryItem label="Area" value={form.preferredArea} />
+            </div>
+          </div>
+
+          <div className="rounded-[2rem] bg-slate-900/38 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ring-1 ring-white/[0.055]">
+            <div className="flex items-center gap-3">
+              <FileText className="h-5 w-5 text-cyan-100" />
+              <h2 className="text-base font-black text-slate-50">
+                Dopo il salvataggio
+              </h2>
+            </div>
+
+            <div className="mt-4 space-y-3 text-sm leading-6 text-slate-400">
+              <p>
+                La richiesta comparirà tra le richieste da richiamare.
+              </p>
+              <p>
+                Da lì potrai contattare il cliente, confermare la richiesta e
+                aprire la scheda evento.
+              </p>
+            </div>
+
+            <Link
+              href="/admin/events/inquiries"
+              prefetch={false}
+              className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-white/[0.045] px-4 py-3 text-sm font-black text-slate-300 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08] hover:text-slate-100"
+            >
+              Vedi richieste clienti
+              <FileText className="h-4 w-4" />
+            </Link>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
