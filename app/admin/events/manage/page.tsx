@@ -47,7 +47,7 @@ type Inquiry = {
   meta: Record<string, unknown> | null;
 };
 
-type TimeFilter = "all" | "today" | "future" | "past";
+type TimeFilter = "work" | "all" | "today" | "future" | "past";
 type ViewMode = "board" | "calendar";
 type WorkLane = "new" | "working" | "confirmed" | "archived";
 
@@ -253,6 +253,8 @@ function getMetaSearchParts(meta: Record<string, unknown> | null): string[] {
     "occasion",
     "event_type",
     "eventType",
+    "event_type_label",
+    "eventTypeLabel",
     "last_contact_result",
     "lastContactResult",
     "area",
@@ -260,6 +262,7 @@ function getMetaSearchParts(meta: Record<string, unknown> | null): string[] {
     "areaName",
     "preferred_area",
     "preferredArea",
+    "area_label",
   ];
 
   for (const key of directKeys) {
@@ -332,12 +335,13 @@ function getSearchIndex(item: Inquiry): string {
       item.created_at,
       item.updated_at,
       getAreaLabel(item),
+      getEventTypeLabel(item),
       ...getMetaSearchParts(item.meta),
     ].join(" "),
   );
 }
 
-function groupDateKind(date: string | null): Exclude<TimeFilter, "all"> {
+function groupDateKind(date: string | null): Exclude<TimeFilter, "all" | "work"> {
   if (!date) return "future";
 
   const today = new Date();
@@ -391,9 +395,16 @@ function statusChipCls(status: string | null) {
 function statusDotCls(status: string | null) {
   const lane = getWorkLane(status);
 
-  if (lane === "confirmed") return "bg-emerald-300 shadow-[0_0_14px_rgba(110,231,183,0.45)]";
-  if (lane === "working") return "bg-sky-300 shadow-[0_0_14px_rgba(125,211,252,0.45)]";
+  if (lane === "confirmed") {
+    return "bg-emerald-300 shadow-[0_0_14px_rgba(110,231,183,0.45)]";
+  }
+
+  if (lane === "working") {
+    return "bg-sky-300 shadow-[0_0_14px_rgba(125,211,252,0.45)]";
+  }
+
   if (lane === "archived") return "bg-slate-400";
+
   return "bg-amber-300 shadow-[0_0_14px_rgba(252,211,77,0.45)]";
 }
 
@@ -532,8 +543,40 @@ function getAreaLabel(item: Inquiry) {
     safeString(meta.area) ||
     safeString(meta.preferred_area) ||
     safeString(meta.preferredArea) ||
+    safeString(meta.area_label) ||
     ""
   );
+}
+
+function cleanEventLabel(value: string | null) {
+  const raw = String(value || "")
+    .replace(/\[(evento|event|tipo|type)\]/gi, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!raw) return "";
+
+  return raw
+    .toLocaleLowerCase("it-IT")
+    .replace(/(^|\s|\/)([a-zà-ÿ])/g, (match) =>
+      match.toLocaleUpperCase("it-IT"),
+    );
+}
+
+function getEventTypeLabel(item: Inquiry) {
+  const meta = item.meta;
+  if (!meta) return "Evento";
+
+  const label =
+    safeString(meta.event_type_label) ||
+    safeString(meta.eventTypeLabel) ||
+    safeString(meta.event_type) ||
+    safeString(meta.eventType) ||
+    safeString(meta.occasion) ||
+    safeString(meta.type);
+
+  return cleanEventLabel(label) || "Evento";
 }
 
 function normalizePhoneForWhatsApp(phone: string | null) {
@@ -791,6 +834,7 @@ function InquiryCard({
   const whatsAppHref = getWhatsAppHref(item);
   const hasBookings = Boolean(item.event_id);
   const areaLabel = getAreaLabel(item);
+  const eventTypeLabel = getEventTypeLabel(item);
   const initials = getInitials(item.full_name);
   const hasExtraDetails =
     Boolean(item.email) ||
@@ -909,6 +953,10 @@ function InquiryCard({
             value={areaLabel || "Da definire"}
             tone="slate"
           />
+        </div>
+
+        <div className="mt-2 text-xs font-semibold text-slate-400">
+          {eventTypeLabel}
         </div>
 
         <div className="mt-3 flex flex-wrap gap-2">
@@ -1171,7 +1219,7 @@ const BOARD_COLUMNS: BoardColumnDef[] = [
   {
     lane: "working",
     title: "In lavorazione",
-    subtitle: "Contatto avviato.",
+    subtitle: "Contatti e preventivi da seguire.",
     emptyText: "Nessuna richiesta in lavorazione.",
     icon: <MessageSquare className="h-4 w-4 text-sky-100" />,
     shellClass:
@@ -1210,7 +1258,7 @@ export default function EventsManagePage() {
   const [rows, setRows] = useState<Inquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>("work");
   const [search, setSearch] = useState("");
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<ViewMode>(
@@ -1223,7 +1271,7 @@ export default function EventsManagePage() {
 
   useEffect(() => {
     if (!createMode) return;
-    setTimeFilter("future");
+    setTimeFilter("work");
     setViewMode("board");
   }, [createMode]);
 
@@ -1264,7 +1312,7 @@ export default function EventsManagePage() {
           if (!cancelled) {
             setRows([]);
             setLoadError(
-              payload?.reason || "Caricamento schede evento non riuscito.",
+              payload?.reason || "Caricamento agenda eventi non riuscito.",
             );
             setLoading(false);
           }
@@ -1282,7 +1330,7 @@ export default function EventsManagePage() {
       } catch {
         if (!cancelled) {
           setRows([]);
-          setLoadError("Caricamento schede evento non riuscito.");
+          setLoadError("Caricamento agenda eventi non riuscito.");
           setLoading(false);
         }
       }
@@ -1308,7 +1356,12 @@ export default function EventsManagePage() {
     let base =
       timeFilter === "all"
         ? rows
-        : rows.filter((row) => groupDateKind(row.preferred_date) === timeFilter);
+        : timeFilter === "work"
+          ? rows.filter((row) => {
+              const kind = groupDateKind(row.preferred_date);
+              return kind === "today" || kind === "future";
+            })
+          : rows.filter((row) => groupDateKind(row.preferred_date) === timeFilter);
 
     const query = normalizeSearchText(search);
     if (query) {
@@ -1354,6 +1407,7 @@ export default function EventsManagePage() {
 
     return {
       all: rows.length,
+      work: today + future,
       today,
       future,
       past,
@@ -1414,7 +1468,7 @@ export default function EventsManagePage() {
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-cyan-100">
                 <Sparkles className="h-3.5 w-3.5" />
-                Regia eventi
+                Agenda eventi
               </div>
 
               <h1 className="mt-3 text-3xl font-black tracking-tight text-white">
@@ -1422,15 +1476,16 @@ export default function EventsManagePage() {
               </h1>
 
               <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
-                Richieste, lavorazione e conferme in un’unica bacheca. Le schede
-                restano compatte e si aprono solo quando serve.
+                Controlla gli eventi di oggi, quelli in arrivo e le richieste da
+                lavorare. Usa la bacheca per seguire il lavoro e il calendario
+                per leggere le date.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/admin/events/inquiries?create=1"
+              href="/admin/events/new"
               prefetch={false}
               className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/12 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/18"
             >
@@ -1455,23 +1510,24 @@ export default function EventsManagePage() {
         </div>
 
         {createMode ? (
-          <div className="mt-5 rounded-3xl border border-cyan-400/20 bg-cyan-500/[0.07] p-4">
+          <div className="mt-5 rounded-3xl border border-emerald-400/20 bg-emerald-500/[0.07] p-4">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
-                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-cyan-100">
-                  Nuova scheda
+                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-emerald-100">
+                  Nuovo preventivo
                 </div>
                 <p className="mt-1 text-sm leading-6 text-slate-300">
-                  Parti dalla richiesta cliente e porta il contatto nel percorso corretto.
+                  Per inserire una richiesta presa al telefono, su WhatsApp o al
+                  banco, usa il form dedicato.
                 </p>
               </div>
 
               <Link
-                href="/admin/events/inquiries"
+                href="/admin/events/new"
                 prefetch={false}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-cyan-400/30 bg-cyan-500/12 px-4 py-2 text-sm font-bold text-cyan-100 transition hover:bg-cyan-500/18"
+                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/12 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/18"
               >
-                Vai alle richieste
+                Apri nuovo preventivo
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -1490,7 +1546,7 @@ export default function EventsManagePage() {
         <MetricCard
           label="Da fare"
           value={counts.new + counts.working}
-          help="Richieste da richiamare o chiudere."
+          help="Richieste da richiamare o seguire."
           tone="amber"
           icon={<Clock3 className="h-4 w-4" />}
         />
@@ -1533,10 +1589,10 @@ export default function EventsManagePage() {
             </span>
             <div className="flex flex-wrap gap-2">
               <FilterButton
-                active={timeFilter === "all"}
-                label="Tutte"
-                count={counts.all}
-                onClick={() => setTimeFilter("all")}
+                active={timeFilter === "work"}
+                label="Da lavorare"
+                count={counts.work}
+                onClick={() => setTimeFilter("work")}
               />
               <FilterButton
                 active={timeFilter === "today"}
@@ -1555,6 +1611,12 @@ export default function EventsManagePage() {
                 label="Passate"
                 count={counts.past}
                 onClick={() => setTimeFilter("past")}
+              />
+              <FilterButton
+                active={timeFilter === "all"}
+                label="Tutte"
+                count={counts.all}
+                onClick={() => setTimeFilter("all")}
               />
             </div>
           </div>
@@ -1633,7 +1695,7 @@ export default function EventsManagePage() {
                       Archivio
                     </div>
                     <p className="mt-1 text-sm text-slate-500">
-                      Schede chiuse o annullate, separate dal lavoro del giorno.
+                      Schede chiuse o annullate, separate dal lavoro aperto.
                     </p>
                   </div>
                   <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-sm font-black text-slate-300">
