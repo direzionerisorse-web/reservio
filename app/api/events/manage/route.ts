@@ -1,6 +1,7 @@
+// app/api/events/manage/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/supabase/database.types";
+import type { Database, Json } from "@/lib/supabase/database.types";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -25,6 +26,44 @@ function safeText(input: unknown, max = 180) {
   return String(input ?? "")
     .trim()
     .slice(0, Math.max(0, max));
+}
+
+function safeNumber(input: unknown, fallback = 0) {
+  if (typeof input === "number" && Number.isFinite(input)) {
+    return Math.max(0, Math.floor(input));
+  }
+
+  if (typeof input === "string" && input.trim()) {
+    const parsed = Number(input.replace(",", "."));
+    if (Number.isFinite(parsed)) {
+      return Math.max(0, Math.floor(parsed));
+    }
+  }
+
+  return fallback;
+}
+
+function normalizeDate(input: unknown) {
+  const raw = safeText(input, 20);
+  if (!raw) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  return "";
+}
+
+function normalizeTime(input: unknown) {
+  const raw = safeText(input, 20);
+  if (!raw) return "";
+
+  const match = raw.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return "";
+
+  const hh = Number(match[1]);
+  const mm = Number(match[2]);
+
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return "";
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return "";
+
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 
 function makeSupabaseAdmin() {
@@ -150,6 +189,194 @@ export async function GET(req: NextRequest) {
         ok: false,
         reason: message,
         rows: [],
+      },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = (await req.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!body || typeof body !== "object") {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: "Dati richiesta non validi.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const restaurantId = safeText(
+      body.restaurant_id ||
+        body.restaurantId ||
+        req.headers.get("x-restaurant-id") ||
+        req.headers.get("x-tenant-id") ||
+        "",
+    );
+
+    if (!restaurantId) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: "Ristorante mancante.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const fullName = safeText(body.full_name || body.fullName || body.name, 160);
+    const phone = safeText(body.phone, 80);
+    const email = safeText(body.email, 180);
+    const preferredDate = normalizeDate(
+      body.preferred_date || body.preferredDate || body.date,
+    );
+    const preferredTime = normalizeTime(
+      body.preferred_time || body.preferredTime || body.time,
+    );
+    const guestsTotal = safeNumber(
+      body.guests_total || body.guestsTotal || body.pax,
+      0,
+    );
+    const adults = safeNumber(body.adults, 0);
+    const children = safeNumber(body.children, 0);
+    const eventType = safeText(
+      body.event_type || body.eventType || body.event_type_label,
+      120,
+    );
+    const preferredArea = safeText(
+      body.area || body.preferred_area || body.preferredArea,
+      120,
+    );
+    const message = safeText(body.message || body.notes, 5000);
+    const privacyConsent = body.privacy_consent === true;
+    const marketingConsent = body.marketing_consent === true;
+
+    if (!fullName) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: "Nome cliente obbligatorio.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (!phone && !email) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: "Inserisci almeno telefono o email.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (!preferredDate) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: "Data evento obbligatoria.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (!preferredTime) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: "Ora evento obbligatoria.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (guestsTotal <= 0 && adults + children <= 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: "Inserisci il numero di persone.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const finalGuestsTotal =
+      guestsTotal > 0 ? guestsTotal : Math.max(0, adults + children);
+
+    const meta: Json = {
+  source: "admin_event_new",
+  event_type: eventType || null,
+  event_type_label: eventType || null,
+  preferred_area: preferredArea || null,
+  area_label: preferredArea || null,
+  adults,
+  children,
+  privacy_consent: privacyConsent,
+  marketing_consent: marketingConsent,
+};
+
+    const supabase = makeSupabaseAdmin();
+
+    const { data, error } = await supabase
+      .from("event_inquiries")
+      .insert({
+        restaurant_id: restaurantId,
+        full_name: fullName,
+        phone: phone || null,
+        email: email || null,
+        guests_total: finalGuestsTotal,
+        preferred_date: preferredDate,
+        preferred_time: preferredTime,
+        status: "new",
+        message: message || null,
+        meta,
+      })
+      .select(
+        "id,full_name,phone,email,guests_total,preferred_date,preferred_time,status,message,event_id,created_at,updated_at,meta",
+      )
+      .single();
+
+    if (error) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: error.message || "Creazione richiesta evento non riuscita.",
+        },
+        { status: 500 },
+      );
+    }
+
+    const inquiry = normalizeInquiryRow(data);
+
+    if (!inquiry) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: "Richiesta creata ma risposta non leggibile.",
+        },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      inquiry,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Errore creazione richiesta evento.";
+
+    return NextResponse.json(
+      {
+        ok: false,
+        reason: message,
       },
       { status: 500 },
     );
