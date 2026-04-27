@@ -9,157 +9,218 @@ import {
   Users2,
   ArrowRight,
   UtensilsCrossed,
-  LifeBuoy,
-  BookOpen,
   Plus,
   FileText,
   CalendarRange,
   LayoutList,
+  PhoneCall,
+  ClipboardList,
+  Clock3,
+  Sparkles,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 
-function chipCls(tone: "ok" | "soon") {
-  if (tone === "ok") {
-    return "bg-emerald-500/15 text-emerald-200 border-emerald-500/30";
+function chipCls(tone: "primary" | "soft" | "warm") {
+  if (tone === "primary") {
+    return "bg-cyan-400/12 text-cyan-100 ring-cyan-300/20";
   }
-  return "bg-amber-500/15 text-amber-200 border-amber-500/30";
+
+  if (tone === "warm") {
+    return "bg-amber-300/12 text-amber-100 ring-amber-300/20";
+  }
+
+  return "bg-white/[0.06] text-slate-200 ring-white/10";
 }
 
-function CardInner({
+function MainActionCard({
   title,
+  eyebrow,
   desc,
+  href,
   icon,
-  badge,
-  badgeTone,
+  tone,
   disabled,
-  featured,
 }: {
   title: string;
-  desc: string;
-  icon: JSX.Element;
-  badge?: string;
-  badgeTone?: "ok" | "soon";
-  disabled?: boolean;
-  featured?: boolean;
-}) {
-  return (
-    <div
-      className={[
-        "group rounded-3xl border p-5 transition shadow-[0_18px_45px_rgba(0,0,0,0.35)]",
-        featured
-          ? "border-cyan-500/20 bg-gradient-to-br from-cyan-500/[0.07] via-white/[0.03] to-white/[0.02]"
-          : "border-white/10 bg-white/[0.03]",
-        disabled
-          ? "cursor-not-allowed opacity-55"
-          : "cursor-pointer hover:bg-white/[0.05]",
-      ].join(" ")}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex items-center gap-3">
-          <div
-            className={[
-              "flex h-10 w-10 items-center justify-center rounded-2xl border",
-              featured
-                ? "border-cyan-500/20 bg-cyan-500/10"
-                : "border-white/10 bg-white/5",
-            ].join(" ")}
-          >
-            {icon}
-          </div>
-
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-base font-semibold text-slate-50">
-                {title}
-              </h2>
-
-              {badge ? (
-                <span
-                  className={`rounded-full border px-2 py-0.5 text-[11px] ${chipCls(
-                    badgeTone || "soon",
-                  )}`}
-                >
-                  {badge}
-                </span>
-              ) : null}
-            </div>
-
-            <p className="mt-1 text-sm text-slate-400">{desc}</p>
-          </div>
-        </div>
-
-        <div
-          className={[
-            "inline-flex shrink-0 items-center gap-2 text-xs",
-            disabled
-              ? "text-slate-500"
-              : "text-slate-400 group-hover:text-slate-200",
-          ].join(" ")}
-        >
-          Apri <ArrowRight className="h-4 w-4" />
-        </div>
-      </div>
-
-      {disabled ? (
-        <div className="mt-3 text-xs text-amber-200/90">
-          Seleziona prima il ristorante nelle impostazioni.
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function Card(props: {
-  title: string;
+  eyebrow: string;
   desc: string;
   href: string;
   icon: JSX.Element;
-  badge?: string;
-  badgeTone?: "ok" | "soon";
+  tone: "cyan" | "amber" | "emerald";
   disabled?: boolean;
-  featured?: boolean;
 }) {
-  const { href, disabled, ...rest } = props;
+  const toneCls =
+    tone === "cyan"
+      ? "from-cyan-300/[0.18] via-cyan-300/[0.05] to-transparent ring-cyan-300/18"
+      : tone === "amber"
+        ? "from-amber-300/[0.18] via-amber-300/[0.05] to-transparent ring-amber-300/18"
+        : "from-emerald-300/[0.18] via-emerald-300/[0.05] to-transparent ring-emerald-300/18";
 
-  if (disabled) {
-    return <CardInner {...rest} disabled />;
-  }
+  const iconCls =
+    tone === "cyan"
+      ? "bg-cyan-300/12 text-cyan-100"
+      : tone === "amber"
+        ? "bg-amber-300/12 text-amber-100"
+        : "bg-emerald-300/12 text-emerald-100";
+
+  const content = (
+    <div
+      className={[
+        "group relative min-h-[210px] overflow-hidden rounded-[2rem] bg-slate-950/70 p-5 shadow-[0_22px_70px_rgba(0,0,0,0.28)] ring-1 transition",
+        toneCls,
+        disabled
+          ? "cursor-not-allowed opacity-55"
+          : "cursor-pointer hover:-translate-y-0.5 hover:bg-slate-950/86 hover:shadow-[0_28px_90px_rgba(0,0,0,0.36)]",
+      ].join(" ")}
+    >
+      <div className={`pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b ${toneCls}`} />
+
+      <div className="relative flex h-full flex-col justify-between gap-8">
+        <div>
+          <div className="flex items-start justify-between gap-4">
+            <div
+              className={`flex h-12 w-12 items-center justify-center rounded-2xl ${iconCls}`}
+            >
+              {icon}
+            </div>
+
+            <div
+              className={[
+                "inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] ring-1",
+                tone === "amber"
+                  ? chipCls("warm")
+                  : tone === "cyan"
+                    ? chipCls("primary")
+                    : chipCls("soft"),
+              ].join(" ")}
+            >
+              {eyebrow}
+            </div>
+          </div>
+
+          <h2 className="mt-5 text-2xl font-black tracking-tight text-slate-50">
+            {title}
+          </h2>
+
+          <p className="mt-2 max-w-sm text-sm leading-6 text-slate-300">
+            {desc}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs font-semibold text-slate-500">
+            {disabled ? "Seleziona prima il ristorante" : "Apri"}
+          </span>
+
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white/[0.06] text-slate-200 transition group-hover:translate-x-0.5 group-hover:bg-white/[0.1]">
+            <ArrowRight className="h-4 w-4" />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (disabled) return content;
 
   return (
     <Link
       href={href}
       prefetch={false}
-      className="block rounded-3xl focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
-      aria-label={props.title}
+      className="block rounded-[2rem] focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
+      aria-label={title}
     >
-      <CardInner {...rest} />
+      {content}
     </Link>
   );
 }
 
-function tryClickAssistantTrigger(): boolean {
-  if (typeof document === "undefined") return false;
+function SmallActionCard({
+  title,
+  desc,
+  href,
+  icon,
+  badge,
+  disabled,
+}: {
+  title: string;
+  desc: string;
+  href: string;
+  icon: JSX.Element;
+  badge?: string;
+  disabled?: boolean;
+}) {
+  const content = (
+    <div
+      className={[
+        "group rounded-[1.6rem] bg-white/[0.045] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ring-1 ring-white/[0.055] transition",
+        disabled
+          ? "cursor-not-allowed opacity-55"
+          : "cursor-pointer hover:bg-white/[0.07] hover:ring-white/[0.09]",
+      ].join(" ")}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-950/55 text-slate-200 ring-1 ring-white/[0.06]">
+            {icon}
+          </div>
 
-  const selectors = [
-    '[data-wepax-assistant-trigger="true"]',
-    '[data-assistant-trigger="true"]',
-    '[data-testid="assistant-trigger"]',
-    '[aria-label="Apri assistente"]',
-    '[aria-label="Assistant"]',
-    '[aria-label="Apri Assistant"]',
-    '[title="Apri assistente"]',
-    '[title="Assistant"]',
-  ];
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="truncate text-sm font-black text-slate-50">
+                {title}
+              </h3>
 
-  for (const selector of selectors) {
-    const node = document.querySelector(selector);
-    if (node instanceof HTMLElement) {
-      node.click();
-      return true;
-    }
-  }
+              {badge ? (
+                <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] text-slate-300">
+                  {badge}
+                </span>
+              ) : null}
+            </div>
 
-  return false;
+            <p className="mt-1 text-sm leading-5 text-slate-400">{desc}</p>
+          </div>
+        </div>
+
+        <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-slate-200" />
+      </div>
+    </div>
+  );
+
+  if (disabled) return content;
+
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      className="block rounded-[1.6rem] focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
+      aria-label={title}
+    >
+      {content}
+    </Link>
+  );
+}
+
+function StepLine({
+  n,
+  title,
+  desc,
+}: {
+  n: string;
+  title: string;
+  desc: string;
+}) {
+  return (
+    <div className="flex gap-3 rounded-2xl bg-white/[0.045] p-3 ring-1 ring-white/[0.045]">
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-slate-950/65 text-xs font-black text-cyan-100 ring-1 ring-cyan-300/15">
+        {n}
+      </div>
+
+      <div>
+        <div className="text-sm font-black text-slate-100">{title}</div>
+        <p className="mt-0.5 text-xs leading-5 text-slate-500">{desc}</p>
+      </div>
+    </div>
+  );
 }
 
 export default function AdminEventsHubPage() {
@@ -173,13 +234,6 @@ export default function AdminEventsHubPage() {
 
   const rid = useMemo(() => String(restaurantId || "").trim(), [restaurantId]);
   const locked = !rid;
-
-  const supportFallbackHref = useMemo(() => {
-    const qp = new URLSearchParams();
-    qp.set("view", "list");
-    qp.set("status", "followup");
-    return `/admin/events/manage?${qp.toString()}`;
-  }, []);
 
   const newInquiryHref = useMemo(() => {
     return "/admin/events/inquiries?create=1";
@@ -197,314 +251,209 @@ export default function AdminEventsHubPage() {
     return "/admin/events/manage?view=calendar";
   }, []);
 
-  const openAssistantForEvents = () => {
-    if (locked || typeof window === "undefined") return;
-
-    const question =
-      "Aiutami a gestire richieste evento, conferme, schede evento e menu in modo operativo.";
-
-    const clicked = tryClickAssistantTrigger();
-
-    window.dispatchEvent(
-      new CustomEvent("wepax:assistant:open", {
-        detail: {
-          source: "events-hub",
-          pathname: "/admin/events",
-          moduleKey: "events",
-          pageKey: "events-hub",
-        },
-      }),
-    );
-
-    window.dispatchEvent(
-      new CustomEvent("wepax:assistant:ask", {
-        detail: {
-          message: question,
-          source: "events-hub",
-          pathname: "/admin/events",
-          moduleKey: "events",
-          pageKey: "events-hub",
-        },
-      }),
-    );
-
-    window.dispatchEvent(
-      new CustomEvent("assistant:open", {
-        detail: {
-          source: "events-hub",
-          pathname: "/admin/events",
-          moduleKey: "events",
-          pageKey: "events-hub",
-        },
-      }),
-    );
-
-    window.dispatchEvent(
-      new CustomEvent("assistant:ask", {
-        detail: {
-          message: question,
-          source: "events-hub",
-          pathname: "/admin/events",
-          moduleKey: "events",
-          pageKey: "events-hub",
-        },
-      }),
-    );
-
-    if (!clicked) {
-      window.setTimeout(() => {
-        if (typeof window !== "undefined") {
-          window.location.href = supportFallbackHref;
-        }
-      }, 250);
-    }
-  };
-
   return (
-    <div className="mx-auto max-w-6xl">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-start gap-4">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-500 to-violet-500 shadow-lg shadow-cyan-500/30">
-            <Ticket className="h-6 w-6 text-black" />
-          </div>
+    <div className="mx-auto max-w-7xl">
+      <section className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-900 via-slate-950 to-black p-6 shadow-[0_30px_90px_rgba(0,0,0,0.32)] ring-1 ring-white/[0.06] md:p-8">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-cyan-400/18 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-amber-300/10 blur-3xl" />
 
-          <div>
-            <h1 className="text-2xl font-black tracking-tight text-slate-50 md:text-3xl">
-              Eventi & Preventivi
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-cyan-100 ring-1 ring-cyan-300/20">
+              <Ticket className="h-3.5 w-3.5" />
+              Eventi e preventivi
+            </div>
+
+            <h1 className="mt-5 text-4xl font-black tracking-tight text-slate-50 md:text-5xl">
+              Organizza gli eventi senza perderti tra le pagine
             </h1>
-            <p className="mt-1 max-w-2xl text-xs text-slate-400 md:text-sm">
-              Punto unico per richieste cliente, schede evento, menu e organizzazione operativa.
+
+            <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">
+              Inserisci una richiesta presa al telefono, segui i clienti da
+              richiamare, prepara gli eventi confermati e tieni sotto controllo
+              calendario, menu e sala.
             </p>
 
             {locked ? (
-              <p className="mt-2 text-xs text-amber-200/90">
-                Per continuare, seleziona prima il ristorante nelle impostazioni.
+              <p className="mt-4 rounded-2xl bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100 ring-1 ring-amber-300/20">
+                Per continuare, seleziona prima il ristorante.
               </p>
             ) : null}
           </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={locked ? "#" : newInquiryHref}
-            prefetch={false}
-            aria-disabled={locked}
-            className={[
-              "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm transition",
-              locked
-                ? "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-500"
-                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/15",
-            ].join(" ")}
-          >
-            <Plus className="h-4 w-4" />
-            Nuovo preventivo
-          </Link>
-
-          <Link
-            href={locked ? "#" : newSheetHref}
-            prefetch={false}
-            aria-disabled={locked}
-            className={[
-              "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm transition",
-              locked
-                ? "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-500"
-                : "border-cyan-500/30 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/15",
-            ].join(" ")}
-          >
-            <FileText className="h-4 w-4" />
-            Nuova scheda evento
-          </Link>
-        </div>
-      </header>
-
-      <section className="mt-6 rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-        <div className="grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
-          <div>
-            <div className="text-xs uppercase tracking-[0.18em] text-cyan-200">
-              Da dove vuoi partire
-            </div>
-
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
-              <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-                <div className="text-sm font-semibold text-slate-100">
-                  È arrivato un nuovo cliente
-                </div>
-                <p className="mt-2 text-sm text-slate-400">
-                  Parti da <span className="text-slate-200">Nuovo preventivo</span> e
-                  apri subito la lavorazione.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-                <div className="text-sm font-semibold text-slate-100">
-                  Devi seguire eventi già aperti
-                </div>
-                <p className="mt-2 text-sm text-slate-400">
-                  Entra in <span className="text-slate-200">Agenda eventi</span> per
-                  vedere cosa richiede attenzione.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-                <div className="text-sm font-semibold text-slate-100">
-                  Hai già definito la proposta
-                </div>
-                <p className="mt-2 text-sm text-slate-400">
-                  Vai su <span className="text-slate-200">Menu eventi</span> oppure
-                  apri la scheda evento collegata.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-                <div className="text-sm font-semibold text-slate-100">
-                  Vuoi un colpo d’occhio per data
-                </div>
-                <p className="mt-2 text-sm text-slate-400">
-                  Usa <span className="text-slate-200">Calendario eventi</span> per
-                  leggere il programma della sala.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-            <div className="text-xs uppercase tracking-[0.18em] text-slate-400">
-              Percorso operativo
-            </div>
-
-            <div className="mt-3 space-y-2 text-sm text-slate-300">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
-                1. Richiesta cliente
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
-                2. Preventivo
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
-                3. Scheda evento
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
-                4. Menu evento
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
-                5. Parte operativa / servizio
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="mt-6">
-        <div className="mb-3 text-xs uppercase tracking-[0.18em] text-slate-400">
-          Accessi principali
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <Card
-            title="Nuovo preventivo"
-            desc="Apri una nuova richiesta cliente e inizia la lavorazione."
-            href={newInquiryHref}
-            icon={<Plus className="h-5 w-5 text-slate-100" />}
-            badge="Subito"
-            badgeTone="ok"
-            disabled={locked}
-            featured
-          />
-
-          <Card
-            title="Agenda eventi"
-            desc="Vedi l’elenco delle schede evento e cosa devi seguire."
-            href={agendaHref}
-            icon={<LayoutList className="h-5 w-5 text-slate-100" />}
-            badge="Principale"
-            badgeTone="ok"
-            disabled={locked}
-            featured
-          />
-
-          <Card
-            title="Calendario eventi"
-            desc="Vista rapida dei prossimi eventi e delle date da tenere d’occhio."
-            href={calendarHref}
-            icon={<CalendarRange className="h-5 w-5 text-slate-100" />}
-            badge="Agenda date"
-            badgeTone="ok"
-            disabled={locked}
-          />
-
-          <Card
-            title="Richieste cliente"
-            desc="Contatti in ingresso, stato richiesta e primo passaggio operativo."
-            href="/admin/events/inquiries"
-            icon={<Mail className="h-5 w-5 text-slate-100" />}
-            badge="Operativo"
-            badgeTone="ok"
-            disabled={locked}
-          />
-
-          <Card
-            title="Menu eventi"
-            desc="Menu standard e proposte dedicate da usare come base per l’evento."
-            href="/admin/events/menus"
-            icon={<UtensilsCrossed className="h-5 w-5 text-slate-100" />}
-            badge="V1"
-            badgeTone="ok"
-            disabled={locked}
-          />
-
-          <Card
-            title="Presenze / check-in"
-            desc="Gestione partecipazioni, accessi e controllo giornata evento."
-            href="/admin/events/bookings"
-            icon={<Users2 className="h-5 w-5 text-slate-100" />}
-            badge="Secondario"
-            badgeTone="soon"
-            disabled={locked}
-          />
-        </div>
-      </section>
-
-      <section className="mt-6 rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="text-xs uppercase tracking-[0.18em] text-cyan-200">
-              Supporto
-            </div>
-            <p className="mt-1 text-sm text-slate-300">
-              Hai un dubbio operativo? Apri supporto oppure entra direttamente nell’agenda eventi.
-            </p>
-          </div>
 
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={openAssistantForEvents}
-              disabled={locked}
+            <Link
+              href={locked ? "#" : newInquiryHref}
+              prefetch={false}
+              aria-disabled={locked}
               className={[
-                "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm transition",
+                "inline-flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-black transition ring-1",
                 locked
-                  ? "cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-500"
-                  : "border-cyan-500/30 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/15",
+                  ? "pointer-events-none cursor-not-allowed bg-white/[0.04] text-slate-500 ring-white/10"
+                  : "bg-emerald-300/12 text-emerald-100 ring-emerald-300/25 hover:bg-emerald-300/18",
               ].join(" ")}
             >
-              <LifeBuoy className="h-4 w-4" />
-              Chiedi supporto
-            </button>
+              <Plus className="h-4 w-4" />
+              Nuovo preventivo
+            </Link>
 
             <Link
               href={locked ? "#" : agendaHref}
               prefetch={false}
               aria-disabled={locked}
               className={[
-                "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm transition",
+                "inline-flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-black transition ring-1",
                 locked
-                  ? "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-500"
-                  : "border-violet-500/30 bg-violet-500/10 text-violet-100 hover:bg-violet-500/15",
+                  ? "pointer-events-none cursor-not-allowed bg-white/[0.04] text-slate-500 ring-white/10"
+                  : "bg-cyan-300/12 text-cyan-100 ring-cyan-300/25 hover:bg-cyan-300/18",
               ].join(" ")}
             >
-              <BookOpen className="h-4 w-4" />
-              Apri agenda eventi
+              <CalendarRange className="h-4 w-4" />
+              Apri agenda
             </Link>
           </div>
+        </div>
+      </section>
+
+      <section className="mt-6 grid gap-5 lg:grid-cols-3">
+        <MainActionCard
+          title="Nuovo preventivo"
+          eyebrow="Cliente adesso"
+          desc="Usalo quando una richiesta arriva al telefono, su WhatsApp o direttamente al banco. Parti dai dati essenziali e apri la lavorazione."
+          href={newInquiryHref}
+          icon={<PhoneCall className="h-6 w-6" />}
+          tone="emerald"
+          disabled={locked}
+        />
+
+        <MainActionCard
+          title="Richieste clienti"
+          eyebrow="Da seguire"
+          desc="Vedi chi è da richiamare, chi è già in lavorazione e quali richieste sono pronte per diventare scheda evento."
+          href="/admin/events/inquiries"
+          icon={<Mail className="h-6 w-6" />}
+          tone="amber"
+          disabled={locked}
+        />
+
+        <MainActionCard
+          title="Agenda eventi"
+          eyebrow="Oggi e prossimi"
+          desc="Controlla eventi confermati, date future, bacheca operativa e calendario da una sola area di lavoro."
+          href={agendaHref}
+          icon={<LayoutList className="h-6 w-6" />}
+          tone="cyan"
+          disabled={locked}
+        />
+      </section>
+
+      <section className="mt-6 grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
+        <div className="rounded-[2rem] bg-white/[0.035] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ring-1 ring-white/[0.055]">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-300/10 text-cyan-100 ring-1 ring-cyan-300/20">
+              <ClipboardList className="h-5 w-5" />
+            </div>
+
+            <div>
+              <div className="text-xs font-black uppercase tracking-[0.18em] text-cyan-100">
+                Come lavorare
+              </div>
+              <h2 className="mt-1 text-lg font-black text-slate-50">
+                Un flusso semplice, sempre uguale
+              </h2>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-3">
+            <StepLine
+              n="1"
+              title="Raccogli la richiesta"
+              desc="Nome cliente, contatto, data, orario, persone e prime note."
+            />
+            <StepLine
+              n="2"
+              title="Segui il preventivo"
+              desc="Richiama il cliente, completa le informazioni e conferma la proposta."
+            />
+            <StepLine
+              n="3"
+              title="Prepara la scheda evento"
+              desc="Porta tutto in agenda: menu, sala, note operative e servizio."
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <SmallActionCard
+            title="Calendario eventi"
+            desc="Vista per data: utile per capire subito cosa succede oggi, nei prossimi giorni e nei periodi pieni."
+            href={calendarHref}
+            icon={<CalendarRange className="h-5 w-5" />}
+            badge="Date"
+            disabled={locked}
+          />
+
+          <SmallActionCard
+            title="Menu eventi"
+            desc="Menu standard, proposte dedicate e basi da usare per costruire l’offerta al cliente."
+            href="/admin/events/menus"
+            icon={<UtensilsCrossed className="h-5 w-5" />}
+            badge="Menu"
+            disabled={locked}
+          />
+
+          <SmallActionCard
+            title="Nuova scheda evento"
+            desc="Quando l’evento è già definito, apri direttamente la scheda operativa."
+            href={newSheetHref}
+            icon={<FileText className="h-5 w-5" />}
+            badge="Scheda"
+            disabled={locked}
+          />
+
+          <SmallActionCard
+            title="Partecipanti e check-in"
+            desc="Controlla presenze, accessi e dati utili nella giornata dell’evento."
+            href="/admin/events/bookings"
+            icon={<Users2 className="h-5 w-5" />}
+            badge="Sala"
+            disabled={locked}
+          />
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-[2rem] bg-gradient-to-br from-amber-300/[0.08] via-white/[0.035] to-cyan-300/[0.05] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.045)] ring-1 ring-white/[0.06]">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-slate-200 ring-1 ring-white/10">
+              <Clock3 className="h-3.5 w-3.5" />
+              Scelta rapida
+            </div>
+
+            <h2 className="mt-3 text-xl font-black text-slate-50">
+              Se devi lavorare subito, parti dall’agenda
+            </h2>
+
+            <p className="mt-2 text-sm leading-6 text-slate-300">
+              L’agenda deve diventare il punto unico per bacheca, calendario,
+              eventi di oggi, eventi futuri e schede da preparare.
+            </p>
+          </div>
+
+          <Link
+            href={locked ? "#" : agendaHref}
+            prefetch={false}
+            aria-disabled={locked}
+            className={[
+              "inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-black transition ring-1",
+              locked
+                ? "pointer-events-none cursor-not-allowed bg-white/[0.04] text-slate-500 ring-white/10"
+                : "bg-cyan-300/12 text-cyan-100 ring-cyan-300/25 hover:bg-cyan-300/18",
+            ].join(" ")}
+          >
+            <Sparkles className="h-4 w-4" />
+            Vai all’agenda eventi
+          </Link>
         </div>
       </section>
     </div>
