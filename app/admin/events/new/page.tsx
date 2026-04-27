@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -24,6 +24,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
+import { supabase } from "@/lib/supabaseClient";
 
 type SaveMode = "stay" | "open_inquiries";
 
@@ -37,10 +38,16 @@ type FormState = {
   adults: string;
   children: string;
   eventType: string;
-  preferredArea: string;
+  preferredAreaId: string;
   message: string;
   privacyConsent: boolean;
   marketingConsent: boolean;
+};
+
+type RestaurantArea = {
+  id: string;
+  name: string;
+  public_visible?: boolean | null;
 };
 
 const INITIAL_FORM: FormState = {
@@ -53,7 +60,7 @@ const INITIAL_FORM: FormState = {
   adults: "",
   children: "",
   eventType: "",
-  preferredArea: "",
+  preferredAreaId: "",
   message: "",
   privacyConsent: false,
   marketingConsent: false,
@@ -71,14 +78,6 @@ const EVENT_TYPES = [
   "Altro",
 ];
 
-const AREA_OPTIONS = [
-  "Sala interna",
-  "Terrazza",
-  "Giardino",
-  "Area riservata",
-  "Da decidere",
-];
-
 function safeText(value: unknown) {
   return String(value || "").trim();
 }
@@ -87,6 +86,34 @@ function numberFromText(value: string) {
   const n = Number(String(value || "").replace(",", "."));
   if (!Number.isFinite(n)) return 0;
   return Math.max(0, Math.floor(n));
+}
+
+async function getAccessToken(): Promise<string | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.access_token || null;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeArea(row: unknown): RestaurantArea | null {
+  if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+
+  const source = row as Record<string, unknown>;
+  const id = safeText(source.id);
+  const name = safeText(source.name);
+
+  if (!id || !name) return null;
+
+  return {
+    id,
+    name,
+    public_visible:
+      typeof source.public_visible === "boolean"
+        ? source.public_visible
+        : null,
+  };
 }
 
 function todayISODate() {
@@ -207,11 +234,92 @@ export default function AdminEventsNewPage() {
   const [saving, setSaving] = useState<SaveMode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedName, setSavedName] = useState<string | null>(null);
+const [areas, setAreas] = useState<RestaurantArea[]>([]);
+const [areasLoading, setAreasLoading] = useState(false);
+const [areasError, setAreasError] = useState<string | null>(null);
+
 
   const adults = numberFromText(form.adults);
   const children = numberFromText(form.children);
   const guestsTotal = numberFromText(form.guestsTotal);
   const calculatedGuests = guestsTotal > 0 ? guestsTotal : adults + children;
+  const selectedArea = useMemo(() => {
+  if (!form.preferredAreaId) return null;
+  return areas.find((area) => area.id === form.preferredAreaId) ?? null;
+}, [areas, form.preferredAreaId]);
+
+useEffect(() => {
+  let alive = true;
+
+  async function loadAreas() {
+    try {
+      setAreasError(null);
+      setAreasLoading(true);
+
+      if (!rid) {
+        if (alive) {
+          setAreas([]);
+          setAreasLoading(false);
+        }
+        return;
+      }
+
+      const token = await getAccessToken();
+      const qs = `?restaurant_id=${encodeURIComponent(rid)}`;
+
+      const res = await fetch(`/api/areas${qs}`, {
+        method: "GET",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        credentials: "include",
+        cache: "no-store",
+      });
+
+      const payload = (await res.json().catch(() => null)) as
+        | { areas?: unknown[]; error?: string; message?: string }
+        | null;
+
+      if (!res.ok) {
+        throw new Error(
+          payload?.error ||
+            payload?.message ||
+            `Caricamento aree non riuscito (codice ${res.status})`,
+        );
+      }
+
+      const nextAreas = Array.isArray(payload?.areas)
+        ? payload.areas
+            .map((item) => normalizeArea(item))
+            .filter((item): item is RestaurantArea => item !== null)
+        : [];
+
+      if (alive) {
+        setAreas(nextAreas);
+        setForm((old) => {
+          if (!old.preferredAreaId) return old;
+          const stillExists = nextAreas.some(
+            (area) => area.id === old.preferredAreaId,
+          );
+          return stillExists ? old : { ...old, preferredAreaId: "" };
+        });
+      }
+    } catch (e) {
+      if (alive) {
+        setAreas([]);
+        setAreasError(
+          e instanceof Error ? e.message : "Errore caricamento aree.",
+        );
+      }
+    } finally {
+      if (alive) setAreasLoading(false);
+    }
+  }
+
+  void loadAreas();
+
+  return () => {
+    alive = false;
+  };
+}, [rid]);
 
   const canSave = useMemo(() => {
     if (locked) return false;
@@ -252,7 +360,8 @@ export default function AdminEventsNewPage() {
           adults,
           children,
           event_type: form.eventType,
-          preferred_area: form.preferredArea,
+          preferred_area: selectedArea?.name || "",
+preferred_area_id: selectedArea?.id || "",
           message: form.message,
           privacy_consent: form.privacyConsent,
           marketing_consent: form.marketingConsent,
@@ -521,17 +630,44 @@ export default function AdminEventsNewPage() {
               </div>
 
               <div>
-                <FieldLabel
-                  icon={<MapPin className="h-3.5 w-3.5" />}
-                  label="Area preferita"
-                />
-                <SelectInput
-                  value={form.preferredArea}
-                  onChange={(value) => updateForm("preferredArea", value)}
-                  options={AREA_OPTIONS}
-                  placeholder="Scegli area"
-                />
-              </div>
+  <FieldLabel
+    icon={<MapPin className="h-3.5 w-3.5" />}
+    label="Area preferita"
+  />
+
+  <select
+    value={form.preferredAreaId}
+    onChange={(e) => updateForm("preferredAreaId", e.target.value)}
+    disabled={areasLoading || areas.length === 0}
+    className="w-full rounded-2xl bg-slate-950/55 px-4 py-3 text-sm text-slate-100 outline-none ring-1 ring-white/[0.08] transition focus:ring-cyan-300/45 disabled:cursor-not-allowed disabled:opacity-55"
+  >
+    <option value="">
+      {areasLoading
+        ? "Caricamento aree…"
+        : areas.length > 0
+          ? "Scegli area"
+          : "Nessuna area configurata"}
+    </option>
+
+    {areas.map((area) => (
+      <option key={area.id} value={area.id}>
+        {area.name}
+      </option>
+    ))}
+  </select>
+
+  {areasError ? (
+    <p className="mt-2 text-xs font-semibold text-amber-100">
+      {areasError}
+    </p>
+  ) : null}
+
+  {!areasLoading && areas.length === 0 && !areasError ? (
+    <p className="mt-2 text-xs text-slate-500">
+      Le aree si configurano da Aree & Tavoli.
+    </p>
+  ) : null}
+</div>
 
               <div className="md:col-span-2">
                 <FieldLabel
@@ -678,7 +814,8 @@ export default function AdminEventsNewPage() {
               <SummaryItem label="Ora" value={form.preferredTime} />
               <SummaryItem label="Persone" value={calculatedGuests || "—"} />
               <SummaryItem label="Evento" value={form.eventType} />
-              <SummaryItem label="Area" value={form.preferredArea} />
+              <SummaryItem label="Area" value={selectedArea?.name || ""} />
+            
             </div>
           </div>
 
