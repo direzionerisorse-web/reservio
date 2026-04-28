@@ -24,7 +24,6 @@ import {
   FileText,
   PenSquare,
   Printer,
-  Sparkles,
   UtensilsCrossed,
   Plus,
   Trash2,
@@ -34,6 +33,9 @@ import {
   AlertTriangle,
   UserPlus2,
   FileDown,
+  Calculator,
+  WalletCards,
+  BadgeEuro,
 } from "lucide-react";
 
 type MenuTemplate = {
@@ -49,6 +51,24 @@ type EventInquiryRow = {
   full_name?: string | null;
   preferred_date?: string | null;
   guests_total?: number | null;
+};
+
+type RestaurantProfile = {
+  id?: string | null;
+  name?: string | null;
+  public_display_name?: string | null;
+  logo_url?: string | null;
+  email?: string | null;
+  phone?: string | null;
+};
+
+type RestaurantProfileApiResponse = {
+  ok?: boolean;
+  restaurant?: RestaurantProfile;
+  profile?: RestaurantProfile;
+  data?: RestaurantProfile;
+  error?: string;
+  message?: string;
 };
 
 type AdminEventInquiryApiResponse = {
@@ -141,6 +161,39 @@ function safeValue(v: string | null) {
   return String(v || "").trim();
 }
 
+function safeProfileValue(v: unknown) {
+  return String(v || "").trim();
+}
+
+function parsePositiveInt(value: string) {
+  const n = Number.parseInt(String(value || "").trim(), 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function parseNonNegativeInt(value: string) {
+  const n = Number.parseInt(String(value || "").trim(), 10);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+function parseMoneyValue(value: string) {
+  const normalized = String(value || "")
+    .trim()
+    .replace(/\./g, "")
+    .replace(",", ".");
+
+  const n = Number(normalized);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function formatEuro(value: number) {
+  return new Intl.NumberFormat("it-IT", {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(Number.isFinite(value) ? value : 0);
+}
+
 function normalizeMenuItems(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
 
@@ -177,6 +230,10 @@ function syncBuilderUrl(params: {
   clientName: string;
   eventDate: string;
   guests: string;
+  adults: string;
+  children: string;
+  adultPrice: string;
+  childPrice: string;
 }) {
   if (typeof window === "undefined") return;
 
@@ -187,6 +244,10 @@ function syncBuilderUrl(params: {
   if (params.clientName) qp.set("clientName", params.clientName);
   if (params.eventDate) qp.set("eventDate", params.eventDate);
   if (params.guests) qp.set("guests", params.guests);
+  if (params.adults) qp.set("adults", params.adults);
+  if (params.children) qp.set("children", params.children);
+  if (params.adultPrice) qp.set("adultPrice", params.adultPrice);
+  if (params.childPrice) qp.set("childPrice", params.childPrice);
 
   const next = `/admin/events/menus/builder?${qp.toString()}`;
   window.history.replaceState({}, "", next);
@@ -396,6 +457,51 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#39;");
 }
 
+function pickRestaurantProfileFromPayload(
+  payload: RestaurantProfileApiResponse | null,
+): RestaurantProfile | null {
+  const candidate =
+    payload?.restaurant || payload?.profile || payload?.data || null;
+
+  if (!candidate) return null;
+
+  return {
+    id: candidate.id ?? null,
+    name: candidate.name ?? null,
+    public_display_name: candidate.public_display_name ?? null,
+    logo_url: candidate.logo_url ?? null,
+    email: candidate.email ?? null,
+    phone: candidate.phone ?? null,
+  };
+}
+
+async function loadRestaurantProfile(input: {
+  restaurantId: string;
+}): Promise<RestaurantProfile | null> {
+  const restaurantId = input.restaurantId.trim();
+  if (!restaurantId) return null;
+
+  const qp = new URLSearchParams();
+  qp.set("restaurantId", restaurantId);
+
+  const res = await fetch(`/api/admin/restaurant-profile?${qp.toString()}`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+    headers: {
+      "x-restaurant-id": restaurantId,
+    },
+  });
+
+  const payload = (await res.json().catch(() => null)) as
+    | RestaurantProfileApiResponse
+    | null;
+
+  if (!res.ok || payload?.ok === false) return null;
+
+  return pickRestaurantProfileFromPayload(payload);
+}
+
 function pickEventInquiryFromApiPayload(
   payload: AdminEventInquiryApiResponse | QuickEventInquiryApiResponse | null,
 ): EventInquiryRow | null {
@@ -515,14 +621,28 @@ function buildPdfPrintHtml(params: {
   clientName: string;
   eventDate: string;
   guests: string;
+  adultPrice: string;
+  childPrice: string;
+  adults: string;
+  children: string;
+  quoteTotal: string;
+  deposit: string;
+  balance: string;
   notes: string;
   sections: MenuSection[];
 }) {
-  const restaurantName = escapeHtml(params.restaurantName || "WePAX Events");
+  const restaurantName = escapeHtml(params.restaurantName || "Ristorante");
   const menuName = escapeHtml(params.menuName || "Menu evento");
   const clientName = escapeHtml(params.clientName || "Cliente da definire");
   const eventDate = escapeHtml(params.eventDate || "Da definire");
   const guests = escapeHtml(params.guests || "Da definire");
+  const adultPrice = escapeHtml(params.adultPrice || "Da definire");
+  const childPrice = escapeHtml(params.childPrice || "Da definire");
+  const adults = escapeHtml(params.adults || "0");
+  const children = escapeHtml(params.children || "0");
+  const quoteTotal = escapeHtml(params.quoteTotal || "Da definire");
+  const deposit = escapeHtml(params.deposit || "Nessun acconto indicato");
+  const balance = escapeHtml(params.balance || "Da definire");
   const notes = escapeHtml(params.notes || "");
   const logoUrl = params.logoUrl.trim();
 
@@ -598,13 +718,6 @@ function buildPdfPrintHtml(params: {
           radial-gradient(circle at top left, rgba(16, 185, 129, 0.12), transparent 30%),
           linear-gradient(135deg, #ffffff 0%, #f8fbff 100%);
         border-bottom: 1px solid #dce7f3;
-      }
-
-      .hero-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
       }
 
       .brand {
@@ -709,6 +822,47 @@ function buildPdfPrintHtml(params: {
         font-weight: 600;
       }
 
+      .quote-card {
+        margin: 18px 32px 10px;
+        border: 1px solid #bfdbfe;
+        border-radius: 20px;
+        background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+        padding: 18px 20px;
+      }
+
+      .quote-title {
+        font-size: 12px;
+        letter-spacing: 0.16em;
+        font-weight: 800;
+        color: #1d4ed8;
+        margin-bottom: 12px;
+      }
+
+      .quote-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 8px 0;
+        border-top: 1px solid #dbeafe;
+        font-size: 15px;
+        color: #334155;
+      }
+
+      .quote-row:first-of-type {
+        border-top: none;
+      }
+
+      .quote-total {
+        margin-top: 10px;
+        padding-top: 14px;
+        border-top: 2px solid #bfdbfe;
+        display: flex;
+        justify-content: space-between;
+        font-size: 18px;
+        font-weight: 800;
+        color: #0f172a;
+      }
+
       .content {
         padding: 10px 32px 34px;
       }
@@ -799,21 +953,19 @@ function buildPdfPrintHtml(params: {
   <body>
     <main class="sheet">
       <section class="hero">
-        <div class="hero-top">
-          <div class="brand">
-            <div class="brand-logo-wrap">
-              ${
-                logoUrl
-                  ? `<img class="brand-logo" src="${escapeHtml(logoUrl)}" alt="Logo ristorante" />`
-                  : `<div class="brand-fallback">MENU</div>`
-              }
-            </div>
+        <div class="brand">
+          <div class="brand-logo-wrap">
+            ${
+              logoUrl
+                ? `<img class="brand-logo" src="${escapeHtml(logoUrl)}" alt="Logo ristorante" />`
+                : `<div class="brand-fallback">MENU</div>`
+            }
+          </div>
 
-            <div>
-              <div class="brand-kicker">PROPOSTA MENU CLIENTE</div>
-              <div class="brand-name">${restaurantName}</div>
-              <div class="brand-subtitle">Menu preparato per l’evento</div>
-            </div>
+          <div>
+            <div class="brand-kicker">PROPOSTA MENU CLIENTE</div>
+            <div class="brand-name">${restaurantName}</div>
+            <div class="brand-subtitle">Menu preparato per l’evento</div>
           </div>
         </div>
 
@@ -845,6 +997,30 @@ function buildPdfPrintHtml(params: {
         </div>
       </section>
 
+      <section class="quote-card">
+        <div class="quote-title">PROSPETTO ECONOMICO</div>
+        <div class="quote-row">
+          <span>Adulti: ${adults} × ${adultPrice}</span>
+          <strong>${adultPrice}</strong>
+        </div>
+        <div class="quote-row">
+          <span>Bambini: ${children} × ${childPrice}</span>
+          <strong>${childPrice}</strong>
+        </div>
+        <div class="quote-row">
+          <span>Acconto indicato</span>
+          <strong>${deposit}</strong>
+        </div>
+        <div class="quote-row">
+          <span>Saldo previsto</span>
+          <strong>${balance}</strong>
+        </div>
+        <div class="quote-total">
+          <span>Totale preventivo</span>
+          <span>${quoteTotal}</span>
+        </div>
+      </section>
+
       <section class="content">
         ${notesBlock}
         ${sectionsBlock}
@@ -859,6 +1035,26 @@ function buildPdfPrintHtml(params: {
   `;
 }
 
+function SummaryBox({
+  label,
+  value,
+  help,
+}: {
+  label: string;
+  value: string;
+  help?: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
+      <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
+        {label}
+      </div>
+      <div className="mt-1 text-sm font-semibold text-slate-100">{value}</div>
+      {help ? <div className="mt-1 text-xs text-slate-500">{help}</div> : null}
+    </div>
+  );
+}
+
 export default function EventMenuBuilderPage() {
   const sp = useSearchParams();
 
@@ -868,6 +1064,10 @@ export default function EventMenuBuilderPage() {
   const initialClientName = safeValue(sp.get("clientName"));
   const initialEventDate = safeValue(sp.get("eventDate"));
   const initialGuests = safeValue(sp.get("guests"));
+  const initialAdults = safeValue(sp.get("adults")) || initialGuests;
+  const initialChildren = safeValue(sp.get("children"));
+  const initialAdultPrice = safeValue(sp.get("adultPrice"));
+  const initialChildPrice = safeValue(sp.get("childPrice"));
 
   const activeRestaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId || s?.restaurant_id || s?.selectedRestaurantId || "")
@@ -875,7 +1075,7 @@ export default function EventMenuBuilderPage() {
       .trim();
   });
 
-  const restaurantDisplayName = useRestaurantStore((s: any) => {
+  const restaurantDisplayNameFromStore = useRestaurantStore((s: any) => {
     return (
       s?.restaurantName ||
       s?.restaurant_name ||
@@ -887,7 +1087,7 @@ export default function EventMenuBuilderPage() {
       .trim();
   });
 
-  const restaurantLogoUrl = useRestaurantStore((s: any) => {
+  const restaurantLogoUrlFromStore = useRestaurantStore((s: any) => {
     return (
       s?.restaurantLogo ||
       s?.restaurant_logo ||
@@ -909,6 +1109,10 @@ export default function EventMenuBuilderPage() {
   const [displayClientName, setDisplayClientName] = useState(initialClientName);
   const [displayEventDate, setDisplayEventDate] = useState(initialEventDate);
   const [displayGuests, setDisplayGuests] = useState(initialGuests);
+
+  const [restaurantProfileName, setRestaurantProfileName] = useState("");
+  const [restaurantProfileLogoUrl, setRestaurantProfileLogoUrl] = useState("");
+  const [restaurantProfileLoading, setRestaurantProfileLoading] = useState(false);
 
   const initialTitle = useMemo(() => {
     if (displayClientName) return `Menu evento • ${displayClientName}`;
@@ -936,23 +1140,60 @@ export default function EventMenuBuilderPage() {
   const [quickEmail, setQuickEmail] = useState("");
   const [quickEventDate, setQuickEventDate] = useState(initialEventDate);
   const [quickEventTime, setQuickEventTime] = useState("");
-  const [quickAdults, setQuickAdults] = useState(initialGuests || "");
-  const [quickChildren, setQuickChildren] = useState("");
+  const [quickAdults, setQuickAdults] = useState(initialAdults);
+  const [quickChildren, setQuickChildren] = useState(initialChildren);
   const [quickMessage, setQuickMessage] = useState("");
   const [quickCreateBusy, setQuickCreateBusy] = useState(false);
   const [quickCreateError, setQuickCreateError] = useState("");
   const [quickCreateSuccess, setQuickCreateSuccess] = useState("");
 
+  const [adultPrice, setAdultPrice] = useState(initialAdultPrice);
+  const [childPrice, setChildPrice] = useState(initialChildPrice);
+  const [depositAmount, setDepositAmount] = useState("");
+
+  const resolvedRestaurantName =
+    restaurantProfileName || restaurantDisplayNameFromStore || "Ristorante";
+
+  const resolvedRestaurantLogoUrl =
+    restaurantProfileLogoUrl || restaurantLogoUrlFromStore || "";
+
+  const quickAdultsCount = useMemo(
+    () => parsePositiveInt(quickAdults),
+    [quickAdults],
+  );
+
+  const quickChildrenCount = useMemo(
+    () => parseNonNegativeInt(quickChildren),
+    [quickChildren],
+  );
+
   const quickGuestsTotal = useMemo(() => {
-    const adults = Number.parseInt(quickAdults.trim(), 10);
-    const children = Number.parseInt(quickChildren.trim(), 10);
-
-    const safeAdults = Number.isFinite(adults) && adults > 0 ? adults : 0;
-    const safeChildren = Number.isFinite(children) && children >= 0 ? children : 0;
-
-    const total = safeAdults + safeChildren;
+    const total = quickAdultsCount + quickChildrenCount;
     return total > 0 ? total : 0;
-  }, [quickAdults, quickChildren]);
+  }, [quickAdultsCount, quickChildrenCount]);
+
+  const adultPriceNumber = useMemo(
+    () => parseMoneyValue(adultPrice),
+    [adultPrice],
+  );
+
+  const childPriceNumber = useMemo(
+    () => parseMoneyValue(childPrice),
+    [childPrice],
+  );
+
+  const depositNumber = useMemo(
+    () => parseMoneyValue(depositAmount),
+    [depositAmount],
+  );
+
+  const quoteTotal = useMemo(() => {
+    return quickAdultsCount * adultPriceNumber + quickChildrenCount * childPriceNumber;
+  }, [quickAdultsCount, quickChildrenCount, adultPriceNumber, childPriceNumber]);
+
+  const quoteBalance = useMemo(() => {
+    return Math.max(0, quoteTotal - depositNumber);
+  }, [quoteTotal, depositNumber]);
 
   function updateItem(index: number, value: string) {
     setItems((prev) => prev.map((x, i) => (i === index ? value : x)));
@@ -1011,6 +1252,44 @@ export default function EventMenuBuilderPage() {
   useEffect(() => {
     let cancelled = false;
 
+    async function run() {
+      const rid = restaurantId || activeRestaurantId;
+      if (!rid) {
+        setRestaurantProfileName("");
+        setRestaurantProfileLogoUrl("");
+        return;
+      }
+
+      setRestaurantProfileLoading(true);
+
+      try {
+        const profile = await loadRestaurantProfile({ restaurantId: rid });
+        if (cancelled) return;
+
+        setRestaurantProfileName(
+          safeProfileValue(profile?.public_display_name) ||
+            safeProfileValue(profile?.name),
+        );
+        setRestaurantProfileLogoUrl(safeProfileValue(profile?.logo_url));
+      } catch {
+        if (cancelled) return;
+        setRestaurantProfileName("");
+        setRestaurantProfileLogoUrl("");
+      } finally {
+        if (!cancelled) setRestaurantProfileLoading(false);
+      }
+    }
+
+    void run();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId, activeRestaurantId]);
+
+  useEffect(() => {
+    let cancelled = false;
+
     async function loadLinkedMenu() {
       if (!linkedEventSheetId) {
         setExistingMenuId("");
@@ -1060,6 +1339,10 @@ export default function EventMenuBuilderPage() {
         !displayGuests
       ) {
         setDisplayGuests(String(inquiry.guests_total));
+
+        if (!quickAdults && !quickChildren) {
+          setQuickAdults(String(inquiry.guests_total));
+        }
       }
 
       const menuRes = await supabase
@@ -1108,6 +1391,8 @@ export default function EventMenuBuilderPage() {
     displayClientName,
     displayEventDate,
     displayGuests,
+    quickAdults,
+    quickChildren,
   ]);
 
   async function handleCreateQuickEventSheet() {
@@ -1131,21 +1416,13 @@ export default function EventMenuBuilderPage() {
       return;
     }
 
-    const adultsNum = Number.parseInt(quickAdults.trim(), 10);
-    const childrenNum = Number.parseInt(quickChildren.trim(), 10);
-
-    const adults =
-      Number.isFinite(adultsNum) && adultsNum > 0 ? adultsNum : null;
-    const children =
-      Number.isFinite(childrenNum) && childrenNum >= 0 ? childrenNum : 0;
-
-    if (!adults || adults <= 0) {
+    if (quickAdultsCount <= 0) {
       setQuickCreateError("Inserisci almeno il numero degli adulti.");
       setQuickCreateSuccess("");
       return;
     }
 
-    const guestsTotal = adults + children;
+    const guestsTotal = quickAdultsCount + quickChildrenCount;
 
     setQuickCreateBusy(true);
     setQuickCreateError("");
@@ -1158,8 +1435,8 @@ export default function EventMenuBuilderPage() {
       email: quickEmail.trim() || null,
       preferred_date: quickEventDate.trim() || null,
       preferred_time: quickEventTime.trim() || null,
-      adults,
-      children,
+      adults: quickAdultsCount,
+      children: quickChildrenCount,
       message: quickMessage.trim() || null,
       status: "new",
       source: "manual_builder",
@@ -1175,8 +1452,8 @@ export default function EventMenuBuilderPage() {
         email: payload.email,
         preferredDate: payload.preferred_date,
         preferredTime: payload.preferred_time,
-        adults,
-        children,
+        adults: quickAdultsCount,
+        children: quickChildrenCount,
         message: payload.message,
       });
     } catch (error) {
@@ -1208,6 +1485,10 @@ export default function EventMenuBuilderPage() {
       clientName: fullName,
       eventDate: quickEventDate.trim(),
       guests: String(guestsTotal),
+      adults: String(quickAdultsCount),
+      children: String(quickChildrenCount),
+      adultPrice,
+      childPrice,
     });
   }
 
@@ -1245,11 +1526,26 @@ export default function EventMenuBuilderPage() {
     setDocxError("");
     setPdfError("");
 
+    const quoteLines =
+      quoteTotal > 0
+        ? [
+            "",
+            "Prospetto economico",
+            `Adulti: ${quickAdultsCount} × ${formatEuro(adultPriceNumber)}`,
+            `Bambini: ${quickChildrenCount} × ${formatEuro(childPriceNumber)}`,
+            `Totale preventivo: ${formatEuro(quoteTotal)}`,
+            depositNumber > 0 ? `Acconto: ${formatEuro(depositNumber)}` : "",
+            depositNumber > 0 ? `Saldo previsto: ${formatEuro(quoteBalance)}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n")
+        : "";
+
     const payload = {
       restaurant_id: restaurantId,
       inquiry_id: linkedEventSheetId,
       name: cleanName,
-      notes: menuNotes.trim() || null,
+      notes: `${menuNotes.trim()}${quoteLines ? `\n${quoteLines}` : ""}`.trim() || null,
       items: cleanItems,
       template_id: templateId || null,
     };
@@ -1309,9 +1605,8 @@ export default function EventMenuBuilderPage() {
     setSaveSuccess("");
 
     try {
-      const logoAsset = await fetchImageAsBytes(restaurantLogoUrl);
+      const logoAsset = await fetchImageAsBytes(resolvedRestaurantLogoUrl);
 
-      const resolvedRestaurantName = restaurantDisplayName || "WePAX Events";
       const resolvedClientName =
         displayClientName || quickFullName || "Cliente da definire";
       const resolvedEventDate = formatEventDate(displayEventDate || quickEventDate);
@@ -1499,6 +1794,107 @@ export default function EventMenuBuilderPage() {
               }),
             ],
           }),
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 50, type: WidthType.PERCENTAGE },
+                children: [
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: "Prezzo adulto",
+                        bold: true,
+                        color: "0F766E",
+                      }),
+                    ],
+                  }),
+                  new Paragraph({
+                    spacing: { before: 70 },
+                    children: [
+                      new TextRun({
+                        text: adultPriceNumber > 0 ? formatEuro(adultPriceNumber) : "Da definire",
+                        color: "0F172A",
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+              new TableCell({
+                width: { size: 50, type: WidthType.PERCENTAGE },
+                children: [
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: "Prezzo bambino",
+                        bold: true,
+                        color: "0F766E",
+                      }),
+                    ],
+                  }),
+                  new Paragraph({
+                    spacing: { before: 70 },
+                    children: [
+                      new TextRun({
+                        text: childPriceNumber > 0 ? formatEuro(childPriceNumber) : "Da definire",
+                        color: "0F172A",
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 50, type: WidthType.PERCENTAGE },
+                children: [
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: "Totale preventivo",
+                        bold: true,
+                        color: "0F766E",
+                      }),
+                    ],
+                  }),
+                  new Paragraph({
+                    spacing: { before: 70 },
+                    children: [
+                      new TextRun({
+                        text: quoteTotal > 0 ? formatEuro(quoteTotal) : "Da definire",
+                        bold: true,
+                        color: "0F172A",
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+              new TableCell({
+                width: { size: 50, type: WidthType.PERCENTAGE },
+                children: [
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: "Saldo previsto",
+                        bold: true,
+                        color: "0F766E",
+                      }),
+                    ],
+                  }),
+                  new Paragraph({
+                    spacing: { before: 70 },
+                    children: [
+                      new TextRun({
+                        text: quoteTotal > 0 ? formatEuro(quoteBalance) : "Da definire",
+                        color: "0F172A",
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
         ],
       });
 
@@ -1665,7 +2061,6 @@ export default function EventMenuBuilderPage() {
     setSaveSuccess("");
 
     try {
-      const resolvedRestaurantName = restaurantDisplayName || "WePAX Events";
       const resolvedClientName =
         displayClientName || quickFullName || "Cliente da definire";
       const resolvedEventDate = formatEventDate(displayEventDate || quickEventDate);
@@ -1684,11 +2079,18 @@ export default function EventMenuBuilderPage() {
 
       const html = buildPdfPrintHtml({
         restaurantName: resolvedRestaurantName,
-        logoUrl: restaurantLogoUrl,
+        logoUrl: resolvedRestaurantLogoUrl,
         menuName: cleanName,
         clientName: resolvedClientName,
         eventDate: resolvedEventDate,
         guests: resolvedGuests,
+        adultPrice: adultPriceNumber > 0 ? formatEuro(adultPriceNumber) : "Da definire",
+        childPrice: childPriceNumber > 0 ? formatEuro(childPriceNumber) : "Da definire",
+        adults: String(quickAdultsCount),
+        children: String(quickChildrenCount),
+        quoteTotal: quoteTotal > 0 ? formatEuro(quoteTotal) : "Da definire",
+        deposit: depositNumber > 0 ? formatEuro(depositNumber) : "Nessun acconto indicato",
+        balance: quoteTotal > 0 ? formatEuro(quoteBalance) : "Da definire",
         notes: resolvedNotes,
         sections: menuSections,
       });
@@ -1721,101 +2123,102 @@ export default function EventMenuBuilderPage() {
   const saveLabel = existingMenuId ? "Aggiorna menu" : "Salva menu";
 
   return (
-    <div className="mx-auto max-w-6xl print:max-w-none">
-      <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between print:hidden">
-        <div>
-          <Link
-            href="/admin/events/menus"
-            className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-cyan-200"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Torna ai menu eventi
-          </Link>
+    <div className="mx-auto max-w-7xl print:max-w-none">
+      <header className="mb-6 overflow-hidden rounded-[2.25rem] border border-white/10 bg-gradient-to-br from-slate-900/92 via-slate-950 to-black p-5 shadow-[0_24px_70px_rgba(0,0,0,0.24)] print:hidden">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <Link
+              href="/admin/events/menus"
+              className="inline-flex items-center gap-2 rounded-2xl bg-white/[0.045] px-3 py-2 text-sm font-bold text-slate-300 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08] hover:text-cyan-100"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Torna ai menu eventi
+            </Link>
 
-          <div className="mt-3 flex items-start gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/15 to-emerald-500/10 shadow-[0_10px_30px_rgba(8,145,178,0.12)]">
-              <UtensilsCrossed className="h-5 w-5 text-cyan-100" />
-            </div>
-
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-200">
-                <Sparkles className="h-3.5 w-3.5" />
-                Menu evento
+            <div className="mt-5 flex items-start gap-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-500/20 bg-cyan-500/12 text-cyan-100 shadow-[0_10px_30px_rgba(8,145,178,0.12)]">
+                <UtensilsCrossed className="h-5 w-5" />
               </div>
 
-              <h1 className="mt-3 text-2xl font-black text-slate-50">
-                Crea menu evento
-              </h1>
+              <div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-200">
+                  Menu evento
+                </div>
 
-              <p className="mt-1 text-sm text-slate-400">
-                Componi una proposta chiara per il cliente e una traccia utile
-                per sala, cucina e organizzazione.
-              </p>
+                <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-50">
+                  Crea proposta menu
+                </h1>
+
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+                  Prepara una proposta chiara per il cliente e una traccia utile
+                  per sala, cucina e organizzazione.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-2 text-sm text-slate-100 transition hover:bg-white/[0.08]"
-          >
-            <Printer className="h-4 w-4" />
-            Stampa bozza
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleExportPdf()}
-            disabled={!canExportPdf}
-            className="inline-flex items-center gap-2 rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-2 text-sm text-fuchsia-100 transition hover:bg-fuchsia-500/15 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {pdfBusy ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <FileDown className="h-4 w-4" />
-            )}
-            PDF
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleExportDocx()}
-            disabled={!canExportDocx}
-            className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {docxBusy ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <FileDown className="h-4 w-4" />
-            )}
-            DOCX
-          </button>
-
-          {existingMenuId ? (
-            <Link
-              href={menuPrintHref}
-              className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-bold text-slate-100 transition hover:bg-white/[0.08]"
             >
               <Printer className="h-4 w-4" />
-              Stampa menu
-            </Link>
-          ) : null}
+              Stampa bozza
+            </button>
 
-          <button
-            type="button"
-            onClick={() => void handleSaveMenu()}
-            disabled={!canSave || saveBusy || loadingExisting}
-            className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {saveBusy ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Save className="h-4 w-4" />
-            )}
-            {saveLabel}
-          </button>
+            <button
+              type="button"
+              onClick={() => void handleExportPdf()}
+              disabled={!canExportPdf}
+              className="inline-flex items-center gap-2 rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-2 text-sm font-bold text-fuchsia-100 transition hover:bg-fuchsia-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {pdfBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileDown className="h-4 w-4" />
+              )}
+              PDF
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleExportDocx()}
+              disabled={!canExportDocx}
+              className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm font-bold text-violet-100 transition hover:bg-violet-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {docxBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileDown className="h-4 w-4" />
+              )}
+              DOCX
+            </button>
+
+            {existingMenuId ? (
+              <Link
+                href={menuPrintHref}
+                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/15"
+              >
+                <Printer className="h-4 w-4" />
+                Stampa menu
+              </Link>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => void handleSaveMenu()}
+              disabled={!canSave || saveBusy || loadingExisting}
+              className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm font-bold text-cyan-100 transition hover:bg-cyan-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saveBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              {saveLabel}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -1887,7 +2290,7 @@ export default function EventMenuBuilderPage() {
       )}
 
       {!linkedEventSheetId ? (
-        <section className="mb-6 rounded-3xl border border-amber-500/20 bg-gradient-to-br from-amber-500/10 to-orange-500/5 p-5 print:hidden">
+        <section className="mb-6 rounded-[2rem] border border-amber-500/20 bg-gradient-to-br from-amber-500/10 to-orange-500/5 p-5 print:hidden">
           <div className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-amber-200">
             <UserPlus2 className="h-4 w-4" />
             Collega una scheda evento
@@ -1998,7 +2401,7 @@ export default function EventMenuBuilderPage() {
               type="button"
               onClick={() => void handleCreateQuickEventSheet()}
               disabled={!canCreateQuickSheet || quickCreateBusy}
-              className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/15 px-4 py-2 text-sm text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/15 px-4 py-2 text-sm font-bold text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {quickCreateBusy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -2011,294 +2414,383 @@ export default function EventMenuBuilderPage() {
         </section>
       ) : null}
 
-      <section className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5 md:col-span-2">
-          <div className="mb-4 text-xs uppercase tracking-[0.18em] text-cyan-300">
-            Dati menu
-          </div>
+      <section className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
+        <div className="space-y-5">
+          <section className="rounded-[2rem] border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-cyan-300">
+              Dati menu
+            </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="flex flex-col gap-2">
-              <span className="text-sm text-slate-300">Nome menu</span>
-              <input
-                value={menuName}
-                onChange={(e) => setMenuName(e.target.value)}
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-300">Nome menu</span>
+                <input
+                  value={menuName}
+                  onChange={(e) => setMenuName(e.target.value)}
+                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
+                  placeholder="Es. Menu evento • Rossi"
+                />
+              </label>
+
+              <SummaryBox
+                label="Tipo proposta"
+                value={mode === "custom" ? "Personalizzata" : "Da modello"}
+              />
+
+              <SummaryBox
+                label="Base di partenza"
+                value={template?.name || "Nessuna base selezionata"}
+              />
+
+              <SummaryBox
+                label="Scheda evento"
+                value={linkedEventSheetId ? "Collegata" : "Non collegata"}
+              />
+            </div>
+
+            <label className="mt-4 flex flex-col gap-2">
+              <span className="text-sm text-slate-300">Note menu</span>
+              <textarea
+                value={menuNotes}
+                onChange={(e) => setMenuNotes(e.target.value)}
+                rows={4}
                 className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
-                placeholder="Es. Menu evento • Rossi"
+                placeholder="Descrizione, stile servizio, bevande incluse, note commerciali…"
               />
             </label>
+          </section>
 
-            <div className="rounded-2xl border border-cyan-500/15 bg-cyan-500/[0.06] p-4">
-              <div className="text-[11px] uppercase tracking-[0.16em] text-cyan-200/80">
-                Tipo proposta
-              </div>
-              <div className="mt-1 text-sm text-slate-100">
-                {mode === "custom" ? "Personalizzata" : "Da modello"}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-4">
-              <div className="text-[11px] uppercase tracking-[0.16em] text-violet-200/80">
-                Base di partenza
-              </div>
-              <div className="mt-1 text-sm text-slate-100">
-                {template?.name || "Nessuna base selezionata"}
+          <section className="rounded-[2rem] border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.055] via-white/[0.03] to-white/[0.02] p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-emerald-200">
+                  <BadgeEuro className="h-4 w-4" />
+                  Prezzi e totale
+                </div>
+                <p className="mt-1 text-sm text-slate-400">
+                  Inserisci prezzi e acconto: il totale si aggiorna subito.
+                </p>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] p-4">
-              <div className="text-[11px] uppercase tracking-[0.16em] text-emerald-200/80">
-                Scheda evento
-              </div>
-              <div className="mt-1 text-sm text-slate-100">
-                {linkedEventSheetId ? "Collegata" : "Non collegata"}
-              </div>
-            </div>
-          </div>
+            <div className="grid gap-4 md:grid-cols-4">
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-300">Prezzo adulto</span>
+                <input
+                  value={adultPrice}
+                  onChange={(e) => setAdultPrice(e.target.value)}
+                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  placeholder="Es. 45"
+                  inputMode="decimal"
+                />
+              </label>
 
-          <label className="mt-4 flex flex-col gap-2">
-            <span className="text-sm text-slate-300">Note menu</span>
-            <textarea
-              value={menuNotes}
-              onChange={(e) => setMenuNotes(e.target.value)}
-              rows={4}
-              className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
-              placeholder="Descrizione, stile servizio, bevande incluse, note commerciali…"
-            />
-          </label>
-        </div>
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-300">Prezzo bambino</span>
+                <input
+                  value={childPrice}
+                  onChange={(e) => setChildPrice(e.target.value)}
+                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  placeholder="Es. 25"
+                  inputMode="decimal"
+                />
+              </label>
 
-        <div className="rounded-3xl border border-fuchsia-500/15 bg-gradient-to-br from-fuchsia-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-          <div className="mb-4 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
-            Riepilogo evento
-          </div>
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-300">Acconto</span>
+                <input
+                  value={depositAmount}
+                  onChange={(e) => setDepositAmount(e.target.value)}
+                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  placeholder="Es. 300"
+                  inputMode="decimal"
+                />
+              </label>
 
-          <div className="space-y-3 text-sm">
-            <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
-              <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
-                Cliente
-              </div>
-              <div className="mt-1 text-slate-200">
-                {displayClientName || quickFullName || "—"}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
-              <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
-                Data evento
-              </div>
-              <div className="mt-1 text-slate-200">
-                {displayEventDate || quickEventDate || "—"}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
-              <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
-                Pax
-              </div>
-              <div className="mt-1 text-slate-200">
-                {displayGuests || (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "") || "—"}
+              <div className="rounded-2xl border border-cyan-500/20 bg-cyan-500/10 p-4">
+                <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-cyan-200/80">
+                  <Calculator className="h-3.5 w-3.5" />
+                  Totale
+                </div>
+                <div className="mt-2 text-2xl font-black text-white">
+                  {quoteTotal > 0 ? formatEuro(quoteTotal) : "—"}
+                </div>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] p-3">
-              <div className="text-[11px] uppercase tracking-[0.16em] text-emerald-200/80">
-                Stato menu
-              </div>
-              <div className="mt-1 text-slate-100">
-                {!linkedEventSheetId
-                  ? "Prima collega una scheda evento"
-                  : existingMenuId
-                    ? "Menu già salvato"
-                    : "Pronto per il primo salvataggio"}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-3">
-              <div className="text-[11px] uppercase tracking-[0.16em] text-violet-200/80">
-                Ristorante
-              </div>
-              <div className="mt-1 text-slate-100">
-                {restaurantDisplayName || "Nome ristorante non disponibile"}
-              </div>
-              <div className="mt-1 text-xs text-slate-400">
-                {restaurantLogoUrl
-                  ? "Logo disponibile per PDF e DOCX"
-                  : "Logo non disponibile: il documento verrà creato senza logo"}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 flex flex-col gap-2">
-            {linkedEventSheetId ? (
-              <Link
-                href={`/admin/events/manage/${encodeURIComponent(linkedEventSheetId)}`}
-                className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15"
-              >
-                <FileText className="h-4 w-4" />
-                Torna alla scheda evento
-              </Link>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={() => void handleExportPdf()}
-              disabled={!canExportPdf}
-              className="inline-flex items-center gap-2 rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-2 text-sm text-fuchsia-100 transition hover:bg-fuchsia-500/15 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {pdfBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <FileDown className="h-4 w-4" />
-              )}
-              Esporta PDF
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleExportDocx()}
-              disabled={!canExportDocx}
-              className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {docxBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <FileDown className="h-4 w-4" />
-              )}
-              Esporta DOCX
-            </button>
-
-            {existingMenuId ? (
-              <Link
-                href={menuPrintHref}
-                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
-              >
-                <Printer className="h-4 w-4" />
-                Stampa menu
-              </Link>
-            ) : null}
-
-            <Link
-              href="/admin/events/menus"
-              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-2 text-sm text-slate-100 transition hover:bg-white/[0.08]"
-            >
-              <PenSquare className="h-4 w-4" />
-              Cambia base menu
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="mt-6 rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.05] via-white/[0.03] to-white/[0.02] p-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <div className="text-xs uppercase tracking-[0.18em] text-emerald-200">
-              Composizione menu
-            </div>
-            <div className="mt-1 text-sm text-slate-300">
-              Aggiungi, modifica o rimuovi le voci del menu.
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={addItem}
-            className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
-          >
-            <Plus className="h-4 w-4" />
-            Aggiungi voce
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          {items.map((item, idx) => (
-            <div
-              key={`item:${idx}`}
-              className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/10 p-3 sm:flex-row sm:items-center"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-500/20 bg-cyan-500/10 text-sm font-semibold text-cyan-200">
-                {idx + 1}
-              </div>
-
-              <input
-                value={item}
-                onChange={(e) => updateItem(idx, e.target.value)}
-                className="flex-1 rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
-                placeholder="Es. Antipasto della casa"
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              <SummaryBox
+                label="Adulti"
+                value={`${quickAdultsCount} × ${
+                  adultPriceNumber > 0 ? formatEuro(adultPriceNumber) : "—"
+                }`}
               />
+
+              <SummaryBox
+                label="Bambini"
+                value={`${quickChildrenCount} × ${
+                  childPriceNumber > 0 ? formatEuro(childPriceNumber) : "—"
+                }`}
+              />
+
+              <SummaryBox
+                label="Saldo previsto"
+                value={quoteTotal > 0 ? formatEuro(quoteBalance) : "—"}
+                help={depositNumber > 0 ? `Acconto: ${formatEuro(depositNumber)}` : undefined}
+              />
+            </div>
+          </section>
+
+          <section className="rounded-[2rem] border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.05] via-white/[0.03] to-white/[0.02] p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs uppercase tracking-[0.18em] text-emerald-200">
+                  Composizione menu
+                </div>
+                <div className="mt-1 text-sm text-slate-300">
+                  Aggiungi, modifica o rimuovi le voci del menu.
+                </div>
+              </div>
 
               <button
                 type="button"
-                onClick={() => removeItem(idx)}
-                className="inline-flex items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10 px-3 py-3 text-rose-200 transition hover:bg-rose-500/15"
-                title="Rimuovi voce"
+                onClick={addItem}
+                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/15"
               >
-                <Trash2 className="h-4 w-4" />
+                <Plus className="h-4 w-4" />
+                Aggiungi voce
               </button>
             </div>
-          ))}
-        </div>
-      </section>
 
-      <section className="mt-6 rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.05] via-white/[0.03] to-white/[0.02] p-5">
-        <div className="mb-4 text-xs uppercase tracking-[0.18em] text-cyan-200">
-          Anteprima menu
-        </div>
-
-        <div className="rounded-2xl border border-white/10 bg-black/10 p-5">
-          <h2 className="text-xl font-bold text-slate-50">
-            {menuName || "Nuovo menu evento"}
-          </h2>
-
-          <div className="mt-2 text-sm text-slate-400">
-            {(displayClientName || quickFullName) ? (
-              <>Cliente: {displayClientName || quickFullName} • </>
-            ) : null}
-            {(displayEventDate || quickEventDate) ? (
-              <>Data: {displayEventDate || quickEventDate} • </>
-            ) : null}
-            {(displayGuests || quickGuestsTotal > 0) ? (
-              <>Pax: {displayGuests || String(quickGuestsTotal)}</>
-            ) : null}
-          </div>
-
-          {menuNotes.trim() ? (
-            <div className="mt-4 whitespace-pre-wrap rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-4 text-sm leading-6 text-slate-300">
-              {menuNotes}
-            </div>
-          ) : null}
-
-          <div className="mt-5">
-            <div className="mb-2 text-sm font-semibold text-slate-200">
-              Composizione
-            </div>
-
-            {menuSections.length ? (
-              <div className="space-y-4">
-                {menuSections.map((section, sectionIndex) => (
-                  <div
-                    key={`section:${section.title}:${sectionIndex}`}
-                    className="rounded-2xl border border-white/10 bg-black/20 p-4"
-                  >
-                    <div className="text-sm font-semibold uppercase tracking-[0.14em] text-cyan-200">
-                      {section.title}
-                    </div>
-
-                    <ul className="mt-3 space-y-2 text-sm text-slate-300">
-                      {section.items.map((item, idx) => (
-                        <li key={`preview:${section.title}:${idx}`}>• {item}</li>
-                      ))}
-                    </ul>
+            <div className="space-y-3">
+              {items.map((item, idx) => (
+                <div
+                  key={`item:${idx}`}
+                  className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/10 p-3 sm:flex-row sm:items-center"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-500/20 bg-cyan-500/10 text-sm font-semibold text-cyan-200">
+                    {idx + 1}
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-sm text-slate-500">
-                Nessuna voce inserita.
-              </div>
-            )}
-          </div>
+
+                  <input
+                    value={item}
+                    onChange={(e) => updateItem(idx, e.target.value)}
+                    className="flex-1 rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
+                    placeholder="Es. Antipasto della casa"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => removeItem(idx)}
+                    className="inline-flex items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10 px-3 py-3 text-rose-200 transition hover:bg-rose-500/15"
+                    title="Rimuovi voce"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
+
+        <aside className="space-y-5">
+          <section className="rounded-[2rem] border border-fuchsia-500/15 bg-gradient-to-br from-fuchsia-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
+              Riepilogo
+            </div>
+
+            <div className="space-y-3 text-sm">
+              <SummaryBox
+                label="Cliente"
+                value={displayClientName || quickFullName || "—"}
+              />
+
+              <SummaryBox
+                label="Data evento"
+                value={displayEventDate || quickEventDate || "—"}
+              />
+
+              <SummaryBox
+                label="Pax"
+                value={
+                  displayGuests ||
+                  (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "") ||
+                  "—"
+                }
+              />
+
+              <SummaryBox
+                label="Totale preventivo"
+                value={quoteTotal > 0 ? formatEuro(quoteTotal) : "—"}
+              />
+
+              <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] p-3">
+                <div className="text-[11px] uppercase tracking-[0.16em] text-emerald-200/80">
+                  Stato menu
+                </div>
+                <div className="mt-1 text-sm font-semibold text-slate-100">
+                  {!linkedEventSheetId
+                    ? "Prima collega una scheda evento"
+                    : existingMenuId
+                      ? "Menu già salvato"
+                      : "Pronto per il primo salvataggio"}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-3">
+                <div className="text-[11px] uppercase tracking-[0.16em] text-violet-200/80">
+                  Ristorante
+                </div>
+                <div className="mt-1 text-sm font-semibold text-slate-100">
+                  {resolvedRestaurantName}
+                </div>
+                <div className="mt-1 text-xs text-slate-400">
+                  {restaurantProfileLoading
+                    ? "Lettura dati ristorante…"
+                    : resolvedRestaurantLogoUrl
+                      ? "Logo disponibile per PDF e DOCX"
+                      : "Logo non disponibile: il documento verrà creato senza logo"}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2">
+              {linkedEventSheetId ? (
+                <Link
+                  href={`/admin/events/manage/${encodeURIComponent(linkedEventSheetId)}`}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm font-bold text-cyan-100 transition hover:bg-cyan-500/15"
+                >
+                  <FileText className="h-4 w-4" />
+                  Torna alla scheda evento
+                </Link>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => void handleExportPdf()}
+                disabled={!canExportPdf}
+                className="inline-flex items-center gap-2 rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-2 text-sm font-bold text-fuchsia-100 transition hover:bg-fuchsia-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {pdfBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FileDown className="h-4 w-4" />
+                )}
+                Esporta PDF
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleExportDocx()}
+                disabled={!canExportDocx}
+                className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm font-bold text-violet-100 transition hover:bg-violet-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {docxBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FileDown className="h-4 w-4" />
+                )}
+                Esporta DOCX
+              </button>
+
+              {existingMenuId ? (
+                <Link
+                  href={menuPrintHref}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/15"
+                >
+                  <Printer className="h-4 w-4" />
+                  Stampa menu
+                </Link>
+              ) : null}
+
+              <Link
+                href="/admin/events/menus"
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-bold text-slate-100 transition hover:bg-white/[0.08]"
+              >
+                <PenSquare className="h-4 w-4" />
+                Cambia base menu
+              </Link>
+            </div>
+          </section>
+
+          <section className="rounded-[2rem] border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.05] via-white/[0.03] to-white/[0.02] p-5">
+            <div className="mb-4 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-cyan-200">
+              <WalletCards className="h-4 w-4" />
+              Anteprima
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/10 p-5">
+              <h2 className="text-xl font-bold text-slate-50">
+                {menuName || "Nuovo menu evento"}
+              </h2>
+
+              <div className="mt-2 text-sm leading-6 text-slate-400">
+                {(displayClientName || quickFullName) ? (
+                  <>Cliente: {displayClientName || quickFullName}<br /></>
+                ) : null}
+                {(displayEventDate || quickEventDate) ? (
+                  <>Data: {displayEventDate || quickEventDate}<br /></>
+                ) : null}
+                {(displayGuests || quickGuestsTotal > 0) ? (
+                  <>Pax: {displayGuests || String(quickGuestsTotal)}</>
+                ) : null}
+              </div>
+
+              {quoteTotal > 0 ? (
+                <div className="mt-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4">
+                  <div className="text-[11px] uppercase tracking-[0.16em] text-emerald-200/80">
+                    Totale preventivo
+                  </div>
+                  <div className="mt-1 text-2xl font-black text-white">
+                    {formatEuro(quoteTotal)}
+                  </div>
+                  {depositNumber > 0 ? (
+                    <div className="mt-1 text-sm text-emerald-100/80">
+                      Saldo previsto: {formatEuro(quoteBalance)}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {menuNotes.trim() ? (
+                <div className="mt-4 whitespace-pre-wrap rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-4 text-sm leading-6 text-slate-300">
+                  {menuNotes}
+                </div>
+              ) : null}
+
+              <div className="mt-5">
+                <div className="mb-2 text-sm font-semibold text-slate-200">
+                  Composizione
+                </div>
+
+                {menuSections.length ? (
+                  <div className="space-y-4">
+                    {menuSections.map((section, sectionIndex) => (
+                      <div
+                        key={`section:${section.title}:${sectionIndex}`}
+                        className="rounded-2xl border border-white/10 bg-black/20 p-4"
+                      >
+                        <div className="text-sm font-semibold uppercase tracking-[0.14em] text-cyan-200">
+                          {section.title}
+                        </div>
+
+                        <ul className="mt-3 space-y-2 text-sm text-slate-300">
+                          {section.items.map((item, idx) => (
+                            <li key={`preview:${section.title}:${idx}`}>• {item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-sm text-slate-500">
+                    Nessuna voce inserita.
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        </aside>
       </section>
     </div>
   );
