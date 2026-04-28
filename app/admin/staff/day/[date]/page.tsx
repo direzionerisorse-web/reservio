@@ -583,6 +583,7 @@ export default function StaffDayPlannerPage() {
   const [templateDate, setTemplateDate] = useState<string>("");
   const [safeApply, setSafeApply] = useState<boolean>(true); // non sovrascrivere
   const [simpleMode, setSimpleMode] = useState<boolean>(true);
+  const [attendanceMode, setAttendanceMode] = useState<boolean>(false);
   const [advancedOpen, setAdvancedOpen] = useState<Set<string>>(new Set());
 const [plannerSelection, setPlannerSelection] = useState<PlannerSelection>(null);
 const [openNoraPreview, setOpenNoraPreview] = useState<Record<string, boolean>>(
@@ -1174,7 +1175,11 @@ setCheckins(checkinsData);
     }
   }
 
-  async function setStaffAbsence(staffId: string, kind: "other" | "sick" | "vacation") {
+  async function setStaffAbsence(
+    staffId: string,
+    kind: "other" | "sick" | "vacation",
+    opts?: { clearAssignments?: boolean },
+  ) {
     if (!restaurantId || !isISODate(dateStr)) return;
 
     const existing = absencesByStaff.get(staffId);
@@ -1217,7 +1222,10 @@ setCheckins(checkinsData);
         else scheduleQuietRefresh();
       }
 
-      const staffAssignments = assignmentsByStaff.get(staffId) ?? [];
+      const clearAssignments = opts?.clearAssignments !== false;
+      const staffAssignments = clearAssignments
+        ? (assignmentsByStaff.get(staffId) ?? [])
+        : [];
       if (staffAssignments.length) {
         setAssignments((prev) => prev.filter((row) => row.staff_id !== staffId));
         const deleteResults = await Promise.all(
@@ -2197,36 +2205,6 @@ setCheckins(checkinsData);
     staffByDept,
   ]);
 
-  const simpleDaySummary = useMemo(() => {
-    const openRows = dayDeptCommandRows.filter((row) => row.status === "open");
-    const watchRows = dayDeptCommandRows.filter((row) => row.status === "watch");
-    const readyRows = dayDeptCommandRows.filter((row) => row.status === "ready");
-    const firstOpen = openRows[0] ?? watchRows[0] ?? null;
-    const missingPeople = dayDeptCommandRows.reduce(
-      (sum, row) => sum + row.missingFromNora,
-      0,
-    );
-
-    return {
-      openRows,
-      watchRows,
-      readyRows,
-      firstOpen,
-      missingPeople,
-    };
-  }, [dayDeptCommandRows]);
-
-  function openSimpleFixPanel() {
-    const target = simpleDaySummary.firstOpen;
-    if (!target) return;
-
-    setOpenNoraPreview((prev) => ({
-      ...prev,
-      [target.deptId]: true,
-    }));
-    setPlannerSelection({ deptId: target.deptId, staffId: "" });
-  }
-
   useEffect(() => {
     if (!noraFocus || noraFocusDeptIds.length === 0) return;
 
@@ -2492,70 +2470,56 @@ const cardClass =
         </div>
 
         {simpleMode ? (
-          <div className="mt-4 rounded-[1.5rem] border border-emerald-400/20 bg-emerald-500/[0.08] p-4 shadow-[0_18px_70px_rgba(16,185,129,0.08)]">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-100/75">
-                  Piano rapido del giorno
-                </div>
-                <div className="mt-2 text-xl font-semibold text-white">
-                  {simpleDaySummary.openRows.length > 0
-                    ? `${simpleDaySummary.openRows.length} reparti da coprire prima del servizio.`
-                    : simpleDaySummary.watchRows.length > 0
-                      ? `${simpleDaySummary.watchRows.length} reparti da rifinire.`
-                      : "Il giorno è in ordine: controlla solo le presenze."}
-                </div>
-                <div className="mt-2 max-w-3xl text-sm leading-6 text-emerald-50/78">
-                  Guarda prima cosa manca, poi apri il reparto giusto. Il resto resta sotto, se ti serve il dettaglio.
-                </div>
-              </div>
-
-              <div className="grid min-w-[280px] grid-cols-3 gap-2 text-center text-xs">
-                <div className="rounded-2xl border border-rose-400/25 bg-rose-500/10 p-3">
-                  <div className="text-rose-100/60">Scoperti</div>
-                  <div className="mt-1 text-2xl font-semibold text-white">
-                    {simpleDaySummary.openRows.length}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-amber-300/25 bg-amber-500/10 p-3">
-                  <div className="text-amber-100/60">Da rifinire</div>
-                  <div className="mt-1 text-2xl font-semibold text-white">
-                    {simpleDaySummary.watchRows.length}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-3">
-                  <div className="text-emerald-100/60">Pronti</div>
-                  <div className="mt-1 text-2xl font-semibold text-white">
-                    {simpleDaySummary.readyRows.length}
-                  </div>
-                </div>
-              </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.035] px-3 py-2">
+            <div className="text-sm font-semibold text-white">
+              {attendanceMode ? "Fine servizio: spunta chi c'era davvero." : "Compila gli orari del giorno."}
             </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={openSimpleFixPanel}
-                disabled={!simpleDaySummary.firstOpen}
+                onClick={() => setAttendanceMode(false)}
                 className={cx(
-                  "rounded-2xl border px-4 py-3 text-sm font-semibold transition",
-                  simpleDaySummary.firstOpen
-                    ? "border-emerald-300/30 bg-emerald-400/15 text-emerald-50 hover:bg-emerald-400/20"
-                    : "border-white/10 bg-white/5 text-slate-400",
+                  "rounded-xl border px-3 py-2 text-xs font-semibold transition",
+                  !attendanceMode
+                    ? "border-cyan-300/30 bg-cyan-500/12 text-cyan-50"
+                    : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10",
                 )}
               >
-                {simpleDaySummary.firstOpen
-                  ? `Sistema ${simpleDaySummary.firstOpen.deptName}`
-                  : "Niente da sistemare"}
+                Orari
               </button>
               <button
                 type="button"
-                onClick={() => setSimpleMode(false)}
-                className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10"
+                onClick={() => setAttendanceMode(true)}
+                className={cx(
+                  "rounded-xl border px-3 py-2 text-xs font-semibold transition",
+                  attendanceMode
+                    ? "border-emerald-300/30 bg-emerald-500/12 text-emerald-50"
+                    : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10",
+                )}
               >
-                Vedi strumenti completi
+                Fine servizio
               </button>
             </div>
+          </div>
+        ) : null}
+
+        {simpleMode && !attendanceMode && kpi.staffInTurno > 0 ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/25 bg-amber-500/10 px-4 py-3">
+            <div>
+              <div className="text-sm font-semibold text-amber-50">
+                A fine servizio trascrivi le presenze.
+              </div>
+              <div className="mt-1 text-xs text-amber-50/75">
+                Hai {kpi.staffInTurno} persone in turno: poi spunti chi c'era e chi non e venuto.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAttendanceMode(true)}
+              className="rounded-xl border border-amber-200/30 bg-amber-300/15 px-3 py-2 text-xs font-semibold text-amber-50 transition hover:bg-amber-300/20"
+            >
+              Trascrivi presenze
+            </button>
           </div>
         ) : null}
 
@@ -3136,7 +3100,12 @@ const cardClass =
                         const busy =
                           busyKey === `${p.id}:0` ||
                           busyKey === `absence:${p.id}` ||
+                          busyKey === `presence:${p.id}` ||
                           (a0?.id ? busyKey === `del:${a0.id}` : false);
+
+                        if (attendanceMode && !hasTurno && !isPresent && !absence) {
+                          return null;
+                        }
 
                         const saveSimpleTurno = (patch: {
                           start_time?: string;
@@ -3174,6 +3143,12 @@ const cardClass =
                             </div>
 
                             <div className="flex items-center gap-2">
+                              {attendanceMode ? (
+                                <div className="rounded-xl border border-white/10 bg-black/15 px-3 py-2 text-sm font-semibold text-white">
+                                  {hasTurno ? `${startValue} → ${endValue}` : "Nessun turno"}
+                                </div>
+                              ) : (
+                              <>
                               <select
                                 className="w-[112px] rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm"
                                 disabled={!!absence || busy}
@@ -3201,9 +3176,59 @@ const cardClass =
                                   </option>
                                 ))}
                               </select>
+                              </>
+                              )}
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                              {attendanceMode ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleStaffPresence(p.id, !isPresent)}
+                                    disabled={busy || !!absence}
+                                    className={cx(
+                                      "rounded-xl border px-3 py-2 text-xs font-semibold transition",
+                                      isPresent
+                                        ? "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
+                                        : "border-emerald-300/25 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/15",
+                                      (busy || !!absence) && "opacity-60 cursor-not-allowed",
+                                    )}
+                                  >
+                                    {isPresent ? "Togli presente" : "Presente"}
+                                  </button>
+                                  {absence ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => clearStaffAbsence(p.id)}
+                                      disabled={busy}
+                                      className={cx(
+                                        "rounded-xl border border-cyan-300/25 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-500/15",
+                                        busy && "opacity-60 cursor-not-allowed",
+                                      )}
+                                    >
+                                      Rientrato
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setStaffAbsence(p.id, "other", {
+                                          clearAssignments: false,
+                                        })
+                                      }
+                                      disabled={busy || isPresent}
+                                      className={cx(
+                                        "rounded-xl border border-rose-300/25 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/15",
+                                        (busy || isPresent) && "opacity-60 cursor-not-allowed",
+                                      )}
+                                    >
+                                      Non venuto
+                                    </button>
+                                  )}
+                                </>
+                              ) : (
+                              <>
                               {!hasTurno && !absence ? (
                                 <button
                                   type="button"
@@ -3280,6 +3305,8 @@ const cardClass =
                                     Assente
                                   </button>
                                 </>
+                              )}
+                              </>
                               )}
                             </div>
                           </div>

@@ -140,6 +140,12 @@ After `W.staff.planner.2`, no labor source/schema rule changes. The simpler staf
 
 After `W.staff.planner.3`, no governed labor source/schema rule changes. The Day Planner simple view writes operational daily absences into existing `staff_absences` (`vacation`, `sick`, `other`) and removes that day's operational shifts when a person is marked absent. This is schedule state only; it does not calculate payroll, ferie balances, sick-pay entitlement, CCNL truth or consultant-reviewed labor values.
 
+After `W.staff.planner.4`, no governed labor source/schema rule changes. The print layout and simple end-of-service presence check are operational UI only. `Presente` uses existing check-in flow; `Non venuto` marks an operational absence for that date without calculating pay, entitlement, disciplinary effects or labor-source truth.
+
+The `Trascrivi presenze` notification is only a UI reminder to open the end-of-service check. It does not change labor rules, absence entitlements, payroll truth or governed source eligibility.
+
+Director/Nora presence reminders are operational prompts only. They can point the owner to `Fine servizio`/`Trascrivi presenze`, but they must not infer payroll, absence entitlement, no-show discipline or CCNL consequences from a missing presence.
+
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
 - based on governed WePAX sources available at that moment

@@ -1203,21 +1203,24 @@ export default function StaffSchedulePage() {
   const printCss = useMemo(() => {
     if (!isPrint) return "";
     return `
-@page { size: A4 landscape; margin: 8mm; }
+@page { size: A4 landscape; margin: 5mm; }
 html, body { background: #fff !important; }
-* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+* { -webkit-print-color-adjust: economy; print-color-adjust: economy; box-shadow: none !important; }
 .noprint { display: none !important; }
-.printRoot { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; }
-.printScale { transform: scale(0.86); transform-origin: top left; width: 100%; }
-table { border-collapse: separate; border-spacing: 0; }
-th, td { padding: 6px 8px !important; }
-.printCard { border: 1px solid #e5e7eb; border-radius: 14px; background: #fff; }
-.printDeptBar { background: #0f172a; color: #fff; border-radius: 14px; padding: 8px 10px; }
-.printCell { border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; }
-.printCellEmpty { background: #f8fafc; color: #64748b; }
-.printCellAbs { background: #fff1f2; border-color: #fecdd3; color: #9f1239; }
-.printSmall { font-size: 11px; }
-.printTiny { font-size: 10px; }
+.printRoot { font-family: Arial, Helvetica, sans-serif; }
+.printScale { width: 100%; padding: 0 !important; }
+table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+th, td { padding: 2px 3px !important; vertical-align: top; }
+.printCard { border: 0; border-radius: 0; background: #fff; break-inside: avoid; margin-bottom: 5px; }
+.printDeptBar { background: #fff; color: #111827; border-bottom: 1px solid #111827; border-radius: 0; padding: 3px 0; }
+.printCell { min-height: 22px; border: 1px solid #d1d5db; border-radius: 0; background: #fff; color: #111827; }
+.printCellEmpty { background: #fff; color: transparent; }
+.printCellAbs { background: #fff; border-color: #111827; color: #111827; }
+.printSmall { font-size: 8px; line-height: 1.15; }
+.printTiny { font-size: 7px; line-height: 1.1; }
+.printStaff { width: 96px !important; }
+.printCellText { color: #111827 !important; font-size: 8px !important; line-height: 1.15 !important; }
+.printMuted { color: #4b5563 !important; }
 `;
   }, [isPrint]);
 
@@ -1259,6 +1262,20 @@ th, td { padding: 6px 8px !important; }
       {isPrint && <style dangerouslySetInnerHTML={{ __html: printCss }} />}
 
       <div className={cx("mx-auto max-w-[1500px] px-4 py-5", isPrint && "printScale")}>
+        {isPrint ? (
+          <div className="mb-2 flex items-end justify-between border-b border-slate-900 pb-1 text-slate-950">
+            <div>
+              <div className="text-sm font-bold">Turni staff</div>
+              <div className="text-[9px]">
+                {toISO(days[0])} - {toISO(days[6])}
+              </div>
+            </div>
+            <div className="text-[9px]">
+              Stampato da WePAX
+            </div>
+          </div>
+        ) : null}
+
         {returnTo && !isPrint ? (
           <section className="mb-4 rounded-[1.5rem] border border-cyan-400/20 bg-cyan-500/10 p-4 shadow-[0_12px_40px_rgba(0,0,0,0.18)]">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -1405,7 +1422,7 @@ th, td { padding: 6px 8px !important; }
           </div>
         )}
 
-        {!simpleMode || isPrint ? (
+        {!simpleMode && !isPrint ? (
         <section className={cx("mt-4 grid gap-3 lg:grid-cols-4", isPrint && "printSmall")}>
           {[
             { label: "Persone attive", value: staff.length, hint: "anagrafica staff" },
@@ -1927,7 +1944,7 @@ th, td { padding: 6px 8px !important; }
                         <table className={cx("w-full", isPrint ? "printSmall" : "text-sm")}>
                           <thead>
                             <tr className={cx("text-left", isPrint ? "text-slate-700" : "text-slate-400")}>
-                              <th className={cx("sticky left-0 z-10 w-[230px] px-4 py-3", !isPrint && "bg-[#0b1020]")}>
+                              <th className={cx("sticky left-0 z-10 w-[230px] px-4 py-3", isPrint && "printStaff", !isPrint && "bg-[#0b1020]")}>
                                 Staff
                               </th>
                               {days.map((d, i) => {
@@ -1935,7 +1952,7 @@ th, td { padding: 6px 8px !important; }
                                 const isFocus = showNoraHints && dayIso === focusDay;
 
                                 return (
-                                  <th key={i} className={cx("min-w-[138px] px-2 py-3", !compactView && "min-w-[165px]")}>
+                                  <th key={i} className={cx("min-w-[138px] px-2 py-3", !compactView && !isPrint && "min-w-[165px]")}>
                                     <div className="flex items-center gap-2">
                                       <span>
                                         {d.toLocaleDateString("it-IT", {
@@ -1964,7 +1981,7 @@ th, td { padding: 6px 8px !important; }
                           <tbody className={cx(isPrint ? "" : "divide-y divide-white/10")}>
                             {visiblePeople.map((p) => (
                               <tr key={p.id} className="align-top">
-                                <td className={cx("sticky left-0 z-10 px-4 py-3", !isPrint && "bg-[#0b1020]")}>
+                                <td className={cx("sticky left-0 z-10 px-4 py-3", isPrint && "printStaff", !isPrint && "bg-[#0b1020]")}>
                                   <div className={cx("font-semibold", isPrint ? "text-slate-900" : "text-white")}>
                                     {p.display_name}
                                   </div>
@@ -1992,8 +2009,8 @@ th, td { padding: 6px 8px !important; }
 
                                   const cellInner = absentKind ? (
                                     <div>
-                                      <div className="text-xs font-semibold text-rose-100">{absentKind}</div>
-                                      {!compactView ? (
+                                      <div className={cx("text-xs font-semibold text-rose-100", isPrint && "printCellText")}>{absentKind}</div>
+                                      {!compactView && !isPrint ? (
                                         <div className="mt-1 text-[10px] uppercase tracking-[0.12em] text-rose-100/55">
                                           assenza
                                         </div>
@@ -2001,11 +2018,11 @@ th, td { padding: 6px 8px !important; }
                                     </div>
                                   ) : has ? (
                                     <div>
-                                      <div className="text-sm font-semibold text-white">{r0 || r1}</div>
+                                      <div className={cx("text-sm font-semibold text-white", isPrint && "printCellText")}>{r0 || r1}</div>
                                       {r0 && r1 ? (
-                                        <div className="mt-1 text-xs font-semibold text-white/75">{r1}</div>
+                                        <div className={cx("mt-1 text-xs font-semibold text-white/75", isPrint && "printCellText")}>{r1}</div>
                                       ) : null}
-                                      {!compactView ? (
+                                      {!compactView && !isPrint ? (
                                         <div className="mt-2 flex flex-wrap gap-1">
                                           <span className={cx("rounded-full border px-2 py-0.5 text-[10px]", tint.pill)}>
                                             {deptName}
@@ -2015,11 +2032,13 @@ th, td { padding: 6px 8px !important; }
                                           </span>
                                         </div>
                                       ) : (
-                                        <div className="mt-1 truncate text-[11px] text-slate-400">
+                                        <div className={cx("mt-1 truncate text-[11px] text-slate-400", isPrint && "printTiny printMuted")}>
                                           {deptName}
                                         </div>
                                       )}
                                     </div>
+                                  ) : isPrint ? (
+                                    <div className="min-h-[14px]" />
                                   ) : (
                                     <div>
                                       <div
@@ -2044,7 +2063,7 @@ th, td { padding: 6px 8px !important; }
 
                                   const baseButtonClass = isPrint
                                     ? cx(
-                                        "w-full rounded-xl px-3 py-3 text-left",
+                                        "w-full px-1 py-1 text-left",
                                         "printCell",
                                         !has && "printCellEmpty",
                                         absentKind && "printCellAbs",

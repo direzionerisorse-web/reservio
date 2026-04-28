@@ -553,6 +553,9 @@ Prossimo focus consigliato:
 - backlog da non dimenticare: `N.sources.official.1` dopo Nora proprietaria AI + Brain/Director, con ingestion controllata, provenance, versione, valid_from/valid_to, revisione, citabilita e refresh delle fonti ufficiali/tenant
 - nota staff planning viva: dopo `W.staff.planner.2`, la UI staff deve restare prima semplice e poi potente. Settimana = scegli il giorno messo peggio; giorno = sistema il reparto aperto. Tabella completa, preset, stampa, copia, modelli e pannelli Nora lunghi sono strumenti avanzati, non il primo impatto.
 - dopo `W.staff.planner.3`, il Day Planner semplice deve restare un foglio orari: persona, dalle, alle, metti/togli turno, ferie, malattia, assente. Evitare di rimettere davanti capability, KPI o procedure prima della compilazione reale.
+- dopo `W.staff.planner.4`, non reintrodurre stampa web schiacciata su A4. La stampa deve essere un foglio asciutto; la presenza reale si fa in `Fine servizio`, non automaticamente quando si pianifica un turno.
+- se ci sono turni nel giorno, mantenere visibile una notifica piccola per `Trascrivi presenze`; deve essere promemoria operativo, non un pannello Nora o KPI.
+- Director/Nora devono ricordare lo stesso concetto: se ci sono turni e mancano presenze, a fine servizio va fatto il passaggio `Trascrivi presenze`; non dire mai che il turno pianificato significa presenza reale.
 
 Prima mossa:
 - rileggi i 3 canonici aggiornati

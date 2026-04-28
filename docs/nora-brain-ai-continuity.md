@@ -712,6 +712,12 @@
 - il Day Planner semplice ora e il foglio orari vero: reparto -> persona -> orario dalle/alle -> metti/togli turno
 - aggiunti flag rapidi giornalieri `Ferie`, `Malattia`, `Assente`; quando si segna un'assenza, eventuali turni della persona vengono rimossi dal giorno per evitare doppie letture
 - la regola prodotto diventa: prima si compila la giornata reale, poi si aprono strumenti avanzati solo se servono
+- `W.staff.planner.4` chiuso localmente:
+- stampa settimana riscritta come foglio A4 landscape asciutto: titolo compatto, niente KPI web, niente colori pieni, celle vuote senza testo, dimensioni piu strette
+- Day Planner semplice: tolto il box grande di regia; aggiunta distinzione `Orari` / `Fine servizio`
+- `Fine servizio` mostra solo chi ha turno/presenza/assenza e permette di segnare `Presente` o `Non venuto` senza trasformare il turno pianificato in presenza automatica
+- follow-up presenze: se il giorno ha persone in turno, compare una notifica piccola con CTA `Trascrivi presenze`, cosi il ristoratore non deve ricordarsi dove andare a fine servizio
+- follow-up Director/Nora: `app/api/staff/director2030/summary/route.ts` ora aggiunge il promemoria presenze quando mancano persone da trascrivere; Nora include lo stesso principio nelle risposte staff/turni
 - Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, POS Bridge / Multi-POS Foundation, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Dopo Nora proprietaria AI e sistemazione del brain operativo, andra tenuto in pipeline anche `POS.bridge.foundation.1`: foundation multi-vendor per collegare Syrve, One Touch e futuri POS al modello unico WePAX, senza rompere `pos_table_state` e i flussi Cockpit gia vivi

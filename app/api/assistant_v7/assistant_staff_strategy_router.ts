@@ -178,6 +178,7 @@ export function buildNoraStaffStrategyOpeningReply(args: {
     firstLine,
     `Io la imposterei cosi: dividiamo ${period} tra ${service}, guardiamo ${basis}, poi mettiamo una base minima per ${departmentsLabel(intent)}.`,
     "Per partire mi servono due cose: settimana o giorni da coprire, e se vuoi usare i coperti prenotati oppure una copertura standard.",
+    "Poi, a fine servizio, ti ricordo di segnare chi era davvero presente: il turno non deve diventare una presenza finta.",
   ].join("\n\n");
 }
 

@@ -212,6 +212,7 @@ function buildNoraMetaCapabilityAnswer(intent: NoraMetaCapabilityIntent): string
       return [
         "Sì.",
         "Sui turni ti aiuto a capire come coprirti meglio in base a coperti, fasce forti, reparti e disponibilita della squadra.",
+        "E a fine servizio ti devo riportare alla cosa pratica: segnare chi era presente e chi non e venuto, senza confondere turno pianificato e presenza reale.",
         "Se vuoi, partiamo da oggi, da domani o dalla prossima settimana.",
       ].join("\n\n");
 

@@ -101,6 +101,13 @@ function safeNum(v: unknown, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function hasWorkedShift(row: any) {
+  const start = String(row?.start_time ?? "").trim();
+  const end = String(row?.end_time ?? "").trim();
+  if (!start || !end) return false;
+  return !start.startsWith("00:00") && !end.startsWith("00:00") && start !== end;
+}
+
 async function writeDirectorRuntime(
   supabase: ReturnType<typeof makeSupabase>,
   restaurant_id: string,
@@ -410,22 +417,25 @@ export async function GET(req: Request) {
 
     const { data: shiftRow } = await supabase
       .from("service_shifts")
-      .select("expected_pax,notes,updated_at,created_at")
+      .select("id,expected_pax,notes,updated_at,created_at")
       .eq("restaurant_id", tenantId)
       .eq("service_date", service_date)
       .maybeSingle();
 
+    const shiftId = String((shiftRow as any)?.id ?? "").trim();
     const expectedPax = Number(shiftRow?.expected_pax ?? 0) || 0;
     const notes = (shiftRow?.notes ?? "") as string | null;
 
     const serviceOrder = safeParseServiceOrder(notes);
     const tasksTotal = serviceOrder.tasksTotal;
 
-    const { data: assigns } = await supabase
-      .from("service_shift_assignments")
-      .select("id,staff_id")
-      .eq("restaurant_id", tenantId)
-      .eq("service_date", service_date);
+    const { data: assigns } = shiftId
+      ? await supabase
+          .from("service_shift_assignments")
+          .select("id,staff_id,start_time,end_time")
+          .eq("restaurant_id", tenantId)
+          .eq("shift_id", shiftId)
+      : { data: [] as any[] };
 
     const { data: checkins } = await supabase
       .from("service_shift_checkins")
@@ -433,10 +443,39 @@ export async function GET(req: Request) {
       .eq("restaurant_id", tenantId)
       .eq("service_date", service_date);
 
-    const assignedCount = assigns?.length ?? 0;
+    const { data: absences } = await supabase
+      .from("staff_absences")
+      .select("staff_id,kind")
+      .eq("restaurant_id", tenantId)
+      .lte("date_from", service_date)
+      .gte("date_to", service_date);
+
+    const assignedStaffIds = new Set(
+      (assigns ?? [])
+        .filter(hasWorkedShift)
+        .map((a: any) => String(a?.staff_id ?? "").trim())
+        .filter(Boolean),
+    );
+    const assignedCount = assignedStaffIds.size;
     const checkedInUnique = new Set(
       (checkins ?? []).map((c: any) => c?.staff_id).filter(Boolean),
     ).size;
+    const checkedInIds = new Set(
+      (checkins ?? [])
+        .map((c: any) => String(c?.staff_id ?? "").trim())
+        .filter(Boolean),
+    );
+    const absentIds = new Set(
+      (absences ?? [])
+        .map((a: any) => String(a?.staff_id ?? "").trim())
+        .filter(Boolean),
+    );
+    let missingPresenceCount = 0;
+    for (const staffId of assignedStaffIds) {
+      if (!checkedInIds.has(staffId) && !absentIds.has(staffId)) {
+        missingPresenceCount += 1;
+      }
+    }
 
     const need =
       expectedPax <= 120
@@ -477,6 +516,12 @@ export async function GET(req: Request) {
       hints.unshift(brief.text);
     } else {
       hints.push("Briefing operativo non ancora disponibile per oggi.");
+    }
+
+    if (assignedCount > 0 && missingPresenceCount > 0) {
+      hints.unshift(
+        `Promemoria staff: a fine servizio trascrivi le presenze. Mancano ${missingPresenceCount} su ${assignedCount} persone in turno.`,
+      );
     }
 
     // runtime write (best-effort) - merge su ops_director_state.state_json.runtime

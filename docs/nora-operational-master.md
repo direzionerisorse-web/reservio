@@ -824,6 +824,12 @@ Step serio aperto in `N.labor.rules.1`:
 - per ogni reparto mostra persone, ruolo, orario dalle/alle, bottone `Metti turno`/`Togli turno` e flag rapidi `Ferie`, `Malattia`, `Assente`
 - segnare un'assenza giornaliera crea/aggiorna `staff_absences` su quel giorno e toglie eventuali turni della persona, cosi il piano non resta contraddittorio
 - la vista avanzata resta disponibile da `Strumenti`, ma il primo lavoro del ristoratore e compilare chi lavora e a che ora
+- In `W.staff.planner.4` il planner staff viene ulteriormente semplificato:
+- la stampa settimana diventa un foglio A4 landscape dedicato, senza KPI/card web, senza colori scuri e senza celle `Da coprire` stampate ovunque
+- nel Day Planner semplice sparisce il box grande di regia iniziale: restano due modi netti, `Orari` per compilare i turni e `Fine servizio` per spuntare chi era presente o non e venuto sui turni previsti
+- regola prodotto: turno pianificato non e timbratura finta; la presenza reale si conferma a fine servizio con un passaggio semplice
+- follow-up `W.staff.planner.4.presenze`: quando ci sono persone in turno, la vista semplice mostra una notifica piccola `A fine servizio trascrivi le presenze` con CTA diretta a `Fine servizio`
+- follow-up `W.staff.planner.4.director_nora`: Director summary aggiunge un promemoria staff quando ci sono turni con presenze non ancora trascritte; Nora ricorda che i turni sono pianificazione e le presenze reali si segnano a fine servizio
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati
