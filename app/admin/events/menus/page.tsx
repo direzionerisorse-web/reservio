@@ -1,7 +1,9 @@
+// app/admin/events/menus/page.tsx
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   UtensilsCrossed,
@@ -17,7 +19,9 @@ import {
   Users2,
   Calculator,
   WalletCards,
+  Store,
 } from "lucide-react";
+import { useRestaurantStore } from "@/lib/store";
 
 type MenuTemplate = {
   id: string;
@@ -30,6 +34,23 @@ type MenuTemplate = {
   sampleChildren: number;
   notes: string;
   items: string[];
+};
+
+type RestaurantProfile = {
+  id: string;
+  name: string | null;
+  public_display_name: string | null;
+  slug: string | null;
+  logo_url: string | null;
+  phone: string | null;
+  email: string | null;
+  owner_email: string | null;
+};
+
+type RestaurantProfileResponse = {
+  ok?: boolean;
+  restaurant?: RestaurantProfile | null;
+  error?: string;
 };
 
 const MENU_TEMPLATES: MenuTemplate[] = [
@@ -110,6 +131,10 @@ const MENU_TEMPLATES: MenuTemplate[] = [
   },
 ];
 
+function safeText(value: unknown) {
+  return String(value || "").trim();
+}
+
 function formatEuro(value: number) {
   return new Intl.NumberFormat("it-IT", {
     style: "currency",
@@ -140,6 +165,14 @@ function getBuilderHref(menu: MenuTemplate) {
   qp.set("children", String(menu.sampleChildren));
 
   return `/admin/events/menus/builder?${qp.toString()}`;
+}
+
+function resolveRestaurantDisplayName(profile: RestaurantProfile | null) {
+  return (
+    safeText(profile?.public_display_name) ||
+    safeText(profile?.name) ||
+    "Il tuo ristorante"
+  );
 }
 
 function InfoCard({
@@ -310,6 +343,20 @@ function MenuCard({ menu }: { menu: MenuTemplate }) {
 }
 
 export default function EventsMenusPage() {
+  const restaurantId = useRestaurantStore((s: any) => {
+    return (s?.restaurantId ||
+      s?.restaurant_id ||
+      s?.selectedRestaurantId ||
+      s?.selectedRestaurant?.id ||
+      null) as string | null;
+  });
+
+  const rid = useMemo(() => safeText(restaurantId), [restaurantId]);
+
+  const [restaurantProfile, setRestaurantProfile] =
+    useState<RestaurantProfile | null>(null);
+  const [restaurantLoading, setRestaurantLoading] = useState(false);
+
   const standardMenus = useMemo(
     () => MENU_TEMPLATES.filter((x) => x.kind === "standard"),
     [],
@@ -323,6 +370,68 @@ export default function EventsMenusPage() {
     return Math.max(...standardMenus.map((menu) => menu.adultPrice));
   }, [standardMenus]);
 
+  const restaurantName = useMemo(
+    () => resolveRestaurantDisplayName(restaurantProfile),
+    [restaurantProfile],
+  );
+
+  const restaurantLogoUrl = useMemo(
+    () => safeText(restaurantProfile?.logo_url),
+    [restaurantProfile],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadRestaurantProfile() {
+      if (!rid) {
+        setRestaurantProfile(null);
+        return;
+      }
+
+      setRestaurantLoading(true);
+
+      try {
+        const qp = new URLSearchParams();
+        qp.set("restaurantId", rid);
+
+        const res = await fetch(`/api/admin/restaurant-profile?${qp.toString()}`, {
+          method: "GET",
+          cache: "no-store",
+          headers: {
+            "x-restaurant-id": rid,
+          },
+        });
+
+        const payload = (await res.json().catch(() => null)) as
+          | RestaurantProfileResponse
+          | null;
+
+        if (cancelled) return;
+
+        if (!res.ok || payload?.ok === false || !payload?.restaurant) {
+          setRestaurantProfile(null);
+          setRestaurantLoading(false);
+          return;
+        }
+
+        setRestaurantProfile(payload.restaurant);
+        setRestaurantLoading(false);
+      } catch {
+        if (!cancelled) {
+          setRestaurantProfile(null);
+          setRestaurantLoading(false);
+        }
+      }
+    }
+
+    void loadRestaurantProfile();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [rid]);
+
   return (
     <div className="mx-auto max-w-7xl">
       <header className="relative mb-6 overflow-hidden rounded-[2.35rem] bg-gradient-to-br from-slate-900/90 via-slate-950 to-black p-6 shadow-[0_24px_75px_rgba(0,0,0,0.24)] ring-1 ring-white/[0.06]">
@@ -330,7 +439,7 @@ export default function EventsMenusPage() {
         <div className="pointer-events-none absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-amber-300/8 blur-3xl" />
 
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+          <div className="min-w-0">
             <Link
               href="/admin/events"
               className="inline-flex items-center gap-2 rounded-2xl bg-white/[0.045] px-3 py-2 text-sm font-bold text-slate-300 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08] hover:text-slate-100"
@@ -339,19 +448,39 @@ export default function EventsMenusPage() {
               Torna a eventi e preventivi
             </Link>
 
-            <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-cyan-100 ring-1 ring-cyan-300/20">
-              <UtensilsCrossed className="h-3.5 w-3.5" />
-              Menu per eventi
+            <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[1.6rem] bg-white/[0.07] ring-1 ring-white/[0.1]">
+                {restaurantLogoUrl ? (
+                  <Image
+                    src={restaurantLogoUrl}
+                    alt={`Logo ${restaurantName}`}
+                    width={88}
+                    height={88}
+                    className="h-full w-full object-contain p-2"
+                    priority
+                  />
+                ) : (
+                  <Store className="h-9 w-9 text-cyan-100" />
+                )}
+              </div>
+
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-cyan-100 ring-1 ring-cyan-300/20">
+                  <UtensilsCrossed className="h-3.5 w-3.5" />
+                  Menu per eventi
+                </div>
+
+                <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-50 md:text-4xl">
+                  Scegli il menu e costruisci il preventivo
+                </h1>
+
+                <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">
+                  {restaurantLoading
+                    ? "Sto preparando i dati del ristorante."
+                    : `${restaurantName}: parti da una base pronta, controlla subito il valore indicativo dell’evento e poi adatta la proposta al cliente.`}
+                </p>
+              </div>
             </div>
-
-            <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-50 md:text-4xl">
-              Scegli il menu e costruisci il preventivo
-            </h1>
-
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">
-              Parti da una base pronta, controlla subito il valore indicativo
-              dell’evento e poi adatta la proposta al cliente.
-            </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -372,6 +501,12 @@ export default function EventsMenusPage() {
             </Link>
           </div>
         </div>
+
+        {!rid ? (
+          <div className="relative mt-5 rounded-2xl bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100 ring-1 ring-amber-300/20">
+            Per lavorare sui menu, seleziona prima il ristorante.
+          </div>
+        ) : null}
       </header>
 
       <section className="grid gap-4 md:grid-cols-3">
