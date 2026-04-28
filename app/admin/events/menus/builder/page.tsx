@@ -1234,6 +1234,13 @@ function PrintOnlyMenuDocument({
   notes: string;
   sections: MenuSection[];
 }) {
+  const shouldShowQuote =
+    quoteTotal !== "Da definire" ||
+    adultPrice !== "Da definire" ||
+    childPrice !== "Da definire" ||
+    deposit !== "Nessun acconto indicato" ||
+    balance !== "Da definire";
+
   return (
     <div className="hidden print:block">
       <style jsx global>{`
@@ -1293,25 +1300,31 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-logo-wrap {
-            width: 78px;
-            height: 78px;
-            border-radius: 20px;
-            border: 1px solid #cbd5e1;
-            background: #f8fafc;
+            width: 180px;
+            height: 92px;
             display: flex;
             align-items: center;
-            justify-content: center;
+            justify-content: flex-start;
             overflow: hidden;
             flex-shrink: 0;
           }
 
           .wepax-print-logo {
-            max-width: 70px;
-            max-height: 70px;
+            width: 170px;
+            height: 88px;
             object-fit: contain;
+            object-position: left center;
           }
 
           .wepax-print-logo-fallback {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 150px;
+            height: 72px;
+            border: 1px solid #dbe4ee;
+            border-radius: 20px;
+            background: #ffffff;
             font-size: 12px;
             font-weight: 900;
             letter-spacing: 0.2em;
@@ -1391,20 +1404,21 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-quote {
-            margin: 16px 30px 8px;
-            border: 1px solid #bfdbfe;
-            border-radius: 18px;
-            background: #eff6ff;
-            padding: 16px 18px;
+            break-inside: avoid;
+            margin: 22px 30px 8px;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            background: #fbfdff;
+            padding: 13px 15px;
           }
 
           .wepax-print-quote-title {
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: 900;
             letter-spacing: 0.16em;
-            color: #1d4ed8;
+            color: #64748b;
             text-transform: uppercase;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
           }
 
           .wepax-print-row {
@@ -1412,10 +1426,10 @@ function PrintOnlyMenuDocument({
             align-items: center;
             justify-content: space-between;
             gap: 14px;
-            padding: 7px 0;
-            border-top: 1px solid #dbeafe;
-            font-size: 14px;
-            color: #334155;
+            padding: 5px 0;
+            border-top: 1px solid #eef2f7;
+            font-size: 12.5px;
+            color: #475569;
           }
 
           .wepax-print-row:first-of-type {
@@ -1424,17 +1438,18 @@ function PrintOnlyMenuDocument({
 
           .wepax-print-row strong {
             color: #0f172a;
+            font-weight: 800;
           }
 
           .wepax-print-total {
-            margin-top: 9px;
-            padding-top: 12px;
-            border-top: 2px solid #bfdbfe;
+            margin-top: 7px;
+            padding-top: 10px;
+            border-top: 1px solid #cbd5e1;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 14px;
-            font-size: 18px;
+            font-size: 14.5px;
             font-weight: 900;
             color: #0f172a;
           }
@@ -1554,38 +1569,6 @@ function PrintOnlyMenuDocument({
               </div>
             </div>
 
-            <div className="wepax-print-quote">
-              <div className="wepax-print-quote-title">Prospetto economico</div>
-
-              <div className="wepax-print-row">
-                <span>
-                  Adulti: {adults} × {adultPrice}
-                </span>
-                <strong>{adultPrice}</strong>
-              </div>
-
-              <div className="wepax-print-row">
-                <span>
-                  Bambini: {children} × {childPrice}
-                </span>
-                <strong>{childPrice}</strong>
-              </div>
-
-              <div className="wepax-print-row">
-                <span>Acconto indicato</span>
-                <strong>{deposit}</strong>
-              </div>
-
-              <div className="wepax-print-row">
-                <span>Saldo previsto</span>
-                <strong>{balance}</strong>
-              </div>
-
-              <div className="wepax-print-total">
-                <span>Totale preventivo</span>
-                <span>{quoteTotal}</span>
-              </div>
-            </div>
 
             <div className="wepax-print-content">
               {notes.trim() ? (
@@ -1610,6 +1593,42 @@ function PrintOnlyMenuDocument({
                   </ul>
                 </section>
               ))}
+                            {shouldShowQuote ? (
+                <div className="wepax-print-quote">
+                  <div className="wepax-print-quote-title">
+                    Prospetto economico
+                  </div>
+
+                  <div className="wepax-print-row">
+                    <span>
+                      Adulti: {adults} × {adultPrice}
+                    </span>
+                    <strong>{adultPrice}</strong>
+                  </div>
+
+                  <div className="wepax-print-row">
+                    <span>
+                      Bambini: {children} × {childPrice}
+                    </span>
+                    <strong>{childPrice}</strong>
+                  </div>
+
+                  <div className="wepax-print-row">
+                    <span>Acconto indicato</span>
+                    <strong>{deposit}</strong>
+                  </div>
+
+                  <div className="wepax-print-row">
+                    <span>Saldo previsto</span>
+                    <strong>{balance}</strong>
+                  </div>
+
+                  <div className="wepax-print-total">
+                    <span>Totale preventivo</span>
+                    <span>{quoteTotal}</span>
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             <footer className="wepax-print-footer">
