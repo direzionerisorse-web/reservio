@@ -1,9 +1,10 @@
 // app/admin/events/menus/print/[id]/page.tsx
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -36,6 +37,13 @@ type EventInquiryRow = {
 type RestaurantRow = {
   id: string;
   name: string | null;
+  public_display_name?: string | null;
+  logo_url?: string | null;
+};
+
+type MenuSection = {
+  title: string;
+  items: string[];
 };
 
 function cls(...parts: Array<string | false | null | undefined>) {
@@ -55,10 +63,12 @@ function safeRecord(value: unknown): Record<string, unknown> | null {
 
 function safeNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
+
   if (typeof value === "string") {
     const parsed = Number(value.replace(",", ".").trim());
     return Number.isFinite(parsed) ? parsed : null;
   }
+
   return null;
 }
 
@@ -89,25 +99,26 @@ async function loadInquiryFromApi(id: string): Promise<EventInquiryRow | null> {
   const cleanId = safeStr(id, 160);
   if (!cleanId) return null;
 
-  const res = await fetch(`/api/admin/event-inquiries/${encodeURIComponent(cleanId)}`, {
-    method: "GET",
-    credentials: "include",
-    cache: "no-store",
-  });
+  const res = await fetch(
+    `/api/admin/event-inquiries/${encodeURIComponent(cleanId)}`,
+    {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    },
+  );
 
   const json = (await res.json().catch(() => null)) as
     | Record<string, unknown>
     | null;
 
   if (!res.ok) {
-    throw new Error(String(json?.error || json?.message || `HTTP ${res.status}`));
+    throw new Error(
+      String(json?.error || json?.message || `Lettura scheda non riuscita`),
+    );
   }
 
-  const payload =
-    json?.item ||
-    json?.inquiry ||
-    json?.data ||
-    json;
+  const payload = json?.item || json?.inquiry || json?.data || json;
 
   return normalizeInquiryPayload(payload);
 }
@@ -116,6 +127,7 @@ function normalizeMenuItems(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
 
   const out: string[] = [];
+
   for (const item of value) {
     if (typeof item === "string") {
       const trimmed = item.trim();
@@ -143,7 +155,7 @@ function normalizeMenuItems(value: unknown): string[] {
 
 function formatDateIT(iso: string | null | undefined) {
   const s = safeStr(iso, 40);
-  if (!s) return "—";
+  if (!s) return "Da definire";
 
   const match = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return s;
@@ -161,6 +173,16 @@ function formatDateIT(iso: string | null | undefined) {
   });
 }
 
+function formatTimeIT(value: string | null | undefined) {
+  const raw = safeStr(value, 40);
+  if (!raw) return "Da definire";
+
+  const match = raw.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return raw;
+
+  return `${String(match[1]).padStart(2, "0")}:${match[2]}`;
+}
+
 function formatDateTimeIT(value: string | null | undefined) {
   const s = safeStr(value, 80);
   if (!s) return "—";
@@ -168,7 +190,184 @@ function formatDateTimeIT(value: string | null | undefined) {
   const d = new Date(s);
   if (Number.isNaN(d.getTime())) return s;
 
-  return d.toLocaleString("it-IT");
+  return d.toLocaleString("it-IT", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function inferSectionTitle(item: string) {
+  const normalized = item.toLowerCase();
+
+  const explicitSection = item.match(
+    /^([A-Za-zÀ-ÿ0-9 '&/.-]{2,40})\s*:\s+(.+)$/,
+  );
+
+  if (explicitSection) {
+    const possibleTitle = explicitSection[1]?.trim();
+    if (possibleTitle && possibleTitle.split(/\s+/).length <= 4) {
+      return possibleTitle;
+    }
+  }
+
+  if (
+    normalized.includes("entrée") ||
+    normalized.includes("entree") ||
+    normalized.includes("benvenuto")
+  ) {
+    return "Entrée";
+  }
+
+  if (normalized.includes("antipast")) return "Antipasti";
+
+  if (
+    normalized.includes("primo") ||
+    normalized.includes("risotto") ||
+    normalized.includes("pasta")
+  ) {
+    return "Primi";
+  }
+
+  if (
+    normalized.includes("secondo") ||
+    normalized.includes("arrosto") ||
+    normalized.includes("grigli") ||
+    normalized.includes("filetto") ||
+    normalized.includes("maial") ||
+    normalized.includes("manzo") ||
+    normalized.includes("pesce")
+  ) {
+    return "Secondi";
+  }
+
+  if (
+    normalized.includes("contorno") ||
+    normalized.includes("verdure") ||
+    normalized.includes("patate")
+  ) {
+    return "Contorni";
+  }
+
+  if (
+    normalized.includes("dessert") ||
+    normalized.includes("dolce") ||
+    normalized.includes("torta") ||
+    normalized.includes("frutta")
+  ) {
+    return "Dessert";
+  }
+
+  if (
+    normalized.includes("vino") ||
+    normalized.includes("bevande") ||
+    normalized.includes("acqua") ||
+    normalized.includes("caff") ||
+    normalized.includes("drink")
+  ) {
+    return "Bevande";
+  }
+
+  return "Proposta menu";
+}
+
+function normalizeSectionItem(item: string) {
+  const explicitSection = item.match(
+    /^([A-Za-zÀ-ÿ0-9 '&/.-]{2,40})\s*:\s+(.+)$/,
+  );
+
+  if (explicitSection) {
+    const content = explicitSection[2]?.trim();
+    return content || item.trim();
+  }
+
+  return item.trim();
+}
+
+function buildMenuSections(items: string[]): MenuSection[] {
+  const order = [
+    "Entrée",
+    "Antipasti",
+    "Primi",
+    "Secondi",
+    "Contorni",
+    "Dessert",
+    "Bevande",
+    "Proposta menu",
+  ];
+
+  const grouped = new Map<string, string[]>();
+
+  for (const rawItem of items) {
+    const trimmed = rawItem.trim();
+    if (!trimmed) continue;
+
+    const title = inferSectionTitle(trimmed);
+    const normalizedItem = normalizeSectionItem(trimmed);
+    const current = grouped.get(title) || [];
+
+    current.push(normalizedItem);
+    grouped.set(title, current);
+  }
+
+  const orderedSections: MenuSection[] = [];
+
+  for (const title of order) {
+    const sectionItems = grouped.get(title);
+
+    if (sectionItems?.length) {
+      orderedSections.push({ title, items: sectionItems });
+      grouped.delete(title);
+    }
+  }
+
+  for (const [title, sectionItems] of grouped.entries()) {
+    if (sectionItems.length) {
+      orderedSections.push({ title, items: sectionItems });
+    }
+  }
+
+  return orderedSections;
+}
+
+function extractQuoteLines(notes: string) {
+  const lines = notes
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const start = lines.findIndex((line) =>
+    line.toLowerCase().includes("prospetto economico"),
+  );
+
+  if (start < 0) {
+    return {
+      cleanNotes: notes.trim(),
+      quoteLines: [] as string[],
+    };
+  }
+
+  return {
+    cleanNotes: lines.slice(0, start).join("\n").trim(),
+    quoteLines: lines.slice(start + 1),
+  };
+}
+
+function PrintField({
+  label,
+  value,
+}: {
+  label: string;
+  value: string | number | null | undefined;
+}) {
+  return (
+    <div className="print-field">
+      <div className="print-label">{label}</div>
+      <div className="print-value">{safeStr(value, 500) || "Da definire"}</div>
+    </div>
+  );
 }
 
 export default function EventMenuPrintPage() {
@@ -190,9 +389,18 @@ export default function EventMenuPrintPage() {
     safeStr(store?.name, 200) ||
     safeStr(store?.restaurant?.name, 200);
 
+  const storeRestaurantLogo =
+    safeStr(store?.restaurantLogo, 500) ||
+    safeStr(store?.restaurant_logo, 500) ||
+    safeStr(store?.selectedRestaurantLogo, 500) ||
+    safeStr(store?.logoUrl, 500) ||
+    safeStr(store?.logo_url, 500) ||
+    safeStr(store?.restaurant?.logo_url, 500);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [restaurantName, setRestaurantName] = useState("");
+  const [restaurantLogoUrl, setRestaurantLogoUrl] = useState("");
   const [menuRow, setMenuRow] = useState<EventMenuRow | null>(null);
   const [inquiryRow, setInquiryRow] = useState<EventInquiryRow | null>(null);
 
@@ -201,50 +409,336 @@ export default function EventMenuPrintPage() {
     [menuRow?.items],
   );
 
+  const menuSections = useMemo(() => buildMenuSections(menuItems), [menuItems]);
+
+  const notesData = useMemo(() => {
+    return extractQuoteLines(safeStr(menuRow?.notes, 12000));
+  }, [menuRow?.notes]);
+
   const printCss = useMemo(() => {
     return `
-@page { size: A4 portrait; margin: 12mm; }
-html, body { background: #ffffff !important; }
-* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.noprint { display:none !important; }
-
-:root{
-  --ink: #0b1220;
-  --muted: #475569;
-  --line: #e5e7eb;
-  --soft: #f8fafc;
+@page {
+  size: A4 portrait;
+  margin: 13mm;
 }
 
-.wrap { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial; color: var(--ink); }
-.topbar { display:flex; align-items:flex-start; justify-content:space-between; gap: 10px; }
-.h1 { font-size: 20px; font-weight: 900; letter-spacing: -0.02em; margin:0; }
-.sub { margin-top: 4px; font-size: 11px; color: var(--muted); }
-.kpis { display:flex; gap: 8px; flex-wrap:wrap; margin-top: 12px; }
-.kpi { border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; font-size: 11px; background: #fff; }
-.kpi strong { font-weight: 900; }
+html,
+body {
+  background: #ffffff !important;
+}
 
-.card { border: 1px solid var(--line); border-radius: 14px; overflow:hidden; background: #fff; }
-.cardHead { padding: 8px 10px; background: var(--soft); border-bottom: 1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap: 8px; }
-.cardTitle { font-size: 12px; font-weight: 900; }
-.cardBody { padding: 12px; }
+* {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
 
-.grid2 { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-.label { font-size: 10px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.08em; }
-.value { font-size: 11.5px; font-weight: 700; white-space: pre-wrap; }
+body {
+  margin: 0;
+}
 
-.menuBox { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; overflow:hidden; }
-.menuBody { padding: 14px; }
-.menuList { margin: 0; padding-left: 18px; }
-.menuList li { margin: 0 0 8px 0; font-size: 12.5px; line-height: 1.5; }
+.noprint {
+  display: none !important;
+}
 
-.noteBox { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #fff; }
-.noteTitle { font-size: 12px; font-weight: 900; margin-bottom: 8px; }
-.noteText { font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; color: #1f2937; }
+.print-shell {
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+  color: #0f172a;
+  background: #ffffff;
+}
 
-.footer { margin-top: 12px; font-size: 9.5px; color: var(--muted); display:flex; justify-content:space-between; gap: 10px; }
+.print-page {
+  max-width: 820px;
+  margin: 0 auto;
+}
 
-@media print{
-  .shrink { transform: scale(var(--print-scale, 0.985)); transform-origin: top left; width: 100%; }
+.print-card {
+  border: 1px solid #dbe4ee;
+  border-radius: 26px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.print-hero {
+  padding: 28px 32px 24px;
+  border-bottom: 1px solid #dbe4ee;
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 233, 0.12), transparent 30%),
+    radial-gradient(circle at top left, rgba(16, 185, 129, 0.10), transparent 28%),
+    linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+}
+
+.print-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.print-logo-wrap {
+  width: 82px;
+  height: 82px;
+  border-radius: 22px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.print-logo {
+  object-fit: contain;
+}
+
+.print-logo-fallback {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: #0f766e;
+}
+
+.print-kicker {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: #0f766e;
+  text-transform: uppercase;
+}
+
+.print-restaurant {
+  margin-top: 7px;
+  font-size: 27px;
+  line-height: 1.1;
+  font-weight: 950;
+  color: #0f172a;
+}
+
+.print-subtitle {
+  margin-top: 7px;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.print-title {
+  margin-top: 26px;
+  text-align: center;
+}
+
+.print-title h1 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.13;
+  letter-spacing: -0.03em;
+  font-weight: 950;
+  color: #0f172a;
+}
+
+.print-title p {
+  margin: 9px 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.print-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 22px 32px 8px;
+}
+
+.print-field {
+  border: 1px solid #dbe4ee;
+  border-radius: 17px;
+  background: #ffffff;
+  padding: 15px 17px;
+  min-height: 74px;
+}
+
+.print-label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #0f766e;
+  text-transform: uppercase;
+}
+
+.print-value {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 750;
+  color: #0f172a;
+  white-space: pre-wrap;
+}
+
+.print-content {
+  padding: 12px 32px 30px;
+}
+
+.print-section {
+  break-inside: avoid;
+  border-top: 1px solid #dbe4ee;
+  padding-top: 18px;
+  margin-top: 18px;
+}
+
+.print-section:first-child {
+  margin-top: 0;
+}
+
+.print-section-title {
+  display: inline-block;
+  padding-bottom: 7px;
+  border-bottom: 2px solid #cbd5e1;
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 950;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.print-list {
+  margin: 14px 0 0;
+  padding-left: 21px;
+}
+
+.print-list li {
+  margin-bottom: 9px;
+  color: #1e293b;
+  font-size: 15px;
+  line-height: 1.58;
+}
+
+.print-notes {
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #f8fafc;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.print-quote {
+  margin: 16px 32px 8px;
+  border: 1px solid #bfdbfe;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+  padding: 16px 18px;
+}
+
+.print-quote-title {
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: 0.16em;
+  color: #1d4ed8;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.print-quote-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+  border-top: 1px solid #dbeafe;
+  font-size: 14px;
+  color: #334155;
+}
+
+.print-quote-line:first-of-type {
+  border-top: none;
+}
+
+.print-footer {
+  border-top: 1px solid #dbe4ee;
+  text-align: center;
+  padding: 15px 20px 18px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.screen-wrap {
+  background: #020617;
+  color: #e5e7eb;
+  min-height: 100vh;
+}
+
+.screen-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(2, 6, 23, 0.92);
+  backdrop-filter: blur(14px);
+}
+
+.screen-toolbar-inner {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.screen-button {
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.045);
+  color: #e5e7eb;
+  border-radius: 14px;
+  padding: 9px 13px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.screen-button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.screen-page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 26px 16px 38px;
+}
+
+.screen-paper {
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 28px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+}
+
+@media print {
+  .noprint {
+    display: none !important;
+  }
+
+  .screen-wrap {
+    background: #ffffff !important;
+    min-height: auto !important;
+  }
+
+  .screen-page {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .screen-paper {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  .print-page {
+    max-width: none !important;
+  }
+
+  .print-card {
+    border-radius: 0 !important;
+    border: none !important;
+  }
 }
 `;
   }, []);
@@ -263,7 +757,7 @@ html, body { background: #ffffff !important; }
       }
 
       if (!menuId) {
-        setError("ID menu non valido.");
+        setError("Menu non valido.");
         setLoading(false);
         return;
       }
@@ -293,7 +787,7 @@ html, body { background: #ffffff !important; }
           loadInquiryFromApi(menu.inquiry_id),
           supabase
             .from("restaurants")
-            .select("id, name")
+            .select("id, name, public_display_name, logo_url")
             .eq("id", menu.restaurant_id)
             .maybeSingle<RestaurantRow>(),
         ]);
@@ -307,7 +801,15 @@ html, body { background: #ffffff !important; }
         }
 
         setInquiryRow(inquiry);
-        setRestaurantName(restaurantRes.data?.name || storeRestaurantName || "");
+
+        const dbRestaurantName =
+          safeStr(restaurantRes.data?.public_display_name, 200) ||
+          safeStr(restaurantRes.data?.name, 200);
+
+        const dbRestaurantLogo = safeStr(restaurantRes.data?.logo_url, 500);
+
+        setRestaurantName(dbRestaurantName || storeRestaurantName || "Ristorante");
+        setRestaurantLogoUrl(dbRestaurantLogo || storeRestaurantLogo || "");
         setLoading(false);
       } catch (apiError) {
         if (cancelled) return;
@@ -327,14 +829,14 @@ html, body { background: #ffffff !important; }
     return () => {
       cancelled = true;
     };
-  }, [menuId, restaurantId, storeRestaurantName]);
+  }, [menuId, restaurantId, storeRestaurantName, storeRestaurantLogo]);
 
   if (!restaurantId) {
     return (
       <div className="p-4">
         <div className="text-sm text-red-700">Ristorante non selezionato.</div>
         <Link className="text-blue-600 underline" href="/admin/events/menus">
-          Torna a Menu Eventi
+          Torna ai menu eventi
         </Link>
       </div>
     );
@@ -343,22 +845,30 @@ html, body { background: #ffffff !important; }
   if (!menuId) {
     return (
       <div className="p-4">
-        <div className="text-sm text-red-700">ID menu mancante.</div>
+        <div className="text-sm text-red-700">Menu mancante.</div>
         <Link className="text-blue-600 underline" href="/admin/events/menus">
-          Torna a Menu Eventi
+          Torna ai menu eventi
         </Link>
       </div>
     );
   }
 
+  const clientName = safeStr(inquiryRow?.full_name, 180) || "Cliente da definire";
+  const eventDate = formatDateIT(inquiryRow?.preferred_date);
+  const eventTime = formatTimeIT(inquiryRow?.preferred_time);
+  const guests =
+    typeof inquiryRow?.guests_total === "number" && inquiryRow.guests_total > 0
+      ? String(inquiryRow.guests_total)
+      : "Da definire";
+
   return (
-    <div className="bg-white text-slate-900 min-h-screen">
+    <div className="screen-wrap">
       <style dangerouslySetInnerHTML={{ __html: printCss }} />
 
-      <div className="noprint border-b bg-white/95 backdrop-blur sticky top-0">
-        <div className="mx-auto max-w-4xl px-4 py-3 flex items-center gap-2">
+      <div className="screen-toolbar noprint">
+        <div className="screen-toolbar-inner">
           <Link
-            className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+            className="screen-button"
             href={
               inquiryRow?.id
                 ? `/admin/events/manage/${encodeURIComponent(inquiryRow.id)}`
@@ -369,142 +879,136 @@ html, body { background: #ffffff !important; }
           </Link>
 
           <button
-            className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+            className="screen-button"
             onClick={() => window.print()}
             type="button"
           >
             Stampa
           </button>
 
-          <div className="ml-auto text-xs text-slate-500">
-            A4 · Base export PDF
+          <Link className="screen-button" href="/admin/events/menus">
+            Menu eventi
+          </Link>
+
+          <div className="ml-auto text-xs text-slate-400">
+            Formato A4 pronto per il cliente
           </div>
         </div>
       </div>
 
-      <div
-        className={cls("wrap shrink mx-auto max-w-4xl px-4 py-5")}
-        style={{ ["--print-scale" as any]: 0.985 }}
-      >
-        {loading ? (
-          <div className="text-sm text-slate-600">Caricamento…</div>
-        ) : error ? (
-          <div className="text-sm text-red-700">{error}</div>
-        ) : menuRow ? (
-          <>
-            <div className="topbar">
-              <div>
-                <h1 className="h1">{safeStr(menuRow.name, 200) || "Menu evento"}</h1>
-                <div className="sub">
-                  {restaurantName || "Ristorante"} · Proposta menu cliente
-                </div>
-              </div>
+      <main className="screen-page">
+        <div className="screen-paper">
+          <div className={cls("print-shell", "print-page")}>
+            {loading ? (
+              <div className="p-8 text-sm text-slate-600">Caricamento…</div>
+            ) : error ? (
+              <div className="p-8 text-sm text-red-700">{error}</div>
+            ) : menuRow ? (
+              <section className="print-card">
+                <div className="print-hero">
+                  <div className="print-brand">
+                    <div className="print-logo-wrap">
+                      {restaurantLogoUrl ? (
+                        <Image
+                          src={restaurantLogoUrl}
+                          alt="Logo ristorante"
+                          width={72}
+                          height={72}
+                          className="print-logo"
+                          unoptimized
+                        />
+                      ) : (
+                        <div className="print-logo-fallback">MENU</div>
+                      )}
+                    </div>
 
-              <div className="kpis">
-                <div className="kpi">
-                  <strong>Cliente</strong> {safeStr(inquiryRow?.full_name, 120) || "—"}
-                </div>
-                <div className="kpi">
-                  <strong>Data</strong>{" "}
-                  {inquiryRow?.preferred_date
-                    ? formatDateIT(inquiryRow.preferred_date)
-                    : "—"}
-                </div>
-                <div className="kpi">
-                  <strong>Ora</strong> {safeStr(inquiryRow?.preferred_time, 20) || "—"}
-                </div>
-                <div className="kpi">
-                  <strong>Pax</strong>{" "}
-                  {typeof inquiryRow?.guests_total === "number"
-                    ? inquiryRow.guests_total
-                    : "—"}
-                </div>
-              </div>
-            </div>
+                    <div>
+                      <div className="print-kicker">Proposta menu cliente</div>
+                      <div className="print-restaurant">
+                        {restaurantName || "Ristorante"}
+                      </div>
+                      <div className="print-subtitle">
+                        Menu preparato per l’evento
+                      </div>
+                    </div>
+                  </div>
 
-            <div className="grid2">
-              <div className="card">
-                <div className="cardHead">
-                  <div className="cardTitle">Dettagli evento</div>
-                  <div className="sub">Scheda collegata</div>
-                </div>
-                <div className="cardBody">
-                  <div className="label">Referente</div>
-                  <div className="value">{safeStr(inquiryRow?.full_name, 160) || "—"}</div>
-
-                  <div style={{ height: 10 }} />
-
-                  <div className="label">Telefono</div>
-                  <div className="value">{safeStr(inquiryRow?.phone, 60) || "—"}</div>
-
-                  <div style={{ height: 10 }} />
-
-                  <div className="label">Email</div>
-                  <div className="value">{safeStr(inquiryRow?.email, 160) || "—"}</div>
-                </div>
-              </div>
-
-              <div className="card">
-                <div className="cardHead">
-                  <div className="cardTitle">Informazioni menu</div>
-                  <div className="sub">
-                    Aggiornato: {formatDateTimeIT(menuRow.updated_at)}
+                  <div className="print-title">
+                    <h1>{safeStr(menuRow.name, 220) || "Menu evento"}</h1>
+                    <p>Documento pronto per stampa o salvataggio in PDF</p>
                   </div>
                 </div>
-                <div className="cardBody">
-                  <div className="label">Template origine</div>
-                  <div className="value">{safeStr(menuRow.template_id, 120) || "Personalizzato"}</div>
 
-                  <div style={{ height: 10 }} />
-
-                  <div className="label">Scheda evento</div>
-                  <div className="value">{safeStr(menuRow.inquiry_id, 80) || "—"}</div>
+                <div className="print-grid">
+                  <PrintField label="Cliente" value={clientName} />
+                  <PrintField label="Data evento" value={eventDate} />
+                  <PrintField label="Ora" value={eventTime} />
+                  <PrintField label="Pax previsti" value={guests} />
                 </div>
-              </div>
-            </div>
 
-            <div className="menuBox">
-              <div className="cardHead">
-                <div className="cardTitle">Composizione menu</div>
-                <div className="sub">
-                  {menuItems.length} {menuItems.length === 1 ? "voce" : "voci"}
-                </div>
-              </div>
+                {notesData.quoteLines.length ? (
+                  <div className="print-quote">
+                    <div className="print-quote-title">Prospetto economico</div>
 
-              <div className="menuBody">
-                {menuItems.length ? (
-                  <ul className="menuList">
-                    {menuItems.map((item, idx) => (
-                      <li key={`menu-print-item:${idx}`}>{item}</li>
+                    {notesData.quoteLines.map((line, index) => (
+                      <div
+                        className="print-quote-line"
+                        key={`quote-line:${index}`}
+                      >
+                        <span>{line}</span>
+                      </div>
                     ))}
-                  </ul>
-                ) : (
-                  <div className="value">Nessuna voce disponibile.</div>
-                )}
-              </div>
-            </div>
+                  </div>
+                ) : null}
 
-            {safeStr(menuRow.notes, 12000) ? (
-              <div className="noteBox">
-                <div className="noteTitle">Note menu</div>
-                <div className="noteText">{safeStr(menuRow.notes, 12000)}</div>
-              </div>
+                <div className="print-content">
+                  {notesData.cleanNotes ? (
+                    <div className="print-notes">{notesData.cleanNotes}</div>
+                  ) : null}
+
+                  {menuSections.length ? (
+                    menuSections.map((section, sectionIndex) => (
+                      <section
+                        className="print-section"
+                        key={`menu-section:${section.title}:${sectionIndex}`}
+                      >
+                        <div className="print-section-title">
+                          {section.title}
+                        </div>
+
+                        <ul className="print-list">
+                          {section.items.map((item, itemIndex) => (
+                            <li
+                              key={`menu-item:${section.title}:${itemIndex}`}
+                            >
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    ))
+                  ) : (
+                    <div className="print-notes">Nessuna voce menu inserita.</div>
+                  )}
+
+                  {safeStr(inquiryRow?.message, 12000) ? (
+                    <div className="print-notes mt-4">
+                      <strong>Richiesta cliente</strong>
+                      <br />
+                      {safeStr(inquiryRow?.message, 12000)}
+                    </div>
+                  ) : null}
+                </div>
+
+                <footer className="print-footer">
+                  Documento preparato con WePAX · Aggiornato il{" "}
+                  {formatDateTimeIT(menuRow.updated_at)}
+                </footer>
+              </section>
             ) : null}
-
-            {safeStr(inquiryRow?.message, 12000) ? (
-              <div className="noteBox">
-                <div className="noteTitle">Richiesta cliente</div>
-                <div className="noteText">{safeStr(inquiryRow?.message, 12000)}</div>
-              </div>
-            ) : null}
-
-            <div className="footer">
-              <div>WePAX · Event Menu Print</div>
-              <div>{new Date().toLocaleString("it-IT")}</div>
-            </div>
-          </>
-        ) : null}
-      </div>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }
