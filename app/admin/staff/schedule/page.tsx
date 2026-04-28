@@ -583,6 +583,7 @@ export default function StaffSchedulePage() {
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [showNoraHints, setShowNoraHints] = useState(true);
   const [compactView, setCompactView] = useState(true);
+  const [simpleMode, setSimpleMode] = useState(true);
   const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null);
 
   const [shifts, setShifts] = useState<ShiftRow[]>([]);
@@ -1172,6 +1173,15 @@ export default function StaffSchedulePage() {
     );
   }, [weekCoverageDays]);
 
+  const firstProblemDay = useMemo(() => {
+    return (
+      weekCoverageDays.find((day) => day.status === "open") ??
+      weekCoverageDays.find((day) => day.status === "watch") ??
+      weekCoverageDays[0] ??
+      null
+    );
+  }, [weekCoverageDays]);
+
   const presetsByDept = useMemo(() => {
     const m = new Map<string, StaffDayPreset[]>();
     for (const p of presets) {
@@ -1304,6 +1314,19 @@ th, td { padding: 6px 8px !important; }
 
           {!isPrint && (
             <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                onClick={() => setSimpleMode((value) => !value)}
+                className={cx(
+                  "inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-semibold transition",
+                  simpleMode
+                    ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-50 hover:bg-emerald-500/15"
+                    : "border-white/10 bg-white/[0.045] text-slate-100 hover:bg-white/10",
+                )}
+                type="button"
+              >
+                {simpleMode ? "Strumenti" : "Vista semplice"}
+              </button>
+
               <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.045] p-1">
                 <button
                   onClick={prevWeek}
@@ -1328,32 +1351,36 @@ th, td { padding: 6px 8px !important; }
                 </button>
               </div>
 
-              <button
-                onClick={loadAll}
-                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-2 text-sm text-slate-100 transition hover:bg-white/10"
-                type="button"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Refresh
-              </button>
+              {!simpleMode ? (
+                <>
+                  <button
+                    onClick={loadAll}
+                    className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-2 text-sm text-slate-100 transition hover:bg-white/10"
+                    type="button"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Refresh
+                  </button>
 
-              <Link
-                href="/admin/staff/schedule?print=1"
-                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-2 text-sm text-slate-100 transition hover:bg-white/10"
-                title="Stampa A4 landscape"
-              >
-                <Printer className="h-4 w-4" />
-                Stampa
-              </Link>
+                  <Link
+                    href="/admin/staff/schedule?print=1"
+                    className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-2 text-sm text-slate-100 transition hover:bg-white/10"
+                    title="Stampa A4 landscape"
+                  >
+                    <Printer className="h-4 w-4" />
+                    Stampa
+                  </Link>
 
-              <Link
-                href="/admin/staff/presets"
-                className="inline-flex items-center gap-2 rounded-2xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2 text-sm font-semibold text-cyan-50 transition hover:bg-cyan-500/15"
-                title="Gestisci preset turni"
-              >
-                <Zap className="h-4 w-4" />
-                Preset
-              </Link>
+                  <Link
+                    href="/admin/staff/presets"
+                    className="inline-flex items-center gap-2 rounded-2xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2 text-sm font-semibold text-cyan-50 transition hover:bg-cyan-500/15"
+                    title="Gestisci preset turni"
+                  >
+                    <Zap className="h-4 w-4" />
+                    Preset
+                  </Link>
+                </>
+              ) : null}
 
               <Link
                 href="/admin/staff/hub"
@@ -1378,6 +1405,7 @@ th, td { padding: 6px 8px !important; }
           </div>
         )}
 
+        {!simpleMode || isPrint ? (
         <section className={cx("mt-4 grid gap-3 lg:grid-cols-4", isPrint && "printSmall")}>
           {[
             { label: "Persone attive", value: staff.length, hint: "anagrafica staff" },
@@ -1409,6 +1437,7 @@ th, td { padding: 6px 8px !important; }
             </div>
           ))}
         </section>
+        ) : null}
 
         {!isPrint ? (
           <section className={cx(cardClass, "mt-4 p-4")}>
@@ -1418,11 +1447,11 @@ th, td { padding: 6px 8px !important; }
                   Copertura settimana
                 </div>
                 <div className="mt-1 text-sm text-slate-300">
-                  Prima guarda i buchi veri: reparti scoperti, giorni da rifinire e assenze.
+                  Prima scegli il giorno messo peggio. Poi sistemi i reparti da lì.
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="rounded-full border border-rose-400/25 bg-rose-500/10 px-3 py-1 font-semibold text-rose-50">
                   {weekCoverageTotals.uncoveredDeptCount} scoperti
                 </span>
@@ -1432,6 +1461,15 @@ th, td { padding: 6px 8px !important; }
                 <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-slate-300">
                   {weekCoverageTotals.absentPeople} assenze
                 </span>
+                {simpleMode && firstProblemDay ? (
+                  <button
+                    type="button"
+                    onClick={() => goDay(firstProblemDay.dayIso)}
+                    className="rounded-full border border-emerald-300/25 bg-emerald-500/12 px-3 py-1 font-semibold text-emerald-50 transition hover:bg-emerald-500/18"
+                  >
+                    Apri {firstProblemDay.label}
+                  </button>
+                ) : null}
               </div>
             </div>
 
@@ -1482,7 +1520,7 @@ th, td { padding: 6px 8px !important; }
           </section>
         ) : null}
 
-        {!isPrint ? (
+        {!isPrint && !simpleMode ? (
           <section className={cx(cardClass, "mt-4 p-3")}>
             <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
               <div className="flex flex-wrap gap-2">
@@ -1556,7 +1594,7 @@ th, td { padding: 6px 8px !important; }
           </section>
         ) : null}
 
-        {!isPrint && noraWeeklyInsight ? (
+        {!isPrint && !simpleMode && noraWeeklyInsight ? (
           <section
             className={cx(
               "mt-4 rounded-[1.5rem] border p-4",
@@ -1659,7 +1697,7 @@ th, td { padding: 6px 8px !important; }
           </section>
         ) : null}
 
-        {!isPrint && presets.length > 0 ? (
+        {!isPrint && !simpleMode && presets.length > 0 ? (
           <section className={cx(cardClass, "mt-4 p-4")}>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div>
@@ -1701,6 +1739,29 @@ th, td { padding: 6px 8px !important; }
           </section>
         ) : null}
 
+        {!isPrint && simpleMode ? (
+          <section className={cx(cardClass, "mt-4 p-4")}>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <div className="text-base font-semibold text-white">
+                  La tabella completa è nascosta.
+                </div>
+                <div className="mt-1 text-sm leading-6 text-slate-300">
+                  Per lavorare veloce apri un giorno dalla settimana. Se vuoi vedere tutte le celle, usa Strumenti.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSimpleMode(false)}
+                className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+              >
+                Vedi tabella completa
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {!simpleMode || isPrint ? (
         <main className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="grid gap-4">
             {loading ? (
@@ -2160,6 +2221,7 @@ th, td { padding: 6px 8px !important; }
             </aside>
           ) : null}
         </main>
+        ) : null}
 
         {isPrint && (
           <div className="noprint mt-4 flex gap-2">

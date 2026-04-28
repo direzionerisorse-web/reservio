@@ -573,6 +573,7 @@ export default function StaffDayPlannerPage() {
 
   const [templateDate, setTemplateDate] = useState<string>("");
   const [safeApply, setSafeApply] = useState<boolean>(true); // non sovrascrivere
+  const [simpleMode, setSimpleMode] = useState<boolean>(true);
   const [advancedOpen, setAdvancedOpen] = useState<Set<string>>(new Set());
 const [plannerSelection, setPlannerSelection] = useState<PlannerSelection>(null);
 const [openNoraPreview, setOpenNoraPreview] = useState<Record<string, boolean>>(
@@ -2096,6 +2097,36 @@ setCheckins(checkinsData);
     staffByDept,
   ]);
 
+  const simpleDaySummary = useMemo(() => {
+    const openRows = dayDeptCommandRows.filter((row) => row.status === "open");
+    const watchRows = dayDeptCommandRows.filter((row) => row.status === "watch");
+    const readyRows = dayDeptCommandRows.filter((row) => row.status === "ready");
+    const firstOpen = openRows[0] ?? watchRows[0] ?? null;
+    const missingPeople = dayDeptCommandRows.reduce(
+      (sum, row) => sum + row.missingFromNora,
+      0,
+    );
+
+    return {
+      openRows,
+      watchRows,
+      readyRows,
+      firstOpen,
+      missingPeople,
+    };
+  }, [dayDeptCommandRows]);
+
+  function openSimpleFixPanel() {
+    const target = simpleDaySummary.firstOpen;
+    if (!target) return;
+
+    setOpenNoraPreview((prev) => ({
+      ...prev,
+      [target.deptId]: true,
+    }));
+    setPlannerSelection({ deptId: target.deptId, staffId: "" });
+  }
+
   useEffect(() => {
     if (!noraFocus || noraFocusDeptIds.length === 0) return;
 
@@ -2236,6 +2267,20 @@ const cardClass =
             <SavePill />
 
             <button
+              onClick={() => setSimpleMode((v) => !v)}
+              className={cx(
+                "rounded-xl border px-3 py-2 text-sm font-semibold inline-flex items-center gap-2",
+                simpleMode
+                  ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/15"
+                  : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10",
+              )}
+              title="Passa da vista semplice a vista completa"
+              type="button"
+            >
+              {simpleMode ? "Strumenti" : "Vista semplice"}
+            </button>
+
+            <button
               onClick={() => gotoDay(isoAddDays(dateStr, -1))}
               className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
               title="Giorno precedente"
@@ -2255,71 +2300,79 @@ const cardClass =
               <ChevronRight className="h-4 w-4" />
             </button>
 
-            <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-              <SlidersHorizontal className="h-4 w-4 text-slate-300" />
-              <span className="text-xs text-slate-300">Non sovrascrivere</span>
-              <button
-                onClick={() => setSafeApply((v) => !v)}
-                className={cx(
-                  "h-6 w-10 rounded-full border transition-all",
-                  safeApply
-                    ? "bg-emerald-500/20 border-emerald-400/30"
-                    : "bg-white/5 border-white/10",
-                )}
-                title="Se attivo, preset e copia non sovrascrivono turni già presenti"
-              >
-                <span
+            {!simpleMode ? (
+              <>
+                <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                  <SlidersHorizontal className="h-4 w-4 text-slate-300" />
+                  <span className="text-xs text-slate-300">Non sovrascrivere</span>
+                  <button
+                    onClick={() => setSafeApply((v) => !v)}
+                    className={cx(
+                      "h-6 w-10 rounded-full border transition-all",
+                      safeApply
+                        ? "bg-emerald-500/20 border-emerald-400/30"
+                        : "bg-white/5 border-white/10",
+                    )}
+                    title="Se attivo, preset e copia non sovrascrivono turni già presenti"
+                    type="button"
+                  >
+                    <span
+                      className={cx(
+                        "block h-5 w-5 rounded-full bg-white/80 translate-x-0.5 transition-transform",
+                        safeApply && "translate-x-4",
+                      )}
+                    />
+                  </button>
+                </div>
+
+                {/* Copia da data */}
+                <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                  <Calendar className="h-4 w-4 text-slate-300" />
+                  <span className="text-xs text-slate-300">Modello</span>
+                  <input
+                    value={templateDate}
+                    onChange={(e) => setTemplateDate(e.target.value)}
+                    placeholder="YYYY-MM-DD"
+                    className="w-[120px] bg-transparent text-sm text-slate-50 placeholder:text-slate-500 outline-none"
+                  />
+                  <button
+                    onClick={() => copyFromDay(templateDate)}
+                    disabled={busyKey === "copy"}
+                    className={cx(
+                      "rounded-lg px-2.5 py-1.5 text-sm inline-flex items-center gap-2 border",
+                      "border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/15",
+                      busyKey === "copy" && "opacity-60 cursor-not-allowed",
+                    )}
+                    title="Copia i turni dalla data modello"
+                    type="button"
+                  >
+                    <Copy className="h-4 w-4" /> Copia
+                  </button>
+                </div>
+
+                <button
+                  onClick={duplicateYesterday}
+                  disabled={busyKey != null}
                   className={cx(
-                    "block h-5 w-5 rounded-full bg-white/80 translate-x-0.5 transition-transform",
-                    safeApply && "translate-x-4",
+                    "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
+                    "border-violet-400/30 bg-violet-500/10 hover:bg-violet-500/15",
+                    busyKey != null && "opacity-60 cursor-not-allowed",
                   )}
-                />
-              </button>
-            </div>
+                  title="Duplica automaticamente i turni di ieri"
+                  type="button"
+                >
+                  <Sparkles className="h-4 w-4" /> Duplica ieri
+                </button>
 
-            {/* Copia da data */}
-            <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-              <Calendar className="h-4 w-4 text-slate-300" />
-              <span className="text-xs text-slate-300">Modello</span>
-              <input
-                value={templateDate}
-                onChange={(e) => setTemplateDate(e.target.value)}
-                placeholder="YYYY-MM-DD"
-                className="w-[120px] bg-transparent text-sm text-slate-50 placeholder:text-slate-500 outline-none"
-              />
-              <button
-                onClick={() => copyFromDay(templateDate)}
-                disabled={busyKey === "copy"}
-                className={cx(
-                  "rounded-lg px-2.5 py-1.5 text-sm inline-flex items-center gap-2 border",
-                  "border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/15",
-                  busyKey === "copy" && "opacity-60 cursor-not-allowed",
-                )}
-                title="Copia i turni dalla data modello"
-              >
-                <Copy className="h-4 w-4" /> Copia
-              </button>
-            </div>
-
-            <button
-              onClick={duplicateYesterday}
-              disabled={busyKey != null}
-              className={cx(
-                "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
-                "border-violet-400/30 bg-violet-500/10 hover:bg-violet-500/15",
-                busyKey != null && "opacity-60 cursor-not-allowed",
-              )}
-              title="Duplica automaticamente i turni di ieri"
-            >
-              <Sparkles className="h-4 w-4" /> Duplica ieri
-            </button>
-
-            <button
-              onClick={() => loadAll()}
-              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
-            >
-              <RefreshCw className="h-4 w-4" /> Refresh
-            </button>
+                <button
+                  onClick={() => loadAll()}
+                  className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
+                  type="button"
+                >
+                  <RefreshCw className="h-4 w-4" /> Refresh
+                </button>
+              </>
+            ) : null}
 
             <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-2">
               <Link
@@ -2338,7 +2391,76 @@ const cardClass =
           </div>
         </div>
 
+        {simpleMode ? (
+          <div className="mt-4 rounded-[1.5rem] border border-emerald-400/20 bg-emerald-500/[0.08] p-4 shadow-[0_18px_70px_rgba(16,185,129,0.08)]">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-100/75">
+                  Piano rapido del giorno
+                </div>
+                <div className="mt-2 text-xl font-semibold text-white">
+                  {simpleDaySummary.openRows.length > 0
+                    ? `${simpleDaySummary.openRows.length} reparti da coprire prima del servizio.`
+                    : simpleDaySummary.watchRows.length > 0
+                      ? `${simpleDaySummary.watchRows.length} reparti da rifinire.`
+                      : "Il giorno è in ordine: controlla solo le presenze."}
+                </div>
+                <div className="mt-2 max-w-3xl text-sm leading-6 text-emerald-50/78">
+                  Guarda prima cosa manca, poi apri il reparto giusto. Il resto resta sotto, se ti serve il dettaglio.
+                </div>
+              </div>
+
+              <div className="grid min-w-[280px] grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-2xl border border-rose-400/25 bg-rose-500/10 p-3">
+                  <div className="text-rose-100/60">Scoperti</div>
+                  <div className="mt-1 text-2xl font-semibold text-white">
+                    {simpleDaySummary.openRows.length}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-amber-300/25 bg-amber-500/10 p-3">
+                  <div className="text-amber-100/60">Da rifinire</div>
+                  <div className="mt-1 text-2xl font-semibold text-white">
+                    {simpleDaySummary.watchRows.length}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-3">
+                  <div className="text-emerald-100/60">Pronti</div>
+                  <div className="mt-1 text-2xl font-semibold text-white">
+                    {simpleDaySummary.readyRows.length}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={openSimpleFixPanel}
+                disabled={!simpleDaySummary.firstOpen}
+                className={cx(
+                  "rounded-2xl border px-4 py-3 text-sm font-semibold transition",
+                  simpleDaySummary.firstOpen
+                    ? "border-emerald-300/30 bg-emerald-400/15 text-emerald-50 hover:bg-emerald-400/20"
+                    : "border-white/10 bg-white/5 text-slate-400",
+                )}
+              >
+                {simpleDaySummary.firstOpen
+                  ? `Sistema ${simpleDaySummary.firstOpen.deptName}`
+                  : "Niente da sistemare"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSimpleMode(false)}
+                className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10"
+              >
+                Vedi strumenti completi
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {/* KPI strip */}
+        {!simpleMode ? (
         <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
           <div className={cx(cardClass, "p-4")}>
             <div className="text-xs text-slate-300 flex items-center gap-2">
@@ -2378,7 +2500,9 @@ const cardClass =
             </div>
           </div>
         </div>
+        ) : null}
 
+        {!simpleMode ? (
         <div className="mt-4 rounded-[1.5rem] border border-cyan-400/20 bg-cyan-500/[0.08] p-4 shadow-[0_18px_70px_rgba(34,211,238,0.08)]">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
@@ -2460,7 +2584,9 @@ const cardClass =
             </div>
           </div>
         </div>
+        ) : null}
 
+        {!simpleMode ? (
         <div
           className={cx(
             "mt-4 rounded-2xl border p-4",
@@ -2509,6 +2635,7 @@ const cardClass =
             </div>
           </div>
         </div>
+        ) : null}
 
         <div className={cx(cardClass, "mt-4 p-4")}>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -2914,7 +3041,7 @@ return (
     {inTurnoCount} con turno
   </span>
 </div>
-                      {noraAssist ? (
+                      {!simpleMode && noraAssist ? (
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
                           <span
                             className={cx(
@@ -2944,7 +3071,7 @@ return (
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end gap-2">
-                      {noraAssist ? (
+                      {!simpleMode && noraAssist ? (
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={cx(
@@ -2994,7 +3121,7 @@ return (
                           title="Apri la proposta Nora del reparto"
                         >
                           <Zap className="h-4 w-4" />
-                          {(() => {
+                          {simpleMode ? "Sistema" : (() => {
                             const preview = buildNoraApplyPreview(deptId);
                             if (preview?.confirmCount) return "Conferma Nora";
                             if (noraAssist.plannerReady) return "Chiudi Nora";
@@ -3003,7 +3130,7 @@ return (
                         </button>
                       ) : null}
 
-                      {noraAssist ? (
+                      {!simpleMode && noraAssist ? (
                         <button
                           onClick={() =>
                             setOpenNoraPreview((prev) => ({
@@ -3045,8 +3172,8 @@ return (
                           }
                         >
                           <Zap className="h-4 w-4" />
-                          {presets[0].name}
-                          {presets.length > 1 ? ` +${presets.length - 1}` : ""}
+                          {simpleMode ? "Applica base" : presets[0].name}
+                          {!simpleMode && presets.length > 1 ? ` +${presets.length - 1}` : ""}
                         </button>
                       ) : (
                         <button

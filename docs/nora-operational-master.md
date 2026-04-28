@@ -816,6 +816,10 @@ Step serio aperto in `N.labor.rules.1`:
 - le celle vuote nei reparti davvero scoperti diventano `Da coprire`, mentre il riposo resta neutro dove il reparto e gia abbastanza coperto
 - `app/admin/staff/day/[date]/page.tsx` riceve una fascia `Reparti del giorno` per vedere subito reparti pronti, da rifinire o scoperti prima di entrare nelle righe persona
 - obiettivo prodotto: planning piu leggibile e rapido per il ristoratore, con Nora come regia operativa, non copia HR generica
+- In `W.staff.planner.2` il planner staff passa a una vista semplice di default:
+- nella settimana il ristoratore vede prima `Copertura settimana`, giorno messo peggio e CTA `Apri`, mentre tabella completa, preset, filtri, stampa e pannelli Nora avanzati restano dietro `Strumenti`
+- nel Day Planner il ristoratore vede prima `Piano rapido del giorno`, quanti reparti sono scoperti/da rifinire/pronti e il bottone `Sistema reparto`; KPI, regia Nora lunga, modello, duplica e copia restano in vista completa
+- principio vivo: se il locale e sotto pressione, lo staff planning deve partire da una sola domanda pratica, "quale reparto/giorno sistemo adesso?", non da una griglia piena di controlli
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

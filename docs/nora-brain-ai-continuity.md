@@ -704,6 +704,10 @@
 - vista settimana: ogni reparto mostra una mini-riga giorno per giorno; le celle diventano `Da coprire` solo quando il reparto del giorno e davvero vuoto, altrimenti restano `Riposo`
 - vista giorno: nuova fascia `Reparti del giorno` per aprire subito reparti pronti, da rifinire o scoperti, prima della lista persone
 - direzione: prendere da planner tipo Skello solo pulizia e velocita operativa, senza copiare prodotto HR generico e senza aprire paghe/timbrature/compliance
+- `W.staff.planner.2` chiuso localmente:
+- vista settimana semplice di default: mostra solo la copertura dei giorni, i reparti scoperti/da rifinire, assenze e il bottone per aprire il giorno piu utile; la tabella completa resta dietro `Strumenti`
+- vista giorno semplice di default: mostra il piano rapido, il primo reparto da sistemare e tre numeri leggibili; i controlli avanzati restano disponibili ma non occupano il primo sguardo
+- direzione prodotto: il ristoratore deve capire in pochi secondi dove mettere mano, poi Nora e il planner guidano il dettaglio
 - Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, POS Bridge / Multi-POS Foundation, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Dopo Nora proprietaria AI e sistemazione del brain operativo, andra tenuto in pipeline anche `POS.bridge.foundation.1`: foundation multi-vendor per collegare Syrve, One Touch e futuri POS al modello unico WePAX, senza rompere `pos_table_state` e i flussi Cockpit gia vivi
