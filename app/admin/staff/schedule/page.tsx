@@ -138,6 +138,19 @@ type SelectedCell = {
   absentKind: string | null;
 };
 
+type WeekCoverageDay = {
+  dayIso: string;
+  label: string;
+  pax: number;
+  assignedPeople: number;
+  absentPeople: number;
+  openCells: number;
+  uncoveredDeptCount: number;
+  partialDeptCount: number;
+  coveredDeptCount: number;
+  status: "covered" | "watch" | "open";
+};
+
 function noraDepartmentLabel(
   department?: "kitchen" | "dining_room" | "bar" | "hosting" | "unassigned" | null,
 ) {
@@ -509,6 +522,22 @@ function weekCellStateLabel(args: {
   if (args.ranges.length >= 2) return "doppio";
   if (args.ranges.length === 1) return "turno";
   return "riposo";
+}
+
+function weekCoverageStatusLabel(status: WeekCoverageDay["status"]) {
+  if (status === "covered") return "Coperto";
+  if (status === "watch") return "Da rifinire";
+  return "Scoperto";
+}
+
+function weekCoverageStatusClass(status: WeekCoverageDay["status"]) {
+  if (status === "covered") {
+    return "border-emerald-400/20 bg-emerald-500/10 text-emerald-50";
+  }
+  if (status === "watch") {
+    return "border-amber-300/25 bg-amber-500/10 text-amber-50";
+  }
+  return "border-rose-400/25 bg-rose-500/10 text-rose-50";
 }
 
 async function probeFirstWorkingColumn(
@@ -1061,16 +1090,87 @@ export default function StaffSchedulePage() {
     };
   }, [assignments]);
 
-  const totalOpenCells = useMemo(() => {
-  let open = 0;
-  for (const p of staff) {
-    for (const dk of dayKeys) {
-      if (isAbsentOnDay(p.id, dk)) continue;
-      if (cellAssignments(p, dk).length === 0) open += 1;
-    }
-  }
-  return open;
-}, [cellAssignments, dayKeys, staff, isAbsentOnDay]);
+  const weekCoverageDays = useMemo<WeekCoverageDay[]>(() => {
+    return dayKeys.map((dayIso) => {
+      let openCells = 0;
+      let absentPeople = 0;
+      let coveredDeptCount = 0;
+      let partialDeptCount = 0;
+      let uncoveredDeptCount = 0;
+
+      for (const deptId of deptIds) {
+        const people = staffByDept.get(deptId) ?? [];
+        if (!people.length) continue;
+
+        let covered = 0;
+        let absent = 0;
+        for (const person of people) {
+          if (isAbsentOnDay(person.id, dayIso)) {
+            absent += 1;
+            absentPeople += 1;
+            continue;
+          }
+
+          const list = cellAssignments(person, dayIso);
+          if (list.some((item) => formatRange(item.start_time, item.end_time))) {
+            covered += 1;
+          } else {
+            openCells += 1;
+          }
+        }
+
+        const activePeople = Math.max(0, people.length - absent);
+        const target = Math.min(activePeople, Math.max(1, Math.ceil(activePeople / 2)));
+        if (activePeople === 0) continue;
+        if (covered >= target) coveredDeptCount += 1;
+        else if (covered > 0) partialDeptCount += 1;
+        else uncoveredDeptCount += 1;
+      }
+
+      const assignedPeople = staffCountByDay.get(dayIso) ?? 0;
+      const status: WeekCoverageDay["status"] =
+        uncoveredDeptCount > 0 ? "open" : partialDeptCount > 0 ? "watch" : "covered";
+
+      return {
+        dayIso,
+        label: formatShortWeekday(dayIso),
+        pax: paxByDate.get(dayIso) ?? 0,
+        assignedPeople,
+        absentPeople,
+        openCells,
+        uncoveredDeptCount,
+        partialDeptCount,
+        coveredDeptCount,
+        status,
+      };
+    });
+  }, [
+    cellAssignments,
+    dayKeys,
+    deptIds,
+    isAbsentOnDay,
+    paxByDate,
+    staffByDept,
+    staffCountByDay,
+  ]);
+
+  const weekCoverageTotals = useMemo(() => {
+    return weekCoverageDays.reduce(
+      (acc, day) => {
+        acc.openCells += day.openCells;
+        acc.uncoveredDeptCount += day.uncoveredDeptCount;
+        acc.partialDeptCount += day.partialDeptCount;
+        acc.absentPeople += day.absentPeople;
+        return acc;
+      },
+      {
+        openCells: 0,
+        uncoveredDeptCount: 0,
+        partialDeptCount: 0,
+        absentPeople: 0,
+      },
+    );
+  }, [weekCoverageDays]);
 
   const presetsByDept = useMemo(() => {
     const m = new Map<string, StaffDayPreset[]>();
@@ -1282,7 +1382,14 @@ th, td { padding: 6px 8px !important; }
           {[
             { label: "Persone attive", value: staff.length, hint: "anagrafica staff" },
             { label: "Turni inseriti", value: totalAssignments.shifts, hint: `${totalAssignments.people} persone coinvolte` },
-            { label: "Celle vuote", value: totalOpenCells, hint: "da valutare solo dove serve" },
+            {
+              label: "Reparti scoperti",
+              value: weekCoverageTotals.uncoveredDeptCount,
+              hint:
+                weekCoverageTotals.partialDeptCount > 0
+                  ? `${weekCoverageTotals.partialDeptCount} da rifinire`
+                  : "settimana sotto controllo",
+            },
             {
               label: "Giorno più carico",
               value: noraWeeklyInsight?.focusLabel ?? "—",
@@ -1302,6 +1409,78 @@ th, td { padding: 6px 8px !important; }
             </div>
           ))}
         </section>
+
+        {!isPrint ? (
+          <section className={cx(cardClass, "mt-4 p-4")}>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                  Copertura settimana
+                </div>
+                <div className="mt-1 text-sm text-slate-300">
+                  Prima guarda i buchi veri: reparti scoperti, giorni da rifinire e assenze.
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="rounded-full border border-rose-400/25 bg-rose-500/10 px-3 py-1 font-semibold text-rose-50">
+                  {weekCoverageTotals.uncoveredDeptCount} scoperti
+                </span>
+                <span className="rounded-full border border-amber-300/25 bg-amber-500/10 px-3 py-1 font-semibold text-amber-50">
+                  {weekCoverageTotals.partialDeptCount} da rifinire
+                </span>
+                <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-slate-300">
+                  {weekCoverageTotals.absentPeople} assenze
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
+              {weekCoverageDays.map((day) => {
+                const isFocus = noraWeeklyInsight?.focusDayIso === day.dayIso;
+
+                return (
+                  <button
+                    key={day.dayIso}
+                    type="button"
+                    onClick={() => goDay(day.dayIso)}
+                    className={cx(
+                      "rounded-2xl border p-3 text-left transition hover:brightness-110",
+                      weekCoverageStatusClass(day.status),
+                      isFocus && "ring-2 ring-amber-300/35",
+                    )}
+                    title={`Apri Day Planner · ${day.dayIso}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-sm font-semibold text-white">{day.label}</div>
+                      <span className="rounded-full border border-white/10 bg-black/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/80">
+                        {weekCoverageStatusLabel(day.status)}
+                      </span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-white/70">
+                      <div>
+                        <div className="text-white/45">Pax</div>
+                        <div className="text-sm font-semibold text-white">{day.pax}</div>
+                      </div>
+                      <div>
+                        <div className="text-white/45">Staff</div>
+                        <div className="text-sm font-semibold text-white">{day.assignedPeople}</div>
+                      </div>
+                      <div>
+                        <div className="text-white/45">Scoperti</div>
+                        <div className="text-sm font-semibold text-white">{day.uncoveredDeptCount}</div>
+                      </div>
+                      <div>
+                        <div className="text-white/45">Assenti</div>
+                        <div className="text-sm font-semibold text-white">{day.absentPeople}</div>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
         {!isPrint ? (
           <section className={cx(cardClass, "mt-4 p-3")}>
@@ -1635,6 +1814,53 @@ th, td { padding: 6px 8px !important; }
                       </button>
                     </div>
 
+                    {!isPrint && open ? (
+                      <div className="border-b border-white/10 bg-black/10 px-4 py-3">
+                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
+                          {deptDayStates.map((day) => {
+                            const isFocus = showNoraHints && day.dayIso === focusDay;
+                            const stateClass =
+                              day.state === "covered"
+                                ? "border-emerald-400/18 bg-emerald-500/8 text-emerald-50"
+                                : day.state === "watch"
+                                  ? "border-amber-300/25 bg-amber-500/10 text-amber-50"
+                                  : "border-white/10 bg-white/[0.035] text-slate-300";
+
+                            return (
+                              <button
+                                key={day.dayIso}
+                                type="button"
+                                onClick={() => goDay(day.dayIso)}
+                                className={cx(
+                                  "rounded-xl border px-3 py-2 text-left text-xs transition hover:bg-white/10",
+                                  stateClass,
+                                  isFocus && "ring-1 ring-amber-300/35",
+                                )}
+                                title={`${deptName} · ${formatShortWeekday(day.dayIso)}`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-semibold text-white">
+                                    {formatShortWeekday(day.dayIso)}
+                                  </span>
+                                  <span>
+                                    {day.state === "covered"
+                                      ? "ok"
+                                      : day.state === "watch"
+                                        ? "parziale"
+                                        : "vuoto"}
+                                  </span>
+                                </div>
+                                <div className="mt-1 text-[11px] text-white/60">
+                                  {day.covered} in turno
+                                  {day.absent > 0 ? ` · ${day.absent} ass.` : ""}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
+
                     {(isPrint || open) && (
                       <div className="overflow-x-auto">
                         <table className={cx("w-full", isPrint ? "printSmall" : "text-sm")}>
@@ -1696,6 +1922,7 @@ th, td { padding: 6px 8px !important; }
                                   const ranges = [r0, r1].filter(Boolean);
                                   const has = ranges.length > 0;
                                   const cellState = weekCellStateLabel({ absentKind, ranges });
+                                  const deptDayState = deptDayStates.find((day) => day.dayIso === dk);
                                   const isNoraFocus = showNoraHints && dk === focusDay;
                                   const isSelected =
                                     selectedCell?.staff.id === p.id && selectedCell.dayIso === dk;
@@ -1734,9 +1961,22 @@ th, td { padding: 6px 8px !important; }
                                     </div>
                                   ) : (
                                     <div>
-                                      <div className="text-xs font-semibold text-slate-500">Riposo</div>
+                                      <div
+                                        className={cx(
+                                          "text-xs font-semibold",
+                                          deptDayState?.state === "open"
+                                            ? "text-amber-100"
+                                            : "text-slate-500",
+                                        )}
+                                      >
+                                        {deptDayState?.state === "open" ? "Da coprire" : "Riposo"}
+                                      </div>
                                       {!compactView ? (
-                                        <div className="mt-1 text-[10px] text-slate-600">nessun turno</div>
+                                        <div className="mt-1 text-[10px] text-slate-600">
+                                          {deptDayState?.state === "open"
+                                            ? "reparto ancora vuoto"
+                                            : "nessun turno"}
+                                        </div>
                                       ) : null}
                                     </div>
                                   );
@@ -1763,7 +2003,9 @@ th, td { padding: 6px 8px !important; }
                                           "border-cyan-400/18 bg-cyan-500/9 hover:bg-cyan-500/14",
                                         !has &&
                                           !absentKind &&
-                                          "border-white/8 bg-white/[0.03] hover:border-white/15 hover:bg-white/[0.06]",
+                                          (deptDayState?.state === "open"
+                                            ? "border-amber-300/18 bg-amber-500/[0.055] hover:border-amber-300/30 hover:bg-amber-500/10"
+                                            : "border-white/8 bg-white/[0.03] hover:border-white/15 hover:bg-white/[0.06]"),
                                         isNoraFocus && !absentKind && "shadow-[inset_0_0_0_1px_rgba(251,191,36,0.18)]",
                                       );
 

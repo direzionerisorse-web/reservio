@@ -2033,6 +2033,69 @@ setCheckins(checkinsData);
     };
   }, [backendNoraDraft, byDept, deptIds, noraAssistByDept, noraFocusDeptId]);
 
+  const dayDeptCommandRows = useMemo(() => {
+    return deptIds.map((deptId) => {
+      const deptName =
+        deptId === "NO_DEPT"
+          ? "Senza reparto"
+          : (byDept.get(deptId)?.name ?? "Reparto");
+      const people = staffByDept.get(deptId) ?? [];
+      const noraAssist = noraAssistByDept.get(deptId) ?? null;
+      let presentCount = 0;
+      let inTurnoCount = 0;
+      let absentCount = 0;
+
+      for (const person of people) {
+        if (presentByStaff.has(person.id)) presentCount += 1;
+        if (absencesByStaff.has(person.id)) {
+          absentCount += 1;
+          continue;
+        }
+
+        const a0 = findAssignment(person.id, 0);
+        const a1 = findAssignment(person.id, 1);
+        const ok0 = a0
+          ? minutesBetween(toHHMM(a0.start_time ?? "00:00"), toHHMM(a0.end_time ?? "00:00")) > 0
+          : false;
+        const ok1 = a1
+          ? minutesBetween(toHHMM(a1.start_time ?? "00:00"), toHHMM(a1.end_time ?? "00:00")) > 0
+          : false;
+        if (ok0 || ok1) inTurnoCount += 1;
+      }
+
+      const missingFromNora = noraAssist
+        ? Math.max(0, noraAssist.needed - noraAssist.entries.length)
+        : 0;
+      const status: "ready" | "watch" | "open" =
+        noraAssist?.plannerReady
+          ? "ready"
+          : missingFromNora > 0 || inTurnoCount === 0
+            ? "open"
+            : "watch";
+
+      return {
+        deptId,
+        deptName,
+        peopleCount: people.length,
+        presentCount,
+        inTurnoCount,
+        absentCount,
+        noraReady: !!noraAssist?.plannerReady,
+        noraEntries: noraAssist?.entries.length ?? 0,
+        missingFromNora,
+        status,
+      };
+    });
+  }, [
+    absencesByStaff,
+    byDept,
+    deptIds,
+    findAssignment,
+    noraAssistByDept,
+    presentByStaff,
+    staffByDept,
+  ]);
+
   useEffect(() => {
     if (!noraFocus || noraFocusDeptIds.length === 0) return;
 
@@ -2444,6 +2507,100 @@ const cardClass =
                 </div>
               ) : null}
             </div>
+          </div>
+        </div>
+
+        <div className={cx(cardClass, "mt-4 p-4")}>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                Reparti del giorno
+              </div>
+              <div className="mt-1 text-sm text-slate-300">
+                Apri prima i reparti scoperti, poi rifinisci quelli già in equilibrio.
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3 py-1 font-semibold text-emerald-100">
+                {dayDeptCommandRows.filter((row) => row.status === "ready").length} pronti
+              </span>
+              <span className="rounded-full border border-amber-300/25 bg-amber-500/10 px-3 py-1 font-semibold text-amber-100">
+                {dayDeptCommandRows.filter((row) => row.status === "watch").length} da rifinire
+              </span>
+              <span className="rounded-full border border-rose-400/25 bg-rose-500/10 px-3 py-1 font-semibold text-rose-100">
+                {dayDeptCommandRows.filter((row) => row.status === "open").length} scoperti
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+            {dayDeptCommandRows.map((row) => {
+              const statusClass =
+                row.status === "ready"
+                  ? "border-emerald-400/20 bg-emerald-500/10"
+                  : row.status === "watch"
+                    ? "border-amber-300/25 bg-amber-500/10"
+                    : "border-rose-400/25 bg-rose-500/10";
+              const statusLabel =
+                row.status === "ready"
+                  ? "pronto"
+                  : row.status === "watch"
+                    ? "da rifinire"
+                    : "scoperto";
+
+              return (
+                <button
+                  key={row.deptId}
+                  type="button"
+                  onClick={() => {
+                    setOpenNoraPreview((prev) => ({
+                      ...prev,
+                      [row.deptId]: true,
+                    }));
+                    setPlannerSelection({ deptId: row.deptId, staffId: "" });
+                  }}
+                  className={cx(
+                    "rounded-2xl border p-3 text-left transition hover:brightness-110",
+                    statusClass,
+                  )}
+                  title={`Apri reparto ${row.deptName}`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-white">
+                        {row.deptName}
+                      </div>
+                      <div className="mt-1 text-[11px] text-white/60">
+                        {row.peopleCount} persone · {row.inTurnoCount} con turno
+                      </div>
+                    </div>
+                    <span className="rounded-full border border-white/10 bg-black/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/80">
+                      {statusLabel}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-4 gap-2 text-[11px]">
+                    <div>
+                      <div className="text-white/45">Presenti</div>
+                      <div className="text-sm font-semibold text-white">{row.presentCount}</div>
+                    </div>
+                    <div>
+                      <div className="text-white/45">Assenti</div>
+                      <div className="text-sm font-semibold text-white">{row.absentCount}</div>
+                    </div>
+                    <div>
+                      <div className="text-white/45">Nora</div>
+                      <div className="text-sm font-semibold text-white">{row.noraEntries}</div>
+                    </div>
+                    <div>
+                      <div className="text-white/45">Manca</div>
+                      <div className="text-sm font-semibold text-white">{row.missingFromNora}</div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 

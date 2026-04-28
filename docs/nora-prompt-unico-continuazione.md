@@ -472,9 +472,20 @@ Stato reale da assumere come base:
 - `assistant_memory_context.ts` include ora anche `nora_persistent_operational_decision` nel carryover
 - `assistant_memory_context.ts` tratta ora `nora_persistent_operational_decision` come continuita operativa
 - `assistant_temporal_operational_intelligence.ts` legge ora `evidence.priority_kind` dalle decisioni Nora salvate
+- `N.owner.staff_strategy.1` aggiunge `app/api/assistant_v7/assistant_staff_strategy_router.ts`
+- Nora deve riconoscere richieste strategiche su turni/orari/squadra/reparti anche se il modulo aperto e events, docs, analytics o Director
+- esempi protetti: `puoi aiutarmi?`, `come puoi aiutarmi?`, `studiamo una strategia per gli orari di questa settimana per tutti i reparti`, `siamo incasinati con la squadra`, `organizzami i turni della settimana`, `devo coprire sala cucina bar e accoglienza`
+- per staff/orari/reparti Nora parte da squadra della settimana, copertura reparti, pranzo/cena, prenotazioni/coperti/eventi, disponibilita persone e vincoli; non deve partire dal modulo aperto se fuorviante
+- `puoi aiutarmi?` deve aprire concreto e umano: cosa pesa adesso tra prenotazioni, sala, squadra, cucina, clienti, evento o conti; poi mettere in ordine il casino piu urgente
+- lo step non tocca `3_groq_and_rag.ts`, home marketing, routing host-aware, login, middleware, admin, POS Bridge o schema fonti lavoro
+- `W.staff.planner.1` ha migliorato la UI staff senza schema nuovo:
+- settimana: `Copertura settimana` cliccabile, stato giorno coperto/da rifinire/scoperto, KPI `Reparti scoperti`, mini-lettura reparto per giorno e celle `Da coprire` solo dove il reparto e davvero vuoto
+- giorno: `Reparti del giorno` sopra la lista persone per aprire subito reparti pronti, da rifinire o scoperti
+- tenere la direzione: planner pulito e veloce stile prodotto operativo, non clone HR generico
 
 File Nora vivi da verificare subito:
 - `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/assistant_staff_strategy_router.ts`
 - `app/api/assistant_v7/assistant_temporal_operational_intelligence.ts`
 - `app/api/assistant_v7/assistant_operational_answer_grounding.ts`
 - `app/api/assistant_v7/assistant_memory_context.ts`

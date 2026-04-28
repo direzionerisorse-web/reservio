@@ -690,6 +690,20 @@
 - nuovo helper: `app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts`
 - controllo mirato eseguito: `npx eslint app/api/assistant_v7/assistant_nora_owner_operating_response_contract.ts app/api/assistant_v7/assistant_nora_owner_operating_response_contract_probe.ts app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
 - verifica comportamentale eseguita: probe `N.owner.2` sul tenant `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf` con verdict `pass`, 10 casi passati, 0 warning
+- `N.owner.staff_strategy.1` chiuso localmente:
+- nuovo helper vivo: `app/api/assistant_v7/assistant_staff_strategy_router.ts`
+- Nora riconosce in modo deterministico richieste da titolare su turni, orari, squadra, copertura e reparti anche se il modulo aperto e fuorviante
+- l'agenda staff planning ora intercetta richieste strategiche come `studiamo una strategia per gli orari di questa settimana per tutti i reparti`, imposta flow `staff_planning` e risponde da copertura reparti, pranzo/cena, carico previsto e dato bloccante
+- la priorita operativa tratta staff/orari/reparti come `local_operational` e non lascia che events/docs/analytics/Director rubino il binario quando il messaggio e chiaro
+- meta-capability e guida sotto stress aprono ora piu concrete: `puoi aiutarmi?` chiede cosa pesa davvero e `siamo incasinati con la squadra` resta su squadra/copertura invece di guidare al primo click per inserire un dipendente
+- la regia conversazionale passa questi casi in `restaurant_strategy`, cosi Nora ragiona da direttrice operativa del locale e non da elenco di funzionalita
+- `3_groq_and_rag.ts` non e stato ingrandito; nessuna modifica a home marketing, routing host-aware, login, middleware, admin, POS Bridge o schema fonti lavoro
+- `W.staff.planner.1` avviato e chiuso localmente come passo prodotto serio sul planner staff:
+- vista settimana: nuova fascia `Copertura settimana`, cliccabile per giorno, con stato coperto/da rifinire/scoperto, pax, staff assegnato, reparti scoperti e assenze
+- vista settimana: KPI `Celle vuote` sostituito da `Reparti scoperti`, piu vicino al lavoro reale del ristoratore
+- vista settimana: ogni reparto mostra una mini-riga giorno per giorno; le celle diventano `Da coprire` solo quando il reparto del giorno e davvero vuoto, altrimenti restano `Riposo`
+- vista giorno: nuova fascia `Reparti del giorno` per aprire subito reparti pronti, da rifinire o scoperti, prima della lista persone
+- direzione: prendere da planner tipo Skello solo pulizia e velocita operativa, senza copiare prodotto HR generico e senza aprire paghe/timbrature/compliance
 - Il quadro globale WePAX ora va tenuto vivo: dopo Nora proprietaria AI, priorita a Director 2050, Operations/Service/HACCP, POS Bridge / Multi-POS Foundation, Front of House unification, AI Docs vive, Memory/Forecast e solo dopo estensioni menu/marketing/procurement
 - Dopo Nora proprietaria AI e Brain/Director andra costruito `N.sources.official.1`: sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - Dopo Nora proprietaria AI e sistemazione del brain operativo, andra tenuto in pipeline anche `POS.bridge.foundation.1`: foundation multi-vendor per collegare Syrve, One Touch e futuri POS al modello unico WePAX, senza rompere `pos_table_state` e i flussi Cockpit gia vivi

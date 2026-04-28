@@ -5,6 +5,10 @@ import {
   isOperationalLocalIntent,
   isProceduralIntent,
 } from "./assistant_operational_context";
+import {
+  detectNoraStaffStrategyIntent,
+  staffStrategyUiLooksDistracting,
+} from "./assistant_staff_strategy_router";
 
 export type OperationalKnowledgePriority =
   | "local_operational"
@@ -463,6 +467,17 @@ export function resolveOperationalKnowledgePriority(args: {
   const parsed = args.parsed;
   const userMessage = String(args.userMessage || "");
   const uiContext = args.uiContext ?? null;
+  const staffStrategyIntent = detectNoraStaffStrategyIntent(userMessage);
+
+  if (staffStrategyIntent.detected) {
+    return {
+      priority: "local_operational",
+      reason: staffStrategyUiLooksDistracting(uiContext)
+        ? "staff_strategy_user_intent_overrides_distracting_module"
+        : "staff_strategy_user_intent_is_primary",
+    };
+  }
+
   const clientOperationalSnapshotPriority =
     resolveClientOperationalSnapshotPriority({
       userMessage,

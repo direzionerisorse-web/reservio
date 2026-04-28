@@ -3,6 +3,11 @@ import {
   detectTaskRuntimeOperationalFocus,
   type TaskRuntimeActionHint,
 } from "./assistant_task_runtime_clarification";
+import {
+  buildNoraConcreteHelpReply,
+  buildNoraStaffStrategyOpeningReply,
+  detectNoraStaffStrategyIntent,
+} from "./assistant_staff_strategy_router";
 
 export type GuidanceDistressIntentKind =
   | "help_seeking"
@@ -177,6 +182,7 @@ export function detectGuidanceDistressIntent(
   if (
     [
       /^\s*mi aiuti\??\s*$/,
+      /^\s*puoi aiutarmi\??\s*$/,
       /^\s*aiutami\??\s*$/,
       /^\s*dammi una mano\??\s*$/,
     ].some((pattern) => pattern.test(text))
@@ -224,6 +230,7 @@ export function buildGuidanceDistressStarter(args: {
   const pageKey = normUi(args.uiContext?.pageKey);
   const moduleKey = normUi(args.uiContext?.moduleKey);
   const pathname = normUi(args.uiContext?.pathname);
+  const staffStrategyIntent = detectNoraStaffStrategyIntent(args.userMessage);
 
   const onCockpit =
     pageKey === "cockpit_live" ||
@@ -259,6 +266,16 @@ export function buildGuidanceDistressStarter(args: {
     /\bprenot|client|annull|modific|tavol|check-?in\b/.test(text);
 
   if (!detected.detected) return null;
+
+  if (staffStrategyIntent.detected) {
+    return {
+      answer: buildNoraStaffStrategyOpeningReply({
+        intent: staffStrategyIntent,
+        uiContext: args.uiContext,
+      }),
+      reason: staffStrategyIntent.reason,
+    };
+  }
 
   if (runtimeContinuationLine) {
     return {
@@ -303,8 +320,8 @@ export function buildGuidanceDistressStarter(args: {
     return {
       answer:
         detected.kind === "distress_guidance"
-          ? "Va bene, resto io sullo staff. Partiamo dal primo click: apri la sezione staff e dimmi appena vedi il pulsante per creare il nuovo dipendente."
-          : "Va bene, ti guido io sullo staff. Partiamo dal primo click: apri la sezione staff e dimmi appena vedi dove creare il nuovo dipendente.",
+          ? "Va bene, resto sulla squadra. Dimmi solo dove brucia di piu adesso: turno scoperto, reparto corto, persona assente o copertura della settimana."
+          : "Va bene, ti guido io sulla squadra. Dimmi se dobbiamo sistemare turni, copertura reparti, assenze o inserire una persona nuova.",
       reason: detected.reason,
     };
   }
@@ -360,8 +377,7 @@ export function buildGuidanceDistressStarter(args: {
   }
 
   return {
-    answer:
-      "Sì, ti aiuto. Dimmi solo da quale punto vuoi che partiamo: prenotazioni, squadra, servizio o altro blocco operativo.",
+    answer: buildNoraConcreteHelpReply(),
     reason: detected.reason,
   };
 }

@@ -134,6 +134,8 @@ After the sheet polish, Nora highlights the net range and trial-period days in c
 
 After `N.labor.level_sheet.2`, the live chat answer is shaped for the restaurant owner: it opens with the usable number, keeps net range and trial period visible, reduces technical listing, uses one final caution note, and answers level-specific trial-period questions with the duration first.
 
+After `N.owner.staff_strategy.1`, no labor source/schema rule changes. The new staff-strategy router only affects owner requests about turni, orari, squadra, copertura and reparti, plus generic help wording; it must not change governed labor values, CCNL sources, interview bands, exports, consultant guardrails or payroll truth.
+
 When reviewed data exists, `N.labor.cost.1` should let Nora produce an indicative cost, clearly framed:
 
 - based on governed WePAX sources available at that moment

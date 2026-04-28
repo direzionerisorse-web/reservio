@@ -803,6 +803,19 @@ Step serio aperto in `N.labor.rules.1`:
 - In `N.labor.rules.4` entrano due regole numeriche FIPE per scheda assunzione: ferie 26 giorni annui e ROL 104 ore annue. In `N.labor.level_sheet.1` Nora compone una scheda unica per livello+ore con retribuzione, prova, ferie, ROL, 13a/14a, TFR, malattia e maggiorazioni principali; export CSV/DOCX include anche la sezione contrattuale
 - La scheda livello ora evidenzia in chat netto e periodo di prova; il DOCX ha tabella retribuzione + tabella istituti con netto e prova in evidenza, pronta per stampa o passaggio al consulente
 - In `N.labor.level_sheet.2` Nora stringe la risposta live della scheda livello: apre con il dato utile, mette netto e prova in evidenza, riduce elenco tecnico, lascia una sola nota prudenziale finale e risponde ai giorni di prova per livello con il numero subito davanti
+- In `N.owner.staff_strategy.1` Nora riceve un router deterministico per richieste da titolare su turni, orari, squadra, copertura e reparti
+- nuovo helper: `app/api/assistant_v7/assistant_staff_strategy_router.ts`
+- il router riconosce richieste come `studiamo una strategia per gli orari di questa settimana per tutti i reparti`, `siamo incasinati con la squadra`, `organizzami i turni della settimana` e `devo coprire sala cucina bar e accoglienza`
+- quando l'intento staff/orari e chiaro, batte il modulo aperto fuorviante come events, docs, analytics o Director e apre da copertura reparti, pranzo/cena, coperti/prenotazioni/eventi, disponibilita persone e vincoli
+- il router alimenta agenda staff planning, priorita operativa, meta-capability, guida sotto stress e regia conversazionale senza ingrandire `3_groq_and_rag.ts`
+- `puoi aiutarmi?` e `come puoi aiutarmi?` ora devono aprire in modo umano e concreto: punto che pesa, prenotazioni/sala/squadra/cucina/clienti/evento/conti, e prima mossa sul casino piu urgente
+- nessuna modifica a fonti lavoro, POS Bridge, schema Supabase, home marketing, routing host-aware, login, middleware o admin
+- In `W.staff.planner.1` la superficie staff si avvicina a un planner operativo piu pulito senza clonare Skello:
+- `app/admin/staff/schedule/page.tsx` riceve una fascia `Copertura settimana` cliccabile con stato per giorno, pax, staff, reparti scoperti, assenze e focus Nora
+- la vista settimana sostituisce la metrica generica `Celle vuote` con `Reparti scoperti`, e dentro ogni reparto mostra una mini-lettura giorno per giorno: coperto, parziale o vuoto
+- le celle vuote nei reparti davvero scoperti diventano `Da coprire`, mentre il riposo resta neutro dove il reparto e gia abbastanza coperto
+- `app/admin/staff/day/[date]/page.tsx` riceve una fascia `Reparti del giorno` per vedere subito reparti pronti, da rifinire o scoperti prima di entrare nelle righe persona
+- obiettivo prodotto: planning piu leggibile e rapido per il ristoratore, con Nora come regia operativa, non copia HR generica
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

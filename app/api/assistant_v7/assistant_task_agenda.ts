@@ -39,6 +39,10 @@ import {
   inferAgendaFromTaskState,
   readTaskState,
 } from "./assistant_task_state";
+import {
+  buildNoraStaffStrategyOpeningReply,
+  detectNoraStaffStrategyIntent,
+} from "./assistant_staff_strategy_router";
 
 export type TaskAgendaKind =
   | "staff_add_member"
@@ -576,6 +580,8 @@ function isStaffVisibilityBlocker(text: string) {
 }
 
 function isStaffPlanningInitial(text: string) {
+  if (detectNoraStaffStrategyIntent(text).detected) return true;
+
   return (
     ((/\b(turni|fare i turni|preparare i turni|creare i turni)\b/.test(text) &&
       /\b(staff|squadra|copertura|prenotat|settimana|domani|oggi|tutti)\b/.test(
@@ -1795,6 +1801,41 @@ export function detectTaskAgendaDecision(args: {
   const serviceMomentFromMessage = readServiceMoment(text);
   const departmentFromMessage = readStaffPlanningDepartment(text);
   const timeRangeFromMessage = readStaffPlanningTimeRange(text);
+  const staffStrategyIntent = detectNoraStaffStrategyIntent(text);
+
+  if (staffStrategyIntent.detected) {
+    const strategyAgenda: TaskAgenda = {
+      kind: "staff_planning",
+      step:
+        staffStrategyIntent.timeframe && staffStrategyIntent.planningBasis
+          ? staffStrategyIntent.serviceMoment
+            ? "ready_to_prepare"
+            : "awaiting_service_moment"
+          : staffStrategyIntent.timeframe
+            ? "awaiting_planning_basis"
+            : "awaiting_time_scope",
+      topic: "staff",
+      timeframe: staffStrategyIntent.timeframe || undefined,
+      planningBasis: staffStrategyIntent.planningBasis || undefined,
+      serviceMoment: staffStrategyIntent.serviceMoment || undefined,
+      department:
+        staffStrategyIntent.departments.length === 1
+          ? staffStrategyIntent.departments[0]
+          : undefined,
+      timeRange: timeRangeFromMessage || undefined,
+    };
+
+    return {
+      detected: true,
+      agenda: strategyAgenda,
+      answer: buildNoraStaffStrategyOpeningReply({
+        intent: staffStrategyIntent,
+        uiContext: args.uiContext,
+      }),
+      activeFlowType: "staff_planning",
+      reason: "staff_strategy_owner_request_overrides_module_context",
+    };
+  }
 
   if (existingAgenda?.kind === "staff_add_member") {
     if (existingAgenda.step === "awaiting_open" && isStaffFirstClickFollowUp(text)) {

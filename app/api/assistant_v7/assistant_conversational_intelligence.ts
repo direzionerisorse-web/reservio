@@ -1,6 +1,7 @@
 import type { NoraBrainDecision } from "./assistant_brain_core";
 import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
+import { detectNoraStaffStrategyIntent } from "./assistant_staff_strategy_router";
 
 export type NoraConversationMode =
   | "operative_command"
@@ -44,6 +45,7 @@ function inferConversationMode(args: {
   const pageKey = normalizeText(args.uiContext?.pageKey);
   const path = normalizeText(args.uiContext?.pathname);
   const uiText = [moduleKey, pageKey, path].filter(Boolean).join(" ");
+  const staffStrategyIntent = detectNoraStaffStrategyIntent(args.userMessage);
 
   const asksOpinion = hasAny(msg, [
     /\bsecondo te\b/,
@@ -82,6 +84,13 @@ function inferConversationMode(args: {
     /\babitudine\b/,
     /\bmodo di lavorare\b/,
   ]);
+
+  if (staffStrategyIntent.detected) {
+    return {
+      mode: "restaurant_strategy",
+      reason: staffStrategyIntent.reason,
+    };
+  }
 
   if (restaurantFrame) {
     return {

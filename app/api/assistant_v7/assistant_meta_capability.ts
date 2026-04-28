@@ -3,6 +3,10 @@ import { buildReply } from "./1_core";
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
 import { compactUiContextForMeta } from "./assistant_ui_context";
+import {
+  buildNoraConcreteHelpReply,
+  detectNoraStaffStrategyIntent,
+} from "./assistant_staff_strategy_router";
 
 export type NoraMetaCapabilityIntent =
   | "meta_learning"
@@ -36,6 +40,7 @@ export function detectNoraMetaCapabilityIntent(
     patterns.some((pattern) => pattern.test(text));
 
   const looksOperationalStaffingRequest =
+    detectNoraStaffStrategyIntent(userMessage).detected ||
     (/\b(turni|turno|staff|squadra|personale)\b/.test(text) &&
       (/\b(voglio|preparami|preparare|preparo|crea|creare|costruisci|costruire|fare|impostare|organizzare|organizza|in base ai|per tutti|domani|oggi|settimana)\b/.test(
         text,
@@ -119,6 +124,7 @@ export function detectNoraMetaCapabilityIntent(
       /\bsu cosa puo rispondere\b/,
       /\bcosa puoi fare\b/,
       /\bcosa puo fare\b/,
+      /\bpuoi aiutarmi\b/,
       /\bmi puoi aiutare\b/,
       /\bmi puoi guidare\b/,
       /\bsei utile\b/,
@@ -217,11 +223,7 @@ function buildNoraMetaCapabilityAnswer(intent: NoraMetaCapabilityIntent): string
 
     case "capability_general":
     default:
-      return [
-        "Ti posso dare una mano su quello che stai vivendo nel locale: servizio, prenotazioni, tavoli, squadra, eventi, menu, fornitori e decisioni da prendere al volo.",
-        "Quando serve, entriamo anche su turni, food cost, margini e problemi con i clienti.",
-        "Sui temi delicati come assunzioni, HACCP, allergeni o privacy ti aiuto a mettere in ordine i dati e a capire il passo giusto, senza inventare numeri o regole.",
-      ].join("\n\n");
+      return buildNoraConcreteHelpReply();
   }
 }
 
