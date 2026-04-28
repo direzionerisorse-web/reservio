@@ -367,6 +367,15 @@ function shiftPriorityLabel(priority: number) {
   return priority === 1 ? "Turno 2" : "Turno 1";
 }
 
+function absenceKindLabel(kind: unknown) {
+  const value = String(kind ?? "").trim().toLowerCase();
+  if (value === "sick") return "Malattia";
+  if (value === "vacation") return "Ferie";
+  if (value === "training") return "Formazione";
+  if (value === "rest") return "Riposo";
+  return "Assente";
+}
+
 function filterOperationalBlockers(blockers: string[]) {
   return blockers.filter(
     (line) =>
@@ -1158,6 +1167,97 @@ setCheckins(checkinsData);
     } catch (e: any) {
       if (process.env.NODE_ENV !== "production") console.error(e);
       setErr("Non sono riuscito a rimuovere. Riprova.");
+      pulse("error");
+      scheduleQuietRefresh();
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function setStaffAbsence(staffId: string, kind: "other" | "sick" | "vacation") {
+    if (!restaurantId || !isISODate(dateStr)) return;
+
+    const existing = absencesByStaff.get(staffId);
+    const label = absenceKindLabel(kind);
+    setBusyKey(`absence:${staffId}`);
+    setErr(null);
+    pulse("saving");
+
+    try {
+      const payload: Record<string, unknown> = {
+        restaurant_id: restaurantId,
+        staff_id: staffId,
+        date_from: dateStr,
+        date_to: dateStr,
+        kind,
+        note: label,
+      };
+
+      if (existing?.id) {
+        setAbsences((prev) =>
+          prev.map((row) =>
+            String((row as AnyRow).id ?? "") === String(existing.id)
+              ? { ...row, ...payload }
+              : row,
+          ),
+        );
+        const { error } = await sb
+          .from("staff_absences")
+          .update(payload)
+          .eq("id", existing.id);
+        if (error) throw error;
+      } else {
+        const ins = await sb
+          .from("staff_absences")
+          .insert([payload])
+          .select("*")
+          .maybeSingle();
+        if (ins.error) throw ins.error;
+        if (ins.data?.id) setAbsences((prev) => [...prev, ins.data as AnyRow]);
+        else scheduleQuietRefresh();
+      }
+
+      const staffAssignments = assignmentsByStaff.get(staffId) ?? [];
+      if (staffAssignments.length) {
+        setAssignments((prev) => prev.filter((row) => row.staff_id !== staffId));
+        const deleteResults = await Promise.all(
+          staffAssignments.map((row) =>
+            sb.from("service_shift_assignments").delete().eq("id", row.id),
+          ),
+        );
+        const deleteError = deleteResults.find((result) => result?.error)?.error;
+        if (deleteError) throw deleteError;
+      }
+
+      pulse("saved");
+    } catch (e: any) {
+      if (process.env.NODE_ENV !== "production") console.error(e);
+      setErr("Non sono riuscito a segnare l'assenza. Riprova.");
+      pulse("error");
+      scheduleQuietRefresh();
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function clearStaffAbsence(staffId: string) {
+    const existing = absencesByStaff.get(staffId);
+    if (!existing?.id) return;
+
+    setBusyKey(`absence:${staffId}`);
+    setErr(null);
+    pulse("saving");
+    setAbsences((prev) =>
+      prev.filter((row) => String((row as AnyRow).id ?? "") !== String(existing.id)),
+    );
+
+    try {
+      const { error } = await sb.from("staff_absences").delete().eq("id", existing.id);
+      if (error) throw error;
+      pulse("saved");
+    } catch (e: any) {
+      if (process.env.NODE_ENV !== "production") console.error(e);
+      setErr("Non sono riuscito a togliere l'assenza. Riprova.");
       pulse("error");
       scheduleQuietRefresh();
     } finally {
@@ -2637,6 +2737,7 @@ const cardClass =
         </div>
         ) : null}
 
+        {!simpleMode ? (
         <div className={cx(cardClass, "mt-4 p-4")}>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
@@ -2730,6 +2831,7 @@ const cardClass =
             })}
           </div>
         </div>
+        ) : null}
 
         {err && (
           <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
@@ -2965,6 +3067,233 @@ const cardClass =
           </div>
         ) : null}
 
+        {simpleMode ? (
+          <div className="mt-4 grid gap-3">
+            {loading ? (
+              <div className={cx(cardClass, "p-6 text-sm text-slate-300")}>
+                Caricamento…
+              </div>
+            ) : (
+              deptIds.map((deptId) => {
+                const deptName =
+                  deptId === "NO_DEPT"
+                    ? "Senza reparto"
+                    : (byDept.get(deptId)?.name ?? "Reparto");
+                const people = staffByDept.get(deptId) ?? [];
+                const presets = presetsByDept.get(deptId) ?? [];
+                const preset = presets[0];
+                const serviceWindow = defaultDeptShiftWindow(deptName);
+                const accent = deptAccentClasses(deptId);
+
+                if (!people.length) return null;
+
+                return (
+                  <div
+                    key={`simple:${deptId}`}
+                    className={cx(cardClass, "overflow-hidden ring-1", accent.shell)}
+                  >
+                    <div
+                      className={cx(
+                        "border-b px-4 py-3",
+                        "flex flex-wrap items-center justify-between gap-3",
+                        accent.header,
+                      )}
+                    >
+                      <div>
+                        <div className={cx("text-base font-semibold", accent.title)}>
+                          {deptName}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-300">
+                          Metti chi lavora e l'orario. Chi non c'e, segnalo qui.
+                        </div>
+                      </div>
+                      <div className="rounded-full border border-white/10 bg-black/15 px-3 py-1 text-xs text-white/75">
+                        {people.length} persone
+                      </div>
+                    </div>
+
+                    <div className="divide-y divide-white/10">
+                      {people.map((p) => {
+                        const absence = absencesByStaff.get(p.id);
+                        const isPresent = presentByStaff.has(p.id);
+                        const a0 = findAssignment(p.id, 0);
+                        const hasTurno =
+                          !!a0 &&
+                          minutesBetween(
+                            toHHMM(a0.start_time ?? "00:00"),
+                            toHHMM(a0.end_time ?? "00:00"),
+                          ) > 0;
+                        const baseRole = roleNameFromStaffBase(p);
+                        const startValue = hasTurno
+                          ? toHHMM(a0?.start_time)
+                          : toHHMM(preset?.default_start ?? serviceWindow.start);
+                        const endValue = hasTurno
+                          ? toHHMM(a0?.end_time)
+                          : toHHMM(preset?.default_end ?? serviceWindow.end);
+                        const absenceLabel = absence
+                          ? absenceKindLabel((absence as AnyRow).kind)
+                          : "";
+                        const busy =
+                          busyKey === `${p.id}:0` ||
+                          busyKey === `absence:${p.id}` ||
+                          (a0?.id ? busyKey === `del:${a0.id}` : false);
+
+                        const saveSimpleTurno = (patch: {
+                          start_time?: string;
+                          end_time?: string;
+                        }) =>
+                          upsertAssignment(p.id, 0, {
+                            role: a0?.role ?? baseRole,
+                            area_id: a0?.area_id ?? preset?.default_area_id ?? null,
+                            start_time: patch.start_time ?? startValue,
+                            end_time: patch.end_time ?? endValue,
+                          });
+
+                        return (
+                          <div
+                            key={`simple:${deptId}:${p.id}`}
+                            className="grid gap-3 px-4 py-3 lg:grid-cols-[minmax(180px,1fr)_260px_minmax(260px,1fr)] lg:items-center"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div className="truncate text-sm font-semibold text-white">
+                                  {p.display_name}
+                                </div>
+                                {isPresent ? (
+                                  <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-100">
+                                    Presente
+                                  </span>
+                                ) : null}
+                                {absence ? (
+                                  <span className="rounded-full border border-rose-400/25 bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-100">
+                                    {absenceLabel}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="mt-1 text-xs text-slate-500">{baseRole}</div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <select
+                                className="w-[112px] rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm"
+                                disabled={!!absence || busy}
+                                value={startValue}
+                                onChange={(e) => saveSimpleTurno({ start_time: e.target.value })}
+                                title="Ora inizio"
+                              >
+                                {timeOptions.map((time) => (
+                                  <option key={time} value={time}>
+                                    {time}
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="text-xs text-slate-400">→</span>
+                              <select
+                                className="w-[112px] rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm"
+                                disabled={!!absence || busy}
+                                value={endValue}
+                                onChange={(e) => saveSimpleTurno({ end_time: e.target.value })}
+                                title="Ora fine"
+                              >
+                                {timeOptions.map((time) => (
+                                  <option key={time} value={time}>
+                                    {time}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                              {!hasTurno && !absence ? (
+                                <button
+                                  type="button"
+                                  onClick={() => saveSimpleTurno({})}
+                                  disabled={busy}
+                                  className={cx(
+                                    "rounded-xl border border-cyan-300/25 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-50 transition hover:bg-cyan-500/15",
+                                    busy && "opacity-60 cursor-not-allowed",
+                                  )}
+                                >
+                                  Metti turno
+                                </button>
+                              ) : null}
+
+                              {hasTurno && !absence ? (
+                                <button
+                                  type="button"
+                                  onClick={() => a0?.id && deleteAssignment(a0.id)}
+                                  disabled={busy}
+                                  className={cx(
+                                    "rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10",
+                                    busy && "opacity-60 cursor-not-allowed",
+                                  )}
+                                >
+                                  Togli turno
+                                </button>
+                              ) : null}
+
+                              {absence ? (
+                                <button
+                                  type="button"
+                                  onClick={() => clearStaffAbsence(p.id)}
+                                  disabled={busy}
+                                  className={cx(
+                                    "rounded-xl border border-emerald-300/25 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/15",
+                                    busy && "opacity-60 cursor-not-allowed",
+                                  )}
+                                >
+                                  Lavora
+                                </button>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => setStaffAbsence(p.id, "vacation")}
+                                    disabled={busy}
+                                    className={cx(
+                                      "rounded-xl border border-amber-300/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/15",
+                                      busy && "opacity-60 cursor-not-allowed",
+                                    )}
+                                  >
+                                    Ferie
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setStaffAbsence(p.id, "sick")}
+                                    disabled={busy}
+                                    className={cx(
+                                      "rounded-xl border border-rose-300/25 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/15",
+                                      busy && "opacity-60 cursor-not-allowed",
+                                    )}
+                                  >
+                                    Malattia
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setStaffAbsence(p.id, "other")}
+                                    disabled={busy}
+                                    className={cx(
+                                      "rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10",
+                                      busy && "opacity-60 cursor-not-allowed",
+                                    )}
+                                  >
+                                    Assente
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : null}
+
+        {!simpleMode ? (
         <div className="mt-4 grid gap-3">
           {loading ? (
             <div className={cx(cardClass, "p-6 text-sm text-slate-300")}>
@@ -3763,6 +4092,7 @@ const shouldExpandEditors = showAdv;
             })
           )}
         </div>
+        ) : null}
 
         {/* micro: nessuna dicitura tecnica */}
         <div className="mt-6 text-xs text-slate-500">

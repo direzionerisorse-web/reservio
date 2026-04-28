@@ -820,6 +820,10 @@ Step serio aperto in `N.labor.rules.1`:
 - nella settimana il ristoratore vede prima `Copertura settimana`, giorno messo peggio e CTA `Apri`, mentre tabella completa, preset, filtri, stampa e pannelli Nora avanzati restano dietro `Strumenti`
 - nel Day Planner il ristoratore vede prima `Piano rapido del giorno`, quanti reparti sono scoperti/da rifinire/pronti e il bottone `Sistema reparto`; KPI, regia Nora lunga, modello, duplica e copia restano in vista completa
 - principio vivo: se il locale e sotto pressione, lo staff planning deve partire da una sola domanda pratica, "quale reparto/giorno sistemo adesso?", non da una griglia piena di controlli
+- In `W.staff.planner.3` il Day Planner semplice diventa un vero foglio orari del giorno:
+- per ogni reparto mostra persone, ruolo, orario dalle/alle, bottone `Metti turno`/`Togli turno` e flag rapidi `Ferie`, `Malattia`, `Assente`
+- segnare un'assenza giornaliera crea/aggiorna `staff_absences` su quel giorno e toglie eventuali turni della persona, cosi il piano non resta contraddittorio
+- la vista avanzata resta disponibile da `Strumenti`, ma il primo lavoro del ristoratore e compilare chi lavora e a che ora
 - Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Prompt operativo per il prossimo terminale:
 - riparti dai tre canonici aggiornati

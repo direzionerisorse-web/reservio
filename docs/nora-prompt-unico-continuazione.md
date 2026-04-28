@@ -552,6 +552,7 @@ Prossimo focus consigliato:
 - vincolo operativo: non ingrandire `3_groq_and_rag.ts`; creare o usare file collegati per nuovi segnali Nora
 - backlog da non dimenticare: `N.sources.official.1` dopo Nora proprietaria AI + Brain/Director, con ingestion controllata, provenance, versione, valid_from/valid_to, revisione, citabilita e refresh delle fonti ufficiali/tenant
 - nota staff planning viva: dopo `W.staff.planner.2`, la UI staff deve restare prima semplice e poi potente. Settimana = scegli il giorno messo peggio; giorno = sistema il reparto aperto. Tabella completa, preset, stampa, copia, modelli e pannelli Nora lunghi sono strumenti avanzati, non il primo impatto.
+- dopo `W.staff.planner.3`, il Day Planner semplice deve restare un foglio orari: persona, dalle, alle, metti/togli turno, ferie, malattia, assente. Evitare di rimettere davanti capability, KPI o procedure prima della compilazione reale.
 
 Prima mossa:
 - rileggi i 3 canonici aggiornati
