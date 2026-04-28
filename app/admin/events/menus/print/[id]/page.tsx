@@ -459,38 +459,47 @@ body {
 }
 
 .print-hero {
-  padding: 28px 32px 24px;
+  padding: 28px 32px 26px;
   border-bottom: 1px solid #dbe4ee;
   background:
-    radial-gradient(circle at top right, rgba(14, 165, 233, 0.12), transparent 30%),
-    radial-gradient(circle at top left, rgba(16, 185, 129, 0.10), transparent 28%),
+    radial-gradient(circle at top right, rgba(14, 165, 233, 0.10), transparent 30%),
+    radial-gradient(circle at top left, rgba(16, 185, 129, 0.08), transparent 28%),
     linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
 }
 
 .print-brand {
-  display: flex;
+  display: grid;
+  grid-template-columns: 180px 1fr;
   align-items: center;
-  gap: 16px;
+  gap: 26px;
 }
 
 .print-logo-wrap {
-  width: 82px;
-  height: 82px;
-  border-radius: 22px;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
+  width: 180px;
+  height: 96px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   overflow: hidden;
 }
 
 .print-logo {
+  width: 170px !important;
+  height: 90px !important;
   object-fit: contain;
+  object-position: left center;
 }
 
 .print-logo-fallback {
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 150px;
+  height: 74px;
+  border-radius: 20px;
+  border: 1px solid #dbe4ee;
+  background: #ffffff;
+  font-size: 13px;
   font-weight: 900;
   letter-spacing: 0.22em;
   color: #0f766e;
@@ -498,80 +507,89 @@ body {
 
 .print-kicker {
   font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.22em;
+  font-weight: 950;
+  letter-spacing: 0.24em;
   color: #0f766e;
   text-transform: uppercase;
 }
 
 .print-restaurant {
-  margin-top: 7px;
-  font-size: 27px;
-  line-height: 1.1;
+  margin-top: 8px;
+  font-size: 32px;
+  line-height: 1.05;
   font-weight: 950;
   color: #0f172a;
 }
 
 .print-subtitle {
-  margin-top: 7px;
-  font-size: 13px;
-  color: #64748b;
+  margin-top: 8px;
+  font-size: 14px;
+  color: #475569;
 }
 
 .print-title {
-  margin-top: 26px;
-  text-align: center;
+  margin-top: 30px;
+  text-align: left;
 }
 
 .print-title h1 {
   margin: 0;
-  font-size: 30px;
-  line-height: 1.13;
-  letter-spacing: -0.03em;
+  font-size: 34px;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
   font-weight: 950;
   color: #0f172a;
 }
 
 .print-title p {
   margin: 9px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   color: #64748b;
 }
 
 .print-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  padding: 22px 32px 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 20px 32px 4px;
 }
 
 .print-field {
   border: 1px solid #dbe4ee;
-  border-radius: 17px;
+  border-radius: 16px;
   background: #ffffff;
-  padding: 15px 17px;
-  min-height: 74px;
+  padding: 13px 14px;
+  min-height: 72px;
 }
 
 .print-label {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 900;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.15em;
   color: #0f766e;
   text-transform: uppercase;
 }
 
 .print-value {
   margin-top: 8px;
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.42;
   font-weight: 750;
   color: #0f172a;
   white-space: pre-wrap;
 }
 
 .print-content {
-  padding: 12px 32px 30px;
+  padding: 22px 32px 30px;
+}
+
+.print-menu-heading {
+  margin: 0 0 18px;
+  font-size: 11px;
+  font-weight: 950;
+  letter-spacing: 0.18em;
+  color: #0f766e;
+  text-transform: uppercase;
 }
 
 .print-section {
@@ -581,31 +599,31 @@ body {
   margin-top: 18px;
 }
 
-.print-section:first-child {
+.print-section:first-of-type {
   margin-top: 0;
 }
 
 .print-section-title {
   display: inline-block;
   padding-bottom: 7px;
-  border-bottom: 2px solid #cbd5e1;
+  border-bottom: 2px solid #0f766e;
   color: #0f766e;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 950;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .print-list {
-  margin: 14px 0 0;
-  padding-left: 21px;
+  margin: 15px 0 0;
+  padding-left: 22px;
 }
 
 .print-list li {
-  margin-bottom: 9px;
-  color: #1e293b;
-  font-size: 15px;
-  line-height: 1.58;
+  margin-bottom: 10px;
+  color: #0f172a;
+  font-size: 16px;
+  line-height: 1.62;
 }
 
 .print-notes {
@@ -621,20 +639,21 @@ body {
 }
 
 .print-quote {
-  margin: 16px 32px 8px;
-  border: 1px solid #bfdbfe;
+  break-inside: avoid;
+  margin: 24px 0 0;
+  border: 1px solid #e2e8f0;
   border-radius: 18px;
-  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
-  padding: 16px 18px;
+  background: #fbfdff;
+  padding: 13px 15px;
 }
 
 .print-quote-title {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 950;
   letter-spacing: 0.16em;
-  color: #1d4ed8;
+  color: #64748b;
   text-transform: uppercase;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .print-quote-line {
@@ -642,10 +661,10 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 7px 0;
-  border-top: 1px solid #dbeafe;
-  font-size: 14px;
-  color: #334155;
+  padding: 5px 0;
+  border-top: 1px solid #eef2f7;
+  font-size: 12.5px;
+  color: #475569;
 }
 
 .print-quote-line:first-of-type {
@@ -912,8 +931,8 @@ body {
                         <Image
                           src={restaurantLogoUrl}
                           alt="Logo ristorante"
-                          width={72}
-                          height={72}
+                          width={170}
+                          height={90}
                           className="print-logo"
                           unoptimized
                         />
@@ -946,50 +965,54 @@ body {
                   <PrintField label="Pax previsti" value={guests} />
                 </div>
 
-                {notesData.quoteLines.length ? (
-                  <div className="print-quote">
-                    <div className="print-quote-title">Prospetto economico</div>
-
-                    {notesData.quoteLines.map((line, index) => (
-                      <div
-                        className="print-quote-line"
-                        key={`quote-line:${index}`}
-                      >
-                        <span>{line}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-
                 <div className="print-content">
                   {notesData.cleanNotes ? (
                     <div className="print-notes">{notesData.cleanNotes}</div>
                   ) : null}
 
                   {menuSections.length ? (
-                    menuSections.map((section, sectionIndex) => (
-                      <section
-                        className="print-section"
-                        key={`menu-section:${section.title}:${sectionIndex}`}
-                      >
-                        <div className="print-section-title">
-                          {section.title}
-                        </div>
+                    <>
+                      <div className="print-menu-heading">Menu proposto</div>
 
-                        <ul className="print-list">
-                          {section.items.map((item, itemIndex) => (
-                            <li
-                              key={`menu-item:${section.title}:${itemIndex}`}
-                            >
-                              {item}
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    ))
+                      {menuSections.map((section, sectionIndex) => (
+                        <section
+                          className="print-section"
+                          key={`menu-section:${section.title}:${sectionIndex}`}
+                        >
+                          <div className="print-section-title">
+                            {section.title}
+                          </div>
+
+                          <ul className="print-list">
+                            {section.items.map((item, itemIndex) => (
+                              <li
+                                key={`menu-item:${section.title}:${itemIndex}`}
+                              >
+                                {item}
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      ))}
+                    </>
                   ) : (
                     <div className="print-notes">Nessuna voce menu inserita.</div>
                   )}
+
+                  {notesData.quoteLines.length ? (
+                    <div className="print-quote">
+                      <div className="print-quote-title">Prospetto economico</div>
+
+                      {notesData.quoteLines.map((line, index) => (
+                        <div
+                          className="print-quote-line"
+                          key={`quote-line:${index}`}
+                        >
+                          <span>{line}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
 
                   {safeStr(inquiryRow?.message, 12000) ? (
                     <div className="print-notes mt-4">
