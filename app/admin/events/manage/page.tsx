@@ -1374,11 +1374,129 @@ function CalendarMonthView({
   );
 }
 
+function DayEventCompactCard({
+  item,
+}: {
+  item: Inquiry;
+}) {
+  const whatsAppHref = getWhatsAppHref(item);
+  const areaLabel = getAreaLabel(item);
+  const eventTypeLabel = getEventTypeLabel(item);
+  const lane = getWorkLane(item.status);
+
+  const laneClass =
+    lane === "confirmed"
+      ? "border-emerald-400/22 bg-emerald-500/[0.055]"
+      : lane === "working"
+        ? "border-sky-400/22 bg-sky-500/[0.055]"
+        : lane === "archived"
+          ? "border-slate-400/14 bg-slate-500/[0.035] opacity-70"
+          : "border-amber-400/22 bg-amber-500/[0.055]";
+
+  return (
+    <article
+      className={cx(
+        "rounded-2xl border p-3 transition hover:bg-white/[0.055]",
+        laneClass,
+      )}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className={cx("h-2.5 w-2.5 rounded-full", statusDotCls(item.status))} />
+            <span className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
+              {statusLabel(item.status)}
+            </span>
+          </div>
+
+          <h3 className="mt-1 truncate text-base font-black text-slate-50">
+            {item.full_name || "Cliente da definire"}
+          </h3>
+
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+            <span>{eventTypeLabel}</span>
+            {areaLabel ? (
+              <>
+                <span>•</span>
+                <span>{areaLabel}</span>
+              </>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="shrink-0 rounded-xl border border-white/10 bg-black/18 px-3 py-2 text-right">
+          <div className="text-xs font-black text-cyan-100">
+            {formatTimeLabel(item.preferred_time)}
+          </div>
+          <div className="mt-0.5 text-[10px] font-semibold text-slate-500">
+            ora
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="rounded-xl border border-white/10 bg-black/14 px-3 py-2">
+          <div className="text-[10px] font-black uppercase tracking-[0.13em] text-slate-500">
+            Pax
+          </div>
+          <div className="mt-0.5 text-sm font-black text-slate-100">
+            {typeof item.guests_total === "number" ? item.guests_total : "Da definire"}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-white/10 bg-black/14 px-3 py-2">
+          <div className="text-[10px] font-black uppercase tracking-[0.13em] text-slate-500">
+            Contatto
+          </div>
+          <div className="mt-0.5 truncate text-sm font-black text-slate-100">
+            {item.phone || item.email || "Mancante"}
+          </div>
+        </div>
+      </div>
+
+      {item.message ? (
+        <p className="mt-3 line-clamp-2 rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2 text-xs leading-5 text-slate-300">
+          {item.message}
+        </p>
+      ) : null}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link
+          href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
+          prefetch={false}
+          className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2 text-xs font-bold text-cyan-100 transition hover:bg-cyan-500/18"
+        >
+          <FileText className="h-3.5 w-3.5" />
+          Scheda
+        </Link>
+
+        {whatsAppHref ? (
+          <a
+            href={whatsAppHref}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-100 transition hover:bg-emerald-500/18"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            WhatsApp
+          </a>
+        ) : null}
+
+        <Link
+          href={getMenuBuilderHref(item)}
+          prefetch={false}
+          className="ml-auto inline-flex items-center gap-2 rounded-xl border border-violet-400/25 bg-violet-500/10 px-3 py-2 text-xs font-bold text-violet-100 transition hover:bg-violet-500/18"
+        >
+          <UtensilsCrossed className="h-3.5 w-3.5" />
+          Menu
+        </Link>
+      </div>
+    </article>
+  );
+}
 function SelectedDayPanel({
   selectedDate,
   rows,
-  expandedIds,
-  onToggleCard,
 }: {
   selectedDate: string;
   rows: Inquiry[];
@@ -1406,68 +1524,66 @@ function SelectedDayPanel({
 
   return (
     <aside className="flex min-h-[300px] flex-col rounded-2xl bg-white/5 p-4 shadow-md">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-white">
-          {selectedDate
-            ? `Eventi ${formatDateLabel(selectedDate)}`
-            : "Seleziona un giorno"}
-        </h2>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-500/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-cyan-100">
+            <Calendar className="h-3.5 w-3.5" />
+            Giorno
+          </div>
+
+          <h2 className="mt-3 text-xl font-black capitalize text-white">
+            {formatDateLabel(selectedDate)}
+          </h2>
+        </div>
 
         <Link
           href="/admin/events/new"
           prefetch={false}
-          className="rounded-lg bg-cyan-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-cyan-700"
+          className="rounded-xl border border-emerald-400/25 bg-emerald-500/12 px-3 py-2 text-xs font-bold text-emerald-100 transition hover:bg-emerald-500/18"
         >
-          + Nuovo preventivo
+          + Nuovo
         </Link>
       </div>
 
-      <div className="mb-3 grid grid-cols-3 gap-2">
-        <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-3">
-          <p className="text-[11px] uppercase tracking-wide text-slate-400">
+      <div className="mb-4 grid grid-cols-3 gap-2">
+        <div className="rounded-xl border border-cyan-400/18 bg-cyan-500/[0.08] px-3 py-2">
+          <p className="text-[10px] font-black uppercase tracking-[0.13em] text-cyan-200/75">
             Eventi
           </p>
-          <p className="mt-1 text-2xl font-bold text-white">
-            {selectedRows.length}
-          </p>
+          <p className="mt-1 text-xl font-black text-white">{selectedRows.length}</p>
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-3">
-          <p className="text-[11px] uppercase tracking-wide text-slate-400">
+        <div className="rounded-xl border border-emerald-400/18 bg-emerald-500/[0.08] px-3 py-2">
+          <p className="text-[10px] font-black uppercase tracking-[0.13em] text-emerald-200/75">
             Pax
           </p>
-          <p className="mt-1 text-2xl font-bold text-white">{pax}</p>
+          <p className="mt-1 text-xl font-black text-white">{pax}</p>
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-3">
-          <p className="text-[11px] uppercase tracking-wide text-slate-400">
+        <div className="rounded-xl border border-amber-400/18 bg-amber-500/[0.08] px-3 py-2">
+          <p className="text-[10px] font-black uppercase tracking-[0.13em] text-amber-200/75">
             Da fare
           </p>
-          <p className="mt-1 text-2xl font-bold text-white">{todo}</p>
+          <p className="mt-1 text-xl font-black text-white">{todo}</p>
         </div>
       </div>
 
       {selectedRows.length === 0 ? (
-        <div className="space-y-3 text-sm text-slate-400">
+        <div className="rounded-2xl border border-dashed border-white/10 bg-black/14 p-5 text-sm text-slate-400">
           <p>Nessun evento per questo giorno.</p>
 
           <Link
             href="/admin/events/new"
             prefetch={false}
-            className="inline-flex rounded-lg border border-white/10 bg-white/10 px-3 py-2 font-semibold text-cyan-300 transition hover:bg-white/15"
+            className="mt-4 inline-flex rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm font-bold text-cyan-200 transition hover:bg-white/15"
           >
             Crea nuovo preventivo
           </Link>
         </div>
       ) : (
-        <div className="max-h-[540px] space-y-3 overflow-y-auto">
+        <div className="max-h-[620px] space-y-3 overflow-y-auto pr-1">
           {selectedRows.map((item) => (
-            <InquiryCard
-              key={item.id}
-              item={item}
-              expanded={expandedIds.has(item.id)}
-              onToggle={() => onToggleCard(item.id)}
-            />
+            <DayEventCompactCard key={item.id} item={item} />
           ))}
         </div>
       )}
@@ -1974,12 +2090,12 @@ export default function EventsManagePage() {
             onToday={goToToday}
           />
 
-          <SelectedDayPanel
-            selectedDate={selectedCalendarDate}
-            rows={filteredRows}
-            expandedIds={expandedIds}
-            onToggleCard={toggleCard}
-          />
+        <SelectedDayPanel
+  selectedDate={selectedCalendarDate}
+  rows={filteredRows}
+  expandedIds={expandedIds}
+  onToggleCard={toggleCard}
+/>
         </section>
       ) : (
         <>
