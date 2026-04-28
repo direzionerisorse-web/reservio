@@ -1034,7 +1034,426 @@ function buildPdfPrintHtml(params: {
 </html>
   `;
 }
+function PrintOnlyMenuDocument({
+  restaurantName,
+  logoUrl,
+  menuName,
+  clientName,
+  eventDate,
+  guests,
+  adults,
+  children,
+  adultPrice,
+  childPrice,
+  quoteTotal,
+  deposit,
+  balance,
+  notes,
+  sections,
+}: {
+  restaurantName: string;
+  logoUrl: string;
+  menuName: string;
+  clientName: string;
+  eventDate: string;
+  guests: string;
+  adults: string;
+  children: string;
+  adultPrice: string;
+  childPrice: string;
+  quoteTotal: string;
+  deposit: string;
+  balance: string;
+  notes: string;
+  sections: MenuSection[];
+}) {
+  return (
+    <div className="hidden print:block">
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: A4;
+            margin: 14mm;
+          }
 
+          html,
+          body {
+            background: white !important;
+          }
+
+          body * {
+            visibility: hidden !important;
+          }
+
+          .wepax-print-document,
+          .wepax-print-document * {
+            visibility: visible !important;
+          }
+
+          .wepax-print-document {
+            position: absolute !important;
+            inset: 0 auto auto 0 !important;
+            width: 100% !important;
+            background: white !important;
+            color: #0f172a !important;
+            font-family: Inter, "Segoe UI", Arial, sans-serif !important;
+          }
+
+          .wepax-print-page {
+            width: 100%;
+            min-height: 100vh;
+            padding: 0;
+          }
+
+          .wepax-print-card {
+            border: 1px solid #dbe4ee;
+            border-radius: 22px;
+            overflow: hidden;
+          }
+
+          .wepax-print-hero {
+            padding: 26px 30px 22px;
+            border-bottom: 1px solid #dbe4ee;
+            background:
+              radial-gradient(circle at top right, rgba(14, 165, 233, 0.12), transparent 30%),
+              linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+          }
+
+          .wepax-print-brand {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+          }
+
+          .wepax-print-logo-wrap {
+            width: 78px;
+            height: 78px;
+            border-radius: 20px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            flex-shrink: 0;
+          }
+
+          .wepax-print-logo {
+            max-width: 70px;
+            max-height: 70px;
+            object-fit: contain;
+          }
+
+          .wepax-print-logo-fallback {
+            font-size: 12px;
+            font-weight: 900;
+            letter-spacing: 0.2em;
+            color: #0f766e;
+          }
+
+          .wepax-print-kicker {
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.2em;
+            color: #0f766e;
+            text-transform: uppercase;
+          }
+
+          .wepax-print-restaurant {
+            margin-top: 7px;
+            font-size: 26px;
+            line-height: 1.15;
+            font-weight: 900;
+            color: #0f172a;
+          }
+
+          .wepax-print-subtitle {
+            margin-top: 6px;
+            font-size: 13px;
+            color: #64748b;
+          }
+
+          .wepax-print-title {
+            margin-top: 26px;
+            text-align: center;
+          }
+
+          .wepax-print-title h1 {
+            margin: 0;
+            font-size: 29px;
+            line-height: 1.15;
+            font-weight: 900;
+            color: #0f172a;
+          }
+
+          .wepax-print-title p {
+            margin: 8px 0 0;
+            font-size: 13px;
+            color: #64748b;
+          }
+
+          .wepax-print-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            padding: 22px 30px 10px;
+          }
+
+          .wepax-print-field {
+            border: 1px solid #dbe4ee;
+            border-radius: 16px;
+            background: #ffffff;
+            padding: 14px 16px;
+            min-height: 72px;
+          }
+
+          .wepax-print-label {
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.16em;
+            color: #0f766e;
+            text-transform: uppercase;
+          }
+
+          .wepax-print-value {
+            margin-top: 7px;
+            font-size: 15px;
+            line-height: 1.45;
+            font-weight: 700;
+            color: #0f172a;
+          }
+
+          .wepax-print-quote {
+            margin: 16px 30px 8px;
+            border: 1px solid #bfdbfe;
+            border-radius: 18px;
+            background: #eff6ff;
+            padding: 16px 18px;
+          }
+
+          .wepax-print-quote-title {
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.16em;
+            color: #1d4ed8;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+          }
+
+          .wepax-print-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 7px 0;
+            border-top: 1px solid #dbeafe;
+            font-size: 14px;
+            color: #334155;
+          }
+
+          .wepax-print-row:first-of-type {
+            border-top: 0;
+          }
+
+          .wepax-print-row strong {
+            color: #0f172a;
+          }
+
+          .wepax-print-total {
+            margin-top: 9px;
+            padding-top: 12px;
+            border-top: 2px solid #bfdbfe;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            font-size: 18px;
+            font-weight: 900;
+            color: #0f172a;
+          }
+
+          .wepax-print-content {
+            padding: 10px 30px 28px;
+          }
+
+          .wepax-print-notes {
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            background: #f8fafc;
+            padding: 15px 17px;
+            margin-bottom: 18px;
+            color: #334155;
+            font-size: 14px;
+            line-height: 1.65;
+            white-space: pre-wrap;
+          }
+
+          .wepax-print-section {
+            break-inside: avoid;
+            border-top: 1px solid #dbe4ee;
+            padding-top: 16px;
+            margin-top: 16px;
+          }
+
+          .wepax-print-section:first-child {
+            margin-top: 0;
+          }
+
+          .wepax-print-section-title {
+            display: inline-block;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #cbd5e1;
+            color: #0f766e;
+            font-size: 13px;
+            font-weight: 900;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+          }
+
+          .wepax-print-list {
+            margin: 12px 0 0;
+            padding-left: 20px;
+          }
+
+          .wepax-print-list li {
+            margin-bottom: 8px;
+            color: #1e293b;
+            font-size: 15px;
+            line-height: 1.55;
+          }
+
+          .wepax-print-footer {
+            border-top: 1px solid #dbe4ee;
+            text-align: center;
+            padding: 15px 20px 18px;
+            color: #94a3b8;
+            font-size: 11px;
+          }
+        }
+      `}</style>
+
+      <main className="wepax-print-document">
+        <div className="wepax-print-page">
+          <section className="wepax-print-card">
+            <div className="wepax-print-hero">
+              <div className="wepax-print-brand">
+                <div className="wepax-print-logo-wrap">
+                  {logoUrl ? (
+  // eslint-disable-next-line @next/next/no-img-element
+  <img
+    className="wepax-print-logo"
+    src={logoUrl}
+    alt="Logo ristorante"
+  />
+) : (
+  <div className="wepax-print-logo-fallback">MENU</div>
+)}
+                </div>
+
+                <div>
+                  <div className="wepax-print-kicker">Proposta menu cliente</div>
+                  <div className="wepax-print-restaurant">{restaurantName}</div>
+                  <div className="wepax-print-subtitle">
+                    Menu preparato per l’evento
+                  </div>
+                </div>
+              </div>
+
+              <div className="wepax-print-title">
+                <h1>{menuName || "Menu evento"}</h1>
+                <p>Documento pronto per stampa o salvataggio in PDF</p>
+              </div>
+            </div>
+
+            <div className="wepax-print-grid">
+              <div className="wepax-print-field">
+                <div className="wepax-print-label">Cliente</div>
+                <div className="wepax-print-value">{clientName}</div>
+              </div>
+
+              <div className="wepax-print-field">
+                <div className="wepax-print-label">Data evento</div>
+                <div className="wepax-print-value">{eventDate}</div>
+              </div>
+
+              <div className="wepax-print-field">
+                <div className="wepax-print-label">Pax previsti</div>
+                <div className="wepax-print-value">{guests}</div>
+              </div>
+
+              <div className="wepax-print-field">
+                <div className="wepax-print-label">Tipo documento</div>
+                <div className="wepax-print-value">Proposta menu cliente</div>
+              </div>
+            </div>
+
+            <div className="wepax-print-quote">
+              <div className="wepax-print-quote-title">Prospetto economico</div>
+
+              <div className="wepax-print-row">
+                <span>
+                  Adulti: {adults} × {adultPrice}
+                </span>
+                <strong>{adultPrice}</strong>
+              </div>
+
+              <div className="wepax-print-row">
+                <span>
+                  Bambini: {children} × {childPrice}
+                </span>
+                <strong>{childPrice}</strong>
+              </div>
+
+              <div className="wepax-print-row">
+                <span>Acconto indicato</span>
+                <strong>{deposit}</strong>
+              </div>
+
+              <div className="wepax-print-row">
+                <span>Saldo previsto</span>
+                <strong>{balance}</strong>
+              </div>
+
+              <div className="wepax-print-total">
+                <span>Totale preventivo</span>
+                <span>{quoteTotal}</span>
+              </div>
+            </div>
+
+            <div className="wepax-print-content">
+              {notes.trim() ? (
+                <div className="wepax-print-notes">{notes}</div>
+              ) : null}
+
+              {sections.map((section, sectionIndex) => (
+                <section
+                  key={`print-section:${section.title}:${sectionIndex}`}
+                  className="wepax-print-section"
+                >
+                  <div className="wepax-print-section-title">
+                    {section.title}
+                  </div>
+
+                  <ul className="wepax-print-list">
+                    {section.items.map((item, itemIndex) => (
+                      <li key={`print-item:${section.title}:${itemIndex}`}>
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+
+            <footer className="wepax-print-footer">
+              Documento preparato con WePAX
+            </footer>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
 function SummaryBox({
   label,
   value,
@@ -2123,7 +2542,36 @@ export default function EventMenuBuilderPage() {
   const saveLabel = existingMenuId ? "Aggiorna menu" : "Salva menu";
 
   return (
-    <div className="mx-auto max-w-7xl print:max-w-none">
+    <>
+      <PrintOnlyMenuDocument
+        restaurantName={resolvedRestaurantName}
+        logoUrl={resolvedRestaurantLogoUrl}
+        menuName={menuName || "Menu evento"}
+        clientName={displayClientName || quickFullName || "Cliente da definire"}
+        eventDate={formatEventDate(displayEventDate || quickEventDate)}
+        guests={
+          displayGuests ||
+          (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "") ||
+          "Da definire"
+        }
+        adults={String(quickAdultsCount)}
+        children={String(quickChildrenCount)}
+        adultPrice={
+          adultPriceNumber > 0 ? formatEuro(adultPriceNumber) : "Da definire"
+        }
+        childPrice={
+          childPriceNumber > 0 ? formatEuro(childPriceNumber) : "Da definire"
+        }
+        quoteTotal={quoteTotal > 0 ? formatEuro(quoteTotal) : "Da definire"}
+        deposit={
+          depositNumber > 0 ? formatEuro(depositNumber) : "Nessun acconto indicato"
+        }
+        balance={quoteTotal > 0 ? formatEuro(quoteBalance) : "Da definire"}
+        notes={menuNotes.trim()}
+        sections={menuSections}
+      />
+
+      <div className="mx-auto max-w-7xl print:hidden">
       <header className="mb-6 overflow-hidden rounded-[2.25rem] border border-white/10 bg-gradient-to-br from-slate-900/92 via-slate-950 to-black p-5 shadow-[0_24px_70px_rgba(0,0,0,0.24)] print:hidden">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div>
@@ -2792,6 +3240,7 @@ export default function EventMenuBuilderPage() {
           </section>
         </aside>
       </section>
-    </div>
+      </div>
+    </>
   );
 }
