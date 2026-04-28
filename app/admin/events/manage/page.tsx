@@ -13,6 +13,8 @@ import {
   CalendarRange,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Clock3,
   ExternalLink,
@@ -67,6 +69,15 @@ type BoardColumnDef = {
   badgeClass: string;
   stripeClass: string;
   titleClass: string;
+};
+
+type CalendarDayCell = {
+  key: string;
+  dayNumber: number;
+  inCurrentMonth: boolean;
+  isToday: boolean;
+  items: Inquiry[];
+  pax: number;
 };
 
 function cx(...parts: Array<string | false | null | undefined>) {
@@ -341,17 +352,44 @@ function getSearchIndex(item: Inquiry): string {
   );
 }
 
+function toLocalDateKey(date: Date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function parseDateKey(dateKey: string) {
+  const match = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
+    return null;
+  }
+
+  return new Date(y, m - 1, d);
+}
+
+function getTodayKey() {
+  return toLocalDateKey(new Date());
+}
+
 function groupDateKind(date: string | null): Exclude<TimeFilter, "all" | "work"> {
   if (!date) return "future";
 
-  const today = new Date();
-  const d = new Date(`${date}T12:00:00`);
+  const todayKey = getTodayKey();
+  const d = parseDateKey(date);
 
-  const todayStr = today.toISOString().slice(0, 10);
-  const dStr = d.toISOString().slice(0, 10);
+  if (!d) return "future";
 
-  if (dStr === todayStr) return "today";
-  if (dStr < todayStr) return "past";
+  const dStr = toLocalDateKey(d);
+
+  if (dStr === todayKey) return "today";
+  if (dStr < todayKey) return "past";
   return "future";
 }
 
@@ -444,20 +482,38 @@ function laneSoftHeaderClass(status: string | null) {
   return "from-amber-500/[0.10] via-white/[0.035] to-transparent";
 }
 
+function calendarPillClass(status: string | null) {
+  const lane = getWorkLane(status);
+
+  if (lane === "confirmed") {
+    return "border-emerald-400/30 bg-emerald-500/20 text-emerald-50";
+  }
+
+  if (lane === "working") {
+    return "border-sky-400/30 bg-sky-500/20 text-sky-50";
+  }
+
+  if (lane === "archived") {
+    return "border-slate-400/20 bg-slate-500/16 text-slate-300";
+  }
+
+  return "border-amber-400/30 bg-amber-500/20 text-amber-50";
+}
+
 function formatDateLabel(date: string | null) {
   const s = String(date || "").trim();
   if (!s || s === "9999-12-31") return "Data da definire";
 
-  const d = new Date(`${s}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return s;
+  const d = parseDateKey(s);
+  if (!d) return s;
 
   const today = new Date();
   const tomorrow = new Date();
   tomorrow.setDate(today.getDate() + 1);
 
-  const key = d.toISOString().slice(0, 10);
-  const todayKey = today.toISOString().slice(0, 10);
-  const tomorrowKey = tomorrow.toISOString().slice(0, 10);
+  const key = toLocalDateKey(d);
+  const todayKey = toLocalDateKey(today);
+  const tomorrowKey = toLocalDateKey(tomorrow);
 
   if (key === todayKey) {
     return `Oggi, ${d.toLocaleDateString("it-IT", {
@@ -504,6 +560,13 @@ function formatTimeLabel(time: string | null) {
   if (!match) return s;
 
   return `${String(match[1]).padStart(2, "0")}:${match[2]}`;
+}
+
+function formatMonthLabel(cursor: Date) {
+  return cursor.toLocaleDateString("it-IT", {
+    month: "long",
+    year: "numeric",
+  });
 }
 
 function sortTime(a: string | null, b: string | null) {
@@ -628,32 +691,6 @@ function getBookingsHref(item: Inquiry) {
   return `/admin/events/bookings?${qp.toString()}`;
 }
 
-function groupRowsByDate(rows: Inquiry[]) {
-  const map = new Map<string, Inquiry[]>();
-
-  for (const row of rows) {
-    const key = String(row.preferred_date || "9999-12-31").trim() || "9999-12-31";
-    const current = map.get(key) || [];
-    current.push(row);
-    map.set(key, current);
-  }
-
-  const keys = Array.from(map.keys()).sort(compareDateGroups);
-
-  return keys.map((dateKey) => {
-    const list = [...(map.get(dateKey) || [])].sort((a, b) => {
-      const byTime = sortTime(a.preferred_time, b.preferred_time);
-      if (byTime !== 0) return byTime;
-
-      const ta = a.updated_at ? new Date(a.updated_at).getTime() : 0;
-      const tb = b.updated_at ? new Date(b.updated_at).getTime() : 0;
-      return tb - ta;
-    });
-
-    return { dateKey, list };
-  });
-}
-
 function getInitials(name: string | null) {
   const raw = String(name || "").trim();
   if (!raw) return "CL";
@@ -666,6 +703,44 @@ function getInitials(name: string | null) {
   }
 
   return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
+}
+
+function getCalendarCells(cursor: Date, rows: Inquiry[]): CalendarDayCell[] {
+  const firstOfMonth = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+  const startOffset = (firstOfMonth.getDay() + 6) % 7;
+  const start = new Date(firstOfMonth);
+  start.setDate(firstOfMonth.getDate() - startOffset);
+
+  const todayKey = getTodayKey();
+  const cells: CalendarDayCell[] = [];
+
+  for (let i = 0; i < 42; i += 1) {
+    const date = new Date(start);
+    date.setDate(start.getDate() + i);
+
+    const key = toLocalDateKey(date);
+    const items = rows
+      .filter((row) => row.preferred_date === key)
+      .sort((a, b) => {
+        const byTime = sortTime(a.preferred_time, b.preferred_time);
+        if (byTime !== 0) return byTime;
+
+        const ta = a.updated_at ? new Date(a.updated_at).getTime() : 0;
+        const tb = b.updated_at ? new Date(b.updated_at).getTime() : 0;
+        return tb - ta;
+      });
+
+    cells.push({
+      key,
+      dayNumber: date.getDate(),
+      inCurrentMonth: date.getMonth() === cursor.getMonth(),
+      isToday: key === todayKey,
+      items,
+      pax: items.reduce((sum, item) => sum + (item.guests_total || 0), 0),
+    });
+  }
+
+  return cells;
 }
 
 function FilterButton({
@@ -864,7 +939,9 @@ function InquiryCard({
 
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className={cx("h-2.5 w-2.5 rounded-full", statusDotCls(item.status))} />
+                <span
+                  className={cx("h-2.5 w-2.5 rounded-full", statusDotCls(item.status))}
+                />
                 <span className="truncate text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
                   Cliente
                 </span>
@@ -1158,48 +1235,257 @@ function BoardColumn({
   );
 }
 
-function CalendarDateSection({
-  dateKey,
-  list,
-  expandedIds,
-  onToggleCard,
+function CalendarMonthView({
+  rows,
+  cursor,
+  selectedDate,
+  onSelectDate,
+  onPrevMonth,
+  onNextMonth,
+  onToday,
 }: {
-  dateKey: string;
-  list: Inquiry[];
-  expandedIds: Set<string>;
-  onToggleCard: (id: string) => void;
+  rows: Inquiry[];
+  cursor: Date;
+  selectedDate: string;
+  onSelectDate: (dateKey: string) => void;
+  onPrevMonth: () => void;
+  onNextMonth: () => void;
+  onToday: () => void;
 }) {
-  if (!list.length) return null;
+  const cells = useMemo(() => getCalendarCells(cursor, rows), [cursor, rows]);
 
   return (
-    <section className="mt-5 rounded-[1.8rem] border border-white/10 bg-white/[0.035] p-4">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <div className="rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-2 text-cyan-100">
-            <Calendar className="h-4 w-4" />
+    <section className="overflow-hidden rounded-[1.8rem] border border-white/10 bg-white/[0.035]">
+      <div className="flex flex-col gap-4 border-b border-white/8 bg-gradient-to-r from-cyan-500/[0.10] via-white/[0.03] to-violet-500/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-cyan-100">
+            <CalendarRange className="h-3.5 w-3.5" />
+            Calendario eventi
           </div>
-          <div>
-            <div className="text-base font-black text-slate-50">
-              {formatDateLabel(dateKey)}
-            </div>
-            <div className="text-xs text-slate-500">
-              {list.length} {list.length === 1 ? "evento" : "eventi"}
-            </div>
-          </div>
+          <h2 className="mt-2 text-2xl font-black capitalize tracking-tight text-slate-50">
+            {formatMonthLabel(cursor)}
+          </h2>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onPrevMonth}
+            className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-black/15 px-3 py-2 text-sm font-bold text-slate-200 transition hover:bg-white/[0.08]"
+            title="Mese precedente"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onToday}
+            className="inline-flex items-center gap-2 rounded-2xl border border-cyan-400/25 bg-cyan-500/10 px-4 py-2 text-sm font-bold text-cyan-100 transition hover:bg-cyan-500/18"
+          >
+            Oggi
+          </button>
+
+          <button
+            type="button"
+            onClick={onNextMonth}
+            className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-black/15 px-3 py-2 text-sm font-bold text-slate-200 transition hover:bg-white/[0.08]"
+            title="Mese successivo"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {list.map((item) => (
-          <InquiryCard
-            key={item.id}
-            item={item}
-            expanded={expandedIds.has(item.id)}
-            onToggle={() => onToggleCard(item.id)}
-          />
+      <div className="grid grid-cols-7 gap-1.5 p-4 pb-2 text-center text-[11px] font-black uppercase tracking-[0.14em] text-slate-500">
+        {["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"].map((day) => (
+          <div key={day}>{day}</div>
         ))}
       </div>
+
+      <div className="grid grid-cols-7 gap-1.5 p-4 pt-1">
+        {cells.map((cell) => {
+          const selected = cell.key === selectedDate;
+          const visiblePills = cell.items.slice(0, 3);
+          const hiddenCount = Math.max(0, cell.items.length - visiblePills.length);
+
+          return (
+            <button
+              key={cell.key}
+              type="button"
+              onClick={() => onSelectDate(cell.key)}
+              className={cx(
+                "group min-h-[116px] rounded-2xl border p-2 text-left transition",
+                selected
+                  ? "border-cyan-300/55 bg-cyan-500/[0.13] shadow-[0_0_30px_rgba(34,211,238,0.12)]"
+                  : cell.items.length
+                    ? "border-white/12 bg-slate-950/45 hover:border-cyan-300/30 hover:bg-white/[0.055]"
+                    : "border-white/8 bg-slate-950/24 hover:bg-white/[0.035]",
+                !cell.inCurrentMonth && "opacity-45",
+              )}
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span
+                  className={cx(
+                    "inline-flex h-7 w-7 items-center justify-center rounded-xl text-sm font-black",
+                    cell.isToday
+                      ? "bg-emerald-400 text-slate-950"
+                      : selected
+                        ? "bg-cyan-300/20 text-cyan-50"
+                        : "text-slate-300",
+                  )}
+                >
+                  {cell.dayNumber}
+                </span>
+
+                {cell.items.length ? (
+                  <span className="rounded-full border border-cyan-400/20 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-black text-cyan-100">
+                    {cell.items.length}
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-white/8 bg-white/[0.025] px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                    0
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                {visiblePills.map((item) => (
+                  <div
+                    key={`calendar-pill:${cell.key}:${item.id}`}
+                    className={cx(
+                      "truncate rounded-xl border px-2 py-1 text-[11px] font-bold",
+                      calendarPillClass(item.status),
+                    )}
+                  >
+                    {formatTimeLabel(item.preferred_time)} ·{" "}
+                    {item.full_name || "Cliente"}
+                  </div>
+                ))}
+
+                {hiddenCount > 0 ? (
+                  <div className="rounded-xl border border-white/10 bg-white/[0.035] px-2 py-1 text-[11px] font-bold text-slate-300">
+                    +{hiddenCount} altri
+                  </div>
+                ) : null}
+              </div>
+
+              {cell.pax > 0 ? (
+                <div className="mt-2 text-[11px] font-bold text-emerald-100">
+                  {cell.pax} pax
+                </div>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
     </section>
+  );
+}
+
+function SelectedDayPanel({
+  selectedDate,
+  rows,
+  expandedIds,
+  onToggleCard,
+}: {
+  selectedDate: string;
+  rows: Inquiry[];
+  expandedIds: Set<string>;
+  onToggleCard: (id: string) => void;
+}) {
+  const selectedRows = useMemo(() => {
+    return rows
+      .filter((row) => row.preferred_date === selectedDate)
+      .sort((a, b) => {
+        const byTime = sortTime(a.preferred_time, b.preferred_time);
+        if (byTime !== 0) return byTime;
+
+        const ta = a.updated_at ? new Date(a.updated_at).getTime() : 0;
+        const tb = b.updated_at ? new Date(b.updated_at).getTime() : 0;
+        return tb - ta;
+      });
+  }, [rows, selectedDate]);
+
+  const pax = selectedRows.reduce((sum, item) => sum + (item.guests_total || 0), 0);
+  const todo = selectedRows.filter((item) => {
+    const lane = getWorkLane(item.status);
+    return lane === "new" || lane === "working";
+  }).length;
+  const confirmed = selectedRows.filter(
+    (item) => getWorkLane(item.status) === "confirmed",
+  ).length;
+
+  return (
+    <aside className="overflow-hidden rounded-[1.8rem] border border-white/10 bg-white/[0.035]">
+      <div className="border-b border-white/8 bg-gradient-to-r from-slate-900/90 to-slate-950 p-4">
+        <div className="inline-flex items-center gap-2 rounded-full border border-violet-400/20 bg-violet-500/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-violet-100">
+          <Calendar className="h-3.5 w-3.5" />
+          Giorno selezionato
+        </div>
+
+        <h2 className="mt-3 text-xl font-black text-slate-50">
+          {formatDateLabel(selectedDate)}
+        </h2>
+
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <CompactFact
+            icon={<FileText className="h-3 w-3" />}
+            label="Eventi"
+            value={String(selectedRows.length)}
+            tone="cyan"
+          />
+          <CompactFact
+            icon={<Users2 className="h-3 w-3" />}
+            label="Pax"
+            value={String(pax)}
+            tone="emerald"
+          />
+          <CompactFact
+            icon={<Clock3 className="h-3 w-3" />}
+            label="Da fare"
+            value={String(todo)}
+            tone="amber"
+          />
+        </div>
+
+        {confirmed > 0 ? (
+          <div className="mt-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-100">
+            {confirmed} {confirmed === 1 ? "evento confermato" : "eventi confermati"}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="max-h-[760px] space-y-3 overflow-auto p-4">
+        {selectedRows.length ? (
+          selectedRows.map((item) => (
+            <InquiryCard
+              key={item.id}
+              item={item}
+              expanded={expandedIds.has(item.id)}
+              onToggle={() => onToggleCard(item.id)}
+            />
+          ))
+        ) : (
+          <div className="rounded-3xl border border-dashed border-white/10 bg-black/15 p-6 text-center">
+            <CalendarRange className="mx-auto h-8 w-8 text-slate-500" />
+            <h3 className="mt-3 text-base font-black text-slate-100">
+              Nessun evento in questo giorno
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-slate-400">
+              Scegli un altro giorno o crea un nuovo preventivo.
+            </p>
+            <Link
+              href="/admin/events/new"
+              prefetch={false}
+              className="mt-4 inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/12 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/18"
+            >
+              <Plus className="h-4 w-4" />
+              Nuovo preventivo
+            </Link>
+          </div>
+        )}
+      </div>
+    </aside>
   );
 }
 
@@ -1264,6 +1550,11 @@ export default function EventsManagePage() {
   const [viewMode, setViewMode] = useState<ViewMode>(
     requestedView === "calendar" ? "calendar" : "board",
   );
+  const [calendarCursor, setCalendarCursor] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(getTodayKey);
 
   useEffect(() => {
     setViewMode(requestedView === "calendar" ? "calendar" : "board");
@@ -1419,25 +1710,25 @@ export default function EventsManagePage() {
   }, [rows]);
 
   const visibleCounts = useMemo(() => {
-  let guests = 0;
-  let confirmed = 0;
-  let todo = 0;
+    let guests = 0;
+    let confirmed = 0;
+    let todo = 0;
 
-  for (const row of filteredRows) {
-    guests += row.guests_total || 0;
+    for (const row of filteredRows) {
+      guests += row.guests_total || 0;
 
-    const lane = getWorkLane(row.status);
-    if (lane === "confirmed") confirmed += 1;
-    if (lane === "new" || lane === "working") todo += 1;
-  }
+      const lane = getWorkLane(row.status);
+      if (lane === "confirmed") confirmed += 1;
+      if (lane === "new" || lane === "working") todo += 1;
+    }
 
-  return {
-    total: filteredRows.length,
-    guests,
-    confirmed,
-    todo,
-  };
-}, [filteredRows]);
+    return {
+      total: filteredRows.length,
+      guests,
+      confirmed,
+      todo,
+    };
+  }, [filteredRows]);
 
   const rowsByLane = useMemo(() => {
     return {
@@ -1450,7 +1741,33 @@ export default function EventsManagePage() {
     };
   }, [filteredRows]);
 
-  const groupedByDate = useMemo(() => groupRowsByDate(filteredRows), [filteredRows]);
+  const goToPrevMonth = () => {
+    setCalendarCursor((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+  };
+
+  const goToNextMonth = () => {
+    setCalendarCursor((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+  };
+
+  const goToToday = () => {
+    const today = new Date();
+    setCalendarCursor(new Date(today.getFullYear(), today.getMonth(), 1));
+    setSelectedCalendarDate(toLocalDateKey(today));
+  };
+
+  const selectCalendarDate = (dateKey: string) => {
+    setSelectedCalendarDate(dateKey);
+
+    const parsed = parseDateKey(dateKey);
+    if (!parsed) return;
+
+    if (
+      parsed.getFullYear() !== calendarCursor.getFullYear() ||
+      parsed.getMonth() !== calendarCursor.getMonth()
+    ) {
+      setCalendarCursor(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
+    }
+  };
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -1544,12 +1861,12 @@ export default function EventsManagePage() {
           icon={<FileText className="h-4 w-4" />}
         />
         <MetricCard
-  label="Da fare"
-  value={visibleCounts.todo}
-  help="Richieste da richiamare o seguire nei filtri attuali."
-  tone="amber"
-  icon={<Clock3 className="h-4 w-4" />}
-/>
+          label="Da fare"
+          value={visibleCounts.todo}
+          help="Richieste da richiamare o seguire nei filtri attuali."
+          tone="amber"
+          icon={<Clock3 className="h-4 w-4" />}
+        />
         <MetricCard
           label="Confermate"
           value={visibleCounts.confirmed}
@@ -1635,29 +1952,24 @@ export default function EventsManagePage() {
           </div>
         </div>
       ) : viewMode === "calendar" ? (
-        filteredRows.length ? (
-          <div className="mt-1">
-            {groupedByDate.map((group) => (
-              <CalendarDateSection
-                key={`calendar-${group.dateKey}`}
-                dateKey={group.dateKey}
-                list={group.list}
-                expandedIds={expandedIds}
-                onToggleCard={toggleCard}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="mt-6 rounded-[1.8rem] border border-white/10 bg-white/[0.035] p-8 text-center">
-            <CalendarRange className="mx-auto h-8 w-8 text-slate-500" />
-            <h3 className="mt-3 text-lg font-black text-slate-100">
-              Nessun evento trovato
-            </h3>
-            <p className="mt-2 text-sm text-slate-400">
-              Cambia periodo o ricerca per vedere altre schede.
-            </p>
-          </div>
-        )
+        <section className="mt-5 grid gap-5 xl:grid-cols-[1.45fr_0.75fr]">
+          <CalendarMonthView
+            rows={filteredRows}
+            cursor={calendarCursor}
+            selectedDate={selectedCalendarDate}
+            onSelectDate={selectCalendarDate}
+            onPrevMonth={goToPrevMonth}
+            onNextMonth={goToNextMonth}
+            onToday={goToToday}
+          />
+
+          <SelectedDayPanel
+            selectedDate={selectedCalendarDate}
+            rows={filteredRows}
+            expandedIds={expandedIds}
+            onToggleCard={toggleCard}
+          />
+        </section>
       ) : (
         <>
           <section className="mt-5 grid gap-4 xl:grid-cols-3">
@@ -1671,7 +1983,6 @@ export default function EventsManagePage() {
               />
             ))}
           </section>
-
 
           {rowsByLane.archived.length ? (
             <section className="mt-5 overflow-hidden rounded-[1.8rem] border border-slate-400/15 bg-slate-500/[0.045]">
