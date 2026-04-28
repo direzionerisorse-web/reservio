@@ -49,8 +49,16 @@ type EventInquiryRow = {
   id: string;
   restaurant_id: string;
   full_name?: string | null;
+  phone?: string | null;
+  email?: string | null;
   preferred_date?: string | null;
+  preferred_time?: string | null;
+  adults?: number | null;
+  children?: number | null;
   guests_total?: number | null;
+  status?: string | null;
+  message?: string | null;
+  created_at?: string | null;
 };
 
 type RestaurantProfile = {
@@ -68,6 +76,16 @@ type RestaurantProfileApiResponse = {
   profile?: RestaurantProfile;
   data?: RestaurantProfile;
   error?: string;
+  message?: string;
+};
+
+type EventInquiriesListApiResponse = {
+  ok?: boolean;
+  rows?: unknown[];
+  items?: unknown[];
+  data?: unknown[];
+  error?: string;
+  reason?: string;
   message?: string;
 };
 
@@ -163,6 +181,103 @@ function safeValue(v: string | null) {
 
 function safeProfileValue(v: unknown) {
   return String(v || "").trim();
+}
+
+function safeOneLine(v: unknown) {
+  return String(v || "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function safeNullableString(v: unknown): string | null {
+  const s = safeOneLine(v);
+  return s ? s : null;
+}
+
+function safeNullableNumber(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+
+  if (typeof v === "string") {
+    const n = Number(v.replace(",", ".").trim());
+    return Number.isFinite(n) ? n : null;
+  }
+
+  return null;
+}
+
+function formatShortDate(value: string | null | undefined) {
+  const raw = safeOneLine(value);
+  if (!raw) return "Data da definire";
+
+  const date = new Date(`${raw}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return raw;
+
+  return new Intl.DateTimeFormat("it-IT", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
+function formatShortTime(value: string | null | undefined) {
+  const raw = safeOneLine(value);
+  if (!raw) return "Ora da definire";
+
+  const match = raw.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return raw;
+
+  return `${String(match[1]).padStart(2, "0")}:${match[2]}`;
+}
+
+function statusLabel(status: string | null | undefined) {
+  const s = safeOneLine(status).toLowerCase();
+
+  if (s === "contacted") return "In lavorazione";
+  if (s === "confirmed") return "Confermata";
+  if (s === "closed") return "Chiusa";
+  if (s === "cancelled" || s === "canceled") return "Annullata";
+
+  return "Da seguire";
+}
+
+function normalizeInquiryFromList(value: unknown): EventInquiryRow | null {
+  if (!value || typeof value !== "object") return null;
+
+  const row = value as Record<string, unknown>;
+  const id = safeNullableString(row.id);
+  const restaurantId = safeNullableString(row.restaurant_id ?? row.restaurantId);
+
+  if (!id || !restaurantId) return null;
+
+  return {
+    id,
+    restaurant_id: restaurantId,
+    full_name: safeNullableString(row.full_name ?? row.fullName),
+    phone: safeNullableString(row.phone),
+    email: safeNullableString(row.email),
+    preferred_date: safeNullableString(row.preferred_date ?? row.preferredDate),
+    preferred_time: safeNullableString(row.preferred_time ?? row.preferredTime),
+    adults: safeNullableNumber(row.adults),
+    children: safeNullableNumber(row.children),
+    guests_total: safeNullableNumber(row.guests_total ?? row.guestsTotal),
+    status: safeNullableString(row.status),
+    message: safeNullableString(row.message),
+    created_at: safeNullableString(row.created_at ?? row.createdAt),
+  };
+}
+
+function sortInquiryOptions(a: EventInquiryRow, b: EventInquiryRow) {
+  const dateA = safeOneLine(a.preferred_date) || "9999-12-31";
+  const dateB = safeOneLine(b.preferred_date) || "9999-12-31";
+
+  if (dateA !== dateB) return dateA.localeCompare(dateB);
+
+  const timeA = safeOneLine(a.preferred_time);
+  const timeB = safeOneLine(b.preferred_time);
+
+  if (timeA !== timeB) return timeA.localeCompare(timeB);
+
+  return safeOneLine(a.full_name).localeCompare(safeOneLine(b.full_name));
 }
 
 function parsePositiveInt(value: string) {
@@ -513,11 +628,19 @@ function pickEventInquiryFromApiPayload(
     id: String(candidate.id),
     restaurant_id: String(candidate.restaurant_id),
     full_name: candidate.full_name ?? null,
+    phone: candidate.phone ?? null,
+    email: candidate.email ?? null,
     preferred_date: candidate.preferred_date ?? null,
+    preferred_time: candidate.preferred_time ?? null,
+    adults: candidate.adults ?? null,
+    children: candidate.children ?? null,
     guests_total:
       typeof candidate.guests_total === "number"
         ? candidate.guests_total
         : null,
+    status: candidate.status ?? null,
+    message: candidate.message ?? null,
+    created_at: candidate.created_at ?? null,
   };
 }
 
@@ -558,6 +681,50 @@ async function loadEventInquiryFromApi(id: string): Promise<EventInquiryRow> {
   }
 
   return inquiry;
+}
+
+async function loadEventInquiriesList(input: {
+  restaurantId: string;
+}): Promise<EventInquiryRow[]> {
+  const restaurantId = input.restaurantId.trim();
+  if (!restaurantId) return [];
+
+  const qs = new URLSearchParams({ restaurantId });
+
+  const res = await fetch(`/api/events/manage?${qs.toString()}`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+    headers: {
+      "x-restaurant-id": restaurantId,
+    },
+  });
+
+  const payload = (await res.json().catch(() => null)) as
+    | EventInquiriesListApiResponse
+    | null;
+
+  if (!res.ok || payload?.ok === false) {
+    throw new Error(
+      payload?.reason ||
+        payload?.error ||
+        payload?.message ||
+        "Richieste evento non leggibili.",
+    );
+  }
+
+  const rawRows = Array.isArray(payload?.rows)
+    ? payload.rows
+    : Array.isArray(payload?.items)
+      ? payload.items
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+
+  return rawRows
+    .map((item) => normalizeInquiryFromList(item))
+    .filter((item): item is EventInquiryRow => item !== null)
+    .sort(sortInquiryOptions);
 }
 
 async function createQuickEventInquiryFromApi(input: {
@@ -1454,6 +1621,61 @@ function PrintOnlyMenuDocument({
     </div>
   );
 }
+
+function InquiryOptionCard({
+  inquiry,
+  active,
+  onClick,
+}: {
+  inquiry: EventInquiryRow;
+  active: boolean;
+  onClick: () => void;
+}) {
+  const guests =
+    typeof inquiry.guests_total === "number" && inquiry.guests_total > 0
+      ? inquiry.guests_total
+      : typeof inquiry.adults === "number" || typeof inquiry.children === "number"
+        ? (inquiry.adults || 0) + (inquiry.children || 0)
+        : 0;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full rounded-2xl border p-4 text-left transition ${
+        active
+          ? "border-cyan-400/45 bg-cyan-500/14 shadow-[0_0_28px_rgba(34,211,238,0.10)]"
+          : "border-white/10 bg-black/12 hover:border-cyan-300/25 hover:bg-white/[0.045]"
+      }`}
+    >
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-black text-slate-50">
+            {inquiry.full_name || "Cliente da definire"}
+          </div>
+
+          <div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-400">
+            <span>{formatShortDate(inquiry.preferred_date)}</span>
+            <span>•</span>
+            <span>{formatShortTime(inquiry.preferred_time)}</span>
+            <span>•</span>
+            <span>{guests > 0 ? `${guests} pax` : "Pax da definire"}</span>
+          </div>
+
+          <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-500">
+            {inquiry.phone ? <span>{inquiry.phone}</span> : null}
+            {inquiry.email ? <span>{inquiry.email}</span> : null}
+          </div>
+        </div>
+
+        <div className="shrink-0 rounded-full border border-white/10 bg-white/[0.045] px-3 py-1 text-xs font-bold text-slate-300">
+          {statusLabel(inquiry.status)}
+        </div>
+      </div>
+    </button>
+  );
+}
+
 function SummaryBox({
   label,
   value,
@@ -1565,6 +1787,10 @@ export default function EventMenuBuilderPage() {
   const [quickCreateBusy, setQuickCreateBusy] = useState(false);
   const [quickCreateError, setQuickCreateError] = useState("");
   const [quickCreateSuccess, setQuickCreateSuccess] = useState("");
+    const [availableInquiries, setAvailableInquiries] = useState<EventInquiryRow[]>([]);
+  const [inquiriesLoading, setInquiriesLoading] = useState(false);
+  const [inquiriesError, setInquiriesError] = useState("");
+  const [inquirySearch, setInquirySearch] = useState("");
 
   const [adultPrice, setAdultPrice] = useState(initialAdultPrice);
   const [childPrice, setChildPrice] = useState(initialChildPrice);
@@ -1590,6 +1816,40 @@ export default function EventMenuBuilderPage() {
     const total = quickAdultsCount + quickChildrenCount;
     return total > 0 ? total : 0;
   }, [quickAdultsCount, quickChildrenCount]);
+    const filteredAvailableInquiries = useMemo(() => {
+    const query = inquirySearch
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+
+    const base = availableInquiries.filter((inquiry) => {
+      const s = safeOneLine(inquiry.status).toLowerCase();
+      return s !== "closed" && s !== "cancelled" && s !== "canceled";
+    });
+
+    if (!query) return base.slice(0, 8);
+
+    return base
+      .filter((inquiry) => {
+        const haystack = [
+          inquiry.full_name,
+          inquiry.phone,
+          inquiry.email,
+          inquiry.preferred_date,
+          inquiry.preferred_time,
+          inquiry.status,
+          inquiry.message,
+        ]
+          .join(" ")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase();
+
+        return haystack.includes(query);
+      })
+      .slice(0, 8);
+  }, [availableInquiries, inquirySearch]);
 
   const adultPriceNumber = useMemo(
     () => parseMoneyValue(adultPrice),
@@ -1706,6 +1966,48 @@ export default function EventMenuBuilderPage() {
     };
   }, [restaurantId, activeRestaurantId]);
 
+    useEffect(() => {
+    let cancelled = false;
+
+    async function run() {
+      const rid = restaurantId || activeRestaurantId;
+
+      if (!rid || linkedEventSheetId) {
+        setAvailableInquiries([]);
+        setInquiriesError("");
+        setInquiriesLoading(false);
+        return;
+      }
+
+      setInquiriesLoading(true);
+      setInquiriesError("");
+
+      try {
+        const list = await loadEventInquiriesList({ restaurantId: rid });
+        if (cancelled) return;
+
+        setAvailableInquiries(list);
+      } catch (error) {
+        if (cancelled) return;
+
+        setAvailableInquiries([]);
+        setInquiriesError(
+          error instanceof Error
+            ? error.message
+            : "Richieste evento non leggibili.",
+        );
+      } finally {
+        if (!cancelled) setInquiriesLoading(false);
+      }
+    }
+
+    void run();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId, activeRestaurantId, linkedEventSheetId]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -1813,6 +2115,64 @@ export default function EventMenuBuilderPage() {
     quickAdults,
     quickChildren,
   ]);
+
+  function handleLinkExistingInquiry(inquiry: EventInquiryRow) {
+    const guests =
+      typeof inquiry.guests_total === "number" && inquiry.guests_total > 0
+        ? inquiry.guests_total
+        : (inquiry.adults || 0) + (inquiry.children || 0);
+
+    const adults =
+      typeof inquiry.adults === "number" && inquiry.adults > 0
+        ? inquiry.adults
+        : guests > 0
+          ? guests
+          : 0;
+
+    const children =
+      typeof inquiry.children === "number" && inquiry.children >= 0
+        ? inquiry.children
+        : 0;
+
+    setLinkedEventSheetId(inquiry.id);
+    setRestaurantId(inquiry.restaurant_id);
+    setDisplayClientName(inquiry.full_name || "");
+    setDisplayEventDate(inquiry.preferred_date || "");
+    setDisplayGuests(guests > 0 ? String(guests) : "");
+
+    setQuickFullName(inquiry.full_name || "");
+    setQuickPhone(inquiry.phone || "");
+    setQuickEmail(inquiry.email || "");
+    setQuickEventDate(inquiry.preferred_date || "");
+    setQuickEventTime(inquiry.preferred_time || "");
+    setQuickAdults(adults > 0 ? String(adults) : "");
+    setQuickChildren(children > 0 ? String(children) : "");
+    setQuickMessage(inquiry.message || "");
+
+    setQuickCreateError("");
+    setQuickCreateSuccess("Scheda evento collegata correttamente.");
+
+    if (!menuName.trim() || menuName === "Nuovo menu evento") {
+      setMenuName(
+        inquiry.full_name
+          ? `Menu evento • ${inquiry.full_name}`
+          : "Menu evento",
+      );
+    }
+
+    syncBuilderUrl({
+      templateId,
+      mode,
+      eventSheetId: inquiry.id,
+      clientName: inquiry.full_name || "",
+      eventDate: inquiry.preferred_date || "",
+      guests: guests > 0 ? String(guests) : "",
+      adults: adults > 0 ? String(adults) : "",
+      children: children > 0 ? String(children) : "",
+      adultPrice,
+      childPrice,
+    });
+  }
 
   async function handleCreateQuickEventSheet() {
     if (linkedEventSheetId) {
@@ -2737,127 +3097,194 @@ export default function EventMenuBuilderPage() {
         </section>
       )}
 
-      {!linkedEventSheetId ? (
+           {!linkedEventSheetId ? (
         <section className="mb-6 rounded-[2rem] border border-amber-500/20 bg-gradient-to-br from-amber-500/10 to-orange-500/5 p-5 print:hidden">
           <div className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-amber-200">
             <UserPlus2 className="h-4 w-4" />
             Collega una scheda evento
           </div>
 
-          <p className="mb-4 text-sm text-amber-100/90">
-            Questo menu non è ancora collegato a un evento. Inserisci i dati
-            minimi del cliente per creare la scheda e salvare il menu nel posto
-            giusto.
+          <p className="mb-5 text-sm leading-6 text-amber-100/90">
+            Puoi agganciare questo menu a una richiesta già arrivata, oppure
+            creare una nuova scheda se il cliente non è ancora registrato.
           </p>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="flex flex-col gap-2">
-              <span className="text-sm text-slate-200">Nome cliente / referente</span>
-              <input
-                value={quickFullName}
-                onChange={(e) => setQuickFullName(e.target.value)}
-                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-                placeholder="Es. Mario Rossi"
-              />
-            </label>
-
-            <label className="flex flex-col gap-2">
-              <span className="text-sm text-slate-200">Telefono</span>
-              <input
-                value={quickPhone}
-                onChange={(e) => setQuickPhone(e.target.value)}
-                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-                placeholder="Es. 3331234567"
-              />
-            </label>
-
-            <label className="flex flex-col gap-2">
-              <span className="text-sm text-slate-200">Email</span>
-              <input
-                value={quickEmail}
-                onChange={(e) => setQuickEmail(e.target.value)}
-                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-                placeholder="Es. cliente@email.it"
-              />
-            </label>
-
-            <div className="grid gap-4 md:col-span-2 md:grid-cols-3">
-              <label className="flex flex-col gap-2">
-                <span className="text-sm text-slate-200">Adulti</span>
-                <input
-                  value={quickAdults}
-                  onChange={(e) => setQuickAdults(e.target.value)}
-                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-                  placeholder="Es. 24"
-                  inputMode="numeric"
-                />
-              </label>
-
-              <label className="flex flex-col gap-2">
-                <span className="text-sm text-slate-200">Bambini</span>
-                <input
-                  value={quickChildren}
-                  onChange={(e) => setQuickChildren(e.target.value)}
-                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-                  placeholder="Es. 6"
-                  inputMode="numeric"
-                />
-              </label>
-
-              <div className="flex flex-col gap-2">
-                <span className="text-sm text-slate-200">Totale pax</span>
-                <div className="rounded-2xl border border-cyan-500/20 bg-cyan-500/10 px-4 py-3 text-sm font-semibold text-cyan-100">
-                  {quickGuestsTotal > 0 ? quickGuestsTotal : "—"}
+          <div className="rounded-[1.6rem] border border-cyan-400/15 bg-cyan-500/[0.055] p-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <div className="text-sm font-black text-cyan-100">
+                  Richieste già arrivate
                 </div>
+                <p className="mt-1 text-sm leading-5 text-slate-400">
+                  Scegli una richiesta e i dati del cliente verranno inseriti
+                  automaticamente.
+                </p>
               </div>
+
+              <label className="w-full lg:max-w-sm">
+                <span className="mb-2 block text-xs uppercase tracking-[0.16em] text-slate-500">
+                  Cerca richiesta
+                </span>
+                <input
+                  value={inquirySearch}
+                  onChange={(e) => setInquirySearch(e.target.value)}
+                  className="w-full rounded-2xl border border-white/10 bg-black/18 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  placeholder="Nome, telefono, data…"
+                />
+              </label>
             </div>
 
-            <label className="flex flex-col gap-2">
-              <span className="text-sm text-slate-200">Data evento</span>
-              <input
-                type="date"
-                value={quickEventDate}
-                onChange={(e) => setQuickEventDate(e.target.value)}
-                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none"
-              />
-            </label>
-
-            <label className="flex flex-col gap-2">
-              <span className="text-sm text-slate-200">Ora preferita</span>
-              <input
-                type="time"
-                value={quickEventTime}
-                onChange={(e) => setQuickEventTime(e.target.value)}
-                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none"
-              />
-            </label>
+            {inquiriesLoading ? (
+              <div className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-300">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Lettura richieste evento…
+              </div>
+            ) : inquiriesError ? (
+              <div className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+                <AlertTriangle className="h-4 w-4" />
+                {inquiriesError}
+              </div>
+            ) : filteredAvailableInquiries.length ? (
+              <div className="mt-4 grid gap-3 lg:grid-cols-2">
+                {filteredAvailableInquiries.map((inquiry) => (
+                  <InquiryOptionCard
+                    key={inquiry.id}
+                    inquiry={inquiry}
+                    active={linkedEventSheetId === inquiry.id}
+                    onClick={() => handleLinkExistingInquiry(inquiry)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="mt-4 rounded-2xl border border-dashed border-white/10 bg-black/12 p-4 text-sm text-slate-400">
+                Nessuna richiesta disponibile con questi filtri. Puoi creare una
+                nuova scheda qui sotto.
+              </div>
+            )}
           </div>
 
-          <label className="mt-4 flex flex-col gap-2">
-            <span className="text-sm text-slate-200">Note iniziali</span>
-            <textarea
-              value={quickMessage}
-              onChange={(e) => setQuickMessage(e.target.value)}
-              rows={4}
-              className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-              placeholder="Es. Chiamata telefonica, richiesta per compleanno, preferenze, allergie, budget…"
-            />
-          </label>
+          <div className="mt-5 border-t border-white/10 pt-5">
+            <div className="mb-4">
+              <div className="text-sm font-black text-amber-100">
+                Oppure crea una nuova scheda
+              </div>
+              <p className="mt-1 text-sm leading-5 text-slate-400">
+                Usa questa parte solo se la richiesta cliente non è ancora
+                presente nell’agenda eventi.
+              </p>
+            </div>
 
-          <div className="mt-4 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => void handleCreateQuickEventSheet()}
-              disabled={!canCreateQuickSheet || quickCreateBusy}
-              className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/15 px-4 py-2 text-sm font-bold text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {quickCreateBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <UserPlus2 className="h-4 w-4" />
-              )}
-              Crea scheda evento
-            </button>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-200">
+                  Nome cliente / referente
+                </span>
+                <input
+                  value={quickFullName}
+                  onChange={(e) => setQuickFullName(e.target.value)}
+                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  placeholder="Es. Mario Rossi"
+                />
+              </label>
+
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-200">Telefono</span>
+                <input
+                  value={quickPhone}
+                  onChange={(e) => setQuickPhone(e.target.value)}
+                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  placeholder="Es. 3331234567"
+                />
+              </label>
+
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-200">Email</span>
+                <input
+                  value={quickEmail}
+                  onChange={(e) => setQuickEmail(e.target.value)}
+                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  placeholder="Es. cliente@email.it"
+                />
+              </label>
+
+              <div className="grid gap-4 md:col-span-2 md:grid-cols-3">
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm text-slate-200">Adulti</span>
+                  <input
+                    value={quickAdults}
+                    onChange={(e) => setQuickAdults(e.target.value)}
+                    className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                    placeholder="Es. 24"
+                    inputMode="numeric"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm text-slate-200">Bambini</span>
+                  <input
+                    value={quickChildren}
+                    onChange={(e) => setQuickChildren(e.target.value)}
+                    className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                    placeholder="Es. 6"
+                    inputMode="numeric"
+                  />
+                </label>
+
+                <div className="flex flex-col gap-2">
+                  <span className="text-sm text-slate-200">Totale pax</span>
+                  <div className="rounded-2xl border border-cyan-500/20 bg-cyan-500/10 px-4 py-3 text-sm font-semibold text-cyan-100">
+                    {quickGuestsTotal > 0 ? quickGuestsTotal : "—"}
+                  </div>
+                </div>
+              </div>
+
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-200">Data evento</span>
+                <input
+                  type="date"
+                  value={quickEventDate}
+                  onChange={(e) => setQuickEventDate(e.target.value)}
+                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none"
+                />
+              </label>
+
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-200">Ora preferita</span>
+                <input
+                  type="time"
+                  value={quickEventTime}
+                  onChange={(e) => setQuickEventTime(e.target.value)}
+                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none"
+                />
+              </label>
+            </div>
+
+            <label className="mt-4 flex flex-col gap-2">
+              <span className="text-sm text-slate-200">Note iniziali</span>
+              <textarea
+                value={quickMessage}
+                onChange={(e) => setQuickMessage(e.target.value)}
+                rows={4}
+                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                placeholder="Es. Chiamata telefonica, richiesta per compleanno, preferenze, allergie, budget…"
+              />
+            </label>
+
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => void handleCreateQuickEventSheet()}
+                disabled={!canCreateQuickSheet || quickCreateBusy}
+                className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/15 px-4 py-2 text-sm font-bold text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {quickCreateBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <UserPlus2 className="h-4 w-4" />
+                )}
+                Crea scheda evento
+              </button>
+            </div>
           </div>
         </section>
       ) : null}
