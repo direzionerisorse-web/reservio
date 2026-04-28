@@ -22,6 +22,8 @@ import {
   UtensilsCrossed,
   MapPin,
   ShieldCheck,
+  BadgeEuro,
+  WalletCards,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
@@ -39,6 +41,11 @@ type FormState = {
   children: string;
   eventType: string;
   preferredAreaId: string;
+  menuTemplateId: string;
+  menuName: string;
+  menuAdultPrice: string;
+  menuChildPrice: string;
+  menuNotes: string;
   message: string;
   privacyConsent: boolean;
   marketingConsent: boolean;
@@ -51,6 +58,88 @@ type RestaurantArea = {
   event_visible?: boolean | null;
 };
 
+type MenuPreset = {
+  id: string;
+  name: string;
+  target: string;
+  adultPrice: number;
+  childPrice: number;
+  notes: string;
+  items: string[];
+};
+
+const MENU_PRESETS: MenuPreset[] = [
+  {
+    id: "menu-evento-classico",
+    name: "Menu Evento Classico",
+    target: "Compleanni / cene conviviali",
+    adultPrice: 45,
+    childPrice: 25,
+    notes: "Menu equilibrato, adatto a gruppi familiari e ricorrenze.",
+    items: [
+      "Antipasto misto della casa",
+      "Primo stagionale",
+      "Secondo con contorno",
+      "Dessert",
+      "Acqua, vino e caffè",
+    ],
+  },
+  {
+    id: "menu-battesimo",
+    name: "Menu Battesimo / Comunione",
+    target: "Eventi di famiglia",
+    adultPrice: 55,
+    childPrice: 30,
+    notes: "Struttura elegante ma gestibile, con servizio fluido.",
+    items: [
+      "Entrée di benvenuto",
+      "Antipasto servito",
+      "Due primi",
+      "Secondo principale",
+      "Torta / dessert finale",
+    ],
+  },
+  {
+    id: "menu-azienda",
+    name: "Menu Aziendale",
+    target: "Cene aziendali / gruppi business",
+    adultPrice: 50,
+    childPrice: 0,
+    notes: "Pensato per tempi chiari, servizio ordinato e proposta sobria.",
+    items: [
+      "Antipasto leggero",
+      "Primo unico o doppio primo",
+      "Secondo rapido da servizio",
+      "Dessert compatto",
+      "Bevande concordate",
+    ],
+  },
+  {
+    id: "menu-degustazione-premium",
+    name: "Menu Degustazione Premium",
+    target: "Eventi speciali / clienti alto valore",
+    adultPrice: 75,
+    childPrice: 35,
+    notes: "Per occasioni dove il menu è parte centrale dell’esperienza.",
+    items: [
+      "Percorso antipasti",
+      "Primo signature",
+      "Secondo premium",
+      "Dessert dedicato",
+      "Abbinamento vini opzionale",
+    ],
+  },
+  {
+    id: "menu-personalizzato",
+    name: "Menu personalizzato",
+    target: "Preventivo su misura",
+    adultPrice: 0,
+    childPrice: 0,
+    notes: "Menu da costruire in base alla richiesta del cliente.",
+    items: [],
+  },
+];
+
 const INITIAL_FORM: FormState = {
   fullName: "",
   phone: "",
@@ -62,6 +151,11 @@ const INITIAL_FORM: FormState = {
   children: "",
   eventType: "",
   preferredAreaId: "",
+  menuTemplateId: "",
+  menuName: "",
+  menuAdultPrice: "",
+  menuChildPrice: "",
+  menuNotes: "",
   message: "",
   privacyConsent: false,
   marketingConsent: false,
@@ -89,6 +183,27 @@ function numberFromText(value: string) {
   return Math.max(0, Math.floor(n));
 }
 
+function moneyFromText(value: string) {
+  const n = Number(
+    String(value || "")
+      .replace(/\./g, "")
+      .replace(",", ".")
+      .trim(),
+  );
+
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, n);
+}
+
+function formatEuro(value: number) {
+  return new Intl.NumberFormat("it-IT", {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(Number.isFinite(value) ? value : 0);
+}
+
 async function getAccessToken(): Promise<string | null> {
   try {
     const { data } = await supabase.auth.getSession();
@@ -108,17 +223,13 @@ function normalizeArea(row: unknown): RestaurantArea | null {
   if (!id || !name) return null;
 
   return {
-  id,
-  name,
-  public_visible:
-    typeof source.public_visible === "boolean"
-      ? source.public_visible
-      : null,
-  event_visible:
-    typeof source.event_visible === "boolean"
-      ? source.event_visible
-      : null,
-};
+    id,
+    name,
+    public_visible:
+      typeof source.public_visible === "boolean" ? source.public_visible : null,
+    event_visible:
+      typeof source.event_visible === "boolean" ? source.event_visible : null,
+  };
 }
 
 function todayISODate() {
@@ -127,6 +238,54 @@ function todayISODate() {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function getPresetById(id: string) {
+  return MENU_PRESETS.find((preset) => preset.id === id) || null;
+}
+
+function buildMenuBlock(input: {
+  form: FormState;
+  selectedPreset: MenuPreset | null;
+  adults: number;
+  children: number;
+  total: number;
+}) {
+  const menuName = safeText(input.form.menuName);
+  const menuNotes = safeText(input.form.menuNotes);
+  const adultPrice = moneyFromText(input.form.menuAdultPrice);
+  const childPrice = moneyFromText(input.form.menuChildPrice);
+
+  if (
+    !input.form.menuTemplateId &&
+    !menuName &&
+    !menuNotes &&
+    adultPrice <= 0 &&
+    childPrice <= 0
+  ) {
+    return "";
+  }
+
+  const adultTotal = input.adults * adultPrice;
+  const childTotal = input.children * childPrice;
+  const quoteTotal = adultTotal + childTotal;
+
+  const presetItems = input.selectedPreset?.items || [];
+
+  return [
+    "Menu indicativo",
+    `Proposta: ${menuName || input.selectedPreset?.name || "Da definire"}`,
+    input.selectedPreset?.target ? `Adatto per: ${input.selectedPreset.target}` : "",
+    adultPrice > 0 ? `Prezzo adulto: ${formatEuro(adultPrice)}` : "",
+    childPrice > 0 ? `Prezzo bambino: ${formatEuro(childPrice)}` : "",
+    quoteTotal > 0
+      ? `Totale indicativo: ${formatEuro(quoteTotal)} (${input.adults} adulti, ${input.children} bambini)`
+      : "",
+    menuNotes ? `Note menu: ${menuNotes}` : "",
+    presetItems.length ? `Portate base: ${presetItems.join(" • ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function FieldLabel({
@@ -239,93 +398,101 @@ export default function AdminEventsNewPage() {
   const [saving, setSaving] = useState<SaveMode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedName, setSavedName] = useState<string | null>(null);
-const [areas, setAreas] = useState<RestaurantArea[]>([]);
-const [areasLoading, setAreasLoading] = useState(false);
-const [areasError, setAreasError] = useState<string | null>(null);
-
+  const [areas, setAreas] = useState<RestaurantArea[]>([]);
+  const [areasLoading, setAreasLoading] = useState(false);
+  const [areasError, setAreasError] = useState<string | null>(null);
 
   const adults = numberFromText(form.adults);
   const children = numberFromText(form.children);
   const guestsTotal = numberFromText(form.guestsTotal);
   const calculatedGuests = guestsTotal > 0 ? guestsTotal : adults + children;
+
+  const menuAdultPrice = moneyFromText(form.menuAdultPrice);
+  const menuChildPrice = moneyFromText(form.menuChildPrice);
+  const menuQuoteTotal = adults * menuAdultPrice + children * menuChildPrice;
+
+  const selectedMenuPreset = useMemo(() => {
+    return getPresetById(form.menuTemplateId);
+  }, [form.menuTemplateId]);
+
   const selectedArea = useMemo(() => {
-  if (!form.preferredAreaId) return null;
-  return areas.find((area) => area.id === form.preferredAreaId) ?? null;
-}, [areas, form.preferredAreaId]);
+    if (!form.preferredAreaId) return null;
+    return areas.find((area) => area.id === form.preferredAreaId) ?? null;
+  }, [areas, form.preferredAreaId]);
 
-useEffect(() => {
-  let alive = true;
+  useEffect(() => {
+    let alive = true;
 
-  async function loadAreas() {
-    try {
-      setAreasError(null);
-      setAreasLoading(true);
+    async function loadAreas() {
+      try {
+        setAreasError(null);
+        setAreasLoading(true);
 
-      if (!rid) {
+        if (!rid) {
+          if (alive) {
+            setAreas([]);
+            setAreasLoading(false);
+          }
+          return;
+        }
+
+        const token = await getAccessToken();
+        const qs = `?restaurant_id=${encodeURIComponent(rid)}`;
+
+        const res = await fetch(`/api/areas${qs}`, {
+          method: "GET",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          credentials: "include",
+          cache: "no-store",
+        });
+
+        const payload = (await res.json().catch(() => null)) as
+          | { areas?: unknown[]; error?: string; message?: string }
+          | null;
+
+        if (!res.ok) {
+          throw new Error(
+            payload?.error ||
+              payload?.message ||
+              `Caricamento aree non riuscito (codice ${res.status})`,
+          );
+        }
+
+        const nextAreas = Array.isArray(payload?.areas)
+          ? payload.areas
+              .map((item) => normalizeArea(item))
+              .filter((item): item is RestaurantArea => item !== null)
+              .filter((area) => area.event_visible === true)
+          : [];
+
+        if (alive) {
+          setAreas(nextAreas);
+          setForm((old) => {
+            if (!old.preferredAreaId) return old;
+            const stillExists = nextAreas.some(
+              (area) => area.id === old.preferredAreaId,
+            );
+            return stillExists ? old : { ...old, preferredAreaId: "" };
+          });
+        }
+      } catch (e) {
         if (alive) {
           setAreas([]);
-          setAreasLoading(false);
-        }
-        return;
-      }
-
-      const token = await getAccessToken();
-      const qs = `?restaurant_id=${encodeURIComponent(rid)}`;
-
-      const res = await fetch(`/api/areas${qs}`, {
-        method: "GET",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        credentials: "include",
-        cache: "no-store",
-      });
-
-      const payload = (await res.json().catch(() => null)) as
-        | { areas?: unknown[]; error?: string; message?: string }
-        | null;
-
-      if (!res.ok) {
-        throw new Error(
-          payload?.error ||
-            payload?.message ||
-            `Caricamento aree non riuscito (codice ${res.status})`,
-        );
-      }
-
-      const nextAreas = Array.isArray(payload?.areas)
-  ? payload.areas
-      .map((item) => normalizeArea(item))
-      .filter((item): item is RestaurantArea => item !== null)
-      .filter((area) => area.event_visible === true)
-  : [];
-
-      if (alive) {
-        setAreas(nextAreas);
-        setForm((old) => {
-          if (!old.preferredAreaId) return old;
-          const stillExists = nextAreas.some(
-            (area) => area.id === old.preferredAreaId,
+          setAreasError(
+            e instanceof Error ? e.message : "Errore caricamento aree.",
           );
-          return stillExists ? old : { ...old, preferredAreaId: "" };
-        });
+        }
+      } finally {
+        if (alive) setAreasLoading(false);
       }
-    } catch (e) {
-      if (alive) {
-        setAreas([]);
-        setAreasError(
-          e instanceof Error ? e.message : "Errore caricamento aree.",
-        );
-      }
-    } finally {
-      if (alive) setAreasLoading(false);
     }
-  }
 
-  void loadAreas();
+    void loadAreas();
 
-  return () => {
-    alive = false;
-  };
-}, [rid]);
+    return () => {
+      alive = false;
+    };
+  }, [rid]);
 
   const canSave = useMemo(() => {
     if (locked) return false;
@@ -343,6 +510,34 @@ useEffect(() => {
     setError(null);
   };
 
+  const handleMenuPresetChange = (presetId: string) => {
+    const preset = getPresetById(presetId);
+
+    setSavedName(null);
+    setError(null);
+
+    if (!preset) {
+      setForm((old) => ({
+        ...old,
+        menuTemplateId: "",
+        menuName: "",
+        menuAdultPrice: "",
+        menuChildPrice: "",
+        menuNotes: "",
+      }));
+      return;
+    }
+
+    setForm((old) => ({
+      ...old,
+      menuTemplateId: preset.id,
+      menuName: preset.name,
+      menuAdultPrice: preset.adultPrice > 0 ? String(preset.adultPrice) : "",
+      menuChildPrice: preset.childPrice > 0 ? String(preset.childPrice) : "",
+      menuNotes: preset.notes,
+    }));
+  };
+
   const submit = async (mode: SaveMode) => {
     try {
       if (!canSave || saving) return;
@@ -350,6 +545,18 @@ useEffect(() => {
       setSaving(mode);
       setError(null);
       setSavedName(null);
+
+      const menuBlock = buildMenuBlock({
+        form,
+        selectedPreset: selectedMenuPreset,
+        adults,
+        children,
+        total: calculatedGuests,
+      });
+
+      const finalMessage = [safeText(form.message), menuBlock]
+        .filter(Boolean)
+        .join("\n\n");
 
       const res = await fetch("/api/events/manage", {
         method: "POST",
@@ -367,8 +574,8 @@ useEffect(() => {
           children,
           event_type: form.eventType,
           preferred_area: selectedArea?.name || "",
-preferred_area_id: selectedArea?.id || "",
-          message: form.message,
+          preferred_area_id: selectedArea?.id || "",
+          message: finalMessage,
           privacy_consent: form.privacyConsent,
           marketing_consent: form.marketingConsent,
         }),
@@ -479,9 +686,7 @@ preferred_area_id: selectedArea?.id || "",
               </div>
 
               <div>
-                <h2 className="text-lg font-black text-slate-50">
-                  Cliente
-                </h2>
+                <h2 className="text-lg font-black text-slate-50">Cliente</h2>
                 <p className="text-sm text-slate-500">
                   Servono nome e almeno un contatto.
                 </p>
@@ -541,9 +746,7 @@ preferred_area_id: selectedArea?.id || "",
               </div>
 
               <div>
-                <h2 className="text-lg font-black text-slate-50">
-                  Evento
-                </h2>
+                <h2 className="text-lg font-black text-slate-50">Evento</h2>
                 <p className="text-sm text-slate-500">
                   Data, ora, persone e prime indicazioni.
                 </p>
@@ -636,44 +839,176 @@ preferred_area_id: selectedArea?.id || "",
               </div>
 
               <div>
-  <FieldLabel
-    icon={<MapPin className="h-3.5 w-3.5" />}
-    label="Area preferita"
-  />
+                <FieldLabel
+                  icon={<MapPin className="h-3.5 w-3.5" />}
+                  label="Area preferita"
+                />
 
-  <select
-    value={form.preferredAreaId}
-    onChange={(e) => updateForm("preferredAreaId", e.target.value)}
-    disabled={areasLoading || areas.length === 0}
-    className="w-full rounded-2xl bg-slate-950/55 px-4 py-3 text-sm text-slate-100 outline-none ring-1 ring-white/[0.08] transition focus:ring-cyan-300/45 disabled:cursor-not-allowed disabled:opacity-55"
-  >
-    <option value="">
-      {areasLoading
-        ? "Caricamento aree…"
-        : areas.length > 0
-  ? "Scegli area"
-  : "Nessuna area abilitata per eventi"}
-    </option>
+                <select
+                  value={form.preferredAreaId}
+                  onChange={(e) => updateForm("preferredAreaId", e.target.value)}
+                  disabled={areasLoading || areas.length === 0}
+                  className="w-full rounded-2xl bg-slate-950/55 px-4 py-3 text-sm text-slate-100 outline-none ring-1 ring-white/[0.08] transition focus:ring-cyan-300/45 disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  <option value="">
+                    {areasLoading
+                      ? "Caricamento aree…"
+                      : areas.length > 0
+                        ? "Scegli area"
+                        : "Nessuna area abilitata per eventi"}
+                  </option>
 
-    {areas.map((area) => (
-      <option key={area.id} value={area.id}>
-        {area.name}
-      </option>
-    ))}
-  </select>
+                  {areas.map((area) => (
+                    <option key={area.id} value={area.id}>
+                      {area.name}
+                    </option>
+                  ))}
+                </select>
 
-  {areasError ? (
-    <p className="mt-2 text-xs font-semibold text-amber-100">
-      {areasError}
-    </p>
-  ) : null}
+                {areasError ? (
+                  <p className="mt-2 text-xs font-semibold text-amber-100">
+                    {areasError}
+                  </p>
+                ) : null}
 
-  {!areasLoading && areas.length === 0 && !areasError ? (
-    <p className="mt-2 text-xs text-slate-500">
-      Abilita le aree evento da Aree & Tavoli.
-    </p>
-  ) : null}
-</div>
+                {!areasLoading && areas.length === 0 && !areasError ? (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Abilita le aree evento da Aree & Tavoli.
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="md:col-span-2 rounded-[1.6rem] bg-amber-300/[0.055] p-4 ring-1 ring-amber-300/15">
+                <div className="mb-4 flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-300/10 text-amber-100 ring-1 ring-amber-300/20">
+                    <WalletCards className="h-5 w-5" />
+                  </div>
+
+                  <div>
+                    <h3 className="text-base font-black text-slate-50">
+                      Menu indicativo
+                    </h3>
+                    <p className="mt-1 text-sm leading-5 text-slate-500">
+                      Scegli una base da proporre al cliente. Potrai modificarla
+                      prima di inviare il preventivo definitivo.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div>
+                    <FieldLabel
+                      icon={<UtensilsCrossed className="h-3.5 w-3.5" />}
+                      label="Menu preimpostato"
+                    />
+
+                    <select
+                      value={form.menuTemplateId}
+                      onChange={(e) => handleMenuPresetChange(e.target.value)}
+                      className="w-full rounded-2xl bg-slate-950/55 px-4 py-3 text-sm text-slate-100 outline-none ring-1 ring-white/[0.08] transition focus:ring-amber-300/45"
+                    >
+                      <option value="">Nessun menu scelto</option>
+                      {MENU_PRESETS.map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <FieldLabel
+                      icon={<FileText className="h-3.5 w-3.5" />}
+                      label="Nome proposta"
+                    />
+                    <TextInput
+                      value={form.menuName}
+                      onChange={(value) => updateForm("menuName", value)}
+                      placeholder="Es. Menu Battesimo Rossi"
+                    />
+                  </div>
+
+                  <div>
+                    <FieldLabel
+                      icon={<BadgeEuro className="h-3.5 w-3.5" />}
+                      label="Prezzo adulto"
+                    />
+                    <TextInput
+                      value={form.menuAdultPrice}
+                      onChange={(value) => updateForm("menuAdultPrice", value)}
+                      placeholder="Es. 55"
+                      type="text"
+                    />
+                  </div>
+
+                  <div>
+                    <FieldLabel
+                      icon={<BadgeEuro className="h-3.5 w-3.5" />}
+                      label="Prezzo bambino"
+                    />
+                    <TextInput
+                      value={form.menuChildPrice}
+                      onChange={(value) => updateForm("menuChildPrice", value)}
+                      placeholder="Es. 30"
+                      type="text"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <FieldLabel
+                      icon={<MessageSquare className="h-3.5 w-3.5" />}
+                      label="Note menu"
+                    />
+                    <textarea
+                      value={form.menuNotes}
+                      onChange={(e) => updateForm("menuNotes", e.target.value)}
+                      placeholder="Es. Bevande incluse, torta da quotare a parte, menu bambini da confermare…"
+                      rows={3}
+                      className="w-full resize-none rounded-2xl bg-slate-950/55 px-4 py-3 text-sm leading-6 text-slate-100 outline-none ring-1 ring-white/[0.08] transition placeholder:text-slate-600 focus:ring-amber-300/45"
+                    />
+                  </div>
+                </div>
+
+                {selectedMenuPreset ? (
+                  <div className="mt-4 rounded-[1.4rem] bg-slate-950/35 p-4 ring-1 ring-white/[0.06]">
+                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                      <div>
+                        <div className="text-sm font-black text-amber-100">
+                          {selectedMenuPreset.name}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          {selectedMenuPreset.target}
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl bg-emerald-300/10 px-3 py-2 text-right ring-1 ring-emerald-300/15">
+                        <div className="text-[11px] font-black uppercase tracking-[0.12em] text-emerald-100">
+                          Totale indicativo
+                        </div>
+                        <div className="mt-1 text-base font-black text-white">
+                          {menuQuoteTotal > 0 ? formatEuro(menuQuoteTotal) : "—"}
+                        </div>
+                      </div>
+                    </div>
+
+                    {selectedMenuPreset.items.length ? (
+                      <ul className="mt-4 grid gap-2 text-sm leading-5 text-slate-300 md:grid-cols-2">
+                        {selectedMenuPreset.items.map((item) => (
+                          <li key={item} className="flex gap-2">
+                            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-200/80" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-4 text-sm text-slate-500">
+                        Menu libero: aggiungerai le portate nella proposta
+                        definitiva.
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
 
               <div className="md:col-span-2">
                 <FieldLabel
@@ -683,7 +1018,7 @@ preferred_area_id: selectedArea?.id || "",
                 <textarea
                   value={form.message}
                   onChange={(e) => updateForm("message", e.target.value)}
-                  placeholder="Richieste particolari, torta, musica, allergie, menu preferito, orari da rispettare…"
+                  placeholder="Richieste particolari, torta, musica, allergie, orari da rispettare…"
                   rows={5}
                   className="w-full resize-none rounded-2xl bg-slate-950/55 px-4 py-3 text-sm leading-6 text-slate-100 outline-none ring-1 ring-white/[0.08] transition placeholder:text-slate-600 focus:ring-cyan-300/45"
                 />
@@ -698,9 +1033,7 @@ preferred_area_id: selectedArea?.id || "",
               </div>
 
               <div>
-                <h2 className="text-lg font-black text-slate-50">
-                  Consensi
-                </h2>
+                <h2 className="text-lg font-black text-slate-50">Consensi</h2>
                 <p className="text-sm text-slate-500">
                   Segna solo ciò che il cliente ha confermato.
                 </p>
@@ -821,7 +1154,55 @@ preferred_area_id: selectedArea?.id || "",
               <SummaryItem label="Persone" value={calculatedGuests || "—"} />
               <SummaryItem label="Evento" value={form.eventType} />
               <SummaryItem label="Area" value={selectedArea?.name || ""} />
-            
+              <SummaryItem
+                label="Menu"
+                value={form.menuName || selectedMenuPreset?.name || ""}
+              />
+              <SummaryItem
+                label="Totale indicativo"
+                value={menuQuoteTotal > 0 ? formatEuro(menuQuoteTotal) : "—"}
+              />
+            </div>
+          </div>
+
+          <div className="rounded-[2rem] bg-amber-300/[0.055] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ring-1 ring-amber-300/15">
+            <div className="flex items-center gap-3">
+              <WalletCards className="h-5 w-5 text-amber-100" />
+              <h2 className="text-base font-black text-slate-50">
+                Menu e proposta
+              </h2>
+            </div>
+
+            <div className="mt-4 space-y-3 text-sm leading-6 text-slate-400">
+              <p>
+                Il menu scelto qui resta indicativo: serve per partire già con
+                una proposta, senza rifare tutto nella scheda evento.
+              </p>
+
+              {selectedMenuPreset ? (
+                <div className="rounded-2xl bg-slate-950/38 p-4 ring-1 ring-white/[0.06]">
+                  <div className="font-black text-slate-100">
+                    {form.menuName || selectedMenuPreset.name}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    {selectedMenuPreset.target}
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <SummaryItem
+                      label="Adulto"
+                      value={menuAdultPrice > 0 ? formatEuro(menuAdultPrice) : "—"}
+                    />
+                    <SummaryItem
+                      label="Bambino"
+                      value={menuChildPrice > 0 ? formatEuro(menuChildPrice) : "—"}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <p className="text-slate-500">
+                  Nessun menu indicativo selezionato.
+                </p>
+              )}
             </div>
           </div>
 
@@ -834,9 +1215,7 @@ preferred_area_id: selectedArea?.id || "",
             </div>
 
             <div className="mt-4 space-y-3 text-sm leading-6 text-slate-400">
-              <p>
-                La richiesta comparirà tra le richieste da richiamare.
-              </p>
+              <p>La richiesta comparirà tra le richieste da richiamare.</p>
               <p>
                 Da lì potrai contattare il cliente, confermare la richiesta e
                 aprire la scheda evento.
