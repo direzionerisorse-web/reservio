@@ -591,3 +591,5 @@ Nota Events Agenda del 2026-04-29:
 - Corsie agenda attese: richiamare, pianificare, eseguire, chiudere passato.
 - Correzione hub: `/admin/events` deve mostrare segnali colorati e numerici subito visibili. Il ristoratore non deve leggere tutte le card per capire il lavoro aperto.
 - Correzione visuale hub: non usare box tutti equivalenti con bordi decorativi. Struttura attesa: priorita numeriche in alto, due scelte principali, strumenti secondari sotto; colore solo per dire urgenza/corsia operativa.
+- Dopo `W.events.menu.1`, mantenere il builder menu come flusso da banco: cliente, menu, prezzi, documento. Evitare ritorno a troppe card/stati.
+- PDF/stampa menu: A4 compatto, logo controllato, niente frasi di sviluppo o rumore, titolo cliente piccolo e leggibile.

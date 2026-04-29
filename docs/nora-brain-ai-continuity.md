@@ -754,3 +754,5 @@ Continuity note Events Agenda 2026-04-29:
 - Correzione hub Events: `/admin/events` mostra ora quattro card colorate e numeriche basate sui dati reali caricati: richiamare, pianificare, eseguire e passati da chiudere.
 - Nota prodotto: non confondere sobrio con invisibile. Dove c'e priorita operativa o rischio, il colore deve aiutare subito il ristoratore.
 - Correzione visuale hub Events: evitare l'effetto "box anni 90". La home Events deve sembrare una coda di lavoro: priorita vive in alto, azioni principali subito cliccabili, strumenti solo dopo.
+- `W.events.menu.1` avviato e chiuso localmente: builder menu piu lineare, meno pannelli di stato, azioni documento piu chiare.
+- La stampa/PDF menu deve restare una proposta cliente pulita in A4: logo presente ma non enorme, intestazione piccola, font e spazi adattivi anche con menu lunghi.

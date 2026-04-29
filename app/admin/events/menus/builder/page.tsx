@@ -818,11 +818,13 @@ function buildPdfPrintHtml(params: {
       ? params.notes.split(/\r?\n/).filter((line) => line.trim()).length
       : 0);
   const densityClass =
-    menuLineCount >= 20
-      ? "density-tight"
-      : menuLineCount >= 12
-        ? "density-compact"
-        : "density-comfort";
+    menuLineCount >= 24
+      ? "density-ultra"
+      : menuLineCount >= 15
+        ? "density-tight"
+        : menuLineCount >= 9
+          ? "density-compact"
+          : "density-comfort";
 
   const shouldShowQuote =
     params.quoteTotal !== "Da definire" ||
@@ -906,7 +908,7 @@ function buildPdfPrintHtml(params: {
     <style>
       @page {
         size: A4;
-        margin: 8mm;
+        margin: 7mm;
       }
 
       * {
@@ -931,30 +933,30 @@ function buildPdfPrintHtml(params: {
         max-width: 780px;
         margin: 0 auto;
         background: #ffffff;
-        border: 1px solid #dbe4ee;
-        border-radius: 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
         overflow: hidden;
       }
 
       .hero {
-        padding: 14px 24px 12px;
-        border-bottom: 1px solid #dbe4ee;
+        padding: 10px 22px 9px;
+        border-bottom: 1px solid #e2e8f0;
         background: #ffffff;
         text-align: center;
       }
 
       .logo-stage {
-        margin: 0 auto 8px;
-        min-height: 72px;
+        margin: 0 auto 6px;
+        min-height: 54px;
         display: flex;
         align-items: center;
         justify-content: center;
       }
 
       .brand-logo {
-        width: 280px;
-        max-width: 74%;
-        max-height: 72px;
+        width: 240px;
+        max-width: 64%;
+        max-height: 54px;
         object-fit: contain;
       }
 
@@ -963,28 +965,28 @@ function buildPdfPrintHtml(params: {
         align-items: center;
         justify-content: center;
         min-width: 190px;
-        min-height: 54px;
-        border: 1px solid #dbe4ee;
-        border-radius: 12px;
+        min-height: 44px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
         background: #ffffff;
-        font-size: 12px;
-        letter-spacing: 0.18em;
-        font-weight: 900;
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        font-weight: 800;
         color: #0f172a;
       }
 
       .restaurant-name {
         margin-top: 0;
-        font-size: 13px;
-        font-weight: 900;
+        font-size: 11px;
+        font-weight: 800;
         color: #0f172a;
       }
 
       .proposal-title {
-        margin-top: 8px;
-        font-size: 15px;
+        margin-top: 6px;
+        font-size: 13px;
         line-height: 1.18;
-        font-weight: 900;
+        font-weight: 800;
         color: #0f172a;
       }
 
@@ -994,84 +996,84 @@ function buildPdfPrintHtml(params: {
 
       .menu-title h1 {
         margin: 0;
-        font-size: 18px;
+        font-size: 16px;
         line-height: 1.18;
         letter-spacing: 0;
-        font-weight: 850;
+        font-weight: 800;
         color: #0f172a;
       }
 
       .meta-grid {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
-        padding: 10px 24px 4px;
+        gap: 6px;
+        padding: 8px 22px 3px;
       }
 
       .meta-card {
-        border: 1px solid #dbe4ee;
-        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
         background: #ffffff;
-        padding: 8px 10px;
-        min-height: 50px;
+        padding: 6px 8px;
+        min-height: 42px;
       }
 
       .meta-label {
         font-size: 8px;
-        font-weight: 900;
-        letter-spacing: 0.13em;
+        font-weight: 800;
+        letter-spacing: 0.08em;
         color: #0f766e;
         text-transform: uppercase;
         margin-bottom: 4px;
       }
 
       .meta-value {
-        font-size: 12px;
+        font-size: 11px;
         line-height: 1.28;
         color: #0f172a;
-        font-weight: 750;
+        font-weight: 700;
       }
 
       .content {
-        padding: 10px 24px 12px;
+        padding: 8px 22px 10px;
       }
 
       .content-title {
-        margin-bottom: 8px;
+        margin-bottom: 6px;
         font-size: 9px;
-        font-weight: 900;
-        letter-spacing: 0.16em;
+        font-weight: 800;
+        letter-spacing: 0.08em;
         text-transform: uppercase;
         color: #0f766e;
       }
 
       .notes-card {
         border: 1px solid #e2e8f0;
-        border-radius: 12px;
+        border-radius: 8px;
         background: #f8fafc;
-        padding: 8px 10px;
-        margin-bottom: 10px;
+        padding: 6px 8px;
+        margin-bottom: 8px;
       }
 
       .section-label {
         font-size: 8px;
-        font-weight: 900;
-        letter-spacing: 0.13em;
+        font-weight: 800;
+        letter-spacing: 0.08em;
         color: #64748b;
         margin-bottom: 5px;
       }
 
       .notes-text {
-        font-size: 11.5px;
-        line-height: 1.35;
+        font-size: 10.8px;
+        line-height: 1.28;
         color: #334155;
       }
 
       .menu-section {
         break-inside: avoid;
-        border-top: 1px solid #dbe4ee;
-        padding-top: 8px;
-        margin-top: 8px;
+        border-top: 1px solid #e2e8f0;
+        padding-top: 6px;
+        margin-top: 6px;
       }
 
       .menu-section:first-of-type {
@@ -1080,67 +1082,93 @@ function buildPdfPrintHtml(params: {
 
       .menu-section-title {
         display: inline-block;
-        padding-bottom: 4px;
-        border-bottom: 2px solid #0f766e;
+        padding-bottom: 2px;
+        border-bottom: 1px solid #0f766e;
         color: #0f766e;
-        font-size: 10.5px;
-        font-weight: 950;
-        letter-spacing: 0.11em;
+        font-size: 9.8px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
         text-transform: uppercase;
       }
 
       .menu-list {
-        margin: 7px 0 0;
-        padding-left: 17px;
+        margin: 5px 0 0;
+        padding-left: 15px;
       }
 
       .menu-list li {
-        margin-bottom: 4px;
+        margin-bottom: 3px;
         color: #1e293b;
-        font-size: 12.5px;
-        line-height: 1.36;
+        font-size: 11.5px;
+        line-height: 1.25;
       }
 
       .density-compact .notes-text,
       .density-compact .menu-list li {
-        font-size: 11.5px;
-        line-height: 1.28;
-        margin-bottom: 3px;
-      }
-
-      .density-tight .notes-text,
-      .density-tight .menu-list li {
-        font-size: 10.5px;
+        font-size: 10.7px;
         line-height: 1.18;
         margin-bottom: 2px;
       }
 
+      .density-tight .notes-text,
+      .density-tight .menu-list li {
+        font-size: 9.7px;
+        line-height: 1.12;
+        margin-bottom: 1px;
+      }
+
       .density-tight .menu-section {
-        padding-top: 6px;
-        margin-top: 6px;
+        padding-top: 5px;
+        margin-top: 5px;
+      }
+
+      .density-ultra .notes-text,
+      .density-ultra .menu-list li {
+        font-size: 8.8px;
+        line-height: 1.08;
+        margin-bottom: 0;
+      }
+
+      .density-ultra .menu-section {
+        padding-top: 4px;
+        margin-top: 4px;
+      }
+
+      .density-ultra .hero {
+        padding-top: 7px;
+        padding-bottom: 7px;
+      }
+
+      .density-ultra .logo-stage {
+        min-height: 42px;
+        margin-bottom: 4px;
+      }
+
+      .density-ultra .brand-logo {
+        max-height: 42px;
       }
 
       .empty-menu {
         border: 1px dashed #cbd5e1;
-        border-radius: 12px;
+        border-radius: 8px;
         padding: 16px;
         color: #64748b;
         font-size: 12px;
       }
 
       .quote-card {
-        margin: 0 24px 10px;
+        margin: 0 22px 8px;
         border: 1px solid #e2e8f0;
-        border-radius: 12px;
+        border-radius: 8px;
         background: #fbfdff;
-        padding: 8px 10px;
+        padding: 6px 8px;
         break-inside: avoid;
       }
 
       .quote-title {
         font-size: 8px;
-        letter-spacing: 0.13em;
-        font-weight: 900;
+        letter-spacing: 0.08em;
+        font-weight: 800;
         color: #64748b;
         text-transform: uppercase;
         margin-bottom: 5px;
@@ -1153,7 +1181,7 @@ function buildPdfPrintHtml(params: {
         gap: 14px;
         padding: 3px 0;
         border-top: 1px solid #eef2f7;
-        font-size: 10.5px;
+        font-size: 10px;
         color: #475569;
       }
 
@@ -1173,15 +1201,15 @@ function buildPdfPrintHtml(params: {
         display: flex;
         justify-content: space-between;
         gap: 14px;
-        font-size: 12px;
-        font-weight: 900;
+        font-size: 11px;
+        font-weight: 800;
         color: #0f172a;
       }
 
       .footer {
-        border-top: 1px solid #dbe4ee;
+        border-top: 1px solid #e2e8f0;
         text-align: center;
-        padding: 7px 20px 8px;
+        padding: 6px 20px 7px;
         font-size: 9px;
         color: #94a3b8;
       }
@@ -1297,11 +1325,13 @@ function PrintOnlyMenuDocument({
     sections.reduce((total, section) => total + section.items.length, 0) +
     (notes ? notes.split(/\r?\n/).filter((line) => line.trim()).length : 0);
   const densityClass =
-    menuLineCount >= 20
-      ? "density-tight"
-      : menuLineCount >= 12
-        ? "density-compact"
-        : "density-comfort";
+    menuLineCount >= 24
+      ? "density-ultra"
+      : menuLineCount >= 15
+        ? "density-tight"
+        : menuLineCount >= 9
+          ? "density-compact"
+          : "density-comfort";
 
   return (
     <div className="hidden print:block">
@@ -1309,7 +1339,7 @@ function PrintOnlyMenuDocument({
         @media print {
           @page {
             size: A4;
-            margin: 8mm;
+            margin: 7mm;
           }
 
           html,
@@ -1342,31 +1372,31 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-card {
-            border: 1px solid #dbe4ee;
-            border-radius: 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
             overflow: hidden;
             background: #ffffff;
           }
 
           .wepax-print-hero {
-            padding: 14px 24px 12px;
-            border-bottom: 1px solid #dbe4ee;
+            padding: 10px 22px 9px;
+            border-bottom: 1px solid #e2e8f0;
             background: #ffffff;
             text-align: center;
           }
 
           .wepax-print-logo-stage {
-            min-height: 72px;
-            margin: 0 auto 8px;
+            min-height: 54px;
+            margin: 0 auto 6px;
             display: flex;
             align-items: center;
             justify-content: center;
           }
 
           .wepax-print-logo {
-            width: 280px;
-            max-width: 74%;
-            max-height: 72px;
+            width: 240px;
+            max-width: 64%;
+            max-height: 54px;
             object-fit: contain;
           }
 
@@ -1375,28 +1405,28 @@ function PrintOnlyMenuDocument({
             align-items: center;
             justify-content: center;
             min-width: 190px;
-            min-height: 54px;
-            border: 1px solid #dbe4ee;
-            border-radius: 12px;
+            min-height: 44px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
             background: #ffffff;
-            font-size: 12px;
-            font-weight: 900;
-            letter-spacing: 0.18em;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.14em;
             color: #0f172a;
           }
 
           .wepax-print-restaurant-name {
             margin-top: 0;
-            font-size: 13px;
-            font-weight: 900;
+            font-size: 11px;
+            font-weight: 800;
             color: #0f172a;
           }
 
           .wepax-print-proposal-title {
-            margin-top: 8px;
-            font-size: 15px;
+            margin-top: 6px;
+            font-size: 13px;
             line-height: 1.18;
-            font-weight: 900;
+            font-weight: 800;
             color: #0f172a;
           }
 
@@ -1407,83 +1437,83 @@ function PrintOnlyMenuDocument({
 
           .wepax-print-title h1 {
             margin: 0;
-            font-size: 18px;
+            font-size: 16px;
             line-height: 1.18;
             letter-spacing: 0;
-            font-weight: 850;
+            font-weight: 800;
             color: #0f172a;
           }
 
           .wepax-print-grid {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 8px;
-            padding: 10px 24px 4px;
+            gap: 6px;
+            padding: 8px 22px 3px;
           }
 
           .wepax-print-field {
-            border: 1px solid #dbe4ee;
-            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
             background: #ffffff;
-            padding: 8px 10px;
-            min-height: 50px;
+            padding: 6px 8px;
+            min-height: 42px;
           }
 
           .wepax-print-label {
             font-size: 8px;
-            font-weight: 900;
-            letter-spacing: 0.13em;
+            font-weight: 800;
+            letter-spacing: 0.08em;
             color: #0f766e;
             text-transform: uppercase;
           }
 
           .wepax-print-value {
             margin-top: 4px;
-            font-size: 12px;
+            font-size: 11px;
             line-height: 1.28;
-            font-weight: 750;
+            font-weight: 700;
             color: #0f172a;
           }
 
           .wepax-print-content {
-            padding: 10px 24px 12px;
+            padding: 8px 22px 10px;
           }
 
           .wepax-print-content-title {
-            margin-bottom: 8px;
+            margin-bottom: 6px;
             font-size: 9px;
-            font-weight: 900;
-            letter-spacing: 0.16em;
+            font-weight: 800;
+            letter-spacing: 0.08em;
             color: #0f766e;
             text-transform: uppercase;
           }
 
           .wepax-print-notes {
             border: 1px solid #e2e8f0;
-            border-radius: 12px;
+            border-radius: 8px;
             background: #f8fafc;
-            padding: 8px 10px;
-            margin-bottom: 10px;
+            padding: 6px 8px;
+            margin-bottom: 8px;
             color: #334155;
-            font-size: 11.5px;
-            line-height: 1.35;
+            font-size: 10.8px;
+            line-height: 1.28;
             white-space: pre-wrap;
           }
 
           .wepax-print-notes-label {
             margin-bottom: 5px;
             font-size: 8px;
-            font-weight: 900;
-            letter-spacing: 0.13em;
+            font-weight: 800;
+            letter-spacing: 0.08em;
             color: #64748b;
             text-transform: uppercase;
           }
 
           .wepax-print-section {
             break-inside: avoid;
-            border-top: 1px solid #dbe4ee;
-            padding-top: 8px;
-            margin-top: 8px;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 6px;
+            margin-top: 6px;
           }
 
           .wepax-print-section:first-of-type {
@@ -1492,49 +1522,75 @@ function PrintOnlyMenuDocument({
 
           .wepax-print-section-title {
             display: inline-block;
-            padding-bottom: 4px;
-            border-bottom: 2px solid #0f766e;
+            padding-bottom: 2px;
+            border-bottom: 1px solid #0f766e;
             color: #0f766e;
-            font-size: 10.5px;
-            font-weight: 950;
-            letter-spacing: 0.11em;
+            font-size: 9.8px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
           }
 
           .wepax-print-list {
-            margin: 7px 0 0;
-            padding-left: 17px;
+            margin: 5px 0 0;
+            padding-left: 15px;
           }
 
           .wepax-print-list li {
-            margin-bottom: 4px;
+            margin-bottom: 3px;
             color: #1e293b;
-            font-size: 12.5px;
-            line-height: 1.36;
+            font-size: 11.5px;
+            line-height: 1.25;
           }
 
           .density-compact .wepax-print-notes,
           .density-compact .wepax-print-list li {
-            font-size: 11.5px;
-            line-height: 1.28;
-            margin-bottom: 3px;
-          }
-
-          .density-tight .wepax-print-notes,
-          .density-tight .wepax-print-list li {
-            font-size: 10.5px;
+            font-size: 10.7px;
             line-height: 1.18;
             margin-bottom: 2px;
           }
 
+          .density-tight .wepax-print-notes,
+          .density-tight .wepax-print-list li {
+            font-size: 9.7px;
+            line-height: 1.12;
+            margin-bottom: 1px;
+          }
+
           .density-tight .wepax-print-section {
-            padding-top: 6px;
-            margin-top: 6px;
+            padding-top: 5px;
+            margin-top: 5px;
+          }
+
+          .density-ultra .wepax-print-notes,
+          .density-ultra .wepax-print-list li {
+            font-size: 8.8px;
+            line-height: 1.08;
+            margin-bottom: 0;
+          }
+
+          .density-ultra .wepax-print-section {
+            padding-top: 4px;
+            margin-top: 4px;
+          }
+
+          .density-ultra .wepax-print-hero {
+            padding-top: 7px;
+            padding-bottom: 7px;
+          }
+
+          .density-ultra .wepax-print-logo-stage {
+            min-height: 42px;
+            margin-bottom: 4px;
+          }
+
+          .density-ultra .wepax-print-logo {
+            max-height: 42px;
           }
 
           .wepax-print-empty {
             border: 1px dashed #cbd5e1;
-            border-radius: 12px;
+            border-radius: 8px;
             padding: 16px;
             color: #64748b;
             font-size: 12px;
@@ -1542,17 +1598,17 @@ function PrintOnlyMenuDocument({
 
           .wepax-print-quote {
             break-inside: avoid;
-            margin: 0 24px 10px;
+            margin: 0 22px 8px;
             border: 1px solid #e2e8f0;
-            border-radius: 12px;
+            border-radius: 8px;
             background: #fbfdff;
-            padding: 8px 10px;
+            padding: 6px 8px;
           }
 
           .wepax-print-quote-title {
             font-size: 8px;
-            font-weight: 900;
-            letter-spacing: 0.13em;
+            font-weight: 800;
+            letter-spacing: 0.08em;
             color: #64748b;
             text-transform: uppercase;
             margin-bottom: 5px;
@@ -1565,7 +1621,7 @@ function PrintOnlyMenuDocument({
             gap: 14px;
             padding: 3px 0;
             border-top: 1px solid #eef2f7;
-            font-size: 10.5px;
+            font-size: 10px;
             color: #475569;
           }
 
@@ -1586,15 +1642,15 @@ function PrintOnlyMenuDocument({
             align-items: center;
             justify-content: space-between;
             gap: 14px;
-            font-size: 12px;
-            font-weight: 900;
+            font-size: 11px;
+            font-weight: 800;
             color: #0f172a;
           }
 
           .wepax-print-footer {
-            border-top: 1px solid #dbe4ee;
+            border-top: 1px solid #e2e8f0;
             text-align: center;
-            padding: 7px 20px 8px;
+            padding: 6px 20px 7px;
             color: #94a3b8;
             font-size: 9px;
           }
@@ -1797,8 +1853,8 @@ function SummaryBox({
   help?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
-      <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
+    <div className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-3">
+      <div className="text-[11px] uppercase tracking-[0.08em] text-slate-500">
         {label}
       </div>
       <div className="mt-1 text-sm font-semibold text-slate-100">{value}</div>
@@ -2536,7 +2592,7 @@ export default function EventMenuBuilderPage() {
                           new ImageRun({
                             type: logoAsset.type,
                             data: logoAsset.data,
-                            transformation: { width: 170, height: 92 },
+                            transformation: { width: 150, height: 72 },
                           }),
                         ],
                       }),
@@ -2569,7 +2625,7 @@ export default function EventMenuBuilderPage() {
                       new TextRun({
                         text: resolvedRestaurantName,
                         bold: true,
-                        size: 30,
+                        size: 24,
                         color: "0F172A",
                       }),
                     ],
@@ -2580,8 +2636,7 @@ export default function EventMenuBuilderPage() {
                     children: [
                       new TextRun({
                         text: `Proposta menu Sig./Sig.ra ${resolvedClientName}`,
-                        italics: true,
-                        size: 20,
+                        size: 18,
                         color: "475569",
                       }),
                     ],
@@ -2805,7 +2860,7 @@ export default function EventMenuBuilderPage() {
               new TextRun({
                 text: section.title,
                 bold: true,
-                size: 20,
+                size: 18,
                 color: "0F766E",
               }),
             ],
@@ -2820,7 +2875,7 @@ export default function EventMenuBuilderPage() {
               children: [
                 new TextRun({
                   text: sectionItem,
-                  size: 20,
+                  size: 18,
                   color: "1E293B",
                 }),
               ],
@@ -2831,27 +2886,15 @@ export default function EventMenuBuilderPage() {
 
       const children = [
         headerTable,
-        new Paragraph({ spacing: { after: 110 } }),
+        new Paragraph({ spacing: { after: 70 } }),
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          spacing: { before: 40, after: 50 },
-          children: [
-            new TextRun({
-              text: `Proposta menu Sig./Sig.ra ${resolvedClientName}`,
-              bold: true,
-              size: 24,
-              color: "0F172A",
-            }),
-          ],
-        }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          spacing: { before: 0, after: 120 },
+          spacing: { before: 0, after: 80 },
           children: [
             new TextRun({
               text: cleanName,
               bold: true,
-              size: 26,
+              size: 22,
               color: "0F172A",
             }),
           ],
@@ -2866,7 +2909,7 @@ export default function EventMenuBuilderPage() {
                   new TextRun({
                     text: "Note del menu",
                     bold: true,
-                    size: 20,
+                    size: 18,
                     color: "0F766E",
                   }),
                 ],
@@ -2876,7 +2919,7 @@ export default function EventMenuBuilderPage() {
                 children: [
                   new TextRun({
                     text: resolvedNotes,
-                    size: 19,
+                    size: 17,
                     color: "334155",
                   }),
                 ],
@@ -2909,7 +2952,7 @@ export default function EventMenuBuilderPage() {
                 margin: {
                   top: 600,
                   right: 600,
-                  bottom: 600,
+                  bottom: 520,
                   left: 600,
                 },
               },
@@ -3043,34 +3086,31 @@ export default function EventMenuBuilderPage() {
       />
 
       <div className="mx-auto max-w-7xl print:hidden">
-      <header className="mb-6 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] p-5 print:hidden">
+      <header className="mb-6 py-2 print:hidden">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <Link
               href="/admin/events/menus"
-              className="inline-flex items-center gap-2 rounded-2xl bg-white/[0.045] px-3 py-2 text-sm font-bold text-slate-300 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08] hover:text-cyan-100"
+              className="inline-flex items-center gap-2 rounded-lg bg-white/[0.045] px-3 py-2 text-sm font-semibold text-slate-300 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08] hover:text-cyan-100"
             >
               <ArrowLeft className="h-4 w-4" />
               Torna ai menu eventi
             </Link>
 
-            <div className="mt-5 flex items-start gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-500/20 bg-cyan-500/12 text-cyan-100">
-                <UtensilsCrossed className="h-5 w-5" />
-              </div>
-
+            <div className="mt-5">
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-200">
+                <div className="inline-flex items-center gap-2 rounded-full bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-cyan-200 ring-1 ring-cyan-500/16">
+                  <UtensilsCrossed className="h-3.5 w-3.5" />
                   Menu evento
                 </div>
 
-                <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-50">
-                  Crea proposta menu
+                <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-50">
+                  Prepara il menu cliente
                 </h1>
 
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-                  Prepara una proposta chiara per il cliente e una traccia utile
-                  per sala, cucina e organizzazione.
+                  Scrivi il menu, controlla prezzo e pax, poi stampa o manda il
+                  PDF al cliente.
                 </p>
               </div>
             </div>
@@ -3080,7 +3120,7 @@ export default function EventMenuBuilderPage() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-bold text-slate-100 transition hover:bg-white/[0.08]"
+              className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08]"
             >
               <Printer className="h-4 w-4" />
               Stampa bozza
@@ -3090,7 +3130,7 @@ export default function EventMenuBuilderPage() {
               type="button"
               onClick={() => void handleExportPdf()}
               disabled={!canExportPdf}
-              className="inline-flex items-center gap-2 rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-2 text-sm font-bold text-fuchsia-100 transition hover:bg-fuchsia-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/15 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {pdfBusy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -3104,7 +3144,7 @@ export default function EventMenuBuilderPage() {
               type="button"
               onClick={() => void handleExportDocx()}
               disabled={!canExportDocx}
-              className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm font-bold text-violet-100 transition hover:bg-violet-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {docxBusy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -3117,7 +3157,7 @@ export default function EventMenuBuilderPage() {
             {existingMenuId ? (
               <Link
                 href={menuPrintHref}
-                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/15"
+                className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
               >
                 <Printer className="h-4 w-4" />
                 Stampa menu
@@ -3128,7 +3168,7 @@ export default function EventMenuBuilderPage() {
               type="button"
               onClick={() => void handleSaveMenu()}
               disabled={!canSave || saveBusy || loadingExisting}
-              className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm font-bold text-cyan-100 transition hover:bg-cyan-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saveBusy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -3208,57 +3248,11 @@ export default function EventMenuBuilderPage() {
         </section>
       )}
 
-      <section className="mb-6 grid gap-3 md:grid-cols-4 print:hidden">
-        {[
-          {
-            label: "Scheda evento",
-            value: linkedEventSheetId ? "Collegata" : "Da collegare",
-            ready: Boolean(linkedEventSheetId),
-          },
-          {
-            label: "Menu",
-            value: menuName.trim() ? "Nome pronto" : "Nome da inserire",
-            ready: Boolean(menuName.trim()),
-          },
-          {
-            label: "Prezzi",
-            value: quoteTotal > 0 ? formatEuro(quoteTotal) : "Da completare",
-            ready: quoteTotal > 0,
-          },
-          {
-            label: "Stampa",
-            value: resolvedRestaurantLogoUrl ? "Logo presente" : "Senza logo",
-            ready: Boolean(resolvedRestaurantLogoUrl),
-          },
-        ].map((item) => (
-          <div
-            key={item.label}
-            className={`rounded-2xl border p-4 ${
-              item.ready
-                ? "border-emerald-500/18 bg-emerald-500/[0.055]"
-                : "border-amber-500/18 bg-amber-500/[0.055]"
-            }`}
-          >
-            <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.16em] text-slate-400">
-              {item.ready ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" />
-              ) : (
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-200" />
-              )}
-              {item.label}
-            </div>
-            <div className="mt-2 text-sm font-black text-slate-50">
-              {item.value}
-            </div>
-          </div>
-        ))}
-      </section>
-
            {!linkedEventSheetId ? (
-        <section className="mb-6 rounded-2xl border border-white/10 bg-white/[0.035] p-5 print:hidden">
-          <div className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-amber-200">
+        <section className="mb-6 rounded-lg border border-white/[0.075] bg-white/[0.025] p-5 print:hidden">
+          <div className="mb-4 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-amber-200">
             <UserPlus2 className="h-4 w-4" />
-            Collega una scheda evento
+            Prima scegli il cliente
           </div>
 
           <p className="mb-5 text-sm leading-6 text-amber-100/90">
@@ -3266,10 +3260,10 @@ export default function EventMenuBuilderPage() {
             creare una nuova scheda se il cliente non è ancora registrato.
           </p>
 
-          <div className="rounded-2xl border border-cyan-400/15 bg-cyan-500/[0.055] p-4">
+          <div className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <div className="text-sm font-black text-cyan-100">
+                <div className="text-sm font-semibold text-cyan-100">
                   Richieste già arrivate
                 </div>
                 <p className="mt-1 text-sm leading-5 text-slate-400">
@@ -3285,19 +3279,19 @@ export default function EventMenuBuilderPage() {
                 <input
                   value={inquirySearch}
                   onChange={(e) => setInquirySearch(e.target.value)}
-                  className="w-full rounded-2xl border border-white/10 bg-black/18 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  className="w-full rounded-lg border border-white/10 bg-black/18 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
                   placeholder="Nome, telefono, data…"
                 />
               </label>
             </div>
 
             {inquiriesLoading ? (
-              <div className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-300">
+              <div className="mt-4 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-300">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Lettura richieste evento…
               </div>
             ) : inquiriesError ? (
-              <div className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+              <div className="mt-4 inline-flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
                 <AlertTriangle className="h-4 w-4" />
                 {inquiriesError}
               </div>
@@ -3313,7 +3307,7 @@ export default function EventMenuBuilderPage() {
                 ))}
               </div>
             ) : (
-              <div className="mt-4 rounded-2xl border border-dashed border-white/10 bg-black/12 p-4 text-sm text-slate-400">
+              <div className="mt-4 rounded-lg border border-dashed border-white/10 bg-black/12 p-4 text-sm text-slate-400">
                 Nessuna richiesta disponibile con questi filtri. Puoi creare una
                 nuova scheda qui sotto.
               </div>
@@ -3322,7 +3316,7 @@ export default function EventMenuBuilderPage() {
 
           <div className="mt-5 border-t border-white/10 pt-5">
             <div className="mb-4">
-              <div className="text-sm font-black text-amber-100">
+              <div className="text-sm font-semibold text-amber-100">
                 Oppure crea una nuova scheda
               </div>
               <p className="mt-1 text-sm leading-5 text-slate-400">
@@ -3339,7 +3333,7 @@ export default function EventMenuBuilderPage() {
                 <input
                   value={quickFullName}
                   onChange={(e) => setQuickFullName(e.target.value)}
-                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
                   placeholder="Es. Mario Rossi"
                 />
               </label>
@@ -3349,7 +3343,7 @@ export default function EventMenuBuilderPage() {
                 <input
                   value={quickPhone}
                   onChange={(e) => setQuickPhone(e.target.value)}
-                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
                   placeholder="Es. 3331234567"
                 />
               </label>
@@ -3359,7 +3353,7 @@ export default function EventMenuBuilderPage() {
                 <input
                   value={quickEmail}
                   onChange={(e) => setQuickEmail(e.target.value)}
-                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
                   placeholder="Es. cliente@email.it"
                 />
               </label>
@@ -3370,7 +3364,7 @@ export default function EventMenuBuilderPage() {
                   <input
                     value={quickAdults}
                     onChange={(e) => setQuickAdults(e.target.value)}
-                    className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                    className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
                     placeholder="Es. 24"
                     inputMode="numeric"
                   />
@@ -3381,7 +3375,7 @@ export default function EventMenuBuilderPage() {
                   <input
                     value={quickChildren}
                     onChange={(e) => setQuickChildren(e.target.value)}
-                    className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                    className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
                     placeholder="Es. 6"
                     inputMode="numeric"
                   />
@@ -3389,7 +3383,7 @@ export default function EventMenuBuilderPage() {
 
                 <div className="flex flex-col gap-2">
                   <span className="text-sm text-slate-200">Totale pax</span>
-                  <div className="rounded-2xl border border-cyan-500/20 bg-cyan-500/10 px-4 py-3 text-sm font-semibold text-cyan-100">
+                  <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/10 px-4 py-3 text-sm font-semibold text-cyan-100">
                     {quickGuestsTotal > 0 ? quickGuestsTotal : "—"}
                   </div>
                 </div>
@@ -3401,7 +3395,7 @@ export default function EventMenuBuilderPage() {
                   type="date"
                   value={quickEventDate}
                   onChange={(e) => setQuickEventDate(e.target.value)}
-                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none"
+                  className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none"
                 />
               </label>
 
@@ -3411,7 +3405,7 @@ export default function EventMenuBuilderPage() {
                   type="time"
                   value={quickEventTime}
                   onChange={(e) => setQuickEventTime(e.target.value)}
-                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none"
+                  className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none"
                 />
               </label>
             </div>
@@ -3422,7 +3416,7 @@ export default function EventMenuBuilderPage() {
                 value={quickMessage}
                 onChange={(e) => setQuickMessage(e.target.value)}
                 rows={4}
-                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
                 placeholder="Es. Chiamata telefonica, richiesta per compleanno, preferenze, allergie, budget…"
               />
             </label>
@@ -3432,7 +3426,7 @@ export default function EventMenuBuilderPage() {
                 type="button"
                 onClick={() => void handleCreateQuickEventSheet()}
                 disabled={!canCreateQuickSheet || quickCreateBusy}
-                className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/15 px-4 py-2 text-sm font-bold text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/15 px-4 py-2 text-sm font-semibold text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {quickCreateBusy ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -3448,9 +3442,9 @@ export default function EventMenuBuilderPage() {
 
       <section className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
         <div className="space-y-5">
-          <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
-            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-cyan-300">
-              Dati menu
+          <section className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
+            <div className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-cyan-300">
+              1. Nome e note
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -3459,7 +3453,7 @@ export default function EventMenuBuilderPage() {
                 <input
                   value={menuName}
                   onChange={(e) => setMenuName(e.target.value)}
-                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
+                  className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
                   placeholder="Es. Menu evento • Rossi"
                 />
               </label>
@@ -3486,18 +3480,18 @@ export default function EventMenuBuilderPage() {
                 value={menuNotes}
                 onChange={(e) => setMenuNotes(e.target.value)}
                 rows={4}
-                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
+                className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
                 placeholder="Descrizione, stile servizio, bevande incluse, note commerciali…"
               />
             </label>
           </section>
 
-          <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
+          <section className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-emerald-200">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-emerald-200">
                   <BadgeEuro className="h-4 w-4" />
-                  Prezzi e totale
+                  2. Prezzi e totale
                 </div>
                 <p className="mt-1 text-sm text-slate-400">
                   Inserisci prezzi e acconto: il totale si aggiorna subito.
@@ -3511,7 +3505,7 @@ export default function EventMenuBuilderPage() {
                 <input
                   value={adultPrice}
                   onChange={(e) => setAdultPrice(e.target.value)}
-                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
                   placeholder="Es. 45"
                   inputMode="decimal"
                 />
@@ -3522,7 +3516,7 @@ export default function EventMenuBuilderPage() {
                 <input
                   value={childPrice}
                   onChange={(e) => setChildPrice(e.target.value)}
-                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
                   placeholder="Es. 25"
                   inputMode="decimal"
                 />
@@ -3533,18 +3527,18 @@ export default function EventMenuBuilderPage() {
                 <input
                   value={depositAmount}
                   onChange={(e) => setDepositAmount(e.target.value)}
-                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  className="rounded-lg border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
                   placeholder="Es. 300"
                   inputMode="decimal"
                 />
               </label>
 
-              <div className="rounded-2xl border border-cyan-500/20 bg-cyan-500/10 p-4">
-                <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-cyan-200/80">
+              <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/10 p-4">
+                <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.08em] text-cyan-200/80">
                   <Calculator className="h-3.5 w-3.5" />
                   Totale
                 </div>
-                <div className="mt-2 text-2xl font-black text-white">
+                <div className="mt-2 text-2xl font-semibold text-white">
                   {quoteTotal > 0 ? formatEuro(quoteTotal) : "—"}
                 </div>
               </div>
@@ -3573,11 +3567,11 @@ export default function EventMenuBuilderPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
+          <section className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <div className="text-xs uppercase tracking-[0.18em] text-emerald-200">
-                  Composizione menu
+                <div className="text-xs font-semibold uppercase tracking-[0.08em] text-emerald-200">
+                  3. Portate
                 </div>
                 <div className="mt-1 text-sm text-slate-300">
                   Aggiungi, modifica o rimuovi le voci del menu.
@@ -3587,7 +3581,7 @@ export default function EventMenuBuilderPage() {
               <button
                 type="button"
                 onClick={addItem}
-                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/15"
+                className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
               >
                 <Plus className="h-4 w-4" />
                 Aggiungi voce
@@ -3598,23 +3592,23 @@ export default function EventMenuBuilderPage() {
               {items.map((item, idx) => (
                 <div
                   key={`item:${idx}`}
-                  className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/10 p-3 sm:flex-row sm:items-center"
+                  className="flex flex-col gap-2 rounded-lg border border-white/10 bg-black/10 p-3 sm:flex-row sm:items-center"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-500/20 bg-cyan-500/10 text-sm font-semibold text-cyan-200">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cyan-500/20 bg-cyan-500/10 text-sm font-semibold text-cyan-200">
                     {idx + 1}
                   </div>
 
                   <input
                     value={item}
                     onChange={(e) => updateItem(idx, e.target.value)}
-                    className="flex-1 rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
+                    className="flex-1 rounded-lg border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
                     placeholder="Es. Antipasto della casa"
                   />
 
                   <button
                     type="button"
                     onClick={() => removeItem(idx)}
-                    className="inline-flex items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10 px-3 py-3 text-rose-200 transition hover:bg-rose-500/15"
+                    className="inline-flex items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-3 text-rose-200 transition hover:bg-rose-500/15"
                     title="Rimuovi voce"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -3626,9 +3620,9 @@ export default function EventMenuBuilderPage() {
         </div>
 
         <aside className="space-y-5">
-          <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
-            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
-              Riepilogo
+          <section className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
+            <div className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-cyan-200">
+              Documento cliente
             </div>
 
             <div className="space-y-3 text-sm">
@@ -3656,8 +3650,8 @@ export default function EventMenuBuilderPage() {
                 value={quoteTotal > 0 ? formatEuro(quoteTotal) : "—"}
               />
 
-              <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] p-3">
-                <div className="text-[11px] uppercase tracking-[0.16em] text-emerald-200/80">
+              <div className="rounded-lg border border-emerald-500/15 bg-emerald-500/[0.06] p-3">
+                <div className="text-[11px] uppercase tracking-[0.08em] text-emerald-200/80">
                   Stato menu
                 </div>
                 <div className="mt-1 text-sm font-semibold text-slate-100">
@@ -3669,8 +3663,8 @@ export default function EventMenuBuilderPage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-3">
-                <div className="text-[11px] uppercase tracking-[0.16em] text-violet-200/80">
+              <div className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-3">
+                <div className="text-[11px] uppercase tracking-[0.08em] text-slate-400">
                   Ristorante
                 </div>
                 <div className="mt-1 text-sm font-semibold text-slate-100">
@@ -3690,7 +3684,7 @@ export default function EventMenuBuilderPage() {
               {linkedEventSheetId ? (
                 <Link
                   href={`/admin/events/manage/${encodeURIComponent(linkedEventSheetId)}`}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm font-bold text-cyan-100 transition hover:bg-cyan-500/15"
+                  className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/15"
                 >
                   <FileText className="h-4 w-4" />
                   Torna alla scheda evento
@@ -3701,7 +3695,7 @@ export default function EventMenuBuilderPage() {
                 type="button"
                 onClick={() => void handleExportPdf()}
                 disabled={!canExportPdf}
-                className="inline-flex items-center gap-2 rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-2 text-sm font-bold text-fuchsia-100 transition hover:bg-fuchsia-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/15 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {pdfBusy ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -3715,7 +3709,7 @@ export default function EventMenuBuilderPage() {
                 type="button"
                 onClick={() => void handleExportDocx()}
                 disabled={!canExportDocx}
-                className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm font-bold text-violet-100 transition hover:bg-violet-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {docxBusy ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -3728,7 +3722,7 @@ export default function EventMenuBuilderPage() {
               {existingMenuId ? (
                 <Link
                   href={menuPrintHref}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/15"
+                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
                 >
                   <Printer className="h-4 w-4" />
                   Stampa menu
@@ -3737,7 +3731,7 @@ export default function EventMenuBuilderPage() {
 
               <Link
                 href="/admin/events/menus"
-                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-bold text-slate-100 transition hover:bg-white/[0.08]"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08]"
               >
                 <PenSquare className="h-4 w-4" />
                 Cambia base menu
@@ -3745,14 +3739,14 @@ export default function EventMenuBuilderPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
-            <div className="mb-4 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-cyan-200">
+          <section className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
+            <div className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-cyan-200">
               <WalletCards className="h-4 w-4" />
               Anteprima
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-black/10 p-5">
-              <h2 className="text-xl font-bold text-slate-50">
+            <div className="rounded-lg border border-white/10 bg-black/10 p-5">
+              <h2 className="text-xl font-semibold text-slate-50">
                 {menuName || "Nuovo menu evento"}
               </h2>
 
@@ -3769,11 +3763,11 @@ export default function EventMenuBuilderPage() {
               </div>
 
               {quoteTotal > 0 ? (
-                <div className="mt-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4">
-                  <div className="text-[11px] uppercase tracking-[0.16em] text-emerald-200/80">
+                <div className="mt-4 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-4">
+                  <div className="text-[11px] uppercase tracking-[0.08em] text-emerald-200/80">
                     Totale preventivo
                   </div>
-                  <div className="mt-1 text-2xl font-black text-white">
+                  <div className="mt-1 text-2xl font-semibold text-white">
                     {formatEuro(quoteTotal)}
                   </div>
                   {depositNumber > 0 ? (
@@ -3785,7 +3779,7 @@ export default function EventMenuBuilderPage() {
               ) : null}
 
               {menuNotes.trim() ? (
-                <div className="mt-4 whitespace-pre-wrap rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-4 text-sm leading-6 text-slate-300">
+                <div className="mt-4 whitespace-pre-wrap rounded-lg border border-white/[0.075] bg-white/[0.025] p-4 text-sm leading-6 text-slate-300">
                   {menuNotes}
                 </div>
               ) : null}
@@ -3800,9 +3794,9 @@ export default function EventMenuBuilderPage() {
                     {menuSections.map((section, sectionIndex) => (
                       <div
                         key={`section:${section.title}:${sectionIndex}`}
-                        className="rounded-2xl border border-white/10 bg-black/20 p-4"
+                        className="rounded-lg border border-white/10 bg-black/20 p-4"
                       >
-                        <div className="text-sm font-semibold uppercase tracking-[0.14em] text-cyan-200">
+                        <div className="text-sm font-semibold uppercase tracking-[0.08em] text-cyan-200">
                           {section.title}
                         </div>
 

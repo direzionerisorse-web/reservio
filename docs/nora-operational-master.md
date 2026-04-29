@@ -883,3 +883,5 @@ Step serio aperto in `N.labor.rules.1`:
 - Correzione prodotto immediata su `app/admin/events/page.tsx`: la hub ora espone segnali vivi colorati con numeri (`Da richiamare`, `Da pianificare`, `Da eseguire`, `Passati`) letti da `/api/events/manage`.
 - Regola UI generale da tenere: pulito non significa spento. Le pagine operative WePAX devono usare colore per priorita e rischio, cosi il ristoratore capisce in pochi secondi dove intervenire.
 - Correzione visuale successiva: la hub Events non deve avere box tutti uguali con bordi accesi; deve leggere come triage operativo moderno: priorita numeriche sopra, due azioni principali al centro, strumenti secondari sotto, colore usato come corsia di lavoro.
+- Step `W.events.menu.1`: il builder menu viene semplificato verso il flusso reale `cliente -> menu -> prezzi -> documento`, riducendo card di stato e stile pesante.
+- Stampa/PDF menu: documento A4 piu compatto, logo ridotto, titolo cliente piccolo (`Proposta menu Sig./Sig.ra ...`), densita automatica piu aggressiva per menu lunghi e meno rumore nel footer.

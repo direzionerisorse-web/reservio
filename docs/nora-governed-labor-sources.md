@@ -197,3 +197,5 @@ After `W.events.ops.1`, no governed labor source/schema rule changes. The Events
 The colored numeric Events hub signals are also UI-only. They summarize existing event rows for operator attention and do not change governed labor data, payroll truth, CCNL gates, exports, absence entitlement, or consultant guardrails.
 
 The later Events hub visual correction is UI-only too: it changes priority hierarchy, color usage, and navigation clarity on `/admin/events`, without changing governed labor data or source eligibility.
+
+After `W.events.menu.1`, menu builder and print/PDF changes are UI/document-output only. They do not change governed labor source/schema data, payroll truth, CCNL gates, exports for labor, absence entitlement, or consultant guardrails.
