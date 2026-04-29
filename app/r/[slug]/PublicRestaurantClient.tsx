@@ -135,9 +135,9 @@ const T: Record<Lang, Record<string, string>> = {
     edit: "Modifica",
     mapUnavailable: "Mappa non disponibile",
     termsLinkLabel: "Termini",
-    successReservationTitle: "Prenotazione ricevuta",
+    successReservationTitle: "Prenotazione confermata",
     successReservationBody:
-      "La tua richiesta è stata inviata correttamente. Il locale la verificherà e ti contatterà se sarà necessaria una conferma.",
+      "La prenotazione è stata registrata correttamente. Puoi conservare questo riepilogo o contattare il locale per eventuali modifiche.",
     successEventTitle: "Richiesta evento ricevuta",
     successEventBody:
       "Abbiamo ricevuto la tua richiesta evento. Il locale la valuterà e ti ricontatterà con disponibilità e dettagli.",
@@ -1026,22 +1026,18 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
     <div className={cn("flex items-center", compact ? "gap-2.5" : "gap-3")}>
       <div
         className={cn(
-          "relative grid place-items-center rounded-full border border-amber-200/45 bg-[radial-gradient(circle_at_35%_25%,rgba(251,191,36,0.26),rgba(255,255,255,0.04)_34%,rgba(0,0,0,0.18)_100%)] text-white shadow-[0_0_22px_rgba(245,158,11,0.18)]",
-          compact ? "h-8 w-8" : "h-9 w-9",
+          "relative grid place-items-center overflow-hidden rounded-full border border-amber-200/38 bg-white shadow-[0_0_24px_rgba(245,158,11,0.18)]",
+          compact ? "h-9 w-9" : "h-10 w-10",
         )}
       >
-        <div
-          className={cn(
-            "leading-none text-amber-50",
-            compact ? "text-[13px]" : "text-[15px]",
-          )}
-          style={{
-            fontFamily:
-              'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
-          }}
-        >
-          W
-        </div>
+        <Image
+          src="/brand/wepax-director-ai.svg"
+          alt="wePAX"
+          fill
+          sizes={compact ? "36px" : "40px"}
+          className="object-contain p-1.5"
+          priority
+        />
       </div>
 
       <div className="leading-none">
@@ -1049,7 +1045,7 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
           wePAX
         </div>
         <div className="mt-1 text-[7.5px] font-semibold uppercase tracking-[0.20em] text-white/46">
-          Smart Hospitality
+          Director AI
         </div>
       </div>
     </div>
@@ -1932,21 +1928,21 @@ const termsUrl = useMemo(() => {
             </button>
 
             <div className="pr-12">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/18 bg-emerald-400/[0.10] px-3.5 py-2 text-[11px] font-semibold text-emerald-100">
-                <CheckCircle2 className="h-4 w-4" />
-                {bookingMode === "event" ? "Richiesta pronta" : "Prenotazione confermata"}
+              <div className="inline-flex items-center gap-2 rounded-full border border-amber-200/20 bg-amber-300/[0.10] px-3.5 py-2 text-[11px] font-semibold text-amber-100">
+                <Clock3 className="h-4 w-4" />
+                {bookingMode === "event" ? "Richiesta pronta da inviare" : "Controllo finale"}
               </div>
 
               <h2 className="mt-5 text-[2rem] font-semibold leading-tight tracking-tight text-white sm:text-[2.2rem]">
                 {bookingMode === "event"
-                  ? "Controlla la richiesta evento"
-                  : "Controlla la prenotazione"}
+                  ? t.reviewEventRequest
+                  : t.reviewReservation}
               </h2>
 
               <p className="mt-3 text-[15px] leading-7 text-white/66">
                 {bookingMode === "event"
-                  ? "Verifica i dati principali e invia la richiesta al locale."
-                  : "La prenotazione risulta confermata: puoi gestirla o aggiornare i dettagli."}
+                  ? "Verifica i dati principali prima di inviare la richiesta al locale."
+                  : "Verifica data, orario, persone e contatti prima di confermare la prenotazione."}
               </p>
             </div>
 
@@ -2031,7 +2027,7 @@ const termsUrl = useMemo(() => {
                   </>
                 ) : (
                   <>
-                    Aggiorna prenotazione
+                    {t.submit}
                     <ChevronRight className="h-4 w-4" />
                   </>
                 )}
@@ -2143,14 +2139,16 @@ const termsUrl = useMemo(() => {
       </header>
 
       <main className="relative z-10 mx-auto max-w-[1180px] px-4 pb-12 pt-5 sm:px-6">
-        <section className="overflow-hidden rounded-[1.45rem] border border-amber-200/26 bg-[radial-gradient(circle_at_20%_0%,rgba(245,158,11,0.18),transparent_34%),radial-gradient(circle_at_88%_20%,rgba(20,184,166,0.12),transparent_38%),linear-gradient(145deg,rgba(12,18,25,0.96),rgba(5,9,14,0.96))] shadow-[0_18px_55px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.08)]">
-          <div className="flex min-h-[260px] flex-col justify-center px-5 py-8 text-center sm:px-8 lg:px-10">
+        <section className="overflow-hidden rounded-[1.65rem] border border-amber-200/20 bg-[radial-gradient(circle_at_18%_0%,rgba(245,158,11,0.18),transparent_34%),radial-gradient(circle_at_88%_12%,rgba(45,212,191,0.14),transparent_36%),linear-gradient(145deg,rgba(11,18,25,0.98),rgba(4,8,13,0.96))] shadow-[0_22px_70px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.08)]">
+          <div className="relative flex min-h-[230px] flex-col justify-center px-5 py-7 text-center sm:min-h-[260px] sm:px-8 lg:px-10">
+            <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-amber-200/45 to-transparent" />
+            <div className="pointer-events-none absolute -bottom-24 left-1/2 h-44 w-[72%] -translate-x-1/2 rounded-full bg-amber-300/10 blur-3xl" />
             <div className="text-[12px] font-semibold uppercase tracking-[0.34em] text-amber-100/72">
               {venueType || t.heroEyebrow}
             </div>
 
             {restaurant?.logo_url ? (
-              <div className="relative mx-auto mt-5 h-[130px] w-full max-w-[560px] overflow-hidden sm:h-[165px] lg:h-[190px]">
+              <div className="relative mx-auto mt-5 h-[120px] w-full max-w-[540px] overflow-hidden sm:h-[155px] lg:h-[175px]">
                 <Image
                   src={restaurant.logo_url}
                   alt={`${restaurant.name} logo`}
@@ -2200,23 +2198,23 @@ const termsUrl = useMemo(() => {
                 <p className="mt-1.5 max-w-2xl text-sm leading-6 text-white/58">
                   {bookingMode === "event"
                     ? t.quoteBannerHint
-                    : "Gestisci la prenotazione, scegli l’orario disponibile e aggiorna i dettagli."}
+                    : "Scegli data, orario disponibile e dettagli della prenotazione. La conferma arriva solo dopo l’invio."}
                 </p>
               </div>
 
-              <div className="rounded-[1rem] border border-emerald-300/22 bg-emerald-400/[0.08] p-4 shadow-[0_0_26px_rgba(16,185,129,0.10)]">
+              <div className="rounded-[1rem] border border-cyan-300/22 bg-cyan-400/[0.08] p-4 shadow-[0_0_26px_rgba(34,211,238,0.10)]">
                 <div className="flex items-start gap-3">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-emerald-200/28 bg-emerald-300/12 text-emerald-100">
-                    <CheckCircle2 className="h-5 w-5" />
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-cyan-200/28 bg-cyan-300/12 text-cyan-100">
+                    <Clock3 className="h-5 w-5" />
                   </div>
                   <div>
-                    <div className="text-[12px] font-bold uppercase tracking-[0.14em] text-emerald-100">
-                      {bookingMode === "event" ? "Richiesta evento" : "Prenotazione confermata"}
+                    <div className="text-[12px] font-bold uppercase tracking-[0.14em] text-cyan-100">
+                      {bookingMode === "event" ? "Richiesta in corso" : "Disponibilità reale"}
                     </div>
                     <div className="mt-1 text-sm leading-5 text-white/68">
                       {bookingMode === "event"
                         ? "Compila i dettagli e invia la richiesta al locale."
-                        : "Gestisci o modifica la tua prenotazione."}
+                        : "Scegli un orario disponibile e completa i dati."}
                     </div>
                   </div>
                 </div>
@@ -2353,7 +2351,7 @@ const termsUrl = useMemo(() => {
 
                                   <div className="flex shrink-0 items-center gap-2">
                                     <span className={getSlotBadgeClass(ui.tone, selected)}>
-                                      {selected && bookingMode === "service" ? "Confermato" : ui.label}
+                                      {selected && bookingMode === "service" ? t.selected : ui.label}
                                     </span>
 
                                     {selected ? (
@@ -2565,7 +2563,7 @@ const termsUrl = useMemo(() => {
                     </>
                   ) : (
                     <>
-                      Aggiorna prenotazione
+                      {t.submit}
                       <ChevronRight className="h-4 w-4" />
                     </>
                   )}
