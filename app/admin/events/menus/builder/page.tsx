@@ -812,6 +812,17 @@ function buildPdfPrintHtml(params: {
   const notes = escapeHtml(params.notes || "");
   const logoUrl = params.logoUrl.trim();
   const restaurantName = escapeHtml(params.restaurantName || "Il tuo ristorante");
+  const menuLineCount =
+    params.sections.reduce((total, section) => total + section.items.length, 0) +
+    (params.notes
+      ? params.notes.split(/\r?\n/).filter((line) => line.trim()).length
+      : 0);
+  const densityClass =
+    menuLineCount >= 20
+      ? "density-tight"
+      : menuLineCount >= 12
+        ? "density-compact"
+        : "density-comfort";
 
   const shouldShowQuote =
     params.quoteTotal !== "Da definire" ||
@@ -823,7 +834,7 @@ function buildPdfPrintHtml(params: {
   const notesBlock = notes
     ? `
       <section class="notes-card">
-        <div class="section-label">DESCRIZIONE PROPOSTA</div>
+        <div class="section-label">NOTE MENU</div>
         <div class="notes-text">${notes.replace(/\n/g, "<br/>")}</div>
       </section>
     `
@@ -895,7 +906,7 @@ function buildPdfPrintHtml(params: {
     <style>
       @page {
         size: A4;
-        margin: 14mm;
+        margin: 8mm;
       }
 
       * {
@@ -917,41 +928,33 @@ function buildPdfPrintHtml(params: {
 
       .sheet {
         width: 100%;
-        max-width: 820px;
+        max-width: 780px;
         margin: 0 auto;
         background: #ffffff;
         border: 1px solid #dbe4ee;
-        border-radius: 24px;
+        border-radius: 16px;
         overflow: hidden;
       }
 
       .hero {
-        padding: 30px 32px 24px;
+        padding: 14px 24px 12px;
         border-bottom: 1px solid #dbe4ee;
-        background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+        background: #ffffff;
         text-align: center;
       }
 
-      .proposal-label {
-        font-size: 10px;
-        font-weight: 900;
-        letter-spacing: 0.24em;
-        text-transform: uppercase;
-        color: #0f766e;
-      }
-
       .logo-stage {
-        margin: 0 auto 14px;
-        min-height: 120px;
+        margin: 0 auto 8px;
+        min-height: 72px;
         display: flex;
         align-items: center;
         justify-content: center;
       }
 
       .brand-logo {
-        width: 360px;
-        max-width: 82%;
-        max-height: 126px;
+        width: 280px;
+        max-width: 74%;
+        max-height: 72px;
         object-fit: contain;
       }
 
@@ -959,123 +962,116 @@ function buildPdfPrintHtml(params: {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-width: 250px;
-        min-height: 92px;
+        min-width: 190px;
+        min-height: 54px;
         border: 1px solid #dbe4ee;
-        border-radius: 18px;
+        border-radius: 12px;
         background: #ffffff;
-        font-size: 16px;
+        font-size: 12px;
         letter-spacing: 0.18em;
         font-weight: 900;
         color: #0f172a;
       }
 
       .restaurant-name {
-        margin-top: 2px;
-        font-size: 18px;
+        margin-top: 0;
+        font-size: 13px;
         font-weight: 900;
         color: #0f172a;
       }
 
-      .menu-word {
-        margin-top: 10px;
-        font-size: 13px;
-        font-weight: 800;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-        color: #475569;
+      .proposal-title {
+        margin-top: 8px;
+        font-size: 15px;
+        line-height: 1.18;
+        font-weight: 900;
+        color: #0f172a;
       }
 
       .menu-title {
-        margin-top: 16px;
+        margin-top: 5px;
       }
 
       .menu-title h1 {
         margin: 0;
-        font-size: 34px;
-        line-height: 1.1;
-        letter-spacing: -0.035em;
-        font-weight: 950;
+        font-size: 18px;
+        line-height: 1.18;
+        letter-spacing: 0;
+        font-weight: 850;
         color: #0f172a;
-      }
-
-      .menu-title p {
-        margin: 8px 0 0;
-        font-size: 13px;
-        color: #64748b;
       }
 
       .meta-grid {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-        padding: 20px 30px 8px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        padding: 10px 24px 4px;
       }
 
       .meta-card {
         border: 1px solid #dbe4ee;
-        border-radius: 17px;
+        border-radius: 12px;
         background: #ffffff;
-        padding: 14px 16px;
-        min-height: 72px;
+        padding: 8px 10px;
+        min-height: 50px;
       }
 
       .meta-label {
-        font-size: 10px;
+        font-size: 8px;
         font-weight: 900;
-        letter-spacing: 0.16em;
+        letter-spacing: 0.13em;
         color: #0f766e;
         text-transform: uppercase;
-        margin-bottom: 7px;
+        margin-bottom: 4px;
       }
 
       .meta-value {
-        font-size: 15px;
-        line-height: 1.42;
+        font-size: 12px;
+        line-height: 1.28;
         color: #0f172a;
         font-weight: 750;
       }
 
       .content {
-        padding: 18px 30px 22px;
+        padding: 10px 24px 12px;
       }
 
       .content-title {
-        margin-bottom: 14px;
-        font-size: 11px;
+        margin-bottom: 8px;
+        font-size: 9px;
         font-weight: 900;
-        letter-spacing: 0.2em;
+        letter-spacing: 0.16em;
         text-transform: uppercase;
         color: #0f766e;
       }
 
       .notes-card {
         border: 1px solid #e2e8f0;
-        border-radius: 17px;
+        border-radius: 12px;
         background: #f8fafc;
-        padding: 15px 17px;
-        margin-bottom: 18px;
+        padding: 8px 10px;
+        margin-bottom: 10px;
       }
 
       .section-label {
-        font-size: 10px;
+        font-size: 8px;
         font-weight: 900;
-        letter-spacing: 0.16em;
+        letter-spacing: 0.13em;
         color: #64748b;
-        margin-bottom: 9px;
+        margin-bottom: 5px;
       }
 
       .notes-text {
-        font-size: 14px;
-        line-height: 1.65;
+        font-size: 11.5px;
+        line-height: 1.35;
         color: #334155;
       }
 
       .menu-section {
         break-inside: avoid;
         border-top: 1px solid #dbe4ee;
-        padding-top: 16px;
-        margin-top: 16px;
+        padding-top: 8px;
+        margin-top: 8px;
       }
 
       .menu-section:first-of-type {
@@ -1084,51 +1080,70 @@ function buildPdfPrintHtml(params: {
 
       .menu-section-title {
         display: inline-block;
-        padding-bottom: 6px;
+        padding-bottom: 4px;
         border-bottom: 2px solid #0f766e;
         color: #0f766e;
-        font-size: 13px;
+        font-size: 10.5px;
         font-weight: 950;
-        letter-spacing: 0.14em;
+        letter-spacing: 0.11em;
         text-transform: uppercase;
       }
 
       .menu-list {
-        margin: 12px 0 0;
-        padding-left: 20px;
+        margin: 7px 0 0;
+        padding-left: 17px;
       }
 
       .menu-list li {
-        margin-bottom: 8px;
+        margin-bottom: 4px;
         color: #1e293b;
-        font-size: 15.5px;
-        line-height: 1.58;
+        font-size: 12.5px;
+        line-height: 1.36;
+      }
+
+      .density-compact .notes-text,
+      .density-compact .menu-list li {
+        font-size: 11.5px;
+        line-height: 1.28;
+        margin-bottom: 3px;
+      }
+
+      .density-tight .notes-text,
+      .density-tight .menu-list li {
+        font-size: 10.5px;
+        line-height: 1.18;
+        margin-bottom: 2px;
+      }
+
+      .density-tight .menu-section {
+        padding-top: 6px;
+        margin-top: 6px;
       }
 
       .empty-menu {
         border: 1px dashed #cbd5e1;
-        border-radius: 16px;
+        border-radius: 12px;
         padding: 16px;
         color: #64748b;
-        font-size: 14px;
+        font-size: 12px;
       }
 
       .quote-card {
-        margin: 4px 30px 22px;
+        margin: 0 24px 10px;
         border: 1px solid #e2e8f0;
-        border-radius: 16px;
+        border-radius: 12px;
         background: #fbfdff;
-        padding: 13px 15px;
+        padding: 8px 10px;
         break-inside: avoid;
       }
 
       .quote-title {
-        font-size: 9.5px;
-        letter-spacing: 0.16em;
+        font-size: 8px;
+        letter-spacing: 0.13em;
         font-weight: 900;
         color: #64748b;
         text-transform: uppercase;
-        margin-bottom: 8px;
+        margin-bottom: 5px;
       }
 
       .quote-row {
@@ -1136,9 +1151,9 @@ function buildPdfPrintHtml(params: {
         align-items: center;
         justify-content: space-between;
         gap: 14px;
-        padding: 5px 0;
+        padding: 3px 0;
         border-top: 1px solid #eef2f7;
-        font-size: 12.5px;
+        font-size: 10.5px;
         color: #475569;
       }
 
@@ -1152,13 +1167,13 @@ function buildPdfPrintHtml(params: {
       }
 
       .quote-total {
-        margin-top: 7px;
-        padding-top: 10px;
+        margin-top: 5px;
+        padding-top: 6px;
         border-top: 1px solid #cbd5e1;
         display: flex;
         justify-content: space-between;
         gap: 14px;
-        font-size: 14.5px;
+        font-size: 12px;
         font-weight: 900;
         color: #0f172a;
       }
@@ -1166,8 +1181,8 @@ function buildPdfPrintHtml(params: {
       .footer {
         border-top: 1px solid #dbe4ee;
         text-align: center;
-        padding: 14px 20px 17px;
-        font-size: 11px;
+        padding: 7px 20px 8px;
+        font-size: 9px;
         color: #94a3b8;
       }
 
@@ -1187,10 +1202,8 @@ function buildPdfPrintHtml(params: {
   </head>
 
   <body>
-    <main class="sheet">
+    <main class="sheet ${densityClass}">
       <section class="hero">
-        <div class="proposal-label">Proposta menu cliente</div>
-
         <div class="logo-stage">
           ${
             logoUrl
@@ -1200,11 +1213,10 @@ function buildPdfPrintHtml(params: {
         </div>
 
         <div class="restaurant-name">${restaurantName}</div>
-        <div class="menu-word">Menu</div>
+        <div class="proposal-title">Proposta menu Sig./Sig.ra ${clientName}</div>
 
         <div class="menu-title">
           <h1>${menuName}</h1>
-          <p>Proposta chiara per il cliente, facile da leggere e da stampare</p>
         </div>
       </section>
 
@@ -1224,10 +1236,6 @@ function buildPdfPrintHtml(params: {
           <div class="meta-value">${guests}</div>
         </div>
 
-        <div class="meta-card">
-          <div class="meta-label">Tipo documento</div>
-          <div class="meta-value">Proposta menu cliente</div>
-        </div>
       </section>
 
       <section class="content">
@@ -1239,7 +1247,7 @@ function buildPdfPrintHtml(params: {
       ${quoteBlock}
 
       <footer class="footer">
-        Documento preparato con WePAX
+        Proposta valida salvo conferma finale del ristorante
       </footer>
     </main>
   </body>
@@ -1285,6 +1293,15 @@ function PrintOnlyMenuDocument({
     childPrice !== "Da definire" ||
     deposit !== "Nessun acconto indicato" ||
     balance !== "Da definire";
+  const menuLineCount =
+    sections.reduce((total, section) => total + section.items.length, 0) +
+    (notes ? notes.split(/\r?\n/).filter((line) => line.trim()).length : 0);
+  const densityClass =
+    menuLineCount >= 20
+      ? "density-tight"
+      : menuLineCount >= 12
+        ? "density-compact"
+        : "density-comfort";
 
   return (
     <div className="hidden print:block">
@@ -1292,7 +1309,7 @@ function PrintOnlyMenuDocument({
         @media print {
           @page {
             size: A4;
-            margin: 14mm;
+            margin: 8mm;
           }
 
           html,
@@ -1326,38 +1343,30 @@ function PrintOnlyMenuDocument({
 
           .wepax-print-card {
             border: 1px solid #dbe4ee;
-            border-radius: 22px;
+            border-radius: 16px;
             overflow: hidden;
             background: #ffffff;
           }
 
           .wepax-print-hero {
-            padding: 30px 30px 24px;
+            padding: 14px 24px 12px;
             border-bottom: 1px solid #dbe4ee;
-            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            background: #ffffff;
             text-align: center;
           }
 
-          .wepax-print-proposal {
-            font-size: 10px;
-            font-weight: 900;
-            letter-spacing: 0.24em;
-            color: #0f766e;
-            text-transform: uppercase;
-          }
-
           .wepax-print-logo-stage {
-            min-height: 120px;
-            margin: 0 auto 14px;
+            min-height: 72px;
+            margin: 0 auto 8px;
             display: flex;
             align-items: center;
             justify-content: center;
           }
 
           .wepax-print-logo {
-            width: 360px;
-            max-width: 82%;
-            max-height: 126px;
+            width: 280px;
+            max-width: 74%;
+            max-height: 72px;
             object-fit: contain;
           }
 
@@ -1365,114 +1374,107 @@ function PrintOnlyMenuDocument({
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 250px;
-            min-height: 92px;
+            min-width: 190px;
+            min-height: 54px;
             border: 1px solid #dbe4ee;
-            border-radius: 18px;
+            border-radius: 12px;
             background: #ffffff;
-            font-size: 16px;
+            font-size: 12px;
             font-weight: 900;
             letter-spacing: 0.18em;
             color: #0f172a;
           }
 
           .wepax-print-restaurant-name {
-            margin-top: 2px;
-            font-size: 18px;
+            margin-top: 0;
+            font-size: 13px;
             font-weight: 900;
             color: #0f172a;
           }
 
-          .wepax-print-menu-word {
-            margin-top: 10px;
-            font-size: 13px;
-            font-weight: 800;
-            letter-spacing: 0.18em;
-            color: #475569;
-            text-transform: uppercase;
+          .wepax-print-proposal-title {
+            margin-top: 8px;
+            font-size: 15px;
+            line-height: 1.18;
+            font-weight: 900;
+            color: #0f172a;
           }
 
           .wepax-print-title {
-            margin-top: 16px;
+            margin-top: 5px;
             text-align: center;
           }
 
           .wepax-print-title h1 {
             margin: 0;
-            font-size: 34px;
-            line-height: 1.1;
-            letter-spacing: -0.035em;
-            font-weight: 950;
+            font-size: 18px;
+            line-height: 1.18;
+            letter-spacing: 0;
+            font-weight: 850;
             color: #0f172a;
-          }
-
-          .wepax-print-title p {
-            margin: 8px 0 0;
-            font-size: 13px;
-            color: #64748b;
           }
 
           .wepax-print-grid {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 12px;
-            padding: 20px 30px 8px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            padding: 10px 24px 4px;
           }
 
           .wepax-print-field {
             border: 1px solid #dbe4ee;
-            border-radius: 17px;
+            border-radius: 12px;
             background: #ffffff;
-            padding: 14px 16px;
-            min-height: 72px;
+            padding: 8px 10px;
+            min-height: 50px;
           }
 
           .wepax-print-label {
-            font-size: 10px;
+            font-size: 8px;
             font-weight: 900;
-            letter-spacing: 0.16em;
+            letter-spacing: 0.13em;
             color: #0f766e;
             text-transform: uppercase;
           }
 
           .wepax-print-value {
-            margin-top: 7px;
-            font-size: 15px;
-            line-height: 1.42;
+            margin-top: 4px;
+            font-size: 12px;
+            line-height: 1.28;
             font-weight: 750;
             color: #0f172a;
           }
 
           .wepax-print-content {
-            padding: 18px 30px 22px;
+            padding: 10px 24px 12px;
           }
 
           .wepax-print-content-title {
-            margin-bottom: 14px;
-            font-size: 11px;
+            margin-bottom: 8px;
+            font-size: 9px;
             font-weight: 900;
-            letter-spacing: 0.2em;
+            letter-spacing: 0.16em;
             color: #0f766e;
             text-transform: uppercase;
           }
 
           .wepax-print-notes {
             border: 1px solid #e2e8f0;
-            border-radius: 17px;
+            border-radius: 12px;
             background: #f8fafc;
-            padding: 15px 17px;
-            margin-bottom: 18px;
+            padding: 8px 10px;
+            margin-bottom: 10px;
             color: #334155;
-            font-size: 14px;
-            line-height: 1.65;
+            font-size: 11.5px;
+            line-height: 1.35;
             white-space: pre-wrap;
           }
 
           .wepax-print-notes-label {
-            margin-bottom: 9px;
-            font-size: 10px;
+            margin-bottom: 5px;
+            font-size: 8px;
             font-weight: 900;
-            letter-spacing: 0.16em;
+            letter-spacing: 0.13em;
             color: #64748b;
             text-transform: uppercase;
           }
@@ -1480,8 +1482,8 @@ function PrintOnlyMenuDocument({
           .wepax-print-section {
             break-inside: avoid;
             border-top: 1px solid #dbe4ee;
-            padding-top: 16px;
-            margin-top: 16px;
+            padding-top: 8px;
+            margin-top: 8px;
           }
 
           .wepax-print-section:first-of-type {
@@ -1490,51 +1492,70 @@ function PrintOnlyMenuDocument({
 
           .wepax-print-section-title {
             display: inline-block;
-            padding-bottom: 6px;
+            padding-bottom: 4px;
             border-bottom: 2px solid #0f766e;
             color: #0f766e;
-            font-size: 13px;
+            font-size: 10.5px;
             font-weight: 950;
-            letter-spacing: 0.14em;
+            letter-spacing: 0.11em;
             text-transform: uppercase;
           }
 
           .wepax-print-list {
-            margin: 12px 0 0;
-            padding-left: 20px;
+            margin: 7px 0 0;
+            padding-left: 17px;
           }
 
           .wepax-print-list li {
-            margin-bottom: 8px;
+            margin-bottom: 4px;
             color: #1e293b;
-            font-size: 15.5px;
-            line-height: 1.58;
+            font-size: 12.5px;
+            line-height: 1.36;
+          }
+
+          .density-compact .wepax-print-notes,
+          .density-compact .wepax-print-list li {
+            font-size: 11.5px;
+            line-height: 1.28;
+            margin-bottom: 3px;
+          }
+
+          .density-tight .wepax-print-notes,
+          .density-tight .wepax-print-list li {
+            font-size: 10.5px;
+            line-height: 1.18;
+            margin-bottom: 2px;
+          }
+
+          .density-tight .wepax-print-section {
+            padding-top: 6px;
+            margin-top: 6px;
           }
 
           .wepax-print-empty {
             border: 1px dashed #cbd5e1;
-            border-radius: 16px;
+            border-radius: 12px;
             padding: 16px;
             color: #64748b;
-            font-size: 14px;
+            font-size: 12px;
           }
 
           .wepax-print-quote {
             break-inside: avoid;
-            margin: 4px 30px 22px;
+            margin: 0 24px 10px;
             border: 1px solid #e2e8f0;
-            border-radius: 16px;
+            border-radius: 12px;
             background: #fbfdff;
-            padding: 13px 15px;
+            padding: 8px 10px;
           }
 
           .wepax-print-quote-title {
-            font-size: 9.5px;
+            font-size: 8px;
             font-weight: 900;
-            letter-spacing: 0.16em;
+            letter-spacing: 0.13em;
             color: #64748b;
             text-transform: uppercase;
-            margin-bottom: 8px;
+            margin-bottom: 5px;
           }
 
           .wepax-print-row {
@@ -1542,9 +1563,9 @@ function PrintOnlyMenuDocument({
             align-items: center;
             justify-content: space-between;
             gap: 14px;
-            padding: 5px 0;
+            padding: 3px 0;
             border-top: 1px solid #eef2f7;
-            font-size: 12.5px;
+            font-size: 10.5px;
             color: #475569;
           }
 
@@ -1558,14 +1579,14 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-total {
-            margin-top: 7px;
-            padding-top: 10px;
+            margin-top: 5px;
+            padding-top: 6px;
             border-top: 1px solid #cbd5e1;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 14px;
-            font-size: 14.5px;
+            font-size: 12px;
             font-weight: 900;
             color: #0f172a;
           }
@@ -1573,21 +1594,17 @@ function PrintOnlyMenuDocument({
           .wepax-print-footer {
             border-top: 1px solid #dbe4ee;
             text-align: center;
-            padding: 14px 20px 17px;
+            padding: 7px 20px 8px;
             color: #94a3b8;
-            font-size: 11px;
+            font-size: 9px;
           }
         }
       `}</style>
 
-      <main className="wepax-print-document">
+      <main className={`wepax-print-document ${densityClass}`}>
         <div className="wepax-print-page">
           <section className="wepax-print-card">
             <div className="wepax-print-hero">
-              <div className="wepax-print-proposal">
-                Proposta menu cliente
-              </div>
-
               <div className="wepax-print-logo-stage">
                 {logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -1604,11 +1621,12 @@ function PrintOnlyMenuDocument({
               <div className="wepax-print-restaurant-name">
                 {restaurantName || "Il tuo ristorante"}
               </div>
-              <div className="wepax-print-menu-word">Menu</div>
+              <div className="wepax-print-proposal-title">
+                Proposta menu Sig./Sig.ra {clientName}
+              </div>
 
               <div className="wepax-print-title">
                 <h1>{menuName || "Menu evento"}</h1>
-                <p>Proposta chiara per il cliente, facile da leggere e da stampare</p>
               </div>
             </div>
 
@@ -1628,10 +1646,6 @@ function PrintOnlyMenuDocument({
                 <div className="wepax-print-value">{guests}</div>
               </div>
 
-              <div className="wepax-print-field">
-                <div className="wepax-print-label">Tipo documento</div>
-                <div className="wepax-print-value">Proposta menu cliente</div>
-              </div>
             </div>
 
             <div className="wepax-print-content">
@@ -1640,7 +1654,7 @@ function PrintOnlyMenuDocument({
               {notes.trim() ? (
                 <div className="wepax-print-notes">
                   <div className="wepax-print-notes-label">
-                    Descrizione proposta
+                    Note menu
                   </div>
                   {notes}
                 </div>
@@ -1710,7 +1724,7 @@ function PrintOnlyMenuDocument({
             ) : null}
 
             <footer className="wepax-print-footer">
-              Documento preparato con WePAX
+              Proposta valida salvo conferma finale del ristorante
             </footer>
           </section>
         </div>
@@ -2565,9 +2579,9 @@ export default function EventMenuBuilderPage() {
                     spacing: { before: 60 },
                     children: [
                       new TextRun({
-                        text: "Proposta menu cliente",
+                        text: `Proposta menu Sig./Sig.ra ${resolvedClientName}`,
                         italics: true,
-                        size: 22,
+                        size: 20,
                         color: "475569",
                       }),
                     ],
@@ -2779,7 +2793,7 @@ export default function EventMenuBuilderPage() {
         sectionParagraphs.push(
           new Paragraph({
             heading: HeadingLevel.HEADING_2,
-            spacing: { before: 300, after: 120 },
+            spacing: { before: 160, after: 70 },
             border: {
               bottom: {
                 color: "D7E2E8",
@@ -2791,7 +2805,7 @@ export default function EventMenuBuilderPage() {
               new TextRun({
                 text: section.title,
                 bold: true,
-                size: 24,
+                size: 20,
                 color: "0F766E",
               }),
             ],
@@ -2802,11 +2816,11 @@ export default function EventMenuBuilderPage() {
           sectionParagraphs.push(
             new Paragraph({
               bullet: { level: 0 },
-              spacing: { before: 40, after: 80 },
+              spacing: { before: 20, after: 45 },
               children: [
                 new TextRun({
                   text: sectionItem,
-                  size: 24,
+                  size: 20,
                   color: "1E293B",
                 }),
               ],
@@ -2817,28 +2831,28 @@ export default function EventMenuBuilderPage() {
 
       const children = [
         headerTable,
-        new Paragraph({ spacing: { after: 220 } }),
+        new Paragraph({ spacing: { after: 110 } }),
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          spacing: { before: 80, after: 100 },
+          spacing: { before: 40, after: 50 },
           children: [
             new TextRun({
-              text: cleanName,
+              text: `Proposta menu Sig./Sig.ra ${resolvedClientName}`,
               bold: true,
-              size: 34,
+              size: 24,
               color: "0F172A",
             }),
           ],
         }),
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          spacing: { after: 260 },
+          spacing: { before: 0, after: 120 },
           children: [
             new TextRun({
-              text: "Proposta menu cliente",
-              italics: true,
-              size: 22,
-              color: "64748B",
+              text: cleanName,
+              bold: true,
+              size: 26,
+              color: "0F172A",
             }),
           ],
         }),
@@ -2847,22 +2861,22 @@ export default function EventMenuBuilderPage() {
           ? [
               new Paragraph({
                 heading: HeadingLevel.HEADING_3,
-                spacing: { before: 280, after: 100 },
+                spacing: { before: 140, after: 60 },
                 children: [
                   new TextRun({
                     text: "Note del menu",
                     bold: true,
-                    size: 24,
+                    size: 20,
                     color: "0F766E",
                   }),
                 ],
               }),
               new Paragraph({
-                spacing: { after: 180 },
+                spacing: { after: 90 },
                 children: [
                   new TextRun({
                     text: resolvedNotes,
-                    size: 22,
+                    size: 19,
                     color: "334155",
                   }),
                 ],
@@ -2871,13 +2885,13 @@ export default function EventMenuBuilderPage() {
           : []),
         ...sectionParagraphs,
         new Paragraph({
-          spacing: { before: 320 },
+          spacing: { before: 160 },
           alignment: AlignmentType.CENTER,
           children: [
             new TextRun({
-              text: "Documento preparato con WePAX",
+              text: "Proposta valida salvo conferma finale del ristorante",
               italics: true,
-              size: 18,
+              size: 16,
               color: "94A3B8",
             }),
           ],
@@ -2887,16 +2901,16 @@ export default function EventMenuBuilderPage() {
       const doc = new Document({
         creator: "WePAX",
         title: cleanName,
-        description: "Proposta menu cliente",
+        description: "Proposta menu",
         sections: [
           {
             properties: {
               page: {
                 margin: {
-                  top: 900,
-                  right: 900,
-                  bottom: 900,
-                  left: 900,
+                  top: 600,
+                  right: 600,
+                  bottom: 600,
+                  left: 600,
                 },
               },
             },
