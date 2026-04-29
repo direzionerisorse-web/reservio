@@ -29,7 +29,8 @@ import {
 import { useRestaurantStore } from "@/lib/store";
 
 type InquiryStatusUI = "new" | "contacted" | "confirmed" | "cancelled" | "closed";
-type InquiryStatusFilter = "all" | InquiryStatusUI;
+type InquiryStatusFilter = "all" | "past" | InquiryStatusUI;
+type InquiryColumnKey = "new" | "contacted" | "confirmed" | "past";
 
 const STATUS_LABEL: Record<InquiryStatusUI, string> = {
   new: "Da richiamare",
@@ -96,6 +97,29 @@ function fmtTimeHHMM(timeLike?: string | null) {
   return `${hh}:${mm}`;
 }
 
+function todayDateKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function isPastEventDate(dateISO?: string | null) {
+  const raw = String(dateISO || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  return raw < todayDateKey();
+}
+
+function isClosedStatus(status: unknown) {
+  const s = asStatusUI(status);
+  return s === "cancelled" || s === "closed";
+}
+
+function isPastOpenInquiry(item: EventInquiryRow) {
+  return isPastEventDate(item.preferred_date) && !isClosedStatus(item.status);
+}
+
 function digitsOnly(s: string) {
   return String(s || "").replace(/[^\d]/g, "");
 }
@@ -142,7 +166,7 @@ function statusPillCls(s: InquiryStatusUI) {
   return "border-slate-500/30 bg-slate-500/10 text-slate-200";
 }
 
-function statusColumnCls(s: InquiryStatusUI) {
+function statusColumnCls(s: InquiryColumnKey | InquiryStatusUI) {
   if (s === "new") {
     return "from-amber-300/[0.075] via-amber-300/[0.025] to-transparent";
   }
@@ -152,16 +176,20 @@ function statusColumnCls(s: InquiryStatusUI) {
   if (s === "confirmed") {
     return "from-emerald-300/[0.075] via-emerald-300/[0.025] to-transparent";
   }
+  if (s === "past") {
+    return "from-rose-300/[0.075] via-rose-300/[0.025] to-transparent";
+  }
   if (s === "cancelled") {
     return "from-rose-300/[0.055] via-rose-300/[0.02] to-transparent";
   }
   return "from-slate-300/[0.045] via-slate-300/[0.018] to-transparent";
 }
 
-function statusDotCls(s: InquiryStatusUI) {
+function statusDotCls(s: InquiryColumnKey | InquiryStatusUI) {
   if (s === "new") return "bg-amber-300";
   if (s === "contacted") return "bg-sky-300";
   if (s === "confirmed") return "bg-emerald-300";
+  if (s === "past") return "bg-rose-300";
   if (s === "cancelled") return "bg-rose-300";
   return "bg-slate-400";
 }
@@ -368,7 +396,7 @@ type EventInquiriesApiResponse = {
 };
 
 type InquiryColumn = {
-  key: InquiryStatusUI;
+  key: InquiryColumnKey;
   title: string;
   subtitle: string;
 };
@@ -388,6 +416,11 @@ const ACTIVE_COLUMNS: InquiryColumn[] = [
     key: "confirmed",
     title: "Confermate",
     subtitle: "Eventi pronti da gestire in scheda",
+  },
+  {
+    key: "past",
+    title: "Passate da chiudere",
+    subtitle: "Data già passata: controlla e archivia",
   },
 ];
 
@@ -553,9 +586,12 @@ function InquiryCard(props: {
   const emailOk = Boolean(safeText(item.email));
   const area = areaLabelFromInquiry(item);
   const eventLabel = eventLabelFromInquiry(item);
+  const pastOpen = isPastOpenInquiry(item);
 
   const accentBar =
-    status === "new"
+    pastOpen
+      ? "bg-rose-300/85"
+      : status === "new"
       ? "bg-amber-300/85"
       : status === "contacted"
         ? "bg-sky-300/85"
@@ -566,7 +602,9 @@ function InquiryCard(props: {
             : "bg-slate-300/70";
 
   const headerGlow =
-    status === "new"
+    pastOpen
+      ? "from-rose-300/16 via-rose-300/4 to-transparent"
+      : status === "new"
       ? "from-amber-300/16 via-amber-300/4 to-transparent"
       : status === "contacted"
         ? "from-sky-300/16 via-sky-300/4 to-transparent"
@@ -631,6 +669,12 @@ function InquiryCard(props: {
               {STATUS_SHORT_LABEL[status]}
             </span>
           </div>
+
+          {pastOpen ? (
+            <div className="mt-2 inline-flex rounded-full border border-rose-300/25 bg-rose-300/10 px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.1em] text-rose-100">
+              Data passata: controlla e chiudi
+            </div>
+          ) : null}
 
           <div className="mt-3 rounded-[1.2rem] bg-white/[0.045] px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-bold text-slate-100">
@@ -731,7 +775,19 @@ function InquiryCard(props: {
 
         {status !== "confirmed" && status !== "cancelled" && status !== "closed" ? (
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 pt-0.5">
-            {status === "new" ? (
+            {pastOpen ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSetStatus("closed");
+                }}
+                className="text-[11px] font-black text-slate-200 transition hover:text-white disabled:opacity-50"
+              >
+                Chiudi
+              </button>
+            ) : status === "new" ? (
               <button
                 type="button"
                 disabled={busy}
@@ -745,17 +801,19 @@ function InquiryCard(props: {
               </button>
             ) : null}
 
-            <button
-              type="button"
-              disabled={busy}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSetStatus("confirmed");
-              }}
-              className="text-[11px] font-black text-emerald-100 transition hover:text-emerald-50 disabled:opacity-50"
-            >
-              Conferma
-            </button>
+            {!pastOpen ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSetStatus("confirmed");
+                }}
+                className="text-[11px] font-black text-emerald-100 transition hover:text-emerald-50 disabled:opacity-50"
+              >
+                Conferma
+              </button>
+            ) : null}
 
             <button
               type="button"
@@ -835,17 +893,22 @@ export default function AdminEventInquiriesPage() {
 
       const usePage = Math.max(1, opts?.pageOverride ?? page);
 
+      const serverStatus = status === "past" ? "all" : status;
+      const serverPageSize = status === "past" ? 200 : pageSize;
+
       const res = await listEventInquiriesFromApi({
         restaurantId: rid,
-        status,
+        status: serverStatus,
         search,
-        page: usePage,
-        pageSize,
+        page: status === "past" ? 1 : usePage,
+        pageSize: serverPageSize,
       });
 
       const nextItems = (res.inquiries || []) as EventInquiryRow[];
       setItems(nextItems);
-      setCount(res.count || 0);
+      setCount(
+        status === "past" ? nextItems.filter(isPastOpenInquiry).length : res.count || 0,
+      );
       setLoading(false);
     } catch (e: any) {
       setLoading(false);
@@ -877,47 +940,71 @@ export default function AdminEventInquiriesPage() {
 
   const filteredItems = useMemo(() => {
     if (status === "all") return items;
+    if (status === "past") return items.filter(isPastOpenInquiry);
     const want = status;
-    return items.filter((x) => asStatusUI(x.status) === want);
+    return items.filter(
+      (x) => asStatusUI(x.status) === want && !isPastOpenInquiry(x),
+    );
   }, [items, status]);
 
   const grouped = useMemo(() => {
-    const out: Record<InquiryStatusUI, EventInquiryRow[]> = {
+    const out: Record<InquiryColumnKey | "cancelled" | "closed", EventInquiryRow[]> = {
       new: [],
       contacted: [],
       confirmed: [],
+      past: [],
       cancelled: [],
       closed: [],
     };
 
     for (const item of filteredItems) {
-      out[asStatusUI(item.status)].push(item);
+      const itemStatus = asStatusUI(item.status);
+      if (itemStatus === "cancelled" || itemStatus === "closed") {
+        out[itemStatus].push(item);
+        continue;
+      }
+
+      if (isPastOpenInquiry(item)) {
+        out.past.push(item);
+        continue;
+      }
+
+      out[itemStatus].push(item);
     }
 
     return out;
   }, [filteredItems]);
 
   const quickCounts = useMemo(() => {
-    const out: Record<InquiryStatusUI, number> = {
+    const out: Record<InquiryColumnKey | "cancelled" | "closed", number> = {
       new: 0,
       contacted: 0,
       confirmed: 0,
+      past: 0,
       cancelled: 0,
       closed: 0,
     };
 
     for (const it of items) {
       const s = asStatusUI(it.status);
-      out[s] = (out[s] || 0) + 1;
+      if (s === "cancelled" || s === "closed") {
+        out[s] = (out[s] || 0) + 1;
+      } else if (isPastOpenInquiry(it)) {
+        out.past += 1;
+      } else {
+        out[s] = (out[s] || 0) + 1;
+      }
     }
 
     return out;
   }, [items]);
 
-  const followupCount = quickCounts.new + quickCounts.contacted;
   const closedCount = quickCounts.cancelled + quickCounts.closed;
   const visibleActiveCount =
-    grouped.new.length + grouped.contacted.length + grouped.confirmed.length;
+    grouped.new.length +
+    grouped.contacted.length +
+    grouped.confirmed.length +
+    grouped.past.length;
   const closedItems = [...grouped.cancelled, ...grouped.closed];
 
   const setInquiryStatus = async (id: string, next: InquiryStatusUI) => {
@@ -1094,21 +1181,21 @@ export default function AdminEventInquiriesPage() {
           type="button"
           onClick={() => {
             setPage(1);
-            setStatus("all");
+            setStatus("past");
           }}
-          className="rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-white/[0.02] p-5 text-left transition hover:border-white/20 hover:bg-white/[0.06]"
+          className="rounded-3xl border border-rose-400/20 bg-gradient-to-br from-rose-400/[0.12] via-white/[0.035] to-white/[0.02] p-5 text-left transition hover:border-rose-300/35 hover:bg-rose-400/[0.08]"
         >
           <div className="flex items-center justify-between gap-3">
-            <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-300">
-              Da seguire
+            <div className="text-xs font-bold uppercase tracking-[0.18em] text-rose-100">
+              Passate
             </div>
-            <ClipboardCheck className="h-5 w-5 text-slate-300" />
+            <Archive className="h-5 w-5 text-rose-100" />
           </div>
           <div className="mt-3 text-4xl font-black text-slate-50">
-            {followupCount}
+            {quickCounts.past}
           </div>
           <p className="mt-2 text-sm text-slate-400">
-            Somma tra nuove e in lavorazione.
+            Data passata, da chiudere o archiviare.
           </p>
         </button>
       </section>
@@ -1132,6 +1219,7 @@ export default function AdminEventInquiriesPage() {
                 ["new", "Da richiamare", quickCounts.new],
                 ["contacted", "In lavorazione", quickCounts.contacted],
                 ["confirmed", "Confermate", quickCounts.confirmed],
+                ["past", "Passate", quickCounts.past],
                 ["cancelled", "Annullate", quickCounts.cancelled],
                 ["closed", "Chiuse", quickCounts.closed],
               ] as Array<[InquiryStatusFilter, string, number]>

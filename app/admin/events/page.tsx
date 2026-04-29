@@ -356,7 +356,7 @@ export default function AdminEventsHubPage() {
         <div className="grid gap-3 md:grid-cols-2">
           <QuickLink
             title="Richieste clienti"
-            desc="Da richiamare, in lavorazione o pronte."
+            desc="Da richiamare, da seguire, confermate e passate."
             href="/admin/events/inquiries"
             icon={<Mail className="h-5 w-5" />}
             locked={locked}
@@ -396,7 +396,7 @@ export default function AdminEventsHubPage() {
 
           <QuickLink
             title="Agenda operativa"
-            desc="Bacheca completa con stati e prossime azioni."
+            desc="Richiamare, pianificare, eseguire e chiudere."
             href={agendaHref}
             icon={<LayoutList className="h-5 w-5" />}
             locked={locked}

@@ -585,3 +585,7 @@ Nota Events Agenda del 2026-04-29:
 - File toccato: `app/admin/events/page.tsx`.
 - La hub Events ora parte da due scelte operative e non da molte card tutte uguali: cliente nuovo oppure agenda eventi.
 - Mantieni questa direzione: pochi percorsi chiari, colori sobri, niente gradienti pesanti, linguaggio da ristoratore.
+- Step `W.events.ops.1` chiuso localmente.
+- Files toccati: `app/admin/events/manage/page.tsx`, `app/admin/events/inquiries/page.tsx`, `app/admin/events/page.tsx`.
+- Regola viva: nella UI Events la data prevista viene prima dello status commerciale. Se la data e passata, la richiesta non deve stare in `Da richiamare` o `Da pianificare`, ma in `Passati da chiudere`.
+- Corsie agenda attese: richiamare, pianificare, eseguire, chiudere passato.

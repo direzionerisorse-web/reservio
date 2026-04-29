@@ -747,3 +747,7 @@ Continuity note Events Agenda 2026-04-29:
 - `W.events.hub.1` chiuso localmente: la pagina `/admin/events` e stata riscritta come porta operativa semplice.
 - Nuova gerarchia: prima due scelte chiare (`Ho un cliente nuovo`, `Devo vedere gli eventi`), poi metodo rapido, poi scorciatoie a richieste, calendario, menu, scheda, servizi e agenda.
 - Vincolo prodotto: non reintrodurre nella hub troppe card equivalenti; il ristoratore deve capire in pochi secondi se inserire una richiesta o aprire l'agenda.
+- `W.events.ops.1` chiuso localmente: Events ora distingue meglio passato e futuro nella UI.
+- In Agenda eventi, le corsie diventano operative: da richiamare, da pianificare, da eseguire, passati da chiudere.
+- Una richiesta con data passata non deve piu restare in `Da richiamare` come lavoro vivo futuro: va spostata in passato/chiusura.
+- In Richieste clienti, le date passate non archiviate entrano in `Passate` con CTA di chiusura, cosi non sporcano il lavoro commerciale ancora utile.

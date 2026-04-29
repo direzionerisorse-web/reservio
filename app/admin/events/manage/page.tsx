@@ -52,6 +52,7 @@ type Inquiry = {
 type TimeFilter = "work" | "all" | "today" | "future" | "past";
 type ViewMode = "board" | "calendar";
 type WorkLane = "new" | "working" | "confirmed" | "archived";
+type BoardLane = "to_call" | "to_plan" | "to_execute" | "past";
 
 type CommunicationPreview = {
   label: string;
@@ -60,7 +61,7 @@ type CommunicationPreview = {
 };
 
 type BoardColumnDef = {
-  lane: Exclude<WorkLane, "archived">;
+  lane: BoardLane;
   title: string;
   subtitle: string;
   emptyText: string;
@@ -412,6 +413,18 @@ function getWorkLane(status: string | null): WorkLane {
   return "new";
 }
 
+function getBoardLane(item: Inquiry): BoardLane | "archived" {
+  const lane = getWorkLane(item.status);
+  if (lane === "archived") return "archived";
+
+  const dateKind = groupDateKind(item.preferred_date);
+  if (dateKind === "past") return "past";
+
+  if (lane === "confirmed") return "to_execute";
+  if (lane === "working") return "to_plan";
+  return "to_call";
+}
+
 function statusChipCls(status: string | null) {
   const lane = getWorkLane(status);
 
@@ -482,11 +495,12 @@ function laneSoftHeaderClass(status: string | null) {
   return "border-amber-400/18 bg-amber-500/[0.06] text-amber-100";
 }
 
-function nextActionLabel(status: string | null) {
-  const lane = getWorkLane(status);
+function nextActionForInquiry(item: Inquiry) {
+  const lane = getBoardLane(item);
 
-  if (lane === "confirmed") return "Preparare menu e servizio";
-  if (lane === "working") return "Chiudere proposta";
+  if (lane === "past") return "Data passata: controllare e chiudere";
+  if (lane === "to_execute") return "Preparare ed eseguire";
+  if (lane === "to_plan") return "Pianificare e chiudere proposta";
   if (lane === "archived") return "Scheda archiviata";
   return "Richiamare il cliente";
 }
@@ -974,7 +988,7 @@ function InquiryCard({
                   className={cx("h-2.5 w-2.5 rounded-full", statusDotCls(item.status))}
                 />
                 <span className="truncate text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
-                  {nextActionLabel(item.status)}
+                  {nextActionForInquiry(item)}
                 </span>
               </div>
 
@@ -1414,7 +1428,6 @@ function DayEventCompactCard({
   const areaLabel = getAreaLabel(item);
   const eventTypeLabel = getEventTypeLabel(item);
   const lane = getWorkLane(item.status);
-  const actionLabel = nextActionLabel(item.status);
 
   const laneClass =
     lane === "confirmed"
@@ -1437,7 +1450,7 @@ function DayEventCompactCard({
           <div className="flex items-center gap-2">
             <span className={cx("h-2.5 w-2.5 rounded-full", statusDotCls(item.status))} />
             <span className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
-              {actionLabel}
+              {nextActionForInquiry(item)}
             </span>
           </div>
 
@@ -1603,40 +1616,52 @@ function SelectedDayPanel({
 
 const BOARD_COLUMNS: BoardColumnDef[] = [
   {
-    lane: "new",
+    lane: "to_call",
     title: "Da richiamare",
-    subtitle: "Richieste appena arrivate.",
-    emptyText: "Nessuna richiesta nuova.",
+    subtitle: "Future o di oggi, non ancora prese in mano.",
+    emptyText: "Nessun cliente da richiamare tra oggi e prossime date.",
     icon: <Clock3 className="h-4 w-4 text-amber-100" />,
     shellClass:
-      "border-amber-400/22 bg-white/[0.035]",
+      "border-amber-400/24 bg-amber-500/[0.045]",
     badgeClass: "border-amber-400/35 bg-amber-500/16 text-amber-100",
     stripeClass: "bg-amber-300",
     titleClass: "text-amber-100",
   },
   {
-    lane: "working",
-    title: "In lavorazione",
-    subtitle: "Contatti e preventivi da seguire.",
-    emptyText: "Nessuna richiesta in lavorazione.",
+    lane: "to_plan",
+    title: "Da pianificare",
+    subtitle: "Preventivi aperti, dettagli e proposta da chiudere.",
+    emptyText: "Nessun evento futuro da pianificare.",
     icon: <MessageSquare className="h-4 w-4 text-sky-100" />,
     shellClass:
-      "border-sky-400/22 bg-white/[0.035]",
+      "border-sky-400/24 bg-sky-500/[0.045]",
     badgeClass: "border-sky-400/35 bg-sky-500/16 text-sky-100",
     stripeClass: "bg-sky-300",
     titleClass: "text-sky-100",
   },
   {
-    lane: "confirmed",
-    title: "Confermate",
-    subtitle: "Pronte per menu e servizio.",
-    emptyText: "Nessun evento confermato nei filtri attuali.",
+    lane: "to_execute",
+    title: "Da eseguire",
+    subtitle: "Eventi confermati da preparare o servire.",
+    emptyText: "Nessun evento confermato da eseguire.",
     icon: <CheckCircle2 className="h-4 w-4 text-emerald-100" />,
     shellClass:
-      "border-emerald-400/22 bg-white/[0.035]",
+      "border-emerald-400/24 bg-emerald-500/[0.045]",
     badgeClass: "border-emerald-400/35 bg-emerald-500/16 text-emerald-100",
     stripeClass: "bg-emerald-300",
     titleClass: "text-emerald-100",
+  },
+  {
+    lane: "past",
+    title: "Passati da chiudere",
+    subtitle: "Data già passata: controllare, archiviare o chiudere.",
+    emptyText: "Nessun evento passato da sistemare.",
+    icon: <Archive className="h-4 w-4 text-rose-100" />,
+    shellClass:
+      "border-rose-400/24 bg-rose-500/[0.045]",
+    badgeClass: "border-rose-400/35 bg-rose-500/16 text-rose-100",
+    stripeClass: "bg-rose-300",
+    titleClass: "text-rose-100",
   },
 ];
 
@@ -1793,6 +1818,7 @@ export default function EventsManagePage() {
     let newCount = 0;
     let working = 0;
     let confirmed = 0;
+    let pastOpen = 0;
     let archived = 0;
 
     for (const row of rows) {
@@ -1801,10 +1827,11 @@ export default function EventsManagePage() {
       else if (kind === "future") future += 1;
       else past += 1;
 
-      const lane = getWorkLane(row.status);
-      if (lane === "new") newCount += 1;
-      else if (lane === "working") working += 1;
-      else if (lane === "confirmed") confirmed += 1;
+      const boardLane = getBoardLane(row);
+      if (boardLane === "to_call") newCount += 1;
+      else if (boardLane === "to_plan") working += 1;
+      else if (boardLane === "to_execute") confirmed += 1;
+      else if (boardLane === "past") pastOpen += 1;
       else archived += 1;
     }
 
@@ -1817,6 +1844,7 @@ export default function EventsManagePage() {
       new: newCount,
       working,
       confirmed,
+      pastOpen,
       archived,
     };
   }, [rows]);
@@ -1829,9 +1857,9 @@ export default function EventsManagePage() {
     for (const row of filteredRows) {
       guests += row.guests_total || 0;
 
-      const lane = getWorkLane(row.status);
-      if (lane === "confirmed") confirmed += 1;
-      if (lane === "new" || lane === "working") todo += 1;
+      const lane = getBoardLane(row);
+      if (lane === "to_execute") confirmed += 1;
+      if (lane === "to_call" || lane === "to_plan" || lane === "past") todo += 1;
     }
 
     return {
@@ -1844,12 +1872,11 @@ export default function EventsManagePage() {
 
   const rowsByLane = useMemo(() => {
     return {
-      new: filteredRows.filter((row) => getWorkLane(row.status) === "new"),
-      working: filteredRows.filter((row) => getWorkLane(row.status) === "working"),
-      confirmed: filteredRows.filter(
-        (row) => getWorkLane(row.status) === "confirmed",
-      ),
-      archived: filteredRows.filter((row) => getWorkLane(row.status) === "archived"),
+      to_call: filteredRows.filter((row) => getBoardLane(row) === "to_call"),
+      to_plan: filteredRows.filter((row) => getBoardLane(row) === "to_plan"),
+      to_execute: filteredRows.filter((row) => getBoardLane(row) === "to_execute"),
+      past: filteredRows.filter((row) => getBoardLane(row) === "past"),
+      archived: filteredRows.filter((row) => getBoardLane(row) === "archived"),
     };
   }, [filteredRows]);
 
@@ -2026,7 +2053,7 @@ export default function EventsManagePage() {
         ) : null}
       </header>
 
-      <section className="grid gap-4 md:grid-cols-4">
+      <section className="grid gap-4 md:grid-cols-5">
         <MetricCard
           label="Visibili"
           value={visibleCounts.total}
@@ -2042,11 +2069,18 @@ export default function EventsManagePage() {
           icon={<Clock3 className="h-4 w-4" />}
         />
         <MetricCard
-          label="Confermate"
+          label="Da eseguire"
           value={visibleCounts.confirmed}
-          help="Pronte per menu, sala e servizio."
+          help="Confermate nei filtri attuali."
           tone="emerald"
           icon={<CheckCircle2 className="h-4 w-4" />}
+        />
+        <MetricCard
+          label="Passate"
+          value={counts.pastOpen}
+          help="Date passate non archiviate."
+          tone="amber"
+          icon={<Archive className="h-4 w-4" />}
         />
         <MetricCard
           label="Pax"
@@ -2144,7 +2178,7 @@ export default function EventsManagePage() {
         </section>
       ) : (
         <>
-          <section className="mt-5 grid gap-4 xl:grid-cols-3">
+          <section className="mt-5 grid gap-4 xl:grid-cols-4">
             {BOARD_COLUMNS.map((column) => (
               <BoardColumn
                 key={column.lane}

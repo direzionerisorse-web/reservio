@@ -871,3 +871,12 @@ Step serio aperto in `N.labor.rules.1`:
 - Step successivo chiuso localmente: `W.events.hub.1`.
 - `app/admin/events/page.tsx` e stata riscritta come hub operativo 2026: due scelte forti (`Ho un cliente nuovo`, `Devo vedere gli eventi`), metodo rapido in tre mosse e scorciatoie leggere.
 - La hub non deve tornare a molte card equivalenti, gradienti pesanti o box decorativi: deve aiutare il ristoratore a scegliere subito da dove partire.
+
+## Nota Operativa 2026-04-29 - Events Board / Passato-Futuro
+- Step UI Events chiuso localmente: `W.events.ops.1`.
+- `app/admin/events/manage/page.tsx`: la bacheca non usa piu solo lo status grezzo; ora la data guida la corsia operativa.
+- Corsie agenda: `Da richiamare` per richieste future/oggi non prese, `Da pianificare` per preventivi aperti, `Da eseguire` per confermate, `Passati da chiudere` per date gia passate non archiviate.
+- Regola prodotto viva: se la data evento e passata, non deve comparire come richiesta fresca da richiamare; va controllata e chiusa/archiviata.
+- `app/admin/events/inquiries/page.tsx`: anche Richieste clienti separa le richieste passate in una corsia/filtro `Passate`, con indicazione `Data passata: controlla e chiudi`.
+- `app/admin/events/page.tsx`: testi aggiornati per indicare che il sistema Events ora distingue richiamare, pianificare, eseguire e chiudere.
+- Nessuna modifica a DB o fonti lavoro; logica UI client tenant-safe su righe gia caricate.
