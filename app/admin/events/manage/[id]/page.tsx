@@ -1010,6 +1010,59 @@ export default function EventManageDetailPage() {
     ];
   }, [latestCommunication, linkedMenu?.id, row]);
 
+  const operationalChecklist = useMemo(() => {
+    const hasContact = Boolean(row?.phone || row?.email);
+    const hasDateTime = Boolean(row?.preferred_date && row?.preferred_time);
+    const hasGuests = typeof row?.guests_total === "number" && row.guests_total > 0;
+    const menuLinked = Boolean(linkedMenu?.id);
+    const confirmed = String(row?.status || "").trim().toLowerCase() === "confirmed";
+    const serviceLinked = Boolean(row?.service_order_id);
+    const registerLinked = Boolean(row?.event_id);
+
+    return [
+      {
+        key: "contact",
+        label: "Contatto cliente",
+        ready: hasContact,
+        text: hasContact ? "Telefono o email presenti" : "Manca un contatto",
+      },
+      {
+        key: "date",
+        label: "Data e ora",
+        ready: hasDateTime,
+        text: hasDateTime ? "Giorno e orario pronti" : "Data o ora da completare",
+      },
+      {
+        key: "guests",
+        label: "Coperti",
+        ready: hasGuests,
+        text: hasGuests ? `${row?.guests_total} coperti previsti` : "Coperti da definire",
+      },
+      {
+        key: "menu",
+        label: "Menu",
+        ready: menuLinked,
+        text: menuLinked ? "Menu collegato" : "Menu da creare",
+      },
+      {
+        key: "service",
+        label: "Servizio",
+        ready: serviceLinked,
+        text: serviceLinked
+          ? "Servizio operativo collegato"
+          : confirmed
+            ? "Da collegare al servizio"
+            : "Conferma prima l'evento",
+      },
+      {
+        key: "register",
+        label: "Registro presenze",
+        ready: registerLinked,
+        text: registerLinked ? "Registro disponibile" : "Da attivare solo se serve",
+      },
+    ];
+  }, [linkedMenu?.id, row]);
+
   const currentStatus = useMemo(() => {
     const s = String(row?.status || "").trim().toLowerCase();
     if (s === "contacted") return "contacted";
@@ -1259,12 +1312,12 @@ export default function EventManageDetailPage() {
                   className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-100 transition hover:bg-amber-500/15"
                 >
                   <ExternalLink className="h-4 w-4" />
-                  Apri partecipazioni
+                  Apri registro
                 </Link>
               ) : (
                 <span className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-400">
                   <ExternalLink className="h-4 w-4" />
-                  Partecipazioni attive solo con evento collegato
+                  Registro attivo solo con evento collegato
                 </span>
               )}
 
@@ -1394,7 +1447,7 @@ export default function EventManageDetailPage() {
 
                   {linkedCustomerId ? (
                     <div className="mt-3 text-xs text-slate-500">
-                      Customer ID: {linkedCustomerId}
+                      Cliente collegato.
                     </div>
                   ) : null}
                 </div>
@@ -1555,6 +1608,65 @@ export default function EventManageDetailPage() {
                     {item.label}
                   </div>
                   <div className="mt-1 text-sm font-semibold">{item.value}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <div className="text-xs uppercase tracking-[0.18em] text-slate-400">
+                  Checklist evento
+                </div>
+                <h2 className="mt-1 text-lg font-black text-slate-50">
+                  Cosa manca prima del servizio
+                </h2>
+              </div>
+
+              <Link
+                href={menuBuilderHref}
+                className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
+              >
+                <UtensilsCrossed className="h-4 w-4" />
+                {linkedMenu ? "Controlla menu" : "Crea menu"}
+              </Link>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {operationalChecklist.map((item) => (
+                <div
+                  key={item.key}
+                  className={`rounded-2xl border p-4 ${
+                    item.ready
+                      ? "border-emerald-500/18 bg-emerald-500/[0.055]"
+                      : "border-amber-500/18 bg-amber-500/[0.055]"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
+                        item.ready
+                          ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-100"
+                          : "border-amber-400/25 bg-amber-500/10 text-amber-100"
+                      }`}
+                    >
+                      {item.ready ? (
+                        <CheckCircle2 className="h-4 w-4" />
+                      ) : (
+                        <Clock3 className="h-4 w-4" />
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="text-sm font-black text-slate-50">
+                        {item.label}
+                      </div>
+                      <div className="mt-1 text-sm leading-5 text-slate-300">
+                        {item.text}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>

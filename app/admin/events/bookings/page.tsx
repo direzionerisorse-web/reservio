@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useRestaurantStore } from "@/lib/store";
 import {
   ArrowLeft,
@@ -227,6 +228,9 @@ async function fetchConfirmedEventBookings(input: {
 }
 
 export default function EventsBookingsPage() {
+  const searchParams = useSearchParams();
+  const highlightedInquiryId = safeText(searchParams.get("inquiryId"));
+
   const activeRestaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId || s?.restaurant_id || s?.selectedRestaurantId || "")
       .toString()
@@ -294,35 +298,45 @@ export default function EventsBookingsPage() {
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return rows.filter((row) => {
-      const date = row.eventDate.trim();
-      const matchesTime =
-        timeFilter === "all"
-          ? true
-          : timeFilter === "today"
-            ? date === todayIso
-            : timeFilter === "future"
-              ? !!date && date >= todayIso
-              : !!date && date < todayIso;
+    return rows
+      .filter((row) => {
+        const date = row.eventDate.trim();
+        const matchesTime =
+          timeFilter === "all"
+            ? true
+            : timeFilter === "today"
+              ? date === todayIso
+              : timeFilter === "future"
+                ? !!date && date >= todayIso
+                : !!date && date < todayIso;
 
-      if (!matchesTime) return false;
+        if (!matchesTime) return false;
 
-      if (!query) return true;
+        if (!query) return true;
 
-      const haystack = [
-        row.customerName,
-        row.phone,
-        row.email,
-        row.eventDate,
-        row.eventTime,
-        row.notes,
-      ]
-        .join(" ")
-        .toLowerCase();
+        const haystack = [
+          row.customerName,
+          row.phone,
+          row.email,
+          row.eventDate,
+          row.eventTime,
+          row.notes,
+        ]
+          .join(" ")
+          .toLowerCase();
 
-      return haystack.includes(query);
-    });
-  }, [rows, search, timeFilter, todayIso]);
+        return haystack.includes(query);
+      })
+      .sort((a, b) => {
+        if (highlightedInquiryId) {
+          if (a.id === highlightedInquiryId) return -1;
+          if (b.id === highlightedInquiryId) return 1;
+        }
+        const byDate = a.eventDate.localeCompare(b.eventDate);
+        if (byDate !== 0) return byDate;
+        return a.eventTime.localeCompare(b.eventTime);
+      });
+  }, [highlightedInquiryId, rows, search, timeFilter, todayIso]);
 
   const totalGuests = useMemo(() => {
     return filteredRows.reduce((sum, row) => sum + (row.guestsTotal || 0), 0);
@@ -351,7 +365,7 @@ export default function EventsBookingsPage() {
           </Link>
 
           <div className="mt-3 flex items-start gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/15 to-emerald-500/10 shadow-[0_10px_30px_rgba(8,145,178,0.12)]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-500/20 bg-cyan-500/10">
               <CalendarCheck2 className="h-5 w-5 text-cyan-100" />
             </div>
 
@@ -538,11 +552,16 @@ export default function EventsBookingsPage() {
           <div className="grid gap-4">
             {filteredRows.map((row) => {
               const badge = getStatusBadge(row.status);
+              const highlighted = highlightedInquiryId === row.id;
 
               return (
                 <article
                   key={row.id}
-                  className="rounded-2xl border border-white/10 bg-black/10 p-4"
+                  className={`rounded-2xl border p-4 ${
+                    highlighted
+                      ? "border-cyan-400/35 bg-cyan-500/[0.075]"
+                      : "border-white/10 bg-black/10"
+                  }`}
                 >
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0 flex-1">
@@ -559,6 +578,12 @@ export default function EventsBookingsPage() {
                         >
                           {badge.label}
                         </span>
+
+                        {highlighted ? (
+                          <span className="inline-flex items-center rounded-full border border-cyan-400/30 bg-cyan-500/12 px-3 py-1 text-xs font-semibold text-cyan-100">
+                            Scheda aperta
+                          </span>
+                        ) : null}
                       </div>
 
                       <div className="mt-3 flex flex-wrap gap-2 text-sm font-semibold text-slate-200">
@@ -628,7 +653,7 @@ export default function EventsBookingsPage() {
             })}
           </div>
         ) : (
-          <div className="rounded-3xl border border-dashed border-white/10 bg-black/10 p-8 text-center">
+          <div className="rounded-2xl border border-dashed border-white/10 bg-black/10 p-8 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04]">
               <CalendarCheck2 className="h-6 w-6 text-slate-400" />
             </div>

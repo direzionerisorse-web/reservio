@@ -185,7 +185,7 @@ function InfoCard({
   text: string;
 }) {
   return (
-    <div className="rounded-[1.55rem] bg-slate-900/34 p-4 ring-1 ring-white/[0.055]">
+    <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-950/38 text-cyan-100 ring-1 ring-cyan-300/14">
           {icon}
@@ -210,7 +210,7 @@ function PriceBox({
   help?: string;
 }) {
   return (
-    <div className="rounded-2xl bg-slate-950/42 p-3 ring-1 ring-white/[0.055]">
+    <div className="rounded-xl border border-white/10 bg-black/12 p-3">
       <div className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
         {label}
       </div>
@@ -224,7 +224,7 @@ function MenuCard({ menu }: { menu: MenuTemplate }) {
   const sampleTotal = getSampleTotal(menu);
 
   return (
-    <article className="group overflow-hidden rounded-[2rem] bg-slate-950/58 shadow-[0_18px_48px_rgba(0,0,0,0.2)] ring-1 ring-white/[0.055] transition hover:-translate-y-0.5 hover:bg-slate-950/72 hover:ring-cyan-200/15">
+    <article className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] transition hover:bg-white/[0.055]">
       <div className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -257,7 +257,7 @@ function MenuCard({ menu }: { menu: MenuTemplate }) {
           />
         </div>
 
-        <div className="mt-3 rounded-2xl bg-cyan-300/[0.07] p-4 ring-1 ring-cyan-300/15">
+        <div className="mt-3 rounded-xl border border-cyan-300/15 bg-cyan-300/[0.055] p-4">
           <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.14em] text-cyan-100">
             <Calculator className="h-3.5 w-3.5" />
             Esempio preventivo
@@ -293,7 +293,7 @@ function MenuCard({ menu }: { menu: MenuTemplate }) {
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl bg-white/[0.035] p-4 ring-1 ring-white/[0.045]">
+        <div className="mt-4 rounded-xl border border-white/10 bg-black/12 p-4">
           <div className="mb-3 flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.15em] text-slate-500">
             <ClipboardList className="h-3.5 w-3.5" />
             Portate incluse
@@ -309,7 +309,7 @@ function MenuCard({ menu }: { menu: MenuTemplate }) {
           </ul>
         </div>
 
-        <div className="mt-4 rounded-2xl bg-slate-900/42 p-3 ring-1 ring-white/[0.045]">
+        <div className="mt-4 rounded-xl border border-white/10 bg-black/12 p-3">
           <div className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
             Adatto per
           </div>
@@ -434,11 +434,8 @@ export default function EventsMenusPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <header className="relative mb-6 overflow-hidden rounded-[2.35rem] bg-gradient-to-br from-slate-900/90 via-slate-950 to-black p-6 shadow-[0_24px_75px_rgba(0,0,0,0.24)] ring-1 ring-white/[0.06]">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-cyan-400/12 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-amber-300/8 blur-3xl" />
-
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <header className="mb-6 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] p-6">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <Link
               href="/admin/events"
@@ -449,7 +446,7 @@ export default function EventsMenusPage() {
             </Link>
 
             <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[1.6rem] bg-white/[0.07] ring-1 ring-white/[0.1]">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/[0.07] ring-1 ring-white/[0.1]">
                 {restaurantLogoUrl ? (
                   <Image
                     src={restaurantLogoUrl}
@@ -470,7 +467,7 @@ export default function EventsMenusPage() {
                   Menu per eventi
                 </div>
 
-                <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-50 md:text-4xl">
+                <h1 className="mt-3 text-2xl font-black tracking-tight text-slate-50 md:text-3xl">
                   Scegli il menu e costruisci il preventivo
                 </h1>
 
@@ -503,7 +500,7 @@ export default function EventsMenusPage() {
         </div>
 
         {!rid ? (
-          <div className="relative mt-5 rounded-2xl bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100 ring-1 ring-amber-300/20">
+          <div className="mt-5 rounded-2xl bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100 ring-1 ring-amber-300/20">
             Per lavorare sui menu, seleziona prima il ristorante.
           </div>
         ) : null}
@@ -532,7 +529,7 @@ export default function EventsMenusPage() {
       </section>
 
       <section className="mt-6 grid gap-5 xl:grid-cols-[0.45fr_1.55fr]">
-        <aside className="rounded-[2rem] bg-slate-900/30 p-5 ring-1 ring-white/[0.055]">
+        <aside className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-300/10 text-amber-100 ring-1 ring-amber-300/20">
               <Sparkles className="h-5 w-5" />
@@ -549,7 +546,7 @@ export default function EventsMenusPage() {
           </div>
 
           <div className="mt-5 space-y-3">
-            <div className="rounded-2xl bg-slate-950/38 p-3 ring-1 ring-white/[0.045]">
+            <div className="rounded-xl border border-white/10 bg-black/12 p-3">
               <div className="text-sm font-black text-slate-100">
                 1. Scegli il menu
               </div>
@@ -558,7 +555,7 @@ export default function EventsMenusPage() {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-slate-950/38 p-3 ring-1 ring-white/[0.045]">
+            <div className="rounded-xl border border-white/10 bg-black/12 p-3">
               <div className="text-sm font-black text-slate-100">
                 2. Controlla il valore
               </div>
@@ -567,7 +564,7 @@ export default function EventsMenusPage() {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-slate-950/38 p-3 ring-1 ring-white/[0.045]">
+            <div className="rounded-xl border border-white/10 bg-black/12 p-3">
               <div className="text-sm font-black text-slate-100">
                 3. Personalizza
               </div>
@@ -577,7 +574,7 @@ export default function EventsMenusPage() {
             </div>
           </div>
 
-          <div className="mt-5 rounded-2xl bg-cyan-300/8 p-4 ring-1 ring-cyan-300/15">
+          <div className="mt-5 rounded-xl border border-cyan-300/15 bg-cyan-300/[0.055] p-4">
             <div className="flex items-center gap-2 text-sm font-black text-cyan-100">
               <Calculator className="h-4 w-4" />
               Prossima rifinitura
@@ -614,7 +611,7 @@ export default function EventsMenusPage() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-[2rem] bg-gradient-to-br from-cyan-300/[0.07] via-slate-900/42 to-amber-300/[0.045] p-5 ring-1 ring-white/[0.06]">
+      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.035] p-5">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-slate-200 ring-1 ring-white/10">
