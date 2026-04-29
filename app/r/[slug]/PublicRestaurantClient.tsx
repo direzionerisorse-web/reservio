@@ -1029,49 +1029,45 @@ function cn(...parts: Array<string | false | null | undefined>) {
 
 function WepaxWordmark({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={cn("flex items-center", compact ? "gap-2.5" : "gap-3")}>
+    <div className={cn("flex items-center", compact ? "gap-2" : "gap-3")}>
       <div
         className={cn(
-          "relative grid place-items-center rounded-full border border-white/10 bg-white/[0.035] text-white",
-          compact ? "h-8 w-8" : "h-9 w-9",
+          "relative grid place-items-center rounded-full border border-amber-300/28 bg-gradient-to-br from-amber-300/18 via-white/[0.035] to-black/20 text-amber-100 shadow-[0_0_18px_rgba(245,158,11,0.12)]",
+          compact ? "h-7 w-7" : "h-9 w-9",
         )}
       >
         <div
           className={cn(
-            "relative leading-none text-white/92",
-            compact ? "text-[13px]" : "text-[15px]",
+            "relative leading-none text-amber-100",
+            compact ? "text-[12px]" : "text-[15px]",
           )}
           style={{
             fontFamily:
               'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
           }}
         >
-          WX
+          W
         </div>
       </div>
 
       <div className="leading-none">
         <div
           className={cn(
-            "text-white/90",
+            "font-semibold text-white/90",
             compact
-              ? "text-[12px] tracking-[0.16em]"
+              ? "text-[10px] tracking-[0.18em]"
               : "text-[13px] tracking-[0.18em]",
           )}
-          style={{
-            fontFamily:
-              'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
-          }}
         >
           WEPAX
         </div>
         <div
           className={cn(
-            "mt-1 uppercase tracking-[0.25em] text-white/30",
+            "mt-1 text-white/38",
             compact ? "text-[7px]" : "text-[7.5px]",
           )}
         >
-          Hospitality OS
+          Smart Hospitality
         </div>
       </div>
     </div>
@@ -1151,18 +1147,65 @@ function UtilityCard({
   title,
   body,
   action,
+  tone = "neutral",
 }: {
   icon: ReactNode;
   title: string;
   body: string;
   action?: ReactNode;
+  tone?: "hours" | "phone" | "email" | "map" | "neutral";
 }) {
+  const toneClass =
+    tone === "hours"
+      ? "border-emerald-300/16 bg-emerald-300/[0.055] shadow-[0_16px_34px_rgba(16,185,129,0.055)]"
+      : tone === "phone"
+        ? "border-green-300/18 bg-green-300/[0.06] shadow-[0_16px_34px_rgba(34,197,94,0.07)]"
+        : tone === "email"
+          ? "border-cyan-300/16 bg-cyan-300/[0.055] shadow-[0_16px_34px_rgba(34,211,238,0.06)]"
+          : tone === "map"
+            ? "border-amber-300/18 bg-amber-300/[0.06] shadow-[0_16px_34px_rgba(245,158,11,0.07)]"
+            : "border-white/10 bg-[#0b1017]/80";
+
+  const iconClass =
+    tone === "hours"
+      ? "bg-emerald-300/[0.14] text-emerald-100"
+      : tone === "phone"
+        ? "bg-green-300/[0.16] text-green-100"
+        : tone === "email"
+          ? "bg-cyan-300/[0.14] text-cyan-100"
+          : tone === "map"
+            ? "bg-amber-300/[0.16] text-amber-100"
+            : "bg-white/[0.06] text-white/62";
+
   return (
-    <div className="rounded-[1rem] border border-white/10 bg-[#0b1017]/80 p-4">
-      <div className="flex items-center gap-2 text-white/52">{icon}</div>
-      <div className="mt-3 text-sm font-semibold text-white/88">{title}</div>
-      <div className="mt-1.5 text-sm leading-6 text-white/56">{body}</div>
-      {action ? <div className="mt-3">{action}</div> : null}
+    <div
+      className={cn(
+        "group relative overflow-hidden rounded-[1.15rem] border p-4 transition duration-200 hover:-translate-y-0.5 hover:border-white/20",
+        toneClass,
+      )}
+    >
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/18 to-transparent" />
+
+      <div className="flex items-start gap-3">
+        <div
+          className={cn(
+            "grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10",
+            iconClass,
+          )}
+        >
+          {icon}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/52">
+            {title}
+          </div>
+          <div className="mt-1.5 whitespace-pre-line text-sm font-medium leading-6 text-white/82">
+            {body}
+          </div>
+          {action ? <div className="mt-3">{action}</div> : null}
+        </div>
+      </div>
     </div>
   );
 }
@@ -2176,51 +2219,57 @@ const termsUrl = useMemo(() => {
         </div>
       ) : null}
 
-      <header className="relative z-10 border-b border-white/8 bg-[#070b10]/96">
+      <header className="relative z-10 border-b border-amber-300/12 bg-[#070b10]/96 shadow-[0_1px_0_rgba(245,158,11,0.10)]">
         <div className="mx-auto flex max-w-[1180px] items-center justify-between px-4 py-3 sm:px-6">
           <WepaxWordmark compact />
 
-          <select
-            value={lang}
-            onChange={(e) => setLang(e.target.value as Lang)}
-            className="h-9 rounded-full border border-white/10 bg-white/[0.035] px-3 text-xs text-white/84 outline-none transition hover:bg-white/[0.06]"
-            style={{ colorScheme: "dark" }}
-          >
-            {LANGS.map((l) => (
-              <option
-                key={l.key}
-                value={l.key}
-                className="bg-[#0b1017] text-white"
-              >
-                {l.flag} {l.label}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            <select
+              value={lang}
+              onChange={(e) => setLang(e.target.value as Lang)}
+              className="h-9 rounded-full border border-white/10 bg-white/[0.035] px-3 text-xs text-white/84 outline-none transition hover:border-amber-300/25 hover:bg-white/[0.06]"
+              style={{ colorScheme: "dark" }}
+            >
+              {LANGS.map((l) => (
+                <option
+                  key={l.key}
+                  value={l.key}
+                  className="bg-[#0b1017] text-white"
+                >
+                  {l.flag} {l.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </header>
 
       <main className="relative z-10 mx-auto max-w-[1180px] px-4 pb-12 pt-5 sm:px-6">
-        <section className="overflow-hidden rounded-[1.35rem] border border-white/10 bg-[#0b1017]">
-          <div className="flex min-h-[300px] flex-col justify-center px-5 py-8 text-center sm:px-8 lg:px-10">
-            <div className="text-[12px] font-semibold uppercase tracking-[0.24em] text-white/58">
+        <section className="relative overflow-hidden rounded-[1.35rem] border border-white/10 bg-[radial-gradient(circle_at_18%_20%,rgba(245,158,11,0.12),transparent_28%),radial-gradient(circle_at_86%_18%,rgba(16,185,129,0.09),transparent_26%),linear-gradient(135deg,rgba(18,24,31,0.98),rgba(6,10,15,0.98))] shadow-[0_22px_70px_rgba(0,0,0,0.30)]">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-200/38 to-transparent" />
+          <div className="pointer-events-none absolute -left-12 top-8 h-32 w-32 rounded-full bg-amber-300/10 blur-3xl" />
+          <div className="pointer-events-none absolute -right-12 top-8 h-32 w-32 rounded-full bg-emerald-300/10 blur-3xl" />
+
+          <div className="relative flex min-h-[230px] flex-col justify-center px-5 py-7 text-center sm:min-h-[260px] sm:px-8 lg:px-10">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.26em] text-amber-100/66">
               {venueType || t.heroEyebrow}
             </div>
 
             {restaurant?.logo_url ? (
-              <div className="relative mx-auto mt-5 h-[130px] w-full max-w-[560px] overflow-hidden sm:h-[165px] lg:h-[190px]">
+              <div className="relative mx-auto mt-4 h-[118px] w-full max-w-[520px] overflow-hidden sm:h-[145px] lg:h-[160px]">
                 <Image
                   src={restaurant.logo_url}
                   alt={`${restaurant.name} logo`}
                   fill
-                  sizes="(max-width: 640px) 90vw, 560px"
-                  className="object-contain object-center"
+                  sizes="(max-width: 640px) 90vw, 520px"
+                  className="object-contain object-center drop-shadow-[0_14px_32px_rgba(245,158,11,0.16)]"
                   priority
                   unoptimized
                 />
               </div>
             ) : (
               <h1
-                className="mt-5 text-center text-[3rem] font-semibold leading-[0.92] text-white sm:text-[4.4rem]"
+                className="mt-5 text-center text-[3rem] font-semibold leading-[0.92] text-amber-100 sm:text-[4.4rem]"
                 style={brandNameStyle}
               >
                 {effectiveName}
@@ -2228,13 +2277,13 @@ const termsUrl = useMemo(() => {
             )}
 
             {restaurant?.public_hours_note ? (
-              <div className="mt-4 text-[14px] font-medium leading-7 text-white/72 sm:text-[16px]">
+              <div className="mx-auto mt-3 max-w-[620px] text-[13px] font-medium uppercase tracking-[0.08em] leading-7 text-white/70 sm:text-[14px]">
                 {restaurant.public_hours_note}
               </div>
             ) : null}
 
             {tagline ? (
-              <p className="mx-auto mt-3 max-w-[580px] text-[14px] leading-7 text-white/56 sm:text-[15px]">
+              <p className="mx-auto mt-2 max-w-[580px] text-[14px] leading-7 text-white/56 sm:text-[15px]">
                 {tagline}
               </p>
             ) : null}
@@ -2650,14 +2699,22 @@ const termsUrl = useMemo(() => {
         </section>
 
         <section className="mt-5 space-y-4">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             <UtilityCard
-  icon={<Clock3 className="h-4 w-4" />}
-  title={t.openingHours}
-  body={openingHoursText}
-/>
+              tone="hours"
+              icon={<Clock3 className="h-4 w-4" />}
+              title={t.openingHours}
+              body={openingHoursText}
+              action={
+                <div className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-100/88">
+                  Vedi tutti gli orari
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </div>
+              }
+            />
 
             <UtilityCard
+              tone="phone"
               icon={<PhoneCall className="h-4 w-4" />}
               title={t.phone}
               body={restaurant?.phone || "—"}
@@ -2666,8 +2723,9 @@ const termsUrl = useMemo(() => {
                   {telHref ? (
                     <a
                       href={telHref}
-                      className="inline-flex h-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.09]"
+                      className="inline-flex h-9 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3.5 text-xs font-semibold text-white/88 transition hover:bg-white/[0.10]"
                     >
+                      <PhoneCall className="h-3.5 w-3.5" />
                       {t.call}
                     </a>
                   ) : null}
@@ -2676,8 +2734,9 @@ const termsUrl = useMemo(() => {
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.09]"
+                      className="inline-flex h-9 items-center justify-center gap-2 rounded-full border border-green-300/22 bg-green-400/[0.14] px-3.5 text-xs font-semibold text-green-50 transition hover:bg-green-400/[0.22]"
                     >
+                      <MessageCircle className="h-3.5 w-3.5" />
                       {t.whatsapp}
                     </a>
                   ) : null}
@@ -2686,6 +2745,7 @@ const termsUrl = useMemo(() => {
             />
 
             <UtilityCard
+              tone="email"
               icon={<Mail className="h-4 w-4" />}
               title={t.email}
               body={restaurant?.email || "—"}
@@ -2693,8 +2753,9 @@ const termsUrl = useMemo(() => {
                 mailHref ? (
                   <a
                     href={mailHref}
-                    className="inline-flex h-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.09]"
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-full border border-cyan-300/18 bg-cyan-300/[0.10] px-3.5 text-xs font-semibold text-cyan-50 transition hover:bg-cyan-300/[0.16]"
                   >
+                    <Mail className="h-3.5 w-3.5" />
                     {t.sendEmail}
                   </a>
                 ) : null
@@ -2702,6 +2763,7 @@ const termsUrl = useMemo(() => {
             />
 
             <UtilityCard
+              tone="map"
               icon={<MapPin className="h-4 w-4" />}
               title={t.where}
               body={fullAddress || "—"}
@@ -2711,8 +2773,9 @@ const termsUrl = useMemo(() => {
                     href={mapOpenUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.09]"
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-full border border-amber-300/22 bg-amber-300/[0.12] px-3.5 text-xs font-semibold text-amber-50 transition hover:bg-amber-300/[0.18]"
                   >
+                    <MapPin className="h-3.5 w-3.5" />
                     {t.openMaps}
                   </a>
                 ) : null
@@ -2720,21 +2783,42 @@ const termsUrl = useMemo(() => {
             />
           </div>
 
-          <div className="overflow-hidden rounded-[1.25rem] border border-white/10 bg-[#0b1017]/80">
-            <div className="px-4 py-4 sm:px-5">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
-                {t.mapCardTitle}
+          <div className="overflow-hidden rounded-[1.25rem] border border-white/10 bg-[linear-gradient(145deg,rgba(13,19,28,0.94),rgba(5,9,14,0.96))] shadow-[0_18px_52px_rgba(0,0,0,0.26)]">
+            <div className="flex flex-col gap-3 border-b border-white/8 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div className="flex items-start gap-3">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-emerald-300/18 bg-emerald-300/[0.12] text-emerald-100">
+                  <MapPin className="h-4 w-4" />
+                </div>
+
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-100/62">
+                    {t.mapCardTitle}
+                  </div>
+                  <div className="mt-1 text-base font-semibold leading-6 text-white/86">
+                    {fullAddress || "—"}
+                  </div>
+                </div>
               </div>
-              <div className="mt-2 text-sm text-white/58">
-                {fullAddress || "—"}
-              </div>
+
+              {mapOpenUrl ? (
+                <a
+                  href={mapOpenUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                >
+                  <MapPin className="h-3.5 w-3.5" />
+                  Apri su Google Maps
+                </a>
+              ) : null}
             </div>
 
             {mapEmbedUrl ? (
-              <div className="bg-black/22">
+              <div className="relative bg-black/22">
+                <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_center,transparent_45%,rgba(7,11,16,0.16))]" />
                 <iframe
                   src={mapEmbedUrl}
-                  className="h-[280px] w-full md:h-[340px]"
+                  className="h-[255px] w-full grayscale-[0.15] contrast-[1.04] saturate-[0.88] md:h-[330px]"
                   style={{ border: "0" }}
                   allowFullScreen={true}
                   loading="lazy"
