@@ -834,15 +834,15 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
 }
 
 function inputClass() {
-  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-[14px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/22 focus:bg-white/[0.055]";
+  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-[14px] text-white/92 outline-none transition duration-200 placeholder:text-white/30 hover:border-emerald-300/35 hover:bg-emerald-300/[0.045] hover:shadow-[0_0_0_1px_rgba(110,231,183,0.10),0_0_22px_rgba(16,185,129,0.10)] focus:border-emerald-300/55 focus:bg-emerald-300/[0.06] focus:shadow-[0_0_0_1px_rgba(110,231,183,0.18),0_0_26px_rgba(16,185,129,0.16)]";
 }
 
 function selectClass() {
-  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-[#0b1017] px-3.5 text-[14px] text-white/92 outline-none transition focus:border-white/22 focus:bg-[#0f1620]";
+  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-[#0b1017] px-3.5 text-[14px] text-white/92 outline-none transition duration-200 hover:border-emerald-300/35 hover:bg-[#0f1a17] hover:shadow-[0_0_0_1px_rgba(110,231,183,0.10),0_0_22px_rgba(16,185,129,0.10)] focus:border-emerald-300/55 focus:bg-[#10211b] focus:shadow-[0_0_0_1px_rgba(110,231,183,0.18),0_0_26px_rgba(16,185,129,0.16)]";
 }
 
 function textareaClass() {
-  return "w-full resize-none rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 py-3 text-[14px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/22 focus:bg-white/[0.055]";
+  return "w-full resize-none rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 py-3 text-[14px] text-white/92 outline-none transition duration-200 placeholder:text-white/30 hover:border-emerald-300/35 hover:bg-emerald-300/[0.045] hover:shadow-[0_0_0_1px_rgba(110,231,183,0.10),0_0_22px_rgba(16,185,129,0.10)] focus:border-emerald-300/55 focus:bg-emerald-300/[0.06] focus:shadow-[0_0_0_1px_rgba(110,231,183,0.18),0_0_26px_rgba(16,185,129,0.16)]";
 }
 
 function formLabelClass() {
@@ -988,6 +988,101 @@ function displaySafeText(value: string | null | undefined, fallback = "—") {
   const raw = String(value || "").replace(/\s+/g, " ").trim();
   if (!raw) return fallback;
   return raw.length > 160 ? `${raw.slice(0, 157)}…` : raw;
+}
+
+type PublicOpeningDayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+const PUBLIC_OPENING_DAY_ORDER: PublicOpeningDayKey[] = [
+  "mon",
+  "tue",
+  "wed",
+  "thu",
+  "fri",
+  "sat",
+  "sun",
+];
+
+const PUBLIC_OPENING_DAY_LABELS: Record<PublicOpeningDayKey, string> = {
+  mon: "Lun",
+  tue: "Mar",
+  wed: "Mer",
+  thu: "Gio",
+  fri: "Ven",
+  sat: "Sab",
+  sun: "Dom",
+};
+
+const PUBLIC_OPENING_DAY_INDEX: Record<PublicOpeningDayKey, number> = {
+  sun: 0,
+  mon: 1,
+  tue: 2,
+  wed: 3,
+  thu: 4,
+  fri: 5,
+  sat: 6,
+};
+
+function normalizeOpeningTime(value: unknown): string {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+
+  const match = raw.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return raw;
+
+  return `${String(match[1]).padStart(2, "0")}:${match[2]}`;
+}
+
+function formatOpeningWindow(value: unknown): string | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+
+  const row = value as Record<string, unknown>;
+  const start = normalizeOpeningTime(row.start);
+  const end = normalizeOpeningTime(row.end);
+
+  if (!start || !end) return null;
+
+  return `${start}–${end}`;
+}
+
+function buildPublicOpeningHoursText(input: {
+  note?: string | null;
+  operatingHours?: unknown;
+  closedWeekdays?: number[] | null;
+}): string {
+  const explicitNote = String(input.note || "").trim();
+  if (explicitNote) return explicitNote;
+
+  const source =
+    input.operatingHours &&
+    typeof input.operatingHours === "object" &&
+    !Array.isArray(input.operatingHours)
+      ? (input.operatingHours as Record<string, unknown>)
+      : null;
+
+  if (!source) return "—";
+
+  const closed = Array.isArray(input.closedWeekdays)
+    ? input.closedWeekdays.filter((item) => Number.isFinite(Number(item)))
+    : [];
+
+  const rows: string[] = [];
+
+  for (const dayKey of PUBLIC_OPENING_DAY_ORDER) {
+    const dayIndex = PUBLIC_OPENING_DAY_INDEX[dayKey];
+
+    if (closed.includes(dayIndex)) continue;
+
+    const rawWindows = Array.isArray(source[dayKey]) ? source[dayKey] : [];
+    const windows = rawWindows
+      .map((item) => formatOpeningWindow(item))
+      .filter((item): item is string => Boolean(item));
+
+    if (!windows.length) continue;
+
+    rows.push(`${PUBLIC_OPENING_DAY_LABELS[dayKey]} ${windows.join(" / ")}`);
+  }
+
+  return rows.length ? rows.join(" · ") : "—";
 }
 
 export default function PublicRestaurantClient({ slug }: { slug: string }) {
@@ -1163,6 +1258,18 @@ const termsUrl = useMemo(() => {
     const customText = (restaurant?.marketing_consent_text || "").trim();
     return customText || marketingConsentFallback;
   }, [restaurant?.marketing_consent_text, marketingConsentFallback]);
+
+  const openingHoursText = useMemo(() => {
+  return buildPublicOpeningHoursText({
+    note: restaurant?.public_hours_note || null,
+    operatingHours: restaurant?.operating_hours || null,
+    closedWeekdays: restaurant?.closed_weekdays || null,
+  });
+}, [
+  restaurant?.public_hours_note,
+  restaurant?.operating_hours,
+  restaurant?.closed_weekdays,
+]);
 
   const selectableAreas = useMemo(() => {
     return allAreas.filter(isPublicArea);
@@ -2253,10 +2360,10 @@ const termsUrl = useMemo(() => {
         <section className="mt-5 space-y-4">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <UtilityCard
-              icon={<Clock3 className="h-4 w-4" />}
-              title={t.openingHours}
-              body={restaurant?.public_hours_note || "—"}
-            />
+  icon={<Clock3 className="h-4 w-4" />}
+  title={t.openingHours}
+  body={openingHoursText}
+/>
 
             <UtilityCard
               icon={<PhoneCall className="h-4 w-4" />}
