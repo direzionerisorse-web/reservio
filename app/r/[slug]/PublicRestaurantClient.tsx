@@ -791,73 +791,80 @@ const SLOT_STATUS_COPY: Record<
     seatsLeft: string;
     fullHint: string;
     legend: string;
+    selectedTime: string;
   }
 > = {
   it: {
     green: "Disponibile",
-    amber: "Si sta riempiendo",
+    amber: "Quasi pieno",
     red: "Ultimi posti",
     full: "Fascia piena",
     availableSeats: "posti disponibili",
     seatsLeft: "posti rimasti",
     fullHint: "Lista d’attesa o cambia orario",
     legend:
-      "Verde = ampia disponibilità · Arancio = fascia in riempimento · Rosso = ultimi posti",
+      "Verde: disponibilità comoda · Arancio: fascia quasi piena · Rosso: ultimi posti",
+    selectedTime: "Orario scelto",
   },
   en: {
     green: "Available",
-    amber: "Getting busy",
+    amber: "Almost full",
     red: "Last seats",
     full: "Full slot",
     availableSeats: "seats available",
     seatsLeft: "seats left",
     fullHint: "Waitlist or choose another time",
     legend:
-      "Green = wide availability · Orange = getting busy · Red = last seats",
+      "Green: comfortable availability · Orange: almost full · Red: last seats",
+    selectedTime: "Selected time",
   },
   es: {
     green: "Disponible",
-    amber: "Se está llenando",
+    amber: "Casi completo",
     red: "Últimos lugares",
     full: "Franja completa",
     availableSeats: "plazas disponibles",
     seatsLeft: "plazas restantes",
     fullHint: "Lista de espera o cambia de horario",
     legend:
-      "Verde = buena disponibilidad · Naranja = se está llenando · Rojo = últimos lugares",
+      "Verde: buena disponibilidad · Naranja: casi completo · Rojo: últimos lugares",
+    selectedTime: "Horario elegido",
   },
   fr: {
     green: "Disponible",
-    amber: "En remplissage",
+    amber: "Presque complet",
     red: "Dernières places",
     full: "Créneau complet",
     availableSeats: "places disponibles",
     seatsLeft: "places restantes",
     fullHint: "Liste d’attente ou changez d’horaire",
     legend:
-      "Vert = bonne disponibilité · Orange = en remplissage · Rouge = dernières places",
+      "Vert: bonne disponibilité · Orange: presque complet · Rouge: dernières places",
+    selectedTime: "Heure choisie",
   },
   de: {
     green: "Verfügbar",
-    amber: "Füllt sich",
+    amber: "Fast voll",
     red: "Letzte Plätze",
     full: "Zeitfenster voll",
     availableSeats: "Plätze verfügbar",
     seatsLeft: "Plätze übrig",
     fullHint: "Warteliste oder andere Uhrzeit wählen",
     legend:
-      "Grün = gute Verfügbarkeit · Orange = füllt sich · Rot = letzte Plätze",
+      "Grün: gute Verfügbarkeit · Orange: fast voll · Rot: letzte Plätze",
+    selectedTime: "Gewählte Uhrzeit",
   },
   "pt-BR": {
     green: "Disponível",
-    amber: "Está enchendo",
+    amber: "Quase lotado",
     red: "Últimos lugares",
     full: "Faixa lotada",
     availableSeats: "lugares disponíveis",
     seatsLeft: "lugares restantes",
     fullHint: "Lista de espera ou escolha outro horário",
     legend:
-      "Verde = boa disponibilidade · Laranja = enchendo · Vermelho = últimos lugares",
+      "Verde: boa disponibilidade · Laranja: quase lotado · Vermelho: últimos lugares",
+    selectedTime: "Horário escolhido",
   },
 };
 
@@ -865,6 +872,7 @@ function getSlotUsedPercent(slot: AvailabilitySlot) {
   const capacity = Math.max(1, Number(slot.capacity || 0));
   const remaining = Math.max(0, Number(slot.remaining || 0));
   const used = ((capacity - remaining) / capacity) * 100;
+
   return Math.max(0, Math.min(100, Math.round(used)));
 }
 
@@ -875,28 +883,32 @@ function getSlotUiState(
   bookingMode: "service" | "event",
 ) {
   const copy = SLOT_STATUS_COPY[lang] ?? SLOT_STATUS_COPY.it;
+  const remaining = Math.max(0, Number(slot.remaining || 0));
+  const capacity = Math.max(1, Number(slot.capacity || 0));
+  const usedPercent = getSlotUsedPercent(slot);
 
   const disabled =
-    bookingMode === "service" &&
-    (Number(slot.remaining || 0) <= 0 || Number(slot.remaining || 0) < pax);
+    bookingMode === "service" && (remaining <= 0 || remaining < pax);
 
   if (disabled) {
     return {
       tone: "full" as SlotTone,
       disabled: true,
+      usedPercent,
       label: copy.full,
       detail: copy.fullHint,
+      seatsLabel: `${remaining}/${capacity}`,
     };
   }
-
-  const usedPercent = getSlotUsedPercent(slot);
 
   if (usedPercent <= 80) {
     return {
       tone: "green" as SlotTone,
       disabled: false,
+      usedPercent,
       label: copy.green,
-      detail: `${slot.remaining} ${copy.availableSeats}`,
+      detail: `${remaining} ${copy.availableSeats}`,
+      seatsLabel: `${remaining}/${capacity}`,
     };
   }
 
@@ -904,16 +916,20 @@ function getSlotUiState(
     return {
       tone: "amber" as SlotTone,
       disabled: false,
+      usedPercent,
       label: copy.amber,
-      detail: `${slot.remaining} ${copy.seatsLeft}`,
+      detail: `${remaining} ${copy.seatsLeft}`,
+      seatsLabel: `${remaining}/${capacity}`,
     };
   }
 
   return {
     tone: "red" as SlotTone,
     disabled: false,
+    usedPercent,
     label: copy.red,
-    detail: `${slot.remaining} ${copy.seatsLeft}`,
+    detail: `${remaining} ${copy.seatsLeft}`,
+    seatsLabel: `${remaining}/${capacity}`,
   };
 }
 
@@ -923,16 +939,17 @@ function getSlotButtonClass(
   disabled: boolean,
 ) {
   const base =
-    "w-full rounded-[1rem] border px-3.5 py-3 text-left transition duration-200";
+    "group relative w-full overflow-hidden rounded-[1.05rem] border px-3.5 py-3 text-left transition duration-200";
+
   const selectedRing = selected
-    ? " shadow-[0_0_0_1px_rgba(255,255,255,0.10),0_12px_28px_rgba(0,0,0,0.24)]"
+    ? " shadow-[0_0_0_1px_rgba(255,255,255,0.14),0_14px_34px_rgba(0,0,0,0.30)]"
     : "";
 
   if (disabled || tone === "full") {
     return cn(
       base,
-      "border-red-300/18 bg-red-400/[0.07] text-white/86",
-      "disabled:cursor-not-allowed disabled:opacity-90",
+      "border-red-300/18 bg-red-400/[0.06] text-white/76",
+      "disabled:cursor-not-allowed disabled:opacity-80",
       selected ? "border-red-300/45 bg-red-400/[0.11]" : "hover:border-red-300/30",
       selectedRing,
     );
@@ -941,10 +958,10 @@ function getSlotButtonClass(
   if (tone === "green") {
     return cn(
       base,
-      "border-emerald-300/18 bg-emerald-400/[0.06] text-white/92",
+      "border-emerald-300/18 bg-emerald-400/[0.055] text-white/92",
       selected
         ? "border-emerald-300/60 bg-emerald-400/[0.14]"
-        : "hover:border-emerald-300/38 hover:bg-emerald-400/[0.10]",
+        : "hover:border-emerald-300/42 hover:bg-emerald-400/[0.10]",
       selectedRing,
     );
   }
@@ -952,49 +969,58 @@ function getSlotButtonClass(
   if (tone === "amber") {
     return cn(
       base,
-      "border-amber-300/18 bg-amber-400/[0.06] text-white/92",
+      "border-amber-300/20 bg-amber-400/[0.065] text-white/92",
       selected
-        ? "border-amber-300/60 bg-amber-400/[0.14]"
-        : "hover:border-amber-300/38 hover:bg-amber-400/[0.10]",
+        ? "border-amber-300/65 bg-amber-400/[0.15]"
+        : "hover:border-amber-300/44 hover:bg-amber-400/[0.11]",
       selectedRing,
     );
   }
 
   return cn(
     base,
-    "border-red-300/18 bg-red-400/[0.06] text-white/92",
+    "border-red-300/20 bg-red-400/[0.065] text-white/92",
     selected
-      ? "border-red-300/60 bg-red-400/[0.14]"
-      : "hover:border-red-300/38 hover:bg-red-400/[0.10]",
+      ? "border-red-300/65 bg-red-400/[0.15]"
+      : "hover:border-red-300/44 hover:bg-red-400/[0.11]",
     selectedRing,
   );
 }
 
 function getSlotBadgeClass(tone: SlotTone, selected: boolean) {
   const base =
-    "inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]";
+    "inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em]";
+
   if (tone === "green") {
     return cn(
       base,
       selected
-        ? "bg-emerald-200/20 text-emerald-100"
+        ? "bg-emerald-200/22 text-emerald-50"
         : "bg-emerald-300/12 text-emerald-100/90",
     );
   }
+
   if (tone === "amber") {
     return cn(
       base,
       selected
-        ? "bg-amber-200/20 text-amber-100"
-        : "bg-amber-300/12 text-amber-100/90",
+        ? "bg-amber-200/24 text-amber-50"
+        : "bg-amber-300/13 text-amber-100/90",
     );
   }
+
   return cn(
     base,
     selected
-      ? "bg-red-200/20 text-red-100"
-      : "bg-red-300/12 text-red-100/90",
+      ? "bg-red-200/24 text-red-50"
+      : "bg-red-300/13 text-red-100/90",
   );
+}
+
+function getSlotProgressClass(tone: SlotTone) {
+  if (tone === "green") return "bg-emerald-300";
+  if (tone === "amber") return "bg-amber-300";
+  return "bg-red-300";
 }
 
 function cn(...parts: Array<string | false | null | undefined>) {
@@ -2268,7 +2294,7 @@ const termsUrl = useMemo(() => {
             ) : null}
 
             <div className="mt-6 space-y-6">
-              <section className="grid gap-4 md:grid-cols-3">
+              <section className="grid gap-4 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,0.78fr)_minmax(0,1.5fr)]">
                 <div>
                   <label className={formLabelClass()}>{t.pickDate}</label>
                   <div className="relative">
@@ -2314,79 +2340,95 @@ const termsUrl = useMemo(() => {
                   </div>
                 )}
 
-                <div>
+               <div>
   <label className={formLabelClass()}>{t.pickTime}</label>
 
   {loadingAvail ? (
-    <div className="flex h-12 items-center gap-2 rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-sm text-white/52">
+    <div className="flex min-h-[88px] items-center gap-2 rounded-[1rem] border border-white/10 bg-white/[0.035] px-3.5 text-sm text-white/52">
       <Loader2 className="h-4 w-4 animate-spin" />
       {t.loadingTimes}
     </div>
   ) : availability?.closed ? (
-    <div className="flex min-h-[48px] items-center rounded-[0.85rem] border border-orange-300/[0.12] bg-orange-300/[0.08] px-3.5 py-3 text-sm text-orange-100/90">
+    <div className="flex min-h-[88px] items-center rounded-[1rem] border border-orange-300/[0.14] bg-orange-300/[0.08] px-3.5 py-3 text-sm text-orange-100/90">
       {t.closed}
     </div>
-  ) : !availability?.closed &&
-    (availability?.slots?.length || 0) === 0 ? (
-    <div className="flex min-h-[48px] items-center rounded-[0.85rem] border border-orange-300/[0.12] bg-orange-300/[0.08] px-3.5 py-3 text-sm text-orange-100/90">
+  ) : !availability?.closed && (availability?.slots?.length || 0) === 0 ? (
+    <div className="flex min-h-[88px] items-center rounded-[1rem] border border-orange-300/[0.14] bg-orange-300/[0.08] px-3.5 py-3 text-sm text-orange-100/90">
       {t.noSlots}
     </div>
   ) : (
     <div className="space-y-3">
-      <div className="max-h-[320px] overflow-y-auto rounded-[1rem] border border-white/10 bg-[#081019]/75 p-2">
-        <div className="grid gap-2 sm:grid-cols-2">
-          {(availability?.slots ?? []).map((s) => {
-            const ui = getSlotUiState(s, pax, lang, bookingMode);
-            const selected = time === s.time;
+      <div className="rounded-[1.15rem] border border-white/10 bg-[#081019]/82 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
+        <div className="max-h-[330px] overflow-y-auto pr-1">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(availability?.slots ?? []).map((slot) => {
+              const ui = getSlotUiState(slot, pax, lang, bookingMode);
+              const selected = time === slot.time;
 
-            return (
-              <button
-                key={s.time}
-                type="button"
-                disabled={ui.disabled}
-                aria-pressed={selected}
-                onClick={() => {
-                  if (!ui.disabled) setTime(s.time);
-                }}
-                className={getSlotButtonClass(ui.tone, selected, ui.disabled)}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-[15px] font-semibold leading-none text-white">
-                      {s.time}
-                    </div>
-                    <div className="mt-2 text-[11px] leading-5 text-white/64">
-                      {ui.detail}
-                    </div>
-                  </div>
+              return (
+                <button
+                  key={slot.time}
+                  type="button"
+                  disabled={ui.disabled}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    if (!ui.disabled) setTime(slot.time);
+                  }}
+                  className={getSlotButtonClass(ui.tone, selected, ui.disabled)}
+                >
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/18 to-transparent opacity-0 transition group-hover:opacity-100" />
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className={getSlotBadgeClass(ui.tone, selected)}>
-                      {ui.label}
-                    </span>
-
-                    {selected ? (
-                      <div className="grid h-6 w-6 place-items-center rounded-full bg-white/12 text-white">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Clock3 className="h-3.5 w-3.5 text-white/42" />
+                        <div className="text-[16px] font-semibold leading-none text-white">
+                          {slot.time}
+                        </div>
                       </div>
-                    ) : null}
+
+                      <div className="mt-2 text-[11px] leading-5 text-white/62">
+                        {ui.detail}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      <span className={getSlotBadgeClass(ui.tone, selected)}>
+                        {ui.label}
+                      </span>
+
+                      <span className="rounded-full border border-white/10 bg-black/16 px-2 py-0.5 text-[10px] font-semibold text-white/48">
+                        {ui.seatsLabel}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </button>
-            );
-          })}
+
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                    <div
+                      className={cn(
+                        "h-full rounded-full transition-all duration-300",
+                        getSlotProgressClass(ui.tone),
+                      )}
+                      style={{ width: `${ui.usedPercent}%` }}
+                    />
+                  </div>
+
+                  {selected ? (
+                    <div className="mt-3 flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-white/86">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {(SLOT_STATUS_COPY[lang] ?? SLOT_STATUS_COPY.it).selectedTime}
+                    </div>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      <div className="rounded-[0.85rem] border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[11px] leading-5 text-white/44">
+      <div className="rounded-[0.95rem] border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[11px] leading-5 text-white/44">
         {(SLOT_STATUS_COPY[lang] ?? SLOT_STATUS_COPY.it).legend}
       </div>
-
-      {time ? (
-        <div className="rounded-[0.85rem] border border-emerald-300/16 bg-emerald-300/[0.08] px-3.5 py-2.5 text-sm text-emerald-100/92">
-          {t.selected}: <span className="font-semibold">{time}</span>
-        </div>
-      ) : null}
     </div>
   )}
 </div>
