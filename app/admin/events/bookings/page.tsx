@@ -362,11 +362,11 @@ export default function EventsBookingsPage() {
               </div>
 
               <h1 className="mt-3 text-2xl font-black text-slate-50">
-                Agenda eventi confermati
+                Servizi eventi confermati
               </h1>
 
               <p className="mt-1 text-sm text-slate-400">
-                Vista rapida del calendario eventi per sala, servizio e accoglienza.
+                Cosa c'è in programma, a che ora, con quanti coperti e quale scheda aprire.
               </p>
 
               <p className="mt-2 text-xs text-slate-500">
@@ -420,40 +420,40 @@ export default function EventsBookingsPage() {
       )}
 
       <section className="grid gap-4 md:grid-cols-4">
-        <div className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
           <div className="mb-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-cyan-200">
             <CalendarDays className="h-4 w-4" />
-            Eventi visibili
+            Servizi visibili
           </div>
           <div className="text-3xl font-black text-slate-50">{filteredRows.length}</div>
           <p className="mt-2 text-sm text-slate-400">
-            Eventi nel filtro attuale.
+            Eventi confermati nel filtro.
           </p>
         </div>
 
-        <div className="rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
           <div className="mb-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-emerald-200">
             <Users2 className="h-4 w-4" />
             Coperti previsti
           </div>
           <div className="text-3xl font-black text-slate-50">{totalGuests}</div>
           <p className="mt-2 text-sm text-slate-400">
-            Somma coperti del filtro attuale.
+            Coperti attesi nel filtro.
           </p>
         </div>
 
-        <div className="rounded-3xl border border-fuchsia-500/15 bg-gradient-to-br from-fuchsia-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
           <div className="mb-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
             <CalendarCheck2 className="h-4 w-4" />
             Oggi
           </div>
           <div className="text-3xl font-black text-slate-50">{todayCount}</div>
           <p className="mt-2 text-sm text-slate-400">
-            Eventi previsti nella giornata.
+            Servizi previsti nella giornata.
           </p>
         </div>
 
-        <div className="rounded-3xl border border-amber-500/15 bg-gradient-to-br from-amber-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
           <div className="mb-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-amber-200">
             <Users2 className="h-4 w-4" />
             Coperti oggi
@@ -465,7 +465,7 @@ export default function EventsBookingsPage() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <div className="grid gap-4 lg:grid-cols-[1.3fr_auto]">
           <label className="flex flex-col gap-2">
             <span className="text-xs uppercase tracking-[0.18em] text-slate-400">
@@ -518,14 +518,14 @@ export default function EventsBookingsPage() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <div className="text-xs uppercase tracking-[0.18em] text-slate-400">
-              Servizi in agenda
+              Servizi confermati
             </div>
             <div className="mt-1 text-sm text-slate-300">
-              Colpo d’occhio su data, cliente, coperti e stato evento.
+              Apri la scheda giusta senza passare da dati tecnici.
             </div>
           </div>
 
@@ -542,7 +542,7 @@ export default function EventsBookingsPage() {
               return (
                 <article
                   key={row.id}
-                  className="rounded-3xl border border-white/10 bg-black/10 p-4"
+                  className="rounded-2xl border border-white/10 bg-black/10 p-4"
                 >
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0 flex-1">
@@ -561,42 +561,16 @@ export default function EventsBookingsPage() {
                         </span>
                       </div>
 
-                      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                        <div className="rounded-2xl border border-cyan-500/15 bg-cyan-500/[0.06] p-3">
-                          <div className="text-[11px] uppercase tracking-[0.16em] text-cyan-200/80">
-                            Data
-                          </div>
-                          <div className="mt-1 text-sm font-semibold text-slate-100">
-                            {formatDateItalian(row.eventDate)}
-                          </div>
-                        </div>
-
-                        <div className="rounded-2xl border border-amber-500/15 bg-amber-500/[0.06] p-3">
-                          <div className="text-[11px] uppercase tracking-[0.16em] text-amber-200/80">
-                            Servizio
-                          </div>
-                          <div className="mt-1 text-sm font-semibold text-slate-100">
-                            {getServiceMomentLabel(row.eventTime)}
-                          </div>
-                        </div>
-
-                        <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] p-3">
-                          <div className="text-[11px] uppercase tracking-[0.16em] text-emerald-200/80">
-                            Coperti
-                          </div>
-                          <div className="mt-1 text-sm font-semibold text-slate-100">
-                            {row.guestsTotal ?? "Da definire"}
-                          </div>
-                        </div>
-
-                        <div className="rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-3">
-                          <div className="text-[11px] uppercase tracking-[0.16em] text-violet-200/80">
-                            Scheda evento
-                          </div>
-                          <div className="mt-1 truncate text-sm font-semibold text-slate-100">
-                            {row.id}
-                          </div>
-                        </div>
+                      <div className="mt-3 flex flex-wrap gap-2 text-sm font-semibold text-slate-200">
+                        <span className="rounded-lg border border-white/10 bg-white/[0.045] px-3 py-2">
+                          {formatDateItalian(row.eventDate)}
+                        </span>
+                        <span className="rounded-lg border border-white/10 bg-white/[0.045] px-3 py-2">
+                          {getServiceMomentLabel(row.eventTime)}
+                        </span>
+                        <span className="rounded-lg border border-white/10 bg-white/[0.045] px-3 py-2">
+                          {row.guestsTotal ?? "Coperti da definire"} coperti
+                        </span>
                       </div>
 
                       {(row.phone || row.email) ? (
@@ -645,7 +619,7 @@ export default function EventsBookingsPage() {
 
                       <div className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100">
                         <CheckCircle2 className="h-4 w-4" />
-                        Sala pronta da organizzare
+                        Confermato
                       </div>
                     </div>
                   </div>
@@ -670,15 +644,14 @@ export default function EventsBookingsPage() {
         )}
       </section>
 
-      <section className="mt-6 rounded-3xl border border-dashed border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/[0.05] to-white/[0.02] p-5">
+      <section className="mt-6 rounded-2xl border border-dashed border-white/10 bg-white/[0.025] p-5">
         <div className="mb-2 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
-          Lettura rapida per il ristorante
+          Presenze e check-in
         </div>
 
         <p className="text-sm text-slate-300">
-          Questa vista è pensata per avere subito sotto mano eventi confermati,
-          coperti previsti e accesso rapido alle schede, senza rumore tecnico
-          o terminologia da sviluppo.
+          Qui oggi vedi i servizi confermati. La spunta presenza cliente o lista
+          partecipanti va aggiunta quando colleghiamo un vero registro presenze.
         </p>
       </section>
     </div>

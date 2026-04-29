@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   CalendarDays,
@@ -28,7 +28,7 @@ import {
 import { useRestaurantStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
 
-type SaveMode = "stay" | "open_inquiries";
+type SaveMode = "stay" | "open_sheet";
 
 type FormState = {
   fullName: string;
@@ -240,6 +240,12 @@ function todayISODate() {
   return `${y}-${m}-${day}`;
 }
 
+function isDateKey(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T12:00:00`);
+  return !Number.isNaN(parsed.getTime());
+}
+
 function getPresetById(id: string) {
   return MENU_PRESETS.find((preset) => preset.id === id) || null;
 }
@@ -382,6 +388,8 @@ function SummaryItem({
 
 export default function AdminEventsNewPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedDate = safeText(searchParams.get("date"));
 
   const restaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId ||
@@ -401,6 +409,14 @@ export default function AdminEventsNewPage() {
   const [areas, setAreas] = useState<RestaurantArea[]>([]);
   const [areasLoading, setAreasLoading] = useState(false);
   const [areasError, setAreasError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isDateKey(requestedDate)) return;
+    setForm((old) => {
+      if (old.preferredDate === requestedDate) return old;
+      return { ...old, preferredDate: requestedDate };
+    });
+  }, [requestedDate]);
 
   const adults = numberFromText(form.adults);
   const children = numberFromText(form.children);
@@ -599,11 +615,19 @@ export default function AdminEventsNewPage() {
       }
 
       const name = safeText(payload?.inquiry?.full_name) || safeText(form.fullName);
+      const createdId = safeText(payload?.inquiry?.id);
       setSavedName(name);
-      setForm(INITIAL_FORM);
+      setForm({
+        ...INITIAL_FORM,
+        preferredDate: isDateKey(requestedDate) ? requestedDate : "",
+      });
 
-      if (mode === "open_inquiries") {
-        router.push("/admin/events/inquiries");
+      if (mode === "open_sheet") {
+        router.push(
+          createdId
+            ? `/admin/events/manage/${encodeURIComponent(createdId)}`
+            : "/admin/events/manage",
+        );
       }
     } catch (e) {
       setError(
@@ -1118,15 +1142,15 @@ export default function AdminEventsNewPage() {
             <button
               type="button"
               disabled={!canSave || saving !== null}
-              onClick={() => void submit("open_inquiries")}
+              onClick={() => void submit("open_sheet")}
               className="inline-flex items-center justify-center gap-2 rounded-2xl bg-cyan-300/12 px-4 py-3 text-sm font-black text-cyan-100 ring-1 ring-cyan-300/25 transition hover:bg-cyan-300/18 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {saving === "open_inquiries" ? (
+              {saving === "open_sheet" ? (
                 <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
               ) : (
                 <CheckCircle2 className="h-4 w-4" />
               )}
-              Salva e apri richieste
+              Salva e apri scheda
             </button>
           </div>
         </form>
@@ -1217,8 +1241,8 @@ export default function AdminEventsNewPage() {
             <div className="mt-4 space-y-3 text-sm leading-6 text-slate-400">
               <p>La richiesta comparirà tra le richieste da richiamare.</p>
               <p>
-                Da lì potrai contattare il cliente, confermare la richiesta e
-                aprire la scheda evento.
+                Se salvi e apri la scheda, passi subito alla parte operativa:
+                contatto, menu, conferma e preparazione del servizio.
               </p>
             </div>
 

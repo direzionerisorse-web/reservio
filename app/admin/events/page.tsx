@@ -51,13 +51,6 @@ function MainActionCard({
   disabled?: boolean;
   primary?: boolean;
 }) {
-  const toneCls =
-    tone === "cyan"
-      ? "from-cyan-300/[0.16] via-cyan-300/[0.045] to-transparent ring-cyan-300/18"
-      : tone === "amber"
-        ? "from-amber-300/[0.15] via-amber-300/[0.04] to-transparent ring-amber-300/18"
-        : "from-emerald-300/[0.2] via-emerald-300/[0.055] to-transparent ring-emerald-300/20";
-
   const iconCls =
     tone === "cyan"
       ? "bg-cyan-300/12 text-cyan-100"
@@ -68,16 +61,13 @@ function MainActionCard({
   const content = (
     <div
       className={[
-        "group relative overflow-hidden rounded-[2rem] bg-slate-950/62 p-5 shadow-[0_18px_54px_rgba(0,0,0,0.22)] ring-1 transition",
+        "group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] p-5 transition",
         primary ? "min-h-[230px]" : "min-h-[205px]",
-        toneCls,
         disabled
           ? "cursor-not-allowed opacity-55"
-          : "cursor-pointer hover:-translate-y-0.5 hover:bg-slate-950/78 hover:shadow-[0_24px_72px_rgba(0,0,0,0.3)]",
+          : "cursor-pointer hover:bg-white/[0.055]",
       ].join(" ")}
     >
-      <div className={`pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b ${toneCls}`} />
-
       <div className="relative flex h-full flex-col justify-between gap-7">
         <div>
           <div className="flex items-start justify-between gap-4">
@@ -141,7 +131,7 @@ function MainActionCard({
     <Link
       href={href}
       prefetch={false}
-      className="block rounded-[2rem] focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
+      className="block rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
       aria-label={title}
     >
       {content}
@@ -167,10 +157,10 @@ function SmallActionCard({
   const content = (
     <div
       className={[
-        "group rounded-[1.6rem] bg-slate-900/42 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] ring-1 ring-white/[0.05] transition",
+        "group rounded-2xl border border-white/10 bg-white/[0.035] p-4 transition",
         disabled
           ? "cursor-not-allowed opacity-55"
-          : "cursor-pointer hover:bg-slate-900/62 hover:ring-white/[0.09]",
+          : "cursor-pointer hover:bg-white/[0.055]",
       ].join(" ")}
     >
       <div className="flex items-start justify-between gap-4">
@@ -207,7 +197,7 @@ function SmallActionCard({
     <Link
       href={href}
       prefetch={false}
-      className="block rounded-[1.6rem] focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
+      className="block rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
       aria-label={title}
     >
       {content}
@@ -268,24 +258,21 @@ export default function AdminEventsHubPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <section className="relative overflow-hidden rounded-[2.35rem] bg-gradient-to-br from-slate-900/92 via-slate-950 to-black p-6 shadow-[0_24px_75px_rgba(0,0,0,0.26)] ring-1 ring-white/[0.06] md:p-8">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-cyan-400/14 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-amber-300/10 blur-3xl" />
-
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] p-6 md:p-8">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-cyan-100 ring-1 ring-cyan-300/20">
               <Ticket className="h-3.5 w-3.5" />
               Eventi e preventivi
             </div>
 
-            <h1 className="mt-5 text-4xl font-black tracking-tight text-slate-50 md:text-5xl">
+            <h1 className="mt-5 text-3xl font-black tracking-tight text-slate-50 md:text-4xl">
               Eventi e preventivi
             </h1>
 
             <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">
-              Nuove richieste, preventivi, agenda, menu e giornata evento in un
-              unico punto.
+              Apri una richiesta, segui il cliente, prepara menu e servizio,
+              poi ritrova tutto in agenda.
             </p>
 
             {locked ? (
@@ -427,22 +414,22 @@ export default function AdminEventsHubPage() {
           />
 
           <SmallActionCard
-            title="Partecipanti e check-in"
-            desc="Presenze, accessi e dati utili nella giornata dell’evento."
+            title="Servizi confermati"
+            desc="Eventi già confermati, coperti previsti e scheda da aprire."
             href="/admin/events/bookings"
             icon={<Users2 className="h-5 w-5" />}
-            badge="Sala"
+            badge="Servizi"
             disabled={locked}
           />
         </div>
       </section>
 
-      <section className="mt-6 rounded-[2rem] bg-gradient-to-br from-amber-300/[0.07] via-slate-900/42 to-cyan-300/[0.045] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.045)] ring-1 ring-white/[0.06]">
+      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.035] p-5">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-slate-200 ring-1 ring-white/10">
               <Clock3 className="h-3.5 w-3.5" />
-              Scelta rapida
+              Subito operativo
             </div>
 
             <h2 className="mt-3 text-xl font-black text-slate-50">

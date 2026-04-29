@@ -594,7 +594,7 @@ function nextOperationalStep(row: InquiryDetail | null) {
     return "Collegare il servizio operativo all’evento.";
   }
   if (row.event_id) {
-    return "Verificare menu, partecipazioni e avanzamento operativo dell’evento collegato.";
+    return "Verificare menu e avanzamento operativo dell’evento collegato.";
   }
   if (String(row.status || "").trim().toLowerCase() === "contacted") {
     return "Proseguire contatto cliente e definizione operativa.";
@@ -603,15 +603,15 @@ function nextOperationalStep(row: InquiryDetail | null) {
 }
 
 function bookingsAreaLabel(row: InquiryDetail | null) {
-  if (!row?.event_id) return "Partecipazioni non ancora attive";
-  return "Partecipazioni e check-in evento";
+  if (!row?.event_id) return "Registro presenze non ancora attivo";
+  return "Registro presenze evento";
 }
 
 function bookingsAreaText(row: InquiryDetail | null) {
   if (!row?.event_id) {
-    return "Questo ramo serve quando l’evento ha bisogno di una gestione più dettagliata dei partecipanti. Non è il cuore della presa in carico iniziale della scheda.";
+    return "Lo useremo quando l’evento avrà una lista presenze reale da controllare. Per ora lavora su scheda, menu e servizio.";
   }
-  return "Qui puoi consultare il ramo dedicato a partecipazioni, presenze o check-in evento, quando il flusso operativo lo richiede.";
+  return "Qui potrai controllare presenze e arrivi quando il registro sarà collegato alla scheda.";
 }
 
 function flowStateKey(
@@ -1356,7 +1356,7 @@ export default function EventManageDetailPage() {
 
               <div className="w-full max-w-md space-y-3">
                 <div className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-300">
-                  Scheda n. <span className="text-slate-100">{row.id}</span>
+                  Scheda evento pronta per menu, sala e servizio.
                 </div>
 
                 <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
@@ -1632,7 +1632,7 @@ export default function EventManageDetailPage() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <div className="text-xs uppercase tracking-[0.18em] text-amber-200">
-                      Partecipazioni e check-in
+                      Registro presenze
                     </div>
                     <div className="mt-2 text-sm font-semibold text-slate-100">
                       {bookingsAreaLabel(row)}
@@ -1649,7 +1649,7 @@ export default function EventManageDetailPage() {
                         className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-100 transition hover:bg-amber-500/15"
                       >
                         <ExternalLink className="h-4 w-4" />
-                        Apri partecipazioni
+                        Apri registro
                       </Link>
                     ) : (
                       <span className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-400">
@@ -1848,13 +1848,12 @@ export default function EventManageDetailPage() {
             )}
           </section>
 
-          <section className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
               <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-400">
-                Storico scheda
+                Aggiornamenti
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <InfoRow label="Creata il" value={fmtDateTime(row.created_at)} />
                 <InfoRow label="Aggiornata il" value={fmtDateTime(row.updated_at)} />
                 <InfoRow label="Stato attuale" value={statusLabel(row.status)} />
@@ -1863,23 +1862,12 @@ export default function EventManageDetailPage() {
                   value={communicationChannelLabel(row.source)}
                 />
               </div>
-            </div>
 
-            <section className="rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-5">
-              <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-500">
-                Riferimenti interni
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <InfoRow label="ID scheda" value={row.id} />
-                <InfoRow label="Evento collegato" value={row.event_id} />
-                <InfoRow label="Servizio collegato" value={row.service_order_id} />
-                <InfoRow label="Request ID" value={row.request_id} />
-                <InfoRow label="Operatore ultimo aggiornamento" value={row.actor_user_id} />
-                <InfoRow label="Restaurant ID" value={row.restaurant_id} />
-              </div>
+              <p className="mt-4 text-sm leading-6 text-slate-400">
+                I riferimenti tecnici restano nel sistema, ma qui teniamo solo
+                quello che serve per lavorare l'evento.
+              </p>
             </section>
-          </section>
         </div>
       ) : null}
     </div>
