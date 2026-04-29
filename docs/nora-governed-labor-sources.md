@@ -187,3 +187,5 @@ After `N.sources.review.1`, Nora may know that the two main FIPE PDFs are govern
 
 The authoritative views use the reviewed/citable gate. The migration also enables RLS on source tables and uses security-invoker views so tenant access policies are not bypassed by accident.
 Reference cases intentionally stay outside Nora's authoritative citation views; they are for later reviewed validation/comparison flows.
+
+After `W.events.agenda.4`, no governed labor source/schema rule changes. The Events agenda and new-event prefill changes are UI-only: they improve calendar-to-event flow and card readability, but do not affect labor values, payroll truth, absence entitlement, CCNL sources, export eligibility, or consultant guardrails.

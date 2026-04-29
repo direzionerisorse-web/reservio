@@ -434,52 +434,61 @@ function statusDotCls(status: string | null) {
   const lane = getWorkLane(status);
 
   if (lane === "confirmed") {
-    return "bg-emerald-300 shadow-[0_0_14px_rgba(110,231,183,0.45)]";
+    return "bg-emerald-300";
   }
 
   if (lane === "working") {
-    return "bg-sky-300 shadow-[0_0_14px_rgba(125,211,252,0.45)]";
+    return "bg-sky-300";
   }
 
   if (lane === "archived") return "bg-slate-400";
 
-  return "bg-amber-300 shadow-[0_0_14px_rgba(252,211,77,0.45)]";
+  return "bg-amber-300";
 }
 
 function laneCardClass(status: string | null) {
   const lane = getWorkLane(status);
 
   if (lane === "confirmed") {
-    return "border-emerald-400/22 hover:border-emerald-300/35";
+    return "border-emerald-400/20 bg-emerald-500/[0.035] hover:border-emerald-300/34";
   }
 
   if (lane === "working") {
-    return "border-sky-400/22 hover:border-sky-300/35";
+    return "border-sky-400/20 bg-sky-500/[0.035] hover:border-sky-300/34";
   }
 
   if (lane === "archived") {
-    return "border-slate-400/18 hover:border-slate-300/28 opacity-85";
+    return "border-slate-400/16 bg-slate-500/[0.025] hover:border-slate-300/26 opacity-85";
   }
 
-  return "border-amber-400/22 hover:border-amber-300/35";
+  return "border-amber-400/20 bg-amber-500/[0.035] hover:border-amber-300/34";
 }
 
 function laneSoftHeaderClass(status: string | null) {
   const lane = getWorkLane(status);
 
   if (lane === "confirmed") {
-    return "from-emerald-500/[0.10] via-white/[0.035] to-transparent";
+    return "border-emerald-400/18 bg-emerald-500/[0.06] text-emerald-100";
   }
 
   if (lane === "working") {
-    return "from-sky-500/[0.10] via-white/[0.035] to-transparent";
+    return "border-sky-400/18 bg-sky-500/[0.06] text-sky-100";
   }
 
   if (lane === "archived") {
-    return "from-slate-500/[0.09] via-white/[0.025] to-transparent";
+    return "border-slate-400/14 bg-slate-500/[0.045] text-slate-300";
   }
 
-  return "from-amber-500/[0.10] via-white/[0.035] to-transparent";
+  return "border-amber-400/18 bg-amber-500/[0.06] text-amber-100";
+}
+
+function nextActionLabel(status: string | null) {
+  const lane = getWorkLane(status);
+
+  if (lane === "confirmed") return "Preparare menu e servizio";
+  if (lane === "working") return "Chiudere proposta";
+  if (lane === "archived") return "Scheda archiviata";
+  return "Richiamare il cliente";
 }
 
 function calendarPillClass(status: string | null) {
@@ -783,7 +792,7 @@ function FilterButton({
       className={cx(
         "inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition",
         active
-          ? "border-cyan-400/35 bg-cyan-500/15 text-cyan-50 shadow-[0_0_24px_rgba(34,211,238,0.08)]"
+          ? "border-cyan-400/35 bg-cyan-500/15 text-cyan-50"
           : "border-white/10 bg-white/[0.035] text-slate-300 hover:bg-white/[0.07]",
       )}
     >
@@ -851,7 +860,7 @@ function MetricCard({
           : "border-emerald-400/20 bg-emerald-500/[0.07] text-emerald-100";
 
   return (
-    <div className={cx("rounded-[1.6rem] border p-4", toneClass)}>
+    <div className={cx("rounded-2xl border p-4", toneClass)}>
       <div className="flex items-center justify-between gap-3">
         <div className="text-[11px] font-black uppercase tracking-[0.18em] opacity-85">
           {label}
@@ -879,16 +888,16 @@ function CompactFact({
 }) {
   const toneClass =
     tone === "cyan"
-      ? "border-cyan-400/18 bg-cyan-500/[0.08] text-cyan-100"
+      ? "border-cyan-400/14 bg-black/12 text-cyan-100"
       : tone === "amber"
-        ? "border-amber-400/18 bg-amber-500/[0.08] text-amber-100"
+        ? "border-amber-400/14 bg-black/12 text-amber-100"
         : tone === "emerald"
-          ? "border-emerald-400/18 bg-emerald-500/[0.08] text-emerald-100"
-          : "border-white/10 bg-white/[0.04] text-slate-200";
+          ? "border-emerald-400/14 bg-black/12 text-emerald-100"
+          : "border-white/10 bg-black/12 text-slate-200";
 
   return (
-    <div className={cx("rounded-2xl border px-3 py-2", toneClass)}>
-      <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.12em] opacity-75">
+    <div className={cx("rounded-xl border px-3 py-2", toneClass)}>
+      <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.11em] opacity-70">
         {icon}
         {label}
       </div>
@@ -942,20 +951,20 @@ function InquiryCard({
   return (
     <article
       className={cx(
-        "group overflow-hidden rounded-xl border bg-[#081120]/88 transition",
-        "hover:bg-[#0b1628]",
+        "group overflow-hidden rounded-2xl border transition",
+        "hover:bg-white/[0.055]",
         laneCardClass(item.status),
       )}
     >
       <div
         className={cx(
-          "border-b border-white/8 bg-gradient-to-r px-3.5 py-3",
+          "m-3 rounded-xl border px-3.5 py-3",
           laneSoftHeaderClass(item.status),
         )}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.055] text-sm font-black text-slate-100">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/14 text-sm font-black text-slate-100">
               {initials}
             </div>
 
@@ -965,7 +974,7 @@ function InquiryCard({
                   className={cx("h-2.5 w-2.5 rounded-full", statusDotCls(item.status))}
                 />
                 <span className="truncate text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
-                  Cliente
+                  {nextActionLabel(item.status)}
                 </span>
               </div>
 
@@ -1019,7 +1028,7 @@ function InquiryCard({
         </div>
       </div>
 
-      <div className="p-3.5">
+      <div className="px-3.5 pb-3.5">
         <div className="grid grid-cols-2 gap-2">
           <CompactFact
             icon={<Calendar className="h-3 w-3" />}
@@ -1405,20 +1414,21 @@ function DayEventCompactCard({
   const areaLabel = getAreaLabel(item);
   const eventTypeLabel = getEventTypeLabel(item);
   const lane = getWorkLane(item.status);
+  const actionLabel = nextActionLabel(item.status);
 
   const laneClass =
     lane === "confirmed"
-      ? "border-emerald-400/22 bg-emerald-500/[0.055]"
+      ? "border-emerald-400/20 bg-emerald-500/[0.035]"
       : lane === "working"
-        ? "border-sky-400/22 bg-sky-500/[0.055]"
+        ? "border-sky-400/20 bg-sky-500/[0.035]"
         : lane === "archived"
-          ? "border-slate-400/14 bg-slate-500/[0.035] opacity-70"
-          : "border-amber-400/22 bg-amber-500/[0.055]";
+          ? "border-slate-400/14 bg-slate-500/[0.025] opacity-70"
+          : "border-amber-400/20 bg-amber-500/[0.035]";
 
   return (
     <article
       className={cx(
-        "rounded-xl border p-3 transition hover:bg-white/[0.055]",
+        "rounded-2xl border p-3 transition hover:bg-white/[0.055]",
         laneClass,
       )}
     >
@@ -1427,7 +1437,7 @@ function DayEventCompactCard({
           <div className="flex items-center gap-2">
             <span className={cx("h-2.5 w-2.5 rounded-full", statusDotCls(item.status))} />
             <span className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
-              {statusLabel(item.status)}
+              {actionLabel}
             </span>
           </div>
 
@@ -1601,7 +1611,7 @@ const BOARD_COLUMNS: BoardColumnDef[] = [
     shellClass:
       "border-amber-400/22 bg-white/[0.035]",
     badgeClass: "border-amber-400/35 bg-amber-500/16 text-amber-100",
-    stripeClass: "bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400",
+    stripeClass: "bg-amber-300",
     titleClass: "text-amber-100",
   },
   {
@@ -1613,7 +1623,7 @@ const BOARD_COLUMNS: BoardColumnDef[] = [
     shellClass:
       "border-sky-400/22 bg-white/[0.035]",
     badgeClass: "border-sky-400/35 bg-sky-500/16 text-sky-100",
-    stripeClass: "bg-gradient-to-r from-sky-300 via-cyan-400 to-sky-500",
+    stripeClass: "bg-sky-300",
     titleClass: "text-sky-100",
   },
   {
@@ -1625,7 +1635,7 @@ const BOARD_COLUMNS: BoardColumnDef[] = [
     shellClass:
       "border-emerald-400/22 bg-white/[0.035]",
     badgeClass: "border-emerald-400/35 bg-emerald-500/16 text-emerald-100",
-    stripeClass: "bg-gradient-to-r from-emerald-300 via-emerald-400 to-teal-400",
+    stripeClass: "bg-emerald-300",
     titleClass: "text-emerald-100",
   },
 ];
@@ -1922,12 +1932,17 @@ export default function EventsManagePage() {
     }
   };
 
+  const headerNewEventHref =
+    viewMode === "calendar"
+      ? getNewEventHref(selectedCalendarDate)
+      : "/admin/events/new";
+
   return (
     <div className="mx-auto max-w-7xl">
-      <header className="mb-6 overflow-hidden rounded-[2rem] border border-white/10 bg-[radial-gradient(circle_at_top_left,rgba(34,211,238,0.16),transparent_28%),linear-gradient(135deg,rgba(15,23,42,0.96),rgba(2,6,23,0.92))] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.24)]">
+      <header className="mb-6 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] p-5">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-400/25 bg-cyan-500/12 text-cyan-100 shadow-[0_12px_30px_rgba(34,211,238,0.12)]">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-400/20 bg-cyan-500/10 text-cyan-100">
               {viewMode === "calendar" ? (
                 <CalendarRange className="h-5 w-5" />
               ) : (
@@ -1955,12 +1970,12 @@ export default function EventsManagePage() {
 
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/admin/events/new"
+              href={headerNewEventHref}
               prefetch={false}
               className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/12 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/18"
             >
               <Plus className="h-4 w-4" />
-              Nuovo preventivo
+              {viewMode === "calendar" ? "Nuovo in questa data" : "Nuovo preventivo"}
             </Link>
 
             <ViewToggleButton
@@ -2042,7 +2057,7 @@ export default function EventsManagePage() {
         />
       </section>
 
-      <section className="mt-5 rounded-[1.8rem] border border-white/10 bg-white/[0.035] p-4">
+      <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.035] p-4">
         <div className="grid gap-4 xl:grid-cols-[1.15fr_auto] xl:items-end">
           <label className="flex flex-col gap-2">
             <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">
@@ -2100,11 +2115,11 @@ export default function EventsManagePage() {
       </section>
 
       {loading ? (
-        <div className="mt-6 rounded-[1.8rem] border border-white/10 bg-white/[0.035] p-6 text-sm text-slate-400">
+        <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.035] p-6 text-sm text-slate-400">
           Caricamento agenda eventi…
         </div>
       ) : loadError ? (
-        <div className="mt-6 rounded-[1.8rem] border border-rose-500/25 bg-rose-500/10 p-6 text-sm text-rose-100">
+        <div className="mt-6 rounded-2xl border border-rose-500/25 bg-rose-500/10 p-6 text-sm text-rose-100">
           <div className="inline-flex items-center gap-2">
             <AlertTriangle className="h-4 w-4" />
             {loadError}
@@ -2142,8 +2157,8 @@ export default function EventsManagePage() {
           </section>
 
           {rowsByLane.archived.length ? (
-            <section className="mt-5 overflow-hidden rounded-[1.8rem] border border-slate-400/15 bg-slate-500/[0.045]">
-              <div className="h-1.5 w-full bg-gradient-to-r from-slate-300 to-slate-500" />
+            <section className="mt-5 overflow-hidden rounded-2xl border border-slate-400/15 bg-slate-500/[0.045]">
+              <div className="h-1.5 w-full bg-slate-400" />
               <div className="p-4">
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <div>

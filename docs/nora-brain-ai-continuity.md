@@ -737,3 +737,10 @@ Continuity note Director cron / Supabase 2026-04-23:
 - Fix Telegram gateway: le route Next passano `BOTFATHER_CHAT_ID`/`TELEGRAM_CHAT_ID` alla Edge con header protetto, e la Edge lo usa come chat id solo dopo `x-director-secret` valido; utile quando Vercel ha il chat id ma Supabase Edge non lo ha ancora nei secrets o in `restaurant_ai_config`.
 - Per integrazione futura Director usare app/Edge layer con secret (`DIRECTOR_NOTIFIER_SECRET`) e tenant esplicito, oppure decidere formalmente una nuova strategia scheduler. Non ripristinare `net.http_post` nel DB come default.
 - Verifica obbligatoria: `cron.job` non deve contenere i due job legacy; `cron.job_run_details` deve restare basso; controllare secret Next/Edge e canali `restaurant_ai_config.notify_channels` prima dei test notifier.
+
+Continuity note Events Agenda 2026-04-29:
+- `W.events.agenda.4` chiuso localmente: calendario eventi e nuovo evento sono piu collegati.
+- Da vista calendario, il pulsante nuovo evento usa la data selezionata e apre `/admin/events/new?date=YYYY-MM-DD`; la pagina nuovo evento precompila e mostra quella data.
+- Le schede agenda ora puntano alla prossima mossa operativa invece di mostrare solo stato tecnico: richiamare cliente, chiudere proposta, preparare menu/servizio.
+- La direzione UI Events resta: meno box decorativi, piu leggibilita immediata per ristoratore; scheda, WhatsApp, menu e check-in restano le azioni pratiche.
+- Nessuna modifica a DB/API/labor sources; solo UI client Events.

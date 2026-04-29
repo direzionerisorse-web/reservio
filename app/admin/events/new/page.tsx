@@ -390,6 +390,7 @@ export default function AdminEventsNewPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedDate = safeText(searchParams.get("date"));
+  const requestedDateIsValid = isDateKey(requestedDate);
 
   const restaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId ||
@@ -411,12 +412,12 @@ export default function AdminEventsNewPage() {
   const [areasError, setAreasError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isDateKey(requestedDate)) return;
+    if (!requestedDateIsValid) return;
     setForm((old) => {
       if (old.preferredDate === requestedDate) return old;
       return { ...old, preferredDate: requestedDate };
     });
-  }, [requestedDate]);
+  }, [requestedDate, requestedDateIsValid]);
 
   const adults = numberFromText(form.adults);
   const children = numberFromText(form.children);
@@ -619,7 +620,7 @@ export default function AdminEventsNewPage() {
       setSavedName(name);
       setForm({
         ...INITIAL_FORM,
-        preferredDate: isDateKey(requestedDate) ? requestedDate : "",
+        preferredDate: requestedDateIsValid ? requestedDate : "",
       });
 
       if (mode === "open_sheet") {
@@ -667,6 +668,20 @@ export default function AdminEventsNewPage() {
             Inserisci i dati essenziali e salva la richiesta da lavorare.
           </p>
 
+          {requestedDateIsValid ? (
+            <div className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.08] px-4 py-3 text-sm font-semibold text-emerald-100">
+              <CalendarDays className="h-4 w-4" />
+              Data già impostata: {requestedDate}
+              <Link
+                href="/admin/events/manage?view=calendar"
+                prefetch={false}
+                className="rounded-xl border border-emerald-300/20 bg-black/15 px-3 py-1.5 text-xs font-black text-emerald-50 transition hover:bg-emerald-400/10"
+              >
+                Torna al calendario
+              </Link>
+            </div>
+          ) : null}
+
           {locked ? (
             <p className="mt-3 rounded-2xl bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100 ring-1 ring-amber-300/20">
               Per salvare una richiesta, seleziona prima il ristorante.
@@ -701,7 +716,7 @@ export default function AdminEventsNewPage() {
             e.preventDefault();
             void submit("stay");
           }}
-          className="rounded-[2rem] bg-slate-900/38 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ring-1 ring-white/[0.06]"
+          className="rounded-2xl border border-white/10 bg-white/[0.035] p-5"
         >
           <section>
             <div className="flex items-center gap-3">
@@ -902,7 +917,7 @@ export default function AdminEventsNewPage() {
                 ) : null}
               </div>
 
-              <div className="md:col-span-2 rounded-[1.6rem] bg-amber-300/[0.055] p-4 ring-1 ring-amber-300/15">
+              <div className="md:col-span-2 rounded-2xl border border-amber-300/15 bg-amber-300/[0.045] p-4">
                 <div className="mb-4 flex items-start gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-300/10 text-amber-100 ring-1 ring-amber-300/20">
                     <WalletCards className="h-5 w-5" />
@@ -994,7 +1009,7 @@ export default function AdminEventsNewPage() {
                 </div>
 
                 {selectedMenuPreset ? (
-                  <div className="mt-4 rounded-[1.4rem] bg-slate-950/35 p-4 ring-1 ring-white/[0.06]">
+                  <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/25 p-4">
                     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                       <div>
                         <div className="text-sm font-black text-amber-100">
@@ -1156,7 +1171,7 @@ export default function AdminEventsNewPage() {
         </form>
 
         <aside className="space-y-4">
-          <div className="rounded-[2rem] bg-gradient-to-br from-emerald-300/[0.1] via-slate-900/45 to-cyan-300/[0.05] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.045)] ring-1 ring-white/[0.06]">
+          <div className="rounded-2xl border border-emerald-300/14 bg-white/[0.035] p-5">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-slate-200 ring-1 ring-white/10">
               <Sparkles className="h-3.5 w-3.5" />
               Riepilogo
@@ -1189,7 +1204,7 @@ export default function AdminEventsNewPage() {
             </div>
           </div>
 
-          <div className="rounded-[2rem] bg-amber-300/[0.055] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ring-1 ring-amber-300/15">
+          <div className="rounded-2xl border border-amber-300/15 bg-amber-300/[0.045] p-5">
             <div className="flex items-center gap-3">
               <WalletCards className="h-5 w-5 text-amber-100" />
               <h2 className="text-base font-black text-slate-50">
@@ -1230,7 +1245,7 @@ export default function AdminEventsNewPage() {
             </div>
           </div>
 
-          <div className="rounded-[2rem] bg-slate-900/38 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ring-1 ring-white/[0.055]">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
             <div className="flex items-center gap-3">
               <FileText className="h-5 w-5 text-cyan-100" />
               <h2 className="text-base font-black text-slate-50">

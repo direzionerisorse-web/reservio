@@ -860,3 +860,11 @@ Step serio aperto in `N.labor.rules.1`:
 - `select * from cron.job where jobname in ('director-engine-every-2m','director-notifier-every-2m');` deve tornare 0 righe.
 - `select count(*) as rows, pg_size_pretty(pg_total_relation_size('cron.job_run_details')) as size from cron.job_run_details;`
 - `select extname from pg_extension where extname in ('pg_cron','pg_net');`
+
+## Nota Operativa 2026-04-29 - Events Agenda / Nuovo Evento
+- Step UI Events chiuso localmente: `W.events.agenda.4`.
+- `app/admin/events/manage/page.tsx`: il calendario usa il link nuovo evento con la data selezionata; il pulsante principale in vista calendario crea ora direttamente `/admin/events/new?date=YYYY-MM-DD`.
+- Le schede agenda sono state rese piu operative: meno gradienti/ombre, status espresso come prossima mossa (`Richiamare il cliente`, `Chiudere proposta`, `Preparare menu e servizio`) e card piu sobrie per lettura rapida da ristoratore.
+- `app/admin/events/new/page.tsx`: se arriva `date=YYYY-MM-DD`, la data viene precompilata e mostrata come contesto visibile, con rientro al calendario.
+- Nessuna API, DB, login, middleware, routing host-aware o home marketing toccati.
+- Continuita prodotto: Events/Preventivi devono restare strumenti da banco semplici; prima si capisce data, cliente, pax e prossima azione, poi si entra in scheda, menu o conferma.

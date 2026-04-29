@@ -573,3 +573,11 @@ Nota integrazione Director/Supabase del 2026-04-23:
 - Non reintrodurre i cron DB Director con `net.http_post` senza decisione esplicita. Se Director va schedulato, preferire Vercel Cron/scheduler esterno verso route/Edge protette da `DIRECTOR_NOTIFIER_SECRET` e con `restaurantId` esplicito.
 - File da verificare quando si testa l'integrazione: `supabase/functions/ops-director-engine/index.ts`, `supabase/functions/ops-director-notifier/index.ts`, `app/api/director/notifier-run/route.ts`, `app/api/director/notifier/test/route.ts`, `app/api/notify/director/route.ts`, `supabase/config.toml`.
 - Query di controllo: `select * from cron.job where jobname in ('director-engine-every-2m','director-notifier-every-2m');` deve tornare 0 righe; controllare anche dimensione e count di `cron.job_run_details`.
+
+Nota Events Agenda del 2026-04-29:
+- Step `W.events.agenda.4` chiuso localmente.
+- Files toccati: `app/admin/events/manage/page.tsx`, `app/admin/events/new/page.tsx`.
+- Calendario eventi: creare un nuovo evento dalla vista calendario porta la data selezionata in query (`/admin/events/new?date=YYYY-MM-DD`).
+- Nuovo evento: la data arrivata dal calendario viene precompilata e mostrata al ristoratore.
+- Schede agenda: ridotte ombre/gradienti e resa piu operativa la lettura, con prossima mossa visibile (`Richiamare`, `Chiudere proposta`, `Preparare menu e servizio`).
+- Non sono state toccate API, DB, home marketing, login, middleware o routing host-aware.
