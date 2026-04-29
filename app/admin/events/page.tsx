@@ -109,11 +109,11 @@ function hubTone(tone: HubTone) {
     return {
       rail: "bg-amber-300",
       text: "text-amber-100",
-      mutedText: "text-amber-200/70",
-      chip: "bg-amber-300/12 text-amber-50 ring-amber-300/22",
-      panel: "bg-amber-400/[0.13]",
-      border: "border-amber-300/22",
-      icon: "bg-amber-300/14 text-amber-100",
+      mutedText: "text-slate-400",
+      chip: "bg-amber-300/10 text-amber-100 ring-amber-300/18",
+      panel: "bg-white/[0.035]",
+      border: "border-white/[0.075]",
+      icon: "bg-white/[0.055] text-amber-100",
     };
   }
 
@@ -121,11 +121,11 @@ function hubTone(tone: HubTone) {
     return {
       rail: "bg-cyan-300",
       text: "text-cyan-100",
-      mutedText: "text-cyan-200/70",
-      chip: "bg-cyan-300/12 text-cyan-50 ring-cyan-300/22",
-      panel: "bg-cyan-400/[0.12]",
-      border: "border-cyan-300/22",
-      icon: "bg-cyan-300/14 text-cyan-100",
+      mutedText: "text-slate-400",
+      chip: "bg-cyan-300/10 text-cyan-100 ring-cyan-300/18",
+      panel: "bg-white/[0.035]",
+      border: "border-white/[0.075]",
+      icon: "bg-white/[0.055] text-cyan-100",
     };
   }
 
@@ -133,11 +133,11 @@ function hubTone(tone: HubTone) {
     return {
       rail: "bg-emerald-300",
       text: "text-emerald-100",
-      mutedText: "text-emerald-200/70",
-      chip: "bg-emerald-300/12 text-emerald-50 ring-emerald-300/22",
-      panel: "bg-emerald-400/[0.12]",
-      border: "border-emerald-300/22",
-      icon: "bg-emerald-300/14 text-emerald-100",
+      mutedText: "text-slate-400",
+      chip: "bg-emerald-300/10 text-emerald-100 ring-emerald-300/18",
+      panel: "bg-white/[0.035]",
+      border: "border-white/[0.075]",
+      icon: "bg-white/[0.055] text-emerald-100",
     };
   }
 
@@ -145,11 +145,11 @@ function hubTone(tone: HubTone) {
     return {
       rail: "bg-rose-300",
       text: "text-rose-100",
-      mutedText: "text-rose-200/70",
-      chip: "bg-rose-300/12 text-rose-50 ring-rose-300/22",
-      panel: "bg-rose-400/[0.13]",
-      border: "border-rose-300/22",
-      icon: "bg-rose-300/14 text-rose-100",
+      mutedText: "text-slate-400",
+      chip: "bg-rose-300/10 text-rose-100 ring-rose-300/18",
+      panel: "bg-white/[0.035]",
+      border: "border-white/[0.075]",
+      icon: "bg-white/[0.055] text-rose-100",
     };
   }
 
@@ -157,11 +157,11 @@ function hubTone(tone: HubTone) {
     return {
       rail: "bg-violet-300",
       text: "text-violet-100",
-      mutedText: "text-violet-200/70",
-      chip: "bg-violet-300/12 text-violet-50 ring-violet-300/22",
-      panel: "bg-violet-300/[0.09]",
-      border: "border-violet-300/16",
-      icon: "bg-violet-300/14 text-violet-100",
+      mutedText: "text-slate-400",
+      chip: "bg-violet-300/10 text-violet-100 ring-violet-300/18",
+      panel: "bg-white/[0.035]",
+      border: "border-white/[0.075]",
+      icon: "bg-white/[0.055] text-violet-100",
     };
   }
 
@@ -170,8 +170,8 @@ function hubTone(tone: HubTone) {
     text: "text-slate-100",
     mutedText: "text-slate-400",
     chip: "bg-white/[0.06] text-slate-100 ring-white/10",
-    panel: "bg-white/[0.045]",
-    border: "border-white/[0.07]",
+    panel: "bg-white/[0.035]",
+    border: "border-white/[0.075]",
     icon: "bg-white/[0.06] text-slate-100",
   };
 }
@@ -195,7 +195,7 @@ function PrimaryButton({
       prefetch={false}
       aria-disabled={locked}
       className={[
-        "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-black transition ring-1",
+        "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold transition ring-1",
         locked
           ? "pointer-events-none cursor-not-allowed bg-white/[0.04] text-slate-500 ring-white/10"
           : "bg-emerald-300/14 text-emerald-50 ring-emerald-300/25 hover:bg-emerald-300/20",
@@ -221,7 +221,7 @@ function SecondaryButton({
       prefetch={false}
       aria-disabled={locked}
       className={[
-        "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-black transition ring-1",
+        "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold transition ring-1",
         locked
           ? "pointer-events-none cursor-not-allowed bg-white/[0.04] text-slate-500 ring-white/10"
           : "bg-white/[0.045] text-slate-100 ring-white/10 hover:bg-white/[0.075]",
@@ -254,12 +254,12 @@ function WorkCard({
   const content = (
     <article
       className={[
-        "group relative h-full overflow-hidden rounded-lg border p-5 shadow-[0_18px_55px_rgba(0,0,0,0.2)] transition",
+        "group relative h-full overflow-hidden rounded-lg border p-5 transition",
         color.border,
         color.panel,
         locked
           ? "cursor-not-allowed opacity-55"
-          : "cursor-pointer hover:-translate-y-0.5 hover:bg-white/[0.085] hover:shadow-[0_24px_70px_rgba(0,0,0,0.3)]",
+          : "cursor-pointer hover:-translate-y-0.5 hover:border-white/[0.12] hover:bg-white/[0.055]",
       ].join(" ")}
     >
       <div className={`absolute inset-y-0 left-0 w-2 ${color.rail}`} />
@@ -278,7 +278,7 @@ function WorkCard({
 
             <span
               className={[
-                "rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] ring-1",
+                "rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] ring-1",
                 color.chip,
               ].join(" ")}
             >
@@ -286,17 +286,17 @@ function WorkCard({
             </span>
           </div>
 
-          <h2 className="mt-5 text-2xl font-black tracking-tight text-white">
+          <h2 className="mt-5 text-2xl font-semibold tracking-tight text-white">
             {title}
           </h2>
 
-          <p className="mt-2 max-w-lg text-sm font-semibold leading-6 text-slate-300">
+          <p className="mt-2 max-w-lg text-sm leading-6 text-slate-300">
             {desc}
           </p>
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
-          <span className="text-xs font-black text-slate-400">
+          <span className="text-xs font-semibold text-slate-400">
             {locked ? "Seleziona il ristorante" : "Apri"}
           </span>
           <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-white" />
@@ -344,7 +344,7 @@ function QuickLink({
         color.panel,
         locked
           ? "cursor-not-allowed opacity-55"
-          : "cursor-pointer hover:-translate-y-0.5 hover:bg-white/[0.08]",
+          : "cursor-pointer hover:-translate-y-0.5 hover:border-white/[0.12] hover:bg-white/[0.055]",
       ].join(" ")}
     >
       <div className={`absolute inset-y-0 left-0 w-1.5 ${color.rail}`} />
@@ -360,7 +360,7 @@ function QuickLink({
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="truncate text-sm font-black text-white">{title}</h3>
+            <h3 className="truncate text-sm font-semibold text-white">{title}</h3>
             <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-slate-200" />
           </div>
           <p className={["mt-1 text-sm leading-5", color.mutedText].join(" ")}>
@@ -415,7 +415,7 @@ function MethodRow({
         {icon}
       </div>
       <div>
-        <div className="text-sm font-black text-slate-100">{title}</div>
+        <div className="text-sm font-semibold text-slate-100">{title}</div>
         <p className={["mt-0.5 text-xs leading-5", color.mutedText].join(" ")}>
           {desc}
         </p>
@@ -449,12 +449,12 @@ function SignalCard({
       prefetch={false}
       aria-disabled={locked}
       className={[
-        "group relative block overflow-hidden rounded-lg border p-4 shadow-[0_12px_40px_rgba(0,0,0,0.16)] transition",
+        "group relative block overflow-hidden rounded-lg border p-4 transition",
         color.border,
         color.panel,
         locked
           ? "pointer-events-none opacity-55"
-          : "hover:-translate-y-0.5 hover:bg-white/[0.085]",
+          : "hover:-translate-y-0.5 hover:border-white/[0.12] hover:bg-white/[0.055]",
       ].join(" ")}
     >
       <div className={`absolute inset-x-0 top-0 h-1.5 ${color.rail}`} />
@@ -462,13 +462,13 @@ function SignalCard({
         <div>
           <div
             className={[
-              "text-[11px] font-black uppercase tracking-[0.13em]",
+              "text-[11px] font-semibold uppercase tracking-[0.08em]",
               color.text,
             ].join(" ")}
           >
             {label}
           </div>
-          <div className="mt-2 text-4xl font-black text-white">{value}</div>
+          <div className="mt-2 text-4xl font-semibold text-white">{value}</div>
         </div>
         <div
           className={[
@@ -479,7 +479,7 @@ function SignalCard({
           {icon}
         </div>
       </div>
-      <p className={["mt-2 text-xs font-semibold leading-5", color.mutedText].join(" ")}>
+      <p className={["mt-2 text-xs leading-5", color.mutedText].join(" ")}>
         {help}
       </p>
     </Link>
@@ -557,19 +557,19 @@ export default function AdminEventsHubPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <section className="rounded-lg border border-white/[0.06] bg-slate-950/72 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.22)] md:p-6">
+      <section className="py-2">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/[0.08] px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-cyan-100">
+            <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/[0.08] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-cyan-100 ring-1 ring-cyan-300/16">
               <CalendarRange className="h-3.5 w-3.5" />
               Eventi e preventivi
             </div>
 
-            <h1 className="mt-4 text-3xl font-black tracking-tight text-white md:text-4xl">
+            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white md:text-4xl">
               Cosa c’è da fare sugli eventi
             </h1>
 
-            <p className="mt-3 max-w-2xl text-sm font-semibold leading-6 text-slate-300 md:text-base">
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 md:text-base">
               Qui non devi cercare: vedi subito richieste nuove, preventivi da
               chiudere, servizi da preparare e date passate da sistemare.
             </p>
@@ -597,7 +597,7 @@ export default function AdminEventsHubPage() {
 
       <section className="mt-4">
         <div className="mb-2 flex items-center justify-between gap-3">
-          <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-400">
+          <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-slate-400">
             Priorità adesso
           </h2>
           <Link
@@ -605,7 +605,7 @@ export default function AdminEventsHubPage() {
             prefetch={false}
             aria-disabled={locked}
             className={[
-              "text-xs font-black transition",
+              "text-xs font-semibold transition",
               locked
                 ? "pointer-events-none text-slate-600"
                 : "text-cyan-100 hover:text-white",
@@ -681,10 +681,10 @@ export default function AdminEventsHubPage() {
         <div className="rounded-lg border border-white/[0.055] bg-slate-950/62 p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-[11px] font-black uppercase tracking-[0.14em] text-slate-500">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                 Metodo rapido
               </div>
-              <h2 className="mt-1 text-lg font-black text-white">
+              <h2 className="mt-1 text-lg font-semibold text-white">
                 Sempre lo stesso giro
               </h2>
             </div>
