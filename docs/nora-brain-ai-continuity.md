@@ -753,3 +753,4 @@ Continuity note Events Agenda 2026-04-29:
 - In Richieste clienti, le date passate non archiviate entrano in `Passate` con CTA di chiusura, cosi non sporcano il lavoro commerciale ancora utile.
 - Correzione hub Events: `/admin/events` mostra ora quattro card colorate e numeriche basate sui dati reali caricati: richiamare, pianificare, eseguire e passati da chiudere.
 - Nota prodotto: non confondere sobrio con invisibile. Dove c'e priorita operativa o rischio, il colore deve aiutare subito il ristoratore.
+- Correzione visuale hub Events: evitare l'effetto "box anni 90". La home Events deve sembrare una coda di lavoro: priorita vive in alto, azioni principali subito cliccabili, strumenti solo dopo.

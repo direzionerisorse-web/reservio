@@ -882,3 +882,4 @@ Step serio aperto in `N.labor.rules.1`:
 - Nessuna modifica a DB o fonti lavoro; logica UI client tenant-safe su righe gia caricate.
 - Correzione prodotto immediata su `app/admin/events/page.tsx`: la hub ora espone segnali vivi colorati con numeri (`Da richiamare`, `Da pianificare`, `Da eseguire`, `Passati`) letti da `/api/events/manage`.
 - Regola UI generale da tenere: pulito non significa spento. Le pagine operative WePAX devono usare colore per priorita e rischio, cosi il ristoratore capisce in pochi secondi dove intervenire.
+- Correzione visuale successiva: la hub Events non deve avere box tutti uguali con bordi accesi; deve leggere come triage operativo moderno: priorita numeriche sopra, due azioni principali al centro, strumenti secondari sotto, colore usato come corsia di lavoro.

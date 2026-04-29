@@ -590,3 +590,4 @@ Nota Events Agenda del 2026-04-29:
 - Regola viva: nella UI Events la data prevista viene prima dello status commerciale. Se la data e passata, la richiesta non deve stare in `Da richiamare` o `Da pianificare`, ma in `Passati da chiudere`.
 - Corsie agenda attese: richiamare, pianificare, eseguire, chiudere passato.
 - Correzione hub: `/admin/events` deve mostrare segnali colorati e numerici subito visibili. Il ristoratore non deve leggere tutte le card per capire il lavoro aperto.
+- Correzione visuale hub: non usare box tutti equivalenti con bordi decorativi. Struttura attesa: priorita numeriche in alto, due scelte principali, strumenti secondari sotto; colore solo per dire urgenza/corsia operativa.

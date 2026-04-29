@@ -33,6 +33,8 @@ type HubCounts = {
   pastOpen: number;
 };
 
+type HubTone = "amber" | "cyan" | "emerald" | "rose" | "violet" | "slate";
+
 const EMPTY_COUNTS: HubCounts = {
   toCall: 0,
   toPlan: 0,
@@ -100,6 +102,78 @@ function buildHubCounts(rows: HubEventRow[]): HubCounts {
   }
 
   return counts;
+}
+
+function hubTone(tone: HubTone) {
+  if (tone === "amber") {
+    return {
+      rail: "bg-amber-300",
+      text: "text-amber-100",
+      mutedText: "text-amber-200/70",
+      chip: "bg-amber-300/12 text-amber-50 ring-amber-300/22",
+      panel: "bg-amber-400/[0.13]",
+      border: "border-amber-300/22",
+      icon: "bg-amber-300/14 text-amber-100",
+    };
+  }
+
+  if (tone === "cyan") {
+    return {
+      rail: "bg-cyan-300",
+      text: "text-cyan-100",
+      mutedText: "text-cyan-200/70",
+      chip: "bg-cyan-300/12 text-cyan-50 ring-cyan-300/22",
+      panel: "bg-cyan-400/[0.12]",
+      border: "border-cyan-300/22",
+      icon: "bg-cyan-300/14 text-cyan-100",
+    };
+  }
+
+  if (tone === "emerald") {
+    return {
+      rail: "bg-emerald-300",
+      text: "text-emerald-100",
+      mutedText: "text-emerald-200/70",
+      chip: "bg-emerald-300/12 text-emerald-50 ring-emerald-300/22",
+      panel: "bg-emerald-400/[0.12]",
+      border: "border-emerald-300/22",
+      icon: "bg-emerald-300/14 text-emerald-100",
+    };
+  }
+
+  if (tone === "rose") {
+    return {
+      rail: "bg-rose-300",
+      text: "text-rose-100",
+      mutedText: "text-rose-200/70",
+      chip: "bg-rose-300/12 text-rose-50 ring-rose-300/22",
+      panel: "bg-rose-400/[0.13]",
+      border: "border-rose-300/22",
+      icon: "bg-rose-300/14 text-rose-100",
+    };
+  }
+
+  if (tone === "violet") {
+    return {
+      rail: "bg-violet-300",
+      text: "text-violet-100",
+      mutedText: "text-violet-200/70",
+      chip: "bg-violet-300/12 text-violet-50 ring-violet-300/22",
+      panel: "bg-violet-300/[0.09]",
+      border: "border-violet-300/16",
+      icon: "bg-violet-300/14 text-violet-100",
+    };
+  }
+
+  return {
+    rail: "bg-slate-400",
+    text: "text-slate-100",
+    mutedText: "text-slate-400",
+    chip: "bg-white/[0.06] text-slate-100 ring-white/10",
+    panel: "bg-white/[0.045]",
+    border: "border-white/[0.07]",
+    icon: "bg-white/[0.06] text-slate-100",
+  };
 }
 
 function lockedHref(locked: boolean, href: string) {
@@ -175,43 +249,39 @@ function WorkCard({
   locked: boolean;
   tone: "emerald" | "cyan" | "amber";
 }) {
-  const toneClass =
-    tone === "emerald"
-      ? "border-emerald-300/45 bg-emerald-400/[0.16] text-emerald-50"
-      : tone === "amber"
-        ? "border-amber-300/45 bg-amber-400/[0.16] text-amber-50"
-        : "border-cyan-300/45 bg-cyan-400/[0.16] text-cyan-50";
-
-  const iconClass =
-    tone === "emerald"
-      ? "bg-emerald-200/18 text-emerald-50"
-      : tone === "amber"
-        ? "bg-amber-200/18 text-amber-50"
-        : "bg-cyan-200/18 text-cyan-50";
+  const color = hubTone(tone);
 
   const content = (
     <article
       className={[
-        "group h-full rounded-lg border p-5 transition",
-        toneClass,
+        "group relative h-full overflow-hidden rounded-lg border p-5 shadow-[0_18px_55px_rgba(0,0,0,0.2)] transition",
+        color.border,
+        color.panel,
         locked
           ? "cursor-not-allowed opacity-55"
-          : "cursor-pointer hover:bg-white/[0.07]",
+          : "cursor-pointer hover:-translate-y-0.5 hover:bg-white/[0.085] hover:shadow-[0_24px_70px_rgba(0,0,0,0.3)]",
       ].join(" ")}
     >
-      <div className="flex h-full flex-col justify-between gap-6">
+      <div className={`absolute inset-y-0 left-0 w-2 ${color.rail}`} />
+
+      <div className="relative flex h-full flex-col justify-between gap-6 pl-2">
         <div>
           <div className="flex items-start justify-between gap-4">
             <div
               className={[
                 "flex h-11 w-11 items-center justify-center rounded-lg",
-                iconClass,
+                color.icon,
               ].join(" ")}
             >
               {icon}
             </div>
 
-            <span className="rounded-full border border-white/15 bg-black/22 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-white">
+            <span
+              className={[
+                "rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] ring-1",
+                color.chip,
+              ].join(" ")}
+            >
               {label}
             </span>
           </div>
@@ -220,16 +290,16 @@ function WorkCard({
             {title}
           </h2>
 
-          <p className="mt-2 max-w-lg text-sm font-semibold leading-6 text-white/86">
+          <p className="mt-2 max-w-lg text-sm font-semibold leading-6 text-slate-300">
             {desc}
           </p>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-white/15 pt-4">
-          <span className="text-xs font-black text-white/76">
+        <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
+          <span className="text-xs font-black text-slate-400">
             {locked ? "Seleziona il ristorante" : "Apri"}
           </span>
-          <ArrowRight className="h-4 w-4 text-white transition group-hover:translate-x-0.5" />
+          <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-white" />
         </div>
       </div>
     </article>
@@ -262,33 +332,29 @@ function QuickLink({
   href: string;
   icon: ReactNode;
   locked: boolean;
-  tone: "amber" | "cyan" | "emerald" | "rose" | "violet" | "slate";
+  tone: HubTone;
 }) {
-  const toneClass =
-    tone === "amber"
-      ? "border-amber-300/26 bg-amber-400/[0.08]"
-      : tone === "cyan"
-        ? "border-cyan-300/26 bg-cyan-400/[0.08]"
-        : tone === "emerald"
-          ? "border-emerald-300/26 bg-emerald-400/[0.08]"
-          : tone === "rose"
-            ? "border-rose-300/26 bg-rose-400/[0.08]"
-            : tone === "violet"
-              ? "border-violet-300/24 bg-violet-400/[0.08]"
-              : "border-white/10 bg-white/[0.035]";
+  const color = hubTone(tone);
 
   const content = (
     <div
       className={[
-        "group rounded-lg border p-4 transition",
-        toneClass,
+        "group relative overflow-hidden rounded-lg border p-4 transition",
+        color.border,
+        color.panel,
         locked
           ? "cursor-not-allowed opacity-55"
-          : "cursor-pointer hover:bg-white/[0.09]",
+          : "cursor-pointer hover:-translate-y-0.5 hover:bg-white/[0.08]",
       ].join(" ")}
     >
+      <div className={`absolute inset-y-0 left-0 w-1.5 ${color.rail}`} />
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-black/16 text-slate-200">
+        <div
+          className={[
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
+            color.icon,
+          ].join(" ")}
+        >
           {icon}
         </div>
 
@@ -297,7 +363,9 @@ function QuickLink({
             <h3 className="truncate text-sm font-black text-white">{title}</h3>
             <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-slate-200" />
           </div>
-          <p className="mt-1 text-sm leading-5 text-slate-400">{desc}</p>
+          <p className={["mt-1 text-sm leading-5", color.mutedText].join(" ")}>
+            {desc}
+          </p>
         </div>
       </div>
     </div>
@@ -321,19 +389,36 @@ function MethodRow({
   icon,
   title,
   desc,
+  tone,
 }: {
   icon: ReactNode;
   title: string;
   desc: string;
+  tone: HubTone;
 }) {
+  const color = hubTone(tone);
+
   return (
-    <div className="flex gap-3 rounded-lg border border-white/10 bg-black/12 p-3">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.055] text-slate-200">
+    <div
+      className={[
+        "flex gap-3 rounded-lg border p-3",
+        color.border,
+        color.panel,
+      ].join(" ")}
+    >
+      <div
+        className={[
+          "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+          color.icon,
+        ].join(" ")}
+      >
         {icon}
       </div>
       <div>
         <div className="text-sm font-black text-slate-100">{title}</div>
-        <p className="mt-0.5 text-xs leading-5 text-slate-500">{desc}</p>
+        <p className={["mt-0.5 text-xs leading-5", color.mutedText].join(" ")}>
+          {desc}
+        </p>
       </div>
     </div>
   );
@@ -356,14 +441,7 @@ function SignalCard({
   tone: "amber" | "cyan" | "emerald" | "rose";
   icon: ReactNode;
 }) {
-  const toneClass =
-    tone === "amber"
-      ? "border-amber-300/40 bg-amber-400/[0.13] text-amber-50"
-      : tone === "cyan"
-        ? "border-cyan-300/40 bg-cyan-400/[0.13] text-cyan-50"
-        : tone === "emerald"
-          ? "border-emerald-300/40 bg-emerald-400/[0.13] text-emerald-50"
-          : "border-rose-300/40 bg-rose-400/[0.13] text-rose-50";
+  const color = hubTone(tone);
 
   return (
     <Link
@@ -371,23 +449,39 @@ function SignalCard({
       prefetch={false}
       aria-disabled={locked}
       className={[
-        "block rounded-lg border p-4 transition",
-        toneClass,
-        locked ? "pointer-events-none opacity-55" : "hover:bg-white/[0.08]",
+        "group relative block overflow-hidden rounded-lg border p-4 shadow-[0_12px_40px_rgba(0,0,0,0.16)] transition",
+        color.border,
+        color.panel,
+        locked
+          ? "pointer-events-none opacity-55"
+          : "hover:-translate-y-0.5 hover:bg-white/[0.085]",
       ].join(" ")}
     >
+      <div className={`absolute inset-x-0 top-0 h-1.5 ${color.rail}`} />
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-[11px] font-black uppercase tracking-[0.13em] text-white/70">
+          <div
+            className={[
+              "text-[11px] font-black uppercase tracking-[0.13em]",
+              color.text,
+            ].join(" ")}
+          >
             {label}
           </div>
           <div className="mt-2 text-4xl font-black text-white">{value}</div>
         </div>
-        <div className="rounded-lg border border-white/15 bg-black/18 p-2 text-white">
+        <div
+          className={[
+            "rounded-lg p-2",
+            color.icon,
+          ].join(" ")}
+        >
           {icon}
         </div>
       </div>
-      <p className="mt-2 text-xs font-semibold leading-5 text-white/76">{help}</p>
+      <p className={["mt-2 text-xs font-semibold leading-5", color.mutedText].join(" ")}>
+        {help}
+      </p>
     </Link>
   );
 }
@@ -463,7 +557,7 @@ export default function AdminEventsHubPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <section className="rounded-lg border border-cyan-300/16 bg-cyan-400/[0.055] p-5 md:p-6">
+      <section className="rounded-lg border border-white/[0.06] bg-slate-950/72 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.22)] md:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/[0.08] px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-cyan-100">
@@ -472,13 +566,12 @@ export default function AdminEventsHubPage() {
             </div>
 
             <h1 className="mt-4 text-3xl font-black tracking-tight text-white md:text-4xl">
-              Gestisci richieste, preventivi e servizi
+              Cosa c’è da fare sugli eventi
             </h1>
 
-            <p className="mt-3 max-w-2xl text-sm font-semibold leading-6 text-slate-200 md:text-base">
-              Parti dal cliente se devi inserire una richiesta. Parti
-              dall’agenda se devi capire cosa c’è oggi, cosa manca e cosa va
-              preparato.
+            <p className="mt-3 max-w-2xl text-sm font-semibold leading-6 text-slate-300 md:text-base">
+              Qui non devi cercare: vedi subito richieste nuove, preventivi da
+              chiudere, servizi da preparare e date passate da sistemare.
             </p>
 
             {locked ? (
@@ -502,48 +595,69 @@ export default function AdminEventsHubPage() {
         </div>
       </section>
 
-      <section className="mt-4 grid gap-3 md:grid-cols-4">
-        <SignalCard
-          label="Da richiamare"
-          value={loadingCounts ? 0 : counts.toCall}
-          help="Clienti nuovi, oggi o futuri."
-          href={agendaHref}
-          locked={locked}
-          tone="amber"
-          icon={<PhoneCall className="h-4 w-4" />}
-        />
-        <SignalCard
-          label="Da pianificare"
-          value={loadingCounts ? 0 : counts.toPlan}
-          help="Preventivi aperti da chiudere."
-          href={agendaHref}
-          locked={locked}
-          tone="cyan"
-          icon={<Clock3 className="h-4 w-4" />}
-        />
-        <SignalCard
-          label="Da eseguire"
-          value={loadingCounts ? 0 : counts.toExecute}
-          help="Eventi confermati da preparare."
-          href={agendaHref}
-          locked={locked}
-          tone="emerald"
-          icon={<CheckCircle2 className="h-4 w-4" />}
-        />
-        <SignalCard
-          label="Passati"
-          value={loadingCounts ? 0 : counts.pastOpen}
-          help="Date passate da chiudere."
-          href={agendaHref}
-          locked={locked}
-          tone="rose"
-          icon={<Archive className="h-4 w-4" />}
-        />
+      <section className="mt-4">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-400">
+            Priorità adesso
+          </h2>
+          <Link
+            href={agendaHref}
+            prefetch={false}
+            aria-disabled={locked}
+            className={[
+              "text-xs font-black transition",
+              locked
+                ? "pointer-events-none text-slate-600"
+                : "text-cyan-100 hover:text-white",
+            ].join(" ")}
+          >
+            Apri tutta l’agenda
+          </Link>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-4">
+          <SignalCard
+            label="Da richiamare"
+            value={loadingCounts ? 0 : counts.toCall}
+            help="Clienti nuovi, oggi o futuri."
+            href={agendaHref}
+            locked={locked}
+            tone="amber"
+            icon={<PhoneCall className="h-4 w-4" />}
+          />
+          <SignalCard
+            label="Da pianificare"
+            value={loadingCounts ? 0 : counts.toPlan}
+            help="Preventivi aperti da chiudere."
+            href={agendaHref}
+            locked={locked}
+            tone="cyan"
+            icon={<Clock3 className="h-4 w-4" />}
+          />
+          <SignalCard
+            label="Da eseguire"
+            value={loadingCounts ? 0 : counts.toExecute}
+            help="Eventi confermati da preparare."
+            href={agendaHref}
+            locked={locked}
+            tone="emerald"
+            icon={<CheckCircle2 className="h-4 w-4" />}
+          />
+          <SignalCard
+            label="Passati"
+            value={loadingCounts ? 0 : counts.pastOpen}
+            help="Date passate da chiudere."
+            href={agendaHref}
+            locked={locked}
+            tone="rose"
+            icon={<Archive className="h-4 w-4" />}
+          />
+        </div>
       </section>
 
       <section className="mt-5 grid gap-4 lg:grid-cols-[1.08fr_0.92fr]">
         <WorkCard
-          title="Ho un cliente nuovo"
+          title="Inserisci una richiesta"
           label="Parti qui"
           desc="Usalo quando il cliente chiama, scrive su WhatsApp o passa al banco. Inserisci data, ora, persone e contatto, poi apri la lavorazione."
           href={newInquiryHref}
@@ -553,7 +667,7 @@ export default function AdminEventsHubPage() {
         />
 
         <WorkCard
-          title="Devo vedere gli eventi"
+          title="Apri la giornata eventi"
           label={`${loadingCounts ? 0 : counts.today} oggi`}
           desc="Vai alla bacheca e al calendario: oggi, prossimi giorni, richieste da seguire, eventi confermati e passati da chiudere."
           href={agendaHref}
@@ -564,7 +678,7 @@ export default function AdminEventsHubPage() {
       </section>
 
       <section className="mt-5 grid gap-4 xl:grid-cols-[0.95fr_1.05fr]">
-        <div className="rounded-lg border border-emerald-300/18 bg-emerald-400/[0.055] p-4">
+        <div className="rounded-lg border border-white/[0.055] bg-slate-950/62 p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[11px] font-black uppercase tracking-[0.14em] text-slate-500">
@@ -582,16 +696,19 @@ export default function AdminEventsHubPage() {
               icon={<Mail className="h-4 w-4" />}
               title="Raccogli"
               desc="Nome, contatto, data, ora, persone e prime richieste."
+              tone="cyan"
             />
             <MethodRow
               icon={<Clock3 className="h-4 w-4" />}
               title="Segui"
               desc="Richiama, completa i dettagli e chiudi la proposta."
+              tone="amber"
             />
             <MethodRow
               icon={<FileText className="h-4 w-4" />}
               title="Prepara"
               desc="Apri scheda, menu, note operative e servizio."
+              tone="emerald"
             />
           </div>
         </div>
