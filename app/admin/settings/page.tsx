@@ -424,13 +424,12 @@ export default function SettingsWizard() {
   const [uploadingCover, setUploadingCover] = useState(false);
 
   // ─────────────────────────────────────────────────────
-  // STATE - ADVANCED OPTIONS
-  // ─────────────────────────────────────────────────────
+// STATE - ADVANCED OPTIONS
+// ─────────────────────────────────────────────────────
 
-  const [, setAdvancedFieldsUnavailable] = useState(false);
-  const [publicPlaceType, setPublicPlaceType] = useState("");
-  const [publicTagline, setPublicTagline] = useState("");
-  const [publicDisplayName, setPublicDisplayName] = useState("");
+const [publicPlaceType, setPublicPlaceType] = useState("");
+const [publicTagline, setPublicTagline] = useState("");
+const [publicDisplayName, setPublicDisplayName] = useState("");
 
   // ─────────────────────────────────────────────────────
   // STATE - FORM DATA (LEGALE)
@@ -1640,116 +1639,80 @@ const handleCoverFileSelect = useCallback(
   [handleCoverUpload],
 );
 
-
 // =========================
-  // BLOCK 7/8
-  // app/admin/settings/page.tsx
-  // =========================
-  // ─────────────────────────────────────────────────────
-  // SAVE RESTAURANT DATA (MAIN HANDLER)
-  // ─────────────────────────────────────────────────────
+// BLOCK 7/8
+// app/admin/settings/page.tsx
+// =========================
+// ─────────────────────────────────────────────────────
+// SAVE RESTAURANT DATA
+// ─────────────────────────────────────────────────────
 
-    const handleSave = useCallback(async () => {
-    if (!restaurant?.id) return;
+const handleSave = useCallback(async () => {
+  if (!restaurant?.id) return;
 
-    setSaving(true);
+  setSaving(true);
 
-    try {
-      const gc = safeInt(globalCapacity, 200, 1, 5000);
-      const cps = safeInt(capacityPerSlot, 200, 1, 5000);
-      const stepMin = safeInt(slotStepMinutes, 15, 5, 120);
+  try {
+    const gc = safeInt(globalCapacity, 200, 1, 5000);
+    const cps = safeInt(capacityPerSlot, 200, 1, 5000);
+    const stepMin = safeInt(slotStepMinutes, 15, 5, 120);
 
-      if (cps > gc) {
-        showMessage(
-          "❌ Capienza per slot non può superare la capienza globale.",
-          "error",
-        );
-        return;
-      }
-      if (stepMin < 5 || stepMin > 120) {
-        showMessage("❌ Step slot deve essere tra 5 e 120 minuti.", "error");
-        return;
-      }
+    if (cps > gc) {
+      showMessage(
+        "La capienza per fascia non può superare la capienza totale del locale.",
+        "error",
+      );
+      return;
+    }
 
-      // 1) GLOBAL CAPACITY su restaurant_settings (upsert) con fallback
-      let settingsOk = true;
-      try {
-        const { error: rsErr } = await supabase
-          .from("restaurant_settings")
-          .upsert(
-            { restaurant_id: restaurant.id, global_capacity: gc } as any,
-            { onConflict: "restaurant_id" } as any,
-          );
+    if (stepMin < 5 || stepMin > 120) {
+      showMessage("Lo step delle fasce deve essere tra 5 e 120 minuti.", "error");
+      return;
+    }
 
-        if (rsErr) {
-          const code = String((rsErr as any)?.code || "");
-          if (code === "42P01" || code === "42703") settingsOk = false;
-          else throw rsErr;
-        }
-      } catch (e: any) {
-        const code = String(e?.code || "");
-        if (code === "42P01" || code === "42703") settingsOk = false;
-        else throw e;
-      }
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData?.session?.access_token || null;
 
-      // 2) restaurants payload
-      const payloadWithAdvanced: any = {
-        name: name || null,
-        slug: slug.toLowerCase().trim() || null,
-        phone: normPhone(phone) || null,
-        email: email || null,
-        address: address || null,
-        city: city || null,
-        country: country || null,
-        timezone: timezone || "Europe/Rome",
+    if (!token) {
+      showMessage("Sessione scaduta. Effettua di nuovo l’accesso.", "error");
+      return;
+    }
 
-        capacity_per_slot: cps,
-        slot_step_minutes: stepMin,
-
-        public_enabled: publicEnabled,
-        operating_hours: operatingHours,
-        closed_weekdays: closedWeekdays,
-        logo_url: logoUrl || null,
-        cover_url: coverUrl || null,
-
-        telegram_user_id: telegramUserId || null,
-
-        public_place_type: publicPlaceType || null,
-        public_tagline: publicTagline || null,
-        public_display_name: publicDisplayName || null,
-      };
-
-      if (!settingsOk) payloadWithAdvanced.global_capacity = gc;
-
-      let { data, error } = await supabase
-        .from("restaurants")
-        .update(payloadWithAdvanced as any)
-        .eq("id", restaurant.id)
-        .select("*")
-        .maybeSingle();
-
-      if (error?.code === "42703") {
-        setAdvancedFieldsUnavailable(true);
-        const payloadBase: any = { ...payloadWithAdvanced };
-        delete payloadBase.public_place_type;
-        delete payloadBase.public_tagline;
-        delete payloadBase.public_display_name;
-        delete payloadBase.slot_step_minutes;
-        ({ data, error } = await supabase
-          .from("restaurants")
-          .update(payloadBase)
-          .eq("id", restaurant.id)
-          .select("*")
-          .maybeSingle());
-      }
-
-      if (error) throw error;
-      if (data) setRestaurant(data as Restaurant);
-
-      // 3) legal settings payload
-      try {
-        const legalPayload: any = {
-          restaurant_id: restaurant.id,
+    const response = await fetch("/api/admin/settings/save", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      credentials: "include",
+      cache: "no-store",
+      body: JSON.stringify({
+        restaurant_id: restaurant.id,
+        restaurant: {
+          name: name || null,
+          slug: slug.toLowerCase().trim() || null,
+          phone: normPhone(phone) || null,
+          email: email || null,
+          address: address || null,
+          city: city || null,
+          country: country || null,
+          timezone: timezone || "Europe/Rome",
+          capacity_per_slot: cps,
+          slot_step_minutes: stepMin,
+          public_enabled: publicEnabled,
+          operating_hours: operatingHours,
+          closed_weekdays: closedWeekdays,
+          logo_url: logoUrl || null,
+          cover_url: coverUrl || null,
+          telegram_user_id: telegramUserId || null,
+          public_place_type: publicPlaceType || null,
+          public_tagline: publicTagline || null,
+          public_display_name: publicDisplayName || null,
+        },
+        restaurant_settings: {
+          global_capacity: gc,
+        },
+        legal_settings: {
           legal_business_name: legalBusinessName || null,
           legal_address: legalAddress || null,
           legal_city: legalCity || null,
@@ -1768,69 +1731,80 @@ const handleCoverFileSelect = useCallback(
           terms_support_text: termsSupportText || null,
           marketing_consent_enabled: marketingConsentEnabled,
           marketing_consent_text: marketingConsentText || null,
-        };
+        },
+      }),
+    });
 
-        const { error: legalError } = await (supabase as any)
-          .from("restaurant_legal_settings")
-          .upsert(legalPayload, { onConflict: "restaurant_id" } as any);
+    const payload = (await response.json().catch(() => null)) as
+      | {
+          ok?: boolean;
+          error?: string;
+          message?: string;
+          restaurant?: Restaurant;
+        }
+      | null;
 
-        if (legalError) throw legalError;
-      } catch (legalErr: any) {
-        console.error("Errore salvataggio impostazioni legali:", legalErr);
-        throw new Error(
-          legalErr?.message || "Errore salvataggio impostazioni legali",
-        );
-      }
-
-      showMessage("Impostazioni salvate", "success");
-      setCompletedSteps((prev) => new Set([...prev, currentStep]));
-    } catch (err: any) {
-      console.error("Errore salvataggio:", err);
-      showMessage(err?.message || "Errore salvataggio", "error");
-    } finally {
-      setSaving(false);
+    if (!response.ok || payload?.ok !== true) {
+      throw new Error(
+        payload?.error ||
+          payload?.message ||
+          `Salvataggio non riuscito. Codice ${response.status}.`,
+      );
     }
-  }, [
-    restaurant?.id,
-    name,
-    slug,
-    phone,
-    email,
-    address,
-    city,
-    country,
-    timezone,
-    globalCapacity,
-    capacityPerSlot,
-    slotStepMinutes,
-    publicEnabled,
-    operatingHours,
-    closedWeekdays,
-    logoUrl,
-    coverUrl,
-    telegramUserId,
-    publicPlaceType,
-    publicTagline,
-    publicDisplayName,
-    legalBusinessName,
-    legalAddress,
-    legalCity,
-    legalPostalCode,
-    legalCountry,
-    legalEmail,
-    legalPhone,
-    privacyContactEmail,
-    privacyRetentionReservations,
-    privacyRetentionInquiries,
-    privacyExtraText,
-    termsCancellationPolicy,
-    termsNoShowPolicy,
-    termsEventPolicy,
-    termsSupportText,
-    marketingConsentEnabled,
-    marketingConsentText,
-    currentStep,
-  ]);
+
+    if (payload.restaurant) {
+      setRestaurant(payload.restaurant);
+    }
+
+    showMessage("Impostazioni salvate", "success");
+    setCompletedSteps((prev) => new Set([...prev, currentStep]));
+  } catch (err: any) {
+    console.error("Errore salvataggio:", err);
+    showMessage(err?.message || "Salvataggio non riuscito", "error");
+  } finally {
+    setSaving(false);
+  }
+}, [
+  restaurant?.id,
+  name,
+  slug,
+  phone,
+  email,
+  address,
+  city,
+  country,
+  timezone,
+  globalCapacity,
+  capacityPerSlot,
+  slotStepMinutes,
+  publicEnabled,
+  operatingHours,
+  closedWeekdays,
+  logoUrl,
+  coverUrl,
+  telegramUserId,
+  publicPlaceType,
+  publicTagline,
+  publicDisplayName,
+  legalBusinessName,
+  legalAddress,
+  legalCity,
+  legalPostalCode,
+  legalCountry,
+  legalEmail,
+  legalPhone,
+  privacyContactEmail,
+  privacyRetentionReservations,
+  privacyRetentionInquiries,
+  privacyExtraText,
+  termsCancellationPolicy,
+  termsNoShowPolicy,
+  termsEventPolicy,
+  termsSupportText,
+  marketingConsentEnabled,
+  marketingConsentText,
+  currentStep,
+]);
 
   // ─────────────────────────────────────────────────────
   // EFFECTS - Initial load + step loaders
