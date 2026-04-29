@@ -189,3 +189,5 @@ The authoritative views use the reviewed/citable gate. The migration also enable
 Reference cases intentionally stay outside Nora's authoritative citation views; they are for later reviewed validation/comparison flows.
 
 After `W.events.agenda.4`, no governed labor source/schema rule changes. The Events agenda and new-event prefill changes are UI-only: they improve calendar-to-event flow and card readability, but do not affect labor values, payroll truth, absence entitlement, CCNL sources, export eligibility, or consultant guardrails.
+
+After `W.events.hub.1`, no governed labor source/schema rule changes. The Events hub redesign is UI-only and changes navigation/readability, not labor values, payroll truth, CCNL source gates, exports, absence entitlement, or consultant guardrails.

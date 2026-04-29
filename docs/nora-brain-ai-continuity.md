@@ -744,3 +744,6 @@ Continuity note Events Agenda 2026-04-29:
 - Le schede agenda ora puntano alla prossima mossa operativa invece di mostrare solo stato tecnico: richiamare cliente, chiudere proposta, preparare menu/servizio.
 - La direzione UI Events resta: meno box decorativi, piu leggibilita immediata per ristoratore; scheda, WhatsApp, menu e check-in restano le azioni pratiche.
 - Nessuna modifica a DB/API/labor sources; solo UI client Events.
+- `W.events.hub.1` chiuso localmente: la pagina `/admin/events` e stata riscritta come porta operativa semplice.
+- Nuova gerarchia: prima due scelte chiare (`Ho un cliente nuovo`, `Devo vedere gli eventi`), poi metodo rapido, poi scorciatoie a richieste, calendario, menu, scheda, servizi e agenda.
+- Vincolo prodotto: non reintrodurre nella hub troppe card equivalenti; il ristoratore deve capire in pochi secondi se inserire una richiesta o aprire l'agenda.

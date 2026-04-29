@@ -868,3 +868,6 @@ Step serio aperto in `N.labor.rules.1`:
 - `app/admin/events/new/page.tsx`: se arriva `date=YYYY-MM-DD`, la data viene precompilata e mostrata come contesto visibile, con rientro al calendario.
 - Nessuna API, DB, login, middleware, routing host-aware o home marketing toccati.
 - Continuita prodotto: Events/Preventivi devono restare strumenti da banco semplici; prima si capisce data, cliente, pax e prossima azione, poi si entra in scheda, menu o conferma.
+- Step successivo chiuso localmente: `W.events.hub.1`.
+- `app/admin/events/page.tsx` e stata riscritta come hub operativo 2026: due scelte forti (`Ho un cliente nuovo`, `Devo vedere gli eventi`), metodo rapido in tre mosse e scorciatoie leggere.
+- La hub non deve tornare a molte card equivalenti, gradienti pesanti o box decorativi: deve aiutare il ristoratore a scegliere subito da dove partire.

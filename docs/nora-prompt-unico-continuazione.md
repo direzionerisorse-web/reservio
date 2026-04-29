@@ -581,3 +581,7 @@ Nota Events Agenda del 2026-04-29:
 - Nuovo evento: la data arrivata dal calendario viene precompilata e mostrata al ristoratore.
 - Schede agenda: ridotte ombre/gradienti e resa piu operativa la lettura, con prossima mossa visibile (`Richiamare`, `Chiudere proposta`, `Preparare menu e servizio`).
 - Non sono state toccate API, DB, home marketing, login, middleware o routing host-aware.
+- Step `W.events.hub.1` chiuso localmente.
+- File toccato: `app/admin/events/page.tsx`.
+- La hub Events ora parte da due scelte operative e non da molte card tutte uguali: cliente nuovo oppure agenda eventi.
+- Mantieni questa direzione: pochi percorsi chiari, colori sobri, niente gradienti pesanti, linguaggio da ristoratore.
