@@ -751,3 +751,5 @@ Continuity note Events Agenda 2026-04-29:
 - In Agenda eventi, le corsie diventano operative: da richiamare, da pianificare, da eseguire, passati da chiudere.
 - Una richiesta con data passata non deve piu restare in `Da richiamare` come lavoro vivo futuro: va spostata in passato/chiusura.
 - In Richieste clienti, le date passate non archiviate entrano in `Passate` con CTA di chiusura, cosi non sporcano il lavoro commerciale ancora utile.
+- Correzione hub Events: `/admin/events` mostra ora quattro card colorate e numeriche basate sui dati reali caricati: richiamare, pianificare, eseguire e passati da chiudere.
+- Nota prodotto: non confondere sobrio con invisibile. Dove c'e priorita operativa o rischio, il colore deve aiutare subito il ristoratore.

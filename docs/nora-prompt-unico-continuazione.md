@@ -589,3 +589,4 @@ Nota Events Agenda del 2026-04-29:
 - Files toccati: `app/admin/events/manage/page.tsx`, `app/admin/events/inquiries/page.tsx`, `app/admin/events/page.tsx`.
 - Regola viva: nella UI Events la data prevista viene prima dello status commerciale. Se la data e passata, la richiesta non deve stare in `Da richiamare` o `Da pianificare`, ma in `Passati da chiudere`.
 - Corsie agenda attese: richiamare, pianificare, eseguire, chiudere passato.
+- Correzione hub: `/admin/events` deve mostrare segnali colorati e numerici subito visibili. Il ristoratore non deve leggere tutte le card per capire il lavoro aperto.

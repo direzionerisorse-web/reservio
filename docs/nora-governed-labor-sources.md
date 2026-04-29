@@ -193,3 +193,5 @@ After `W.events.agenda.4`, no governed labor source/schema rule changes. The Eve
 After `W.events.hub.1`, no governed labor source/schema rule changes. The Events hub redesign is UI-only and changes navigation/readability, not labor values, payroll truth, CCNL source gates, exports, absence entitlement, or consultant guardrails.
 
 After `W.events.ops.1`, no governed labor source/schema rule changes. The Events board now separates future/today work from past event dates in the UI only. It does not infer labor entitlement, payroll effects, CCNL consequences, absence rules, exports, or consultant-reviewed truth.
+
+The colored numeric Events hub signals are also UI-only. They summarize existing event rows for operator attention and do not change governed labor data, payroll truth, CCNL gates, exports, absence entitlement, or consultant guardrails.

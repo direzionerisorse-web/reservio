@@ -880,3 +880,5 @@ Step serio aperto in `N.labor.rules.1`:
 - `app/admin/events/inquiries/page.tsx`: anche Richieste clienti separa le richieste passate in una corsia/filtro `Passate`, con indicazione `Data passata: controlla e chiudi`.
 - `app/admin/events/page.tsx`: testi aggiornati per indicare che il sistema Events ora distingue richiamare, pianificare, eseguire e chiudere.
 - Nessuna modifica a DB o fonti lavoro; logica UI client tenant-safe su righe gia caricate.
+- Correzione prodotto immediata su `app/admin/events/page.tsx`: la hub ora espone segnali vivi colorati con numeri (`Da richiamare`, `Da pianificare`, `Da eseguire`, `Passati`) letti da `/api/events/manage`.
+- Regola UI generale da tenere: pulito non significa spento. Le pagine operative WePAX devono usare colore per priorita e rischio, cosi il ristoratore capisce in pochi secondi dove intervenire.
