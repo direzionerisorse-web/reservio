@@ -811,6 +811,7 @@ function buildPdfPrintHtml(params: {
   const balance = escapeHtml(params.balance || "Da definire");
   const notes = escapeHtml(params.notes || "");
   const logoUrl = params.logoUrl.trim();
+  const restaurantName = escapeHtml(params.restaurantName || "Il tuo ristorante");
 
   const shouldShowQuote =
     params.quoteTotal !== "Da definire" ||
@@ -925,11 +926,9 @@ function buildPdfPrintHtml(params: {
       }
 
       .hero {
-        padding: 26px 32px 22px;
+        padding: 30px 32px 24px;
         border-bottom: 1px solid #dbe4ee;
-        background:
-          radial-gradient(circle at top, rgba(14, 165, 233, 0.10), transparent 32%),
-          linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+        background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
         text-align: center;
       }
 
@@ -942,17 +941,17 @@ function buildPdfPrintHtml(params: {
       }
 
       .logo-stage {
-        margin: 14px auto 10px;
-        min-height: 74px;
+        margin: 0 auto 14px;
+        min-height: 120px;
         display: flex;
         align-items: center;
         justify-content: center;
       }
 
       .brand-logo {
-        width: 270px;
-        max-width: 72%;
-        max-height: 92px;
+        width: 360px;
+        max-width: 82%;
+        max-height: 126px;
         object-fit: contain;
       }
 
@@ -960,8 +959,8 @@ function buildPdfPrintHtml(params: {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-width: 190px;
-        min-height: 62px;
+        min-width: 250px;
+        min-height: 92px;
         border: 1px solid #dbe4ee;
         border-radius: 18px;
         background: #ffffff;
@@ -971,8 +970,15 @@ function buildPdfPrintHtml(params: {
         color: #0f172a;
       }
 
+      .restaurant-name {
+        margin-top: 2px;
+        font-size: 18px;
+        font-weight: 900;
+        color: #0f172a;
+      }
+
       .menu-word {
-        margin-top: 6px;
+        margin-top: 10px;
         font-size: 13px;
         font-weight: 800;
         letter-spacing: 0.18em;
@@ -981,12 +987,12 @@ function buildPdfPrintHtml(params: {
       }
 
       .menu-title {
-        margin-top: 20px;
+        margin-top: 16px;
       }
 
       .menu-title h1 {
         margin: 0;
-        font-size: 30px;
+        font-size: 34px;
         line-height: 1.1;
         letter-spacing: -0.035em;
         font-weight: 950;
@@ -1193,11 +1199,12 @@ function buildPdfPrintHtml(params: {
           }
         </div>
 
+        <div class="restaurant-name">${restaurantName}</div>
         <div class="menu-word">Menu</div>
 
         <div class="menu-title">
           <h1>${menuName}</h1>
-          <p>Documento pronto per stampa o salvataggio in PDF</p>
+          <p>Proposta chiara per il cliente, facile da leggere e da stampare</p>
         </div>
       </section>
 
@@ -1240,6 +1247,7 @@ function buildPdfPrintHtml(params: {
   `;
 }
 function PrintOnlyMenuDocument({
+  restaurantName,
   logoUrl,
   menuName,
   clientName,
@@ -1324,11 +1332,9 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-hero {
-            padding: 26px 30px 22px;
+            padding: 30px 30px 24px;
             border-bottom: 1px solid #dbe4ee;
-            background:
-              radial-gradient(circle at top, rgba(14, 165, 233, 0.10), transparent 32%),
-              linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
             text-align: center;
           }
 
@@ -1341,17 +1347,17 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-logo-stage {
-            min-height: 74px;
-            margin: 14px auto 10px;
+            min-height: 120px;
+            margin: 0 auto 14px;
             display: flex;
             align-items: center;
             justify-content: center;
           }
 
           .wepax-print-logo {
-            width: 270px;
-            max-width: 72%;
-            max-height: 92px;
+            width: 360px;
+            max-width: 82%;
+            max-height: 126px;
             object-fit: contain;
           }
 
@@ -1359,8 +1365,8 @@ function PrintOnlyMenuDocument({
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 190px;
-            min-height: 62px;
+            min-width: 250px;
+            min-height: 92px;
             border: 1px solid #dbe4ee;
             border-radius: 18px;
             background: #ffffff;
@@ -1370,8 +1376,15 @@ function PrintOnlyMenuDocument({
             color: #0f172a;
           }
 
+          .wepax-print-restaurant-name {
+            margin-top: 2px;
+            font-size: 18px;
+            font-weight: 900;
+            color: #0f172a;
+          }
+
           .wepax-print-menu-word {
-            margin-top: 6px;
+            margin-top: 10px;
             font-size: 13px;
             font-weight: 800;
             letter-spacing: 0.18em;
@@ -1380,13 +1393,13 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-title {
-            margin-top: 20px;
+            margin-top: 16px;
             text-align: center;
           }
 
           .wepax-print-title h1 {
             margin: 0;
-            font-size: 30px;
+            font-size: 34px;
             line-height: 1.1;
             letter-spacing: -0.035em;
             font-weight: 950;
@@ -1588,11 +1601,14 @@ function PrintOnlyMenuDocument({
                 )}
               </div>
 
+              <div className="wepax-print-restaurant-name">
+                {restaurantName || "Il tuo ristorante"}
+              </div>
               <div className="wepax-print-menu-word">Menu</div>
 
               <div className="wepax-print-title">
                 <h1>{menuName || "Menu evento"}</h1>
-                <p>Documento pronto per stampa o salvataggio in PDF</p>
+                <p>Proposta chiara per il cliente, facile da leggere e da stampare</p>
               </div>
             </div>
 
@@ -2491,7 +2507,7 @@ export default function EventMenuBuilderPage() {
           new TableRow({
             children: [
               new TableCell({
-                width: { size: 18, type: WidthType.PERCENTAGE },
+                width: { size: 38, type: WidthType.PERCENTAGE },
                 borders: {
                   top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
                   bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
@@ -2506,7 +2522,7 @@ export default function EventMenuBuilderPage() {
                           new ImageRun({
                             type: logoAsset.type,
                             data: logoAsset.data,
-                            transformation: { width: 78, height: 78 },
+                            transformation: { width: 170, height: 92 },
                           }),
                         ],
                       }),
@@ -2525,7 +2541,7 @@ export default function EventMenuBuilderPage() {
                     ],
               }),
               new TableCell({
-                width: { size: 82, type: WidthType.PERCENTAGE },
+                width: { size: 62, type: WidthType.PERCENTAGE },
                 borders: {
                   top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
                   bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
@@ -3013,7 +3029,7 @@ export default function EventMenuBuilderPage() {
       />
 
       <div className="mx-auto max-w-7xl print:hidden">
-      <header className="mb-6 overflow-hidden rounded-[2.25rem] border border-white/10 bg-gradient-to-br from-slate-900/92 via-slate-950 to-black p-5 shadow-[0_24px_70px_rgba(0,0,0,0.24)] print:hidden">
+      <header className="mb-6 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] p-5 print:hidden">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <Link
@@ -3025,7 +3041,7 @@ export default function EventMenuBuilderPage() {
             </Link>
 
             <div className="mt-5 flex items-start gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-500/20 bg-cyan-500/12 text-cyan-100 shadow-[0_10px_30px_rgba(8,145,178,0.12)]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-500/20 bg-cyan-500/12 text-cyan-100">
                 <UtensilsCrossed className="h-5 w-5" />
               </div>
 
@@ -3178,8 +3194,54 @@ export default function EventMenuBuilderPage() {
         </section>
       )}
 
+      <section className="mb-6 grid gap-3 md:grid-cols-4 print:hidden">
+        {[
+          {
+            label: "Scheda evento",
+            value: linkedEventSheetId ? "Collegata" : "Da collegare",
+            ready: Boolean(linkedEventSheetId),
+          },
+          {
+            label: "Menu",
+            value: menuName.trim() ? "Nome pronto" : "Nome da inserire",
+            ready: Boolean(menuName.trim()),
+          },
+          {
+            label: "Prezzi",
+            value: quoteTotal > 0 ? formatEuro(quoteTotal) : "Da completare",
+            ready: quoteTotal > 0,
+          },
+          {
+            label: "Stampa",
+            value: resolvedRestaurantLogoUrl ? "Logo presente" : "Senza logo",
+            ready: Boolean(resolvedRestaurantLogoUrl),
+          },
+        ].map((item) => (
+          <div
+            key={item.label}
+            className={`rounded-2xl border p-4 ${
+              item.ready
+                ? "border-emerald-500/18 bg-emerald-500/[0.055]"
+                : "border-amber-500/18 bg-amber-500/[0.055]"
+            }`}
+          >
+            <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.16em] text-slate-400">
+              {item.ready ? (
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" />
+              ) : (
+                <AlertTriangle className="h-3.5 w-3.5 text-amber-200" />
+              )}
+              {item.label}
+            </div>
+            <div className="mt-2 text-sm font-black text-slate-50">
+              {item.value}
+            </div>
+          </div>
+        ))}
+      </section>
+
            {!linkedEventSheetId ? (
-        <section className="mb-6 rounded-[2rem] border border-amber-500/20 bg-gradient-to-br from-amber-500/10 to-orange-500/5 p-5 print:hidden">
+        <section className="mb-6 rounded-2xl border border-white/10 bg-white/[0.035] p-5 print:hidden">
           <div className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-amber-200">
             <UserPlus2 className="h-4 w-4" />
             Collega una scheda evento
@@ -3190,7 +3252,7 @@ export default function EventMenuBuilderPage() {
             creare una nuova scheda se il cliente non è ancora registrato.
           </p>
 
-          <div className="rounded-[1.6rem] border border-cyan-400/15 bg-cyan-500/[0.055] p-4">
+          <div className="rounded-2xl border border-cyan-400/15 bg-cyan-500/[0.055] p-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div>
                 <div className="text-sm font-black text-cyan-100">
@@ -3372,7 +3434,7 @@ export default function EventMenuBuilderPage() {
 
       <section className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
         <div className="space-y-5">
-          <section className="rounded-[2rem] border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+          <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
             <div className="mb-4 text-xs uppercase tracking-[0.18em] text-cyan-300">
               Dati menu
             </div>
@@ -3416,7 +3478,7 @@ export default function EventMenuBuilderPage() {
             </label>
           </section>
 
-          <section className="rounded-[2rem] border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.055] via-white/[0.03] to-white/[0.02] p-5">
+          <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-emerald-200">
@@ -3497,7 +3559,7 @@ export default function EventMenuBuilderPage() {
             </div>
           </section>
 
-          <section className="rounded-[2rem] border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.05] via-white/[0.03] to-white/[0.02] p-5">
+          <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <div className="text-xs uppercase tracking-[0.18em] text-emerald-200">
@@ -3550,7 +3612,7 @@ export default function EventMenuBuilderPage() {
         </div>
 
         <aside className="space-y-5">
-          <section className="rounded-[2rem] border border-fuchsia-500/15 bg-gradient-to-br from-fuchsia-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+          <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
             <div className="mb-4 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
               Riepilogo
             </div>
@@ -3669,7 +3731,7 @@ export default function EventMenuBuilderPage() {
             </div>
           </section>
 
-          <section className="rounded-[2rem] border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.05] via-white/[0.03] to-white/[0.02] p-5">
+          <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
             <div className="mb-4 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-cyan-200">
               <WalletCards className="h-4 w-4" />
               Anteprima

@@ -459,43 +459,42 @@ body {
 }
 
 .print-hero {
-  padding: 28px 32px 26px;
+  padding: 30px 32px 24px;
   border-bottom: 1px solid #dbe4ee;
-  background:
-    radial-gradient(circle at top right, rgba(14, 165, 233, 0.10), transparent 30%),
-    radial-gradient(circle at top left, rgba(16, 185, 129, 0.08), transparent 28%),
-    linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 }
 
 .print-brand {
-  display: grid;
-  grid-template-columns: 180px 1fr;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 26px;
+  text-align: center;
+  gap: 8px;
 }
 
 .print-logo-wrap {
-  width: 180px;
-  height: 96px;
+  width: min(360px, 82%);
+  min-height: 120px;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   overflow: hidden;
 }
 
 .print-logo {
-  width: 170px !important;
-  height: 90px !important;
+  width: 360px !important;
+  max-width: 100% !important;
+  height: 126px !important;
   object-fit: contain;
-  object-position: left center;
+  object-position: center;
 }
 
 .print-logo-fallback {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 150px;
-  height: 74px;
+  width: 250px;
+  height: 92px;
   border-radius: 20px;
   border: 1px solid #dbe4ee;
   background: #ffffff;
@@ -514,8 +513,8 @@ body {
 }
 
 .print-restaurant {
-  margin-top: 8px;
-  font-size: 32px;
+  margin-top: 4px;
+  font-size: 22px;
   line-height: 1.05;
   font-weight: 950;
   color: #0f172a;
@@ -528,13 +527,13 @@ body {
 }
 
 .print-title {
-  margin-top: 30px;
-  text-align: left;
+  margin-top: 24px;
+  text-align: center;
 }
 
 .print-title h1 {
   margin: 0;
-  font-size: 34px;
+  font-size: 36px;
   line-height: 1.12;
   letter-spacing: -0.035em;
   font-weight: 950;
@@ -931,8 +930,8 @@ body {
                         <Image
                           src={restaurantLogoUrl}
                           alt="Logo ristorante"
-                          width={170}
-                          height={90}
+                          width={360}
+                          height={126}
                           className="print-logo"
                           unoptimized
                         />
@@ -947,14 +946,14 @@ body {
                         {restaurantName || "Ristorante"}
                       </div>
                       <div className="print-subtitle">
-                        Menu preparato per l’evento
+                        Proposta chiara per il cliente, facile da leggere e da stampare
                       </div>
                     </div>
                   </div>
 
                   <div className="print-title">
                     <h1>{safeStr(menuRow.name, 220) || "Menu evento"}</h1>
-                    <p>Documento pronto per stampa o salvataggio in PDF</p>
+                    <p>Menu, dati evento e riepilogo economico in un solo foglio ordinato</p>
                   </div>
                 </div>
 
