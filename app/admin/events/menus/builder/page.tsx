@@ -1876,6 +1876,12 @@ export default function EventMenuBuilderPage() {
   const initialChildren = safeValue(sp.get("children"));
   const initialAdultPrice = safeValue(sp.get("adultPrice"));
   const initialChildPrice = safeValue(sp.get("childPrice"));
+  const initialMenuName = safeValue(sp.get("menuName"));
+  const initialMenuNotes = safeValue(sp.get("menuNotes"));
+  const initialItems = safeValue(sp.get("items"))
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .filter(Boolean);
 
   const activeRestaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId || s?.restaurant_id || s?.selectedRestaurantId || "")
@@ -1923,14 +1929,19 @@ export default function EventMenuBuilderPage() {
   const [restaurantProfileLoading, setRestaurantProfileLoading] = useState(false);
 
   const initialTitle = useMemo(() => {
+    if (initialMenuName) return initialMenuName;
     if (displayClientName) return `Menu evento • ${displayClientName}`;
     if (template?.name) return `${template.name} • Personalizzato`;
     return "Nuovo menu evento";
-  }, [displayClientName, template]);
+  }, [displayClientName, initialMenuName, template]);
 
   const [menuName, setMenuName] = useState(initialTitle);
-  const [menuNotes, setMenuNotes] = useState(template?.notes || "");
-  const [items, setItems] = useState<string[]>(template?.items || [""]);
+  const [menuNotes, setMenuNotes] = useState(
+    initialMenuNotes || template?.notes || "",
+  );
+  const [items, setItems] = useState<string[]>(
+    initialItems.length ? initialItems : template?.items || [""],
+  );
   const [restaurantId, setRestaurantId] = useState("");
   const [existingMenuId, setExistingMenuId] = useState("");
   const [loadingExisting, setLoadingExisting] = useState(false);

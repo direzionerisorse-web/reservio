@@ -594,3 +594,4 @@ Nota Events Agenda del 2026-04-29:
 - Dopo `W.events.menu.1`, mantenere il builder menu come flusso da banco: cliente, menu, prezzi, documento. Evitare ritorno a troppe card/stati.
 - PDF/stampa menu: A4 compatto, logo controllato, niente frasi di sviluppo o rumore, titolo cliente piccolo e leggibile.
 - Dopo `W.events.menu.2`, la pagina lista menu deve restare selettore: menu a sinistra, dettaglio al centro. Non reintrodurre griglie di menu completi che obbligano il ristoratore a leggere tutto insieme.
+- Dopo `W.events.menu.3`, le basi menu sono gestibili dal ristoratore. Nuovo/modifica/elimina devono restare semplici e senza passaggi da sviluppatore; il builder deve ricevere la base scelta completa.

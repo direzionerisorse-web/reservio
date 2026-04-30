@@ -201,3 +201,5 @@ The later Events hub visual correction is UI-only too: it changes priority hiera
 After `W.events.menu.1`, menu builder and print/PDF changes are UI/document-output only. They do not change governed labor source/schema data, payroll truth, CCNL gates, exports for labor, absence entitlement, or consultant guardrails.
 
 After `W.events.menu.2`, the menu-list selector change on `/admin/events/menus` is UI-only. It changes navigation and readability only, with no impact on governed labor data, payroll truth, labor exports, CCNL gates, absence entitlement, or consultant guardrails.
+
+After `W.events.menu.3`, local menu-base creation/edit/delete is still UI/menu-template behavior only. It stores restaurant menu bases in browser-local state and passes menu text/prices to the builder; it does not affect governed labor data, payroll truth, CCNL gates, labor exports, absence entitlement, or consultant guardrails.

@@ -1,7 +1,6 @@
 // app/admin/events/menus/page.tsx
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -16,6 +15,8 @@ import {
   Wine,
   Calculator,
   Store,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -47,6 +48,18 @@ type RestaurantProfileResponse = {
   ok?: boolean;
   restaurant?: RestaurantProfile | null;
   error?: string;
+};
+
+type MenuDraft = {
+  id: string;
+  name: string;
+  target: string;
+  adultPrice: string;
+  childPrice: string;
+  sampleAdults: string;
+  sampleChildren: string;
+  notes: string;
+  itemsText: string;
 };
 
 const MENU_TEMPLATES: MenuTemplate[] = [
@@ -131,6 +144,12 @@ function safeText(value: unknown) {
   return String(value || "").trim();
 }
 
+function safeNumber(value: unknown, fallback = 0) {
+  const raw = safeText(value).replace(",", ".");
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
 function formatEuro(value: number) {
   return new Intl.NumberFormat("it-IT", {
     style: "currency",
@@ -151,6 +170,83 @@ function getSampleTotal(menu: MenuTemplate) {
   return menu.sampleAdults * menu.adultPrice + menu.sampleChildren * menu.childPrice;
 }
 
+function makeMenuDraft(menu?: MenuTemplate): MenuDraft {
+  if (!menu) {
+    return {
+      id: "",
+      name: "",
+      target: "",
+      adultPrice: "0",
+      childPrice: "0",
+      sampleAdults: "20",
+      sampleChildren: "0",
+      notes: "",
+      itemsText: "",
+    };
+  }
+
+  return {
+    id: menu.id,
+    name: menu.name,
+    target: menu.target,
+    adultPrice: String(menu.adultPrice),
+    childPrice: String(menu.childPrice),
+    sampleAdults: String(menu.sampleAdults),
+    sampleChildren: String(menu.sampleChildren),
+    notes: menu.notes,
+    itemsText: menu.items.join("\n"),
+  };
+}
+
+function menuFromDraft(draft: MenuDraft): MenuTemplate {
+  const name = safeText(draft.name) || "Menu senza nome";
+  const id =
+    safeText(draft.id) ||
+    `menu-personale-${Date.now().toString(36)}-${Math.random()
+      .toString(36)
+      .slice(2, 7)}`;
+  const items = draft.itemsText
+    .split(/\r?\n/)
+    .map((item) => safeText(item))
+    .filter(Boolean);
+
+  return {
+    id,
+    name,
+    kind: "custom",
+    target: safeText(draft.target) || "Evento su misura",
+    adultPrice: safeNumber(draft.adultPrice),
+    childPrice: safeNumber(draft.childPrice),
+    sampleAdults: Math.max(0, Math.round(safeNumber(draft.sampleAdults, 20))),
+    sampleChildren: Math.max(0, Math.round(safeNumber(draft.sampleChildren))),
+    notes: safeText(draft.notes) || "Proposta personalizzata del ristorante.",
+    items: items.length ? items : ["Voce menu da completare"],
+  };
+}
+
+function normalizeStoredMenu(value: unknown): MenuTemplate | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Partial<MenuTemplate>;
+  const id = safeText(row.id);
+  const name = safeText(row.name);
+  if (!id || !name) return null;
+
+  return {
+    id,
+    name,
+    kind: "custom",
+    target: safeText(row.target) || "Evento su misura",
+    adultPrice: safeNumber(row.adultPrice),
+    childPrice: safeNumber(row.childPrice),
+    sampleAdults: Math.max(0, Math.round(safeNumber(row.sampleAdults, 20))),
+    sampleChildren: Math.max(0, Math.round(safeNumber(row.sampleChildren))),
+    notes: safeText(row.notes) || "Proposta personalizzata del ristorante.",
+    items: Array.isArray(row.items)
+      ? row.items.map((item) => safeText(item)).filter(Boolean)
+      : ["Voce menu da completare"],
+  };
+}
+
 function getBuilderHref(menu: MenuTemplate) {
   const qp = new URLSearchParams();
   qp.set("template", menu.id);
@@ -159,6 +255,9 @@ function getBuilderHref(menu: MenuTemplate) {
   qp.set("childPrice", String(menu.childPrice));
   qp.set("adults", String(menu.sampleAdults));
   qp.set("children", String(menu.sampleChildren));
+  qp.set("menuName", menu.name);
+  qp.set("menuNotes", menu.notes);
+  qp.set("items", menu.items.join("\n"));
 
   return `/admin/events/menus/builder?${qp.toString()}`;
 }
@@ -240,7 +339,15 @@ function DetailMetric({
   );
 }
 
-function MenuDetail({ menu }: { menu: MenuTemplate }) {
+function MenuDetail({
+  menu,
+  onEdit,
+  onDelete,
+}: {
+  menu: MenuTemplate;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   const sampleTotal = getSampleTotal(menu);
 
   return (
@@ -260,6 +367,22 @@ function MenuDetail({ menu }: { menu: MenuTemplate }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onEdit}
+            className="inline-flex items-center gap-2 rounded-lg bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-100 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09]"
+          >
+            <PenSquare className="h-4 w-4" />
+            Modifica
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            className="inline-flex items-center gap-2 rounded-lg bg-rose-300/10 px-4 py-2 text-sm font-semibold text-rose-100 ring-1 ring-rose-300/18 transition hover:bg-rose-300/15"
+          >
+            <Trash2 className="h-4 w-4" />
+            Elimina
+          </button>
           <Link
             href={`/admin/events/menus/builder?template=${encodeURIComponent(
               menu.id,
@@ -354,6 +477,140 @@ function MenuDetail({ menu }: { menu: MenuTemplate }) {
   );
 }
 
+function MenuEditor({
+  draft,
+  onChange,
+  onCancel,
+  onSave,
+}: {
+  draft: MenuDraft;
+  onChange: (draft: MenuDraft) => void;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  function setField<K extends keyof MenuDraft>(key: K, value: MenuDraft[K]) {
+    onChange({ ...draft, [key]: value });
+  }
+
+  return (
+    <section className="mt-5 rounded-lg border border-cyan-300/18 bg-cyan-300/[0.045] p-5">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-[0.08em] text-cyan-100">
+            Base menu
+          </div>
+          <h2 className="mt-1 text-xl font-semibold text-slate-50">
+            {draft.id ? "Modifica menu" : "Nuovo menu"}
+          </h2>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-100 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09]"
+          >
+            Annulla
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            className="rounded-lg bg-cyan-300/12 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/18"
+          >
+            Salva menu
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <label className="flex flex-col gap-2">
+          <span className="text-sm text-slate-300">Nome menu</span>
+          <input
+            value={draft.name}
+            onChange={(e) => setField("name", e.target.value)}
+            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+            placeholder="Es. Menu cresima famiglia Rossi"
+          />
+        </label>
+
+        <label className="flex flex-col gap-2">
+          <span className="text-sm text-slate-300">Adatto per</span>
+          <input
+            value={draft.target}
+            onChange={(e) => setField("target", e.target.value)}
+            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+            placeholder="Es. Comunioni / eventi famiglia"
+          />
+        </label>
+      </div>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-4">
+        <label className="flex flex-col gap-2">
+          <span className="text-sm text-slate-300">Prezzo adulto</span>
+          <input
+            value={draft.adultPrice}
+            onChange={(e) => setField("adultPrice", e.target.value)}
+            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none"
+            inputMode="decimal"
+          />
+        </label>
+
+        <label className="flex flex-col gap-2">
+          <span className="text-sm text-slate-300">Prezzo bambino</span>
+          <input
+            value={draft.childPrice}
+            onChange={(e) => setField("childPrice", e.target.value)}
+            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none"
+            inputMode="decimal"
+          />
+        </label>
+
+        <label className="flex flex-col gap-2">
+          <span className="text-sm text-slate-300">Adulti esempio</span>
+          <input
+            value={draft.sampleAdults}
+            onChange={(e) => setField("sampleAdults", e.target.value)}
+            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none"
+            inputMode="numeric"
+          />
+        </label>
+
+        <label className="flex flex-col gap-2">
+          <span className="text-sm text-slate-300">Bambini esempio</span>
+          <input
+            value={draft.sampleChildren}
+            onChange={(e) => setField("sampleChildren", e.target.value)}
+            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none"
+            inputMode="numeric"
+          />
+        </label>
+      </div>
+
+      <label className="mt-4 flex flex-col gap-2">
+        <span className="text-sm text-slate-300">Descrizione breve</span>
+        <textarea
+          value={draft.notes}
+          onChange={(e) => setField("notes", e.target.value)}
+          rows={3}
+          className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+          placeholder="Una proposta chiara e facile da gestire in servizio."
+        />
+      </label>
+
+      <label className="mt-4 flex flex-col gap-2">
+        <span className="text-sm text-slate-300">Portate, una per riga</span>
+        <textarea
+          value={draft.itemsText}
+          onChange={(e) => setField("itemsText", e.target.value)}
+          rows={7}
+          className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+          placeholder={"Antipasto servito\nPrimo stagionale\nSecondo con contorno\nDessert"}
+        />
+      </label>
+    </section>
+  );
+}
+
 export default function EventsMenusPage() {
   const restaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId ||
@@ -368,13 +625,29 @@ export default function EventsMenusPage() {
   const [restaurantProfile, setRestaurantProfile] =
     useState<RestaurantProfile | null>(null);
   const [restaurantLoading, setRestaurantLoading] = useState(false);
+  const [customMenus, setCustomMenus] = useState<MenuTemplate[]>([]);
+  const [hiddenStandardIds, setHiddenStandardIds] = useState<string[]>([]);
+  const [editingDraft, setEditingDraft] = useState<MenuDraft | null>(null);
+  const [logoFailed, setLogoFailed] = useState(false);
 
-  const standardMenus = useMemo(
+  const systemMenus = useMemo(
     () => MENU_TEMPLATES.filter((x) => x.kind === "standard"),
     [],
   );
+  const standardIds = useMemo(
+    () => new Set(systemMenus.map((menu) => menu.id)),
+    [systemMenus],
+  );
+  const standardMenus = useMemo(() => {
+    const customById = new Map(customMenus.map((menu) => [menu.id, menu]));
+    const visibleSystemMenus = systemMenus
+      .filter((menu) => !hiddenStandardIds.includes(menu.id))
+      .map((menu) => customById.get(menu.id) || menu);
+    const newCustomMenus = customMenus.filter((menu) => !standardIds.has(menu.id));
+    return [...visibleSystemMenus, ...newCustomMenus];
+  }, [customMenus, hiddenStandardIds, standardIds, systemMenus]);
   const [selectedMenuId, setSelectedMenuId] = useState(
-    standardMenus[0]?.id || "",
+    systemMenus[0]?.id || "",
   );
 
   const selectedMenu = useMemo(
@@ -393,6 +666,92 @@ export default function EventsMenusPage() {
     () => safeText(restaurantProfile?.logo_url),
     [restaurantProfile],
   );
+  const menuStorageKey = useMemo(
+    () => `wepax:event-menu-bases:${rid || "default"}`,
+    [rid],
+  );
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [restaurantLogoUrl]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(menuStorageKey);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const nextCustom = Array.isArray(parsed?.customMenus)
+        ? parsed.customMenus
+            .map((item: unknown) => normalizeStoredMenu(item))
+            .filter((item: MenuTemplate | null): item is MenuTemplate => item !== null)
+        : [];
+      const nextHidden = Array.isArray(parsed?.hiddenStandardIds)
+        ? parsed.hiddenStandardIds.map((id: unknown) => safeText(id)).filter(Boolean)
+        : [];
+
+      setCustomMenus(nextCustom);
+      setHiddenStandardIds(nextHidden);
+    } catch {
+      setCustomMenus([]);
+      setHiddenStandardIds([]);
+    }
+  }, [menuStorageKey]);
+
+  useEffect(() => {
+    if (!standardMenus.length) {
+      setSelectedMenuId("");
+      return;
+    }
+
+    if (!standardMenus.some((menu) => menu.id === selectedMenuId)) {
+      setSelectedMenuId(standardMenus[0].id);
+    }
+  }, [selectedMenuId, standardMenus]);
+
+  function persistMenuLibrary(
+    nextCustomMenus: MenuTemplate[],
+    nextHiddenStandardIds: string[],
+  ) {
+    setCustomMenus(nextCustomMenus);
+    setHiddenStandardIds(nextHiddenStandardIds);
+    window.localStorage.setItem(
+      menuStorageKey,
+      JSON.stringify({
+        customMenus: nextCustomMenus,
+        hiddenStandardIds: nextHiddenStandardIds,
+      }),
+    );
+  }
+
+  function openNewMenuEditor() {
+    setEditingDraft(makeMenuDraft());
+  }
+
+  function openEditMenuEditor(menu: MenuTemplate) {
+    setEditingDraft(makeMenuDraft(menu));
+  }
+
+  function saveMenuDraft() {
+    if (!editingDraft) return;
+    const nextMenu = menuFromDraft(editingDraft);
+    const nextCustomMenus = [
+      ...customMenus.filter((menu) => menu.id !== nextMenu.id),
+      nextMenu,
+    ];
+    const nextHidden = hiddenStandardIds.filter((id) => id !== nextMenu.id);
+    persistMenuLibrary(nextCustomMenus, nextHidden);
+    setSelectedMenuId(nextMenu.id);
+    setEditingDraft(null);
+  }
+
+  function deleteMenu(menu: MenuTemplate) {
+    const isSystemMenu = standardIds.has(menu.id);
+    const nextCustomMenus = customMenus.filter((item) => item.id !== menu.id);
+    const nextHidden = isSystemMenu
+      ? Array.from(new Set([...hiddenStandardIds, menu.id]))
+      : hiddenStandardIds;
+    persistMenuLibrary(nextCustomMenus, nextHidden);
+    setEditingDraft(null);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -461,14 +820,13 @@ export default function EventsMenusPage() {
 
             <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.07] ring-1 ring-white/[0.1]">
-                {restaurantLogoUrl ? (
-                  <Image
+                {restaurantLogoUrl && !logoFailed ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
                     src={restaurantLogoUrl}
                     alt={`Logo ${restaurantName}`}
-                    width={88}
-                    height={88}
                     className="h-full w-full object-contain p-2"
-                    priority
+                    onError={() => setLogoFailed(true)}
                   />
                 ) : (
                   <Store className="h-9 w-9 text-cyan-100" />
@@ -495,13 +853,14 @@ export default function EventsMenusPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Link
-              href="/admin/events/menus/builder?mode=custom"
+            <button
+              type="button"
+              onClick={openNewMenuEditor}
               className="inline-flex items-center gap-2 rounded-lg bg-cyan-300/10 px-4 py-3 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/16"
             >
-              <PenSquare className="h-4 w-4" />
-              Crea menu su misura
-            </Link>
+              <Plus className="h-4 w-4" />
+              Nuovo menu
+            </button>
 
             <Link
               href="/admin/events/manage"
@@ -538,6 +897,25 @@ export default function EventsMenusPage() {
             </div>
           </div>
 
+          <button
+            type="button"
+            onClick={openNewMenuEditor}
+            className="mb-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-300/10 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/20 transition hover:bg-cyan-300/15"
+          >
+            <Plus className="h-4 w-4" />
+            Crea nuova base
+          </button>
+
+          {hiddenStandardIds.length ? (
+            <button
+              type="button"
+              onClick={() => persistMenuLibrary(customMenus, [])}
+              className="mb-3 inline-flex w-full items-center justify-center rounded-lg bg-white/[0.045] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08]"
+            >
+              Ripristina basi iniziali
+            </button>
+          ) : null}
+
           <div className="space-y-2">
             {standardMenus.map((menu) => (
               <MenuListButton
@@ -547,6 +925,11 @@ export default function EventsMenusPage() {
                 onClick={() => setSelectedMenuId(menu.id)}
               />
             ))}
+            {!standardMenus.length ? (
+              <div className="rounded-lg border border-dashed border-white/10 bg-black/10 p-4 text-sm leading-5 text-slate-400">
+                Non hai basi menu attive. Crea una nuova base per partire.
+              </div>
+            ) : null}
           </div>
 
           <div className="mt-4 rounded-lg border border-cyan-300/14 bg-cyan-300/[0.045] p-3">
@@ -562,7 +945,22 @@ export default function EventsMenusPage() {
         </aside>
 
         <div className="min-w-0">
-          {selectedMenu ? <MenuDetail menu={selectedMenu} /> : null}
+          {selectedMenu ? (
+            <MenuDetail
+              menu={selectedMenu}
+              onEdit={() => openEditMenuEditor(selectedMenu)}
+              onDelete={() => deleteMenu(selectedMenu)}
+            />
+          ) : null}
+
+          {editingDraft ? (
+            <MenuEditor
+              draft={editingDraft}
+              onChange={setEditingDraft}
+              onCancel={() => setEditingDraft(null)}
+              onSave={saveMenuDraft}
+            />
+          ) : null}
 
           <section className="mt-5 rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
