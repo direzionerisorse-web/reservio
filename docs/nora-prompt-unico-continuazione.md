@@ -596,3 +596,4 @@ Nota Events Agenda del 2026-04-29:
 - Dopo `W.events.menu.2`, la pagina lista menu deve restare selettore: menu a sinistra, dettaglio al centro. Non reintrodurre griglie di menu completi che obbligano il ristoratore a leggere tutto insieme.
 - Dopo `W.events.menu.3`, le basi menu sono gestibili dal ristoratore. Nuovo/modifica/elimina devono restare semplici e senza passaggi da sviluppatore; il builder deve ricevere la base scelta completa.
 - Dopo `W.events.menu.builder.1`, il builder deve restare `compila a sinistra, guarda il documento cliente a destra`. La destra non e una dashboard: e la proposta leggibile da stampare o mandare.
+- Dopo `W.events.menu.share.1`, WhatsApp/email nel builder sono invii assistiti: testo pronto e contatto cliente, ma niente promessa di allegato automatico finche non esiste un canale server governato.

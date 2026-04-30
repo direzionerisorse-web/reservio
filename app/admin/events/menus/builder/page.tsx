@@ -32,6 +32,8 @@ import {
   AlertTriangle,
   UserPlus2,
   FileDown,
+  Mail,
+  MessageCircle,
   Calculator,
   WalletCards,
   BadgeEuro,
@@ -379,6 +381,40 @@ function formatEventDate(value: string) {
     month: "long",
     year: "numeric",
   }).format(date);
+}
+
+function normalizePhoneForShare(phoneRaw: string | null | undefined) {
+  const raw = String(phoneRaw || "").trim();
+  if (!raw) return "";
+
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return "";
+
+  if (raw.startsWith("+")) return digits;
+  if (digits.startsWith("39")) return digits;
+  return `39${digits}`;
+}
+
+function getWhatsAppShareHref(phoneRaw: string | null | undefined, text: string) {
+  const phone = normalizePhoneForShare(phoneRaw);
+  if (!phone) return "";
+
+  return `https://wa.me/${phone}?text=${encodeURIComponent(text.trim())}`;
+}
+
+function getMailShareHref(
+  emailRaw: string | null | undefined,
+  subject: string,
+  body: string,
+) {
+  const email = String(emailRaw || "").trim();
+  if (!email) return "";
+
+  const qp = new URLSearchParams();
+  qp.set("subject", subject.trim());
+  qp.set("body", body.trim());
+
+  return `mailto:${email}?${qp.toString()}`;
 }
 
 function sanitizeFileName(value: string) {
@@ -3064,6 +3100,30 @@ export default function EventMenuBuilderPage() {
   }
 
   const saveLabel = existingMenuId ? "Aggiorna menu" : "Salva menu";
+  const shareClientName =
+    displayClientName || quickFullName || "cliente";
+  const shareEventDate = formatEventDate(displayEventDate || quickEventDate);
+  const shareGuests =
+    displayGuests ||
+    (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "") ||
+    "da definire";
+  const shareTotal = quoteTotal > 0 ? formatEuro(quoteTotal) : "da definire";
+  const shareSubject = `Proposta menu ${menuName || "evento"}`;
+  const shareBody = [
+    `Ciao ${shareClientName},`,
+    "",
+    `ti mando la proposta menu per ${shareEventDate}.`,
+    `Menu: ${menuName || "Menu evento"}`,
+    `Persone: ${shareGuests}`,
+    `Totale indicativo: ${shareTotal}`,
+    "",
+    "Ti allego la proposta completa in PDF.",
+    "",
+    `A presto,`,
+    resolvedRestaurantName,
+  ].join("\n");
+  const shareWhatsAppHref = getWhatsAppShareHref(quickPhone, shareBody);
+  const shareEmailHref = getMailShareHref(quickEmail, shareSubject, shareBody);
 
   return (
     <>
@@ -3698,6 +3758,48 @@ export default function EventMenuBuilderPage() {
             </div>
 
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              {shareWhatsAppHref ? (
+                <Link
+                  href={shareWhatsAppHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  WhatsApp cliente
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2 text-sm font-semibold text-slate-500"
+                  title="Manca il telefono cliente"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  WhatsApp cliente
+                </button>
+              )}
+
+              {shareEmailHref ? (
+                <Link
+                  href={shareEmailHref}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/15"
+                >
+                  <Mail className="h-4 w-4" />
+                  Email cliente
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2 text-sm font-semibold text-slate-500"
+                  title="Manca l'email cliente"
+                >
+                  <Mail className="h-4 w-4" />
+                  Email cliente
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => window.print()}
