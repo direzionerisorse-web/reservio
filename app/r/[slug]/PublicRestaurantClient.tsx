@@ -1258,6 +1258,19 @@ function displaySafeText(value: string | null | undefined, fallback = "—") {
   return raw.length > 160 ? `${raw.slice(0, 157)}…` : raw;
 }
 
+function preferredAreaLabel(lang: Lang) {
+  const labels: Record<Lang, string> = {
+    it: "Area preferita",
+    en: "Preferred area",
+    es: "Área preferida",
+    fr: "Zone souhaitée",
+    de: "Bevorzugter Bereich",
+    "pt-BR": "Área preferida",
+  };
+
+  return labels[lang] ?? labels.it;
+}
+
 type PublicOpeningDayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
 const PUBLIC_OPENING_DAY_ORDER: PublicOpeningDayKey[] = [
@@ -1630,17 +1643,18 @@ const termsUrl = useMemo(() => {
   }, [slug]);
 
   useEffect(() => {
-    if (bookingMode === "event") {
-      setAreaId("");
-      return;
-    }
-
     if (selectableAreas.length === 0) {
       setAreaId("");
       return;
     }
 
     const stillValid = selectableAreas.some((x) => x.id === areaId);
+
+    if (bookingMode === "event") {
+      if (areaId && !stillValid) setAreaId("");
+      return;
+    }
+
     if (!stillValid) setAreaId(selectableAreas[0].id);
   }, [selectableAreas, areaId, bookingMode]);
 
@@ -1801,16 +1815,16 @@ const termsUrl = useMemo(() => {
           hp: honeypot || "",
           privacy_consent: consentPrivacy,
           marketing_consent: consentMarketing,
-          area_id: null as string | null,
-          area: null as string | null,
+          area_id: areaId || null,
+          area: areaName || null,
           lang,
           meta: {
             reservation_kind: "event",
             service_period: null,
             privacy_consent: consentPrivacy,
             marketing_consent: consentMarketing,
-            area_id: null,
-            area: null,
+            area_id: areaId || null,
+            area: areaName || null,
             event_type: et || null,
           },
         };
@@ -2184,68 +2198,51 @@ const termsUrl = useMemo(() => {
 
         <section className="mt-5">
           <div className={cn(panelClass(), "p-4 sm:p-6")}>
-            <div className="grid gap-5 border-b border-white/10 pb-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-              <div>
+                       <div className="border-b border-white/10 pb-5">
+              <div className="max-w-3xl">
                 <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-amber-200/70">
                   {t.reservationFlow}
                 </div>
                 <h2
-                  className="mt-2 text-[1.85rem] font-semibold tracking-tight text-white"
+                  className="mt-2 text-[1.9rem] font-semibold tracking-tight text-white sm:text-[2.15rem]"
                   style={brandNameStyle}
                 >
                   {bookingMode === "event" ? t.quoteBannerTitle : t.book}
                 </h2>
-                <p className="mt-1.5 max-w-2xl text-sm leading-6 text-white/58">
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-white/62 sm:text-[15px]">
                   {bookingMode === "event"
                     ? t.quoteBannerHint
                     : "Scegli data, orario disponibile e dettagli della prenotazione. La conferma arriva solo dopo l’invio."}
                 </p>
               </div>
 
-              <div className="rounded-[1rem] border border-cyan-300/22 bg-cyan-400/[0.08] p-4 shadow-[0_0_26px_rgba(34,211,238,0.10)]">
-                <div className="flex items-start gap-3">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-cyan-200/28 bg-cyan-300/12 text-cyan-100">
-                    <Clock3 className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <div className="text-[12px] font-bold uppercase tracking-[0.14em] text-cyan-100">
-                      {bookingMode === "event" ? "Richiesta in corso" : "Disponibilità reale"}
-                    </div>
-                    <div className="mt-1 text-sm leading-5 text-white/68">
-                      {bookingMode === "event"
-                        ? "Compila i dettagli e invia la richiesta al locale."
-                        : "Scegli un orario disponibile e completa i dati."}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setBookingMode("service")}
+                  className={cn(
+                    "inline-flex h-14 w-full items-center justify-center rounded-[1rem] border px-5 text-center text-sm font-semibold transition sm:h-15 sm:text-[15px]",
+                    bookingMode === "service"
+                      ? "border-amber-200/36 bg-[radial-gradient(circle_at_20%_20%,rgba(245,158,11,0.22),rgba(245,158,11,0.10)_40%,rgba(255,255,255,0.02)_100%)] text-amber-50 shadow-[0_14px_34px_rgba(245,158,11,0.14)]"
+                      : "border-white/12 bg-white/[0.035] text-white/82 hover:border-white/22 hover:bg-white/[0.06] hover:text-white",
+                  )}
+                >
+                  {t.bookingReservation}
+                </button>
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setBookingMode("service")}
-                className={cn(
-                  "rounded-full border px-4 py-2 text-xs font-semibold transition",
-                  bookingMode === "service"
-                    ? "border-amber-200/36 bg-amber-300/14 text-amber-50"
-                    : "border-white/10 bg-white/[0.035] text-white/58 hover:text-white",
-                )}
-              >
-                {t.bookingReservation}
-              </button>
-              <button
-                type="button"
-                onClick={() => setBookingMode("event")}
-                className={cn(
-                  "rounded-full border px-4 py-2 text-xs font-semibold transition",
-                  bookingMode === "event"
-                    ? "border-amber-200/36 bg-amber-300/14 text-amber-50"
-                    : "border-white/10 bg-white/[0.035] text-white/58 hover:text-white",
-                )}
-              >
-                {t.bookingEvent}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setBookingMode("event")}
+                  className={cn(
+                    "inline-flex h-14 w-full items-center justify-center rounded-[1rem] border px-5 text-center text-sm font-semibold transition sm:h-15 sm:text-[15px]",
+                    bookingMode === "event"
+                      ? "border-amber-200/36 bg-[radial-gradient(circle_at_20%_20%,rgba(245,158,11,0.22),rgba(245,158,11,0.10)_40%,rgba(255,255,255,0.02)_100%)] text-amber-50 shadow-[0_14px_34px_rgba(245,158,11,0.14)]"
+                      : "border-white/12 bg-white/[0.035] text-white/82 hover:border-white/22 hover:bg-white/[0.06] hover:text-white",
+                  )}
+                >
+                  {t.bookingEvent}
+                </button>
+              </div>
             </div>
 
             {error ? (
@@ -2402,47 +2399,53 @@ const termsUrl = useMemo(() => {
 
                 <div className="rounded-[1rem] border border-white/10 bg-[#0a1118]/84 px-3.5 py-3.5">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/46">
-                    Tavolo
+                    {t.total}
                   </div>
-                  <div className="mt-1 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-medium text-white/92">Tavolo preferito</div>
-                      <div className="mt-0.5 text-xs text-white/48">Nessuna preferenza</div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 rotate-90 text-white/70" />
+                  <div className="mt-1 text-lg font-semibold text-white">
+                    {pax} {bookingMode === "event" ? t.participants : t.covers}
+                  </div>
+                  <div className="mt-1.5 text-xs leading-5 text-white/50">
+                    {t.adults}: {adults} · {t.children}: {children}
+                    {bookingMode === "service" && areaName
+                      ? ` · ${t.area}: ${areaName}`
+                      : ""}
                   </div>
                 </div>
               </section>
 
-              {bookingMode === "service" ? (
-                <section>
-                  <label className={formLabelClass()}>{t.area}</label>
+              <section>
+                <label className={formLabelClass()}>
+                  {bookingMode === "event" ? preferredAreaLabel(lang) : t.area}
+                </label>
 
-                  {loadingAreas ? (
-                    <div className="flex items-center gap-2 rounded-[0.95rem] border border-white/10 bg-white/[0.035] px-4 py-4 text-sm text-white/52">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      {t.loadingAreas}
-                    </div>
-                  ) : selectableAreas.length === 0 ? (
-                    <div className="rounded-[0.95rem] border border-white/10 bg-white/[0.035] p-4 text-sm text-white/56">
-                      {t.noPublicAreas}
-                    </div>
-                  ) : (
-                    <select
-                      value={areaId}
-                      onChange={(e) => setAreaId(e.target.value)}
-                      className={selectClass()}
-                    >
-                      <option value="">{t.pickArea}</option>
-                      {selectableAreas.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </section>
-              ) : null}
+                {loadingAreas ? (
+                  <div className="flex items-center gap-2 rounded-[0.95rem] border border-white/10 bg-white/[0.035] px-4 py-4 text-sm text-white/52">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {t.loadingAreas}
+                  </div>
+                ) : selectableAreas.length === 0 ? (
+                  <div className="rounded-[0.95rem] border border-white/10 bg-white/[0.035] p-4 text-sm text-white/56">
+                    {t.noPublicAreas}
+                  </div>
+                ) : (
+                  <select
+                    value={areaId}
+                    onChange={(e) => setAreaId(e.target.value)}
+                    className={selectClass()}
+                  >
+                    <option value="">
+                      {bookingMode === "event"
+                        ? preferredAreaLabel(lang)
+                        : t.pickArea}
+                    </option>
+                    {selectableAreas.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </section>
 
               <section>
                 <div className="mb-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/44">
