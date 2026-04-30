@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useRestaurantStore } from "@/lib/store";
 
-const bg1 = "/login/bg-1.jpg";
+const bg1 = "/brand/wepax-director-ai-new-logo.png";
 
 type AppRole = "admin" | "manager" | "staff" | "customer";
 
@@ -463,8 +463,8 @@ export default function LoginInner({
                 }}
               />
             </div>
-            <div className="font-extrabold tracking-wide text-white/95">
-              WePax
+            <div className="font-extrabold tracking-[0.18em] text-white/95">
+              WEPAX
             </div>
           </div>
 

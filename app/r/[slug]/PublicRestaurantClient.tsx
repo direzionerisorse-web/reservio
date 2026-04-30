@@ -1032,7 +1032,7 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
         )}
       >
         <Image
-          src="/brand/wepax-director-ai.svg"
+                    src="/brand/wepax-director-ai-new-logo.png"
           alt="wePAX"
           fill
           sizes={compact ? "36px" : "40px"}

@@ -20,7 +20,7 @@ const noraUiSerif = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "WePax Restaurant",
+  title: "WEPAX Director AI",
   description: "Restaurant reservation and loyalty program",
 };
 

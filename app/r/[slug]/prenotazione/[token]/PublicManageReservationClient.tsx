@@ -207,46 +207,38 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
     <div className={cn("flex items-center", compact ? "gap-2.5" : "gap-3")}>
       <div
         className={cn(
-          "relative grid place-items-center rounded-full border border-white/10 bg-white/[0.035] text-white",
-          compact ? "h-8 w-8" : "h-9 w-9",
+          "relative grid place-items-center overflow-hidden rounded-full border border-white/12 bg-white shadow-[0_0_24px_rgba(255,255,255,0.10)]",
+          compact ? "h-9 w-9" : "h-10 w-10",
         )}
       >
-        <div
-          className={cn(
-            "relative leading-none text-white/92",
-            compact ? "text-[13px]" : "text-[15px]",
-          )}
-          style={{
-            fontFamily:
-              'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
-          }}
-        >
-          WX
-        </div>
+        <Image
+          src="/brand/wepax-director-ai-new-logo.png"
+          alt="WEPAX"
+          fill
+          sizes={compact ? "36px" : "40px"}
+          className="object-cover"
+          priority
+        />
       </div>
 
       <div className="leading-none">
         <div
           className={cn(
-            "text-white/90",
+            "font-semibold text-white/92",
             compact
               ? "text-[12px] tracking-[0.16em]"
               : "text-[13px] tracking-[0.18em]",
           )}
-          style={{
-            fontFamily:
-              'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
-          }}
         >
           WEPAX
         </div>
         <div
           className={cn(
-            "mt-1 uppercase tracking-[0.25em] text-white/30",
+            "mt-1 uppercase tracking-[0.25em] text-white/34",
             compact ? "text-[7px]" : "text-[7.5px]",
           )}
         >
-          Hospitality OS
+          Director AI
         </div>
       </div>
     </div>

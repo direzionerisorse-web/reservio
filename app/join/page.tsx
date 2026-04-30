@@ -2,13 +2,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
   LogIn,
-  ShieldCheck,
 } from "lucide-react";
 
 type JoinState = "checking" | "needs_login" | "accepted" | "error";
@@ -152,9 +152,18 @@ export default function JoinPage() {
             {icon}
 
             <div className="min-w-0">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-white/62">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                WePAX
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-white/72">
+                <span className="relative h-6 w-6 overflow-hidden rounded-full border border-white/15 bg-white">
+                  <Image
+                    src="/brand/wepax-director-ai-new-logo.png"
+                    alt="WEPAX"
+                    fill
+                    sizes="24px"
+                    className="object-cover"
+                    priority
+                  />
+                </span>
+                WEPAX
               </div>
 
               <h1 className="mt-5 text-[2rem] font-semibold leading-tight tracking-tight text-white sm:text-[2.35rem]">
