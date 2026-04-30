@@ -756,3 +756,4 @@ Continuity note Events Agenda 2026-04-29:
 - Correzione visuale hub Events: evitare l'effetto "box anni 90". La home Events deve sembrare una coda di lavoro: priorita vive in alto, azioni principali subito cliccabili, strumenti solo dopo.
 - `W.events.menu.1` avviato e chiuso localmente: builder menu piu lineare, meno pannelli di stato, azioni documento piu chiare.
 - La stampa/PDF menu deve restare una proposta cliente pulita in A4: logo presente ma non enorme, intestazione piccola, font e spazi adattivi anche con menu lunghi.
+- `W.events.menu.2` chiuso localmente: `/admin/events/menus` ora usa una lista laterale di nomi menu e un pannello centrale di dettaglio, riducendo rumore e lettura simultanea di troppe card.
