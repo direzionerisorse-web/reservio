@@ -1373,7 +1373,27 @@ function normalizeOpeningTime(value: unknown): string {
   return `${String(match[1]).padStart(2, "0")}:${match[2]}`;
 }
 
-function formatOpeningWindow(value: unknown): string | null {
+function openingTimeToMinutes(value: string): number | null {
+  const match = value.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+
+  return hours * 60 + minutes;
+}
+
+type PublicOpeningWindow = {
+  start: string;
+  end: string;
+  startMinutes: number;
+  endMinutes: number;
+};
+
+function normalizeOpeningWindow(value: unknown): PublicOpeningWindow | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
 
   const row = value as Record<string, unknown>;
@@ -1382,7 +1402,41 @@ function formatOpeningWindow(value: unknown): string | null {
 
   if (!start || !end) return null;
 
-  return `${start}–${end}`;
+  const startMinutes = openingTimeToMinutes(start);
+  const endMinutes = openingTimeToMinutes(end);
+
+  if (startMinutes === null || endMinutes === null) return null;
+  if (endMinutes <= startMinutes) return null;
+
+  return {
+    start,
+    end,
+    startMinutes,
+    endMinutes,
+  };
+}
+
+function removeContainedOpeningWindows(
+  windows: PublicOpeningWindow[],
+): PublicOpeningWindow[] {
+  return windows.filter((current, currentIndex) => {
+    const isContained = windows.some((other, otherIndex) => {
+      if (currentIndex === otherIndex) return false;
+
+      return (
+        other.startMinutes <= current.startMinutes &&
+        other.endMinutes >= current.endMinutes &&
+        other.endMinutes - other.startMinutes >
+          current.endMinutes - current.startMinutes
+      );
+    });
+
+    return !isContained;
+  });
+}
+
+function formatOpeningWindow(value: PublicOpeningWindow): string {
+  return `${value.start}–${value.end}`;
 }
 
 function buildPublicOpeningHoursText(input: {
@@ -1414,9 +1468,12 @@ function buildPublicOpeningHoursText(input: {
     if (closed.includes(dayIndex)) continue;
 
     const rawWindows = Array.isArray(source[dayKey]) ? source[dayKey] : [];
-    const windows = rawWindows
-      .map((item) => formatOpeningWindow(item))
-      .filter((item): item is string => Boolean(item));
+    const windows = removeContainedOpeningWindows(
+      rawWindows
+        .map((item) => normalizeOpeningWindow(item))
+        .filter((item): item is PublicOpeningWindow => Boolean(item))
+        .sort((a, b) => a.startMinutes - b.startMinutes),
+    ).map((item) => formatOpeningWindow(item));
 
     if (!windows.length) continue;
 
