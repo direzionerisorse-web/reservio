@@ -727,9 +727,7 @@ type PublicArea = {
   id: string;
   name: string;
   public_visible?: boolean | null;
-  usable_for_events?: boolean | null;
   event_visible?: boolean | null;
-  public_event_visible?: boolean | null;
 };
 
 type RestaurantPublic = {
@@ -1091,11 +1089,7 @@ function isPublicArea(area: PublicArea) {
 }
 
 function isEventArea(area: PublicArea) {
-  return (
-    area.usable_for_events === true ||
-    area.event_visible === true ||
-    area.public_event_visible === true
-  );
+  return area.event_visible === true;
 }
 
 function CounterControl({
