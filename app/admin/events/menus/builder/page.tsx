@@ -1088,6 +1088,7 @@ function buildPdfPrintHtml(params: {
         background: #f8fafc;
         padding: 6px 8px;
         margin-bottom: 8px;
+        text-align: center;
       }
 
       .section-label {
@@ -1102,6 +1103,7 @@ function buildPdfPrintHtml(params: {
         font-size: 10.8px;
         line-height: 1.28;
         color: #334155;
+        text-align: center;
       }
 
       .menu-section {
@@ -1533,6 +1535,7 @@ function PrintOnlyMenuDocument({
             font-size: 10.8px;
             line-height: 1.28;
             white-space: pre-wrap;
+            text-align: center;
           }
 
           .wepax-print-notes-label {
@@ -3690,7 +3693,7 @@ export default function EventMenuBuilderPage() {
               </div>
 
               {menuNotes.trim() ? (
-                <div className="mt-5 whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700">
+                <div className="mt-5 whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-4 text-center text-sm leading-6 text-slate-700">
                   {menuNotes}
                 </div>
               ) : null}
