@@ -9,6 +9,7 @@ type AreaRow = {
   name: string;
   max_tables?: number | null;
   public_visible?: boolean | null;
+  usable_for_events?: boolean | null;
 };
 type PublicArea = {
   id: string;
@@ -16,6 +17,7 @@ type PublicArea = {
   max_tables: number | null;
   max_capacity: number | null;
   public_visible: boolean;
+  usable_for_events: boolean;
 };
 
 function safeInt(v: any, fallback = 0) {
@@ -29,7 +31,7 @@ async function fetchAreasSafe(
 ): Promise<AreaRow[]> {
   const q1 = await sb
     .from("restaurant_areas")
-    .select("id,name,max_tables,public_visible")
+    .select("id,name,max_tables,public_visible,usable_for_events")
     .eq("restaurant_id", restaurantId)
     .order("name");
 
@@ -145,7 +147,8 @@ export async function GET(req: Request) {
         name: a.name,
         max_tables: maxTablesDb,
         max_capacity: maxCapacity,
-        public_visible: a.public_visible !== false, // default: true
+        public_visible: a.public_visible === true,
+        usable_for_events: a.usable_for_events === true,
       };
     });
 

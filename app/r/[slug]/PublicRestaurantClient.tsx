@@ -727,6 +727,9 @@ type PublicArea = {
   id: string;
   name: string;
   public_visible?: boolean | null;
+  usable_for_events?: boolean | null;
+  event_visible?: boolean | null;
+  public_event_visible?: boolean | null;
 };
 
 type RestaurantPublic = {
@@ -1084,7 +1087,15 @@ function glassCardClass(extra?: string) {
 }
 
 function isPublicArea(area: PublicArea) {
-  return area.public_visible !== false;
+  return area.public_visible === true;
+}
+
+function isEventArea(area: PublicArea) {
+  return (
+    area.usable_for_events === true ||
+    area.event_visible === true ||
+    area.public_event_visible === true
+  );
 }
 
 function CounterControl({
@@ -1552,13 +1563,21 @@ const termsUrl = useMemo(() => {
   restaurant?.closed_weekdays,
 ]);
 
-  const selectableAreas = useMemo(() => {
+  const tableAreas = useMemo(() => {
     return allAreas.filter(isPublicArea);
   }, [allAreas]);
 
+  const eventAreas = useMemo(() => {
+    return allAreas.filter(isEventArea);
+  }, [allAreas]);
+
+  const selectableAreas = useMemo(() => {
+    return bookingMode === "event" ? eventAreas : tableAreas;
+  }, [bookingMode, eventAreas, tableAreas]);
+
   const areaRequired = useMemo(
-    () => bookingMode === "service" && (selectableAreas?.length || 0) > 0,
-    [bookingMode, selectableAreas],
+    () => bookingMode === "service" && tableAreas.length > 0,
+    [bookingMode, tableAreas.length],
   );
 
   const areaName = useMemo(
@@ -2425,7 +2444,9 @@ const termsUrl = useMemo(() => {
                   </div>
                 ) : selectableAreas.length === 0 ? (
                   <div className="rounded-[0.95rem] border border-white/10 bg-white/[0.035] p-4 text-sm text-white/56">
-                    {t.noPublicAreas}
+                    {bookingMode === "event"
+                      ? "Nessuna area eventi disponibile."
+                      : t.noPublicAreas}
                   </div>
                 ) : (
                   <select
