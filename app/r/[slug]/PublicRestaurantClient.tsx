@@ -1024,30 +1024,21 @@ function cn(...parts: Array<string | false | null | undefined>) {
 
 function WepaxWordmark({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={cn("flex items-center", compact ? "gap-2.5" : "gap-3")}>
+    <div className={cn("flex items-center", compact ? "gap-3" : "gap-4")}>
       <div
         className={cn(
-          "relative grid place-items-center overflow-hidden rounded-full border border-amber-200/38 bg-white shadow-[0_0_24px_rgba(245,158,11,0.18)]",
-          compact ? "h-9 w-9" : "h-10 w-10",
+          "relative shrink-0 overflow-visible",
+          compact ? "h-10 w-[124px]" : "h-12 w-[150px]",
         )}
       >
         <Image
-                    src="/brand/wepax-director-ai-new-logo.png"
-          alt="wePAX"
+          src="/brand/wepax-director-ai-new-logo.png"
+          alt="WEPAX Director AI"
           fill
-          sizes={compact ? "36px" : "40px"}
-          className="object-contain p-1.5"
-          priority
+          sizes={compact ? "124px" : "150px"}
+          className="object-contain object-left drop-shadow-[0_3px_14px_rgba(0,0,0,0.42)]"
+          priority={compact}
         />
-      </div>
-
-      <div className="leading-none">
-        <div className="text-[13px] font-semibold tracking-[0.08em] text-white/92">
-          wePAX
-        </div>
-        <div className="mt-1 text-[7.5px] font-semibold uppercase tracking-[0.20em] text-white/46">
-          Director AI
-        </div>
       </div>
     </div>
   );
@@ -1371,6 +1362,63 @@ function buildPublicOpeningHoursText(input: {
   return rows.length ? rows.join(" · ") : "—";
 }
 
+type OpeningHoursRow = {
+  day: string;
+  hours: string;
+};
+
+function splitOpeningHoursRows(value: string | null | undefined): OpeningHoursRow[] {
+  const raw = String(value || "")
+    .replace(/\s+/g, " ")
+    .replace(/\s*-\s*/g, "–")
+    .replace(/\s*\/\s*/g, " / ")
+    .trim();
+
+  if (!raw || raw === "—") return [];
+
+  const dayPattern =
+    /(Lun|Mar|Mer|Gio|Ven|Sab|Dom|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Mo|Di|Mi|Do|Fr|Sa|So)\s+/gi;
+
+  const matches = Array.from(raw.matchAll(dayPattern));
+
+  if (matches.length > 0) {
+    return matches
+      .map((match, index) => {
+        const start = match.index ?? 0;
+        const next = matches[index + 1]?.index ?? raw.length;
+        const chunk = raw.slice(start, next).trim();
+        const parsed = chunk.match(
+          /^(Lun|Mar|Mer|Gio|Ven|Sab|Dom|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Mo|Di|Mi|Do|Fr|Sa|So)\s+(.+)$/i,
+        );
+
+        if (!parsed) return null;
+
+        return {
+          day: parsed[1],
+          hours: parsed[2]
+            .replace(/^[·.\s]+/g, "")
+            .replace(/[·.\s]+$/g, "")
+            .trim(),
+        };
+      })
+      .filter((row): row is OpeningHoursRow => Boolean(row?.day && row?.hours));
+  }
+
+  return raw
+    .split(/\s*·\s*/g)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const parsed = part.match(/^([A-Za-zÀ-ÿ]{2,8})\s+(.+)$/);
+      if (!parsed) return { day: "Info", hours: part };
+
+      return {
+        day: parsed[1],
+        hours: parsed[2].replace(/[·.\s]+$/g, "").trim(),
+      };
+    });
+}
+
 export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [lang, setLang] = useState<Lang>("it");
   const t = T[lang];
@@ -1546,16 +1594,20 @@ const termsUrl = useMemo(() => {
   }, [restaurant?.marketing_consent_text, marketingConsentFallback]);
 
   const openingHoursText = useMemo(() => {
-  return buildPublicOpeningHoursText({
-    note: restaurant?.public_hours_note || null,
-    operatingHours: restaurant?.operating_hours || null,
-    closedWeekdays: restaurant?.closed_weekdays || null,
-  });
-}, [
-  restaurant?.public_hours_note,
-  restaurant?.operating_hours,
-  restaurant?.closed_weekdays,
-]);
+    return buildPublicOpeningHoursText({
+      note: restaurant?.public_hours_note || null,
+      operatingHours: restaurant?.operating_hours || null,
+      closedWeekdays: restaurant?.closed_weekdays || null,
+    });
+  }, [
+    restaurant?.public_hours_note,
+    restaurant?.operating_hours,
+    restaurant?.closed_weekdays,
+  ]);
+
+  const openingHoursRows = useMemo(() => {
+    return splitOpeningHoursRows(openingHoursText);
+  }, [openingHoursText]);
 
   const tableAreas = useMemo(() => {
     return allAreas.filter(isPublicArea);
@@ -2593,20 +2645,44 @@ const termsUrl = useMemo(() => {
 
         <section className="mt-5 space-y-4">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <UtilityCard
-              tone="cyan"
-              icon={<Clock3 className="h-5 w-5" />}
-              title={t.openingHours}
-              body={openingHoursText}
-              action={
-                <button
-                  type="button"
-                  className="inline-flex h-9 w-full items-center justify-center rounded-full border border-cyan-200/18 bg-cyan-300/[0.08] px-3.5 text-xs font-semibold text-cyan-50 transition hover:bg-cyan-300/[0.12]"
-                >
-                  Vedi tutti gli orari
-                </button>
-              }
-            />
+            <div className="rounded-[1.15rem] border border-cyan-300/24 bg-[radial-gradient(circle_at_20%_15%,rgba(34,211,238,0.20),transparent_42%),rgba(8,16,25,0.88)] p-4 shadow-[0_14px_36px_rgba(0,0,0,0.28)]">
+              <div className="flex items-start gap-3">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-cyan-300/24 bg-cyan-300/14 text-cyan-100 shadow-[0_0_24px_rgba(34,211,238,0.08)]">
+                  <Clock3 className="h-5 w-5" />
+                </div>
+
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-white/94">
+                    {t.openingHours}
+                  </div>
+                  <div className="mt-1 text-xs leading-5 text-cyan-50/54">
+                    Orari indicativi del locale
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-2">
+                {openingHoursRows.length > 0 ? (
+                  openingHoursRows.map((row, idx) => (
+                    <div
+                      key={`${row.day}-${row.hours}-${idx}`}
+                      className="grid grid-cols-[3.1rem_1fr] items-start gap-3 rounded-[0.95rem] border border-white/8 bg-white/[0.04] px-3 py-2.5"
+                    >
+                      <div className="pt-0.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-cyan-100/86">
+                        {row.day}
+                      </div>
+                      <div className="text-[13px] font-medium leading-5 text-white/86">
+                        {row.hours}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="rounded-[0.95rem] border border-white/8 bg-white/[0.04] px-3 py-3 text-[13px] text-white/62">
+                    Orari non disponibili
+                  </div>
+                )}
+              </div>
+            </div>
 
             <UtilityCard
               tone="green"
