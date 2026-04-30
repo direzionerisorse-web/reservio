@@ -24,8 +24,6 @@ import {
   FileText,
   Printer,
   UtensilsCrossed,
-  Plus,
-  Trash2,
   Save,
   Loader2,
   CheckCircle2,
@@ -123,6 +121,31 @@ type EventMenuRow = {
 type MenuSection = {
   title: string;
   items: string[];
+};
+
+const MENU_CATEGORY_DEFS = [
+  {
+    key: "antipasti",
+    title: "Antipasti / entrée",
+    placeholder: "Entrée di benvenuto\nAntipasto servito",
+  },
+  { key: "primi", title: "Primi piatti", placeholder: "Trofie al ragù" },
+  { key: "secondi", title: "Secondi piatti", placeholder: "Secondo principale" },
+  { key: "contorni", title: "Contorni", placeholder: "Verdure di stagione" },
+  { key: "dessert", title: "Dessert / frutta", placeholder: "Tiramisù della casa" },
+  { key: "bevande", title: "Bevande", placeholder: "Acqua, vino e caffè" },
+] as const;
+
+type MenuCategoryKey = (typeof MENU_CATEGORY_DEFS)[number]["key"];
+type MenuCategoryDraft = Record<MenuCategoryKey, string>;
+
+const EMPTY_MENU_CATEGORY_DRAFT: MenuCategoryDraft = {
+  antipasti: "",
+  primi: "",
+  secondi: "",
+  contorni: "",
+  dessert: "",
+  bevande: "",
 };
 
 const MENU_TEMPLATES: MenuTemplate[] = [
@@ -451,7 +474,7 @@ function inferSectionTitle(item: string) {
   if (normalized.includes("antipast")) return "Antipasti";
 
   if (
-    normalized.includes("primo") ||
+    normalized.includes("prim") ||
     normalized.includes("risotto") ||
     normalized.includes("pasta")
   ) {
@@ -459,7 +482,7 @@ function inferSectionTitle(item: string) {
   }
 
   if (
-    normalized.includes("secondo") ||
+    normalized.includes("second") ||
     normalized.includes("arrosto") ||
     normalized.includes("grigli") ||
     normalized.includes("filetto") ||
@@ -513,48 +536,78 @@ function normalizeSectionItem(item: string) {
   return item.trim();
 }
 
-function buildMenuSections(items: string[]): MenuSection[] {
-  const order = [
-    "Entrée",
-    "Antipasti",
-    "Primi",
-    "Secondi",
-    "Contorni",
-    "Dessert",
-    "Bevande",
-    "Proposta menu",
-  ];
+function menuCategoryKeyFromSectionTitle(title: string): MenuCategoryKey | null {
+  const normalized = title
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 
-  const grouped = new Map<string, string[]>();
+  if (normalized.includes("entree") || normalized.includes("benvenuto")) {
+    return "antipasti";
+  }
+
+  if (normalized.includes("antipast")) return "antipasti";
+  if (normalized.includes("prim")) return "primi";
+  if (normalized.includes("second")) return "secondi";
+  if (normalized.includes("contorn")) return "contorni";
+  if (
+    normalized.includes("dessert") ||
+    normalized.includes("dolc") ||
+    normalized.includes("frutta")
+  ) {
+    return "dessert";
+  }
+  if (
+    normalized.includes("bevand") ||
+    normalized.includes("vino") ||
+    normalized.includes("acqua") ||
+    normalized.includes("caffe")
+  ) {
+    return "bevande";
+  }
+
+  return null;
+}
+
+function menuCategoryDraftFromItems(items: string[]): MenuCategoryDraft {
+  const draft: MenuCategoryDraft = { ...EMPTY_MENU_CATEGORY_DRAFT };
 
   for (const rawItem of items) {
     const trimmed = rawItem.trim();
     if (!trimmed) continue;
 
     const title = inferSectionTitle(trimmed);
-    const normalizedItem = normalizeSectionItem(trimmed);
-    const current = grouped.get(title) || [];
-    current.push(normalizedItem);
-    grouped.set(title, current);
-  }
+    const item = normalizeSectionItem(trimmed);
+    const line = item.trim();
+    if (!line) continue;
 
-  const orderedSections: MenuSection[] = [];
+    const key = menuCategoryKeyFromSectionTitle(title);
 
-  for (const title of order) {
-    const sectionItems = grouped.get(title);
-    if (sectionItems?.length) {
-      orderedSections.push({ title, items: sectionItems });
-      grouped.delete(title);
+    if (key) {
+      draft[key] = [draft[key], line].filter(Boolean).join("\n");
+    } else {
+      draft.primi = [draft.primi, line].filter(Boolean).join("\n");
     }
   }
 
-  for (const [title, sectionItems] of grouped.entries()) {
-    if (sectionItems.length) {
-      orderedSections.push({ title, items: sectionItems });
-    }
-  }
+  return draft;
+}
 
-  return orderedSections;
+function menuSectionsFromCategoryDraft(draft: MenuCategoryDraft): MenuSection[] {
+  return MENU_CATEGORY_DEFS.flatMap((category) => {
+    const items = draft[category.key]
+      .split(/\r?\n/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    return items.length ? [{ title: category.title, items }] : [];
+  });
+}
+
+function cleanItemsFromCategoryDraft(draft: MenuCategoryDraft) {
+  return menuSectionsFromCategoryDraft(draft).flatMap((section) =>
+    section.items.map((item) => `${section.title}: ${item}`),
+  );
 }
 
 async function fetchImageAsBytes(url: string): Promise<{
@@ -1959,8 +2012,8 @@ export default function EventMenuBuilderPage() {
   const [menuNotes, setMenuNotes] = useState(
     initialMenuNotes || template?.notes || "",
   );
-  const [items, setItems] = useState<string[]>(
-    initialItems.length ? initialItems : template?.items || [""],
+  const [menuCategoryDraft, setMenuCategoryDraft] = useState<MenuCategoryDraft>(
+    () => menuCategoryDraftFromItems(initialItems.length ? initialItems : template?.items || []),
   );
   const [restaurantId, setRestaurantId] = useState("");
   const [existingMenuId, setExistingMenuId] = useState("");
@@ -2072,24 +2125,15 @@ export default function EventMenuBuilderPage() {
     return Math.max(0, quoteTotal - depositNumber);
   }, [quoteTotal, depositNumber]);
 
-  function updateItem(index: number, value: string) {
-    setItems((prev) => prev.map((x, i) => (i === index ? value : x)));
-  }
-
-  function addItem() {
-    setItems((prev) => [...prev, ""]);
-  }
-
-  function removeItem(index: number) {
-    setItems((prev) => prev.filter((_, i) => i !== index));
-  }
-
   const cleanItems = useMemo(
-    () => items.map((x) => x.trim()).filter(Boolean),
-    [items],
+    () => cleanItemsFromCategoryDraft(menuCategoryDraft),
+    [menuCategoryDraft],
   );
 
-  const menuSections = useMemo(() => buildMenuSections(cleanItems), [cleanItems]);
+  const menuSections = useMemo(
+    () => menuSectionsFromCategoryDraft(menuCategoryDraft),
+    [menuCategoryDraft],
+  );
 
   const canSave =
     !!linkedEventSheetId &&
@@ -2289,9 +2333,7 @@ export default function EventMenuBuilderPage() {
         setExistingMenuId(row.id);
         setMenuName(row.name || initialTitle);
         setMenuNotes(row.notes || "");
-        setItems(
-          normalizeMenuItems(row.items).length ? normalizeMenuItems(row.items) : [""],
-        );
+        setMenuCategoryDraft(menuCategoryDraftFromItems(normalizeMenuItems(row.items)));
       } else {
         setExistingMenuId("");
       }
@@ -3566,52 +3608,36 @@ export default function EventMenuBuilderPage() {
           </section>
 
           <section className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="mb-4">
               <div>
                 <div className="text-xs font-semibold uppercase tracking-[0.08em] text-emerald-200">
-                  3. Portate
+                  3. Menu
                 </div>
                 <div className="mt-1 text-sm text-slate-300">
-                  Aggiungi, modifica o rimuovi le voci del menu.
+                  Scrivi una voce per riga. Le categorie vuote non compaiono nella proposta.
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={addItem}
-                className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
-              >
-                <Plus className="h-4 w-4" />
-                Aggiungi voce
-              </button>
             </div>
 
-            <div className="space-y-3">
-              {items.map((item, idx) => (
-                <div
-                  key={`item:${idx}`}
-                  className="flex flex-col gap-2 rounded-lg border border-white/10 bg-black/10 p-3 sm:flex-row sm:items-center"
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cyan-500/20 bg-cyan-500/10 text-sm font-semibold text-cyan-200">
-                    {idx + 1}
-                  </div>
-
-                  <input
-                    value={item}
-                    onChange={(e) => updateItem(idx, e.target.value)}
-                    className="flex-1 rounded-lg border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none ring-0 placeholder:text-slate-500"
-                    placeholder="Es. Antipasto della casa"
+            <div className="grid gap-3 md:grid-cols-2">
+              {MENU_CATEGORY_DEFS.map((category) => (
+                <label key={category.key} className="flex flex-col gap-2">
+                  <span className="text-sm font-semibold text-slate-200">
+                    {category.title}
+                  </span>
+                  <textarea
+                    value={menuCategoryDraft[category.key]}
+                    onChange={(e) =>
+                      setMenuCategoryDraft((prev) => ({
+                        ...prev,
+                        [category.key]: e.target.value,
+                      }))
+                    }
+                    rows={3}
+                    className="min-h-[92px] rounded-lg border border-white/10 bg-black/20 px-4 py-3 text-sm leading-6 text-slate-100 outline-none ring-0 placeholder:text-slate-500"
+                    placeholder={`${category.placeholder}\nUn'altra voce se serve`}
                   />
-
-                  <button
-                    type="button"
-                    onClick={() => removeItem(idx)}
-                    className="inline-flex items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-3 text-rose-200 transition hover:bg-rose-500/15"
-                    title="Rimuovi voce"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
+                </label>
               ))}
             </div>
           </section>

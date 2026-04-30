@@ -598,3 +598,4 @@ Nota Events Agenda del 2026-04-29:
 - Dopo `W.events.menu.builder.1`, il builder deve restare `compila a sinistra, guarda il documento cliente a destra`. La destra non e una dashboard: e la proposta leggibile da stampare o mandare.
 - Dopo `W.events.menu.share.1`, WhatsApp/email nel builder sono invii assistiti: testo pronto e contatto cliente, ma niente promessa di allegato automatico finche non esiste un canale server governato.
 - Per stampa/PDF menu, non tornare a stile gestionale: deve essere proposta formale per cliente, sobria, centrata, senza pallini e senza box inutili.
+- Per costruzione menu, mantenere categorie compilabili per riga e nascondere quelle vuote nella proposta cliente; evitare lista unica generica che obbliga il sistema a indovinare.
