@@ -25,6 +25,9 @@ export type NotificationPayload = {
   modifyUrl?: string;
   cancelUrl?: string;
 
+  whatsappShareUrl?: string | null;
+  telegramStartUrl?: string | null;
+
   restaurantName?: string | null;
   restaurantEmail?: string | null;
   restaurantLogoUrl?: string | null;
@@ -128,6 +131,40 @@ function buildWhatsAppUrl(phone: string, message?: string): string {
   return text ? `${base}?text=${encodeURIComponent(text)}` : base;
 }
 
+function buildWhatsAppShareUrl(message: string): string {
+  const text = safeOneLine(message);
+  return text ? `https://wa.me/?text=${encodeURIComponent(text)}` : "";
+}
+
+function buildTelegramStartUrl(payload: NotificationPayload): string {
+  return safeOneLine(payload.telegramStartUrl);
+}
+
+function buildCustomerShareText(payload: NotificationPayload): string {
+  const restaurantName = safeOneLine(payload.restaurantName) || "il locale";
+  const customerName = safeOneLine(payload.customerName) || "Cliente";
+  const date = formatDateForUser(payload.date);
+  const time = formatTimeForUser(payload.time);
+  const pax = Number(payload.pax) > 0 ? Number(payload.pax) : 1;
+  const area = formatAreaForUser(payload.area);
+  const qrUrl = safeOneLine(payload.qrImageUrl) || safeOneLine(payload.checkInUrl);
+  const modifyUrl = safeOneLine(payload.modifyUrl);
+
+  return [
+    `Prenotazione confermata da ${restaurantName}`,
+    "",
+    `Nome: ${customerName}`,
+    `Data: ${date}`,
+    `Ora: ${time}`,
+    `Persone: ${pax}`,
+    area ? `Area: ${area}` : "",
+    qrUrl ? `QR check-in: ${qrUrl}` : "",
+    modifyUrl ? `Gestisci prenotazione: ${modifyUrl}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 function buildReservationText(payload: NotificationPayload): string {
   const restaurantName = safeOneLine(payload.restaurantName) || "il locale";
   const customerName = safeOneLine(payload.customerName) || "Cliente";
@@ -196,6 +233,10 @@ function buildReservationEmailHtml(payload: NotificationPayload): string {
   const modifyUrl = safeOneLine(payload.modifyUrl);
   const cancelUrl = safeOneLine(payload.cancelUrl);
   const qrButtonUrl = qrImageUrl || checkInUrl;
+  const customerShareText = buildCustomerShareText(payload);
+  const customerWhatsAppUrl =
+    safeOneLine(payload.whatsappShareUrl) || buildWhatsAppShareUrl(customerShareText);
+  const telegramStartUrl = buildTelegramStartUrl(payload);
 
   const whatsappUrl = buildWhatsAppUrl(
     restaurantPhone,
@@ -283,11 +324,38 @@ function buildReservationEmailHtml(payload: NotificationPayload): string {
         }
 
         ${
-          whatsappUrl
-            ? `<div style="text-align:center;margin:12px 0 0;">
-                <a href="${escapeHtml(whatsappUrl)}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;padding:13px 20px;border-radius:999px;font-weight:700;">
-                  Contatta il locale su WhatsApp
-                </a>
+          customerWhatsAppUrl || telegramStartUrl || whatsappUrl
+            ? `<div style="margin:22px 0 0;padding:18px;border-radius:18px;background:#f7f2ea;border:1px solid #eadfce;text-align:center;">
+                <div style="font-size:13px;letter-spacing:.10em;text-transform:uppercase;color:#9b7b4f;font-weight:700;margin-bottom:10px;">
+                  Tieni il riepilogo a portata di mano
+                </div>
+                <div style="font-size:14px;line-height:1.55;color:#6f665b;margin-bottom:14px;">
+                  WhatsApp e Telegram si aprono sul tuo telefono. Confermi tu l’invio o premi Start.
+                </div>
+
+                ${
+                  customerWhatsAppUrl
+                    ? `<a href="${escapeHtml(customerWhatsAppUrl)}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;padding:13px 20px;border-radius:999px;font-weight:700;margin:6px;">
+                         Salva riepilogo su WhatsApp
+                       </a>`
+                    : ""
+                }
+
+                ${
+                  telegramStartUrl
+                    ? `<a href="${escapeHtml(telegramStartUrl)}" style="display:inline-block;background:#229ED9;color:#ffffff;text-decoration:none;padding:13px 20px;border-radius:999px;font-weight:700;margin:6px;">
+                         Ricevi QR su Telegram
+                       </a>`
+                    : ""
+                }
+
+                ${
+                  whatsappUrl
+                    ? `<a href="${escapeHtml(whatsappUrl)}" style="display:inline-block;background:#ffffff;color:#1f1a14;text-decoration:none;padding:13px 20px;border-radius:999px;font-weight:700;margin:6px;border:1px solid #d9c9b4;">
+                         Contatta il locale su WhatsApp
+                       </a>`
+                    : ""
+                }
               </div>`
             : ""
         }

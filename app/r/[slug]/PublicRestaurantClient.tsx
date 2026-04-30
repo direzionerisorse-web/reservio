@@ -146,6 +146,18 @@ const T: Record<Lang, Record<string, string>> = {
     requestEventValue: "Richiesta evento",
     finalSafeHint:
       "Controlla gli ultimi dettagli prima dell'invio al locale.",
+    emailRequiredForQr:
+      "Inserisci la tua email: ti inviamo il riepilogo con il QR da presentareper il check-in.",
+    emailForQrHint:
+      "Per la prenotazione tavolo la mail è necessaria: riceverai riepilogo, QR da presentare per ilcheck-in e link per eventuali modifiche.",
+    openCheckInQr: "Apri QR check-in",
+    manageReservation: "Gestisci prenotazione",
+    saveOnWhatsApp: "Salva riepilogo su WhatsApp",
+    receiveOnTelegram: "Ricevi QR su Telegram",
+    manualWhatsAppHint:
+      "Si apre WhatsApp con il riepilogo già pronto: premi “Invia”.",
+    telegramHint:
+      "Telegram apre il bot: premi “Start” per ricevere il riepilogo, se configurato.",
   },
   en: {
     book: "Book a table",
@@ -260,6 +272,18 @@ const T: Record<Lang, Record<string, string>> = {
     requestEventValue: "Event request",
     finalSafeHint:
       "Please review the last details before sending your request to the venue.",
+    emailRequiredForQr:
+      "Enter your email: we will send the summary with the check-in QR code.",
+    emailForQrHint:
+      "For table bookings, email is required so you can receive the summary, check-in QR and management links.",
+    openCheckInQr: "Open check-in QR",
+    manageReservation: "Manage booking",
+    saveOnWhatsApp: "Save summary on WhatsApp",
+    receiveOnTelegram: "Receive QR on Telegram",
+    manualWhatsAppHint:
+      "WhatsApp opens with the summary ready: press “Send”.",
+    telegramHint:
+      "Telegram opens the bot: press “Start” to receive the summary, if configured.",
   },
   es: {
     book: "Reserva una mesa",
@@ -779,6 +803,15 @@ type PublicAreasResponse = {
   error?: string;
 };
 
+type CustomerActions = {
+  qrImageUrl?: string | null;
+  checkInUrl?: string | null;
+  modifyUrl?: string | null;
+  cancelUrl?: string | null;
+  whatsappShareUrl?: string | null;
+  telegramStartUrl?: string | null;
+};
+
 type SlotTone = "green" | "amber" | "red" | "full";
 
 const SLOT_STATUS_COPY: Record<
@@ -1254,6 +1287,37 @@ function displaySafeText(value: string | null | undefined, fallback = "—") {
   return raw.length > 160 ? `${raw.slice(0, 157)}…` : raw;
 }
 
+function isValidEmail(value: string | null | undefined) {
+  const raw = String(value || "").trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw);
+}
+
+function readCustomerActions(raw: any): CustomerActions | null {
+  const source =
+    raw?.customerActions ||
+    raw?.customer_actions ||
+    raw?.reservation?.customerActions ||
+    raw?.reservation?.customer_actions ||
+    raw?.post?.customerActions ||
+    raw?.post?.customer_actions ||
+    raw?.notifications?.customerActions ||
+    raw?.notifications?.customer_actions ||
+    null;
+
+  if (!source || typeof source !== "object") return null;
+
+  return {
+    qrImageUrl: pickString(source.qrImageUrl, source.qr_image_url) || null,
+    checkInUrl: pickString(source.checkInUrl, source.check_in_url) || null,
+    modifyUrl: pickString(source.modifyUrl, source.modify_url) || null,
+    cancelUrl: pickString(source.cancelUrl, source.cancel_url) || null,
+    whatsappShareUrl:
+      pickString(source.whatsappShareUrl, source.whatsapp_share_url) || null,
+    telegramStartUrl:
+      pickString(source.telegramStartUrl, source.telegram_start_url) || null,
+  };
+}
+
 function preferredAreaLabel(lang: Lang) {
   const labels: Record<Lang, string> = {
     it: "Area preferita",
@@ -1464,7 +1528,10 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState<{ id?: string } | null>(null);
+  const [success, setSuccess] = useState<{
+    id?: string;
+    customerActions?: CustomerActions | null;
+  } | null>(null);
   const [showRecap, setShowRecap] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -1759,6 +1826,10 @@ const termsUrl = useMemo(() => {
   const canSubmit = useMemo(() => {
     if (!date || !time) return false;
     if (!name.trim() || !phone.trim()) return false;
+    if (bookingMode === "service" && !isValidEmail(email)) return false;
+    if (bookingMode === "event" && email.trim() && !isValidEmail(email)) {
+      return false;
+    }
     if (!consentPrivacy) return false;
     if (areaRequired && !areaId) return false;
 
@@ -1773,6 +1844,7 @@ const termsUrl = useMemo(() => {
     time,
     name,
     phone,
+    email,
     consentPrivacy,
     areaRequired,
     areaId,
@@ -1787,6 +1859,16 @@ const termsUrl = useMemo(() => {
 
     if (!name.trim() || !phone.trim() || !date || !time) {
       setError(t.required);
+      return;
+    }
+
+    if (bookingMode === "service" && !isValidEmail(email)) {
+      setError(t.emailRequiredForQr || t.required);
+      return;
+    }
+
+    if (bookingMode === "event" && email.trim() && !isValidEmail(email)) {
+      setError(t.emailRequiredForQr || t.required);
       return;
     }
 
@@ -1828,6 +1910,14 @@ const termsUrl = useMemo(() => {
 
     if (!name.trim() || !phone.trim() || !date || !time) {
       setError(t.required);
+      return;
+    }
+    if (bookingMode === "service" && !isValidEmail(email)) {
+      setError(t.emailRequiredForQr || t.required);
+      return;
+    }
+    if (bookingMode === "event" && email.trim() && !isValidEmail(email)) {
+      setError(t.emailRequiredForQr || t.required);
       return;
     }
     if (!consentPrivacy) {
@@ -1903,7 +1993,10 @@ const termsUrl = useMemo(() => {
         const j = await readJsonSafe(res);
         if (!res.ok) throw new Error((j as any)?.error || t.errorGeneric);
 
-        setSuccess({ id: (j as any)?.inquiry?.id || (j as any)?.id });
+        setSuccess({
+          id: (j as any)?.inquiry?.id || (j as any)?.id,
+          customerActions: null,
+        });
         setShowRecap(true);
         return;
       }
@@ -1939,7 +2032,10 @@ const termsUrl = useMemo(() => {
       const j = await readJsonSafe(res);
       if (!res.ok) throw new Error((j as any)?.error || t.errorGeneric);
 
-      setSuccess({ id: (j as any)?.reservation?.id });
+      setSuccess({
+        id: (j as any)?.reservation?.id,
+        customerActions: readCustomerActions(j),
+      });
       setShowRecap(true);
 
       const url = `/api/public/availability?slug=${encodeURIComponent(
@@ -1989,6 +2085,14 @@ const termsUrl = useMemo(() => {
 
   const successBodyText =
     bookingMode === "event" ? t.successEventBody : t.successReservationBody;
+
+  const customerActions = success?.customerActions || null;
+  const checkInQrUrl =
+    pickString(customerActions?.qrImageUrl, customerActions?.checkInUrl) || "";
+  const manageReservationUrl =
+    pickString(customerActions?.modifyUrl, customerActions?.cancelUrl) || "";
+  const whatsappShareUrl = pickString(customerActions?.whatsappShareUrl) || "";
+  const telegramStartUrl = pickString(customerActions?.telegramStartUrl) || "";
 
   return (
     <div className={cn("relative min-h-screen overflow-x-hidden text-white", premiumShellClass())}>
@@ -2187,6 +2291,75 @@ const termsUrl = useMemo(() => {
                 </div>
               </div>
             </div>
+
+            {bookingMode === "service" &&
+            (checkInQrUrl ||
+              manageReservationUrl ||
+              whatsappShareUrl ||
+              telegramStartUrl) ? (
+              <div className="mt-6 rounded-[1.2rem] border border-white/10 bg-white/[0.035] p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/42">
+                  Riepilogo e check-in
+                </div>
+
+                <div className="mt-3 grid gap-2">
+                  {checkInQrUrl ? (
+                    <a
+                      href={checkInQrUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-emerald-200/22 bg-emerald-400/[0.12] px-4 text-xs font-semibold text-emerald-50 transition hover:bg-emerald-400/[0.18]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {t.openCheckInQr}
+                    </a>
+                  ) : null}
+
+                  {manageReservationUrl ? (
+                    <a
+                      href={manageReservationUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.055] px-4 text-xs font-semibold text-white/88 transition hover:bg-white/[0.09]"
+                    >
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      {t.manageReservation}
+                    </a>
+                  ) : null}
+
+                  {whatsappShareUrl ? (
+                    <a
+                      href={whatsappShareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-emerald-200/28 bg-emerald-500/30 px-4 text-xs font-semibold text-emerald-50 transition hover:bg-emerald-500/38"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      {t.saveOnWhatsApp}
+                    </a>
+                  ) : null}
+
+                  {telegramStartUrl ? (
+                    <a
+                      href={telegramStartUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-cyan-200/22 bg-cyan-400/[0.12] px-4 text-xs font-semibold text-cyan-50 transition hover:bg-cyan-400/[0.18]"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      {t.receiveOnTelegram}
+                    </a>
+                  ) : null}
+                </div>
+
+                {whatsappShareUrl || telegramStartUrl ? (
+                  <div className="mt-3 space-y-1 text-[11px] leading-5 text-white/42">
+                    {whatsappShareUrl ? <div>{t.manualWhatsAppHint}</div> : null}
+                    {telegramStartUrl ? <div>{t.telegramHint}</div> : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
             <button
               onClick={() => setShowRecap(false)}
@@ -2546,7 +2719,7 @@ const termsUrl = useMemo(() => {
 
                   <div>
                     <label className={formLabelClass()}>
-                      {bookingMode === "event" ? t.optionalEmail : t.email}
+                      {bookingMode === "event" ? t.optionalEmail : `${t.email} *`}
                     </label>
                     <input
                       type="email"
@@ -2555,7 +2728,13 @@ const termsUrl = useMemo(() => {
                       className={inputClass()}
                       placeholder="mario@mail.com"
                       autoComplete="email"
+                      required={bookingMode === "service"}
                     />
+                    {bookingMode === "service" ? (
+                      <div className="mt-2 text-[11px] leading-5 text-white/42">
+                        {t.emailForQrHint}
+                      </div>
+                    ) : null}
                   </div>
 
                   <div>

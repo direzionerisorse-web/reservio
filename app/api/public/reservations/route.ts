@@ -41,6 +41,20 @@ function isValidEmail(v: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 }
 
+function formatDateForUser(v: any): string {
+  const raw = safeOneLine(v);
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return raw || "-";
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function formatTimeForUser(v: any): string {
+  const raw = safeOneLine(v);
+  const m = raw.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return raw || "-";
+  return `${String(m[1]).padStart(2, "0")}:${m[2]}`;
+}
+
 function isValidPhone(v: string): boolean {
   const cleaned = String(v || "")
     .trim()
@@ -165,9 +179,53 @@ function computeRowPax(x: any): number {
   return Number.isFinite(sum) ? Math.max(0, Math.trunc(sum)) : 0;
 }
 
+function buildCustomerReservationShareText(args: {
+  restaurantName: string;
+  name: string;
+  date: string;
+  time: string;
+  pax: number;
+  areaName?: string | null;
+  checkInUrl?: string | null;
+  modifyUrl?: string | null;
+}) {
+  const lines = [
+    `Prenotazione confermata da ${safeOneLine(args.restaurantName) || "il locale"}`,
+    "",
+    `Nome: ${safeOneLine(args.name) || "Cliente"}`,
+    `Data: ${args.date}`,
+    `Ora: ${args.time}`,
+    `Persone: ${args.pax}`,
+    args.areaName ? `Area: ${safeOneLine(args.areaName)}` : "",
+    args.checkInUrl ? `QR check-in: ${args.checkInUrl}` : "",
+    args.modifyUrl ? `Gestisci prenotazione: ${args.modifyUrl}` : "",
+  ].filter(Boolean);
+
+  return lines.join("\n");
+}
+
+function buildCustomerWhatsAppShareUrl(message: string) {
+  const text = safeOneLine(message);
+  return text ? `https://wa.me/?text=${encodeURIComponent(text)}` : null;
+}
+
+function buildTelegramReservationStartUrl(reservationToken: string | null | undefined) {
+  const botUsername = safeOneLine(
+    process.env.TELEGRAM_BOT_USERNAME || process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME,
+  ).replace(/^@+/, "");
+
+  const token = safeOneLine(reservationToken);
+
+  if (!botUsername || !token) return null;
+
+  return `https://t.me/${encodeURIComponent(botUsername)}?start=${encodeURIComponent(
+    `reservation_${token}`,
+  )}`;
+}
+
 function extractPostInsertUrl(
   post: any,
-  key: "qrImageUrl" | "checkInUrl" | "modifyUrl" | "cancelUrl",
+  key: "qrImageUrl" | "checkInUrl" | "modifyUrl" | "cancelUrl" | "manageToken",
 ) {
   const candidates =
     key === "qrImageUrl"
@@ -203,14 +261,35 @@ function extractPostInsertUrl(
               post?.data?.modifyUrl,
               post?.data?.modify_url,
             ]
-          : [
-              post?.cancelUrl,
-              post?.cancel_url,
-              post?.reservation?.cancelUrl,
-              post?.reservation?.cancel_url,
-              post?.data?.cancelUrl,
-              post?.data?.cancel_url,
-            ];
+          : key === "cancelUrl"
+            ? [
+                post?.cancelUrl,
+                post?.cancel_url,
+                post?.reservation?.cancelUrl,
+                post?.reservation?.cancel_url,
+                post?.data?.cancelUrl,
+                post?.data?.cancel_url,
+              ]
+            : [
+                post?.manageToken,
+                post?.manage_token,
+                post?.publicManageToken,
+                post?.public_manage_token,
+                post?.customerManageToken,
+                post?.customer_manage_token,
+                post?.reservation?.manageToken,
+                post?.reservation?.manage_token,
+                post?.reservation?.publicManageToken,
+                post?.reservation?.public_manage_token,
+                post?.reservation?.customerManageToken,
+                post?.reservation?.customer_manage_token,
+                post?.data?.manageToken,
+                post?.data?.manage_token,
+                post?.data?.publicManageToken,
+                post?.data?.public_manage_token,
+                post?.data?.customerManageToken,
+                post?.data?.customer_manage_token,
+              ];
 
   return candidates.map(safeOneLine).find(Boolean) || null;
 }
@@ -244,6 +323,25 @@ async function sendPublicReservationEmailIfPossible(args: {
 
   const modifyUrl = extractPostInsertUrl(args.post, "modifyUrl");
   const cancelUrl = extractPostInsertUrl(args.post, "cancelUrl");
+  const manageToken =
+    extractPostInsertUrl(args.post, "manageToken") ||
+    safeOneLine(args.created?.public_manage_token) ||
+    safeOneLine(args.created?.customer_manage_token) ||
+    safeOneLine(args.created?.meta?.public_manage_token) ||
+    safeOneLine(args.created?.meta?.customer_manage_token);
+
+  const telegramStartUrl = buildTelegramReservationStartUrl(manageToken);
+  const shareText = buildCustomerReservationShareText({
+    restaurantName: args.restaurantName,
+    name: args.name,
+    date: formatDateForUser(args.date),
+    time: formatTimeForUser(args.time),
+    pax: args.pax,
+    areaName: args.areaName,
+    checkInUrl,
+    modifyUrl,
+  });
+  const whatsappShareUrl = buildCustomerWhatsAppShareUrl(shareText);
 
   const payload = {
     restaurantId: args.restaurantId,
@@ -263,6 +361,8 @@ async function sendPublicReservationEmailIfPossible(args: {
     restaurantPhone: args.restaurantPhone,
     modifyUrl: modifyUrl || undefined,
     cancelUrl: cancelUrl || undefined,
+    whatsappShareUrl,
+    telegramStartUrl,
   };
 
   const result = await sendReservationNotification(payload);
@@ -281,8 +381,12 @@ async function sendPublicReservationEmailIfPossible(args: {
     method: result.method,
     messageId: result.messageId,
     error: result.error,
+    qrImageUrl: qrImageUrl || null,
+    checkInUrl: checkInUrl || null,
     modifyUrl: modifyUrl || null,
     cancelUrl: cancelUrl || null,
+    whatsappShareUrl,
+    telegramStartUrl,
   };
 }
 
@@ -411,6 +515,9 @@ export async function POST(req: Request) {
     if (!slug) errors.push("slug_required");
     if (!name || name.length < 2) errors.push("name_invalid");
     if (!phone || !isValidPhone(phone)) errors.push("phone_invalid");
+    if (reservation_kind === "service" && !email) {
+      errors.push("email_required_for_table_reservation");
+    }
     if (email && !isValidEmail(email)) errors.push("email_invalid");
     if (!date || !isValidDateISO(date)) errors.push("date_invalid");
     if (!time || !isValidHHMM(time)) errors.push("time_invalid");
@@ -727,6 +834,14 @@ export async function POST(req: Request) {
         ok: true,
         reservation: created,
         post,
+        customerActions: {
+          qrImageUrl: emailNotification?.qrImageUrl || null,
+          checkInUrl: emailNotification?.checkInUrl || null,
+          modifyUrl: emailNotification?.modifyUrl || null,
+          cancelUrl: emailNotification?.cancelUrl || null,
+          whatsappShareUrl: emailNotification?.whatsappShareUrl || null,
+          telegramStartUrl: emailNotification?.telegramStartUrl || null,
+        },
         notifications: {
           email: emailNotification,
         },
