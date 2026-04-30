@@ -57,8 +57,8 @@ export default function JoinPage() {
   const token = useMemo(() => readTokenFromUrl(), []);
 
   const loginUrl = useMemo(() => {
-    const next = token ? `/join?token=${encodeURIComponent(token)}` : "/join";
-    return `/login?next=${encodeURIComponent(next)}`;
+    const redirect = token ? `/join?token=${encodeURIComponent(token)}` : "/join";
+    return `/login?redirect=${encodeURIComponent(redirect)}`;
   }, [token]);
 
   const acceptInvite = useCallback(async () => {

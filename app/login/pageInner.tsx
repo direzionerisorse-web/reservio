@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -12,8 +12,6 @@ const bg1 = "/login/bg-1.jpg";
 type AppRole = "admin" | "manager" | "staff" | "customer";
 
 function mapMembershipRoleToAppRole(role: string): AppRole {
-  // NB: nel tuo DB "owner" al momento NON è ammesso dal constraint,
-  // ma lasciamo la mappatura (se in futuro lo abiliti non devi toccare qui).
   if (role === "owner") return "admin";
   if (role === "admin") return "admin";
   if (role === "manager") return "manager";
@@ -116,10 +114,6 @@ function extractAuthErrorMessage(err: any): string {
   return "Unknown error";
 }
 
-// ============================================================
-// DBRaw → UI normalizers (no cast bugiardi)
-// ============================================================
-
 function isRecord(x: unknown): x is Record<string, unknown> {
   return !!x && typeof x === "object" && !Array.isArray(x);
 }
@@ -175,14 +169,35 @@ function normalizeLang(raw: unknown): Lang | undefined {
   return hit ? hit.code : undefined;
 }
 
+function normalizeRedirect(value: string | null | undefined, fallback: string) {
+  const raw = String(value || "").trim();
+
+  if (!raw) return fallback;
+  if (!raw.startsWith("/")) return fallback;
+  if (raw.startsWith("//")) return fallback;
+  if (raw.includes("\\") || raw.includes("\n") || raw.includes("\r")) {
+    return fallback;
+  }
+
+  return raw;
+}
+
 export default function LoginInner({
   redirect = "/admin",
 }: {
   redirect?: string;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
-  // Client Supabase "browser" (persist session, coerente con SSR strategy)
+  const safeRedirect = useMemo(() => {
+    return normalizeRedirect(searchParams.get("redirect"), redirect);
+  }, [redirect, searchParams]);
+
+  const isInviteRedirect = useMemo(() => {
+    return safeRedirect === "/join" || safeRedirect.startsWith("/join?");
+  }, [safeRedirect]);
+
   const supabase = useMemo(() => supabaseBrowser(), []);
 
   const store = useRestaurantStore() as unknown;
@@ -210,7 +225,6 @@ export default function LoginInner({
   const [error, setError] = useState("");
   const [isLogin, setIsLogin] = useState(true);
 
-  // Background served from /public to avoid TS module resolution issues in CI (Linux)
   const bgUrl = bg1;
 
   const applyLang = (l: Lang) => {
@@ -256,7 +270,10 @@ export default function LoginInner({
     return out;
   };
 
-  const setActiveRestaurant = async (authUserId: string, restaurantId: string) => {
+  const setActiveRestaurant = async (
+    authUserId: string,
+    restaurantId: string,
+  ) => {
     const { error: rpcErr } = await supabase.rpc("set_active_restaurant", {
       p_restaurant_id: restaurantId,
     });
@@ -272,12 +289,47 @@ export default function LoginInner({
     }
   };
 
+  const getAccessToken = async () => {
+    const { data: sessData } = await supabase.auth.getSession();
+    return sessData?.session?.access_token || "";
+  };
+
+  const continueInviteFlow = async (
+    authUserId: string,
+    authEmail: string | null,
+  ) => {
+    const accessToken = await getAccessToken();
+
+    setCookies({
+      authToken: accessToken || authUserId,
+      role: "customer",
+    });
+
+    if (typeof setUser === "function") {
+      setUser({
+        id: authUserId,
+        email: authEmail || "",
+        name: (authEmail || "user").split("@")[0],
+        restaurant_id: "",
+        role: "customer",
+      });
+    }
+
+    router.push(safeRedirect);
+    router.refresh();
+  };
+
   const afterAuth = async (authUserId: string, authEmail: string | null) => {
+    if (isInviteRedirect) {
+      await continueInviteFlow(authUserId, authEmail);
+      return;
+    }
+
     const memberships = await fetchMemberships(authUserId);
 
     if (memberships.length > 1) {
       router.push(
-        `/admin/select-restaurant?redirect=${encodeURIComponent(redirect)}`,
+        `/admin/select-restaurant?redirect=${encodeURIComponent(safeRedirect)}`,
       );
       return;
     }
@@ -289,8 +341,8 @@ export default function LoginInner({
 
       await setActiveRestaurant(authUserId, r.id);
 
-      const { data: sessData } = await supabase.auth.getSession();
-      const accessToken = sessData?.session?.access_token || "";
+      const accessToken = await getAccessToken();
+
       setCookies({
         authToken: accessToken || authUserId,
         role: appRole,
@@ -310,7 +362,7 @@ export default function LoginInner({
       const dl = normalizeLang(r.default_language);
       if (dl) applyLang(dl);
 
-      router.push(redirect);
+      router.push(safeRedirect);
       router.refresh();
       return;
     }
@@ -345,7 +397,6 @@ export default function LoginInner({
         );
         if (signErr) throw signErr;
 
-        // IMPORTANT: usa subito l'user restituito (stabile), non fare getUser() immediato
         authUser = data?.user ?? data?.session?.user ?? null;
       } else {
         const { data, error: signUpErr } = await supabase.auth.signUp({
@@ -354,7 +405,6 @@ export default function LoginInner({
         });
         if (signUpErr) throw signUpErr;
 
-        // Con confirm email ON spesso non arriva sessione: è normale.
         authUser = data?.user ?? data?.session?.user ?? null;
 
         if (!data?.session && !authUser?.id) {
@@ -363,7 +413,6 @@ export default function LoginInner({
         }
       }
 
-      // Fallback: se per qualche motivo non abbiamo user, proviamo sessione locale
       if (!authUser?.id) {
         const { data: s } = await supabase.auth.getSession();
         const u = s?.session?.user;
@@ -435,7 +484,7 @@ export default function LoginInner({
 
             <button
               type="button"
-              onClick={() => window.location.href = "https://wepax.it"}
+              onClick={() => (window.location.href = "https://wepax.it")}
               className="px-4 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition font-extrabold"
             >
               {t.home}
