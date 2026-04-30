@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   UtensilsCrossed,
-  FileText,
   BadgeEuro,
   PenSquare,
   ExternalLink,
@@ -373,7 +372,7 @@ function MenuDetail({
             className="inline-flex items-center gap-2 rounded-lg bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-100 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09]"
           >
             <PenSquare className="h-4 w-4" />
-            Modifica
+            Modifica base
           </button>
           <button
             type="button"
@@ -384,20 +383,11 @@ function MenuDetail({
             Elimina
           </button>
           <Link
-            href={`/admin/events/menus/builder?template=${encodeURIComponent(
-              menu.id,
-            )}`}
-            className="inline-flex items-center gap-2 rounded-lg bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-100 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09]"
-          >
-            <FileText className="h-4 w-4" />
-            Apri bozza
-          </Link>
-          <Link
             href={getBuilderHref(menu)}
             className="inline-flex items-center gap-2 rounded-lg bg-cyan-300/10 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/16"
           >
             <PenSquare className="h-4 w-4" />
-            Usa questo menu
+            Apri e modifica
           </Link>
         </div>
       </div>
@@ -938,8 +928,8 @@ export default function EventsMenusPage() {
               Giro semplice
             </div>
             <p className="mt-2 text-sm leading-5 text-slate-400">
-              Scegli a sinistra, controlla al centro, poi usa il menu per
-              preparare il preventivo.
+              Scegli una base e aprila: da lì modifichi menu, prezzi,
+              proposta, stampa e invio al cliente.
             </p>
           </div>
         </aside>
