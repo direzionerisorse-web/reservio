@@ -871,7 +871,6 @@ function buildPdfPrintHtml(params: {
   const notesBlock = notes
     ? `
       <section class="notes-card">
-        <div class="section-label">NOTE MENU</div>
         <div class="notes-text">${notes.replace(/\n/g, "<br/>")}</div>
       </section>
     `
@@ -1083,11 +1082,12 @@ function buildPdfPrintHtml(params: {
       }
 
       .notes-card {
+        max-width: 86%;
         border: 1px solid #e2e8f0;
         border-radius: 8px;
         background: #f8fafc;
         padding: 6px 8px;
-        margin-bottom: 8px;
+        margin: 0 auto 8px;
         text-align: center;
       }
 
@@ -1526,25 +1526,17 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-notes {
+            max-width: 86%;
             border: 1px solid #e2e8f0;
             border-radius: 8px;
             background: #f8fafc;
             padding: 6px 8px;
-            margin-bottom: 8px;
+            margin: 0 auto 8px;
             color: #334155;
             font-size: 10.8px;
             line-height: 1.28;
             white-space: pre-wrap;
             text-align: center;
-          }
-
-          .wepax-print-notes-label {
-            margin-bottom: 5px;
-            font-size: 8px;
-            font-weight: 800;
-            letter-spacing: 0.08em;
-            color: #64748b;
-            text-transform: uppercase;
           }
 
           .wepax-print-section {
@@ -1747,9 +1739,6 @@ function PrintOnlyMenuDocument({
 
               {notes.trim() ? (
                 <div className="wepax-print-notes">
-                  <div className="wepax-print-notes-label">
-                    Note menu
-                  </div>
                   {notes}
                 </div>
               ) : null}
@@ -3051,14 +3040,6 @@ export default function EventMenuBuilderPage() {
         "Da definire";
       const resolvedNotes = menuNotes.trim();
 
-      const printWindow = window.open("", "_blank", "noopener,noreferrer,width=980,height=1200");
-
-      if (!printWindow) {
-        setPdfError("Popup bloccato dal browser. Consenti l'apertura della finestra per esportare il PDF.");
-        setPdfBusy(false);
-        return;
-      }
-
       const html = buildPdfPrintHtml({
         restaurantName: resolvedRestaurantName,
         logoUrl: resolvedRestaurantLogoUrl,
@@ -3077,22 +3058,37 @@ export default function EventMenuBuilderPage() {
         sections: menuSections,
       });
 
-      printWindow.document.open();
-      printWindow.document.write(html);
-      printWindow.document.close();
+      const fileBaseName =
+        sanitizeFileName(cleanName) || `menu-evento-${Date.now()}`;
+      const blobUrl = URL.createObjectURL(
+        new Blob([html], { type: "text/html;charset=utf-8" }),
+      );
+      const printWindow = window.open(
+        blobUrl,
+        `wepax-menu-${fileBaseName}`,
+        "width=980,height=1200",
+      );
 
+      if (!printWindow) {
+        URL.revokeObjectURL(blobUrl);
+        setPdfError("Popup bloccato dal browser. Consenti l'apertura della finestra per esportare il PDF.");
+        setPdfBusy(false);
+        return;
+      }
+
+      let didPrint = false;
       const triggerPrint = () => {
+        if (didPrint) return;
+        didPrint = true;
         printWindow.focus();
         printWindow.print();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 30000);
       };
 
-      if ("requestAnimationFrame" in printWindow) {
-        printWindow.requestAnimationFrame(() => {
-          window.setTimeout(triggerPrint, 250);
-        });
-      } else {
-        window.setTimeout(triggerPrint, 350);
-      }
+      printWindow.addEventListener("load", () => {
+        window.setTimeout(triggerPrint, 250);
+      }, { once: true });
+      window.setTimeout(triggerPrint, 900);
     } catch (error: any) {
       setPdfError(
         error?.message || "Esportazione PDF non riuscita. Riprova con il popup abilitato.",
@@ -3693,7 +3689,7 @@ export default function EventMenuBuilderPage() {
               </div>
 
               {menuNotes.trim() ? (
-                <div className="mt-5 whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-4 text-center text-sm leading-6 text-slate-700">
+                <div className="mx-auto mt-5 max-w-[86%] whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-4 text-center text-sm leading-6 text-slate-700">
                   {menuNotes}
                 </div>
               ) : null}
