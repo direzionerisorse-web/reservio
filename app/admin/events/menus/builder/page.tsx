@@ -22,7 +22,6 @@ import {
 import {
   ArrowLeft,
   FileText,
-  PenSquare,
   Printer,
   UtensilsCrossed,
   Plus,
@@ -1926,7 +1925,7 @@ export default function EventMenuBuilderPage() {
 
   const [restaurantProfileName, setRestaurantProfileName] = useState("");
   const [restaurantProfileLogoUrl, setRestaurantProfileLogoUrl] = useState("");
-  const [restaurantProfileLoading, setRestaurantProfileLoading] = useState(false);
+  const [, setRestaurantProfileLoading] = useState(false);
 
   const initialTitle = useMemo(() => {
     if (initialMenuName) return initialMenuName;
@@ -3127,68 +3126,6 @@ export default function EventMenuBuilderPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08]"
-            >
-              <Printer className="h-4 w-4" />
-              Stampa bozza
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleExportPdf()}
-              disabled={!canExportPdf}
-              className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/15 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {pdfBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <FileDown className="h-4 w-4" />
-              )}
-              PDF
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleExportDocx()}
-              disabled={!canExportDocx}
-              className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {docxBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <FileDown className="h-4 w-4" />
-              )}
-              DOCX
-            </button>
-
-            {existingMenuId ? (
-              <Link
-                href={menuPrintHref}
-                className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
-              >
-                <Printer className="h-4 w-4" />
-                Stampa menu
-              </Link>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={() => void handleSaveMenu()}
-              disabled={!canSave || saveBusy || loadingExisting}
-              className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {saveBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="h-4 w-4" />
-              )}
-              {saveLabel}
-            </button>
-          </div>
         </div>
       </header>
 
@@ -3451,14 +3388,14 @@ export default function EventMenuBuilderPage() {
         </section>
       ) : null}
 
-      <section className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
+      <section className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
         <div className="space-y-5">
           <section className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
             <div className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-cyan-300">
               1. Nome e note
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4">
               <label className="flex flex-col gap-2">
                 <span className="text-sm text-slate-300">Nome menu</span>
                 <input
@@ -3469,20 +3406,18 @@ export default function EventMenuBuilderPage() {
                 />
               </label>
 
-              <SummaryBox
-                label="Tipo proposta"
-                value={mode === "custom" ? "Personalizzata" : "Da modello"}
-              />
+            </div>
 
-              <SummaryBox
-                label="Base di partenza"
-                value={template?.name || "Nessuna base selezionata"}
-              />
-
-              <SummaryBox
-                label="Scheda evento"
-                value={linkedEventSheetId ? "Collegata" : "Non collegata"}
-              />
+            <div className="mt-4 flex flex-wrap gap-2 text-xs">
+              <span className="rounded-full bg-white/[0.045] px-3 py-1 text-slate-400 ring-1 ring-white/[0.075]">
+                {mode === "custom" ? "Proposta personalizzata" : "Da modello"}
+              </span>
+              <span className="rounded-full bg-white/[0.045] px-3 py-1 text-slate-400 ring-1 ring-white/[0.075]">
+                {template?.name || "Nessuna base selezionata"}
+              </span>
+              <span className="rounded-full bg-white/[0.045] px-3 py-1 text-slate-400 ring-1 ring-white/[0.075]">
+                {linkedEventSheetId ? "Scheda collegata" : "Scheda non collegata"}
+              </span>
             </div>
 
             <label className="mt-4 flex flex-col gap-2">
@@ -3630,201 +3565,195 @@ export default function EventMenuBuilderPage() {
           </section>
         </div>
 
-        <aside className="space-y-5">
+        <aside className="xl:sticky xl:top-4 xl:self-start">
           <section className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
-            <div className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-cyan-200">
-              Documento cliente
-            </div>
-
-            <div className="space-y-3 text-sm">
-              <SummaryBox
-                label="Cliente"
-                value={displayClientName || quickFullName || "—"}
-              />
-
-              <SummaryBox
-                label="Data evento"
-                value={displayEventDate || quickEventDate || "—"}
-              />
-
-              <SummaryBox
-                label="Pax"
-                value={
-                  displayGuests ||
-                  (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "") ||
-                  "—"
-                }
-              />
-
-              <SummaryBox
-                label="Totale preventivo"
-                value={quoteTotal > 0 ? formatEuro(quoteTotal) : "—"}
-              />
-
-              <div className="rounded-lg border border-emerald-500/15 bg-emerald-500/[0.06] p-3">
-                <div className="text-[11px] uppercase tracking-[0.08em] text-emerald-200/80">
-                  Stato menu
+            <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-cyan-200">
+                  <WalletCards className="h-4 w-4" />
+                  Anteprima cliente
                 </div>
-                <div className="mt-1 text-sm font-semibold text-slate-100">
-                  {!linkedEventSheetId
-                    ? "Prima collega una scheda evento"
-                    : existingMenuId
-                      ? "Menu già salvato"
-                      : "Pronto per il primo salvataggio"}
-                </div>
+                <p className="mt-1 text-sm text-slate-500">
+                  Quello che vede il cliente quando stampi o mandi il PDF.
+                </p>
               </div>
 
-              <div className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-3">
-                <div className="text-[11px] uppercase tracking-[0.08em] text-slate-400">
-                  Ristorante
-                </div>
-                <div className="mt-1 text-sm font-semibold text-slate-100">
-                  {resolvedRestaurantName}
-                </div>
-                <div className="mt-1 text-xs text-slate-400">
-                  {restaurantProfileLoading
-                    ? "Lettura dati ristorante…"
-                    : resolvedRestaurantLogoUrl
-                      ? "Logo disponibile per PDF e DOCX"
-                      : "Logo non disponibile: il documento verrà creato senza logo"}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-col gap-2">
-              {linkedEventSheetId ? (
-                <Link
-                  href={`/admin/events/manage/${encodeURIComponent(linkedEventSheetId)}`}
-                  className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/15"
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveMenu()}
+                  disabled={!canSave || saveBusy || loadingExisting}
+                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <FileText className="h-4 w-4" />
-                  Torna alla scheda evento
-                </Link>
-              ) : null}
+                  {saveBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  {saveLabel}
+                </button>
 
-              <button
-                type="button"
-                onClick={() => void handleExportPdf()}
-                disabled={!canExportPdf}
-                className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/15 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {pdfBusy ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FileDown className="h-4 w-4" />
-                )}
-                Esporta PDF
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleExportDocx()}
-                disabled={!canExportDocx}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {docxBusy ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FileDown className="h-4 w-4" />
-                )}
-                Esporta DOCX
-              </button>
-
-              {existingMenuId ? (
-                <Link
-                  href={menuPrintHref}
-                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
+                <button
+                  type="button"
+                  onClick={() => void handleExportPdf()}
+                  disabled={!canExportPdf}
+                  className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-3 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/15 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Printer className="h-4 w-4" />
-                  Stampa menu
-                </Link>
-              ) : null}
-
-              <Link
-                href="/admin/events/menus"
-                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08]"
-              >
-                <PenSquare className="h-4 w-4" />
-                Cambia base menu
-              </Link>
-            </div>
-          </section>
-
-          <section className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
-            <div className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-cyan-200">
-              <WalletCards className="h-4 w-4" />
-              Anteprima
-            </div>
-
-            <div className="rounded-lg border border-white/10 bg-black/10 p-5">
-              <h2 className="text-xl font-semibold text-slate-50">
-                {menuName || "Nuovo menu evento"}
-              </h2>
-
-              <div className="mt-2 text-sm leading-6 text-slate-400">
-                {(displayClientName || quickFullName) ? (
-                  <>Cliente: {displayClientName || quickFullName}<br /></>
-                ) : null}
-                {(displayEventDate || quickEventDate) ? (
-                  <>Data: {displayEventDate || quickEventDate}<br /></>
-                ) : null}
-                {(displayGuests || quickGuestsTotal > 0) ? (
-                  <>Pax: {displayGuests || String(quickGuestsTotal)}</>
-                ) : null}
+                  {pdfBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileDown className="h-4 w-4" />
+                  )}
+                  PDF
+                </button>
               </div>
+            </div>
 
-              {quoteTotal > 0 ? (
-                <div className="mt-4 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-4">
-                  <div className="text-[11px] uppercase tracking-[0.08em] text-emerald-200/80">
-                    Totale preventivo
-                  </div>
-                  <div className="mt-1 text-2xl font-semibold text-white">
-                    {formatEuro(quoteTotal)}
-                  </div>
-                  {depositNumber > 0 ? (
-                    <div className="mt-1 text-sm text-emerald-100/80">
-                      Saldo previsto: {formatEuro(quoteBalance)}
-                    </div>
-                  ) : null}
+            <div className="rounded-lg border border-white/10 bg-slate-50 p-5 text-slate-950 shadow-[0_24px_70px_rgba(0,0,0,0.28)]">
+              <div className="text-center">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                  Proposta menu Sig./Sig.ra{" "}
+                  {displayClientName || quickFullName || "Cliente"}
                 </div>
-              ) : null}
+
+                <h2 className="mt-3 text-2xl font-semibold tracking-tight text-slate-950">
+                  {menuName || "Nuovo menu evento"}
+                </h2>
+
+                <div className="mt-2 text-sm text-slate-500">
+                  {formatEventDate(displayEventDate || quickEventDate)} ·{" "}
+                  {displayGuests ||
+                    (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "") ||
+                    "Pax da definire"}{" "}
+                  pax
+                </div>
+              </div>
 
               {menuNotes.trim() ? (
-                <div className="mt-4 whitespace-pre-wrap rounded-lg border border-white/[0.075] bg-white/[0.025] p-4 text-sm leading-6 text-slate-300">
+                <div className="mt-5 whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700">
                   {menuNotes}
                 </div>
               ) : null}
 
               <div className="mt-5">
-                <div className="mb-2 text-sm font-semibold text-slate-200">
-                  Composizione
-                </div>
-
                 {menuSections.length ? (
                   <div className="space-y-4">
                     {menuSections.map((section, sectionIndex) => (
-                      <div
-                        key={`section:${section.title}:${sectionIndex}`}
-                        className="rounded-lg border border-white/10 bg-black/20 p-4"
-                      >
-                        <div className="text-sm font-semibold uppercase tracking-[0.08em] text-cyan-200">
+                      <div key={`section:${section.title}:${sectionIndex}`}>
+                        <div className="border-b border-slate-300 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600">
                           {section.title}
                         </div>
 
-                        <ul className="mt-3 space-y-2 text-sm text-slate-300">
+                        <ul className="mt-3 space-y-1.5 text-sm leading-6 text-slate-800">
                           {section.items.map((item, idx) => (
-                            <li key={`preview:${section.title}:${idx}`}>• {item}</li>
+                            <li key={`preview:${section.title}:${idx}`}>
+                              {item}
+                            </li>
                           ))}
                         </ul>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="text-sm text-slate-500">
-                    Nessuna voce inserita.
+                  <div className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
+                    Inserisci le portate a sinistra: qui vedrai il menu pronto
+                    per il cliente.
                   </div>
                 )}
               </div>
+
+              <div className="mt-5 grid gap-3 border-t border-slate-200 pt-4 text-sm md:grid-cols-3">
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                    Adulto
+                  </div>
+                  <div className="mt-1 font-semibold text-slate-950">
+                    {adultPriceNumber > 0 ? formatEuro(adultPriceNumber) : "Da definire"}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                    Bambino
+                  </div>
+                  <div className="mt-1 font-semibold text-slate-950">
+                    {childPriceNumber > 0 ? formatEuro(childPriceNumber) : "Da definire"}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                    Totale
+                  </div>
+                  <div className="mt-1 text-lg font-semibold text-slate-950">
+                    {quoteTotal > 0 ? formatEuro(quoteTotal) : "Da definire"}
+                  </div>
+                  {depositNumber > 0 && quoteTotal > 0 ? (
+                    <div className="mt-1 text-xs text-slate-500">
+                      Saldo {formatEuro(quoteBalance)}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08]"
+              >
+                <Printer className="h-4 w-4" />
+                Stampa
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleExportDocx()}
+                disabled={!canExportDocx}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {docxBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FileDown className="h-4 w-4" />
+                )}
+                DOCX
+              </button>
+
+              {existingMenuId ? (
+                <Link
+                  href={menuPrintHref}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
+                >
+                  <Printer className="h-4 w-4" />
+                  Stampa salvato
+                </Link>
+              ) : null}
+
+              <Link
+                href="/admin/events/menus"
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08]"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Cambia base
+              </Link>
+
+              {linkedEventSheetId ? (
+                <Link
+                  href={`/admin/events/manage?inquiry=${encodeURIComponent(linkedEventSheetId)}`}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/15 sm:col-span-2"
+                >
+                  <FileText className="h-4 w-4" />
+                  Torna alla scheda evento
+                </Link>
+              ) : null}
+            </div>
+
+            <div className="mt-4 rounded-lg border border-white/[0.075] bg-black/10 p-3 text-xs leading-5 text-slate-400">
+              {resolvedRestaurantLogoUrl
+                ? "Logo pronto per stampa e PDF."
+                : "Logo non disponibile: la proposta resta leggibile e pulita."}
             </div>
           </section>
         </aside>

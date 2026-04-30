@@ -887,3 +887,4 @@ Step serio aperto in `N.labor.rules.1`:
 - Stampa/PDF menu: documento A4 piu compatto, logo ridotto, titolo cliente piccolo (`Proposta menu Sig./Sig.ra ...`), densita automatica piu aggressiva per menu lunghi e meno rumore nel footer.
 - Step `W.events.menu.2`: la pagina menu eventi passa da catalogo di card complete a selettore operativo: nomi menu a sinistra, dettaglio del menu scelto al centro, azioni `Apri bozza` e `Usa questo menu` sempre visibili.
 - Step `W.events.menu.3`: le basi menu diventano gestibili dal ristoratore in UI: nuovo menu, modifica anche di basi preimpostate tramite override locale, eliminazione/nascondi base e passaggio dati al builder senza perdere portate/note/prezzi.
+- Step `W.events.menu.builder.1`: il builder menu resta a due colonne chiare, compilazione a sinistra e anteprima cliente a destra; non reintrodurre doppie anteprime, riepiloghi scuri o pannelli che costringono il ristoratore a capire dove guardare.

@@ -203,3 +203,5 @@ After `W.events.menu.1`, menu builder and print/PDF changes are UI/document-outp
 After `W.events.menu.2`, the menu-list selector change on `/admin/events/menus` is UI-only. It changes navigation and readability only, with no impact on governed labor data, payroll truth, labor exports, CCNL gates, absence entitlement, or consultant guardrails.
 
 After `W.events.menu.3`, local menu-base creation/edit/delete is still UI/menu-template behavior only. It stores restaurant menu bases in browser-local state and passes menu text/prices to the builder; it does not affect governed labor data, payroll truth, CCNL gates, labor exports, absence entitlement, or consultant guardrails.
+
+After `W.events.menu.builder.1`, the menu builder preview simplification is UI/document-output behavior only. It changes layout and readability for customer menu proposals, with no impact on governed labor data, payroll truth, CCNL gates, labor exports, absence entitlement, source review status, or consultant guardrails.

@@ -758,3 +758,4 @@ Continuity note Events Agenda 2026-04-29:
 - La stampa/PDF menu deve restare una proposta cliente pulita in A4: logo presente ma non enorme, intestazione piccola, font e spazi adattivi anche con menu lunghi.
 - `W.events.menu.2` chiuso localmente: `/admin/events/menus` ora usa una lista laterale di nomi menu e un pannello centrale di dettaglio, riducendo rumore e lettura simultanea di troppe card.
 - `W.events.menu.3` chiuso localmente: la pagina menu permette creare, modificare ed eliminare/nascondere basi menu in locale per ristorante; il builder riceve anche nome, note e portate dalla base scelta.
+- `W.events.menu.builder.1` chiuso localmente: il builder menu ora separa meglio lavoro e risultato, con campi a sinistra e anteprima cliente chiara a destra; evitare di riportare riepiloghi duplicati o card scure nella zona documento.
