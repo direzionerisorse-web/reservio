@@ -903,7 +903,7 @@ function buildPdfPrintHtml(params: {
   const quoteBlock = shouldShowQuote
     ? `
       <section class="quote-card">
-        <div class="quote-title">PROSPETTO ECONOMICO</div>
+        <div class="quote-title">Condizioni economiche</div>
 
         <div class="quote-row">
           <span>Adulti</span>
@@ -915,18 +915,24 @@ function buildPdfPrintHtml(params: {
           <strong>${children} × ${childPrice}</strong>
         </div>
 
-        <div class="quote-row">
-          <span>Acconto indicato</span>
-          <strong>${deposit}</strong>
-        </div>
+        ${
+          params.deposit !== "Nessun acconto indicato"
+            ? `
+              <div class="quote-row">
+                <span>Acconto</span>
+                <strong>${deposit}</strong>
+              </div>
 
-        <div class="quote-row">
-          <span>Saldo previsto</span>
-          <strong>${balance}</strong>
-        </div>
+              <div class="quote-row">
+                <span>Saldo</span>
+                <strong>${balance}</strong>
+              </div>
+            `
+            : ""
+        }
 
         <div class="quote-total">
-          <span>Totale preventivo</span>
+          <span>Totale proposta</span>
           <span>${quoteTotal}</span>
         </div>
       </section>
@@ -964,17 +970,16 @@ function buildPdfPrintHtml(params: {
 
       .sheet {
         width: 100%;
-        max-width: 780px;
+        max-width: 760px;
         margin: 0 auto;
         background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
+        border: 1px solid #edf0f4;
+        border-radius: 4px;
         overflow: hidden;
       }
 
       .hero {
-        padding: 10px 22px 9px;
-        border-bottom: 1px solid #e2e8f0;
+        padding: 10px 34px 8px;
         background: #ffffff;
         text-align: center;
       }
@@ -988,7 +993,7 @@ function buildPdfPrintHtml(params: {
       }
 
       .brand-logo {
-        width: 240px;
+        width: 210px;
         max-width: 64%;
         max-height: 54px;
         object-fit: contain;
@@ -1017,10 +1022,10 @@ function buildPdfPrintHtml(params: {
       }
 
       .proposal-title {
-        margin-top: 6px;
-        font-size: 13px;
+        margin-top: 8px;
+        font-size: 12px;
         line-height: 1.18;
-        font-weight: 800;
+        font-weight: 700;
         color: #0f172a;
       }
 
@@ -1030,64 +1035,54 @@ function buildPdfPrintHtml(params: {
 
       .menu-title h1 {
         margin: 0;
-        font-size: 16px;
+        font-size: 15px;
         line-height: 1.18;
         letter-spacing: 0;
-        font-weight: 800;
+        font-weight: 700;
         color: #0f172a;
       }
 
       .meta-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 6px;
-        padding: 8px 22px 3px;
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        padding: 7px 34px 5px;
+        border-top: 1px solid #edf0f4;
+        border-bottom: 1px solid #edf0f4;
+        color: #475569;
+        font-size: 10px;
       }
 
       .meta-card {
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        background: #ffffff;
-        padding: 6px 8px;
-        min-height: 42px;
+        display: inline;
       }
 
       .meta-label {
-        font-size: 8px;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        color: #0f766e;
-        text-transform: uppercase;
-        margin-bottom: 4px;
+        display: inline;
+        font-weight: 700;
+        color: #334155;
       }
 
       .meta-value {
-        font-size: 11px;
-        line-height: 1.28;
-        color: #0f172a;
-        font-weight: 700;
+        display: inline;
+        color: #475569;
+        font-weight: 500;
       }
 
       .content {
-        padding: 8px 22px 10px;
+        padding: 12px 48px 10px;
       }
 
       .content-title {
-        margin-bottom: 6px;
-        font-size: 9px;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #0f766e;
+        display: none;
       }
 
       .notes-card {
-        max-width: 86%;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        background: #f8fafc;
-        padding: 6px 8px;
-        margin: 0 auto 8px;
+        max-width: 78%;
+        border: 0;
+        background: transparent;
+        padding: 0;
+        margin: 0 auto 14px;
         text-align: center;
       }
 
@@ -1100,17 +1095,18 @@ function buildPdfPrintHtml(params: {
       }
 
       .notes-text {
-        font-size: 10.8px;
-        line-height: 1.28;
-        color: #334155;
+        font-size: 10.5px;
+        line-height: 1.45;
+        color: #475569;
         text-align: center;
       }
 
       .menu-section {
         break-inside: avoid;
-        border-top: 1px solid #e2e8f0;
-        padding-top: 6px;
-        margin-top: 6px;
+        border-top: 1px solid #edf0f4;
+        padding-top: 8px;
+        margin-top: 8px;
+        text-align: center;
       }
 
       .menu-section:first-of-type {
@@ -1118,26 +1114,27 @@ function buildPdfPrintHtml(params: {
       }
 
       .menu-section-title {
-        display: inline-block;
-        padding-bottom: 2px;
-        border-bottom: 1px solid #0f766e;
-        color: #0f766e;
-        font-size: 9.8px;
-        font-weight: 800;
-        letter-spacing: 0.08em;
+        display: block;
+        padding-bottom: 0;
+        border-bottom: 0;
+        color: #0f172a;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
         text-transform: uppercase;
       }
 
       .menu-list {
+        list-style: none;
         margin: 5px 0 0;
-        padding-left: 15px;
+        padding: 0;
       }
 
       .menu-list li {
         margin-bottom: 3px;
         color: #1e293b;
-        font-size: 11.5px;
-        line-height: 1.25;
+        font-size: 11.2px;
+        line-height: 1.3;
       }
 
       .density-compact .notes-text,
@@ -1194,21 +1191,21 @@ function buildPdfPrintHtml(params: {
       }
 
       .quote-card {
-        margin: 0 22px 8px;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        background: #fbfdff;
-        padding: 6px 8px;
+        margin: 4px auto 10px;
+        width: min(520px, calc(100% - 96px));
+        border-top: 1px solid #edf0f4;
+        padding: 8px 0 0;
         break-inside: avoid;
       }
 
       .quote-title {
-        font-size: 8px;
+        text-align: center;
+        font-size: 9px;
         letter-spacing: 0.08em;
-        font-weight: 800;
-        color: #64748b;
+        font-weight: 700;
+        color: #334155;
         text-transform: uppercase;
-        margin-bottom: 5px;
+        margin-bottom: 6px;
       }
 
       .quote-row {
@@ -1217,7 +1214,7 @@ function buildPdfPrintHtml(params: {
         justify-content: space-between;
         gap: 14px;
         padding: 3px 0;
-        border-top: 1px solid #eef2f7;
+        border-top: 0;
         font-size: 10px;
         color: #475569;
       }
@@ -1234,7 +1231,7 @@ function buildPdfPrintHtml(params: {
       .quote-total {
         margin-top: 5px;
         padding-top: 6px;
-        border-top: 1px solid #cbd5e1;
+        border-top: 1px solid #edf0f4;
         display: flex;
         justify-content: space-between;
         gap: 14px;
@@ -1244,7 +1241,7 @@ function buildPdfPrintHtml(params: {
       }
 
       .footer {
-        border-top: 1px solid #e2e8f0;
+        border-top: 1px solid #edf0f4;
         text-align: center;
         padding: 6px 20px 7px;
         font-size: 9px;
@@ -1287,17 +1284,17 @@ function buildPdfPrintHtml(params: {
 
       <section class="meta-grid">
         <div class="meta-card">
-          <div class="meta-label">Cliente</div>
+          <span class="meta-label">Cliente: </span>
           <div class="meta-value">${clientName}</div>
         </div>
 
         <div class="meta-card">
-          <div class="meta-label">Data evento</div>
+          <span class="meta-label">Data: </span>
           <div class="meta-value">${eventDate}</div>
         </div>
 
         <div class="meta-card">
-          <div class="meta-label">Pax previsti</div>
+          <span class="meta-label">Pax: </span>
           <div class="meta-value">${guests}</div>
         </div>
 
@@ -1409,15 +1406,14 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-card {
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
+            border: 1px solid #edf0f4;
+            border-radius: 4px;
             overflow: hidden;
             background: #ffffff;
           }
 
           .wepax-print-hero {
-            padding: 10px 22px 9px;
-            border-bottom: 1px solid #e2e8f0;
+            padding: 10px 34px 8px;
             background: #ffffff;
             text-align: center;
           }
@@ -1431,7 +1427,7 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-logo {
-            width: 240px;
+            width: 210px;
             max-width: 64%;
             max-height: 54px;
             object-fit: contain;
@@ -1460,10 +1456,10 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-proposal-title {
-            margin-top: 6px;
-            font-size: 13px;
+            margin-top: 8px;
+            font-size: 12px;
             line-height: 1.18;
-            font-weight: 800;
+            font-weight: 700;
             color: #0f172a;
           }
 
@@ -1474,76 +1470,68 @@ function PrintOnlyMenuDocument({
 
           .wepax-print-title h1 {
             margin: 0;
-            font-size: 16px;
+            font-size: 15px;
             line-height: 1.18;
             letter-spacing: 0;
-            font-weight: 800;
-            color: #0f172a;
-          }
-
-          .wepax-print-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 6px;
-            padding: 8px 22px 3px;
-          }
-
-          .wepax-print-field {
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            background: #ffffff;
-            padding: 6px 8px;
-            min-height: 42px;
-          }
-
-          .wepax-print-label {
-            font-size: 8px;
-            font-weight: 800;
-            letter-spacing: 0.08em;
-            color: #0f766e;
-            text-transform: uppercase;
-          }
-
-          .wepax-print-value {
-            margin-top: 4px;
-            font-size: 11px;
-            line-height: 1.28;
             font-weight: 700;
             color: #0f172a;
           }
 
+          .wepax-print-grid {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            padding: 7px 34px 5px;
+            border-top: 1px solid #edf0f4;
+            border-bottom: 1px solid #edf0f4;
+            color: #475569;
+            font-size: 10px;
+          }
+
+          .wepax-print-field {
+            display: inline;
+          }
+
+          .wepax-print-label {
+            display: inline;
+            font-weight: 700;
+            color: #334155;
+          }
+
+          .wepax-print-value {
+            display: inline;
+            margin-top: 0;
+            font-weight: 500;
+            color: #475569;
+          }
+
           .wepax-print-content {
-            padding: 8px 22px 10px;
+            padding: 12px 48px 10px;
           }
 
           .wepax-print-content-title {
-            margin-bottom: 6px;
-            font-size: 9px;
-            font-weight: 800;
-            letter-spacing: 0.08em;
-            color: #0f766e;
-            text-transform: uppercase;
+            display: none;
           }
 
           .wepax-print-notes {
-            max-width: 86%;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            background: #f8fafc;
-            padding: 6px 8px;
-            margin: 0 auto 8px;
-            color: #334155;
-            font-size: 10.8px;
-            line-height: 1.28;
+            max-width: 78%;
+            border: 0;
+            background: transparent;
+            padding: 0;
+            margin: 0 auto 14px;
+            color: #475569;
+            font-size: 10.5px;
+            line-height: 1.45;
             white-space: pre-wrap;
             text-align: center;
           }
 
           .wepax-print-section {
             break-inside: avoid;
-            border-top: 1px solid #e2e8f0;
-            padding-top: 6px;
-            margin-top: 6px;
+            border-top: 1px solid #edf0f4;
+            padding-top: 8px;
+            margin-top: 8px;
+            text-align: center;
           }
 
           .wepax-print-section:first-of-type {
@@ -1551,26 +1539,27 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-section-title {
-            display: inline-block;
-            padding-bottom: 2px;
-            border-bottom: 1px solid #0f766e;
-            color: #0f766e;
-            font-size: 9.8px;
-            font-weight: 800;
-            letter-spacing: 0.08em;
+            display: block;
+            padding-bottom: 0;
+            border-bottom: 0;
+            color: #0f172a;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.12em;
             text-transform: uppercase;
           }
 
           .wepax-print-list {
+            list-style: none;
             margin: 5px 0 0;
-            padding-left: 15px;
+            padding: 0;
           }
 
           .wepax-print-list li {
             margin-bottom: 3px;
             color: #1e293b;
-            font-size: 11.5px;
-            line-height: 1.25;
+            font-size: 11.2px;
+            line-height: 1.3;
           }
 
           .density-compact .wepax-print-notes,
@@ -1628,20 +1617,20 @@ function PrintOnlyMenuDocument({
 
           .wepax-print-quote {
             break-inside: avoid;
-            margin: 0 22px 8px;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            background: #fbfdff;
-            padding: 6px 8px;
+            margin: 4px auto 10px;
+            width: min(520px, calc(100% - 96px));
+            border-top: 1px solid #edf0f4;
+            padding: 8px 0 0;
           }
 
           .wepax-print-quote-title {
-            font-size: 8px;
-            font-weight: 800;
+            text-align: center;
+            font-size: 9px;
+            font-weight: 700;
             letter-spacing: 0.08em;
-            color: #64748b;
+            color: #334155;
             text-transform: uppercase;
-            margin-bottom: 5px;
+            margin-bottom: 6px;
           }
 
           .wepax-print-row {
@@ -1650,7 +1639,7 @@ function PrintOnlyMenuDocument({
             justify-content: space-between;
             gap: 14px;
             padding: 3px 0;
-            border-top: 1px solid #eef2f7;
+            border-top: 0;
             font-size: 10px;
             color: #475569;
           }
@@ -1667,7 +1656,7 @@ function PrintOnlyMenuDocument({
           .wepax-print-total {
             margin-top: 5px;
             padding-top: 6px;
-            border-top: 1px solid #cbd5e1;
+            border-top: 1px solid #edf0f4;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -1678,7 +1667,7 @@ function PrintOnlyMenuDocument({
           }
 
           .wepax-print-footer {
-            border-top: 1px solid #e2e8f0;
+            border-top: 1px solid #edf0f4;
             text-align: center;
             padding: 6px 20px 7px;
             color: #94a3b8;
@@ -1718,18 +1707,18 @@ function PrintOnlyMenuDocument({
 
             <div className="wepax-print-grid">
               <div className="wepax-print-field">
-                <div className="wepax-print-label">Cliente</div>
-                <div className="wepax-print-value">{clientName}</div>
+                <span className="wepax-print-label">Cliente: </span>
+                <span className="wepax-print-value">{clientName}</span>
               </div>
 
               <div className="wepax-print-field">
-                <div className="wepax-print-label">Data evento</div>
-                <div className="wepax-print-value">{eventDate}</div>
+                <span className="wepax-print-label">Data: </span>
+                <span className="wepax-print-value">{eventDate}</span>
               </div>
 
               <div className="wepax-print-field">
-                <div className="wepax-print-label">Pax previsti</div>
-                <div className="wepax-print-value">{guests}</div>
+                <span className="wepax-print-label">Pax: </span>
+                <span className="wepax-print-value">{guests}</span>
               </div>
 
             </div>
@@ -1772,7 +1761,7 @@ function PrintOnlyMenuDocument({
             {shouldShowQuote ? (
               <div className="wepax-print-quote">
                 <div className="wepax-print-quote-title">
-                  Prospetto economico
+                  Condizioni economiche
                 </div>
 
                 <div className="wepax-print-row">
@@ -1789,18 +1778,22 @@ function PrintOnlyMenuDocument({
                   </strong>
                 </div>
 
-                <div className="wepax-print-row">
-                  <span>Acconto indicato</span>
-                  <strong>{deposit}</strong>
-                </div>
+                {deposit !== "Nessun acconto indicato" ? (
+                  <>
+                    <div className="wepax-print-row">
+                      <span>Acconto</span>
+                      <strong>{deposit}</strong>
+                    </div>
 
-                <div className="wepax-print-row">
-                  <span>Saldo previsto</span>
-                  <strong>{balance}</strong>
-                </div>
+                    <div className="wepax-print-row">
+                      <span>Saldo</span>
+                      <strong>{balance}</strong>
+                    </div>
+                  </>
+                ) : null}
 
                 <div className="wepax-print-total">
-                  <span>Totale preventivo</span>
+                  <span>Totale proposta</span>
                   <span>{quoteTotal}</span>
                 </div>
               </div>

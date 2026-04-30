@@ -760,3 +760,4 @@ Continuity note Events Agenda 2026-04-29:
 - `W.events.menu.3` chiuso localmente: la pagina menu permette creare, modificare ed eliminare/nascondere basi menu in locale per ristorante; il builder riceve anche nome, note e portate dalla base scelta.
 - `W.events.menu.builder.1` chiuso localmente: il builder menu ora separa meglio lavoro e risultato, con campi a sinistra e anteprima cliente chiara a destra; evitare di riportare riepiloghi duplicati o card scure nella zona documento.
 - `W.events.menu.share.1` chiuso localmente: il builder menu apre WhatsApp/email cliente con testo operativo precompilato e contatti gia presenti; non usa ancora invio server o allegato automatico.
+- Stampa/PDF menu rifinita verso proposta formale cliente: meno box, dati in riga, portate centrate senza pallini e condizioni economiche essenziali.

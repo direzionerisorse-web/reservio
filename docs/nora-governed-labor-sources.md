@@ -207,3 +207,5 @@ After `W.events.menu.3`, local menu-base creation/edit/delete is still UI/menu-t
 After `W.events.menu.builder.1`, the menu builder preview simplification is UI/document-output behavior only. It changes layout and readability for customer menu proposals, with no impact on governed labor data, payroll truth, CCNL gates, labor exports, absence entitlement, source review status, or consultant guardrails.
 
 After `W.events.menu.share.1`, WhatsApp/email sharing from the menu builder is UI/browser-assisted customer communication only. It does not alter governed labor data, payroll truth, CCNL gates, labor exports, absence entitlement, source review status, or consultant guardrails.
+
+The later formal menu print/PDF polish is still document-output only. It changes customer proposal layout and wording, not governed labor data, payroll truth, CCNL gates, labor exports, absence entitlement, source review status, or consultant guardrails.
