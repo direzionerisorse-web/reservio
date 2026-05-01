@@ -68,6 +68,33 @@ function normPhone(v: any) {
     .replace(/\s+/g, "");
 }
 
+function normalizePhoneForWhatsApp(v: any): string {
+  let cleaned = String(v || "")
+    .trim()
+    .replace(/[^\d+]/g, "");
+
+  if (cleaned.startsWith("00")) {
+    cleaned = cleaned.slice(2);
+  }
+
+  if (cleaned.startsWith("+")) {
+    cleaned = cleaned.slice(1);
+  }
+
+  cleaned = cleaned.replace(/\D+/g, "");
+
+  if (/^\d{6,15}$/.test(cleaned) && !cleaned.startsWith("39")) {
+    if (cleaned.startsWith("0") || cleaned.startsWith("3")) {
+      cleaned = `39${cleaned}`;
+    }
+  }
+
+  if (cleaned.length < 6) return "";
+  if (cleaned.length > 15) return cleaned.slice(0, 15);
+
+  return cleaned;
+}
+
 type OperatingWindow = { start: string; end: string; cap?: number | null };
 type OperatingHours = Partial<
   Record<
@@ -199,10 +226,12 @@ function buildCustomerReservationShareText(args: {
     `Ora: ${args.time}`,
     `Persone: ${args.pax}`,
     args.areaName ? `Area: ${safeOneLine(args.areaName)}` : "",
+    "",
     qrImageUrl
-      ? `QR check-in: ${qrImageUrl}`
+      ? `QR check-in:\n${qrImageUrl}`
       : "QR check-in: lo trovi nel riepilogo della prenotazione.",
-    args.modifyUrl ? `Gestisci prenotazione: ${args.modifyUrl}` : "",
+    "",
+    args.modifyUrl ? `Gestisci prenotazione:\n${args.modifyUrl}` : "",
   ].filter(Boolean);
 
   return lines.join("\n");
@@ -212,7 +241,7 @@ function buildCustomerWhatsAppShareUrl(message: string, phone?: string | null) {
   const text = String(message || "").trim();
   if (!text) return null;
 
-  const normalizedPhone = normPhone(phone);
+  const normalizedPhone = normalizePhoneForWhatsApp(phone);
   if (!normalizedPhone) {
     return `https://wa.me/?text=${encodeURIComponent(text)}`;
   }
@@ -220,9 +249,12 @@ function buildCustomerWhatsAppShareUrl(message: string, phone?: string | null) {
   return `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(text)}`;
 }
 
-function buildTelegramReservationStartUrl(reservationToken: string | null | undefined) {
+function buildTelegramReservationStartUrl(
+  reservationToken: string | null | undefined,
+) {
   const botUsername = safeOneLine(
-    process.env.TELEGRAM_BOT_USERNAME || process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME,
+    process.env.TELEGRAM_BOT_USERNAME ||
+      process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME,
   ).replace(/^@+/, "");
 
   const token = safeOneLine(reservationToken);
@@ -352,7 +384,10 @@ async function sendPublicReservationEmailIfPossible(args: {
     qrImageUrl,
     modifyUrl,
   });
-  const whatsappShareUrl = buildCustomerWhatsAppShareUrl(shareText, args.created?.phone);
+  const whatsappShareUrl = buildCustomerWhatsAppShareUrl(
+    shareText,
+    args.created?.phone,
+  );
 
   const payload = {
     restaurantId: args.restaurantId,
@@ -803,12 +838,18 @@ export async function POST(req: Request) {
 
     // ==================== POST-INSERT HOOK ====================
 
+    const publicBaseUrl =
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.PUBLIC_APP_URL ||
+      process.env.APP_BASE_URL ||
+      new URL(req.url).origin;
+
     const post = await runReservationPostInsert({
       sb,
       reservationId: String((created as any).id),
       restaurantId,
       sendWhatsApp: true,
-      publicBaseUrl: new URL(req.url).origin,
+      publicBaseUrl,
     });
 
     const emailNotification = await sendPublicReservationEmailIfPossible({
