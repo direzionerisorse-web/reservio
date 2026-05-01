@@ -174,9 +174,9 @@ function buildReservationText(payload: NotificationPayload): string {
   const area = formatAreaForUser(payload.area);
   const restaurantEmail = safeOneLine(payload.restaurantEmail);
   const restaurantPhone = safeOneLine(payload.restaurantPhone);
-  const qrUrl = safeOneLine(payload.qrImageUrl) || safeOneLine(payload.checkInUrl);
-  const modifyUrl = safeOneLine(payload.modifyUrl);
-  const cancelUrl = safeOneLine(payload.cancelUrl);
+  const qrUrl = safeOneLine(payload.qrImageUrl);
+const modifyUrl = safeOneLine(payload.modifyUrl);
+const cancelUrl = safeOneLine(payload.cancelUrl);
 
   const contactLines = [
     restaurantEmail ? `Email locale: ${restaurantEmail}` : "",
