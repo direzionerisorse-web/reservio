@@ -763,3 +763,4 @@ Continuity note Events Agenda 2026-04-29:
 - Stampa/PDF menu rifinita verso proposta formale cliente: meno box, dati in riga, portate centrate senza pallini e condizioni economiche essenziali.
 - Costruzione menu aggiornata: il ristoratore compila categorie fisse e semplici; le categorie vuote non vengono mostrate nella proposta cliente.
 - Flusso pagina menu unificato: rimossa la doppia scelta `Apri bozza` / `Usa questo menu`; ora l'azione principale e `Apri e modifica`, mentre `Modifica base` serve solo a cambiare la base salvata.
+- Stampa salvata e scheda evento singola allineate alla stessa struttura menu per categorie, cosi builder, stampa e scheda operativa parlano la stessa lingua.

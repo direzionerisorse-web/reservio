@@ -600,3 +600,4 @@ Nota Events Agenda del 2026-04-29:
 - Per stampa/PDF menu, non tornare a stile gestionale: deve essere proposta formale per cliente, sobria, centrata, senza pallini e senza box inutili.
 - Per costruzione menu, mantenere categorie compilabili per riga e nascondere quelle vuote nella proposta cliente; evitare lista unica generica che obbliga il sistema a indovinare.
 - Per il flusso menu, evitare la doppia lingua `bozza`/`usa`: il lavoro vero passa da `Apri e modifica`; la modifica base e solo per aggiornare la base riutilizzabile.
+- Se si toccano stampa salvata o scheda evento, mantenerle allineate al builder: menu per categorie, categorie vuote invisibili, proposta cliente formale e scheda evento leggibile per lavoro reale.

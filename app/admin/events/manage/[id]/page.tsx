@@ -61,6 +61,20 @@ type EventMenuRow = {
   updated_at: string;
 };
 
+type MenuSection = {
+  title: string;
+  items: string[];
+};
+
+const MENU_SECTION_ORDER = [
+  "Antipasti / entrée",
+  "Primi piatti",
+  "Secondi piatti",
+  "Contorni",
+  "Dessert / frutta",
+  "Bevande",
+] as const;
+
 type CommunicationItem = {
   key: string;
   title: string;
@@ -512,6 +526,127 @@ function normalizeMenuItems(value: unknown): string[] {
   return out;
 }
 
+function inferMenuSectionTitle(item: string) {
+  const normalized = item
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  const explicitSection = item.match(
+    /^([A-Za-zÀ-ÿ0-9 '&/.-]{2,40})\s*:\s+(.+)$/,
+  );
+
+  if (explicitSection) {
+    const possibleTitle = String(explicitSection[1] || "").trim();
+    if (possibleTitle) {
+      const normalizedTitle = possibleTitle
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+
+      if (
+        normalizedTitle.includes("entree") ||
+        normalizedTitle.includes("antipast")
+      ) {
+        return "Antipasti / entrée";
+      }
+      if (normalizedTitle.includes("prim")) return "Primi piatti";
+      if (normalizedTitle.includes("second")) return "Secondi piatti";
+      if (normalizedTitle.includes("contorn")) return "Contorni";
+      if (
+        normalizedTitle.includes("dessert") ||
+        normalizedTitle.includes("frutta")
+      ) {
+        return "Dessert / frutta";
+      }
+      if (normalizedTitle.includes("bevand")) return "Bevande";
+    }
+  }
+
+  if (
+    normalized.includes("entree") ||
+    normalized.includes("benvenuto") ||
+    normalized.includes("antipast")
+  ) {
+    return "Antipasti / entrée";
+  }
+  if (
+    normalized.includes("prim") ||
+    normalized.includes("risotto") ||
+    normalized.includes("pasta")
+  ) {
+    return "Primi piatti";
+  }
+  if (
+    normalized.includes("second") ||
+    normalized.includes("arrosto") ||
+    normalized.includes("grigli") ||
+    normalized.includes("filetto") ||
+    normalized.includes("manzo") ||
+    normalized.includes("pesce")
+  ) {
+    return "Secondi piatti";
+  }
+  if (
+    normalized.includes("contorn") ||
+    normalized.includes("verdure") ||
+    normalized.includes("patate")
+  ) {
+    return "Contorni";
+  }
+  if (
+    normalized.includes("dessert") ||
+    normalized.includes("dolce") ||
+    normalized.includes("torta") ||
+    normalized.includes("frutta")
+  ) {
+    return "Dessert / frutta";
+  }
+  if (
+    normalized.includes("vino") ||
+    normalized.includes("bevand") ||
+    normalized.includes("acqua") ||
+    normalized.includes("caff")
+  ) {
+    return "Bevande";
+  }
+
+  return "Primi piatti";
+}
+
+function normalizeMenuSectionItem(item: string) {
+  const explicitSection = item.match(
+    /^([A-Za-zÀ-ÿ0-9 '&/.-]{2,40})\s*:\s+(.+)$/,
+  );
+
+  if (explicitSection) {
+    const content = explicitSection[2]?.trim();
+    return content || item.trim();
+  }
+
+  return item.trim();
+}
+
+function buildMenuSections(items: string[]): MenuSection[] {
+  const grouped = new Map<string, string[]>();
+
+  for (const rawItem of items) {
+    const trimmed = rawItem.trim();
+    if (!trimmed) continue;
+
+    const title = inferMenuSectionTitle(trimmed);
+    const item = normalizeMenuSectionItem(trimmed);
+    if (!item) continue;
+
+    grouped.set(title, [...(grouped.get(title) || []), item]);
+  }
+
+  return MENU_SECTION_ORDER.flatMap((title) => {
+    const sectionItems = grouped.get(title) || [];
+    return sectionItems.length ? [{ title, items: sectionItems }] : [];
+  });
+}
+
 function eventOperationalLabel(row: InquiryDetail | null) {
   if (!row) return "Scheda evento";
   if (row.service_order_id) return "Evento preso in carico";
@@ -960,6 +1095,11 @@ export default function EventManageDetailPage() {
   const linkedMenuItems = useMemo(
     () => normalizeMenuItems(linkedMenu?.items),
     [linkedMenu?.items],
+  );
+
+  const linkedMenuSections = useMemo(
+    () => buildMenuSections(linkedMenuItems),
+    [linkedMenuItems],
   );
 
   const bookingsHref = useMemo(() => {
@@ -1840,15 +1980,30 @@ export default function EventManageDetailPage() {
 
                 <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
                   <div className="mb-3 text-sm font-semibold text-slate-200">
-                    Portate previste
+                    Menu previsto
                   </div>
 
-                  {linkedMenuItems.length ? (
-                    <ul className="space-y-2 text-sm text-slate-300">
-                      {linkedMenuItems.map((item, idx) => (
-                        <li key={`linked-menu-item:${idx}`}>• {item}</li>
+                  {linkedMenuSections.length ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {linkedMenuSections.map((section) => (
+                        <div
+                          key={`linked-menu-section:${section.title}`}
+                          className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3"
+                        >
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-violet-100">
+                            {section.title}
+                          </div>
+
+                          <div className="mt-2 space-y-1.5 text-sm leading-5 text-slate-300">
+                            {section.items.map((item, idx) => (
+                              <div key={`linked-menu-item:${section.title}:${idx}`}>
+                                {item}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   ) : (
                     <div className="text-sm text-slate-500">
                       Nessuna portata disponibile nel menu collegato.

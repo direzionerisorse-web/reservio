@@ -46,6 +46,15 @@ type MenuSection = {
   items: string[];
 };
 
+const MENU_SECTION_ORDER = [
+  "Antipasti / entrée",
+  "Primi piatti",
+  "Secondi piatti",
+  "Contorni",
+  "Dessert / frutta",
+  "Bevande",
+] as const;
+
 function cls(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
@@ -200,23 +209,22 @@ function inferSectionTitle(item: string) {
   if (
     normalized.includes("entrée") ||
     normalized.includes("entree") ||
-    normalized.includes("benvenuto")
+    normalized.includes("benvenuto") ||
+    normalized.includes("antipast")
   ) {
-    return "Entrée";
+    return "Antipasti / entrée";
   }
 
-  if (normalized.includes("antipast")) return "Antipasti";
-
   if (
-    normalized.includes("primo") ||
+    normalized.includes("prim") ||
     normalized.includes("risotto") ||
     normalized.includes("pasta")
   ) {
-    return "Primi";
+    return "Primi piatti";
   }
 
   if (
-    normalized.includes("secondo") ||
+    normalized.includes("second") ||
     normalized.includes("arrosto") ||
     normalized.includes("grigli") ||
     normalized.includes("filetto") ||
@@ -224,7 +232,7 @@ function inferSectionTitle(item: string) {
     normalized.includes("manzo") ||
     normalized.includes("pesce")
   ) {
-    return "Secondi";
+    return "Secondi piatti";
   }
 
   if (
@@ -241,7 +249,7 @@ function inferSectionTitle(item: string) {
     normalized.includes("torta") ||
     normalized.includes("frutta")
   ) {
-    return "Dessert";
+    return "Dessert / frutta";
   }
 
   if (
@@ -254,7 +262,7 @@ function inferSectionTitle(item: string) {
     return "Bevande";
   }
 
-  return "Proposta menu";
+  return "Primi piatti";
 }
 
 function normalizeSectionItem(item: string) {
@@ -271,17 +279,6 @@ function normalizeSectionItem(item: string) {
 }
 
 function buildMenuSections(items: string[]): MenuSection[] {
-  const order = [
-    "Entrée",
-    "Antipasti",
-    "Primi",
-    "Secondi",
-    "Contorni",
-    "Dessert",
-    "Bevande",
-    "Proposta menu",
-  ];
-
   const grouped = new Map<string, string[]>();
 
   for (const rawItem of items) {
@@ -298,7 +295,7 @@ function buildMenuSections(items: string[]): MenuSection[] {
 
   const orderedSections: MenuSection[] = [];
 
-  for (const title of order) {
+  for (const title of MENU_SECTION_ORDER) {
     const sectionItems = grouped.get(title);
 
     if (sectionItems?.length) {
@@ -348,8 +345,8 @@ function PrintField({
 }) {
   return (
     <div className="print-field">
-      <div className="print-label">{label}</div>
-      <div className="print-value">{safeStr(value, 500) || "Da definire"}</div>
+      <span className="print-label">{label}: </span>
+      <span className="print-value">{safeStr(value, 500) || "Da definire"}</span>
     </div>
   );
 }
@@ -431,20 +428,19 @@ body {
 }
 
 .print-page {
-  max-width: 820px;
+  max-width: 760px;
   margin: 0 auto;
 }
 
 .print-card {
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border: 1px solid #edf0f4;
+  border-radius: 4px;
   overflow: hidden;
   background: #ffffff;
 }
 
 .print-hero {
-  padding: 10px 22px 9px;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 10px 34px 8px;
   background: #ffffff;
 }
 
@@ -457,7 +453,7 @@ body {
 }
 
 .print-logo-wrap {
-  width: min(240px, 64%);
+  width: min(210px, 64%);
   min-height: 54px;
   display: flex;
   align-items: center;
@@ -466,7 +462,7 @@ body {
 }
 
 .print-logo {
-  width: 240px !important;
+  width: 210px !important;
   max-width: 100% !important;
   height: 54px !important;
   object-fit: contain;
@@ -479,28 +475,28 @@ body {
   justify-content: center;
   width: 190px;
   height: 44px;
-  border-radius: 8px;
+  border-radius: 4px;
   border: 1px solid #e2e8f0;
   background: #ffffff;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.14em;
-  color: #0f766e;
+  color: #0f172a;
 }
 
 .print-restaurant {
   margin-top: 0;
   font-size: 11px;
   line-height: 1.18;
-  font-weight: 800;
+  font-weight: 700;
   color: #0f172a;
 }
 
 .print-proposal-title {
-  margin-top: 6px;
-  font-size: 13px;
+  margin-top: 8px;
+  font-size: 12px;
   line-height: 1.18;
-  font-weight: 800;
+  font-weight: 700;
   color: #0f172a;
 }
 
@@ -511,63 +507,56 @@ body {
 
 .print-title h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.18;
   letter-spacing: 0;
-  font-weight: 800;
+  font-weight: 700;
   color: #0f172a;
 }
 
 .print-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  padding: 8px 22px 3px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 7px 34px 5px;
+  border-top: 1px solid #edf0f4;
+  border-bottom: 1px solid #edf0f4;
+  color: #475569;
+  font-size: 10px;
 }
 
 .print-field {
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background: #ffffff;
-  padding: 6px 8px;
-  min-height: 42px;
+  display: inline;
 }
 
 .print-label {
-  font-size: 8px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #0f766e;
-  text-transform: uppercase;
+  display: inline;
+  font-weight: 700;
+  color: #334155;
 }
 
 .print-value {
-  margin-top: 4px;
-  font-size: 11px;
-  line-height: 1.28;
-  font-weight: 700;
-  color: #0f172a;
+  display: inline;
+  margin-top: 0;
+  font-weight: 500;
+  color: #475569;
   white-space: pre-wrap;
 }
 
 .print-content {
-  padding: 8px 22px 10px;
+  padding: 12px 48px 10px;
 }
 
 .print-menu-heading {
-  margin: 0 0 6px;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #0f766e;
-  text-transform: uppercase;
+  display: none;
 }
 
 .print-section {
   break-inside: avoid;
-  border-top: 1px solid #e2e8f0;
-  padding-top: 6px;
-  margin-top: 6px;
+  border-top: 1px solid #edf0f4;
+  padding-top: 8px;
+  margin-top: 8px;
+  text-align: center;
 }
 
 .print-section:first-of-type {
@@ -575,38 +564,40 @@ body {
 }
 
 .print-section-title {
-  display: inline-block;
-  padding-bottom: 2px;
-  border-bottom: 1px solid #0f766e;
-  color: #0f766e;
-  font-size: 9.8px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  display: block;
+  padding-bottom: 0;
+  border-bottom: 0;
+  color: #0f172a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .print-list {
+  list-style: none;
   margin: 5px 0 0;
-  padding-left: 15px;
+  padding: 0;
 }
 
 .print-list li {
   margin-bottom: 3px;
   color: #0f172a;
-  font-size: 11.5px;
-  line-height: 1.25;
+  font-size: 11.2px;
+  line-height: 1.3;
 }
 
 .print-notes {
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background: #f8fafc;
-  padding: 6px 8px;
-  margin-bottom: 8px;
-  color: #334155;
-  font-size: 10.8px;
-  line-height: 1.28;
+  max-width: 78%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0 auto 14px;
+  color: #475569;
+  font-size: 10.5px;
+  line-height: 1.45;
   white-space: pre-wrap;
+  text-align: center;
 }
 
 .density-compact .print-notes,
@@ -655,18 +646,18 @@ body {
 
 .print-quote {
   break-inside: avoid;
-  margin: 10px 0 0;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background: #fbfdff;
-  padding: 6px 8px;
+  margin: 4px auto 10px;
+  width: min(520px, calc(100% - 96px));
+  border-top: 1px solid #edf0f4;
+  padding: 8px 0 0;
 }
 
 .print-quote-title {
-  font-size: 8px;
-  font-weight: 800;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
   letter-spacing: 0.08em;
-  color: #64748b;
+  color: #334155;
   text-transform: uppercase;
   margin-bottom: 5px;
 }
@@ -677,7 +668,7 @@ body {
   justify-content: space-between;
   gap: 14px;
   padding: 3px 0;
-  border-top: 1px solid #eef2f7;
+  border-top: 0;
   font-size: 10px;
   color: #475569;
 }
@@ -687,7 +678,7 @@ body {
 }
 
 .print-footer {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid #edf0f4;
   text-align: center;
   padding: 6px 20px 7px;
   color: #94a3b8;
@@ -991,9 +982,9 @@ body {
 
                 <div className="print-grid">
                   <PrintField label="Cliente" value={clientName} />
-                  <PrintField label="Data evento" value={eventDate} />
+                  <PrintField label="Data" value={eventDate} />
                   <PrintField label="Ora" value={eventTime} />
-                  <PrintField label="Pax previsti" value={guests} />
+                  <PrintField label="Pax" value={guests} />
                 </div>
 
                 <div className="print-content">
@@ -1032,7 +1023,7 @@ body {
 
                   {notesData.quoteLines.length ? (
                     <div className="print-quote">
-                      <div className="print-quote-title">Prospetto economico</div>
+                      <div className="print-quote-title">Condizioni economiche</div>
 
                       {notesData.quoteLines.map((line, index) => (
                         <div
