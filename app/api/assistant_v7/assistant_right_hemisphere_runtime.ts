@@ -156,6 +156,8 @@ export function buildRightHemispherePromptPayload(args: {
     workingMemory: noraRestaurantWorkingMemory,
     operatingPreferences: noraRestaurantOperatingPreferences,
     decisionContinuity: noraRestaurantDecisionContinuity,
+    memoryContextItems: args.memoryContextItems,
+    memoryDayContextItems: args.memoryDayContextItems,
   });
   const restaurantSourceGovernance = buildNoraRestaurantSourceGovernance({
     userMessage: args.userMessage,
@@ -396,6 +398,10 @@ export function buildRightHemispherePromptPayload(args: {
     noraRestaurantLearningHintsVersion: noraRestaurantLearningHints.version,
     noraRestaurantLearningHintsMode: noraRestaurantLearningHints.mode,
     noraRestaurantLearningHintsReason: noraRestaurantLearningHints.reason,
+    noraRestaurantLearningHintsOutcomeAction:
+      noraRestaurantLearningHints.outcomeAction,
+    noraRestaurantLearningHintsOutcomeActionLine:
+      noraRestaurantLearningHints.outcomeActionLine,
     noraRestaurantLearningHintsThemes:
       noraRestaurantLearningHints.hints.map((hint) => hint.theme),
     noraRestaurantLearningHintsLabels:
@@ -1290,6 +1296,10 @@ export function buildRightHemispherePromptPayloadMeta(
     noraRestaurantLearningHintsMode: payload.noraRestaurantLearningHintsMode,
     noraRestaurantLearningHintsReason:
       payload.noraRestaurantLearningHintsReason,
+    noraRestaurantLearningHintsOutcomeAction:
+      payload.noraRestaurantLearningHintsOutcomeAction,
+    noraRestaurantLearningHintsOutcomeActionLine:
+      payload.noraRestaurantLearningHintsOutcomeActionLine,
     noraRestaurantLearningHintsThemes:
       payload.noraRestaurantLearningHintsThemes,
     noraRestaurantLearningHintsLabels:
@@ -2161,6 +2171,10 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraRestaurantLearningHintsMode,
     nora_restaurant_learning_hints_reason:
       payload.noraRestaurantLearningHintsReason,
+    nora_restaurant_learning_hints_outcome_action:
+      payload.noraRestaurantLearningHintsOutcomeAction,
+    nora_restaurant_learning_hints_outcome_action_line:
+      payload.noraRestaurantLearningHintsOutcomeActionLine,
     nora_restaurant_learning_hints_themes:
       payload.noraRestaurantLearningHintsThemes,
     nora_restaurant_learning_hints_labels:

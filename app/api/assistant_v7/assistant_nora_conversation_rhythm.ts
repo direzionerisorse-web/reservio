@@ -168,9 +168,14 @@ function memoryUseFor(args: BuildNoraConversationRhythmArgs) {
   const memoryCount =
     (args.memoryContextItems?.length ?? 0) + (args.memoryDayContextItems?.length ?? 0);
   const learningHint = args.learningHints?.hints[0]?.label || "";
+  const outcomeActionLine = args.learningHints?.outcomeActionLine || "";
 
   if (memoryCount <= 0) {
     return "Nessuna memoria tenant utilizzabile: non fingere familiarita con abitudini del locale.";
+  }
+
+  if (outcomeActionLine) {
+    return `Memoria tenant disponibile: usala senza inventare abitudini. Regia appresa dagli esiti gia visibili: ${outcomeActionLine}`;
   }
 
   if (learningHint) {

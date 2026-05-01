@@ -211,7 +211,16 @@ function findRelevantLearningHint(args: {
       msg,
     )
   ) {
-    return hintByTheme.get("owner_and_checkpoint") || null;
+    return (
+      hintByTheme.get("handover_after_action") ||
+      hintByTheme.get("close_with_evidence") ||
+      hintByTheme.get("owner_and_checkpoint") ||
+      null
+    );
+  }
+
+  if (/\b(ancora aperto|non chiuso|ritardo|bloccato|scivolat|si e perso)\b/.test(msg)) {
+    return hintByTheme.get("watch_before_it_slips") || null;
   }
 
   if (args.move === "regulated_prudent_frame") {
@@ -220,6 +229,7 @@ function findRelevantLearningHint(args: {
 
   if (args.move === "operator_brief" || args.move === "calm_reorder") {
     return (
+      hintByTheme.get("watch_before_it_slips") ||
       hintByTheme.get("service_order_first") ||
       hintByTheme.get("owner_and_checkpoint") ||
       null
@@ -228,6 +238,7 @@ function findRelevantLearningHint(args: {
 
   if (args.move === "owner_strategy" || args.move === "take_position") {
     return (
+      hintByTheme.get("close_with_evidence") ||
       hintByTheme.get("owner_and_checkpoint") ||
       hintByTheme.get("events_need_runway") ||
       hintByTheme.get("reorders_visible") ||
@@ -252,6 +263,12 @@ function learningDirectiveForHint(hint: NoraRestaurantLearningHint | null) {
       return "Sugli eventi lascia preparazione concreta e anticipata, non una nota vaga.";
     case "haccp_needs_fast_closure":
       return "Sui punti sensibili non lasciare rumore di fondo: presidio corto e chiusura veloce.";
+    case "close_with_evidence":
+      return "Quando chiudi un punto, lascia evidenza breve e controllo successivo solo se serve.";
+    case "watch_before_it_slips":
+      return "Se il punto resta aperto, mettilo sotto presidio prima che scivoli di nuovo.";
+    case "handover_after_action":
+      return "Nel passaggio consegne separa cosa e gia fatto, cosa resta vivo e quando ricontrollarlo.";
     default:
       return "";
   }

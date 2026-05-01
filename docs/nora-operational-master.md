@@ -893,3 +893,18 @@ Step serio aperto in `N.labor.rules.1`:
 - Follow-up costruzione menu: il builder non deve tornare a lista libera unica. Le portate si compilano per categorie (`Antipasti / entree`, `Primi piatti`, `Secondi piatti`, `Contorni`, `Dessert / frutta`, `Bevande`) e nella proposta compaiono solo le categorie con almeno una voce.
 - Follow-up flusso menu: non tenere due strade mentali `bozza`/`usa questo menu`. La pagina menu deve avere una sola azione principale `Apri e modifica`; la modifica base resta separata solo per cambiare una base salvata.
 - Follow-up chiusura Events: stampa salvata e scheda evento singola devono leggere il menu con la stessa logica del builder, per categorie compilate e senza categorie vuote. Il documento cliente resta formale, mentre la scheda evento mostra il menu come materiale operativo per sala/cucina.
+
+## Nota Operativa 2026-05-01 - Nora Outcome Learning
+- Step Nora chiuso localmente: `N.learning.outcome.1`.
+- Nora non riceve nuove tabelle, nuove fonti o scritture DB: usa solo memoria tenant gia caricata nell'emisfero destro.
+- `app/api/assistant_v7/assistant_nora_restaurant_learning_hints.ts` ora puo salire da `N.learning.soft.1` a `N.learning.outcome.1` quando vede segnali di esito operativo gia presenti.
+- Segnali letti in modo fail-closed: punto chiuso con responsabile/checkpoint, punto riaperto o rimasto in stallo, passaggio consegne dopo azione verificata.
+- Nuovi hint morbidi: `close_with_evidence`, `watch_before_it_slips`, `handover_after_action`.
+- `assistant_right_hemisphere_runtime.ts` passa ora gli item memoria/day-context al builder learning, senza ingrandire `3_groq_and_rag.ts`.
+- `assistant_nora_human_response_moves.ts` usa questi hint per far scegliere meglio apertura, prossima mossa e presidio: chiudere con evidenza, mettere sotto controllo prima che il punto scivoli, separare fatto/resta vivo/checkpoint nel passaggio consegne.
+- Follow-up nello stesso step: gli esiti producono ora anche `outcomeAction` osservabile nei meta/log: `close_with_evidence`, `put_under_watch`, `handover_cleanly` o `none`.
+- `assistant_nora_owner_operating_response_contract.ts` usa `outcomeActionLine` come prossima mossa quando disponibile.
+- `assistant_nora_conversation_rhythm.ts` usa `outcomeActionLine` per il ritmo conversazionale, senza trasformare memoria tenant in abitudine inventata.
+- Guardrail: Nora non deve dire all'utente che "ha imparato"; questi sono segnali interni, morbidi e subordinati al live del momento.
+- Nessun POS Bridge, schema Supabase hardening, home marketing, routing, login, middleware o admin toccati.
+- Controllo leggero eseguito: `git diff --check`.

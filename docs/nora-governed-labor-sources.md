@@ -215,3 +215,5 @@ The category-based menu builder change is still UI/menu-proposal behavior only. 
 The menu-flow unification is UI/navigation behavior only. It removes duplicate draft/use actions and does not alter governed labor data, payroll truth, CCNL gates, labor exports, absence entitlement, source review status, or consultant guardrails.
 
 The final Events menu alignment on saved print and single event sheet is UI/document-display behavior only. It does not alter governed labor data, payroll truth, CCNL gates, labor exports, absence entitlement, source review status, or consultant guardrails.
+
+After `N.learning.outcome.1`, no governed labor source/schema rule changes. The outcome-learning step only changes Nora runtime prompting from existing tenant memory: it may notice soft operational outcomes such as closed points, stalled/reopened points, and handovers after verified action, then expose an internal `outcomeAction` for conversation shaping. It does not alter labor values, payroll truth, CCNL gates, labor exports, absence entitlement, source review status, or consultant guardrails.

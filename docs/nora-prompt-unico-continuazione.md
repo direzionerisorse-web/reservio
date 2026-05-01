@@ -601,3 +601,32 @@ Nota Events Agenda del 2026-04-29:
 - Per costruzione menu, mantenere categorie compilabili per riga e nascondere quelle vuote nella proposta cliente; evitare lista unica generica che obbliga il sistema a indovinare.
 - Per il flusso menu, evitare la doppia lingua `bozza`/`usa`: il lavoro vero passa da `Apri e modifica`; la modifica base e solo per aggiornare la base riutilizzabile.
 - Se si toccano stampa salvata o scheda evento, mantenerle allineate al builder: menu per categorie, categorie vuote invisibili, proposta cliente formale e scheda evento leggibile per lavoro reale.
+
+Nota Nora Outcome Learning del 2026-05-01:
+- Step chiuso localmente: `N.learning.outcome.1`.
+- Obiettivo: Nora inizia a collegare memoria, decisioni ed esiti operativi gia presenti per capire cosa tende a funzionare nel locale, senza fingere apprendimento autonomo non verificato.
+- File toccati:
+- `app/api/assistant_v7/assistant_nora_restaurant_learning_hints.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- `app/api/assistant_v7/assistant_nora_human_response_moves.ts`
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- il builder learning legge anche `memoryContextItems` e `memoryDayContextItems`
+- se trova punti chiusi con responsabile/checkpoint, genera `close_with_evidence`
+- se trova punti riaperti, rimasti aperti o in ritardo, genera `watch_before_it_slips`
+- se trova handover dopo azione verificata, genera `handover_after_action`
+- il prompt block diventa `N.learning.outcome.1` solo quando questi segnali esistono davvero
+- le mosse umane Nora usano questi segnali per chiudere con evidenza, presidiare prima dello slittamento e lasciare consegne piu pulite
+- il builder espone ora anche `outcomeAction` e `outcomeActionLine` nei meta/log
+- `outcomeAction` puo essere `close_with_evidence`, `put_under_watch`, `handover_cleanly` o `none`
+- owner contract e ritmo conversazionale usano `outcomeActionLine` come prossima mossa quando disponibile
+- Vincoli:
+- non dire al ristoratore che Nora "ha imparato"
+- non inventare abitudini o procedure del locale
+- il live del turno resta davanti
+- nessun cambio DB/schema/fonti, nessun POS Bridge, nessun Supabase hardening, nessuna UI Events/Admin
+- Controllo eseguito: `git diff --check`
+- Controlli consigliati all'utente: `npx eslint app/api/assistant_v7/assistant_nora_restaurant_learning_hints.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/assistant_nora_human_response_moves.ts --max-warnings=0` e poi il typecheck/build abituale.

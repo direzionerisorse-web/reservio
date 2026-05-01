@@ -211,6 +211,9 @@ function buildNextMoveLine(args: {
   apprenticeship: NoraRestaurantApprenticeship;
   learningHints?: NoraRestaurantLearningHints | null;
 }) {
+  const outcomeActionLine = args.learningHints?.outcomeActionLine || "";
+  if (outcomeActionLine) return `Prossima mossa: ${outcomeActionLine}`;
+
   const learningHint = args.learningHints?.hints[0]?.hintLine || "";
   if (learningHint) return `Prossima mossa: ${learningHint}`;
 

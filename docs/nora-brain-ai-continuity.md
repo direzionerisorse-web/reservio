@@ -764,3 +764,16 @@ Continuity note Events Agenda 2026-04-29:
 - Costruzione menu aggiornata: il ristoratore compila categorie fisse e semplici; le categorie vuote non vengono mostrate nella proposta cliente.
 - Flusso pagina menu unificato: rimossa la doppia scelta `Apri bozza` / `Usa questo menu`; ora l'azione principale e `Apri e modifica`, mentre `Modifica base` serve solo a cambiare la base salvata.
 - Stampa salvata e scheda evento singola allineate alla stessa struttura menu per categorie, cosi builder, stampa e scheda operativa parlano la stessa lingua.
+
+Continuity note Nora Outcome Learning 2026-05-01:
+- `N.learning.outcome.1` chiuso localmente come passo serio su intelligenza Nora, memoria operativa e autonomia da direttrice.
+- Il learning non crea nuove fonti, tabelle o scritture: legge solo memoria tenant gia caricata nel runtime.
+- `assistant_nora_restaurant_learning_hints.ts` ora classifica piccoli segnali di esito operativo: punti chiusi con responsabile/checkpoint, punti riaperti o rimasti in stallo, handover dopo azione verificata.
+- Quando questi segnali esistono, il prompt block passa a `N.learning.outcome.1` e mode `outcome_learning_hints`.
+- Nuovi temi: `close_with_evidence`, `watch_before_it_slips`, `handover_after_action`.
+- Gli hint ora risolvono anche una `outcomeAction`: `close_with_evidence`, `put_under_watch`, `handover_cleanly` o `none`.
+- `assistant_right_hemisphere_runtime.ts` passa memoria e day-context al builder learning; `3_groq_and_rag.ts` resta invariato.
+- `assistant_nora_human_response_moves.ts` sa usare i nuovi temi per chiudere con evidenza, presidiare prima che il punto scivoli e lasciare consegne pulite.
+- `assistant_nora_owner_operating_response_contract.ts` e `assistant_nora_conversation_rhythm.ts` ricevono la riga di regia outcome, cosi la risposta finale puo trasformare l'esito osservato in prossima mossa concreta.
+- Nora non deve dichiarare "ho imparato" al ristoratore: sono segnali morbidi, tenant-specific, sempre subordinati al live e senza invenzione di abitudini.
+- Prossimo focus naturale: testare su tenant reale casi di punto chiuso, punto riaperto/stallo e passaggio consegne, confrontando meta/log `noraRestaurantLearningHints*` e risposta finale.
