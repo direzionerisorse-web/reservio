@@ -208,9 +208,16 @@ function buildCustomerReservationShareText(args: {
   return lines.join("\n");
 }
 
-function buildCustomerWhatsAppShareUrl(message: string) {
-  const text = safeOneLine(message);
-  return text ? `https://wa.me/?text=${encodeURIComponent(text)}` : null;
+function buildCustomerWhatsAppShareUrl(message: string, phone?: string | null) {
+  const text = String(message || "").trim();
+  if (!text) return null;
+
+  const normalizedPhone = normPhone(phone);
+  if (!normalizedPhone) {
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  }
+
+  return `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(text)}`;
 }
 
 function buildTelegramReservationStartUrl(reservationToken: string | null | undefined) {
@@ -345,7 +352,7 @@ async function sendPublicReservationEmailIfPossible(args: {
     qrImageUrl,
     modifyUrl,
   });
-  const whatsappShareUrl = buildCustomerWhatsAppShareUrl(shareText);
+  const whatsappShareUrl = buildCustomerWhatsAppShareUrl(shareText, args.created?.phone);
 
   const payload = {
     restaurantId: args.restaurantId,
