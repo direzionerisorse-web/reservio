@@ -777,3 +777,14 @@ Continuity note Nora Outcome Learning 2026-05-01:
 - `assistant_nora_owner_operating_response_contract.ts` e `assistant_nora_conversation_rhythm.ts` ricevono la riga di regia outcome, cosi la risposta finale puo trasformare l'esito osservato in prossima mossa concreta.
 - Nora non deve dichiarare "ho imparato" al ristoratore: sono segnali morbidi, tenant-specific, sempre subordinati al live e senza invenzione di abitudini.
 - Prossimo focus naturale: testare su tenant reale casi di punto chiuso, punto riaperto/stallo e passaggio consegne, confrontando meta/log `noraRestaurantLearningHints*` e risposta finale.
+
+Continuity note Nora Staff Roster Locale 2026-05-01:
+- `N.staff.local_roster.1` chiuso localmente dopo il test reale conversazionale sui turni staff.
+- Problema corretto: Nora teneva il flow staff, ma quando l'utente chiedeva "ok fallo" e poi "usa i nomi del personale" rispondeva con reparti tecnici, ripetizioni e "0 persone", invece di usare o chiedere nomi reali.
+- `assistant_staff_planning_task_bridge.ts` ora marca i turni settimanali standard come `weekly_roster` quando legge il roster attivo: i nomi sono candidati del locale, non presenze confermate.
+- Per la settimana standard Nora non prepara piu una bozza applicabile a blocco unico se non puo distribuirla per giorno; se ha nomi, li porta davanti, se non li ha chiede di agganciare il personale.
+- `weeklyRosterPlan` aggiunge una prima traccia settimana per nomi, giorno per giorno, da confermare: non scrive turni e non trasforma candidati in presenze vere.
+- Il lead staff puo ora mostrare i primi giorni della traccia (`Lun/Mar/Mer`) con nomi e ruoli, cosi il titolare capisce subito se il piano ha senso.
+- `assistant_task_state.ts` pulisce il lead staff: traduce `dining_room/kitchen/hosting` in sala/cucina/accoglienza e mostra roster/nomi/ruoli senza nome invece di una cascata tecnica.
+- Nessuna scrittura turni automatica e nessun cambio DB/schema. Lo step migliora ragionamento e risposta Nora dentro il locale.
+- Verifiche mirate: ESLint sui due file e `git diff --check`.

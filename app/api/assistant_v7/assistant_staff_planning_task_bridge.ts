@@ -63,6 +63,21 @@ type StaffPlanningLiveDemandSnapshot = {
       coverage: "full_block" | "opening" | "peak" | "closing";
       source: "existing_assignment" | "available_staff";
     }>;
+    weeklyRosterPlan?: {
+      ready: boolean;
+      summary: string;
+      days: Array<{
+        label: string;
+        entries: Array<{
+          fullName: string;
+          role: string;
+          startTime: string;
+          endTime: string;
+          status: "candidate";
+        }>;
+        uncoveredRoles: string[];
+      }>;
+    };
     assignmentStatus?: {
       alreadyAssignedCount: number;
       movableCount: number;
@@ -103,6 +118,7 @@ type StaffPlanningLiveDemandSnapshot = {
   };
   staffingReality?: {
     serviceDate: string;
+    realityScope?: "single_day" | "weekly_roster";
     departmentId?: string;
     activeStaff: number;
     absentStaff: number;
@@ -334,6 +350,19 @@ function buildCoverageProposal(args: {
       "Conviene partire essenziali e aggiungere solo se il ritmo sale.",
     ],
   };
+}
+
+function departmentKindToLabel(kind?: string | null) {
+  const normalized = normalizeDepartmentKind(kind);
+  if (normalized === "dining_room") return "sala";
+  if (normalized === "kitchen") return "cucina";
+  if (normalized === "bar") return "bar";
+  if (normalized === "hosting") return "accoglienza";
+  return String(kind || "").trim();
+}
+
+function focusDepartmentsLabel(departments: string[]) {
+  return departments.map((item) => departmentKindToLabel(item)).filter(Boolean).join(", ");
 }
 
 function defaultTimeRangeForServiceMoment(
@@ -622,6 +651,88 @@ function getCoverageLabel(
   return "blocco unico";
 }
 
+function buildWeeklyRosterPlan(args: {
+  roles: StaffingDraftRoleLine[];
+  staffingReality?: StaffPlanningLiveDemandSnapshot["staffingReality"];
+  start: string;
+  end: string;
+}) {
+  if (args.staffingReality?.realityScope !== "weekly_roster") return null;
+
+  const roleSlots = buildDraftRoleLines(args.roles);
+  const people = (args.staffingReality.availableStaffMembers || [])
+    .map((member) => ({
+      id: String(member.id || "").trim(),
+      fullName: String(member.fullName || "").trim(),
+    }))
+    .filter((member) => member.id && member.fullName);
+  const labels = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+
+  if (!roleSlots.length || !people.length) {
+    return {
+      ready: false,
+      summary:
+        "Non posso stendere una traccia settimanale per nome finche mancano ruoli base o nomi staff leggibili.",
+      days: labels.map((label) => ({
+        label,
+        entries: [],
+        uncoveredRoles: roleSlots.map((slot) => slot.role).slice(0, 4),
+      })),
+    };
+  }
+
+  const days = labels.map((label, dayIndex) => {
+    const used = new Set<string>();
+    const entries: Array<{
+      fullName: string;
+      role: string;
+      startTime: string;
+      endTime: string;
+      status: "candidate";
+    }> = [];
+    const uncoveredRoles: string[] = [];
+
+    for (let slotIndex = 0; slotIndex < roleSlots.length; slotIndex += 1) {
+      const slot = roleSlots[slotIndex];
+      const offset = dayIndex % people.length;
+      const rotated = people.slice(offset).concat(people.slice(0, offset));
+      const candidate =
+        rotated.find((person) => !used.has(person.id)) ||
+        people[(dayIndex + slotIndex) % people.length];
+
+      if (!candidate || used.has(candidate.id)) {
+        uncoveredRoles.push(slot.role);
+        continue;
+      }
+
+      used.add(candidate.id);
+      entries.push({
+        fullName: candidate.fullName,
+        role: slot.role,
+        startTime: args.start,
+        endTime: args.end,
+        status: "candidate",
+      });
+    }
+
+    return {
+      label,
+      entries,
+      uncoveredRoles,
+    };
+  });
+  const completeDays = days.filter((day) => day.uncoveredRoles.length === 0).length;
+
+  return {
+    ready: completeDays > 0,
+    summary:
+      completeDays === days.length
+        ? "Traccia settimanale per nomi pronta da confermare giorno per giorno."
+        : `Traccia settimanale per nomi pronta su ${completeDays} giorni, con ruoli ancora da coprire sugli altri.`,
+    days,
+  };
+}
+
 function scoreDraftCandidate(args: {
   candidate: StaffingRealityMember;
   roleLine: {
@@ -783,6 +894,8 @@ function buildStaffingDraft(args: {
     staffingReality: args.staffingReality,
     requestedDepartmentId: args.staffingReality?.departmentId,
   });
+  const realityScope = args.staffingReality?.realityScope || "single_day";
+  const isWeeklyRoster = realityScope === "weekly_roster";
   const suggestedAssignments = selectedAssignments.suggestions;
   const alreadyAssignedCount = suggestedAssignments.filter(
     (item) => item.source === "existing_assignment",
@@ -804,7 +917,15 @@ function buildStaffingDraft(args: {
     movableCandidates,
     uncoveredRoles,
     summary:
-      uncoveredCount > 0
+      isWeeklyRoster && suggestedAssignments.length > 0
+        ? `Per la settimana posso ragionare sui nomi del roster: ${suggestedAssignments
+            .map((item) => item.fullName)
+            .filter(Boolean)
+            .slice(0, 4)
+            .join(", ")}${suggestedAssignments.length > 4 ? "..." : ""}. Prima di scrivere i turni veri vanno divisi sui giorni.`
+        : isWeeklyRoster
+          ? "Per la settimana non vedo ancora nomi del personale agganciati al roster: senza nomi non preparo una bozza applicabile."
+          : uncoveredCount > 0
         ? `Terrei ${alreadyAssignedCount} gia assegnati, posso muovere ${movableCount} persone coerenti e resta un buco di ${uncoveredCount}.`
         : movableCount > 0
           ? `Terrei ${alreadyAssignedCount} gia assegnati e posso completare la base con ${movableCount} persone libere coerenti.`
@@ -820,13 +941,20 @@ function buildStaffingDraft(args: {
           ? ("close_with_hold" as const)
           : ("close_now" as const),
     summary:
-      args.correctiveAdjustment?.escalationNeeded === true || uncoveredCount > 0
+      isWeeklyRoster
+        ? "Non chiuderei turni settimanali a blocco unico: prima mettiamo i nomi reali sui giorni, poi confermiamo i buchi."
+        : args.correctiveAdjustment?.escalationNeeded === true || uncoveredCount > 0
         ? "Chiuderei subito solo il presidio minimo e lascerei il resto in conferma direzione."
         : strategy === "split_shift_blocks"
           ? "Chiuderei subito il blocco centrale e lascerei flessibili apertura o chiusura."
           : "Questa base si puo chiudere subito senza forzare altri aggiustamenti.",
     closeNow:
-      strategy === "split_shift_blocks"
+      isWeeklyRoster
+        ? [
+            "Prepara una base serale giorno per giorno usando i nomi del roster.",
+            "Lascia scoperti solo i ruoli senza persona reale.",
+          ]
+        : strategy === "split_shift_blocks"
         ? [
             "Chiudi subito il blocco di picco con i ruoli chiave.",
             "Tieni fermi i presidi gia assegnati che reggono il servizio.",
@@ -860,11 +988,15 @@ function buildStaffingDraft(args: {
       : [{ coverage: "full_block", start, end }]).map((item) => [item.coverage, item]),
   );
   const writeAssistPlan = {
-    ready: suggestedAssignments.length > 0,
+    ready: suggestedAssignments.length > 0 && !isWeeklyRoster,
     summary:
-      suggestedAssignments.length > 0
+      isWeeklyRoster && suggestedAssignments.length > 0
+        ? "Ho i nomi del roster, ma per la settimana preparo una traccia da dividere sui giorni: non scrivo un blocco unico finto."
+        : suggestedAssignments.length > 0
         ? "Bozza pronta da riportare nel day planner senza scrittura automatica."
-        : "Non ho ancora abbastanza persone agganciate per preparare una bozza applicabile.",
+        : isWeeklyRoster
+          ? "Mi servono i nomi del personale o il roster staff agganciato prima di preparare turni settimanali applicabili."
+          : "Non ho ancora abbastanza persone agganciate per preparare una bozza applicabile.",
     entries: suggestedAssignments
       .map((item, index) => {
         const timing = blockByCoverage.get(item.coverage);
@@ -891,6 +1023,12 @@ function buildStaffingDraft(args: {
       })
       .filter((item): item is NonNullable<typeof item> => !!item),
   };
+  const weeklyRosterPlan = buildWeeklyRosterPlan({
+    roles,
+    staffingReality: args.staffingReality,
+    start,
+    end,
+  });
 
   if (useSplit) {
     return {
@@ -924,6 +1062,7 @@ function buildStaffingDraft(args: {
       ],
       roles,
       suggestedAssignments,
+      weeklyRosterPlan: weeklyRosterPlan || undefined,
       assignmentStatus,
       finalPlanDecision,
       writeAssistPlan,
@@ -945,6 +1084,7 @@ function buildStaffingDraft(args: {
     ],
     roles,
     suggestedAssignments,
+    weeklyRosterPlan: weeklyRosterPlan || undefined,
     assignmentStatus,
     finalPlanDecision,
     writeAssistPlan,
@@ -1119,6 +1259,7 @@ async function fetchStaffingReality(args: {
 
   return {
     serviceDate: args.serviceDate,
+    realityScope: "single_day" as const,
     departmentId,
     activeStaff,
     absentStaff: absentIds.size,
@@ -1274,8 +1415,8 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
                 (staffingReality?.shortageAgainstProposal ?? 0) > 0
                   ? `La base proposta richiede ${proposedCoverage.teamSize} persone ma ne vedo ${staffingReality?.availableStaff ?? 0} disponibili per ${staffingReality?.serviceDate || "quel servizio"}.`
                   : liveDemand.directorAlert.shouldEscalate
-                ? `${liveDemand.directorAlert.summary} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`
-                : `${recommendation} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`,
+                ? `${liveDemand.directorAlert.summary} Base proposta: ${proposedCoverage.teamSize} persone su ${focusDepartmentsLabel(proposedCoverage.focusDepartments)}.`
+                : `${recommendation} Base proposta: ${proposedCoverage.teamSize} persone su ${focusDepartmentsLabel(proposedCoverage.focusDepartments)}.`,
               payload: {
                 liveDemand,
               },
@@ -1319,28 +1460,45 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
       : timeframe === "tomorrow"
         ? addDaysISO(getLocalISODate(), 1)
         : "";
+  const rosterProbeDate = timeframe === "week" ? getLocalISODate() : serviceDate;
   const staffingReality =
-    restaurantId && serviceDate
+    restaurantId && rosterProbeDate
       ? await fetchStaffingReality({
           restaurantId,
-          serviceDate,
+          serviceDate: rosterProbeDate,
           department,
           proposedCoverageTeamSize: proposedCoverage.teamSize,
         })
       : null;
+  const scopedStaffingReality =
+    staffingReality && timeframe === "week"
+      ? {
+          ...staffingReality,
+          realityScope: "weekly_roster" as const,
+          serviceDate: "settimana",
+          assignedStaff: 0,
+          unassignedAvailableStaff: staffingReality.availableStaff,
+          assignedStaffMembers: [],
+          unassignedAvailableStaffMembers: staffingReality.availableStaffMembers,
+          shortageAgainstProposal: Math.max(
+            0,
+            proposedCoverage.teamSize - staffingReality.availableStaff,
+          ),
+        }
+      : staffingReality;
   const correctiveAdjustment = buildCorrectiveAdjustment({
     pressure: standardPressure,
     serviceMoment,
     proposedCoverage,
-    staffingReality: staffingReality || undefined,
+    staffingReality: scopedStaffingReality || undefined,
   });
 
   const liveDemand: StaffPlanningLiveDemandSnapshot = {
     basis: "standard_baseline",
     timeframe:
       timeframe === "today" || timeframe === "tomorrow" || timeframe === "week"
-        ? timeframe
-        : "generic",
+      ? timeframe
+      : "generic",
     serviceMoment,
     totalGuests: 0,
     totalReservations: 0,
@@ -1355,15 +1513,15 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
       department,
       proposedCoverage,
       correctiveAdjustment,
-      staffingReality: staffingReality || undefined,
+      staffingReality: scopedStaffingReality || undefined,
     }),
-    staffingReality: staffingReality || undefined,
+    staffingReality: scopedStaffingReality || undefined,
     directorAlert: buildDirectorAlert({
       pressure: standardPressure,
       serviceMoment,
       busiestSlots: [],
       proposedCoverage,
-      staffingReality: staffingReality || undefined,
+      staffingReality: scopedStaffingReality || undefined,
     }),
   };
 
@@ -1402,15 +1560,19 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
         ? {
             kind:
               liveDemand.directorAlert.shouldEscalate ||
-              (staffingReality?.shortageAgainstProposal ?? 0) > 0
+              (scopedStaffingReality?.shortageAgainstProposal ?? 0) > 0
                 ? "hold"
                 : "prepare",
             label:
-              (staffingReality?.shortageAgainstProposal ?? 0) > 0
-                ? `La baseline proposta richiede ${proposedCoverage.teamSize} persone ma ne vedo ${staffingReality?.availableStaff ?? 0} disponibili per ${staffingReality?.serviceDate || "quel servizio"}.`
-                : liveDemand.directorAlert.shouldEscalate
-              ? `${liveDemand.directorAlert.summary} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`
-              : `${recommendation} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`,
+              (scopedStaffingReality?.shortageAgainstProposal ?? 0) > 0
+                ? timeframe === "week"
+                  ? `Per la settimana serale la baseline richiede ${proposedCoverage.teamSize} persone per blocco, ma nel roster vedo ${scopedStaffingReality?.availableStaff ?? 0} nomi utilizzabili: prima agganciamo i nomi reali ai giorni.`
+                  : `La baseline proposta richiede ${proposedCoverage.teamSize} persone ma ne vedo ${scopedStaffingReality?.availableStaff ?? 0} disponibili per ${scopedStaffingReality?.serviceDate || "quel servizio"}.`
+              : liveDemand.directorAlert.shouldEscalate
+              ? `${liveDemand.directorAlert.summary} Base proposta: ${proposedCoverage.teamSize} persone su ${focusDepartmentsLabel(proposedCoverage.focusDepartments)}.`
+              : timeframe === "week" && scopedStaffingReality
+                ? `Ho i nomi del roster e una base serale standard da ${proposedCoverage.teamSize} persone per blocco: ora li distribuisco giorno per giorno, senza inventare presenze.`
+                : `${recommendation} Base proposta: ${proposedCoverage.teamSize} persone su ${focusDepartmentsLabel(proposedCoverage.focusDepartments)}.`,
             payload: {
               liveDemand,
             },

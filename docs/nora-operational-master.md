@@ -908,3 +908,16 @@ Step serio aperto in `N.labor.rules.1`:
 - Guardrail: Nora non deve dire all'utente che "ha imparato"; questi sono segnali interni, morbidi e subordinati al live del momento.
 - Nessun POS Bridge, schema Supabase hardening, home marketing, routing, login, middleware o admin toccati.
 - Controllo leggero eseguito: `git diff --check`.
+
+## Nota Operativa 2026-05-01 - Nora Staff Roster Locale
+- Step Nora chiuso localmente: `N.staff.local_roster.1`.
+- Obiettivo: quando il titolare prepara i turni settimanali su base standard, Nora deve ragionare con i nomi del personale del locale, non con reparti tecnici o una bozza astratta.
+- `app/api/assistant_v7/assistant_staff_planning_task_bridge.ts` ora, per `timeframe=week` e `planningBasis=standard`, usa un probe roster sul personale attivo e marca la lettura come `weekly_roster`.
+- In modalità weekly roster Nora non tratta i nomi come presenze vere e non scrive un blocco unico finto: li usa come candidati del locale da distribuire giorno per giorno.
+- Se il roster non espone nomi, Nora deve dirlo chiaramente e chiedere/agganciare il personale prima di preparare turni applicabili.
+- `app/api/assistant_v7/assistant_task_state.ts` traduce i reparti tecnici in etichette da ristoratore (`sala`, `cucina`, `bar`, `accoglienza`) e riduce la risposta staff: roster, nomi, ruoli senza nome, prossima mossa.
+- Follow-up nello stesso step: il weekly roster ora genera anche `weeklyRosterPlan`, una prima traccia per giorni (`Lun`-`Dom`) con nomi, ruolo e fascia oraria, sempre come candidato da confermare e mai come presenza vera.
+- La risposta Nora puo mostrare una prima traccia tipo `Lun: Nome (responsabile sala), Nome (servizio sala)` per far ragionare il titolare sui nomi del locale invece che sui ruoli astratti.
+- Corregge il caso reale visto in chat: dopo "usa i nomi del personale" Nora non deve ripetere `dining_room/kitchen/hosting`, "0 persone" o una bozza non applicabile.
+- Nessuna scrittura automatica turni, nessun cambio DB/schema, nessun POS Bridge o backlog congelato.
+- Verifiche mirate eseguite: `npx eslint app/api/assistant_v7/assistant_staff_planning_task_bridge.ts app/api/assistant_v7/assistant_task_state.ts --max-warnings=0`; `git diff --check`.

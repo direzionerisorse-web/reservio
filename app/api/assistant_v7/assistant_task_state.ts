@@ -1431,6 +1431,14 @@ function buildStaffPlanningLiveDemandLine(taskState: NoraTaskStateV1): string {
   ) {
     const deptLabel = proposedCoverage.focusDepartments
       .filter((item) => typeof item === "string" && item.trim())
+      .map((item) => {
+        const value = String(item).trim();
+        if (value === "dining_room") return "sala";
+        if (value === "kitchen") return "cucina";
+        if (value === "bar") return "bar";
+        if (value === "hosting") return "accoglienza";
+        return value;
+      })
       .join(", ");
 
     const lead =
@@ -1479,6 +1487,26 @@ function buildStaffPlanningRealityLine(taskState: NoraTaskStateV1): string {
     typeof staffingReality.shortageAgainstProposal === "number"
       ? staffingReality.shortageAgainstProposal
       : null;
+  const realityScope =
+    typeof staffingReality.realityScope === "string"
+      ? staffingReality.realityScope.trim()
+      : "";
+  const availableMembers = Array.isArray(staffingReality.availableStaffMembers)
+    ? (staffingReality.availableStaffMembers as Array<Record<string, unknown>>)
+    : [];
+
+  if (realityScope === "weekly_roster") {
+    const names = availableMembers
+      .map((item) =>
+        typeof item.fullName === "string" ? item.fullName.trim() : "",
+      )
+      .filter(Boolean)
+      .slice(0, 6);
+    if (names.length) {
+      return `Roster staff: ragioniamo sui nomi del locale, non su reparti astratti: ${names.join(", ")}${availableStaff !== null && availableStaff > names.length ? ` e altri ${availableStaff - names.length}` : ""}.`;
+    }
+    return "Roster staff: non vedo ancora nomi agganciati, quindi prima di scrivere turni veri serve collegare il personale.";
+  }
 
   if (
     availableStaff === null &&
@@ -1613,6 +1641,41 @@ function buildStaffPlanningDraftLine(taskState: NoraTaskStateV1): string {
     draft.assignmentStatus && typeof draft.assignmentStatus === "object"
       ? (draft.assignmentStatus as Record<string, unknown>)
       : null;
+  const weeklyRosterPlan =
+    draft.weeklyRosterPlan && typeof draft.weeklyRosterPlan === "object"
+      ? (draft.weeklyRosterPlan as Record<string, unknown>)
+      : null;
+  const weeklyRosterPlanSummary =
+    weeklyRosterPlan && typeof weeklyRosterPlan.summary === "string"
+      ? weeklyRosterPlan.summary.trim()
+      : "";
+  const weeklyRosterDays =
+    weeklyRosterPlan && Array.isArray(weeklyRosterPlan.days)
+      ? (weeklyRosterPlan.days as Array<Record<string, unknown>>)
+      : [];
+  const weeklyRosterPreview = weeklyRosterDays
+    .map((day) => {
+      const label = typeof day.label === "string" ? day.label.trim() : "";
+      const entries = Array.isArray(day.entries)
+        ? (day.entries as Array<Record<string, unknown>>)
+        : [];
+      const entryLine = entries
+        .map((entry) => {
+          const fullName =
+            typeof entry.fullName === "string" ? entry.fullName.trim() : "";
+          const role = typeof entry.role === "string" ? entry.role.trim() : "";
+          if (!fullName) return "";
+          return `${fullName}${role ? ` (${role})` : ""}`;
+        })
+        .filter(Boolean)
+        .slice(0, 3)
+        .join(", ");
+      if (!label || !entryLine) return "";
+      return `${label}: ${entryLine}`;
+    })
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(" | ");
   const statusSummary =
     assignmentStatus && typeof assignmentStatus.summary === "string"
       ? assignmentStatus.summary.trim()
@@ -1625,6 +1688,18 @@ function buildStaffPlanningDraftLine(taskState: NoraTaskStateV1): string {
           .slice(0, 2)
           .join(", ")
       : "";
+
+  if (statusSummary.startsWith("Per la settimana")) {
+    return [
+      statusSummary,
+      weeklyRosterPlanSummary,
+      weeklyRosterPreview ? `Prima traccia: ${weeklyRosterPreview}.` : "",
+      assignmentPreview ? `Nomi da usare come base: ${assignmentPreview}.` : "",
+      uncoveredRoles ? `Ruoli ancora senza nome: ${uncoveredRoles}.` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
 
   return [
     summary,
