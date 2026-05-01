@@ -798,3 +798,12 @@ Continuity note Nora Human Presence 2026-05-01:
 - Shaping finale ripulisce alcuni residui tecnici/meccanici: `baseline`, `dining_room`, `kitchen`, `hosting`, frasi con `0 gia assegnati`.
 - Nessun cambio DB, fonti, permessi, planner write o guardrail. Step solo su ritmo, presenza e output shaping.
 - Verifiche mirate: ESLint su rhythm/task_state/answer_shaping e `git diff --check`.
+
+Continuity note Nora Operational Empathy 2026-05-01:
+- `N.empathy.operational.1` chiuso localmente come passo serio su intelligenza relazionale Nora.
+- Nuovo helper vivo: `app/api/assistant_v7/assistant_nora_operational_empathy.ts`.
+- Nora ora sceglie una postura interna tra `steady_companion`, `overload_containment`, `doubt_to_decision`, `friction_repair`, `action_confidence`, `local_belonging`.
+- La postura produce apertura empatica operativa, validazione utile, supporto alla decisione, confine di verita e divieti di linguaggio.
+- Questo rende Nora piu umana senza farle fingere emozioni, presenza fisica, abitudini del locale o memoria non presente.
+- `assistant_right_hemisphere_runtime.ts` porta il blocco nel payload dell'emisfero destro e nei meta/log; `assistant_nora_human_response_moves.ts` e `assistant_nora_conversation_rhythm.ts` lo usano per apertura, mosse, ritmo e guardrail.
+- Nessun POS Bridge, nessuna fonte lavoro/schema, nessuna scrittura planner, nessuna UI Events/Admin.

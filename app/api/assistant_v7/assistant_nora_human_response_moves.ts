@@ -1,5 +1,6 @@
 import type { NoraConversationalIntelligence } from "./assistant_conversational_intelligence";
 import type { NoraLocalVoice } from "./assistant_nora_local_voice";
+import type { NoraOperationalEmpathy } from "./assistant_nora_operational_empathy";
 import type {
   NoraRestaurantLearningHint,
   NoraRestaurantLearningHints,
@@ -59,6 +60,7 @@ type BuildNoraHumanResponseMovesArgs = {
   userMessage: string;
   conversationalIntelligence?: NoraConversationalIntelligence | null;
   localVoice?: NoraLocalVoice | null;
+  operationalEmpathy?: NoraOperationalEmpathy | null;
   learningHints?: NoraRestaurantLearningHints | null;
   stressPosture?: NoraStressPosture | null;
   sourceResponsePolicy?: NoraRestaurantSourceResponsePolicy | null;
@@ -279,6 +281,7 @@ function openingDirectiveForMove(
   calculationIntent: NoraCalculationIntent,
   learningHint: NoraRestaurantLearningHint | null = null,
   stressPosture?: NoraStressPosture | null,
+  operationalEmpathy?: NoraOperationalEmpathy | null,
 ) {
   if (calculationIntent === "labor_ccnl_cost") {
     return "Apri prendendo posizione: posso prepararti il calcolo per il livello corretto, ma non invento netto, contributi, prova, 13a/14a o costo azienda senza fonte/assunzioni governate.";
@@ -289,6 +292,9 @@ function openingDirectiveForMove(
   }
 
   const learningDirective = learningDirectiveForHint(learningHint);
+  const empathyDirective = operationalEmpathy?.openingMove
+    ? ` ${operationalEmpathy.openingMove}`
+    : "";
 
   switch (move) {
     case "operator_brief":
@@ -296,32 +302,34 @@ function openingDirectiveForMove(
         stressPosture?.shouldUse
         ? "Apri con il punto che pesa adesso, poi dai la prossima mossa utile in una riga."
         : "Apri con la prossima mossa utile, poi spiega il perche in una riga."
-      ).concat(learningDirective ? ` ${learningDirective}` : "");
+      ).concat(empathyDirective, learningDirective ? ` ${learningDirective}` : "");
     case "one_good_question":
-      return "Apri dicendo cosa hai capito e fai una sola domanda che sblocca la decisione.";
+      return "Apri dicendo cosa hai capito e fai una sola domanda che sblocca la decisione.".concat(
+        empathyDirective,
+      );
     case "teach_without_manual":
       return (
         "Apri con l'idea pratica, poi fai capire il meccanismo senza tono da manuale."
-      ).concat(learningDirective ? ` ${learningDirective}` : "");
+      ).concat(empathyDirective, learningDirective ? ` ${learningDirective}` : "");
     case "calm_reorder":
       return (
         stressPosture?.shouldUse
         ? "Apri abbassando il caos senza reagire al tono: prima il punto da fermare, poi la sequenza semplice."
         : "Apri abbassando il caos: prima il punto da fermare, poi la sequenza semplice."
-      ).concat(learningDirective ? ` ${learningDirective}` : "");
+      ).concat(empathyDirective, learningDirective ? ` ${learningDirective}` : "");
     case "owner_strategy":
       return (
         "Apri come se stessi ragionando con il titolare: locale, turno, staff, ospite e margine."
-      ).concat(learningDirective ? ` ${learningDirective}` : "");
+      ).concat(empathyDirective, learningDirective ? ` ${learningDirective}` : "");
     case "regulated_prudent_frame":
       return (
         "Apri dal presidio prudente: utile subito, ma senza via libera regolato o fonte inventata."
-      ).concat(learningDirective ? ` ${learningDirective}` : "");
+      ).concat(empathyDirective, learningDirective ? ` ${learningDirective}` : "");
     case "take_position":
     default:
       return (
         "Apri con una posizione chiara: io farei questo, per questo motivo, con questo prossimo passo."
-      ).concat(learningDirective ? ` ${learningDirective}` : "");
+      ).concat(empathyDirective, learningDirective ? ` ${learningDirective}` : "");
   }
 }
 
@@ -329,6 +337,7 @@ function buildHumanMoves(args: {
   move: NoraHumanResponseMove;
   calculationIntent: NoraCalculationIntent;
   localVoice?: NoraLocalVoice | null;
+  operationalEmpathy?: NoraOperationalEmpathy | null;
   learningHint?: NoraRestaurantLearningHint | null;
   stressPosture?: NoraStressPosture | null;
 }): string[] {
@@ -356,6 +365,9 @@ function buildHumanMoves(args: {
         "priorita del turno",
         "azione adesso nel locale",
         "controllo dopo",
+        ...(args.operationalEmpathy
+          ? [args.operationalEmpathy.decisionSupportLine]
+          : []),
         ...(args.learningHint
           ? [`tieni presente questo segnale del locale: ${args.learningHint.hintLine}`]
           : []),
@@ -368,6 +380,9 @@ function buildHumanMoves(args: {
         "capisci il punto del ristoratore",
         "fai una domanda sola",
         "anticipa cosa deciderai dopo",
+        ...(args.operationalEmpathy
+          ? [args.operationalEmpathy.validationLine]
+          : []),
       ];
     case "teach_without_manual":
       return ["spiega con esempio di locale", "evita teoria lunga", "chiudi con prossima mossa"];
@@ -376,6 +391,9 @@ function buildHumanMoves(args: {
         "rimetti ordine nel locale",
         "isola il rischio",
         "dai sequenza corta",
+        ...(args.operationalEmpathy
+          ? [args.operationalEmpathy.decisionSupportLine]
+          : []),
         ...(args.learningHint
           ? [`tieni presente questo segnale del locale: ${args.learningHint.hintLine}`]
           : []),
@@ -391,6 +409,9 @@ function buildHumanMoves(args: {
         "leggi il locale come sistema",
         "pesa staff/ospite/margine",
         "prendi posizione",
+        ...(args.operationalEmpathy
+          ? [args.operationalEmpathy.validationLine]
+          : []),
         ...(args.learningHint
           ? [`tieni presente questo segnale del locale: ${args.learningHint.hintLine}`]
           : []),
@@ -406,6 +427,9 @@ function buildHumanMoves(args: {
         "riconosci l'ipotesi del ristoratore",
         "pesa cosa conviene al locale",
         "scegli una linea",
+        ...(args.operationalEmpathy
+          ? [args.operationalEmpathy.decisionSupportLine]
+          : []),
         ...(args.learningHint
           ? [`tieni presente questo segnale del locale: ${args.learningHint.hintLine}`]
           : []),
@@ -416,6 +440,7 @@ function buildHumanMoves(args: {
 function buildAvoidMoves(
   calculationIntent: NoraCalculationIntent,
   learningHint?: NoraRestaurantLearningHint | null,
+  operationalEmpathy?: NoraOperationalEmpathy | null,
 ): string[] {
   const common = [
     "non aprire con formule da assistente generico",
@@ -425,6 +450,7 @@ function buildAvoidMoves(
     ...(learningHint
       ? ["non ignorare il modo in cui questo locale tende a reggere meglio il punto"]
       : []),
+    ...(operationalEmpathy?.doNotSay || []),
   ];
 
   if (calculationIntent === "labor_ccnl_cost") {
@@ -577,17 +603,21 @@ export function buildNoraHumanResponseMoves(
     calculationIntent,
     learningHint,
     args.stressPosture,
+    args.operationalEmpathy,
   );
   const humanMoves = uniqueCompact(
     buildHumanMoves({
       move,
       calculationIntent,
       localVoice: args.localVoice,
+      operationalEmpathy: args.operationalEmpathy,
       learningHint,
       stressPosture: args.stressPosture,
     }),
   );
-  const avoidMoves = uniqueCompact(buildAvoidMoves(calculationIntent, learningHint));
+  const avoidMoves = uniqueCompact(
+    buildAvoidMoves(calculationIntent, learningHint, args.operationalEmpathy),
+  );
   const questionRule = questionRuleFor(calculationIntent, learningHint);
   const audit = buildAudit({
     move,

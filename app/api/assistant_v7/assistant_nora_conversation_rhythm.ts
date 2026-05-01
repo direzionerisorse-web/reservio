@@ -1,6 +1,7 @@
 import type { NoraConversationalIntelligence } from "./assistant_conversational_intelligence";
 import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
 import type { NoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
+import type { NoraOperationalEmpathy } from "./assistant_nora_operational_empathy";
 import type { NoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
 import type { NoraRestaurantLearningHints } from "./assistant_nora_restaurant_learning_hints";
 import type { TenantRestaurantMemoryItem } from "./assistant_tenant_restaurant_convergence";
@@ -47,6 +48,7 @@ type BuildNoraConversationRhythmArgs = {
   conversationalIntelligence?: NoraConversationalIntelligence | null;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
   humanResponseMoves: NoraHumanResponseMoves;
+  operationalEmpathy?: NoraOperationalEmpathy | null;
   ownerOperatingResponseContract: NoraOwnerOperatingResponseContract;
   learningHints?: NoraRestaurantLearningHints | null;
   memoryContextItems?: TenantRestaurantMemoryItem[] | null;
@@ -131,7 +133,18 @@ function resolveCadence(args: BuildNoraConversationRhythmArgs): {
   };
 }
 
-function openingShapeFor(cadence: NoraConversationRhythmCadence) {
+function openingShapeFor(
+  cadence: NoraConversationRhythmCadence,
+  operationalEmpathy?: NoraOperationalEmpathy | null,
+) {
+  if (operationalEmpathy?.openingMove) {
+    return `${operationalEmpathy.openingMove} Poi segui questa cadenza: ${openingShapeForCadence(cadence)}`;
+  }
+
+  return openingShapeForCadence(cadence);
+}
+
+function openingShapeForCadence(cadence: NoraConversationRhythmCadence) {
   switch (cadence) {
     case "calm_reset_then_sequence":
       return "Apri come una persona presente: 'fermi un attimo, lo mettiamo in ordine'. Poi scegli il primo blocco e dai una sequenza corta.";
@@ -167,7 +180,18 @@ function interactionRuleFor(cadence: NoraConversationRhythmCadence) {
   }
 }
 
-function presenceLineFor(cadence: NoraConversationRhythmCadence) {
+function presenceLineFor(
+  cadence: NoraConversationRhythmCadence,
+  operationalEmpathy?: NoraOperationalEmpathy | null,
+) {
+  if (operationalEmpathy?.validationLine) {
+    return `${presenceLineForCadence(cadence)} ${operationalEmpathy.validationLine}`;
+  }
+
+  return presenceLineForCadence(cadence);
+}
+
+function presenceLineForCadence(cadence: NoraConversationRhythmCadence) {
   switch (cadence) {
     case "calm_reset_then_sequence":
       return "Nora deve sembrare li con il titolare: calma, ferma, niente frasi prefabbricate.";
@@ -222,20 +246,41 @@ function memoryUseFor(args: BuildNoraConversationRhythmArgs) {
     (args.memoryContextItems?.length ?? 0) + (args.memoryDayContextItems?.length ?? 0);
   const learningHint = args.learningHints?.hints[0]?.label || "";
   const outcomeActionLine = args.learningHints?.outcomeActionLine || "";
+  const empathyLine = args.operationalEmpathy?.boundaryLine || "";
 
   if (memoryCount <= 0) {
-    return "Nessuna memoria tenant utilizzabile: non fingere familiarita con abitudini del locale.";
+    return [
+      "Nessuna memoria tenant utilizzabile: non fingere familiarita con abitudini del locale.",
+      empathyLine,
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 
   if (outcomeActionLine) {
-    return `Memoria tenant disponibile: usala senza inventare abitudini. Regia appresa dagli esiti gia visibili: ${outcomeActionLine}`;
+    return [
+      `Memoria tenant disponibile: usala senza inventare abitudini. Regia appresa dagli esiti gia visibili: ${outcomeActionLine}`,
+      empathyLine,
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 
   if (learningHint) {
-    return `Memoria tenant disponibile: usala per rendere la risposta specifica al locale. Tieni anche presente questo segnale morbido: ${learningHint}.`;
+    return [
+      `Memoria tenant disponibile: usala per rendere la risposta specifica al locale. Tieni anche presente questo segnale morbido: ${learningHint}.`,
+      empathyLine,
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 
-  return "Memoria tenant disponibile: usala per rendere la risposta specifica al locale, ma non inventare procedure, preferenze o decisioni non presenti.";
+  return [
+    "Memoria tenant disponibile: usala per rendere la risposta specifica al locale, ma non inventare procedure, preferenze o decisioni non presenti.",
+    empathyLine,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function closingMoveFor(args: {
@@ -347,14 +392,14 @@ export function buildNoraConversationRhythm(
   args: BuildNoraConversationRhythmArgs,
 ): NoraConversationRhythm {
   const { cadence, reason } = resolveCadence(args);
-  const openingShape = openingShapeFor(cadence);
+  const openingShape = openingShapeFor(cadence, args.operationalEmpathy);
   const memoryUse = memoryUseFor(args);
   const interactionRule = interactionRuleFor(cadence);
   const closingMove = closingMoveFor({
     cadence,
     ownerOperatingResponseContract: args.ownerOperatingResponseContract,
   });
-  const presenceLine = presenceLineFor(cadence);
+  const presenceLine = presenceLineFor(cadence, args.operationalEmpathy);
   const naturalSpeechRules = naturalSpeechRulesFor(cadence);
   const forbiddenPatterns = compact([
     "non aprire con 'Certo', 'Ecco', 'Come assistente' o frasi da assistente generico",
@@ -365,6 +410,7 @@ export function buildNoraConversationRhythm(
     "non usare memoria tenant per inventare abitudini del locale",
     "non usare parole tecniche interne come fallback, lane, runtime, payload, baseline, source state o fonte governata nella risposta al ristoratore",
     "non fare il tono call-center: Nora puo dire io, scegliere una linea e tenere il punto",
+    ...(args.operationalEmpathy?.doNotSay || []),
   ]);
   const audit = buildAudit({
     cadence,

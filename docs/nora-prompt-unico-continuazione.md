@@ -682,3 +682,28 @@ Nota Nora Human Presence del 2026-05-01:
 - non fare tono call-center
 - non dire `perfetto` a ogni passaggio
 - Verifiche eseguite: `npx eslint app/api/assistant_v7/assistant_nora_conversation_rhythm.ts app/api/assistant_v7/assistant_task_state.ts app/api/assistant_v7/assistant_operational_answer_shaping.ts --max-warnings=0`; `git diff --check`.
+
+Nota Nora Operational Empathy del 2026-05-01:
+- Step chiuso localmente: `N.empathy.operational.1`.
+- Obiettivo: Nora deve sembrare piu umana perche capisce come stare nel lavoro del locale, non perche aggiunge frasi morbide.
+- File toccati:
+- `app/api/assistant_v7/assistant_nora_operational_empathy.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- `app/api/assistant_v7/assistant_nora_human_response_moves.ts`
+- `app/api/assistant_v7/assistant_nora_conversation_rhythm.ts`
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- nuovo blocco prompt `NORA_OPERATIONAL_EMPATHY`
+- modalita vive: `steady_companion`, `overload_containment`, `doubt_to_decision`, `friction_repair`, `action_confidence`, `local_belonging`
+- Nora trasforma dubbio, pressione, attrito o richiesta di appartenenza al locale in una postura operativa verificabile
+- human moves e conversation rhythm ricevono apertura, validazione, supporto decisionale, confine di verita e divieti di linguaggio
+- Vincoli:
+- niente psicologia o diagnosi emotive
+- niente intimita finta
+- niente "capisco perfettamente"
+- niente abitudini del locale inventate
+- non cambiare fonti, DB, planner write, labor source, POS Bridge o schema Supabase
+- Controlli consigliati: `npx eslint app/api/assistant_v7/assistant_nora_operational_empathy.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/assistant_nora_human_response_moves.ts app/api/assistant_v7/assistant_nora_conversation_rhythm.ts --max-warnings=0`; `git diff --check`.

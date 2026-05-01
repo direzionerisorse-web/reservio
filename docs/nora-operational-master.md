@@ -931,3 +931,13 @@ Step serio aperto in `N.labor.rules.1`:
 - `app/api/assistant_v7/assistant_operational_answer_shaping.ts` pulisce il wording finale quando sfuggono termini tecnici o meccanici: `baseline`, `dining_room`, `kitchen`, `hosting`, `0 gia assegnati`.
 - Questo step non cambia fatti, fonti, DB, planner write, permessi o guardrail: cambia presenza, ritmo e naturalezza.
 - Verifiche mirate eseguite: `npx eslint app/api/assistant_v7/assistant_nora_conversation_rhythm.ts app/api/assistant_v7/assistant_task_state.ts app/api/assistant_v7/assistant_operational_answer_shaping.ts --max-warnings=0`; `git diff --check`.
+
+## Nota Operativa 2026-05-01 - Nora Operational Empathy
+- Step Nora chiuso localmente: `N.empathy.operational.1`.
+- Obiettivo: rendere Nora piu empatica in modo serio, cioe capace di scegliere una postura utile al lavoro del locale: contenere sovraccarico, accompagnare dubbio verso decisione, riparare attrito, procedere con fiducia operativa o parlare come regia del locale.
+- Nuovo helper: `app/api/assistant_v7/assistant_nora_operational_empathy.ts`.
+- Il blocco non fa psicologia, non diagnostica emozioni e non aggiunge intimita finta: traduce pressione, dubbio, attrito e richiesta di appartenenza in apertura, validazione utile, supporto decisionale e confine di verita.
+- `assistant_right_hemisphere_runtime.ts` costruisce `NORA_OPERATIONAL_EMPATHY`, lo passa alle mosse umane e al ritmo conversazionale, e lo espone in meta/log con audit.
+- `assistant_nora_human_response_moves.ts` usa l'empatia operativa per rinforzare apertura, mosse e divieti senza cambiare fatti o fonti.
+- `assistant_nora_conversation_rhythm.ts` usa la stessa postura per far suonare Nora piu presente, senza fingere memoria o abitudini del locale.
+- Vincoli: nessun DB, nessuna fonte lavoro, nessun planner write, nessun POS Bridge, nessun Supabase schema hardening, nessuna UI Events/Admin.

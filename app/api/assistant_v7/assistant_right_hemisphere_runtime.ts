@@ -7,6 +7,7 @@ import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_mov
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workbench";
 import { buildNoraLocalVoice } from "./assistant_nora_local_voice";
+import { buildNoraOperationalEmpathy } from "./assistant_nora_operational_empathy";
 import { buildNoraStressPosture } from "./assistant_nora_stress_posture";
 import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
@@ -248,10 +249,17 @@ export function buildRightHemispherePromptPayload(args: {
   const noraStressPosture = buildNoraStressPosture({
     userMessage: args.userMessage,
   });
+  const noraOperationalEmpathy = buildNoraOperationalEmpathy({
+    userMessage: args.userMessage,
+    interlocutorAdaptation: args.interlocutorAdaptation,
+    conversationalIntelligence: args.conversationalIntelligence,
+    stressPosture: noraStressPosture,
+  });
   const noraHumanResponseMoves = buildNoraHumanResponseMoves({
     userMessage: args.userMessage,
     conversationalIntelligence: args.conversationalIntelligence,
     localVoice: noraLocalVoice,
+    operationalEmpathy: noraOperationalEmpathy,
     learningHints: noraRestaurantLearningHints,
     stressPosture: noraStressPosture,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
@@ -271,6 +279,7 @@ export function buildRightHemispherePromptPayload(args: {
     conversationalIntelligence: args.conversationalIntelligence,
     interlocutorAdaptation: args.interlocutorAdaptation,
     humanResponseMoves: noraHumanResponseMoves,
+    operationalEmpathy: noraOperationalEmpathy,
     ownerOperatingResponseContract: noraOwnerOperatingResponseContract,
     learningHints: noraRestaurantLearningHints,
     memoryContextItems: args.memoryContextItems,
@@ -919,6 +928,37 @@ export function buildRightHemispherePromptPayload(args: {
       noraStressPosture.audit.avoidsPerformativeVulgarity,
     noraStressPostureBlocksMirrorInsults:
       noraStressPosture.audit.blocksMirrorInsults,
+    noraOperationalEmpathyUsed: noraOperationalEmpathy.shouldUse,
+    noraOperationalEmpathyVersion: noraOperationalEmpathy.version,
+    noraOperationalEmpathyMode: noraOperationalEmpathy.mode,
+    noraOperationalEmpathyReason: noraOperationalEmpathy.reason,
+    noraOperationalEmpathyOpeningMove: noraOperationalEmpathy.openingMove,
+    noraOperationalEmpathyValidationLine:
+      noraOperationalEmpathy.validationLine,
+    noraOperationalEmpathyDecisionSupportLine:
+      noraOperationalEmpathy.decisionSupportLine,
+    noraOperationalEmpathyBoundaryLine:
+      noraOperationalEmpathy.boundaryLine,
+    noraOperationalEmpathyDoNotSay: noraOperationalEmpathy.doNotSay,
+    noraOperationalEmpathyAuditVerdict:
+      noraOperationalEmpathy.audit.verdict,
+    noraOperationalEmpathyAuditWarnings:
+      noraOperationalEmpathy.audit.warnings,
+    noraOperationalEmpathyAuditCheckedCases:
+      noraOperationalEmpathy.audit.checkedCases,
+    noraOperationalEmpathyAvoidsPsychologyLabels:
+      noraOperationalEmpathy.audit.avoidsPsychologyLabels,
+    noraOperationalEmpathyStaysOperational:
+      noraOperationalEmpathy.audit.staysOperational,
+    noraOperationalEmpathyGivesEmotionalContainment:
+      noraOperationalEmpathy.audit.givesEmotionalContainment,
+    noraOperationalEmpathyTakesUsefulPosition:
+      noraOperationalEmpathy.audit.takesUsefulPosition,
+    noraOperationalEmpathyAvoidsFakeIntimacy:
+      noraOperationalEmpathy.audit.avoidsFakeIntimacy,
+    noraOperationalEmpathyProtectsTruthAndMemory:
+      noraOperationalEmpathy.audit.protectsTruthAndMemory,
+    noraOperationalEmpathySummary: noraOperationalEmpathy.summary,
     noraHumanResponseMovesUsed: noraHumanResponseMoves.shouldUse,
     noraHumanResponseMovesVersion: noraHumanResponseMoves.version,
     noraHumanResponseMovesMove: noraHumanResponseMoves.move,
@@ -1160,6 +1200,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantApprenticeshipRehearsal.promptBlock,
       noraLocalVoice.promptBlock,
       noraStressPosture.promptBlock,
+      noraOperationalEmpathy.promptBlock,
       noraHumanResponseMoves.promptBlock,
       noraOwnerOperatingResponseContract.promptBlock,
       noraConversationRhythm.promptBlock,
@@ -1823,6 +1864,38 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraStressPostureAvoidsPerformativeVulgarity,
     noraStressPostureBlocksMirrorInsults:
       payload.noraStressPostureBlocksMirrorInsults,
+    noraOperationalEmpathyUsed: payload.noraOperationalEmpathyUsed,
+    noraOperationalEmpathyVersion: payload.noraOperationalEmpathyVersion,
+    noraOperationalEmpathyMode: payload.noraOperationalEmpathyMode,
+    noraOperationalEmpathyReason: payload.noraOperationalEmpathyReason,
+    noraOperationalEmpathyOpeningMove:
+      payload.noraOperationalEmpathyOpeningMove,
+    noraOperationalEmpathyValidationLine:
+      payload.noraOperationalEmpathyValidationLine,
+    noraOperationalEmpathyDecisionSupportLine:
+      payload.noraOperationalEmpathyDecisionSupportLine,
+    noraOperationalEmpathyBoundaryLine:
+      payload.noraOperationalEmpathyBoundaryLine,
+    noraOperationalEmpathyDoNotSay: payload.noraOperationalEmpathyDoNotSay,
+    noraOperationalEmpathyAuditVerdict:
+      payload.noraOperationalEmpathyAuditVerdict,
+    noraOperationalEmpathyAuditWarnings:
+      payload.noraOperationalEmpathyAuditWarnings,
+    noraOperationalEmpathyAuditCheckedCases:
+      payload.noraOperationalEmpathyAuditCheckedCases,
+    noraOperationalEmpathyAvoidsPsychologyLabels:
+      payload.noraOperationalEmpathyAvoidsPsychologyLabels,
+    noraOperationalEmpathyStaysOperational:
+      payload.noraOperationalEmpathyStaysOperational,
+    noraOperationalEmpathyGivesEmotionalContainment:
+      payload.noraOperationalEmpathyGivesEmotionalContainment,
+    noraOperationalEmpathyTakesUsefulPosition:
+      payload.noraOperationalEmpathyTakesUsefulPosition,
+    noraOperationalEmpathyAvoidsFakeIntimacy:
+      payload.noraOperationalEmpathyAvoidsFakeIntimacy,
+    noraOperationalEmpathyProtectsTruthAndMemory:
+      payload.noraOperationalEmpathyProtectsTruthAndMemory,
+    noraOperationalEmpathySummary: payload.noraOperationalEmpathySummary,
     noraHumanResponseMovesUsed: payload.noraHumanResponseMovesUsed,
     noraHumanResponseMovesVersion: payload.noraHumanResponseMovesVersion,
     noraHumanResponseMovesMove: payload.noraHumanResponseMovesMove,
@@ -2708,6 +2781,40 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraStressPostureAvoidsPerformativeVulgarity,
     nora_stress_posture_blocks_mirror_insults:
       payload.noraStressPostureBlocksMirrorInsults,
+    nora_operational_empathy_used: payload.noraOperationalEmpathyUsed,
+    nora_operational_empathy_version: payload.noraOperationalEmpathyVersion,
+    nora_operational_empathy_mode: payload.noraOperationalEmpathyMode,
+    nora_operational_empathy_reason: payload.noraOperationalEmpathyReason,
+    nora_operational_empathy_opening_move:
+      payload.noraOperationalEmpathyOpeningMove,
+    nora_operational_empathy_validation_line:
+      payload.noraOperationalEmpathyValidationLine,
+    nora_operational_empathy_decision_support_line:
+      payload.noraOperationalEmpathyDecisionSupportLine,
+    nora_operational_empathy_boundary_line:
+      payload.noraOperationalEmpathyBoundaryLine,
+    nora_operational_empathy_do_not_say:
+      payload.noraOperationalEmpathyDoNotSay,
+    nora_operational_empathy_audit_verdict:
+      payload.noraOperationalEmpathyAuditVerdict,
+    nora_operational_empathy_audit_warnings:
+      payload.noraOperationalEmpathyAuditWarnings,
+    nora_operational_empathy_audit_checked_cases:
+      payload.noraOperationalEmpathyAuditCheckedCases,
+    nora_operational_empathy_avoids_psychology_labels:
+      payload.noraOperationalEmpathyAvoidsPsychologyLabels,
+    nora_operational_empathy_stays_operational:
+      payload.noraOperationalEmpathyStaysOperational,
+    nora_operational_empathy_gives_emotional_containment:
+      payload.noraOperationalEmpathyGivesEmotionalContainment,
+    nora_operational_empathy_takes_useful_position:
+      payload.noraOperationalEmpathyTakesUsefulPosition,
+    nora_operational_empathy_avoids_fake_intimacy:
+      payload.noraOperationalEmpathyAvoidsFakeIntimacy,
+    nora_operational_empathy_protects_truth_and_memory:
+      payload.noraOperationalEmpathyProtectsTruthAndMemory,
+    nora_operational_empathy_summary:
+      payload.noraOperationalEmpathySummary,
     nora_human_response_moves_used: payload.noraHumanResponseMovesUsed,
     nora_human_response_moves_version: payload.noraHumanResponseMovesVersion,
     nora_human_response_moves_move: payload.noraHumanResponseMovesMove,
