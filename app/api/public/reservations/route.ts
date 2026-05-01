@@ -186,9 +186,11 @@ function buildCustomerReservationShareText(args: {
   time: string;
   pax: number;
   areaName?: string | null;
-  checkInUrl?: string | null;
+  qrImageUrl?: string | null;
   modifyUrl?: string | null;
 }) {
+  const qrImageUrl = safeOneLine(args.qrImageUrl);
+
   const lines = [
     `Prenotazione confermata da ${safeOneLine(args.restaurantName) || "il locale"}`,
     "",
@@ -197,7 +199,9 @@ function buildCustomerReservationShareText(args: {
     `Ora: ${args.time}`,
     `Persone: ${args.pax}`,
     args.areaName ? `Area: ${safeOneLine(args.areaName)}` : "",
-    args.checkInUrl ? `QR check-in: ${args.checkInUrl}` : "",
+    qrImageUrl
+      ? `QR check-in: ${qrImageUrl}`
+      : "QR check-in: lo trovi nel riepilogo della prenotazione.",
     args.modifyUrl ? `Gestisci prenotazione: ${args.modifyUrl}` : "",
   ].filter(Boolean);
 
@@ -338,7 +342,7 @@ async function sendPublicReservationEmailIfPossible(args: {
     time: formatTimeForUser(args.time),
     pax: args.pax,
     areaName: args.areaName,
-    checkInUrl,
+    qrImageUrl,
     modifyUrl,
   });
   const whatsappShareUrl = buildCustomerWhatsAppShareUrl(shareText);
@@ -354,7 +358,7 @@ async function sendPublicReservationEmailIfPossible(args: {
     pax: args.pax,
     area: args.areaName || args.created?.area || args.created?.area_id || "",
     qrImageUrl,
-    checkInUrl: checkInUrl || undefined,
+    checkInUrl: undefined,
     restaurantName: args.restaurantName,
     restaurantEmail: args.restaurantEmail,
     restaurantLogoUrl: args.restaurantLogoUrl,
@@ -836,7 +840,7 @@ export async function POST(req: Request) {
         post,
         customerActions: {
           qrImageUrl: emailNotification?.qrImageUrl || null,
-          checkInUrl: emailNotification?.checkInUrl || null,
+          checkInUrl: null,
           modifyUrl: emailNotification?.modifyUrl || null,
           cancelUrl: emailNotification?.cancelUrl || null,
           whatsappShareUrl: emailNotification?.whatsappShareUrl || null,
