@@ -788,3 +788,13 @@ Continuity note Nora Staff Roster Locale 2026-05-01:
 - `assistant_task_state.ts` pulisce il lead staff: traduce `dining_room/kitchen/hosting` in sala/cucina/accoglienza e mostra roster/nomi/ruoli senza nome invece di una cascata tecnica.
 - Nessuna scrittura turni automatica e nessun cambio DB/schema. Lo step migliora ragionamento e risposta Nora dentro il locale.
 - Verifiche mirate: ESLint sui due file e `git diff --check`.
+
+Continuity note Nora Human Presence 2026-05-01:
+- `N.human.presence.1` chiuso localmente.
+- Nora conversation rhythm ora espone `PRESENZA_NORA` e regole di parlato naturale: meno frasi prefabbricate, piu voce da persona presente nel locale.
+- Nora puo dire "io farei cosi", "qui non allargherei", "aspetta, prima chiudiamo questo" quando il contesto lo regge.
+- Vietati in risposta al ristoratore: tono call-center, `perfetto` automatico, ripetizione del riassunto interno, parole tecniche come `baseline`, `runtime`, `payload`, `source state`.
+- Staff lead piu naturale: `Ok, il pezzo e chiaro...` invece di `Restiamo sui turni: ho gia in mano...`.
+- Shaping finale ripulisce alcuni residui tecnici/meccanici: `baseline`, `dining_room`, `kitchen`, `hosting`, frasi con `0 gia assegnati`.
+- Nessun cambio DB, fonti, permessi, planner write o guardrail. Step solo su ritmo, presenza e output shaping.
+- Verifiche mirate: ESLint su rhythm/task_state/answer_shaping e `git diff --check`.

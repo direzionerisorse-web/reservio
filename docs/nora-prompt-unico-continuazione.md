@@ -658,3 +658,27 @@ Nota Nora Staff Roster Locale del 2026-05-01:
 - non dire "0 persone" quando il punto vero e che mancano nomi o giorno preciso
 - prossimo test utile: ripetere il flow staff serale settimanale e verificare che Nora apra da roster/nomi, ruoli senza nome e prossima mossa giorno-per-giorno
 - Verifiche eseguite: `npx eslint app/api/assistant_v7/assistant_staff_planning_task_bridge.ts app/api/assistant_v7/assistant_task_state.ts --max-warnings=0`; `git diff --check`.
+
+Nota Nora Human Presence del 2026-05-01:
+- Step chiuso localmente: `N.human.presence.1`.
+- Obiettivo: Nora deve parlare piu come una persona presente nel locale e meno come un assistente che compone sezioni.
+- File toccati:
+- `app/api/assistant_v7/assistant_nora_conversation_rhythm.ts`
+- `app/api/assistant_v7/assistant_task_state.ts`
+- `app/api/assistant_v7/assistant_operational_answer_shaping.ts`
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- Comportamento nuovo:
+- rhythm version `N.human.presence.1`
+- nuovo campo prompt `PRESENZA_NORA`
+- nuove `REGOLE_PARLATO_NATURALE`
+- Nora puo usare frasi come `io farei cosi`, `qui non allargherei`, `aspetta, prima chiudiamo questo`
+- staff lead piu umano: `Ok, il pezzo e chiaro...`
+- shaping finale pulisce `baseline`, `dining_room`, `kitchen`, `hosting`, `0 gia assegnati`
+- Vincoli:
+- non cambiare fatti, fonti o guardrail
+- non inventare confidenza o memoria del locale
+- non fare tono call-center
+- non dire `perfetto` a ogni passaggio
+- Verifiche eseguite: `npx eslint app/api/assistant_v7/assistant_nora_conversation_rhythm.ts app/api/assistant_v7/assistant_task_state.ts app/api/assistant_v7/assistant_operational_answer_shaping.ts --max-warnings=0`; `git diff --check`.

@@ -1443,7 +1443,7 @@ function buildStaffPlanningLiveDemandLine(taskState: NoraTaskStateV1): string {
 
     const lead =
       basis === "standard_baseline"
-        ? "Su baseline standard."
+        ? "Su copertura standard."
         : recommendation;
 
     return [
@@ -1902,8 +1902,8 @@ function buildStaffPlanningContinuationAnswer(
       ? Math.max(0, taskState.nextUsefulAction.payload.reviewWillApplyCount)
       : 0;
   const lead = summary
-    ? `Restiamo sui turni: ho gia in mano ${summary}.`
-    : "Restiamo sui turni.";
+    ? `Ok, il pezzo e chiaro: ${summary}.`
+    : "Ok, restiamo sui turni.";
   const navigateLead =
     taskState.nextUsefulAction.kind === "navigate" &&
     taskState.nextUsefulAction.payload?.plannerReviewStage &&

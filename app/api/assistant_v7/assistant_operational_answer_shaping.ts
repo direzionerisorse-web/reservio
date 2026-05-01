@@ -197,6 +197,27 @@ function sanitizeNonDocsTechnicalWording(answer: string) {
       /procedo con la richiesta in modalità operativa locale[.!?]?/gi,
       "Va bene, partiamo subito in modo operativo.",
     ],
+    [/\bbaseline standard\b/gi, "copertura standard"],
+    [/\bbaseline\b/gi, "base"],
+    [/\bdining_room\b/gi, "sala"],
+    [/\bkitchen\b/gi, "cucina"],
+    [/\bhosting\b/gi, "accoglienza"],
+    [
+      /restiamo sui turni:\s*ho gia in mano/gi,
+      "Ok, il pezzo e chiaro:",
+    ],
+    [
+      /restiamo sui turni:\s*ho già in mano/gi,
+      "Ok, il pezzo e chiaro:",
+    ],
+    [
+      /\bterrei 0 gia assegnati,\s*posso muovere 0 persone coerenti e resta un buco di\s*(\d+)\b/gi,
+      "non vedo ancora persone agganciate per coprire $1 ruoli",
+    ],
+    [
+      /\bterrei 0 già assegnati,\s*posso muovere 0 persone coerenti e resta un buco di\s*(\d+)\b/gi,
+      "non vedo ancora persone agganciate per coprire $1 ruoli",
+    ],
   ];
 
   for (const [pattern, replacement] of replacements) {

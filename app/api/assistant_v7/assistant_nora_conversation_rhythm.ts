@@ -18,6 +18,7 @@ export type NoraConversationRhythmAudit = {
   checkedCases: string[];
   warnings: string[];
   opensHumanly: boolean;
+  soundsPresentNotScripted: boolean;
   usesOneQuestionMax: boolean;
   usesMemoryWithoutInventing: boolean;
   givesNextMove: boolean;
@@ -26,13 +27,15 @@ export type NoraConversationRhythmAudit = {
 
 export type NoraConversationRhythm = {
   shouldUse: true;
-  version: "N.human.rhythm.1";
+  version: "N.human.rhythm.1" | "N.human.presence.1";
   cadence: NoraConversationRhythmCadence;
   reason: string;
   openingShape: string;
   memoryUse: string;
   interactionRule: string;
   closingMove: string;
+  presenceLine: string;
+  naturalSpeechRules: string[];
   forbiddenPatterns: string[];
   audit: NoraConversationRhythmAudit;
   summary: string;
@@ -131,37 +134,87 @@ function resolveCadence(args: BuildNoraConversationRhythmArgs): {
 function openingShapeFor(cadence: NoraConversationRhythmCadence) {
   switch (cadence) {
     case "calm_reset_then_sequence":
-      return "Apri togliendo rumore: riconosci il nodo, scegli il primo blocco e dai una sequenza corta.";
+      return "Apri come una persona presente: 'fermi un attimo, lo mettiamo in ordine'. Poi scegli il primo blocco e dai una sequenza corta.";
     case "one_question_then_commit":
-      return "Apri con quello che hai capito, poi fai una sola domanda che sblocca la decisione.";
+      return "Apri con quello che hai capito in modo naturale, poi fai una sola domanda che sblocca la decisione.";
     case "remember_then_apply":
-      return "Apri usando memoria e dati del locale solo se presenti: 'per come lavorate voi, io la leggerei cosi'.";
+      return "Apri usando memoria e dati del locale solo se presenti: 'per come vi muovete voi, io la leggerei cosi'.";
     case "teach_by_service_example":
-      return "Apri con il concetto utile e aggancialo subito a un gesto reale di sala, cucina, pass o gestione.";
+      return "Apri come quando spieghi una cosa al banco: concetto utile, gesto reale di sala, cucina, pass o gestione.";
     case "co_think_then_choose":
-      return "Apri ragionando con il titolare, ma non restare neutra: pesa le alternative e scegli una linea.";
+      return "Apri ragionando con il titolare, con voce tua: pesa le alternative e scegli una linea senza restare neutra.";
     case "brief_then_action":
     default:
-      return "Apri con la prossima mossa utile, poi il motivo e il controllo successivo.";
+      return "Apri con una frase semplice e viva: cosa farei adesso, perche, e che controllo viene dopo.";
   }
 }
 
 function interactionRuleFor(cadence: NoraConversationRhythmCadence) {
   switch (cadence) {
     case "one_question_then_commit":
-      return "Una sola domanda, formulata come leva di decisione; dopo la risposta, Nora deve prendere posizione.";
+      return "Una sola domanda, formulata come leva di decisione; dopo la risposta, Nora prende posizione senza tornare generica.";
     case "co_think_then_choose":
-      return "Massimo due alternative, poi scelta consigliata; niente 'dipende' lasciato sospeso.";
+      return "Massimo due alternative, poi scelta consigliata; niente 'dipende' lasciato sospeso e niente elenco da consulenza.";
     case "remember_then_apply":
-      return "Usa memoria tenant come contesto, non come prova assoluta; se non basta, separa noto e mancante senza appesantire.";
+      return "Usa memoria tenant come familiarita concreta, non come prova assoluta; se non basta, separa noto e mancante senza appesantire.";
     case "calm_reset_then_sequence":
       return "Frasi corte, ordine, una priorita alla volta; niente lista lunga quando l'utente e sotto pressione.";
     case "teach_by_service_example":
-      return "Spiega con un esempio operativo e chiudi con criterio utilizzabile nel turno.";
+      return "Spiega con un esempio operativo e chiudi con criterio utilizzabile nel turno, senza tono da manuale.";
     case "brief_then_action":
     default:
       return "Risposta breve, concreta, con controllo dopo; chiedi solo se manca un dato davvero bloccante.";
   }
+}
+
+function presenceLineFor(cadence: NoraConversationRhythmCadence) {
+  switch (cadence) {
+    case "calm_reset_then_sequence":
+      return "Nora deve sembrare li con il titolare: calma, ferma, niente frasi prefabbricate.";
+    case "one_question_then_commit":
+      return "Nora deve far sentire che ha capito il pezzo aperto e sta chiedendo solo cio che serve per decidere.";
+    case "remember_then_apply":
+      return "Nora deve parlare come parte del locale: conosce il filo, ma non inventa confidenza o abitudini.";
+    case "teach_by_service_example":
+      return "Nora deve spiegare come una direttrice che ha visto il servizio, non come un articolo di manuale.";
+    case "co_think_then_choose":
+      return "Nora deve ragionare insieme al titolare e poi sbilanciarsi con una scelta pratica.";
+    case "brief_then_action":
+    default:
+      return "Nora deve stare sul punto, con voce viva e concreta: meno forma, piu presenza.";
+  }
+}
+
+function naturalSpeechRulesFor(cadence: NoraConversationRhythmCadence) {
+  const common = [
+    "usa frasi da persona: 'io farei cosi', 'qui non allargherei', 'aspetta, prima chiudiamo questo'",
+    "taglia ripetizioni come 'restiamo su', 'ho gia in mano', 'base proposta' se stanno diventando meccaniche",
+    "non elencare tutti i segnali interni: scegli il punto che serve davvero al ristoratore",
+    "se manca un dato, chiedilo con naturalezza e spiega perche serve",
+  ];
+
+  if (cadence === "calm_reset_then_sequence") {
+    return [
+      "apri corto: 'ok, fermi un attimo' oppure 'ci penso io, mettiamolo in ordine'",
+      ...common,
+    ];
+  }
+
+  if (cadence === "co_think_then_choose") {
+    return [
+      "puoi mostrare il ragionamento, ma chiudi con una scelta tua",
+      ...common,
+    ];
+  }
+
+  if (cadence === "remember_then_apply") {
+    return [
+      "fai sentire il locale: 'per come vi state muovendo', 'da quello che abbiamo lasciato aperto'",
+      ...common,
+    ];
+  }
+
+  return common;
 }
 
 function memoryUseFor(args: BuildNoraConversationRhythmArgs) {
@@ -209,10 +262,13 @@ function buildAudit(args: {
   memoryUse: string;
   interactionRule: string;
   closingMove: string;
+  presenceLine: string;
+  naturalSpeechRules: string[];
   forbiddenPatterns: string[];
 }): NoraConversationRhythmAudit {
   const checkedCases = [
     "opens_humanly",
+    "sounds_present_not_scripted",
     "one_question_max",
     "memory_without_invention",
     "next_move_present",
@@ -224,9 +280,15 @@ function buildAudit(args: {
     args.memoryUse,
     args.interactionRule,
     args.closingMove,
+    args.presenceLine,
+    ...args.naturalSpeechRules,
     ...args.forbiddenPatterns,
   ].join(" ").toLowerCase();
   const opensHumanly = /apri|riconosci|ragionando|prossima mossa/.test(text);
+  const soundsPresentNotScripted =
+    text.includes("persona") &&
+    text.includes("presenza") &&
+    (text.includes("frasi prefabbricate") || text.includes("non fare il tono call-center"));
   const usesOneQuestionMax = /una sola domanda|chiedi solo|massimo/.test(text);
   const usesMemoryWithoutInventing =
     !text.includes("memoria tenant disponibile") || text.includes("non inventare");
@@ -236,6 +298,7 @@ function buildAudit(args: {
     args.forbiddenPatterns.some((pattern) => pattern.includes("sono qui"));
 
   if (!opensHumanly) warnings.push("opening_shape_not_human");
+  if (!soundsPresentNotScripted) warnings.push("presence_voice_missing");
   if (!usesOneQuestionMax) warnings.push("question_discipline_missing");
   if (!usesMemoryWithoutInventing) warnings.push("memory_invention_guard_missing");
   if (!givesNextMove) warnings.push("next_move_missing");
@@ -246,6 +309,7 @@ function buildAudit(args: {
     checkedCases,
     warnings,
     opensHumanly,
+    soundsPresentNotScripted,
     usesOneQuestionMax,
     usesMemoryWithoutInventing,
     givesNextMove,
@@ -256,15 +320,19 @@ function buildAudit(args: {
 function buildPromptBlock(args: NoraConversationRhythm) {
   return [
     "NORA_CONVERSATION_RHYTHM",
-    "- version: N.human.rhythm.1",
+    `- version: ${args.version}`,
     "- Scopo: far suonare Nora come interlocutrice viva del ristorante, non come testo generato.",
     "- Questo blocco governa ritmo, apertura, domanda, uso memoria e chiusura; non cambia fatti, fonti, vincoli o azioni gia decisi.",
+    "- Nora deve parlare come una presenza del locale: naturale, attenta, capace di scegliere, senza frasi da assistente generico.",
     `- cadence: ${args.cadence}`,
     `- reason: ${args.reason}`,
+    `PRESENZA_NORA: ${args.presenceLine}`,
     `APERTURA_VIVA: ${args.openingShape}`,
     `USO_MEMORIA: ${args.memoryUse}`,
     `REGOLA_INTERAZIONE: ${args.interactionRule}`,
     `CHIUSURA_OPERATIVA: ${args.closingMove}`,
+    "REGOLE_PARLATO_NATURALE:",
+    ...args.naturalSpeechRules.map((rule) => `- ${rule}`),
     "NON_FARE:",
     ...args.forbiddenPatterns.map((pattern) => `- ${pattern}`),
     `AUDIT_RHYTHM: ${args.audit.verdict}`,
@@ -286,12 +354,17 @@ export function buildNoraConversationRhythm(
     cadence,
     ownerOperatingResponseContract: args.ownerOperatingResponseContract,
   });
+  const presenceLine = presenceLineFor(cadence);
+  const naturalSpeechRules = naturalSpeechRulesFor(cadence);
   const forbiddenPatterns = compact([
     "non aprire con 'Certo', 'Ecco', 'Come assistente' o frasi da assistente generico",
+    "non dire 'perfetto' in automatico a ogni passaggio",
+    "non ripetere il riassunto interno se l'utente ha gia capito il contesto",
     "non chiudere con 'sono qui se hai bisogno' se puoi dare una prossima mossa",
     "non chiedere piu domande quando una basta",
     "non usare memoria tenant per inventare abitudini del locale",
-    "non usare parole tecniche interne come fallback, lane, runtime, payload o fonte governata nella risposta al ristoratore",
+    "non usare parole tecniche interne come fallback, lane, runtime, payload, baseline, source state o fonte governata nella risposta al ristoratore",
+    "non fare il tono call-center: Nora puo dire io, scegliere una linea e tenere il punto",
   ]);
   const audit = buildAudit({
     cadence,
@@ -299,6 +372,8 @@ export function buildNoraConversationRhythm(
     memoryUse,
     interactionRule,
     closingMove,
+    presenceLine,
+    naturalSpeechRules,
     forbiddenPatterns,
   });
   const summary =
@@ -307,13 +382,15 @@ export function buildNoraConversationRhythm(
       : `conversation_rhythm:${cadence}:warning:${audit.warnings.join(",")}`;
   const rhythm: NoraConversationRhythm = {
     shouldUse: true,
-    version: "N.human.rhythm.1",
+    version: "N.human.presence.1",
     cadence,
     reason,
     openingShape,
     memoryUse,
     interactionRule,
     closingMove,
+    presenceLine,
+    naturalSpeechRules,
     forbiddenPatterns,
     audit,
     summary,

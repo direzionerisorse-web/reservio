@@ -921,3 +921,13 @@ Step serio aperto in `N.labor.rules.1`:
 - Corregge il caso reale visto in chat: dopo "usa i nomi del personale" Nora non deve ripetere `dining_room/kitchen/hosting`, "0 persone" o una bozza non applicabile.
 - Nessuna scrittura automatica turni, nessun cambio DB/schema, nessun POS Bridge o backlog congelato.
 - Verifiche mirate eseguite: `npx eslint app/api/assistant_v7/assistant_staff_planning_task_bridge.ts app/api/assistant_v7/assistant_task_state.ts --max-warnings=0`; `git diff --check`.
+
+## Nota Operativa 2026-05-01 - Nora Human Presence
+- Step Nora chiuso localmente: `N.human.presence.1`.
+- Obiettivo: far parlare Nora meno come un generatore di blocchi operativi e piu come una presenza viva del locale, capace di dire "io farei cosi", fermare il rumore e scegliere una linea.
+- `app/api/assistant_v7/assistant_nora_conversation_rhythm.ts` passa a versione `N.human.presence.1` e aggiunge `PRESENZA_NORA` + `REGOLE_PARLATO_NATURALE`.
+- Nuove regole: niente `perfetto` automatico, niente tono call-center, niente riassunto interno se l'utente ha gia capito, niente parole tecniche come `baseline`, `runtime`, `payload`, `source state`.
+- `app/api/assistant_v7/assistant_task_state.ts` rende il lead staff piu umano: da `Restiamo sui turni: ho gia in mano...` a `Ok, il pezzo e chiaro...`.
+- `app/api/assistant_v7/assistant_operational_answer_shaping.ts` pulisce il wording finale quando sfuggono termini tecnici o meccanici: `baseline`, `dining_room`, `kitchen`, `hosting`, `0 gia assegnati`.
+- Questo step non cambia fatti, fonti, DB, planner write, permessi o guardrail: cambia presenza, ritmo e naturalezza.
+- Verifiche mirate eseguite: `npx eslint app/api/assistant_v7/assistant_nora_conversation_rhythm.ts app/api/assistant_v7/assistant_task_state.ts app/api/assistant_v7/assistant_operational_answer_shaping.ts --max-warnings=0`; `git diff --check`.
