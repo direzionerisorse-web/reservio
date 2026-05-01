@@ -49,7 +49,7 @@ async function uploadQrToStorage(
   reservationId: string,
   token: string,
 ) {
-  const bucket = "qrcodes"; // consigliato: bucket public
+  const bucket = "qrcodes";
   const path = `restaurants/${restaurantId}/reservations/${reservationId}-${token}.png`;
 
   const up = await sb.storage.from(bucket).upload(path, png, {
@@ -65,7 +65,6 @@ async function uploadQrToStorage(
 }
 
 async function fetchReservation(sb: any, reservationId: string) {
-  // Prova con meta, fallback senza meta (se schema diverso)
   const q1 = await sb
     .from("reservations")
     .select(
@@ -107,7 +106,6 @@ async function upsertReservationMeta(
   nextMeta: any,
   maybeRestaurantId?: string | null,
 ) {
-  // Se meta non esiste nello schema, non vogliamo rompere nulla
   const payload: any = { meta: nextMeta };
   if (maybeRestaurantId) payload.restaurant_id = maybeRestaurantId;
 
@@ -118,7 +116,6 @@ async function upsertReservationMeta(
   if (!u1.error) return;
 
   if (isMissingColumn(u1.error, "meta")) {
-    // Se non hai meta, almeno prova a settare restaurant_id
     if (maybeRestaurantId) {
       const u2 = await sb
         .from("reservations")
@@ -144,7 +141,6 @@ async function insertWhatsAppConfirmIfMissing(
 ) {
   const template_name = "auto_confirm_v1";
 
-  // evita duplicazioni
   const exists = await sb
     .from("messages_whatsapp")
     .select("id")
@@ -193,8 +189,8 @@ async function insertWhatsAppConfirmIfMissing(
  * Pipeline unica post-insert:
  * - assicura restaurant_id
  * - token + ticket_url in meta
- * - QR png upload in storage (best effort)
- * - log WhatsApp conferma (best effort, no duplicati)
+ * - QR png upload in storage
+ * - log WhatsApp conferma
  */
 export async function ensureReservationPostInsert(
   input: EnsureReservationPostInsertArgs,
@@ -226,7 +222,6 @@ export async function ensureReservationPostInsert(
   const existingTicketUrl = cleanString(meta?.ticket_url || meta?.ticketUrl);
   const ticket_url = existingTicketUrl || buildTicketUrl(origin, slug, token);
 
-  // QR: best effort
   let qr_url: string | null = cleanString(meta?.qr_url || meta?.qrUrl);
   let qr_path: string | null = cleanString(meta?.qr_path || meta?.qrPath);
 
@@ -249,12 +244,10 @@ export async function ensureReservationPostInsert(
       qr_url = up.publicUrl;
       qr_path = `${up.bucket}/${up.path}`;
     } catch (e: any) {
-      // non blocca
       console.warn("QR generation/upload failed:", e?.message || e);
     }
   }
 
-  // aggiorna meta (best effort)
   try {
     const nextMeta = {
       ...meta,
@@ -273,7 +266,6 @@ export async function ensureReservationPostInsert(
     console.warn("Reservation meta update failed:", e?.message || e);
   }
 
-  // WhatsApp conferma (best effort, no dup)
   if (sendWhatsApp) {
     try {
       const name = cleanString(row.name) || "Cliente";
@@ -290,8 +282,10 @@ export async function ensureReservationPostInsert(
         `• Persone: ${pax}`,
         area ? `• Area: ${area}` : "",
         "",
-        `🎟️ Check-in (QR): ${ticket_url}`,
-        qr_url ? `🖼️ QR immagine: ${qr_url}` : "",
+        qr_url
+          ? `🎟️ QR check-in: ${qr_url}`
+          : "🎟️ QR check-in: lo trovi nel riepilogo della prenotazione.",
+        `Gestisci prenotazione: ${ticket_url}`,
         "",
         `Se devi modificare o annullare, rispondi qui.`,
       ].filter(Boolean);

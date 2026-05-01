@@ -147,7 +147,7 @@ function buildCustomerShareText(payload: NotificationPayload): string {
   const time = formatTimeForUser(payload.time);
   const pax = Number(payload.pax) > 0 ? Number(payload.pax) : 1;
   const area = formatAreaForUser(payload.area);
-  const qrUrl = safeOneLine(payload.qrImageUrl) || safeOneLine(payload.checkInUrl);
+  const qrImageUrl = safeOneLine(payload.qrImageUrl);
   const modifyUrl = safeOneLine(payload.modifyUrl);
 
   return [
@@ -158,7 +158,9 @@ function buildCustomerShareText(payload: NotificationPayload): string {
     `Ora: ${time}`,
     `Persone: ${pax}`,
     area ? `Area: ${area}` : "",
-    qrUrl ? `QR check-in: ${qrUrl}` : "",
+    qrImageUrl
+      ? `QR check-in: ${qrImageUrl}`
+      : "QR check-in: lo trovi nel riepilogo della prenotazione.",
     modifyUrl ? `Gestisci prenotazione: ${modifyUrl}` : "",
   ]
     .filter(Boolean)
@@ -175,8 +177,8 @@ function buildReservationText(payload: NotificationPayload): string {
   const restaurantEmail = safeOneLine(payload.restaurantEmail);
   const restaurantPhone = safeOneLine(payload.restaurantPhone);
   const qrUrl = safeOneLine(payload.qrImageUrl);
-const modifyUrl = safeOneLine(payload.modifyUrl);
-const cancelUrl = safeOneLine(payload.cancelUrl);
+  const modifyUrl = safeOneLine(payload.modifyUrl);
+  const cancelUrl = safeOneLine(payload.cancelUrl);
 
   const contactLines = [
     restaurantEmail ? `Email locale: ${restaurantEmail}` : "",
@@ -226,13 +228,12 @@ function buildReservationEmailHtml(payload: NotificationPayload): string {
   const pax = Number(payload.pax) > 0 ? Number(payload.pax) : 1;
   const area = escapeHtml(formatAreaForUser(payload.area));
   const logoUrl = safeOneLine(payload.restaurantLogoUrl);
-  const checkInUrl = safeOneLine(payload.checkInUrl);
   const qrImageUrl = safeOneLine(payload.qrImageUrl);
   const restaurantEmail = safeOneLine(payload.restaurantEmail);
   const restaurantPhone = safeOneLine(payload.restaurantPhone);
   const modifyUrl = safeOneLine(payload.modifyUrl);
   const cancelUrl = safeOneLine(payload.cancelUrl);
-  const qrButtonUrl = qrImageUrl || checkInUrl;
+  const qrButtonUrl = qrImageUrl;
   const customerShareText = buildCustomerShareText(payload);
   const customerWhatsAppUrl =
     safeOneLine(payload.whatsappShareUrl) || buildWhatsAppShareUrl(customerShareText);

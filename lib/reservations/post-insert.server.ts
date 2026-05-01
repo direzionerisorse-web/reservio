@@ -19,7 +19,7 @@ import {
 type SB = any;
 
 const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
 
 const AREA_ALIAS_MAP: Record<string, string> = {
   "area bimbi": "AREA BIMBI",
@@ -257,7 +257,9 @@ function buildCustomerWhatsAppMessage(args: {
   time: string;
   pax: number;
   area?: string | null;
-  qrReady?: boolean;
+  qrImageUrl?: string | null;
+  manageUrl?: string | null;
+  modifyUrl?: string | null;
 }) {
   const restaurantName = String(args.restaurantName || "").trim();
   const name = String(args.customerName || "cliente").trim();
@@ -268,7 +270,8 @@ function buildCustomerWhatsAppMessage(args: {
       ? args.pax
       : 1;
   const area = formatAreaForUser(args.area);
-  const qrReady = Boolean(args.qrReady);
+  const qrImageUrl = safeOneLine(args.qrImageUrl);
+  const manageUrl = safeOneLine(args.modifyUrl) || safeOneLine(args.manageUrl);
 
   const lines: string[] = [];
 
@@ -288,11 +291,15 @@ function buildCustomerWhatsAppMessage(args: {
     lines.push(`• Area: ${area}`);
   }
 
-  if (qrReady) {
-    lines.push("");
-    lines.push(
-      "Il QR check-in è pronto e verrà inviato dal locale nel modo operativo previsto.",
-    );
+  lines.push("");
+  lines.push(
+    qrImageUrl
+      ? `QR check-in: ${qrImageUrl}`
+      : "QR check-in: lo trovi nel riepilogo della prenotazione.",
+  );
+
+  if (manageUrl) {
+    lines.push(`Gestisci prenotazione: ${manageUrl}`);
   }
 
   lines.push("");
@@ -505,7 +512,9 @@ export async function runReservationPostInsert(args: {
           time,
           pax,
           area: areaDisplay || undefined,
-          qrReady,
+          qrImageUrl: qr.qrImageUrl,
+          manageUrl: manageAccess.manageUrl,
+          modifyUrl: manageAccess.modifyUrl,
         })
       : null;
 
@@ -574,7 +583,7 @@ export async function runReservationPostInsert(args: {
             );
         }
 
-        const notifResult = await sendReservationNotification({
+        const notifPayload = {
           restaurantId,
           reservationId,
           method: methodToUse,
@@ -586,7 +595,12 @@ export async function runReservationPostInsert(args: {
           area: areaDisplay || undefined,
           qrImageUrl: qr.qrImageUrl,
           checkInUrl: undefined,
-        });
+          modifyUrl: manageAccess.modifyUrl || undefined,
+          cancelUrl: manageAccess.cancelUrl || undefined,
+          restaurantName,
+        };
+
+        const notifResult = await sendReservationNotification(notifPayload);
 
         notificationSent = notifResult.ok;
         notificationError = notifResult.error;
@@ -610,23 +624,7 @@ export async function runReservationPostInsert(args: {
         }
 
         try {
-          await logNotificationToDb(
-            sb,
-            {
-              restaurantId,
-              reservationId,
-              method: methodToUse,
-              recipientId,
-              customerName: name,
-              date,
-              time,
-              pax,
-              area: areaDisplay || undefined,
-              qrImageUrl: qr.qrImageUrl,
-              checkInUrl: undefined,
-            },
-            notifResult,
-          );
+          await logNotificationToDb(sb, notifPayload, notifResult);
         } catch (logErr) {
           console.warn("Failed to log notification:", logErr);
         }
