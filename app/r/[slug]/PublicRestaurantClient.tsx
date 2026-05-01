@@ -1177,11 +1177,11 @@ function UtilityCard({
 }) {
   const toneClass: Record<typeof tone, string> = {
     cyan:
-      "border-cyan-300/24 bg-[radial-gradient(circle_at_20%_15%,rgba(34,211,238,0.22),transparent_42%),rgba(8,16,25,0.86)]",
+      "border-cyan-300/24 bg-[radial-gradient(circle_at_20%_15%,rgba(23, 219, 249, 0.22),transparent_42%),rgba(8,16,25,0.86)]",
     green:
-      "border-emerald-300/24 bg-[radial-gradient(circle_at_20%_15%,rgba(34,197,94,0.24),transparent_42%),rgba(8,16,25,0.86)]",
+      "border-emerald-300/24 bg-[radial-gradient(circle_at_20%_15%,rgba(56, 224, 118, 0.24),transparent_42%),rgba(8,16,25,0.86)]",
     violet:
-      "border-violet-300/24 bg-[radial-gradient(circle_at_20%_15%,rgba(168,85,247,0.24),transparent_42%),rgba(8,16,25,0.86)]",
+      "border-violet-300/24 bg-[radial-gradient(circle_at_20%_15%,rgba(177, 102, 247, 0.24),transparent_42%),rgba(8,16,25,0.86)]",
     amber:
       "border-amber-300/28 bg-[radial-gradient(circle_at_20%_15%,rgba(245,158,11,0.26),transparent_42%),rgba(8,16,25,0.86)]",
   };
@@ -2303,10 +2303,10 @@ const termsUrl = useMemo(() => {
               </h2>
 
               <p className="mt-3 text-[15px] leading-7 text-white/68">
-                {bookingMode === "event"
-                  ? successBodyText
-                  : "La prenotazione è stata registrata correttamente. Puoi conservare questo riepilogo o contattare il locale per eventuali modifiche."}
-              </p>
+  {bookingMode === "event"
+    ? successBodyText
+    : "La prenotazione è stata registrata correttamente. Riceverai il riepilogo via email con il QR da presentare per il check-in e i link per modificare o annullare la prenotazione."}
+</p>
             </div>
 
             <div className="mt-7 grid gap-3 sm:grid-cols-2">

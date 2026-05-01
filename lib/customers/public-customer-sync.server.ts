@@ -63,6 +63,24 @@ function isPlaceholderCustomerEmail(value: any): boolean {
   return false;
 }
 
+function isUniqueCustomerEmailError(error: any): boolean {
+  const code = String(error?.code || "");
+  const message = String(error?.message || "");
+  const details = String(error?.details || "");
+  const constraint = String(error?.constraint || "");
+
+  const haystack = [message, details, constraint].join(" ").toLowerCase();
+
+  return (
+    code === "23505" &&
+    (haystack.includes("customers_restaurant_email_uidx") ||
+      haystack.includes("customers_restaurant_email_unique") ||
+      haystack.includes("customers_email_key") ||
+      haystack.includes("idx_customers_email") ||
+      haystack.includes("email"))
+  );
+}
+
 function splitCustomerName(fullName: string) {
   const cleaned = String(fullName || "").trim().replace(/\s+/g, " ") || "Cliente";
   const parts = cleaned.split(" ").filter(Boolean);
@@ -135,6 +153,14 @@ function pickBestCustomerMatch(args: {
 }): SyncPublicCustomerResult {
   const { phoneMatch, emailMatch } = args;
 
+  if (phoneMatch?.id && emailMatch?.id) {
+    if (String(phoneMatch.id) === String(emailMatch.id)) {
+      return { customerId: String(phoneMatch.id), action: "matched_phone" };
+    }
+
+    return { customerId: String(emailMatch.id), action: "matched_email" };
+  }
+
   if (phoneMatch?.id) {
     return { customerId: String(phoneMatch.id), action: "matched_phone" };
   }
@@ -200,18 +226,95 @@ async function findCustomerByEmail(args: {
 }): Promise<CustomerRowLite | null> {
   const { sb, restaurantId, email } = args;
   const normalized = normalizeEmail(email);
-  if (!restaurantId || !normalized) return null;
+  if (!restaurantId || !normalized || isPlaceholderCustomerEmail(normalized)) {
+    return null;
+  }
 
   const { data, error } = await sb
     .from("customers")
     .select(customerSelectColumns())
     .eq("restaurant_id", restaurantId)
-    .eq("email", normalized)
+    .ilike("email", normalized)
     .limit(1)
     .maybeSingle();
 
   if (error || !data?.id) return null;
   return data as CustomerRowLite;
+}
+
+function buildPatchForExistingCustomer(args: {
+  existing: CustomerRowLite | null;
+  fullName?: string | null;
+  normalizedPhone: string;
+  normalizedEmail: string;
+  source: string;
+  nowIso: string;
+  privacyConsent: boolean;
+  marketingConsent: boolean;
+  clientIp?: string | null;
+}) {
+  const {
+    existing,
+    fullName,
+    normalizedPhone,
+    normalizedEmail,
+    source,
+    nowIso,
+    privacyConsent,
+    marketingConsent,
+    clientIp,
+  } = args;
+
+  const nameParts = splitCustomerName(fullName || "Cliente");
+  const patch: Record<string, any> = {};
+
+  const existingFullName = String(existing?.full_name || "").trim();
+  const existingNameLooksWeak =
+    !existingFullName ||
+    existingFullName === "Cliente" ||
+    existingFullName.toLowerCase().includes("restaurant-assets");
+
+  if (fullName && existingNameLooksWeak) {
+    patch.full_name = nameParts.full_name;
+    patch.name = nameParts.name;
+    patch.surname = nameParts.surname;
+    patch.first_name = nameParts.first_name;
+    patch.last_name = nameParts.last_name;
+  }
+
+  const existingEmail = normalizeEmail(existing?.email);
+  const shouldPromoteRealEmail =
+    !!normalizedEmail &&
+    !isPlaceholderCustomerEmail(normalizedEmail) &&
+    (!existingEmail || isPlaceholderCustomerEmail(existingEmail));
+
+  if (shouldPromoteRealEmail) {
+    patch.email = normalizedEmail;
+  }
+
+  if (normalizedPhone && !existing?.phone) {
+    patch.phone = normalizedPhone;
+  }
+
+  if (privacyConsent && !existing?.privacy_accepted) {
+    patch.privacy_accepted = true;
+    patch.privacy_timestamp = existing?.privacy_timestamp || nowIso;
+    if (!existing?.privacy_ip && clientIp) patch.privacy_ip = clientIp;
+  }
+
+  if (marketingConsent && !existing?.marketing_consent) {
+    patch.marketing_consent = true;
+  }
+
+  patch.meta = buildConsentMeta({
+    existingMeta: existing?.meta || null,
+    source,
+    nowIso,
+    privacyConsent: privacyConsent || !!existing?.privacy_accepted,
+    marketingConsent: marketingConsent || !!existing?.marketing_consent,
+  });
+
+  return patch;
 }
 
 async function updateCustomerSafe(args: {
@@ -287,53 +390,23 @@ export async function syncPublicCustomer(
   const nowIso = new Date().toISOString();
 
   if (winner.customerId) {
-    const existing = phoneMatch?.id === winner.customerId ? phoneMatch : emailMatch;
-    const nameParts = splitCustomerName(fullName || "Cliente");
-    const patch: Record<string, any> = {};
+    const existing =
+      phoneMatch?.id === winner.customerId
+        ? phoneMatch
+        : emailMatch?.id === winner.customerId
+          ? emailMatch
+          : null;
 
-    const existingFullName = String(existing?.full_name || "").trim();
-    const existingNameLooksWeak =
-      !existingFullName ||
-      existingFullName === "Cliente" ||
-      existingFullName.toLowerCase().includes("restaurant-assets");
-
-    if (fullName && existingNameLooksWeak) {
-      patch.full_name = nameParts.full_name;
-      patch.name = nameParts.name;
-      patch.surname = nameParts.surname;
-      patch.first_name = nameParts.first_name;
-      patch.last_name = nameParts.last_name;
-    }
-
-    const existingEmail = normalizeEmail(existing?.email);
-    const shouldPromoteRealEmail =
-      !!normalizedEmail &&
-      (!existingEmail || isPlaceholderCustomerEmail(existingEmail));
-
-    if (shouldPromoteRealEmail) {
-      patch.email = normalizedEmail;
-    }
-
-    if (normalizedPhone && !existing?.phone) {
-      patch.phone = normalizedPhone;
-    }
-
-    if (privacyConsent && !existing?.privacy_accepted) {
-      patch.privacy_accepted = true;
-      patch.privacy_timestamp = existing?.privacy_timestamp || nowIso;
-      if (!existing?.privacy_ip && clientIp) patch.privacy_ip = clientIp;
-    }
-
-    if (marketingConsent && !existing?.marketing_consent) {
-      patch.marketing_consent = true;
-    }
-
-    patch.meta = buildConsentMeta({
-      existingMeta: existing?.meta || null,
+    const patch = buildPatchForExistingCustomer({
+      existing,
+      fullName,
+      normalizedPhone,
+      normalizedEmail,
       source,
       nowIso,
-      privacyConsent: privacyConsent || !!existing?.privacy_accepted,
-      marketingConsent: marketingConsent || !!existing?.marketing_consent,
+      privacyConsent,
+      marketingConsent,
+      clientIp,
     });
 
     if (Object.keys(patch).length) {
@@ -357,7 +430,10 @@ export async function syncPublicCustomer(
     id: randomUUID(),
     restaurant_id: restaurantId,
     phone: normalizedPhone,
-    email: normalizedEmail || null,
+    email:
+      normalizedEmail && !isPlaceholderCustomerEmail(normalizedEmail)
+        ? normalizedEmail
+        : null,
     name: nameParts.name,
     surname: nameParts.surname,
     first_name: nameParts.first_name,
@@ -379,10 +455,50 @@ export async function syncPublicCustomer(
     }),
   };
 
-  const inserted = await insertCustomerSafe({ sb, payload: insertPayload });
+  try {
+    const inserted = await insertCustomerSafe({ sb, payload: insertPayload });
 
-  return {
-    customerId: inserted?.id ? String(inserted.id) : null,
-    action: "created",
-  };
+    return {
+      customerId: inserted?.id ? String(inserted.id) : null,
+      action: "created",
+    };
+  } catch (error: any) {
+    if (!isUniqueCustomerEmailError(error) || !normalizedEmail) {
+      throw error;
+    }
+
+    const existingByEmail = await findCustomerByEmail({
+      sb,
+      restaurantId,
+      email: normalizedEmail,
+    });
+
+    if (!existingByEmail?.id) {
+      throw error;
+    }
+
+    const patch = buildPatchForExistingCustomer({
+      existing: existingByEmail,
+      fullName,
+      normalizedPhone,
+      normalizedEmail,
+      source,
+      nowIso,
+      privacyConsent,
+      marketingConsent,
+      clientIp,
+    });
+
+    await updateCustomerSafe({
+      sb,
+      customerId: String(existingByEmail.id),
+      restaurantId,
+      patch,
+    });
+
+    return {
+      customerId: String(existingByEmail.id),
+      action: "matched_email",
+    };
+  }
 }
