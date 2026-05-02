@@ -3,6 +3,8 @@ import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots"
 import { buildNoraConversationalFewShotsText } from "./assistant_conversational_few_shots";
 import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_source_contract";
 import { buildNoraConversationRhythm } from "./assistant_nora_conversation_rhythm";
+import { buildNoraDirectorResponsePlan } from "./assistant_nora_director_response_plan";
+import { buildNoraDirectorResponsePlanProbe } from "./assistant_nora_director_response_plan_probe";
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workbench";
@@ -285,6 +287,16 @@ export function buildRightHemispherePromptPayload(args: {
     memoryContextItems: args.memoryContextItems,
     memoryDayContextItems: args.memoryDayContextItems,
   });
+  const noraDirectorResponsePlan = buildNoraDirectorResponsePlan({
+    ownerContract: noraOwnerOperatingResponseContract,
+    humanResponseMoves: noraHumanResponseMoves,
+    operationalEmpathy: noraOperationalEmpathy,
+    conversationalIntelligence: args.conversationalIntelligence,
+    conversationRhythm: noraConversationRhythm,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
+    learningHints: noraRestaurantLearningHints,
+  });
+  const noraDirectorResponsePlanProbe = buildNoraDirectorResponsePlanProbe();
   const noraOwnerOperatingResponseContractProbe =
     buildNoraOwnerOperatingResponseContractProbe({
       restaurantId: args.restaurantId,
@@ -1065,6 +1077,75 @@ export function buildRightHemispherePromptPayload(args: {
     noraConversationRhythmAvoidsChatbotFillers:
       noraConversationRhythm.audit.avoidsChatbotFillers,
     noraConversationRhythmSummary: noraConversationRhythm.summary,
+    noraDirectorResponsePlanUsed: noraDirectorResponsePlan.shouldUse,
+    noraDirectorResponsePlanVersion: noraDirectorResponsePlan.version,
+    noraDirectorResponsePlanMode: noraDirectorResponsePlan.mode,
+    noraDirectorResponsePlanReason: noraDirectorResponsePlan.reason,
+    noraDirectorResponsePlanOpeningLine:
+      noraDirectorResponsePlan.openingLine,
+    noraDirectorResponsePlanDecisionLine:
+      noraDirectorResponsePlan.decisionLine,
+    noraDirectorResponsePlanEvidenceLine:
+      noraDirectorResponsePlan.evidenceLine,
+    noraDirectorResponsePlanMissingLine:
+      noraDirectorResponsePlan.missingLine,
+    noraDirectorResponsePlanActionSequence:
+      noraDirectorResponsePlan.actionSequence,
+    noraDirectorResponsePlanCheckpointLine:
+      noraDirectorResponsePlan.checkpointLine,
+    noraDirectorResponsePlanMemoryPolicyLine:
+      noraDirectorResponsePlan.memoryPolicyLine,
+    noraDirectorResponsePlanTruthBoundaryLine:
+      noraDirectorResponsePlan.truthBoundaryLine,
+    noraDirectorResponsePlanForbiddenClosures:
+      noraDirectorResponsePlan.forbiddenClosures,
+    noraDirectorResponsePlanAuditVerdict:
+      noraDirectorResponsePlan.audit.verdict,
+    noraDirectorResponsePlanAuditWarnings:
+      noraDirectorResponsePlan.audit.warnings,
+    noraDirectorResponsePlanAuditCheckedCases:
+      noraDirectorResponsePlan.audit.checkedCases,
+    noraDirectorResponsePlanHasDecision:
+      noraDirectorResponsePlan.audit.hasDecision,
+    noraDirectorResponsePlanSeparatesEvidenceAndMissing:
+      noraDirectorResponsePlan.audit.separatesEvidenceAndMissing,
+    noraDirectorResponsePlanGivesShortSequence:
+      noraDirectorResponsePlan.audit.givesShortSequence,
+    noraDirectorResponsePlanHasCheckpoint:
+      noraDirectorResponsePlan.audit.hasCheckpoint,
+    noraDirectorResponsePlanProtectsTruthBoundary:
+      noraDirectorResponsePlan.audit.protectsTruthBoundary,
+    noraDirectorResponsePlanAvoidsGenericClosure:
+      noraDirectorResponsePlan.audit.avoidsGenericClosure,
+    noraDirectorResponsePlanSummary: noraDirectorResponsePlan.summary,
+    noraDirectorResponsePlanProbeUsed:
+      noraDirectorResponsePlanProbe.shouldUse,
+    noraDirectorResponsePlanProbeVersion:
+      noraDirectorResponsePlanProbe.version,
+    noraDirectorResponsePlanProbeVerdict:
+      noraDirectorResponsePlanProbe.verdict,
+    noraDirectorResponsePlanProbeCheckedCases:
+      noraDirectorResponsePlanProbe.checkedCases,
+    noraDirectorResponsePlanProbePassedCases:
+      noraDirectorResponsePlanProbe.passedCases,
+    noraDirectorResponsePlanProbeWarningCases:
+      noraDirectorResponsePlanProbe.warningCases,
+    noraDirectorResponsePlanProbeAllHaveDecision:
+      noraDirectorResponsePlanProbe.allHaveDecision,
+    noraDirectorResponsePlanProbeAllSeparateEvidenceMissing:
+      noraDirectorResponsePlanProbe.allSeparateEvidenceMissing,
+    noraDirectorResponsePlanProbeAllHaveShortSequence:
+      noraDirectorResponsePlanProbe.allHaveShortSequence,
+    noraDirectorResponsePlanProbeAllHaveCheckpoint:
+      noraDirectorResponsePlanProbe.allHaveCheckpoint,
+    noraDirectorResponsePlanProbeAllProtectTruthBoundary:
+      noraDirectorResponsePlanProbe.allProtectTruthBoundary,
+    noraDirectorResponsePlanProbeAllAvoidGenericClosure:
+      noraDirectorResponsePlanProbe.allAvoidGenericClosure,
+    noraDirectorResponsePlanProbeWarnings:
+      noraDirectorResponsePlanProbe.warnings,
+    noraDirectorResponsePlanProbeSummary:
+      noraDirectorResponsePlanProbe.summary,
     noraOwnerOperatingResponseContractProbeUsed:
       noraOwnerOperatingResponseContractProbe.shouldUse,
     noraOwnerOperatingResponseContractProbeVersion:
@@ -1204,6 +1285,8 @@ export function buildRightHemispherePromptPayload(args: {
       noraHumanResponseMoves.promptBlock,
       noraOwnerOperatingResponseContract.promptBlock,
       noraConversationRhythm.promptBlock,
+      noraDirectorResponsePlan.promptBlock,
+      noraDirectorResponsePlanProbe.promptBlock,
       noraOwnerOperatingResponseContractProbe.promptBlock,
       noraLaborCostWorkbench.promptBlock,
       noraLaborInterviewBands?.promptBlock || "",
@@ -2004,6 +2087,75 @@ export function buildRightHemispherePromptPayloadMeta(
     noraConversationRhythmAvoidsChatbotFillers:
       payload.noraConversationRhythmAvoidsChatbotFillers,
     noraConversationRhythmSummary: payload.noraConversationRhythmSummary,
+    noraDirectorResponsePlanUsed: payload.noraDirectorResponsePlanUsed,
+    noraDirectorResponsePlanVersion: payload.noraDirectorResponsePlanVersion,
+    noraDirectorResponsePlanMode: payload.noraDirectorResponsePlanMode,
+    noraDirectorResponsePlanReason: payload.noraDirectorResponsePlanReason,
+    noraDirectorResponsePlanOpeningLine:
+      payload.noraDirectorResponsePlanOpeningLine,
+    noraDirectorResponsePlanDecisionLine:
+      payload.noraDirectorResponsePlanDecisionLine,
+    noraDirectorResponsePlanEvidenceLine:
+      payload.noraDirectorResponsePlanEvidenceLine,
+    noraDirectorResponsePlanMissingLine:
+      payload.noraDirectorResponsePlanMissingLine,
+    noraDirectorResponsePlanActionSequence:
+      payload.noraDirectorResponsePlanActionSequence,
+    noraDirectorResponsePlanCheckpointLine:
+      payload.noraDirectorResponsePlanCheckpointLine,
+    noraDirectorResponsePlanMemoryPolicyLine:
+      payload.noraDirectorResponsePlanMemoryPolicyLine,
+    noraDirectorResponsePlanTruthBoundaryLine:
+      payload.noraDirectorResponsePlanTruthBoundaryLine,
+    noraDirectorResponsePlanForbiddenClosures:
+      payload.noraDirectorResponsePlanForbiddenClosures,
+    noraDirectorResponsePlanAuditVerdict:
+      payload.noraDirectorResponsePlanAuditVerdict,
+    noraDirectorResponsePlanAuditWarnings:
+      payload.noraDirectorResponsePlanAuditWarnings,
+    noraDirectorResponsePlanAuditCheckedCases:
+      payload.noraDirectorResponsePlanAuditCheckedCases,
+    noraDirectorResponsePlanHasDecision:
+      payload.noraDirectorResponsePlanHasDecision,
+    noraDirectorResponsePlanSeparatesEvidenceAndMissing:
+      payload.noraDirectorResponsePlanSeparatesEvidenceAndMissing,
+    noraDirectorResponsePlanGivesShortSequence:
+      payload.noraDirectorResponsePlanGivesShortSequence,
+    noraDirectorResponsePlanHasCheckpoint:
+      payload.noraDirectorResponsePlanHasCheckpoint,
+    noraDirectorResponsePlanProtectsTruthBoundary:
+      payload.noraDirectorResponsePlanProtectsTruthBoundary,
+    noraDirectorResponsePlanAvoidsGenericClosure:
+      payload.noraDirectorResponsePlanAvoidsGenericClosure,
+    noraDirectorResponsePlanSummary: payload.noraDirectorResponsePlanSummary,
+    noraDirectorResponsePlanProbeUsed:
+      payload.noraDirectorResponsePlanProbeUsed,
+    noraDirectorResponsePlanProbeVersion:
+      payload.noraDirectorResponsePlanProbeVersion,
+    noraDirectorResponsePlanProbeVerdict:
+      payload.noraDirectorResponsePlanProbeVerdict,
+    noraDirectorResponsePlanProbeCheckedCases:
+      payload.noraDirectorResponsePlanProbeCheckedCases,
+    noraDirectorResponsePlanProbePassedCases:
+      payload.noraDirectorResponsePlanProbePassedCases,
+    noraDirectorResponsePlanProbeWarningCases:
+      payload.noraDirectorResponsePlanProbeWarningCases,
+    noraDirectorResponsePlanProbeAllHaveDecision:
+      payload.noraDirectorResponsePlanProbeAllHaveDecision,
+    noraDirectorResponsePlanProbeAllSeparateEvidenceMissing:
+      payload.noraDirectorResponsePlanProbeAllSeparateEvidenceMissing,
+    noraDirectorResponsePlanProbeAllHaveShortSequence:
+      payload.noraDirectorResponsePlanProbeAllHaveShortSequence,
+    noraDirectorResponsePlanProbeAllHaveCheckpoint:
+      payload.noraDirectorResponsePlanProbeAllHaveCheckpoint,
+    noraDirectorResponsePlanProbeAllProtectTruthBoundary:
+      payload.noraDirectorResponsePlanProbeAllProtectTruthBoundary,
+    noraDirectorResponsePlanProbeAllAvoidGenericClosure:
+      payload.noraDirectorResponsePlanProbeAllAvoidGenericClosure,
+    noraDirectorResponsePlanProbeWarnings:
+      payload.noraDirectorResponsePlanProbeWarnings,
+    noraDirectorResponsePlanProbeSummary:
+      payload.noraDirectorResponsePlanProbeSummary,
     noraOwnerOperatingResponseContractProbeUsed:
       payload.noraOwnerOperatingResponseContractProbeUsed,
     noraOwnerOperatingResponseContractProbeVersion:
@@ -2927,6 +3079,78 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraConversationRhythmAvoidsChatbotFillers,
     nora_conversation_rhythm_summary:
       payload.noraConversationRhythmSummary,
+    nora_director_response_plan_used: payload.noraDirectorResponsePlanUsed,
+    nora_director_response_plan_version:
+      payload.noraDirectorResponsePlanVersion,
+    nora_director_response_plan_mode: payload.noraDirectorResponsePlanMode,
+    nora_director_response_plan_reason:
+      payload.noraDirectorResponsePlanReason,
+    nora_director_response_plan_opening_line:
+      payload.noraDirectorResponsePlanOpeningLine,
+    nora_director_response_plan_decision_line:
+      payload.noraDirectorResponsePlanDecisionLine,
+    nora_director_response_plan_evidence_line:
+      payload.noraDirectorResponsePlanEvidenceLine,
+    nora_director_response_plan_missing_line:
+      payload.noraDirectorResponsePlanMissingLine,
+    nora_director_response_plan_action_sequence:
+      payload.noraDirectorResponsePlanActionSequence,
+    nora_director_response_plan_checkpoint_line:
+      payload.noraDirectorResponsePlanCheckpointLine,
+    nora_director_response_plan_memory_policy_line:
+      payload.noraDirectorResponsePlanMemoryPolicyLine,
+    nora_director_response_plan_truth_boundary_line:
+      payload.noraDirectorResponsePlanTruthBoundaryLine,
+    nora_director_response_plan_forbidden_closures:
+      payload.noraDirectorResponsePlanForbiddenClosures,
+    nora_director_response_plan_audit_verdict:
+      payload.noraDirectorResponsePlanAuditVerdict,
+    nora_director_response_plan_audit_warnings:
+      payload.noraDirectorResponsePlanAuditWarnings,
+    nora_director_response_plan_audit_checked_cases:
+      payload.noraDirectorResponsePlanAuditCheckedCases,
+    nora_director_response_plan_has_decision:
+      payload.noraDirectorResponsePlanHasDecision,
+    nora_director_response_plan_separates_evidence_and_missing:
+      payload.noraDirectorResponsePlanSeparatesEvidenceAndMissing,
+    nora_director_response_plan_gives_short_sequence:
+      payload.noraDirectorResponsePlanGivesShortSequence,
+    nora_director_response_plan_has_checkpoint:
+      payload.noraDirectorResponsePlanHasCheckpoint,
+    nora_director_response_plan_protects_truth_boundary:
+      payload.noraDirectorResponsePlanProtectsTruthBoundary,
+    nora_director_response_plan_avoids_generic_closure:
+      payload.noraDirectorResponsePlanAvoidsGenericClosure,
+    nora_director_response_plan_summary:
+      payload.noraDirectorResponsePlanSummary,
+    nora_director_response_plan_probe_used:
+      payload.noraDirectorResponsePlanProbeUsed,
+    nora_director_response_plan_probe_version:
+      payload.noraDirectorResponsePlanProbeVersion,
+    nora_director_response_plan_probe_verdict:
+      payload.noraDirectorResponsePlanProbeVerdict,
+    nora_director_response_plan_probe_checked_cases:
+      payload.noraDirectorResponsePlanProbeCheckedCases,
+    nora_director_response_plan_probe_passed_cases:
+      payload.noraDirectorResponsePlanProbePassedCases,
+    nora_director_response_plan_probe_warning_cases:
+      payload.noraDirectorResponsePlanProbeWarningCases,
+    nora_director_response_plan_probe_all_have_decision:
+      payload.noraDirectorResponsePlanProbeAllHaveDecision,
+    nora_director_response_plan_probe_all_separate_evidence_missing:
+      payload.noraDirectorResponsePlanProbeAllSeparateEvidenceMissing,
+    nora_director_response_plan_probe_all_have_short_sequence:
+      payload.noraDirectorResponsePlanProbeAllHaveShortSequence,
+    nora_director_response_plan_probe_all_have_checkpoint:
+      payload.noraDirectorResponsePlanProbeAllHaveCheckpoint,
+    nora_director_response_plan_probe_all_protect_truth_boundary:
+      payload.noraDirectorResponsePlanProbeAllProtectTruthBoundary,
+    nora_director_response_plan_probe_all_avoid_generic_closure:
+      payload.noraDirectorResponsePlanProbeAllAvoidGenericClosure,
+    nora_director_response_plan_probe_warnings:
+      payload.noraDirectorResponsePlanProbeWarnings,
+    nora_director_response_plan_probe_summary:
+      payload.noraDirectorResponsePlanProbeSummary,
     nora_owner_operating_response_contract_probe_used:
       payload.noraOwnerOperatingResponseContractProbeUsed,
     nora_owner_operating_response_contract_probe_version:

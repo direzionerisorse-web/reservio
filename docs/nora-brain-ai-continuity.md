@@ -807,3 +807,14 @@ Continuity note Nora Operational Empathy 2026-05-01:
 - Questo rende Nora piu umana senza farle fingere emozioni, presenza fisica, abitudini del locale o memoria non presente.
 - `assistant_right_hemisphere_runtime.ts` porta il blocco nel payload dell'emisfero destro e nei meta/log; `assistant_nora_human_response_moves.ts` e `assistant_nora_conversation_rhythm.ts` lo usano per apertura, mosse, ritmo e guardrail.
 - Nessun POS Bridge, nessuna fonte lavoro/schema, nessuna scrittura planner, nessuna UI Events/Admin.
+
+Continuity note Nora Director Response Plan 2026-05-01:
+- `N.director.response_plan.1` chiuso localmente come passo corposo su Nora direttrice del locale.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_director_response_plan.ts`
+- `app/api/assistant_v7/assistant_nora_director_response_plan_probe.ts`
+- Nora riceve ora un piano finale di regia con apertura direttiva, decisione, cosa sa, cosa manca, sequenza d'azione in 2-3 passi, checkpoint, uso memoria e confine di verita.
+- Il piano sceglie tra `execute_now`, `decide_with_owner`, `contain_and_sequence`, `protect_truth`, `keep_watch`, `handover_cleanly`, `local_strategy`.
+- La probe interna controlla coerenza del piano su staff, temi regolati, pressione, strategia locale, watch outcome e handover outcome.
+- `assistant_right_hemisphere_runtime.ts` espone piano e probe in prompt/meta/log; il monolite `3_groq_and_rag.ts` resta intatto.
+- Nessun DB/schema/fonti, nessun planner write, nessun POS Bridge, nessuna UI Events/Admin.

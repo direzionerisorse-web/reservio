@@ -707,3 +707,26 @@ Nota Nora Operational Empathy del 2026-05-01:
 - niente abitudini del locale inventate
 - non cambiare fonti, DB, planner write, labor source, POS Bridge o schema Supabase
 - Controlli consigliati: `npx eslint app/api/assistant_v7/assistant_nora_operational_empathy.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/assistant_nora_human_response_moves.ts app/api/assistant_v7/assistant_nora_conversation_rhythm.ts --max-warnings=0`; `git diff --check`.
+
+Nota Nora Director Response Plan del 2026-05-01:
+- Step chiuso localmente: `N.director.response_plan.1`.
+- Obiettivo: far uscire Nora meno vaga e piu direttrice, con un piano finale che ordina decisione, prove, mancante, azioni e checkpoint.
+- File toccati:
+- `app/api/assistant_v7/assistant_nora_director_response_plan.ts`
+- `app/api/assistant_v7/assistant_nora_director_response_plan_probe.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- nuovo blocco prompt `NORA_DIRECTOR_RESPONSE_PLAN`
+- nuova probe `NORA_DIRECTOR_RESPONSE_PLAN_PROBE`
+- modalita vive: `execute_now`, `decide_with_owner`, `contain_and_sequence`, `protect_truth`, `keep_watch`, `handover_cleanly`, `local_strategy`
+- Nora deve chiudere con 2-3 passi, checkpoint e confine di verita invece di una frase generica
+- la probe verifica staff/esecuzione, tema regolato, pressione, strategia locale, punto da presidiare e handover
+- Vincoli:
+- non aggiunge dati, fonti, memoria o salvataggi
+- non tocca `3_groq_and_rag.ts`
+- non cambia DB/schema/labor/POS/UI
+- Controlli consigliati: `npx eslint app/api/assistant_v7/assistant_nora_director_response_plan.ts app/api/assistant_v7/assistant_nora_director_response_plan_probe.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`; `git diff --check`.

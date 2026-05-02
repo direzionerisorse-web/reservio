@@ -941,3 +941,15 @@ Step serio aperto in `N.labor.rules.1`:
 - `assistant_nora_human_response_moves.ts` usa l'empatia operativa per rinforzare apertura, mosse e divieti senza cambiare fatti o fonti.
 - `assistant_nora_conversation_rhythm.ts` usa la stessa postura per far suonare Nora piu presente, senza fingere memoria o abitudini del locale.
 - Vincoli: nessun DB, nessuna fonte lavoro, nessun planner write, nessun POS Bridge, nessun Supabase schema hardening, nessuna UI Events/Admin.
+
+## Nota Operativa 2026-05-01 - Nora Director Response Plan
+- Step Nora chiuso localmente: `N.director.response_plan.1`.
+- Obiettivo: dopo voce, empatia e contratto owner, Nora riceve un piano direttivo finale che ordina risposta, decisione, evidenze, dato mancante, sequenza breve, checkpoint, uso memoria e confine di verita.
+- Nuovi helper:
+- `app/api/assistant_v7/assistant_nora_director_response_plan.ts`
+- `app/api/assistant_v7/assistant_nora_director_response_plan_probe.ts`
+- Il piano non aggiunge fatti: usa owner contract, human moves, empatia operativa, ritmo conversazionale, source policy e learning hints per impedire risposte vaghe o chiusure generiche.
+- Modalita vive: `execute_now`, `decide_with_owner`, `contain_and_sequence`, `protect_truth`, `keep_watch`, `handover_cleanly`, `local_strategy`.
+- La probe interna verifica 6 casi: staff/esecuzione, tema regolato, pressione, strategia locale, punto da presidiare e handover pulito.
+- `assistant_right_hemisphere_runtime.ts` porta piano e probe nel payload, nei meta e nei log senza toccare `3_groq_and_rag.ts`.
+- Vincoli: nessun DB, nessuna fonte lavoro, nessun planner write, nessun POS Bridge, nessun Supabase schema hardening, nessuna UI Events/Admin.
