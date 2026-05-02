@@ -138,6 +138,8 @@ After `N.owner.staff_strategy.1`, no labor source/schema rule changes. The new s
 
 After `N.owner.staff_roles.1`, no labor source/schema rule changes. Staff planning must read the actual local figure before proposing a name: commis, runner, bar and pass profiles cannot be assigned as sala responsibility just to fill coverage. If no suitable lead exists, Nora must keep the role open and explain it in owner-facing language.
 
+After `N.owner.staff_planner_write.1`, no governed labor source/schema rule changes. The staff planner bridge may expose Nora's weekly staff proposal to the day planner as operational draft rows with real staff names, departments and figures. This remains schedule assistance only: it does not affect payroll, attendance truth, entitlement, absence rules, CCNL interpretation, labor exports or consultant guardrails.
+
 After `W.staff.planner.2`, no labor source/schema rule changes. The simpler staff planner UI only changes how the restaurant owner sees and opens schedule work: weekly coverage first, day/reparto action first, advanced tables/tools behind `Strumenti`. It must not alter governed labor values, payroll truth, export eligibility or consultant guardrails.
 
 After `W.staff.planner.3`, no governed labor source/schema rule changes. The Day Planner simple view writes operational daily absences into existing `staff_absences` (`vacation`, `sick`, `other`) and removes that day's operational shifts when a person is marked absent. This is schedule state only; it does not calculate payroll, ferie balances, sick-pay entitlement, CCNL truth or consultant-reviewed labor values.

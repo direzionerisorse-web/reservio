@@ -1579,7 +1579,7 @@ function buildStaffPlanningDepartmentStateReply(args: {
 }
 
 function buildStaffPlanningAutomationBoundaryReply() {
-  return "Per ora dentro la pagina non li sto ancora compilando io in automatico. Qui pero possiamo chiudere reparto, fascia, persone e ruoli senza perdere il filo.";
+  return "Sì. Ti preparo la proposta Nora dentro Turni usando nomi, reparti, aree e figure reali. Scriviamo solo le righe sicure; quelle dubbie restano da confermare prima di applicarle.";
 }
 
 function buildStaffPlanningTeamScopeReply(args: {
@@ -2012,6 +2012,10 @@ export function detectTaskAgendaDecision(args: {
           step: existingAgenda.step || "ready_to_prepare",
         },
         answer: buildStaffPlanningAutomationBoundaryReply(),
+        action: {
+          type: "navigate",
+          target: buildStaffPlanningNavigateTarget(existingAgenda.timeframe),
+        },
         activeFlowType: "staff_planning",
         reason: "staff_planning_schedule_execute_boundary_consumed",
       };

@@ -69,6 +69,9 @@ type StaffPlanningLiveDemandSnapshot = {
       days: Array<{
         label: string;
         entries: Array<{
+          staffId?: string;
+          departmentId?: string;
+          areaId?: string;
           fullName: string;
           role: string;
           startTime: string;
@@ -325,7 +328,7 @@ function buildCoverageProposal(args: {
       teamSize: args.serviceMoment === "full_day" ? 7 : 4,
       focusDepartments,
       rationale: [
-        "Picco prenotato alto sul blocco principale del servizio.",
+        "Picco prenotato alto sulla parte principale del servizio.",
         "Serve proteggere sala e punti di passaggio prima di rifinire il resto.",
       ],
     };
@@ -518,7 +521,7 @@ function buildCorrectiveAdjustment(args: {
       summary:
         "Conviene partire con una base pulita sui reparti forti e aprire i secondari solo se il ritmo sale davvero.",
       actions: [
-        "Chiudi prima il blocco principale del servizio.",
+        "Chiudi prima la parte principale del servizio.",
         "Lascia i reparti secondari in standby finche non hai conferma del carico.",
       ],
       protectedDepartments,
@@ -531,7 +534,7 @@ function buildCorrectiveAdjustment(args: {
   return {
     strategy: "keep_baseline",
     summary: "La base proposta puo reggere senza correzioni forti per ora.",
-    actions: ["Parti con la base proposta e monitora il ritmo sul blocco principale."],
+    actions: ["Parti con la base proposta e monitora il ritmo sulla parte principale."],
     protectedDepartments,
     deferredDepartments: [],
     escalationNeeded: false,
@@ -773,7 +776,7 @@ function getCoverageLabel(
   if (coverage === "opening") return "apertura";
   if (coverage === "peak") return "picco";
   if (coverage === "closing") return "chiusura";
-  return "blocco unico";
+  return "fascia principale";
 }
 
 function buildWeeklyRosterPlan(args: {
@@ -813,6 +816,8 @@ function buildWeeklyRosterPlan(args: {
   const days = labels.map((label, dayIndex) => {
     const used = new Set<string>();
     const entries: Array<{
+      staffId?: string;
+      departmentId?: string;
       fullName: string;
       role: string;
       startTime: string;
@@ -846,6 +851,8 @@ function buildWeeklyRosterPlan(args: {
 
       used.add(candidate.id);
       entries.push({
+        staffId: candidate.id,
+        departmentId: candidate.departmentId,
         fullName: candidate.fullName,
         role: displayRoleForStaff(candidate, slot.role),
         startTime: args.start,
@@ -1070,11 +1077,11 @@ function buildStaffingDraft(args: {
     uncoveredRoles,
     summary:
       isWeeklyRoster && suggestedAssignments.length > 0
-        ? `Per la settimana posso ragionare sui nomi del personale: ${suggestedAssignments
+        ? `Per la settimana ho gia nomi e figure da distribuire: ${suggestedAssignments
             .map((item) => item.fullName)
             .filter(Boolean)
             .slice(0, 4)
-            .join(", ")}${suggestedAssignments.length > 4 ? "..." : ""}. Prima di scrivere i turni veri vanno divisi sui giorni.`
+            .join(", ")}${suggestedAssignments.length > 4 ? "..." : ""}. Li preparo giorno per giorno, senza trasformarli in presenze finte.`
         : isWeeklyRoster
           ? "Per la settimana non vedo ancora nomi del personale agganciati: senza nomi non preparo una bozza applicabile."
           : uncoveredCount > 0
@@ -1094,7 +1101,7 @@ function buildStaffingDraft(args: {
           : ("close_now" as const),
     summary:
       isWeeklyRoster
-        ? "Non chiuderei turni settimanali a blocco unico: prima mettiamo i nomi reali sui giorni, poi confermiamo i buchi."
+        ? "Per la settimana conviene mettere i nomi reali sui singoli giorni e confermare solo i buchi rimasti."
         : args.correctiveAdjustment?.escalationNeeded === true || uncoveredCount > 0
         ? "Chiuderei subito solo il presidio minimo e lascerei il resto in conferma direzione."
         : strategy === "split_shift_blocks"
@@ -1112,7 +1119,7 @@ function buildStaffingDraft(args: {
             "Tieni fermi i presidi gia assegnati che reggono il servizio.",
           ]
         : [
-            `Chiudi subito il blocco principale con ${peakHeadcount} persone.`,
+            `Chiudi subito la parte principale con ${peakHeadcount} persone.`,
             "Fissa subito i ruoli base che reggono il servizio.",
           ],
     keepFlexible:
@@ -1143,7 +1150,7 @@ function buildStaffingDraft(args: {
     ready: suggestedAssignments.length > 0 && !isWeeklyRoster,
     summary:
       isWeeklyRoster && suggestedAssignments.length > 0
-        ? "Ho i nomi del personale, ma per la settimana preparo una traccia da dividere sui giorni: non scrivo un blocco unico finto."
+        ? "Ho i nomi del personale: preparo una traccia serale sui singoli giorni e lascio da confermare solo i punti dubbi."
         : suggestedAssignments.length > 0
         ? "Bozza pronta da riportare nel day planner senza scrittura automatica."
         : isWeeklyRoster
@@ -1223,10 +1230,10 @@ function buildStaffingDraft(args: {
 
   return {
     strategy,
-    summary: `Bozza operativa: blocco unico ${start} - ${end} con ${peakHeadcount} persone sulla fascia principale.`,
+    summary: `Bozza operativa: fascia ${start} - ${end} con ${peakHeadcount} persone sulla parte principale del servizio.`,
     blocks: [
       {
-        label: "blocco unico",
+        label: "fascia principale",
         start,
         end,
         headcount: peakHeadcount,
@@ -1598,7 +1605,7 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
     standardPressure === "high"
       ? "Su copertura standard questo blocco va trattato come servizio pieno: parti con una base larga e rifinisci dopo."
       : standardPressure === "medium"
-        ? "Su copertura standard qui conviene una base intermedia gia pronta sul blocco principale."
+      ? "Su copertura standard qui conviene una base intermedia gia pronta sulla parte principale."
         : "Su copertura standard puoi partire con una base essenziale e rinforzare solo se il ritmo sale.";
 
   const proposedCoverage = buildCoverageProposal({

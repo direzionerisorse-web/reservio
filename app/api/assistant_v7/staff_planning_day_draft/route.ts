@@ -48,6 +48,22 @@ function addDaysISO(base: string, days: number) {
   return getLocalISODate(next);
 }
 
+function diffDaysISO(fromIso: string, toIso: string) {
+  const [fy, fm, fd] = fromIso.split("-").map(Number);
+  const [ty, tm, td] = toIso.split("-").map(Number);
+  if (!fy || !fm || !fd || !ty || !tm || !td) return null;
+  const from = Date.UTC(fy, fm - 1, fd);
+  const to = Date.UTC(ty, tm - 1, td);
+  return Math.round((to - from) / 86_400_000);
+}
+
+function dayLabelFromISO(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return "";
+  const day = new Date(y, m - 1, d).getDay();
+  return ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"][day] || "";
+}
+
 function isTaskStateDateCoherent(args: {
   requestedDate: string;
   taskDate?: string;
@@ -63,7 +79,54 @@ function isTaskStateDateCoherent(args: {
     return args.requestedDate === addDaysISO(getLocalISODate(), 1);
   }
 
+  if (args.timeframe === "week") {
+    const delta = diffDaysISO(getLocalISODate(), args.requestedDate);
+    return delta !== null && delta >= 0 && delta <= 6;
+  }
+
   return false;
+}
+
+function normalizeWeeklyDraftEntries(args: {
+  weeklyRosterPlan: Record<string, unknown> | null;
+  serviceDate: string;
+}) {
+  const days = Array.isArray(args.weeklyRosterPlan?.days)
+    ? (args.weeklyRosterPlan.days as Array<Record<string, unknown>>)
+    : [];
+  const label = dayLabelFromISO(args.serviceDate);
+  const selectedDay =
+    days.find((day) => safeText(day.label, 20) === label) || days[0] || null;
+  const entries = Array.isArray(selectedDay?.entries)
+    ? (selectedDay.entries as Array<Record<string, unknown>>)
+    : [];
+
+  return entries
+    .map((row, index) => {
+      const staffId = safeText(row.staffId, 160);
+      const departmentId = safeText(row.departmentId, 160);
+      const areaId = safeText(row.areaId, 160);
+      const fullName = safeText(row.fullName, 160);
+      const role = safeText(row.role, 120);
+      const startTime = safeText(row.startTime, 10);
+      const endTime = safeText(row.endTime, 10);
+      if (!fullName || !role || !startTime || !endTime) return null;
+      return {
+        staffId: staffId || null,
+        departmentId: departmentId || null,
+        areaId: areaId || null,
+        fullName,
+        role,
+        blockLabel: "fascia serale",
+        coverage: "full_block",
+        priority: index === 0 ? 0 : 1,
+        startTime,
+        endTime,
+        source: "available_staff",
+        sourceDetail: areaId ? "role_area_inferred" : "matched_available_staff",
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => !!item);
 }
 
 export async function GET(req: NextRequest) {
@@ -122,6 +185,7 @@ export async function GET(req: NextRequest) {
   const liveDemand = safeRecord(taskState.collectedFacts.liveDemand);
   const staffingDraft = safeRecord(liveDemand?.staffingDraft);
   const writeAssistPlan = safeRecord(staffingDraft?.writeAssistPlan);
+  const weeklyRosterPlan = safeRecord(staffingDraft?.weeklyRosterPlan);
 
   if (!staffingDraft || !writeAssistPlan) {
     return NextResponse.json({ ok: true, draft: null });
@@ -179,6 +243,14 @@ export async function GET(req: NextRequest) {
         })
         .filter((item): item is NonNullable<typeof item> => !!item)
     : [];
+  const weeklyEntries =
+    entries.length === 0 && taskState.entityRef?.timeframe === "week"
+      ? normalizeWeeklyDraftEntries({
+          weeklyRosterPlan,
+          serviceDate,
+        })
+      : [];
+  const resolvedEntries = entries.length > 0 ? entries : weeklyEntries;
 
   const blockers = safeRecord(staffingDraft.finalPlanDecision);
   const blockerLines = Array.isArray(blockers?.blockers)
@@ -200,12 +272,15 @@ export async function GET(req: NextRequest) {
     ok: true,
     draft: {
       summary: safeText(staffingDraft.summary, 240),
-      ready: writeAssistPlan.ready === true,
+      ready: writeAssistPlan.ready === true || resolvedEntries.length > 0,
       writeSummary: safeText(writeAssistPlan.summary, 240),
-      department: safeText(taskState.entityRef?.department, 40) || null,
+      department:
+        taskState.entityRef?.timeframe === "week"
+          ? null
+          : safeText(taskState.entityRef?.department, 40) || null,
       reviewDepartment,
       serviceDate,
-      entries,
+      entries: resolvedEntries,
       blockers: blockerLines,
     },
   });

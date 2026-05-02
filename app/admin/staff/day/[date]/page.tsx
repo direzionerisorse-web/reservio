@@ -360,7 +360,7 @@ function coverageLabel(
   if (coverage === "opening") return "apertura";
   if (coverage === "peak") return "picco";
   if (coverage === "closing") return "chiusura";
-  return "blocco unico";
+  return "fascia principale";
 }
 
 function shiftPriorityLabel(priority: number) {
@@ -1777,7 +1777,8 @@ setCheckins(checkinsData);
       const backendMatches =
         backendNoraDraft &&
         backendNoraDraft.ready &&
-        backendNoraDraft.department === deptKind &&
+        (backendNoraDraft.department === deptKind ||
+          backendNoraDraft.department == null) &&
         backendNoraDraft.serviceDate === dateStr
           ? backendNoraDraft.entries
               .map((entry) => {
@@ -1845,7 +1846,7 @@ setCheckins(checkinsData);
           fullName: person.display_name,
           role,
           priority: 0,
-          blockLabel: "blocco unico",
+          blockLabel: "fascia principale",
           coverage: "full_block" as const,
           startTime:
             def.start_time !== "00:00" ? def.start_time : deptStart,

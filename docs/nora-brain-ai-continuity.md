@@ -24,6 +24,10 @@
 - Nora deve leggere le figure staff reali prima di proporre turni per nome
 - un commis/runner/bar/pass non puo diventare responsabile sala solo per riempire un buco
 - la risposta al proprietario deve evitare lessico interno, usare punteggiatura naturale e andare a capo quando sta riepilogando tracce, criticita o prossime mosse
+- Step aggiuntivo sullo stesso asse:
+- niente `blocco unico` esposto al proprietario: parlare di fascia serale, fascia principale, parte principale del servizio e giorni
+- la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
+- il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
 ## Backlog Fonti Ufficiali Future
 - Da affrontare dopo gli step Nora proprietaria AI e Nora Brain/Director
@@ -786,7 +790,7 @@ Continuity note Nora Staff Locale 2026-05-01:
 - `N.staff.local_roster.1` chiuso localmente dopo il test reale conversazionale sui turni staff.
 - Problema corretto: Nora teneva il flow staff, ma quando l'utente chiedeva "ok fallo" e poi "usa i nomi del personale" rispondeva con reparti tecnici, ripetizioni e "0 persone", invece di usare o chiedere nomi reali.
 - `assistant_staff_planning_task_bridge.ts` ora marca i turni settimanali standard come `weekly_roster` quando legge il personale attivo: i nomi sono candidati del locale, non presenze confermate.
-- Per la settimana standard Nora non prepara piu una bozza applicabile a blocco unico se non puo distribuirla per giorno; se ha nomi, li porta davanti, se non li ha chiede di agganciare il personale.
+- Per la settimana standard Nora non prepara piu una bozza finta su una fascia generica se non puo distribuirla per giorno; se ha nomi, li porta davanti, se non li ha chiede di agganciare il personale.
 - `weeklyRosterPlan` aggiunge una prima traccia settimana per nomi, giorno per giorno, da confermare: non scrive turni e non trasforma candidati in presenze vere.
 - Il lead staff puo ora mostrare i primi giorni della traccia (`Lun/Mar/Mer`) con nomi e ruoli, cosi il titolare capisce subito se il piano ha senso.
 - `assistant_task_state.ts` pulisce il lead staff: traduce `dining_room/kitchen/hosting` in sala/cucina/accoglienza e mostra personale, nomi e ruoli senza nome invece di una cascata tecnica.

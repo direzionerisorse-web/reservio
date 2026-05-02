@@ -226,6 +226,12 @@ function sanitizeNonDocsTechnicalWording(answer: string) {
     [/Su copertura standard\.\s*Su copertura standard/gi, "Su copertura standard"],
     [/\bbaseline proposta\b/gi, "base proposta"],
     [/\bbaseline richiede\b/gi, "base richiede"],
+    [/\bblocco unico\b/gi, "fascia principale"],
+    [/\bblocco principale del servizio\b/gi, "parte principale del servizio"],
+    [/\bblocco principale\b/gi, "parte principale"],
+    [/\bblocco centrale\b/gi, "fascia centrale"],
+    [/Chiudi ora:\s*Prepara una base serale giorno per giorno usando i nomi del personale\./gi, "Prossima mossa: preparo la traccia serale giorno per giorno con i nomi del personale."],
+    [/Ti porto nei turni e chiudiamo subito Prepara una base serale giorno per giorno usando i nomi del personale\./gi, "Ti porto nei turni con la traccia serale gia pronta da controllare."],
     [/\.\./g, "."],
   ];
 
@@ -244,6 +250,7 @@ function sanitizeNonDocsTechnicalWording(answer: string) {
     "Pre-assegnazione",
     "Buchi aperti",
     "Chiudi ora",
+    "Prossima mossa",
     "Lascia flessibile",
     "Blocco",
     "Ho i nomi del personale",

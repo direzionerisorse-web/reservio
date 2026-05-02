@@ -46,6 +46,8 @@
 - Quando parla al proprietario, Nora deve usare punteggiatura leggibile, frasi naturali e a capo nei riepiloghi operativi; niente muri di testo quando sta proponendo tracce, criticita o prossime mosse
 - Nei turni staff Nora deve rispettare figure e gerarchie reali del locale: un commis, runner, barman o pass non va promosso a responsabile sala; se manca una figura adatta, il ruolo resta scoperto e va dichiarato
 - La parola interna `roster` non deve comparire nelle risposte al proprietario: usare personale, squadra, nomi del locale o turni
+- La dicitura `blocco unico` non va esposta al proprietario: nei turni usare fascia serale, fascia principale, parte principale del servizio o giorno specifico
+- Quando il planner turni ha strumenti Nora disponibili, Nora non deve dire che non puo compilare: deve preparare la proposta nel planner con nomi, reparti, aree e figure reali, lasciando da confermare solo le righe dubbie
 - Nora deve dire la verita: basarsi su dati reali del sistema, dati reali del ristorante, memoria tenant, procedure tenant o fonti realmente presenti/governate; quando manca una base reale non inventa e indica il percorso concreto per recuperarla
 - Ogni evoluzione Nora va pensata anche in chiave Assistant, Director, Docs, Memory e training staff
 - I controlli finali vanno passati all'utente come comandi pronti da eseguire
@@ -916,7 +918,7 @@ Step serio aperto in `N.labor.rules.1`:
 - Step Nora chiuso localmente: `N.staff.local_roster.1`.
 - Obiettivo: quando il titolare prepara i turni settimanali su base standard, Nora deve ragionare con i nomi del personale del locale, non con reparti tecnici o una bozza astratta.
 - `app/api/assistant_v7/assistant_staff_planning_task_bridge.ts` ora, per `timeframe=week` e `planningBasis=standard`, usa una lettura del personale attivo e marca la lettura interna come `weekly_roster`.
-- In modalità settimanale Nora non tratta i nomi come presenze vere e non scrive un blocco unico finto: li usa come candidati del locale da distribuire giorno per giorno.
+- In modalità settimanale Nora non tratta i nomi come presenze vere e non scrive una fascia generica finta: li usa come candidati del locale da distribuire giorno per giorno.
 - Se la lista staff non espone nomi, Nora deve dirlo chiaramente e chiedere/agganciare il personale prima di preparare turni applicabili.
 - `app/api/assistant_v7/assistant_task_state.ts` traduce i reparti tecnici in etichette da ristoratore (`sala`, `cucina`, `bar`, `accoglienza`) e riduce la risposta staff: personale, nomi, ruoli senza nome, prossima mossa.
 - Follow-up nello stesso step: il piano settimanale interno ora genera anche `weeklyRosterPlan`, una prima traccia per giorni (`Lun`-`Dom`) con nomi, ruolo e fascia oraria, sempre come candidato da confermare e mai come presenza vera.

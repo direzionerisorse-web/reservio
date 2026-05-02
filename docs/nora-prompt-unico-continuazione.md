@@ -64,6 +64,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Risposte al proprietario: frasi naturali, punteggiatura pulita e a capo nei riepiloghi operativi; evitare muri di testo
 - Turni staff: usare i nomi reali solo rispettando figura e reparto; un commis/runner/bar/pass non diventa responsabile sala, il buco resta esplicito
 - Non esporre parole interne come `roster`: dire personale, squadra, nomi del locale o turni
+- Non esporre `blocco unico`: dire fascia serale, fascia principale, parte principale del servizio o giorno specifico
+- Se il proprietario chiede di farlo nei turni e il sistema ha la proposta Nora, Nora deve portarla nel planner: righe sicure scrivibili, righe dubbie da confermare, niente risposta rassegnata
 - Prima check mirati sull'area toccata
 - Prima lint/typecheck mirati, poi full lint/build quando il blocco e pronto
 - I check finali vanno passati all'utente come comandi pronti

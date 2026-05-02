@@ -1443,13 +1443,17 @@ function buildStaffPlanningLiveDemandLine(taskState: NoraTaskStateV1): string {
 
     const lead =
       basis === "standard_baseline"
-        ? "Su copertura standard."
+        ? ""
         : recommendation;
+    const cleanRecommendation =
+      basis === "standard_baseline"
+        ? recommendation.replace(/^Su copertura standard\s*/i, "").trim()
+        : "";
 
     return [
       lead,
-      basis === "standard_baseline" ? recommendation : "",
-      `Base proposta: ${proposedCoverage.teamSize} persone${deptLabel ? ` su ${deptLabel}` : ""}.`,
+      cleanRecommendation,
+      `Per la sera terrei ${proposedCoverage.teamSize} persone${deptLabel ? ` tra ${deptLabel}` : ""}.`,
     ]
       .filter(Boolean)
       .join(" ");
@@ -1691,11 +1695,12 @@ function buildStaffPlanningDraftLine(taskState: NoraTaskStateV1): string {
 
   if (statusSummary.startsWith("Per la settimana")) {
     return [
-      statusSummary,
-      weeklyRosterPlanSummary,
-      weeklyRosterPreview ? `Prima traccia: ${weeklyRosterPreview}.` : "",
-      assignmentPreview ? `Nomi da usare come base: ${assignmentPreview}.` : "",
-      uncoveredRoles ? `Ruoli ancora senza nome: ${uncoveredRoles}.` : "",
+      weeklyRosterPreview
+        ? `Ho una prima traccia con nomi e figure reali:\n${weeklyRosterPreview}.`
+        : statusSummary,
+      uncoveredRoles ? `Da sistemare: ${uncoveredRoles}.` : "",
+      weeklyRosterPlanSummary && !weeklyRosterPreview ? weeklyRosterPlanSummary : "",
+      assignmentPreview && !weeklyRosterPreview ? `Nomi utili: ${assignmentPreview}.` : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -1750,8 +1755,8 @@ function buildStaffPlanningPlanDecisionLine(taskState: NoraTaskStateV1): string 
   return [
     summary,
     closeNow[0] ? `Chiudi ora: ${closeNow[0]}.` : "",
-    keepFlexible[0] ? `Lascia flessibile: ${keepFlexible[0]}.` : "",
-    blockers[0] ? `Blocco: ${blockers[0]}.` : "",
+    keepFlexible[0] ? `Tieni flessibile: ${keepFlexible[0]}.` : "",
+    blockers[0] ? `Da verificare: ${blockers[0]}.` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -1788,6 +1793,10 @@ function buildStaffPlanningWriteAssistLine(taskState: NoraTaskStateV1): string {
     typeof firstEntry.endTime === "string"
       ? `${firstEntry.fullName.trim()} come ${firstEntry.role.trim()} ${firstEntry.startTime.trim()}-${firstEntry.endTime.trim()}.`
       : "";
+
+  if (/settimana|singoli giorni|giorno per giorno/i.test(summary)) {
+    return summary;
+  }
 
   return [summary, firstLine].filter(Boolean).join(" ");
 }
@@ -1918,6 +1927,19 @@ function buildStaffPlanningContinuationAnswer(
       : "";
 
   if (taskState.nextUsefulAction.kind === "ask") {
+    if (taskState.entityRef?.timeframe === "week" && draftLine) {
+      return [
+        lead,
+        realityLine,
+        draftLine,
+        planDecisionLine,
+        writeAssistLine,
+        taskState.nextUsefulAction.label,
+      ]
+        .filter(Boolean)
+        .join("\n");
+    }
+
     return [
       lead,
       liveDemandLine,
@@ -1937,12 +1959,18 @@ function buildStaffPlanningContinuationAnswer(
   if (taskState.nextUsefulAction.kind === "navigate") {
     return [lead, navigateLead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, writeAssistLine, plannerReviewLine, taskState.nextUsefulAction.label]
       .filter(Boolean)
-      .join(" ");
+      .join("\n");
+  }
+
+  if (taskState.entityRef?.timeframe === "week" && draftLine) {
+    return [lead, realityLine, draftLine, planDecisionLine, writeAssistLine, plannerReviewLine, taskState.nextUsefulAction.label]
+      .filter(Boolean)
+      .join("\n");
   }
 
   return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, writeAssistLine, plannerReviewLine, taskState.nextUsefulAction.label]
     .filter(Boolean)
-    .join(" ");
+    .join("\n");
 }
 
 function buildRestaurantSetupStateSummary(taskState: NoraTaskStateV1): string {
