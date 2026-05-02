@@ -627,9 +627,134 @@ type StaffingRealityMember = {
 
 function normalizeMatchingText(input?: string | null) {
   return String(input || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .trim()
     .toLowerCase()
     .replace(/\s+/g, " ");
+}
+
+function textHasAnyToken(text: string, tokens: string[]) {
+  return tokens.some((token) => text.includes(token));
+}
+
+function isWeakSupportRole(role?: string | null) {
+  const text = normalizeMatchingText(role);
+  if (!text) return false;
+  return textHasAnyToken(text, [
+    "commi",
+    "commis",
+    "runner",
+    "aiuto",
+    "supporto",
+    "apprendista",
+    "stagista",
+  ]);
+}
+
+function isDiningLeadershipRole(role?: string | null) {
+  const text = normalizeMatchingText(role);
+  if (!text) return false;
+  if (
+    textHasAnyToken(text, [
+      "commi",
+      "commis",
+      "runner",
+      "barman",
+      "barista",
+      "pass",
+      "pizzeria",
+      "cucina",
+      "aiuto",
+      "supporto",
+    ])
+  ) {
+    return false;
+  }
+
+  return textHasAnyToken(text, [
+    "chef de rang",
+    "responsabile",
+    "capo sala",
+    "maitre",
+    "direttore",
+    "director",
+    "manager",
+    "referente",
+  ]);
+}
+
+function isPassOrKitchenRole(role?: string | null) {
+  const text = normalizeMatchingText(role);
+  if (!text) return false;
+  if (text.includes("chef de rang")) return false;
+  return textHasAnyToken(text, ["pass", "cucina", "pizzeria", "cuoco", "chef"]);
+}
+
+function isBarRole(role?: string | null) {
+  const text = normalizeMatchingText(role);
+  if (!text) return false;
+  return textHasAnyToken(text, ["bar", "barman", "barista", "banco"]);
+}
+
+function displayRoleForStaff(member: StaffingRealityMember, fallbackRole: string) {
+  const actualRole = String(member.role || "").trim();
+  if (actualRole) return actualRole;
+  return fallbackRole || "supporto servizio";
+}
+
+function roleFitsDraftLine(args: {
+  member: StaffingRealityMember;
+  roleLine: {
+    role: string;
+    department: string;
+    coverage: "full_block" | "opening" | "peak" | "closing";
+  };
+}) {
+  const role = normalizeMatchingText(args.member.role);
+  const targetRole = normalizeMatchingText(args.roleLine.role);
+  const targetDepartment = normalizeDepartmentKind(args.roleLine.department);
+  const sameDepartment =
+    !!targetDepartment &&
+    !!args.member.department &&
+    matchesDepartmentKind(args.member.department, targetDepartment);
+
+  if (targetRole.includes("responsabile sala")) {
+    return isDiningLeadershipRole(args.member.role) && (sameDepartment || role.includes("direttore"));
+  }
+
+  if (targetRole.includes("servizio sala")) {
+    if (!sameDepartment) return false;
+    if (isBarRole(args.member.role) || isPassOrKitchenRole(args.member.role)) return false;
+    return !!role || sameDepartment;
+  }
+
+  if (targetRole.includes("runner") || targetRole.includes("appoggio")) {
+    if (!sameDepartment) return false;
+    if (isBarRole(args.member.role) || isPassOrKitchenRole(args.member.role)) return false;
+    return isWeakSupportRole(args.member.role) || !isDiningLeadershipRole(args.member.role);
+  }
+
+  if (targetDepartment === "bar") {
+    return sameDepartment || isBarRole(args.member.role);
+  }
+
+  if (targetDepartment === "kitchen") {
+    return sameDepartment || isPassOrKitchenRole(args.member.role);
+  }
+
+  if (targetDepartment === "hosting") {
+    return sameDepartment || role.includes("host") || role.includes("accoglienza");
+  }
+
+  const exactRole = role && role === targetRole;
+  const partialRole =
+    !exactRole &&
+    !!role &&
+    !!targetRole &&
+    (role.includes(targetRole) || targetRole.includes(role));
+
+  return sameDepartment || !!exactRole || !!partialRole;
 }
 
 function buildDraftRoleLines(roles: StaffingDraftRoleLine[]) {
@@ -664,6 +789,10 @@ function buildWeeklyRosterPlan(args: {
     .map((member) => ({
       id: String(member.id || "").trim(),
       fullName: String(member.fullName || "").trim(),
+      departmentId: String(member.departmentId || "").trim() || undefined,
+      department: String(member.department || "").trim() || undefined,
+      roleId: String(member.roleId || "").trim() || undefined,
+      role: String(member.role || "").trim() || undefined,
     }))
     .filter((member) => member.id && member.fullName);
   const labels = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
@@ -694,11 +823,21 @@ function buildWeeklyRosterPlan(args: {
 
     for (let slotIndex = 0; slotIndex < roleSlots.length; slotIndex += 1) {
       const slot = roleSlots[slotIndex];
-      const offset = dayIndex % people.length;
-      const rotated = people.slice(offset).concat(people.slice(0, offset));
+      const compatiblePeople = people.filter((person) =>
+        roleFitsDraftLine({
+          member: person,
+          roleLine: slot,
+        }),
+      );
+      const offset = compatiblePeople.length
+        ? (dayIndex + slotIndex) % compatiblePeople.length
+        : 0;
+      const rotated = compatiblePeople
+        .slice(offset)
+        .concat(compatiblePeople.slice(0, offset));
       const candidate =
         rotated.find((person) => !used.has(person.id)) ||
-        people[(dayIndex + slotIndex) % people.length];
+        compatiblePeople.find((person) => !used.has(person.id));
 
       if (!candidate || used.has(candidate.id)) {
         uncoveredRoles.push(slot.role);
@@ -708,7 +847,7 @@ function buildWeeklyRosterPlan(args: {
       used.add(candidate.id);
       entries.push({
         fullName: candidate.fullName,
-        role: slot.role,
+        role: displayRoleForStaff(candidate, slot.role),
         startTime: args.start,
         endTime: args.end,
         status: "candidate",
@@ -744,6 +883,10 @@ function scoreDraftCandidate(args: {
 }) {
   const candidateRole = normalizeMatchingText(args.candidate.role);
   const targetRole = normalizeMatchingText(args.roleLine.role);
+  const roleFits = roleFitsDraftLine({
+    member: args.candidate,
+    roleLine: args.roleLine,
+  });
   const targetDepartment = normalizeDepartmentKind(args.roleLine.department);
   const sameDepartment =
     !!targetDepartment &&
@@ -757,9 +900,16 @@ function scoreDraftCandidate(args: {
     (candidateRole.includes(targetRole) || targetRole.includes(candidateRole));
 
   let score = args.source === "existing_assignment" ? 12 : 0;
+  if (!roleFits) score -= 100;
   if (sameDepartment) score += 6;
   if (exactRole) score += 5;
   else if (partialRole) score += 3;
+  if (isDiningLeadershipRole(args.candidate.role) && targetRole.includes("responsabile sala")) {
+    score += 8;
+  }
+  if (isWeakSupportRole(args.candidate.role) && targetRole.includes("responsabile sala")) {
+    score -= 20;
+  }
   if (args.source === "existing_assignment" && args.candidate.startTime && args.candidate.endTime) {
     score += 1;
   }
@@ -767,10 +917,12 @@ function scoreDraftCandidate(args: {
   return {
     score,
     strongMatch:
-      args.source === "existing_assignment" ||
-      sameDepartment ||
-      exactRole ||
-      partialRole,
+      roleFits &&
+      (args.source === "existing_assignment" ||
+        sameDepartment ||
+        exactRole ||
+        partialRole ||
+        targetRole.includes("responsabile sala")),
   };
 }
 
@@ -848,7 +1000,7 @@ function selectSuggestedAssignments(args: {
       departmentId: best.member.departmentId || args.requestedDepartmentId,
       areaId: best.member.areaId,
       fullName: best.member.fullName,
-      role: roleLine.role || best.member.role || "supporto servizio",
+      role: displayRoleForStaff(best.member, roleLine.role),
       blockLabel: getCoverageLabel(roleLine.coverage),
       coverage: roleLine.coverage,
       source: best.source,
@@ -918,13 +1070,13 @@ function buildStaffingDraft(args: {
     uncoveredRoles,
     summary:
       isWeeklyRoster && suggestedAssignments.length > 0
-        ? `Per la settimana posso ragionare sui nomi del roster: ${suggestedAssignments
+        ? `Per la settimana posso ragionare sui nomi del personale: ${suggestedAssignments
             .map((item) => item.fullName)
             .filter(Boolean)
             .slice(0, 4)
             .join(", ")}${suggestedAssignments.length > 4 ? "..." : ""}. Prima di scrivere i turni veri vanno divisi sui giorni.`
         : isWeeklyRoster
-          ? "Per la settimana non vedo ancora nomi del personale agganciati al roster: senza nomi non preparo una bozza applicabile."
+          ? "Per la settimana non vedo ancora nomi del personale agganciati: senza nomi non preparo una bozza applicabile."
           : uncoveredCount > 0
         ? `Terrei ${alreadyAssignedCount} gia assegnati, posso muovere ${movableCount} persone coerenti e resta un buco di ${uncoveredCount}.`
         : movableCount > 0
@@ -951,7 +1103,7 @@ function buildStaffingDraft(args: {
     closeNow:
       isWeeklyRoster
         ? [
-            "Prepara una base serale giorno per giorno usando i nomi del roster.",
+            "Prepara una base serale giorno per giorno usando i nomi del personale.",
             "Lascia scoperti solo i ruoli senza persona reale.",
           ]
         : strategy === "split_shift_blocks"
@@ -991,11 +1143,11 @@ function buildStaffingDraft(args: {
     ready: suggestedAssignments.length > 0 && !isWeeklyRoster,
     summary:
       isWeeklyRoster && suggestedAssignments.length > 0
-        ? "Ho i nomi del roster, ma per la settimana preparo una traccia da dividere sui giorni: non scrivo un blocco unico finto."
+        ? "Ho i nomi del personale, ma per la settimana preparo una traccia da dividere sui giorni: non scrivo un blocco unico finto."
         : suggestedAssignments.length > 0
         ? "Bozza pronta da riportare nel day planner senza scrittura automatica."
         : isWeeklyRoster
-          ? "Mi servono i nomi del personale o il roster staff agganciato prima di preparare turni settimanali applicabili."
+          ? "Mi servono i nomi del personale prima di preparare turni settimanali applicabili."
           : "Non ho ancora abbastanza persone agganciate per preparare una bozza applicabile.",
     entries: suggestedAssignments
       .map((item, index) => {
@@ -1566,12 +1718,12 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
             label:
               (scopedStaffingReality?.shortageAgainstProposal ?? 0) > 0
                 ? timeframe === "week"
-                  ? `Per la settimana serale la baseline richiede ${proposedCoverage.teamSize} persone per blocco, ma nel roster vedo ${scopedStaffingReality?.availableStaff ?? 0} nomi utilizzabili: prima agganciamo i nomi reali ai giorni.`
+                  ? `Per la settimana serale la base richiede ${proposedCoverage.teamSize} persone per blocco, ma vedo ${scopedStaffingReality?.availableStaff ?? 0} nomi utilizzabili: prima agganciamo i nomi reali ai giorni.`
                   : `La baseline proposta richiede ${proposedCoverage.teamSize} persone ma ne vedo ${scopedStaffingReality?.availableStaff ?? 0} disponibili per ${scopedStaffingReality?.serviceDate || "quel servizio"}.`
               : liveDemand.directorAlert.shouldEscalate
               ? `${liveDemand.directorAlert.summary} Base proposta: ${proposedCoverage.teamSize} persone su ${focusDepartmentsLabel(proposedCoverage.focusDepartments)}.`
               : timeframe === "week" && scopedStaffingReality
-                ? `Ho i nomi del roster e una base serale standard da ${proposedCoverage.teamSize} persone per blocco: ora li distribuisco giorno per giorno, senza inventare presenze.`
+                ? `Ho i nomi del personale e una base serale standard da ${proposedCoverage.teamSize} persone per blocco: ora li distribuisco giorno per giorno, senza inventare presenze.`
                 : `${recommendation} Base proposta: ${proposedCoverage.teamSize} persone su ${focusDepartmentsLabel(proposedCoverage.focusDepartments)}.`,
             payload: {
               liveDemand,

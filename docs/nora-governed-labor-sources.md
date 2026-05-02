@@ -136,6 +136,8 @@ After `N.labor.level_sheet.2`, the live chat answer is shaped for the restaurant
 
 After `N.owner.staff_strategy.1`, no labor source/schema rule changes. The new staff-strategy router only affects owner requests about turni, orari, squadra, copertura and reparti, plus generic help wording; it must not change governed labor values, CCNL sources, interview bands, exports, consultant guardrails or payroll truth.
 
+After `N.owner.staff_roles.1`, no labor source/schema rule changes. Staff planning must read the actual local figure before proposing a name: commis, runner, bar and pass profiles cannot be assigned as sala responsibility just to fill coverage. If no suitable lead exists, Nora must keep the role open and explain it in owner-facing language.
+
 After `W.staff.planner.2`, no labor source/schema rule changes. The simpler staff planner UI only changes how the restaurant owner sees and opens schedule work: weekly coverage first, day/reparto action first, advanced tables/tools behind `Strumenti`. It must not alter governed labor values, payroll truth, export eligibility or consultant guardrails.
 
 After `W.staff.planner.3`, no governed labor source/schema rule changes. The Day Planner simple view writes operational daily absences into existing `staff_absences` (`vacation`, `sick`, `other`) and removes that day's operational shifts when a person is marked absent. This is schedule state only; it does not calculate payroll, ferie balances, sick-pay entitlement, CCNL truth or consultant-reviewed labor values.
@@ -218,7 +220,7 @@ The final Events menu alignment on saved print and single event sheet is UI/docu
 
 After `N.learning.outcome.1`, no governed labor source/schema rule changes. The outcome-learning step only changes Nora runtime prompting from existing tenant memory: it may notice soft operational outcomes such as closed points, stalled/reopened points, and handovers after verified action, then expose an internal `outcomeAction` for conversation shaping. It does not alter labor values, payroll truth, CCNL gates, labor exports, absence entitlement, source review status, or consultant guardrails.
 
-After `N.staff.local_roster.1`, no governed labor source/schema rule changes. The staff roster step only changes Nora's runtime handling of staff-planning answers: weekly standard rosters can use active staff names as planning candidates and draft a candidate week trace, but not as payroll, attendance, entitlement, absence, CCNL, or labor-source truth. It does not alter labor values, payroll truth, CCNL gates, labor exports, absence entitlement, source review status, or consultant guardrails.
+After `N.staff.local_roster.1`, no governed labor source/schema rule changes. The staff planning step only changes Nora's runtime handling of staff-planning answers: weekly standard planning can use active staff names as planning candidates and draft a candidate week trace, but not as payroll, attendance, entitlement, absence, CCNL, or labor-source truth. It does not alter labor values, payroll truth, CCNL gates, labor exports, absence entitlement, source review status, or consultant guardrails.
 
 After `N.human.presence.1`, no governed labor source/schema rule changes. The step only changes Nora's conversation rhythm and final wording cleanup so she sounds more present and less scripted. It does not alter labor values, payroll truth, CCNL gates, labor exports, absence entitlement, source review status, consultant guardrails, or regulated-source eligibility.
 

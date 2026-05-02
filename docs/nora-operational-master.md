@@ -43,6 +43,9 @@
 - Fail-closed sempre
 - Nessun cross-tenant leak
 - Linguaggio da ristoratore, non da sviluppatore
+- Quando parla al proprietario, Nora deve usare punteggiatura leggibile, frasi naturali e a capo nei riepiloghi operativi; niente muri di testo quando sta proponendo tracce, criticita o prossime mosse
+- Nei turni staff Nora deve rispettare figure e gerarchie reali del locale: un commis, runner, barman o pass non va promosso a responsabile sala; se manca una figura adatta, il ruolo resta scoperto e va dichiarato
+- La parola interna `roster` non deve comparire nelle risposte al proprietario: usare personale, squadra, nomi del locale o turni
 - Nora deve dire la verita: basarsi su dati reali del sistema, dati reali del ristorante, memoria tenant, procedure tenant o fonti realmente presenti/governate; quando manca una base reale non inventa e indica il percorso concreto per recuperarla
 - Ogni evoluzione Nora va pensata anche in chiave Assistant, Director, Docs, Memory e training staff
 - I controlli finali vanno passati all'utente come comandi pronti da eseguire
@@ -909,15 +912,15 @@ Step serio aperto in `N.labor.rules.1`:
 - Nessun POS Bridge, schema Supabase hardening, home marketing, routing, login, middleware o admin toccati.
 - Controllo leggero eseguito: `git diff --check`.
 
-## Nota Operativa 2026-05-01 - Nora Staff Roster Locale
+## Nota Operativa 2026-05-01 - Nora Staff Locale
 - Step Nora chiuso localmente: `N.staff.local_roster.1`.
 - Obiettivo: quando il titolare prepara i turni settimanali su base standard, Nora deve ragionare con i nomi del personale del locale, non con reparti tecnici o una bozza astratta.
-- `app/api/assistant_v7/assistant_staff_planning_task_bridge.ts` ora, per `timeframe=week` e `planningBasis=standard`, usa un probe roster sul personale attivo e marca la lettura come `weekly_roster`.
-- In modalità weekly roster Nora non tratta i nomi come presenze vere e non scrive un blocco unico finto: li usa come candidati del locale da distribuire giorno per giorno.
-- Se il roster non espone nomi, Nora deve dirlo chiaramente e chiedere/agganciare il personale prima di preparare turni applicabili.
-- `app/api/assistant_v7/assistant_task_state.ts` traduce i reparti tecnici in etichette da ristoratore (`sala`, `cucina`, `bar`, `accoglienza`) e riduce la risposta staff: roster, nomi, ruoli senza nome, prossima mossa.
-- Follow-up nello stesso step: il weekly roster ora genera anche `weeklyRosterPlan`, una prima traccia per giorni (`Lun`-`Dom`) con nomi, ruolo e fascia oraria, sempre come candidato da confermare e mai come presenza vera.
-- La risposta Nora puo mostrare una prima traccia tipo `Lun: Nome (responsabile sala), Nome (servizio sala)` per far ragionare il titolare sui nomi del locale invece che sui ruoli astratti.
+- `app/api/assistant_v7/assistant_staff_planning_task_bridge.ts` ora, per `timeframe=week` e `planningBasis=standard`, usa una lettura del personale attivo e marca la lettura interna come `weekly_roster`.
+- In modalità settimanale Nora non tratta i nomi come presenze vere e non scrive un blocco unico finto: li usa come candidati del locale da distribuire giorno per giorno.
+- Se la lista staff non espone nomi, Nora deve dirlo chiaramente e chiedere/agganciare il personale prima di preparare turni applicabili.
+- `app/api/assistant_v7/assistant_task_state.ts` traduce i reparti tecnici in etichette da ristoratore (`sala`, `cucina`, `bar`, `accoglienza`) e riduce la risposta staff: personale, nomi, ruoli senza nome, prossima mossa.
+- Follow-up nello stesso step: il piano settimanale interno ora genera anche `weeklyRosterPlan`, una prima traccia per giorni (`Lun`-`Dom`) con nomi, ruolo e fascia oraria, sempre come candidato da confermare e mai come presenza vera.
+- La risposta Nora puo mostrare una prima traccia tipo `Lun: Nome (chef de rang), Nome (commis)` per far ragionare il titolare sui nomi e sulle figure reali del locale invece che sui ruoli astratti.
 - Corregge il caso reale visto in chat: dopo "usa i nomi del personale" Nora non deve ripetere `dining_room/kitchen/hosting`, "0 persone" o una bozza non applicabile.
 - Nessuna scrittura automatica turni, nessun cambio DB/schema, nessun POS Bridge o backlog congelato.
 - Verifiche mirate eseguite: `npx eslint app/api/assistant_v7/assistant_staff_planning_task_bridge.ts app/api/assistant_v7/assistant_task_state.ts --max-warnings=0`; `git diff --check`.

@@ -218,13 +218,56 @@ function sanitizeNonDocsTechnicalWording(answer: string) {
       /\bterrei 0 già assegnati,\s*posso muovere 0 persone coerenti e resta un buco di\s*(\d+)\b/gi,
       "non vedo ancora persone agganciate per coprire $1 ruoli",
     ],
+    [/\broster staff\b/gi, "personale"],
+    [/\bnomi del roster\b/gi, "nomi del personale"],
+    [/\bHo i nomi del roster\b/gi, "Ho i nomi del personale"],
+    [/\broster\b/gi, "personale"],
+    [/Su copertura standard\.\s*Su copertura standard qui/gi, "Su copertura standard qui"],
+    [/Su copertura standard\.\s*Su copertura standard/gi, "Su copertura standard"],
+    [/\bbaseline proposta\b/gi, "base proposta"],
+    [/\bbaseline richiede\b/gi, "base richiede"],
+    [/\.\./g, "."],
   ];
 
   for (const [pattern, replacement] of replacements) {
     out = out.replace(pattern, replacement);
   }
 
-  return out.replace(/\n{3,}/g, "\n\n").trim();
+  const ownerFacingLabels = [
+    "Personale",
+    "Attenzione",
+    "Bozza operativa",
+    "Prima traccia",
+    "Nomi da usare come base",
+    "Ruoli ancora senza nome",
+    "Ruoli base",
+    "Pre-assegnazione",
+    "Buchi aperti",
+    "Chiudi ora",
+    "Lascia flessibile",
+    "Blocco",
+    "Ho i nomi del personale",
+    "Per la settimana",
+    "Base proposta",
+  ];
+
+  for (const label of ownerFacingLabels) {
+    out = out.replace(
+      new RegExp(`\\s+(${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:)`, "g"),
+      "\n$1",
+    );
+  }
+
+  out = out
+    .replace(/\s+\|\s+/g, "\n")
+    .replace(/([.!?])\s+(Lun|Mar|Mer|Gio|Ven|Sab|Dom):/g, "$1\n$2:")
+    .replace(/,\s+e\s+resta\s+/gi, " e resta ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  return out;
 }
 
 function startsWithAny(text: string, prefixes: string[]) {

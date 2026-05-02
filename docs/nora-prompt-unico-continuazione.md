@@ -61,6 +61,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Fail-closed sempre
 - Nessun cross-tenant leak
 - Linguaggio da ristoratore, non da sviluppatore
+- Risposte al proprietario: frasi naturali, punteggiatura pulita e a capo nei riepiloghi operativi; evitare muri di testo
+- Turni staff: usare i nomi reali solo rispettando figura e reparto; un commis/runner/bar/pass non diventa responsabile sala, il buco resta esplicito
+- Non esporre parole interne come `roster`: dire personale, squadra, nomi del locale o turni
 - Prima check mirati sull'area toccata
 - Prima lint/typecheck mirati, poi full lint/build quando il blocco e pronto
 - I check finali vanno passati all'utente come comandi pronti
@@ -631,7 +634,7 @@ Nota Nora Outcome Learning del 2026-05-01:
 - Controllo eseguito: `git diff --check`
 - Controlli consigliati all'utente: `npx eslint app/api/assistant_v7/assistant_nora_restaurant_learning_hints.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts app/api/assistant_v7/assistant_nora_human_response_moves.ts --max-warnings=0` e poi il typecheck/build abituale.
 
-Nota Nora Staff Roster Locale del 2026-05-01:
+Nota Nora Staff Locale del 2026-05-01:
 - Step chiuso localmente: `N.staff.local_roster.1`.
 - Input reale corretto:
 - `voglio preparare i turni dello staff`
@@ -640,7 +643,7 @@ Nota Nora Staff Roster Locale del 2026-05-01:
 - `solo la sera`
 - `ok fallo pure`
 - `usa i nomi del personale cosi ci capiamo meglio`
-- Comportamento atteso ora: Nora non ripete una bozza tecnica senza persone. Se legge il roster attivo, nomina le persone del locale come base da distribuire sui giorni; se non legge nomi, dice che prima vanno agganciati i nomi del personale.
+- Comportamento atteso ora: Nora non ripete una bozza tecnica senza persone. Se legge il personale attivo, nomina le persone del locale come base da distribuire sui giorni; se non legge nomi, dice che prima vanno agganciati i nomi del personale.
 - Follow-up nello stesso step: se ha nomi, Nora prepara anche una prima traccia settimanale `weeklyRosterPlan` con `Lun`-`Dom`, nomi, ruolo e fascia oraria, sempre candidata e da confermare.
 - La risposta live puo mostrare solo i primi giorni della traccia per non diventare un muro, ma deve far capire che Nora sta ragionando con il personale vero del locale.
 - File toccati:
@@ -651,12 +654,12 @@ Nota Nora Staff Roster Locale del 2026-05-01:
 - `docs/nora-prompt-unico-continuazione.md`
 - `docs/nora-governed-labor-sources.md`
 - Vincoli:
-- weekly roster non significa presenza vera
-- weekly roster plan non significa turno scritto
+- la lista staff settimanale non significa presenza vera
+- la prima traccia settimanale non significa turno scritto
 - non scrivere turni automaticamente
 - non dire `dining_room`, `kitchen`, `hosting` al ristoratore
 - non dire "0 persone" quando il punto vero e che mancano nomi o giorno preciso
-- prossimo test utile: ripetere il flow staff serale settimanale e verificare che Nora apra da roster/nomi, ruoli senza nome e prossima mossa giorno-per-giorno
+- prossimo test utile: ripetere il flow staff serale settimanale e verificare che Nora apra da personale, nomi, ruoli senza nome e prossima mossa giorno-per-giorno
 - Verifiche eseguite: `npx eslint app/api/assistant_v7/assistant_staff_planning_task_bridge.ts app/api/assistant_v7/assistant_task_state.ts --max-warnings=0`; `git diff --check`.
 
 Nota Nora Human Presence del 2026-05-01:

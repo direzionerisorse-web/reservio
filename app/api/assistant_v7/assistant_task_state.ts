@@ -1503,9 +1503,9 @@ function buildStaffPlanningRealityLine(taskState: NoraTaskStateV1): string {
       .filter(Boolean)
       .slice(0, 6);
     if (names.length) {
-      return `Roster staff: ragioniamo sui nomi del locale, non su reparti astratti: ${names.join(", ")}${availableStaff !== null && availableStaff > names.length ? ` e altri ${availableStaff - names.length}` : ""}.`;
+      return `Personale: ragioniamo sui nomi del locale, non su reparti astratti: ${names.join(", ")}${availableStaff !== null && availableStaff > names.length ? ` e altri ${availableStaff - names.length}` : ""}.`;
     }
-    return "Roster staff: non vedo ancora nomi agganciati, quindi prima di scrivere turni veri serve collegare il personale.";
+    return "Personale: non vedo ancora nomi agganciati, quindi prima di scrivere turni veri serve collegare il personale.";
   }
 
   if (
@@ -1675,7 +1675,7 @@ function buildStaffPlanningDraftLine(taskState: NoraTaskStateV1): string {
     })
     .filter(Boolean)
     .slice(0, 3)
-    .join(" | ");
+    .join("\n");
   const statusSummary =
     assignmentStatus && typeof assignmentStatus.summary === "string"
       ? assignmentStatus.summary.trim()
@@ -1698,7 +1698,7 @@ function buildStaffPlanningDraftLine(taskState: NoraTaskStateV1): string {
       uncoveredRoles ? `Ruoli ancora senza nome: ${uncoveredRoles}.` : "",
     ]
       .filter(Boolean)
-      .join(" ");
+      .join("\n");
   }
 
   return [
@@ -1710,7 +1710,7 @@ function buildStaffPlanningDraftLine(taskState: NoraTaskStateV1): string {
     uncoveredRoles ? `Buchi aperti: ${uncoveredRoles}.` : "",
   ]
     .filter(Boolean)
-    .join(" ");
+    .join("\n");
 }
 
 function buildStaffPlanningPlanDecisionLine(taskState: NoraTaskStateV1): string {
@@ -1754,7 +1754,7 @@ function buildStaffPlanningPlanDecisionLine(taskState: NoraTaskStateV1): string 
     blockers[0] ? `Blocco: ${blockers[0]}.` : "",
   ]
     .filter(Boolean)
-    .join(" ");
+    .join("\n");
 }
 
 function buildStaffPlanningWriteAssistLine(taskState: NoraTaskStateV1): string {
