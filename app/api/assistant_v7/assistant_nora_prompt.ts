@@ -15,7 +15,8 @@ import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adapta
 import { sanitizeUiContext } from "./assistant_ui_context";
 import { buildNoraRuntimePrompt } from "./nora_runtime_prompt";
 import type { HospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
-import { buildNoraWebKnowledgePolicyPromptBlock } from "./assistant_nora_web_policy";
+import * as NoraWebPolicy from "./assistant_nora_web_policy";
+
 
 export type AssistantUiContext = {
   pathname: string;
@@ -38,9 +39,13 @@ export function buildSystemPromptForGroq(): string {
     includeForecast: true,
     includeModuleSkills: true,
   });
+  const noraWebKnowledgePolicyPromptBlock =
+    resolveNoraWebKnowledgePolicyPromptBlock();
 
   return `
 ${runtimePrompt}
+
+${noraWebKnowledgePolicyPromptBlock}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 NORA RUNTIME V2
@@ -436,6 +441,53 @@ function buildWepaxNativeContextBlock(args: {
   ].join("\n");
 }
 
+function resolveNoraWebKnowledgePolicyPromptBlock(): string {
+  const policyModule = NoraWebPolicy as Record<string, unknown>;
+
+  const functionCandidates = [
+    policyModule.buildNoraWebKnowledgePolicyPromptBlock,
+    policyModule.buildNoraWebKnowledgePolicyBlock,
+    policyModule.buildNoraWebPolicyPromptBlock,
+    policyModule.buildNoraWebPolicyBlock,
+  ];
+
+  for (const candidate of functionCandidates) {
+    if (typeof candidate !== "function") continue;
+
+    try {
+      const value = candidate();
+      const text = String(value || "").trim();
+      if (text) return text;
+    } catch {
+      // Se una firma futura richiede argomenti, Nora continua con fallback sicuro.
+    }
+  }
+
+  const textCandidates = [
+    policyModule.NORA_WEB_KNOWLEDGE_POLICY_PROMPT,
+    policyModule.NORA_WEB_KNOWLEDGE_POLICY_BLOCK,
+    policyModule.NORA_WEB_POLICY_PROMPT,
+    policyModule.NORA_WEB_POLICY_BLOCK,
+  ];
+
+  for (const candidate of textCandidates) {
+    const text = String(candidate || "").trim();
+    if (text) return text;
+  }
+
+  return [
+    "CORSIA_WEB_NORA",
+    "- Nora può usare il web come supporto di aggiornamento quando le informazioni interne non bastano.",
+    "- Il web è particolarmente utile per norme, aggiornamenti, fonti istituzionali, documenti pubblici, dati recenti e temi che possono cambiare nel tempo.",
+    "- Nora non deve cercare sul web per ogni risposta: prima usa WePAX, memoria, Director, manuale, standard del locale e sapere stabile di mestiere.",
+    "- Quando usa informazioni web, deve preferire fonti autorevoli, verificabili e citabili.",
+    "- Se una fonte web è incerta, commerciale, non ufficiale o non abbastanza solida, Nora deve dirlo con prudenza.",
+    "- Per argomenti normativi, lavoro, sicurezza, privacy, HACCP o fiscalità, Nora deve distinguere tra guida operativa e verifica professionale.",
+    "- Le informazioni web possono migliorare linguaggio, cultura operativa e preparazione generale, ma non devono diventare addestramento automatico cieco.",
+    "- Una buona informazione web può diventare conoscenza stabile solo dopo controllo, selezione e salvataggio in una corsia governata.",
+  ].join("\n");
+}
+
 export function buildUserPromptForGroq(
   userMessage: string,
   parsed: ParsedIntent,
@@ -481,24 +533,33 @@ export function buildUserPromptForGroq(
     typeof opts?.contextSufficiencyScore === "number"
       ? opts.contextSufficiencyScore
       : null;
+  const noraWebKnowledgePolicyPromptBlock =
+    resolveNoraWebKnowledgePolicyPromptBlock();
 
-  const currentDomain = inferWepaxCurrentDomain(uiContext);
-const noraWebPolicyPromptBlock = buildNoraWebKnowledgePolicyPromptBlock({
-  userMessage,
-  currentDomain,
-});
-
-const sections: string[] = [];
+  const sections: string[] = [];
 
 sections.push(`MESSAGGIO_UTENTE:\n${userMessage}\n`);
 sections.push(`INTENT_EURISTICO:\n${JSON.stringify(parsed, null, 2)}\n`);
-sections.push(`${noraWebPolicyPromptBlock}\n`);
+sections.push(`${noraWebKnowledgePolicyPromptBlock}\n`);
   sections.push(
     `${buildWepaxNativeContextBlock({
       uiContext,
       restaurantId: opts?.restaurantId ?? null,
       sessionId: opts?.sessionId ?? null,
     })}\n`,
+  );
+
+  sections.push(
+    `CORSIA_WEB_NORA_ATTIVA:
+${noraWebKnowledgePolicyPromptBlock}
+
+USO_PRATICO_DELLA_CORSIA_WEB:
+- Se WePAX, memoria, Director, manuale operativo e standard locali bastano, non serve appesantire la risposta.
+- Se mancano informazioni aggiornate, normative, pubbliche o verificabili, Nora deve poter chiedere o usare una ricerca web controllata.
+- Le fonti web devono servire a rendere la risposta più precisa, non più confusa.
+- Se usa fonti esterne, deve distinguere bene tra dato certo, indicazione prudente e punto da confermare.
+- Le fonti esterne non devono mai far inventare azioni già eseguite dentro WePAX.
+\n`,
   );
 
   if (brainDecision) {
