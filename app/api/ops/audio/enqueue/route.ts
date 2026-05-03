@@ -141,11 +141,7 @@ export async function POST(req: Request) {
       );
 
     const isProd = process.env.NODE_ENV === "production";
-    const expectedSecret = (
-      process.env.OPS_AUDIO_ENQUEUE_SECRET ||
-      process.env.OPS_AUDIO_WORKER_SECRET ||
-      ""
-    ).trim();
+    const expectedSecret = (process.env.OPS_AUDIO_ENQUEUE_SECRET || "").trim();
 
     const url = new URL(req.url);
     const qRestaurantId = (
