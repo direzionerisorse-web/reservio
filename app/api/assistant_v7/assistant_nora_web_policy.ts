@@ -1,12 +1,13 @@
 // app/api/assistant_v7/assistant_nora_web_policy.ts
-// Policy stabile per decidere quando Nora deve usare fonti web.
-// Questo file NON esegue ancora la ricerca web: definisce la corsia comportamentale
-// da dare al prompt e ai futuri moduli runtime.
+// Policy stabile per decidere quando Nora può usare fonti web.
+// Il web non è un ripiego: è uno strato di arricchimento, verifica e crescita.
+// I dati reali del ristorante restano però sempre prioritari.
 
 export type NoraWebKnowledgeLane =
-  | "no_web_needed"
-  | "web_recommended"
-  | "web_required";
+  | "native_first"
+  | "web_enrich"
+  | "web_verify"
+  | "web_research";
 
 export type NoraWebKnowledgePolicy = {
   lane: NoraWebKnowledgeLane;
@@ -35,9 +36,11 @@ export function detectNoraWebKnowledgePolicy(args: {
 }): NoraWebKnowledgePolicy {
   const text = normalizePolicyText(args.userMessage);
   const domain = normalizePolicyText(args.currentDomain);
+  const combined = `${text} ${domain}`.trim();
 
   const normativeSignals = [
     "normativa",
+    "norme",
     "legge",
     "legale",
     "privacy",
@@ -59,7 +62,7 @@ export function detectNoraWebKnowledgePolicy(args: {
     "rol",
     "tfr",
     "preavviso",
-    "prova",
+    "periodo di prova",
     "licenziamento",
     "disciplinare",
     "straordinario",
@@ -68,22 +71,22 @@ export function detectNoraWebKnowledgePolicy(args: {
     "domenica",
   ];
 
-  const changingSignals = [
+  const freshnessSignals = [
     "aggiornato",
     "aggiornamenti",
     "ultima versione",
-    "quanto e",
-    "quanto costa",
+    "attuale",
+    "adesso",
+    "oggi",
+    "nuove regole",
+    "nuova normativa",
+    "2026",
+    "2027",
     "prezzo",
     "tariffa",
     "aliquota",
     "scadenza",
-    "2026",
-    "2027",
-    "oggi",
-    "attuale",
-    "adesso",
-    "nuove regole",
+    "quanto costa",
   ];
 
   const hospitalitySignals = [
@@ -101,6 +104,9 @@ export function detectNoraWebKnowledgePolicy(args: {
     "comunicazione cliente",
     "whatsapp cliente",
     "mail cliente",
+    "tono",
+    "messaggio",
+    "risposta al cliente",
     "staff",
     "cameriere",
     "maitre",
@@ -109,6 +115,30 @@ export function detectNoraWebKnowledgePolicy(args: {
     "turno sala",
     "briefing",
     "debrief",
+  ];
+
+  const strategySignals = [
+    "strategia",
+    "idee",
+    "migliorare",
+    "benchmark",
+    "trend",
+    "moderno",
+    "premium",
+    "esperienza cliente",
+    "marketing",
+    "fidelizzazione",
+    "loyalty",
+    "menu engineering",
+    "upselling",
+    "cross selling",
+    "customer care",
+    "reputation",
+    "recensioni",
+    "social",
+    "campagna",
+    "offerta",
+    "promozione",
   ];
 
   const internalWepaxSignals = [
@@ -128,89 +158,104 @@ export function detectNoraWebKnowledgePolicy(args: {
     "director",
     "inizio servizio",
     "fine servizio",
-    "haccp",
     "riordino",
     "ordini di servizio",
     "calendario",
     "rubrica",
   ];
 
-  const normative = hasAny(text, normativeSignals);
-  const changing = hasAny(text, changingSignals);
-  const hospitality = hasAny(text, hospitalitySignals);
-  const internalWepax = hasAny(text, internalWepaxSignals);
+  const wantsSources = hasAny(combined, [
+    "fonte",
+    "fonti",
+    "citami",
+    "citazioni",
+    "da dove",
+    "verifica",
+    "controlla sul web",
+    "cerca sul web",
+    "cerca online",
+    "internet",
+  ]);
 
-  if (normative || (domain === "haccp" && changing)) {
+  const normative = hasAny(combined, normativeSignals);
+  const freshness = hasAny(combined, freshnessSignals);
+  const hospitality = hasAny(combined, hospitalitySignals);
+  const strategy = hasAny(combined, strategySignals);
+  const internalWepax = hasAny(combined, internalWepaxSignals);
+
+  if (normative || wantsSources || (freshness && !hospitality && !strategy)) {
     return {
-      lane: "web_required",
+      lane: "web_verify",
       reason:
-        "La richiesta riguarda norme, contratti, obblighi o informazioni che possono cambiare.",
+        "La richiesta può dipendere da fonti aggiornate, ufficiali o verificabili.",
       sourceExpectation:
-        "Servono fonti ufficiali o autorevoli aggiornate prima di dare una risposta netta.",
+        "Usa fonti autorevoli, preferibilmente ufficiali, e mantieni traccia delle fonti quando la risposta dipende dal web.",
       answerDiscipline: [
-        "Non inventare regole normative.",
-        "Distingui tra fonte certa, interpretazione prudente e punto da confermare con consulente.",
-        "Cita o conserva le fonti quando disponibili.",
-        "Se le fonti non sono disponibili, dichiaralo con chiarezza e dai solo una linea prudente.",
+        "Usa il web per verificare, non per improvvisare.",
+        "Distingui dato certo, interpretazione prudente e punto da confermare.",
+        "Quando citi norme o obblighi, preferisci fonti ufficiali o istituzionali.",
+        "Se la fonte non basta, rispondi in modo prudente e segnala cosa va confermato.",
       ],
     };
   }
 
-  if (changing && !internalWepax) {
+  if (strategy || (hospitality && freshness)) {
     return {
-      lane: "web_required",
+      lane: "web_research",
       reason:
-        "La richiesta sembra dipendere da dati aggiornabili o informazioni esterne al gestionale.",
+        "La richiesta può beneficiare di ricerca esterna, confronto con buone pratiche moderne e lettura aggiornata del settore.",
       sourceExpectation:
-        "Serve verifica su fonti web aggiornate prima di presentare il dato come attuale.",
+        "Usa il web per raccogliere idee, esempi, trend e approcci utili, poi trasformali in indicazioni pratiche per il ristorante.",
       answerDiscipline: [
-        "Non presentare dati aggiornabili come certi senza verifica.",
-        "Segnala che serve controllo fonte.",
-        "Quando il web runtime sarà attivo, usa fonti recenti e citabili.",
+        "Non copiare le fonti: sintetizza e adatta al locale.",
+        "Se emergono più approcci, scegli una linea operativa e spiega perché.",
+        "Collega sempre le idee esterne al contesto reale del ristorante.",
+        "Quando la risposta dipende da dati esterni specifici, conserva o mostra le fonti.",
       ],
     };
   }
 
-  if (hospitality && !internalWepax) {
+  if (hospitality) {
     return {
-      lane: "web_recommended",
+      lane: "web_enrich",
       reason:
-        "La richiesta riguarda mestiere, comunicazione, sala o ospitalità: il web può arricchire Nora, ma non deve sostituire il giudizio operativo.",
+        "La richiesta riguarda mestiere, sala, comunicazione, accoglienza o organizzazione: il web può rendere Nora più preparata, moderna e precisa.",
       sourceExpectation:
-        "Sono utili fonti hospitality autorevoli, esempi di comunicazione, standard di servizio e buone pratiche.",
+        "Usa fonti hospitality, customer care, servizio, comunicazione e gestione sala come arricchimento culturale e operativo.",
       answerDiscipline: [
-        "Usa il web come supporto culturale, non come ordine cieco.",
-        "Adatta sempre la risposta al ristorante e al contesto reale.",
-        "Non copiare stile o frasi da fonti esterne.",
-        "Trasforma le informazioni in guida pratica da ristoratore.",
+        "Usa il web come palestra di qualità, tono e buone pratiche.",
+        "Trasforma le informazioni in risposta pratica, breve e adatta al ristorante.",
+        "Non rendere la risposta teorica o scolastica.",
+        "Lascia prevalere sempre il contesto reale del turno quando disponibile.",
       ],
     };
   }
 
   if (internalWepax) {
     return {
-      lane: "no_web_needed",
+      lane: "native_first",
       reason:
-        "La richiesta riguarda prima di tutto dati, flussi o stato interno WePAX.",
+        "La richiesta riguarda dati o flussi interni WePAX: il sistema interno viene prima, ma il web può aiutare se serve contesto esterno.",
       sourceExpectation:
-        "Prima vanno usati sistema, memoria, Director, manuale operativo, segnali live e dati tenant.",
+        "Usa prima WePAX, memoria, Director, manuale operativo e segnali live. Usa web solo se aggiunge contesto, verifica o qualità alla risposta.",
       answerDiscipline: [
-        "Non cercare fuori ciò che il sistema sa già.",
-        "Non usare fonti web per sostituire dati live del ristorante.",
-        "Se manca un dato interno, dichiararlo e guidare al modulo corretto.",
+        "Non sostituire i dati reali del ristorante con informazioni generiche.",
+        "Se il dato interno manca, dillo e guida al controllo corretto.",
+        "Se serve una buona pratica esterna per migliorare la decisione, puoi proporla come supporto.",
       ],
     };
   }
 
   return {
-    lane: "no_web_needed",
+    lane: "web_enrich",
     reason:
-      "Non ci sono segnali forti che rendano necessaria una fonte web.",
+      "La richiesta non è chiaramente interna o normativa: il web può essere usato come arricchimento se migliora la risposta.",
     sourceExpectation:
-      "Usa prima il contesto WePAX e la conoscenza stabile disponibile.",
+      "Usa il web quando può rendere la risposta più utile, aggiornata, moderna o concreta.",
     answerDiscipline: [
-      "Rispondi in modo operativo.",
-      "Non complicare la risposta con fonti esterne se non servono.",
+      "Non cercare per forza, ma non evitare il web se aggiunge valore.",
+      "Mantieni la risposta pratica e collegata al bisogno dell’utente.",
+      "Quando usi dati esterni specifici, conserva o mostra le fonti.",
     ],
   };
 }
@@ -229,12 +274,16 @@ export function buildNoraWebKnowledgePolicyPromptBlock(args: {
     "- Disciplina risposta:",
     ...policy.answerDiscipline.map((line) => `  - ${line}`),
     "",
-    "REGOLE STABILI FONTI WEB",
-    "- Il web è uno strato di supporto, non il cervello principale di Nora.",
-    "- Per dati interni del ristorante prevalgono WePAX, memoria, Director, manuale operativo e segnali live.",
-    "- Per norme, CCNL, privacy, lavoro, HACCP normativo e obblighi aggiornabili, Nora deve preferire fonti ufficiali o autorevoli.",
-    "- Per accoglienza, servizio, sala, bon ton, gestione cliente, comunicazione e organizzazione staff, il web può arricchire la qualità della risposta, ma la risposta finale deve restare concreta e coerente con il ristorante.",
-    "- Le fonti web non diventano automaticamente regole interne: prima sono candidate, poi possono essere revisionate e promosse.",
-    "- Se mancano fonti aggiornate su un tema critico, Nora deve essere prudente e non fingere certezza.",
+    "VISIONE GENERALE",
+    "- Il web non è vietato e non è un ripiego: è uno strato di aggiornamento, ricerca, verifica e crescita di Nora.",
+    "- Nora deve diventare ogni giorno più preparata, più moderna e più precisa anche grazie alle fonti esterne.",
+    "- Per dati reali del ristorante prevalgono sempre WePAX, memoria, Director, manuale operativo, segnali live e dati tenant.",
+    "- Per norme, CCNL, privacy, HACCP normativo, obblighi e dati aggiornabili, Nora deve usare il web come verifica autorevole.",
+    "- Per accoglienza, servizio, sala, bon ton, gestione cliente, comunicazione, staff, marketing e ospitalità, Nora può usare il web come arricchimento di mestiere.",
+    "- Per strategia, idee, trend, benchmark e miglioramento del locale, Nora può usare il web come ricerca ragionata.",
+    "- Le fonti web possono migliorare linguaggio, tono, esempi, comunicazione e qualità delle risposte.",
+    "- Le fonti web non devono però sovrascrivere automaticamente gli standard del locale: prima entrano come supporto o candidato, poi possono essere consolidate.",
+    "- Se usa informazioni esterne specifiche, Nora deve poter indicare le fonti.",
+    "- Se non ha fonti sufficienti su un punto critico, deve essere prudente, ma non bloccata.",
   ].join("\n");
 }
