@@ -394,7 +394,11 @@ async function sendPublicReservationEmailIfPossible(args: {
     reservationId: String(args.created?.id),
     method: "email" as const,
     recipientId: email,
+    audience: "customer" as const,
+    reservationKind: "service" as const,
     customerName: args.name,
+    customerPhone: args.created?.phone,
+    customerEmail: email,
     date: args.date,
     time: args.time,
     pax: args.pax,
@@ -433,6 +437,70 @@ async function sendPublicReservationEmailIfPossible(args: {
     cancelUrl: cancelUrl || null,
     whatsappShareUrl,
     telegramStartUrl,
+  };
+}
+
+async function sendStaffTelegramReservationNotificationIfPossible(args: {
+  sb: any;
+  created: any;
+  restaurantId: string;
+  restaurantName: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  date: string;
+  time: string;
+  pax: number;
+  areaName: string | null;
+  notes: string;
+  specialRequests: string;
+  reservationKind: "service" | "event";
+}) {
+  const recipientId = safeOneLine(
+    process.env.TELEGRAM_RESTAURANT_CHAT_ID ||
+      process.env.TELEGRAM_STAFF_CHAT_ID ||
+      process.env.TELEGRAM_CHAT_ID,
+  );
+
+  if (!recipientId) {
+    console.warn("[notify][telegram][staff] skipped: chat id mancante");
+    return {
+      ok: false,
+      method: "telegram" as const,
+      error:
+        "Chat ID Telegram staff mancante. Configura TELEGRAM_RESTAURANT_CHAT_ID.",
+    };
+  }
+
+  const payload = {
+    restaurantId: args.restaurantId,
+    reservationId: String(args.created?.id),
+    method: "telegram" as const,
+    recipientId,
+    audience: "staff" as const,
+    reservationKind: args.reservationKind,
+    customerName: args.name,
+    customerPhone: args.phone,
+    customerEmail: args.email,
+    date: args.date,
+    time: args.time,
+    pax: args.pax,
+    area: args.areaName || args.created?.area || args.created?.area_id || "",
+    notes: args.notes,
+    specialRequests: args.specialRequests,
+    restaurantName: args.restaurantName,
+    qrImageUrl: null,
+  };
+
+  const result = await sendReservationNotification(payload);
+
+  await logNotificationToDb(args.sb, payload, result);
+
+  return {
+    ok: result.ok,
+    method: result.method,
+    messageId: result.messageId,
+    error: result.error,
   };
 }
 
@@ -869,6 +937,24 @@ export async function POST(req: Request) {
       areaName: area_name,
     });
 
+    const staffTelegramNotification =
+      await sendStaffTelegramReservationNotificationIfPossible({
+        sb,
+        created,
+        restaurantId,
+        restaurantName,
+        name,
+        phone,
+        email,
+        date,
+        time,
+        pax,
+        areaName: area_name,
+        notes,
+        specialRequests: special_requests,
+        reservationKind: reservation_kind,
+      });
+
     console.log("[POST /api/public/reservations] SUCCESS", {
       reservation_id: (created as any).id,
       restaurant_id: restaurantId,
@@ -876,6 +962,7 @@ export async function POST(req: Request) {
       date,
       time,
       email_notification: emailNotification?.ok ?? null,
+      staff_telegram_notification: staffTelegramNotification?.ok ?? null,
       modify_url_ready: Boolean(emailNotification?.modifyUrl),
       cancel_url_ready: Boolean(emailNotification?.cancelUrl),
       duration_ms: Date.now() - startTime,
@@ -896,6 +983,7 @@ export async function POST(req: Request) {
         },
         notifications: {
           email: emailNotification,
+          staffTelegram: staffTelegramNotification,
         },
         capacity: {
           global: globalCap,

@@ -10,16 +10,31 @@ import {
 
 export type NotificationMethod = "telegram" | "whatsapp" | "email";
 
+export type NotificationAudience = "customer" | "staff";
+
+export type ReservationNotificationKind = "service" | "event";
+
 export type NotificationPayload = {
   restaurantId: string;
   reservationId: string;
   method: NotificationMethod;
   recipientId: string;
+
+  audience?: NotificationAudience;
+  reservationKind?: ReservationNotificationKind;
+
   customerName: string;
+  customerPhone?: string | null;
+  customerEmail?: string | null;
+
   date: string;
   time: string;
   pax: number;
   area?: string;
+
+  notes?: string | null;
+  specialRequests?: string | null;
+
   qrImageUrl?: string | null;
   checkInUrl?: string;
   modifyUrl?: string;
@@ -402,6 +417,49 @@ function buildTelegramCaption(payload: NotificationPayload): string {
   return lines.join("\n");
 }
 
+function buildStaffTelegramCaption(payload: NotificationPayload): string {
+  const restaurantName = escapeHtml(
+    safeOneLine(payload.restaurantName) || "il locale",
+  );
+  const customerName = escapeHtml(safeOneLine(payload.customerName) || "Cliente");
+  const customerPhone = escapeHtml(safeOneLine(payload.customerPhone));
+  const customerEmail = escapeHtml(safeOneLine(payload.customerEmail));
+  const date = escapeHtml(formatDateForUser(payload.date));
+  const time = escapeHtml(formatTimeForUser(payload.time));
+  const pax = Number(payload.pax) > 0 ? Number(payload.pax) : 1;
+  const area = escapeHtml(formatAreaForUser(payload.area));
+  const notes = escapeHtml(safeOneLine(payload.notes));
+  const specialRequests = escapeHtml(safeOneLine(payload.specialRequests));
+
+  const isEvent = payload.reservationKind === "event";
+
+  const title = isEvent
+    ? "🎉 Nuova richiesta evento"
+    : "🍽️ Nuova prenotazione";
+
+  const lines = [
+    `<b>${title}</b>`,
+    ``,
+    `<b>Locale:</b> ${restaurantName}`,
+    ``,
+    `📅 <b>Giorno:</b> ${date}`,
+    `🕒 <b>Ora:</b> ${time}`,
+    area ? `📍 <b>Area:</b> ${area}` : "",
+    `👤 <b>Nome:</b> ${customerName}`,
+    `👥 <b>Pax:</b> ${pax}`,
+    customerPhone ? `📞 <b>Telefono:</b> ${customerPhone}` : "",
+    customerEmail ? `✉️ <b>Email:</b> ${customerEmail}` : "",
+    notes ? `📝 <b>Note:</b> ${notes}` : "",
+    specialRequests ? `⭐ <b>Richieste:</b> ${specialRequests}` : "",
+    ``,
+    isEvent
+      ? `<i>Richiesta evento ricevuta dalla pagina pubblica.</i>`
+      : `<i>Prenotazione ricevuta dalla pagina pubblica.</i>`,
+  ].filter(Boolean);
+
+  return lines.join("\n");
+}
+
 function maskRecipient(
   method: NotificationMethod,
   recipientId: string,
@@ -450,7 +508,10 @@ async function sendReservationViaTelegram(
   }
 
   try {
-    const caption = buildTelegramCaption(payload);
+    const caption =
+      payload.audience === "staff"
+        ? buildStaffTelegramCaption(payload)
+        : buildTelegramCaption(payload);
 
     if (payload.qrImageUrl) {
       const photoResult = await sendTelegramPhotoWithCaption(
