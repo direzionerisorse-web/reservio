@@ -1435,7 +1435,7 @@ export default function AssistantWidget() {
     loadingRef.current = loading;
   }, [loading]);
 
-    useEffect(() => {
+  useEffect(() => {
     if (typeof window === "undefined") return;
 
     try {
@@ -3420,6 +3420,14 @@ export default function AssistantWidget() {
     }
   };
 
+  const hideAssistantToTab = useCallback(() => {
+    setDockState("hidden");
+  }, []);
+
+  const restoreAssistantAvatar = useCallback(() => {
+    setDockState("avatar");
+  }, []);
+
   const handleAssistantTriggerOpen = () => {
     if (suppressAssistantOpenClickRef.current) {
       suppressAssistantOpenClickRef.current = false;
@@ -3442,20 +3450,35 @@ export default function AssistantWidget() {
           onPointerUp={handleAssistantTriggerPointerEnd}
           onPointerCancel={handleAssistantTriggerPointerEnd}
         >
-          <button
-            type="button"
-            onClick={handleAssistantTriggerOpen}
-            aria-label={`Apri ${ASSISTANT_NAME}`}
-            title={
-              restaurantId
-                ? `Apri ${ASSISTANT_NAME}`
-                : "Seleziona un ristorante per iniziare"
-            }
-            className="group relative block border-0 bg-transparent p-0 shadow-none"
-          >
-            <div className="relative h-[108px] w-[88px]">
-              <div className="absolute inset-x-3 bottom-1 h-7 rounded-full bg-black/28 blur-xl transition-opacity group-hover:opacity-80" />
-              <Image
+          <div className="group relative h-[108px] w-[88px]">
+            <button
+              type="button"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                hideAssistantToTab();
+              }}
+              aria-label="Riduci Nora a linguetta"
+              title="Riduci Nora a linguetta"
+              className="absolute right-0 top-1 z-20 inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-100/20 bg-slate-950/70 text-amber-100/70 opacity-0 shadow-[0_10px_24px_rgba(0,0,0,0.32)] backdrop-blur-md transition-all duration-200 hover:border-amber-100/40 hover:text-amber-100 group-hover:opacity-100"
+            >
+              <PanelRightClose className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleAssistantTriggerOpen}
+              aria-label={`Apri ${ASSISTANT_NAME}`}
+              title={
+                restaurantId
+                  ? `Apri ${ASSISTANT_NAME}`
+                  : "Seleziona un ristorante per iniziare"
+              }
+              className="relative block h-full w-full border-0 bg-transparent p-0 shadow-none"
+            >
+              <div className="relative h-[108px] w-[88px]">
+                <div className="absolute inset-x-3 bottom-1 h-7 rounded-full bg-black/28 blur-xl transition-opacity group-hover:opacity-80" />
+                <Image
                 src="/avatars/nora.png"
                 alt={ASSISTANT_NAME}
                 fill
@@ -3468,30 +3491,45 @@ export default function AssistantWidget() {
                     : "opacity-55 grayscale-[0.08] drop-shadow-[0_10px_20px_rgba(0,0,0,0.22)]"
                 }`}
               />
-              {unseenCount > 0 ? (
-                <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full border border-white/30 bg-amber-400 px-1 text-[10px] font-bold text-slate-950 shadow-lg">
-                  {unseenCount > 9 ? "9+" : unseenCount}
-                </span>
-              ) : null}
-            </div>
-          </button>
+                {unseenCount > 0 ? (
+                  <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full border border-white/30 bg-amber-400 px-1 text-[10px] font-bold text-slate-950 shadow-lg">
+                    {unseenCount > 9 ? "9+" : unseenCount}
+                  </span>
+                ) : null}
+              </div>
+            </button>
+          </div>
         </div>
       )}
 
       {!open && dockState === "hidden" && (
-        <button
-          type="button"
-          data-wepax-assistant-trigger="true"
-          onClick={handleAssistantTriggerOpen}
-          aria-label={`Apri ${ASSISTANT_NAME}`}
-          title={`Apri ${ASSISTANT_NAME}`}
-          className="fixed right-0 top-1/2 z-[9999] flex h-14 w-8 -translate-y-1/2 items-center justify-center rounded-l-2xl border border-amber-200/18 bg-slate-950/45 text-[11px] font-bold text-amber-100/50 shadow-[0_18px_45px_rgba(0,0,0,0.28)] backdrop-blur-md opacity-35 transition-all duration-200 hover:w-10 hover:bg-slate-950/80 hover:text-amber-100 hover:opacity-100"
-        >
-          N
-          {unseenCount > 0 ? (
-            <span className="absolute -left-1 top-2 h-2.5 w-2.5 rounded-full bg-amber-300 shadow-[0_0_18px_rgba(252,211,77,0.75)]" />
-          ) : null}
-        </button>
+        <div className="fixed right-0 top-1/2 z-[9999] -translate-y-1/2">
+          <div className="group relative flex items-center justify-end">
+            <button
+              type="button"
+              onClick={restoreAssistantAvatar}
+              aria-label="Mostra Nora come avatar"
+              title="Mostra Nora come avatar"
+              className="absolute right-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-amber-100/18 bg-slate-950/72 text-amber-100/55 opacity-0 shadow-[0_12px_28px_rgba(0,0,0,0.30)] backdrop-blur-md transition-all duration-200 hover:border-amber-100/36 hover:text-amber-100 group-hover:opacity-100"
+            >
+              <PanelRightOpen className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              data-wepax-assistant-trigger="true"
+              onClick={handleAssistantTriggerOpen}
+              aria-label={`Apri ${ASSISTANT_NAME}`}
+              title={`Apri ${ASSISTANT_NAME}`}
+              className="relative flex h-14 w-8 items-center justify-center rounded-l-2xl border border-amber-200/18 bg-slate-950/45 text-[11px] font-bold text-amber-100/50 shadow-[0_18px_45px_rgba(0,0,0,0.28)] backdrop-blur-md opacity-35 transition-all duration-200 hover:w-10 hover:bg-slate-950/80 hover:text-amber-100 hover:opacity-100"
+            >
+              N
+              {unseenCount > 0 ? (
+                <span className="absolute -left-1 top-2 h-2.5 w-2.5 rounded-full bg-amber-300 shadow-[0_0_18px_rgba(252,211,77,0.75)]" />
+              ) : null}
+            </button>
+          </div>
+        </div>
       )}
 
       <AnimatePresence>
