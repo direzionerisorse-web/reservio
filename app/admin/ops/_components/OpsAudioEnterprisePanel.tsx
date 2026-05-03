@@ -41,13 +41,6 @@ type AutoResolved = {
   serviceDate: string; // YYYY-MM-DD
 };
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
-
-function isUuid(v: unknown): boolean {
-  return UUID_RE.test(String(v ?? "").trim());
-}
-
 function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
@@ -168,39 +161,6 @@ async function rpcGetOrCreateShiftToday(restaurantId: string): Promise<string> {
     try2.error?.message ||
     "Impossibile ottenere lo shift di oggi.";
   throw new Error(msg);
-}
-
-async function resolveRestaurantIdForOpsAudio(args: {
-  propRestaurantId?: string;
-  storeRestaurantId?: string | null;
-}): Promise<string | null> {
-  const fromProp = String(args.propRestaurantId || "").trim();
-  if (isUuid(fromProp)) return fromProp;
-
-  const fromStore = String(args.storeRestaurantId || "").trim();
-  if (isUuid(fromStore)) return fromStore;
-
-  const {
-    data: { session },
-    error: sessionErr,
-  } = await supabase.auth.getSession();
-
-  if (sessionErr) throw sessionErr;
-
-  const userId = session?.user?.id;
-  if (!userId) return null;
-
-  const { data, error } = await supabase
-    .from("restaurant_members")
-    .select("restaurant_id")
-    .eq("auth_user_id", userId)
-    .limit(1)
-    .maybeSingle();
-
-  if (error) throw error;
-
-  const restaurantId = String(data?.restaurant_id || "").trim();
-  return isUuid(restaurantId) ? restaurantId : null;
 }
 
 function getPlanCards(kind: Kind, jsonResult: unknown) {
@@ -1133,25 +1093,17 @@ export default function OpsAudioEnterprisePanel(props: {
     async function run() {
       setResErr(null);
 
+      const rId = (restaurantIdProp || storeRestaurantId || "").trim();
+      if (!rId) {
+        setResolved(null);
+        return;
+      }
+
+      const svc = (serviceDateProp || getRomeISODate()).trim();
+      const sId = (shiftIdProp || "").trim();
+
       setResBusy(true);
-
       try {
-        const rId = await resolveRestaurantIdForOpsAudio({
-          propRestaurantId: restaurantIdProp,
-          storeRestaurantId,
-        });
-
-        if (!alive) return;
-
-        if (!rId) {
-          setResolved(null);
-          setResErr("Ristorante non riconosciuto. Rientra nel sistema e riprova.");
-          return;
-        }
-
-        const svc = (serviceDateProp || getRomeISODate()).trim();
-        const sId = (shiftIdProp || "").trim();
-
         const shift = sId || (await rpcGetOrCreateShiftToday(rId));
         if (!alive) return;
         setResolved({ restaurantId: rId, shiftId: shift, serviceDate: svc });
