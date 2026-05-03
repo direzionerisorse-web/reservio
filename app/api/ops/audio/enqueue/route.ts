@@ -57,9 +57,11 @@ function getTokenFromCookies(req: Request): string | null {
 
   const parts = raw.split(";").map((p) => p.trim());
   const cookieMap: Record<string, string> = {};
+
   for (const p of parts) {
     const idx = p.indexOf("=");
     if (idx === -1) continue;
+
     const k = p.slice(0, idx).trim();
     const v = p.slice(idx + 1).trim();
     cookieMap[k] = v;
@@ -76,10 +78,12 @@ function getTokenFromCookies(req: Request): string | null {
   const authTokenKey = Object.keys(cookieMap).find(
     (k) => k.startsWith("sb-") && k.endsWith("-auth-token"),
   );
+
   if (authTokenKey) {
     try {
       const decoded = decodeURIComponent(cookieMap[authTokenKey]);
       const arr = JSON.parse(decoded);
+
       if (Array.isArray(arr) && typeof arr[0] === "string") return arr[0];
     } catch {
       // ignore
@@ -93,6 +97,7 @@ async function readBodyJson(req: Request): Promise<any | null> {
   try {
     const raw = await req.text();
     if (!raw || !raw.trim()) return null;
+
     const cleaned = raw.replace(/^\uFEFF/, "").trim();
     return JSON.parse(cleaned);
   } catch {
@@ -104,6 +109,7 @@ function normalizeKind(v: any): Kind | null {
   const s = String(v ?? "")
     .trim()
     .toLowerCase();
+
   if (s === "briefing" || s === "debrief") return s as Kind;
   return null;
 }
@@ -112,33 +118,39 @@ function normalizeLang(v: any): Lang | null {
   const s = String(v ?? "")
     .trim()
     .toLowerCase();
+
   if (!s) return null;
-  if (s === "auto" || s === "it" || s === "en" || s === "fr" || s === "es")
+  if (s === "auto" || s === "it" || s === "en" || s === "fr" || s === "es") {
     return s as Lang;
+  }
+
   return null;
 }
 
 function getFunctionsBaseFromSupabaseUrl(supabaseUrl: string): string {
   const m = supabaseUrl.match(/^https:\/\/([a-z0-9-]+)\.supabase\.co\/?$/i);
   if (m?.[1]) return `https://${m[1]}.functions.supabase.co`;
+
   return supabaseUrl.replace(/\/$/, "") + "/functions/v1";
 }
 
 const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
 
 export async function POST(req: Request) {
   try {
     const supabaseUrl = getSupabaseUrl();
-    if (!supabaseUrl)
+    if (!supabaseUrl) {
       return json({ ok: false, error: "Missing SUPABASE_URL" }, 500);
+    }
 
     const serviceRoleKey = getServiceRoleKey();
-    if (!serviceRoleKey)
+    if (!serviceRoleKey) {
       return json(
         { ok: false, error: "Missing SUPABASE_SERVICE_ROLE_KEY (server only)" },
         500,
       );
+    }
 
     const isProd = process.env.NODE_ENV === "production";
     const expectedSecret = (
@@ -170,10 +182,14 @@ export async function POST(req: Request) {
     const body = ((await readBodyJson(req)) || {}) as EnqueueBody;
 
     const providedSecret = String(body.secret || qSecret || "").trim();
-    if (isProd && expectedSecret) {
-      if (!providedSecret || providedSecret !== expectedSecret) {
-        return json({ ok: false, error: "Unauthorized (bad secret)" }, 401);
-      }
+
+    const hasValidSecret =
+      Boolean(expectedSecret) &&
+      Boolean(providedSecret) &&
+      providedSecret === expectedSecret;
+
+    if (isProd && expectedSecret && providedSecret && !hasValidSecret) {
+      return json({ ok: false, error: "Unauthorized (bad secret)" }, 401);
     }
 
     const restaurantId = (
@@ -201,25 +217,35 @@ export async function POST(req: Request) {
       }
     }
 
-    if (!restaurantId)
+    if (!restaurantId) {
       return json({ ok: false, error: "Missing restaurantId" }, 400);
-    if (!UUID_RE.test(restaurantId))
+    }
+
+    if (!UUID_RE.test(restaurantId)) {
       return json(
         { ok: false, error: "Invalid restaurantId (uuid required)" },
         400,
       );
+    }
 
-    if (!shiftId) return json({ ok: false, error: "Missing shiftId" }, 400);
-    if (!UUID_RE.test(shiftId))
+    if (!shiftId) {
+      return json({ ok: false, error: "Missing shiftId" }, 400);
+    }
+
+    if (!UUID_RE.test(shiftId)) {
       return json({ ok: false, error: "Invalid shiftId (uuid required)" }, 400);
+    }
 
-    if (!kind)
+    if (!kind) {
       return json(
         { ok: false, error: "Missing/invalid kind (briefing|debrief)" },
         400,
       );
-    if (!audioObjectPath)
+    }
+
+    if (!audioObjectPath) {
       return json({ ok: false, error: "Missing audioObjectPath" }, 400);
+    }
 
     const token = getBearerToken(req) || getTokenFromCookies(req);
     const anonKey = getAnonKey();
@@ -235,9 +261,9 @@ export async function POST(req: Request) {
 
     let requestedBy: string | null = null;
 
-    if (!expectedSecret) {
+    if (!hasValidSecret) {
       if (!token) {
-        if (isProd)
+        if (isProd) {
           return json(
             {
               ok: false,
@@ -245,8 +271,9 @@ export async function POST(req: Request) {
             },
             401,
           );
+        }
       } else {
-        if (!anonKey)
+        if (!anonKey) {
           return json(
             {
               ok: false,
@@ -254,6 +281,7 @@ export async function POST(req: Request) {
             },
             500,
           );
+        }
 
         const supaAnon = createClient(supabaseUrl, anonKey, {
           auth: {
@@ -265,11 +293,13 @@ export async function POST(req: Request) {
 
         const { data: userData, error: userErr } =
           await supaAnon.auth.getUser(token);
-        if (userErr || !userData?.user)
+
+        if (userErr || !userData?.user) {
           return json(
             { ok: false, error: userErr?.message || "Unauthorized" },
             401,
           );
+        }
 
         requestedBy = userData.user.id;
 
@@ -297,9 +327,13 @@ export async function POST(req: Request) {
       json_result: null,
     };
 
-    if (inputText && inputText.trim())
+    if (inputText && inputText.trim()) {
       insertPayload.input_text = inputText.trim();
-    if (requestedBy) insertPayload.created_by_auth_user_id = requestedBy;
+    }
+
+    if (requestedBy) {
+      insertPayload.created_by_auth_user_id = requestedBy;
+    }
 
     const { data: job, error: insErr } = await supaService
       .from("ops_audio_jobs")
