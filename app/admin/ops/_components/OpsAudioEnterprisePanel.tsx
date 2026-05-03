@@ -572,26 +572,9 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
         inputText: note?.trim() || null,
       };
 
-      const {
-        data: { session },
-        error: sessionErr,
-      } = await supabase.auth.getSession();
-
-      if (sessionErr) throw sessionErr;
-
-      const accessToken = session?.access_token;
-      if (!accessToken) {
-        throw new Error(
-          "Sessione scaduta. Rientra nel sistema e riprova.",
-        );
-      }
-
       const r = await fetch("/api/ops/audio/enqueue", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
+        headers: { "Content-Type": "application/json" },
         cache: "no-store",
         body: JSON.stringify(payload),
       });
