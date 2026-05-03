@@ -45,6 +45,59 @@ export function TimeDivider({ label }: { label: string }) {
   );
 }
 
+function AssistantReadableText({ value }: { value: string }) {
+  const lines = String(value || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line, index, list) => {
+      if (line) return true;
+      return Boolean(list[index - 1] || list[index + 1]);
+    });
+
+  if (!lines.length) return null;
+
+  return (
+    <div className="space-y-2.5">
+      {lines.map((line, index) => {
+        const isBullet = /^[-•]\s+/.test(line);
+        const cleanedLine = isBullet ? line.replace(/^[-•]\s+/, "").trim() : line;
+        const isShortHeading =
+          !isBullet &&
+          cleanedLine.length <= 54 &&
+          /[:：]$/.test(cleanedLine);
+
+        if (!cleanedLine) {
+          return <div key={`gap-${index}`} className="h-1" />;
+        }
+
+        if (isBullet) {
+          return (
+            <div
+              key={`${cleanedLine}-${index}`}
+              className="flex gap-2.5 leading-[1.65]"
+            >
+              <span className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500/80" />
+              <span className="min-w-0 break-words">{cleanedLine}</span>
+            </div>
+          );
+        }
+
+        return (
+          <p
+            key={`${cleanedLine}-${index}`}
+            className={[
+              "break-words leading-[1.72]",
+              isShortHeading ? "font-semibold text-slate-900" : "",
+            ].join(" ")}
+          >
+            {cleanedLine}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 export function MessageBubble({
   role,
   isSystem = false,
@@ -64,6 +117,11 @@ export function MessageBubble({
     typeof children === "string" && !isUser && cleanAssistantTextForDisplay
       ? cleanAssistantTextForDisplay(children)
       : children;
+
+  const assistantTextContent =
+    !isUser && typeof renderedContent === "string"
+      ? renderedContent
+      : "";
 
   const timeLabel = timestamp ? formatMessageTime(timestamp) : "";
   const hasPrimaryCta =
@@ -88,7 +146,7 @@ export function MessageBubble({
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className={isUser ? "max-w-[76%]" : "max-w-[78%]"}>
+      <div className={isUser ? "max-w-[74%]" : "max-w-[72%]"}>
         <div
           className={`flex items-end gap-2 ${
             isUser ? "justify-end" : "justify-start"
@@ -120,13 +178,17 @@ export function MessageBubble({
 
             <div
               className={[
-                "whitespace-pre-wrap break-words",
+                "break-words",
                 isUser
-                  ? "text-[15px] font-medium tracking-[-0.01em]"
+                  ? "whitespace-pre-wrap text-[15px] font-medium tracking-[-0.01em]"
                   : "text-[15px] font-normal tracking-[-0.01em]",
               ].join(" ")}
             >
-              {renderedContent}
+              {assistantTextContent ? (
+                <AssistantReadableText value={assistantTextContent} />
+              ) : (
+                renderedContent
+              )}
             </div>
 
             <div

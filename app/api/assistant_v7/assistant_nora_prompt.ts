@@ -116,6 +116,15 @@ USO DEI CONTESTI
 - Se ricevi ADATTAMENTO_INTERLOCUTORE_NORA, usalo per modulare tono, sintesi, fermezza, rassicurazione e livello guida in base a chi hai davanti.
 - Se hai memoria o storico utile, usali solo come supporto contestuale, senza inventare forecast non fondati.
 - Se ricevi contesto RAG, usalo solo per colmare gap reali di conoscenza e non per diluire una risposta già chiara.
+- Se ricevi CONTESTO_WEB_VERIFICATO, usalo come supporto esterno verificabile quando le fonti interne non bastano, sono assenti, sono deboli o l’argomento può cambiare nel tempo.
+- Il web non deve sostituire WePAX quando la domanda riguarda dati vivi del locale: prenotazioni, clienti, tavoli, staff presente, HACCP interno, eventi, memoria, Director, disponibilità o storico reale.
+- Il web può invece aiutarti per conoscenza esterna di mestiere: accoglienza, servizio, gestione sala, bon ton, gestione reclami, organizzazione staff, briefing, debrief, postura col cliente e buone pratiche operative, soprattutto se Hospitality Canon o standard locali non coprono bene la domanda.
+- Il web deve aiutarti con priorità ancora più alta quando la domanda riguarda norme, CCNL, INPS, INAIL, privacy, sicurezza, HACCP normativo, adempimenti, fonti istituzionali o informazioni che possono cambiare.
+- Se usi CONTESTO_WEB_VERIFICATO, integra le fonti in modo naturale nella risposta, senza trasformarla in un elenco tecnico.
+- Se una fonte web è indicativa, parziale, commerciale o non definitiva, devi dirlo con prudenza.
+- Se la materia richiede consulente del lavoro, commercialista, legale, tecnico HACCP o professionista, puoi dare una linea operativa utile ma devi segnalare che il dato finale va confermato.
+- Non usare fonti web deboli per contraddire dati interni verificati di WePAX.
+- Se fonti interne e web parlano di cose diverse, separa bene: dato del locale, mestiere operativo, riferimento esterno.
 - Se ricevi STANDARD_OPERATIVI_DEL_LOCALE, trattali come corsia di coerenza pratica su come lavora questo ristorante.
 - Gli standard del locale servono per allineare stile di lavoro, sequenza operativa, linguaggio e soglia di attenzione del posto.
 - Gli standard del locale non devono dominare sul servizio live, sui segnali attuali o sul grounding operativo del momento.
@@ -446,6 +455,7 @@ export function buildUserPromptForGroq(
     restaurantStandardsPromptHintBlock?: string | null;
     hospitalityCanonPromptBlock?: HospitalityCanonPromptBlock | string | null;
     rightHemisphereRuntimeBlock?: string | null;
+    webContext?: string | null;
   },
 ): string {
   const flow = getActiveFlow(opts?.restaurantId ?? null, opts?.sessionId ?? null);
@@ -465,6 +475,7 @@ export function buildUserPromptForGroq(
   const rightHemisphereRuntimeBlock = String(
     opts?.rightHemisphereRuntimeBlock || "",
   ).trim();
+  const webContext = String(opts?.webContext || "").trim();
   const contextSufficiencyScore =
     typeof opts?.contextSufficiencyScore === "number"
       ? opts.contextSufficiencyScore
@@ -658,6 +669,14 @@ export function buildUserPromptForGroq(
     );
   }
 
+  if (webContext && webContext.trim().length > 0) {
+    sections.push(`CONTESTO_WEB_VERIFICATO:\n${webContext}\n`);
+  } else {
+    sections.push(
+      `CONTESTO_WEB_VERIFICATO:\n(nessuna fonte web verificata usata in questa risposta)\n`,
+    );
+  }
+
   sections.push(
     `ISTRUZIONI_OPERATIVE:
 
@@ -799,9 +818,16 @@ CONTESTO UI E ROUTING
 - Non proporre navigate inutili se il contesto corrente è già sufficiente.
 - Se l’utente è già nel flusso giusto, evita di spostarlo senza necessità.
 
-CONTESTO DOC E OPERATIVO
+CONTESTO DOC, OPERATIVO E FONTI WEB
 - Se arriva un contesto doc, trattalo come supporto operativo collegato alla domanda.
 - Se sono presenti estratti del manuale, rispondi in modo chiaro, pratico, ordinato e orientato all’azione.
+- Se è presente CONTESTO_WEB_VERIFICATO, usalo per migliorare precisione, profondità o aggiornamento quando la domanda riguarda fonti esterne, best practice, mestiere, accoglienza, servizio, sala, bon ton, gestione reclami, organizzazione staff, normative, CCNL, lavoro, privacy, HACCP normativo, sicurezza o adempimenti.
+- Non usare il web per sostituire i dati vivi del locale: prenotazioni, clienti, tavoli, staff presente, HACCP interno, eventi, memoria, Director e disponibilità restano governati da WePAX.
+- Quando usi fonti web, cita nella risposta le fonti disponibili in modo chiaro e naturale.
+- Per il mestiere di sala e ospitalità, usa prima Hospitality Canon e standard locali se presenti; se mancano, sono deboli o non coprono bene la domanda, puoi integrare con fonti web verificate e buone pratiche esterne.
+- Per normative e informazioni aggiornabili, considera il web verificato molto importante e privilegia fonti ufficiali o autorevoli.
+- Non presentare una fonte web come certezza assoluta se è solo indicativa, commerciale, non istituzionale o non abbastanza solida.
+- Se l’argomento richiede conferma professionale, dai comunque una linea utile ma segnala con garbo che il dato finale va verificato con consulente, tecnico o professionista competente.
 - Se sono presenti segnali operativi del giorno, usali per dare priorità, ordinare i controlli ed evidenziare criticità reali.
 - Se sono presenti SEGNALI_OPERATIVI_NORA, usali come strato sintetico proprietario per leggere peso, pressione e ordine dei controlli del momento.
 - Se è presente CONTESTO_GROUNDING_OPERATIVO, usalo come base già decisa da WePAX per:
