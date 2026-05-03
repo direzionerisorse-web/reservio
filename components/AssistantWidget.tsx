@@ -105,6 +105,7 @@ import {
 type InputOrigin = "text" | "voice";
 type PanelWidthMode = "default" | "wide";
 type WidgetViewMode = "dock" | "focus";
+type AssistantDockState = "avatar" | "hidden";
 
 type AssistantAction =
   | { type: "navigate"; target: string }
@@ -243,10 +244,11 @@ const ASSISTANT_WIDGET_FLOATING_POSITION_KEY =
   "wepax:assistant-widget:floating-position:v1";
 const ASSISTANT_WIDGET_VOICE_NAME_KEY = "wepax:nora:voice-name:v1";
 const NORA_PREFERRED_BROWSER_VOICE_HINT = "google italiano";
-const ASSISTANT_WIDGET_TRIGGER_WIDTH = 152;
-const ASSISTANT_WIDGET_TRIGGER_HEIGHT = 190;
+const ASSISTANT_WIDGET_TRIGGER_WIDTH = 88;
+const ASSISTANT_WIDGET_TRIGGER_HEIGHT = 108;
 const ASSISTANT_WIDGET_TRIGGER_MARGIN = 12;
 const ASSISTANT_WIDGET_LONG_PRESS_MS = 420;
+const ASSISTANT_WIDGET_DOCK_STATE_KEY = "wepax:nora:dock-state:v1";
 
 function escapeRegExp(input: string) {
   return String(input).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -731,6 +733,16 @@ function buildWelcomeMessage(): ChatMessage {
 function buildAssistantWidgetSessionStorageKey(restaurantId?: string | null) {
   const rid = String(restaurantId || "").trim() || "none";
   return `${ASSISTANT_WIDGET_SESSION_KEY}:${rid}`;
+}
+function readAssistantDockState(): AssistantDockState {
+  if (typeof window === "undefined") return "avatar";
+
+  try {
+    const saved = window.localStorage.getItem(ASSISTANT_WIDGET_DOCK_STATE_KEY);
+    return saved === "hidden" ? "hidden" : "avatar";
+  } catch {
+    return "avatar";
+  }
 }
 
 function buildGuidedAssistantNote(opts: {
@@ -1297,6 +1309,9 @@ export default function AssistantWidget() {
   );
 
   const [open, setOpen] = useState(false);
+  const [dockState, setDockState] = useState<AssistantDockState>(() =>
+    readAssistantDockState(),
+  );
   const [floatingPosition, setFloatingPosition] = useState(() =>
     getAssistantDefaultFloatingPosition(),
   );
@@ -1419,6 +1434,16 @@ export default function AssistantWidget() {
   useEffect(() => {
     loadingRef.current = loading;
   }, [loading]);
+
+    useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    try {
+      window.localStorage.setItem(ASSISTANT_WIDGET_DOCK_STATE_KEY, dockState);
+    } catch {
+      //
+    }
+  }, [dockState]);
 
   useEffect(() => {
     voiceSessionActiveRef.current = voiceSessionActive;
@@ -3144,8 +3169,17 @@ export default function AssistantWidget() {
     void sendMessage(qc.cmd);
   };
 
-  const closeWidget = useCallback(() => {
+  const minimizeWidget = useCallback(() => {
     hardResetVoiceState();
+    setDockState("avatar");
+    setOpen(false);
+    setViewMode("dock");
+    setShowUtilityBar(false);
+  }, [hardResetVoiceState]);
+
+  const hideWidget = useCallback(() => {
+    hardResetVoiceState();
+    setDockState("hidden");
     setOpen(false);
     setViewMode("dock");
     setShowUtilityBar(false);
@@ -3212,6 +3246,13 @@ export default function AssistantWidget() {
       tone: "layout",
     },
     {
+      icon: Minimize2,
+      title: "Riduci Nora",
+      onClick: minimizeWidget,
+      active: false,
+      tone: "layout",
+    },
+    {
       icon: Eraser,
       title: "Pulisci",
       onClick: handleClear,
@@ -3220,8 +3261,8 @@ export default function AssistantWidget() {
     },
     {
       icon: X,
-      title: "Chiudi",
-      onClick: closeWidget,
+      title: "Nascondi Nora",
+      onClick: hideWidget,
       active: false,
       tone: "danger",
     },
@@ -3385,12 +3426,13 @@ export default function AssistantWidget() {
       return;
     }
 
+    setDockState("avatar");
     setOpen(true);
   };
 
   return (
     <>
-      {!open && (
+      {!open && dockState === "avatar" && (
         <div
           data-wepax-assistant-trigger="true"
           className="fixed z-[9999] touch-none select-none"
@@ -3411,23 +3453,45 @@ export default function AssistantWidget() {
             }
             className="group relative block border-0 bg-transparent p-0 shadow-none"
           >
-            <div className="relative h-[190px] w-[152px]">
+            <div className="relative h-[108px] w-[88px]">
+              <div className="absolute inset-x-3 bottom-1 h-7 rounded-full bg-black/28 blur-xl transition-opacity group-hover:opacity-80" />
               <Image
                 src="/avatars/nora.png"
                 alt={ASSISTANT_NAME}
                 fill
                 priority
-                sizes="152px"
+                sizes="88px"
                 draggable={false}
-                className={`select-none object-contain transition-transform duration-200 ${
+                className={`select-none object-contain transition-all duration-200 ${
                   restaurantId
-                    ? "opacity-100 drop-shadow-[0_22px_42px_rgba(0,0,0,0.34)] group-hover:scale-[1.02]"
-                    : "opacity-68 grayscale-[0.08] drop-shadow-[0_12px_24px_rgba(0,0,0,0.24)]"
+                    ? "opacity-95 drop-shadow-[0_14px_28px_rgba(0,0,0,0.30)] group-hover:scale-[1.035] group-hover:opacity-100"
+                    : "opacity-55 grayscale-[0.08] drop-shadow-[0_10px_20px_rgba(0,0,0,0.22)]"
                 }`}
               />
+              {unseenCount > 0 ? (
+                <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full border border-white/30 bg-amber-400 px-1 text-[10px] font-bold text-slate-950 shadow-lg">
+                  {unseenCount > 9 ? "9+" : unseenCount}
+                </span>
+              ) : null}
             </div>
           </button>
         </div>
+      )}
+
+      {!open && dockState === "hidden" && (
+        <button
+          type="button"
+          data-wepax-assistant-trigger="true"
+          onClick={handleAssistantTriggerOpen}
+          aria-label={`Apri ${ASSISTANT_NAME}`}
+          title={`Apri ${ASSISTANT_NAME}`}
+          className="fixed right-0 top-1/2 z-[9999] flex h-14 w-8 -translate-y-1/2 items-center justify-center rounded-l-2xl border border-amber-200/18 bg-slate-950/45 text-[11px] font-bold text-amber-100/50 shadow-[0_18px_45px_rgba(0,0,0,0.28)] backdrop-blur-md opacity-35 transition-all duration-200 hover:w-10 hover:bg-slate-950/80 hover:text-amber-100 hover:opacity-100"
+        >
+          N
+          {unseenCount > 0 ? (
+            <span className="absolute -left-1 top-2 h-2.5 w-2.5 rounded-full bg-amber-300 shadow-[0_0_18px_rgba(252,211,77,0.75)]" />
+          ) : null}
+        </button>
       )}
 
       <AnimatePresence>
