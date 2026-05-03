@@ -1,66 +1,108 @@
 // app/api/interactions/log/route.ts
 import { NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-export const runtime = "nodejs"; // IMPORTANTISSIMO
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function safeText(v: unknown, max = 12000): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  if (!s) return null;
+  return s.slice(0, max);
+}
+
+function safeJsonObject(v: unknown): Record<string, unknown> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  return v as Record<string, unknown>;
+}
+
+function isUuid(v: unknown): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(
+    String(v ?? "").trim(),
+  );
+}
+
+function readRestaurantId(context: Record<string, unknown> | null): string | null {
+  const candidates = [
+    context?.restaurantId,
+    context?.restaurant_id,
+    context?.activeRestaurantId,
+    context?.active_restaurant_id,
+  ];
+
+  for (const candidate of candidates) {
+    const value = String(candidate ?? "").trim();
+    if (isUuid(value)) return value;
+  }
+
+  return null;
+}
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
 
-    const { userMessage, aiResponse, timestamp, userFeedback, context } = body;
-
-    if (!userMessage || !timestamp) {
+    if (!body || typeof body !== "object") {
       return NextResponse.json(
-        { error: "userMessage e timestamp sono obbligatori" },
+        { ok: false, error: "Payload log non valido." },
         { status: 400 },
       );
     }
 
-    const supabaseUrl =
-      process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseKey =
-      process.env.SUPABASE_ANON_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const userMessage = safeText((body as any).userMessage);
+    const aiResponse = safeText((body as any).aiResponse);
+    const userFeedback = safeText((body as any).userFeedback, 2000);
+    const context = safeJsonObject((body as any).context);
+    const timestampRaw = safeText((body as any).timestamp, 200);
 
-    if (!supabaseUrl || !supabaseKey) {
-      console.error("Variabili Supabase mancanti");
+    if (!userMessage || !timestampRaw) {
       return NextResponse.json(
-        { error: "Variabili Supabase mancanti" },
+        { ok: false, error: "userMessage e timestamp sono obbligatori." },
+        { status: 400 },
+      );
+    }
+
+    const createdAt = new Date(timestampRaw);
+    if (Number.isNaN(createdAt.getTime())) {
+      return NextResponse.json(
+        { ok: false, error: "timestamp non valido." },
+        { status: 400 },
+      );
+    }
+
+    const sb = supabaseAdmin();
+    if (!sb) {
+      return NextResponse.json(
+        { ok: false, error: "Supabase admin non disponibile." },
         { status: 500 },
       );
     }
 
-    const res = await fetch(`${supabaseUrl}/rest/v1/interaction_logs`, {
-      method: "POST",
-      headers: {
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
-        "Content-Type": "application/json",
-        Prefer: "return=minimal",
-      },
-      body: JSON.stringify({
-        user_message: userMessage,
-        ai_response: aiResponse ?? null,
-        created_at: new Date(timestamp).toISOString(),
-        user_feedback: userFeedback ?? null,
-        context: context ?? null,
-      }),
+    const restaurantId = readRestaurantId(context);
+
+    const { error } = await sb.from("interaction_logs").insert({
+      user_message: userMessage,
+      ai_response: aiResponse,
+      created_at: createdAt.toISOString(),
+      user_feedback: userFeedback,
+      context,
+      restaurant_id: restaurantId,
     });
 
-    if (!res.ok) {
-      const text = await res.text();
-      console.error("SUPABASE ERROR:", text);
+    if (error) {
+      console.error("[api/interactions/log] insert error:", error.message);
       return NextResponse.json(
-        { error: "Errore nel salvataggio dei log", details: text },
+        { ok: false, error: "Errore nel salvataggio dei log." },
         { status: 500 },
       );
     }
 
     return NextResponse.json({ ok: true });
   } catch (err: any) {
-    console.error("LOG ERROR:", err);
+    console.error("[api/interactions/log] error:", err);
     return NextResponse.json(
-      { error: "Errore interno log", details: String(err) },
+      { ok: false, error: "Errore interno log." },
       { status: 500 },
     );
   }
