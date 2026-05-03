@@ -15,6 +15,7 @@ import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adapta
 import { sanitizeUiContext } from "./assistant_ui_context";
 import { buildNoraRuntimePrompt } from "./nora_runtime_prompt";
 import type { HospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
+import { buildNoraWebKnowledgePolicyPromptBlock } from "./assistant_nora_web_policy";
 
 export type AssistantUiContext = {
   pathname: string;
@@ -481,10 +482,17 @@ export function buildUserPromptForGroq(
       ? opts.contextSufficiencyScore
       : null;
 
-  const sections: string[] = [];
+  const currentDomain = inferWepaxCurrentDomain(uiContext);
+const noraWebPolicyPromptBlock = buildNoraWebKnowledgePolicyPromptBlock({
+  userMessage,
+  currentDomain,
+});
 
-  sections.push(`MESSAGGIO_UTENTE:\n${userMessage}\n`);
-  sections.push(`INTENT_EURISTICO:\n${JSON.stringify(parsed, null, 2)}\n`);
+const sections: string[] = [];
+
+sections.push(`MESSAGGIO_UTENTE:\n${userMessage}\n`);
+sections.push(`INTENT_EURISTICO:\n${JSON.stringify(parsed, null, 2)}\n`);
+sections.push(`${noraWebPolicyPromptBlock}\n`);
   sections.push(
     `${buildWepaxNativeContextBlock({
       uiContext,
