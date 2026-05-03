@@ -84,9 +84,7 @@ function getTokenFromCookies(req: Request): string | null {
       const decoded = decodeURIComponent(cookieMap[authTokenKey]);
       const arr = JSON.parse(decoded);
 
-      if (Array.isArray(arr) && typeof arr[0] === "string") {
-        return arr[0];
-      }
+      if (Array.isArray(arr) && typeof arr[0] === "string") return arr[0];
     } catch {
       // ignore
     }
@@ -122,7 +120,6 @@ function normalizeLang(v: any): Lang | null {
     .toLowerCase();
 
   if (!s) return null;
-
   if (s === "auto" || s === "it" || s === "en" || s === "fr" || s === "es") {
     return s as Lang;
   }
@@ -139,10 +136,6 @@ function getFunctionsBaseFromSupabaseUrl(supabaseUrl: string): string {
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
-
-function isUuid(v: unknown): boolean {
-  return UUID_RE.test(String(v ?? "").trim());
-}
 
 export async function POST(req: Request) {
   try {
@@ -224,6 +217,36 @@ export async function POST(req: Request) {
       }
     }
 
+    if (!restaurantId) {
+      return json({ ok: false, error: "Missing restaurantId" }, 400);
+    }
+
+    if (!UUID_RE.test(restaurantId)) {
+      return json(
+        { ok: false, error: "Invalid restaurantId (uuid required)" },
+        400,
+      );
+    }
+
+    if (!shiftId) {
+      return json({ ok: false, error: "Missing shiftId" }, 400);
+    }
+
+    if (!UUID_RE.test(shiftId)) {
+      return json({ ok: false, error: "Invalid shiftId (uuid required)" }, 400);
+    }
+
+    if (!kind) {
+      return json(
+        { ok: false, error: "Missing/invalid kind (briefing|debrief)" },
+        400,
+      );
+    }
+
+    if (!audioObjectPath) {
+      return json({ ok: false, error: "Missing audioObjectPath" }, 400);
+    }
+
     const token = getBearerToken(req) || getTokenFromCookies(req);
     const anonKey = getAnonKey();
 
@@ -237,7 +260,6 @@ export async function POST(req: Request) {
     });
 
     let requestedBy: string | null = null;
-    let resolvedRestaurantId = restaurantId;
 
     if (!hasValidSecret) {
       if (!token) {
@@ -281,38 +303,10 @@ export async function POST(req: Request) {
 
         requestedBy = userData.user.id;
 
-        if (!isUuid(resolvedRestaurantId)) {
-          const { data: firstMember, error: firstMemberErr } = await supaService
-            .from("restaurant_members")
-            .select("restaurant_id")
-            .eq("auth_user_id", requestedBy)
-            .limit(1)
-            .maybeSingle();
-
-          if (firstMemberErr) {
-            return json({ ok: false, error: firstMemberErr.message }, 403);
-          }
-
-          const fallbackRestaurantId = String(
-            firstMember?.restaurant_id || "",
-          ).trim();
-
-          if (isUuid(fallbackRestaurantId)) {
-            resolvedRestaurantId = fallbackRestaurantId;
-          }
-        }
-
-        if (!isUuid(resolvedRestaurantId)) {
-          return json(
-            { ok: false, error: "Invalid restaurantId (uuid required)" },
-            400,
-          );
-        }
-
         const { data: member, error: memErr } = await supaService
           .from("restaurant_members")
           .select("id")
-          .eq("restaurant_id", resolvedRestaurantId)
+          .eq("restaurant_id", restaurantId)
           .eq("auth_user_id", requestedBy)
           .maybeSingle();
 
@@ -321,38 +315,8 @@ export async function POST(req: Request) {
       }
     }
 
-    if (!resolvedRestaurantId) {
-      return json({ ok: false, error: "Missing restaurantId" }, 400);
-    }
-
-    if (!isUuid(resolvedRestaurantId)) {
-      return json(
-        { ok: false, error: "Invalid restaurantId (uuid required)" },
-        400,
-      );
-    }
-
-    if (!shiftId) {
-      return json({ ok: false, error: "Missing shiftId" }, 400);
-    }
-
-    if (!isUuid(shiftId)) {
-      return json({ ok: false, error: "Invalid shiftId (uuid required)" }, 400);
-    }
-
-    if (!kind) {
-      return json(
-        { ok: false, error: "Missing/invalid kind (briefing|debrief)" },
-        400,
-      );
-    }
-
-    if (!audioObjectPath) {
-      return json({ ok: false, error: "Missing audioObjectPath" }, 400);
-    }
-
     const insertPayload: Record<string, any> = {
-      restaurant_id: resolvedRestaurantId,
+      restaurant_id: restaurantId,
       shift_id: shiftId,
       kind,
       lang: lang === "auto" ? null : lang,
@@ -381,7 +345,7 @@ export async function POST(req: Request) {
 
     const functionsBase = getFunctionsBaseFromSupabaseUrl(supabaseUrl);
     const workerUrl = `${functionsBase.replace(/\/$/, "")}/ops-audio-worker?restaurantId=${encodeURIComponent(
-      resolvedRestaurantId,
+      restaurantId,
     )}`;
 
     let kickOk = false;
@@ -396,8 +360,8 @@ export async function POST(req: Request) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          restaurantId: resolvedRestaurantId,
-          restaurant_id: resolvedRestaurantId,
+          restaurantId,
+          restaurant_id: restaurantId,
           shiftId,
           shift_id: shiftId,
           kind,
