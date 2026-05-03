@@ -1684,18 +1684,11 @@ function ReservationFormPanel({
   const dayLabel = getDayOfWeekLabel(dateObj.getDay());
 
   const timeOptions = useMemo(() => {
-    const lunch = generateTimeGrid(
-      restaurantSettings.lunch_start_time,
-      restaurantSettings.lunch_end_time,
-    );
-    const dinner = generateTimeGrid(
-      restaurantSettings.evening_start_time,
-      restaurantSettings.evening_end_time,
-    );
+    const all = timeSlots
+      .map((slot) => hhmm(slot.start_time))
+      .filter(Boolean);
 
-    const all = [...lunch, ...dinner];
-
-    // se sto editando e l'orario non è nella griglia, lo aggiungo per non "perderlo" nel select
+    // se sto editando e l'orario non è negli slot del giorno, lo aggiungo per non "perderlo" nel select
     const tEdit = hhmm(formData.time);
     if (tEdit && !all.includes(tEdit)) all.push(tEdit);
 
@@ -1762,13 +1755,14 @@ function ReservationFormPanel({
     return uniq.map((time) => {
       const a = availabilityFor(time);
 
-      const isLunch =
-        parseTimeToMin(time) >=
-          parseTimeToMin(restaurantSettings.lunch_start_time) &&
-        parseTimeToMin(time) <
-          parseTimeToMin(restaurantSettings.lunch_end_time);
+      const slotForLabel = timeSlots.find((slot) =>
+        hhmm(slot.start_time) === time,
+      );
 
-      const label = isLunch ? "Pranzo" : "Cena";
+      const label =
+        slotForLabel && parseTimeToMin(hhmm(slotForLabel.start_time)) < 18 * 60
+          ? "Pranzo"
+          : "Cena";
 
       const available = Number(a.effectiveAvailable) || 0;
       const cap = Number(a.effectiveCap) || 0;
@@ -1793,10 +1787,6 @@ function ReservationFormPanel({
     totalBookedGlobal,
     timeSlots,
     restaurantSettings.global_capacity,
-    restaurantSettings.lunch_start_time,
-    restaurantSettings.lunch_end_time,
-    restaurantSettings.evening_start_time,
-    restaurantSettings.evening_end_time,
     formData.time,
   ]);
 
