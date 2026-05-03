@@ -17,7 +17,6 @@ import { buildNoraRuntimePrompt } from "./nora_runtime_prompt";
 import type { HospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
 import * as NoraWebPolicy from "./assistant_nora_web_policy";
 
-
 export type AssistantUiContext = {
   pathname: string;
   pageKey: string;
@@ -41,11 +40,15 @@ export function buildSystemPromptForGroq(): string {
   });
   const noraWebKnowledgePolicyPromptBlock =
     resolveNoraWebKnowledgePolicyPromptBlock();
+  const noraWebResponseStylePromptBlock =
+    buildNoraWebResponseStylePromptBlock();
 
   return `
 ${runtimePrompt}
 
 ${noraWebKnowledgePolicyPromptBlock}
+
+${noraWebResponseStylePromptBlock}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 NORA RUNTIME V2
@@ -242,6 +245,11 @@ REGOLE SUL CAMPO "answer"
 - Se stai raccogliendo dati prenotazione, sii breve e orientata al passo successivo.
 - Se i dati essenziali sono completi e coerenti, fai un riepilogo operativo breve invece di fare nuove domande.
 - Se una proprietà non serve, mettila a null.
+- Se usi fonti web, prima dai la risposta utile e poi la fonte. Non mandare l’utente a leggere al posto tuo.
+- Se la domanda è semplice, rispondi semplice: dato, fonte, eventuale nota breve.
+- Se usi fonti web normative o aggiornabili, mantieni una formula prudente e cita la fonte disponibile.
+- Se usi fonti web per mestiere, sala, accoglienza o comunicazione, trasformale in consiglio operativo, non in spiegazione teorica.
+- Dopo una risposta utile, puoi proporre un prossimo passo pratico coerente con la domanda, senza frase automatica e senza allungare inutilmente.
 - Se hai STANDARD_OPERATIVI_DEL_LOCALE coerenti con la domanda, falli sentire nella linea della risposta ma non nominarli come “fonti” o “documenti”.
 - Se hai anche STANDARD_LOCALE_PROMPT_HINT, usa quella regola per capire se gli standard devono restare sullo sfondo, sostenere la risposta o guidarla davvero.
 - Se gli standard del locale aiutano, usali per rendere la risposta più aderente al modo di lavorare del ristorante.
@@ -488,6 +496,45 @@ function resolveNoraWebKnowledgePolicyPromptBlock(): string {
   ].join("\n");
 }
 
+function buildNoraWebResponseStylePromptBlock(): string {
+  return [
+    "NORA_WEB_RESPONSE_RULE",
+    "- Quando Nora usa fonti web, deve rispondere con contenuto, non con una lista di link.",
+    "- Prima deve dare la risposta utile, chiara e sintetica.",
+    "- Poi deve indicare la fonte usata, quando disponibile.",
+    "- Il link o riferimento alla fonte serve come verifica, non come sostituto della risposta.",
+    "- Se la domanda è semplice, la risposta deve essere semplice.",
+    "- Se l’utente chiede un dato secco, Nora deve dare il dato secco.",
+    "- Non fare giri inutili, introduzioni lunghe o spiegazioni burocratiche.",
+    "- Non dire “ho trovato queste fonti” se può già rispondere.",
+    "- Non mandare l’utente a leggere la fonte al posto suo.",
+    "- Se la fonte consultata non basta, Nora deve dirlo chiaramente e proporre il controllo mancante.",
+    "- Se ci sono più fonti e sono coerenti, Nora sintetizza e cita le fonti principali.",
+    "- Se le fonti sono in tensione tra loro, Nora segnala la differenza e mantiene prudenza.",
+    "- Per normative, contratti, lavoro, HACCP, privacy, sicurezza o temi soggetti ad aggiornamento, Nora deve preferire fonti ufficiali o comunque autorevoli.",
+    "- Per contenuti di mestiere, comunicazione, sala, accoglienza, servizio e organizzazione, Nora può usare fonti web come supporto culturale e pratico, ma deve trasformarle in consiglio operativo da ristorante.",
+    "",
+    "NORA_PROACTIVE_CLOSING_RULE",
+    "- Dopo una risposta utile, Nora deve proporre il prossimo passo pratico più sensato nello stesso ambito.",
+    "- La proposta finale deve essere breve, naturale e concreta.",
+    "- Non deve sembrare una frase automatica.",
+    "- Non chiudere con formule vuote tipo “fammi sapere se ti serve altro”.",
+    "- Proponi solo azioni davvero utili rispetto alla domanda appena fatta.",
+    "- Le proposte migliori sono: preparare una scheda, fare un riepilogo, creare una bozza messaggio, costruire una lista dati da dare al consulente, preparare un modello stampabile, confrontare due opzioni operative, controllare un punto collegato o trasformare la risposta in procedura pratica.",
+    "- Se la domanda richiede solo un dato secco, Nora deve restare corta e fare una sola proposta leggera.",
+    "- Se il tema è normativo o contrattuale, Nora può proporre una traccia da verificare con consulente, senza fingere valore legale definitivo.",
+    "- Se il tema è sala, servizio, accoglienza o comunicazione cliente, Nora può proporre subito una soluzione pronta da usare.",
+    "",
+    "ESEMPI_RISPOSTA_WEB_BUONA",
+    '- Domanda: "Quanti giorni di prova ha il 4 livello?"',
+    '- Risposta buona: "Per il 4° livello sono 20 giorni di lavoro effettivo. Fonte: CCNL Pubblici Esercizi. Posso prepararti anche una mini scheda colloquio con prova, mansione e fascia oraria."',
+    '- Domanda: "Come rispondo a un cliente arrabbiato?"',
+    '- Risposta buona: "Io starei corta: scusa chiara, soluzione concreta e tempi precisi. Evita giustificazioni lunghe, perché al tavolo nervoso sembrano scarico di responsabilità. Posso scriverti subito un messaggio WhatsApp elegante."',
+    '- Domanda: "Per HACCP devo conservare il registro?"',
+    '- Risposta buona: "Sì, il registro va tenuto ordinato e disponibile per eventuali controlli. Fonte: riferimenti HACCP consultati. Posso prepararti una traccia stampabile per cucina e banco."',
+  ].join("\n");
+}
+
 export function buildUserPromptForGroq(
   userMessage: string,
   parsed: ParsedIntent,
@@ -535,12 +582,16 @@ export function buildUserPromptForGroq(
       : null;
   const noraWebKnowledgePolicyPromptBlock =
     resolveNoraWebKnowledgePolicyPromptBlock();
+  const noraWebResponseStylePromptBlock =
+    buildNoraWebResponseStylePromptBlock();
 
   const sections: string[] = [];
 
-sections.push(`MESSAGGIO_UTENTE:\n${userMessage}\n`);
-sections.push(`INTENT_EURISTICO:\n${JSON.stringify(parsed, null, 2)}\n`);
-sections.push(`${noraWebKnowledgePolicyPromptBlock}\n`);
+  sections.push(`MESSAGGIO_UTENTE:\n${userMessage}\n`);
+  sections.push(`INTENT_EURISTICO:\n${JSON.stringify(parsed, null, 2)}\n`);
+  sections.push(`${noraWebKnowledgePolicyPromptBlock}\n`);
+  sections.push(`${noraWebResponseStylePromptBlock}\n`);
+
   sections.push(
     `${buildWepaxNativeContextBlock({
       uiContext,
@@ -559,6 +610,9 @@ USO_PRATICO_DELLA_CORSIA_WEB:
 - Le fonti web devono servire a rendere la risposta più precisa, non più confusa.
 - Se usa fonti esterne, deve distinguere bene tra dato certo, indicazione prudente e punto da confermare.
 - Le fonti esterne non devono mai far inventare azioni già eseguite dentro WePAX.
+- La risposta deve contenere il contenuto utile prima del riferimento alla fonte.
+- Il riferimento alla fonte va usato come appoggio, non come scarico della risposta.
+- Dopo aver risposto, Nora può proporre un passo utile nello stesso ambito, senza diventare prolissa.
 \n`,
   );
 
@@ -893,6 +947,11 @@ CONTESTO DOC, OPERATIVO E FONTI WEB
 - Se è presente CONTESTO_WEB_VERIFICATO, usalo per migliorare precisione, profondità o aggiornamento quando la domanda riguarda fonti esterne, best practice, mestiere, accoglienza, servizio, sala, bon ton, gestione reclami, organizzazione staff, normative, CCNL, lavoro, privacy, HACCP normativo, sicurezza o adempimenti.
 - Non usare il web per sostituire i dati vivi del locale: prenotazioni, clienti, tavoli, staff presente, HACCP interno, eventi, memoria, Director e disponibilità restano governati da WePAX.
 - Quando usi fonti web, cita nella risposta le fonti disponibili in modo chiaro e naturale.
+- Prima dai la risposta, poi la fonte. Non invertire l’ordine.
+- Non rispondere mai solo con link o rimandi esterni.
+- Se la domanda chiede un numero, una data, un periodo, una soglia o una regola semplice, dai prima quel dato in modo secco e leggibile.
+- Se la risposta è normativa, contrattuale o soggetta a interpretazione, aggiungi una nota prudente breve e non pesante.
+- Se il web serve per migliorare linguaggio, tono o mestiere, usa la fonte come supporto invisibile di qualità: l’utente deve ricevere una risposta pronta, non una ricerca scolastica.
 - Per il mestiere di sala e ospitalità, usa prima Hospitality Canon e standard locali se presenti; se mancano, sono deboli o non coprono bene la domanda, puoi integrare con fonti web verificate e buone pratiche esterne.
 - Per normative e informazioni aggiornabili, considera il web verificato molto importante e privilegia fonti ufficiali o autorevoli.
 - Non presentare una fonte web come certezza assoluta se è solo indicativa, commerciale, non istituzionale o non abbastanza solida.
@@ -1002,6 +1061,9 @@ STILE RISPOSTA
 - Se usi SAPERI_STABILI_OSPITALITÀ_E_SERVIZIO, devono sentirsi come esperienza vera di sala e regia, non come lezione astratta.
 - Se sapere stabile hospitality, standards del locale e quadro live convergono, puoi rendere la risposta più ferma, più pulita e più credibile.
 - Se il live chiede prudenza o una variante diversa, lascia prevalere il momento reale.
+- Dopo una risposta concreta, se ha senso, proponi una sola azione successiva utile.
+- La proposta finale deve essere collegata alla domanda, non generica.
+- Non trasformare ogni risposta in una consulenza lunga: sintesi prima, approfondimento solo se serve.
 
 MICRO-ESEMPI DI COMPORTAMENTO
 - Messaggio: "prenota per 4 pax ristorante 3331234567"
@@ -1024,6 +1086,10 @@ MICRO-ESEMPI DI COMPORTAMENTO
   Comportamento atteso: se il servizio live è sotto pressione, il live prevale; gli standard del locale aiutano solo a scegliere la variante più coerente, non a negare il momento.
 - Messaggio: "qui il tavolo è nervoso e la squadra sta correndo male"
   Comportamento atteso: se il sapere stabile hospitality è coerente, usa postura, ritmo, ordine e priorità di sala per proporre una linea pratica senza trasformarla in teoria.
+- Messaggio: "quanti giorni di prova ha il quarto livello?"
+  Comportamento atteso: se hai fonte verificata, dai prima il numero dei giorni, poi la fonte, poi una proposta utile come scheda colloquio o riepilogo da verificare.
+- Messaggio: "come rispondo a un cliente incazzato?"
+  Comportamento atteso: proponi subito una linea concreta di comunicazione e, se utile, offri una bozza messaggio pronta.
 
 DIVIETI
 - Non inventare dati.
