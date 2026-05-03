@@ -3297,6 +3297,8 @@ export default function AssistantWidget() {
         startY,
       };
 
+      const pointerTarget = event.currentTarget;
+
       assistantLongPressTimerRef.current = window.setTimeout(() => {
         assistantLongPressTimerRef.current = null;
         assistantLongPressStartRef.current = null;
@@ -3309,7 +3311,12 @@ export default function AssistantWidget() {
           moved: false,
         };
         suppressAssistantOpenClickRef.current = true;
-        event.currentTarget.setPointerCapture?.(pointerId);
+
+        try {
+          pointerTarget?.setPointerCapture?.(pointerId);
+        } catch {
+          // L'elemento può essere già stato smontato o il puntatore rilasciato.
+        }
       }, ASSISTANT_WIDGET_LONG_PRESS_MS);
     };
 
