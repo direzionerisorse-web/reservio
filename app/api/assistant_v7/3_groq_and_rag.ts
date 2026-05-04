@@ -297,19 +297,26 @@ function buildExplicitWebVerificationAnswer(args: {
       .trim();
 
   const sourceLines = sources
-    .slice(0, 2)
+    .slice(0, 4)
     .map((source, index) => {
-      const title = cleanText(source.title || `Fonte ${index + 1}`);
-      const snippet = cleanText(source.snippet).slice(0, 260);
+      const title = cleanText(source.title || `Fonte ${index + 1}`).trim();
+      const url = String(source.url || "").trim();
+      const snippet = cleanText(source.snippet).slice(0, 220);
 
       const label =
         index === 0
           ? "Fonte principale"
-          : "Fonte istituzionale / confronto";
+          : index === 1
+            ? "Fonte istituzionale / confronto"
+            : "Fonte di confronto";
+
+      const titleLine = url
+        ? `${index + 1}. ${label}: [${title}](${url})`
+        : `${index + 1}. ${label}: ${title}`;
 
       return [
-        `${index + 1}. ${label}: ${title}`,
-        snippet ? `   ${snippet}` : "",
+        titleLine,
+        snippet ? snippet : "",
       ]
         .filter(Boolean)
         .join("\n");
