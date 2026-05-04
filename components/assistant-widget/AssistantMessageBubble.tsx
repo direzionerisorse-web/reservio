@@ -47,172 +47,123 @@ export function TimeDivider({ label }: { label: string }) {
 }
 
 function isSafeExternalUrl(value: string) {
-  return /^https?:\/\//i.test(value.trim());
+  return /^https?:\/\//i.test(String(value || "").trim());
 }
 
-function trimUrlPunctuation(url: string) {
-  let clean = String(url || "").trim();
+function cleanReadableText(value: string) {
+  return String(value || "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#x27;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{4,}/g, "\n\n\n")
+    .trim();
+}
 
-  while (/[.,;:!?]$/.test(clean)) {
-    clean = clean.slice(0, -1);
+function trimTrailingUrlPunctuation(url: string) {
+  const trimmed = String(url || "").trim();
+  const match = trimmed.match(/^(.+?)([.,;:!?)]*)$/);
+  return {
+    url: match?.[1] || trimmed,
+    trailing: match?.[2] || "",
+  };
+}
+
+function renderLink(label: string, url: string, key: string) {
+  const safeUrl = String(url || "").trim();
+
+  if (!isSafeExternalUrl(safeUrl)) {
+    return <span key={key}>{label || safeUrl}</span>;
   }
 
-  return clean;
+  return (
+    <a
+      key={key}
+      href={safeUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="font-semibold text-emerald-700 underline decoration-emerald-500/45 underline-offset-2 transition-colors hover:text-emerald-950 hover:decoration-emerald-800"
+      title={safeUrl}
+    >
+      {label || safeUrl}
+    </a>
+  );
 }
 
-function renderBoldText(text: string, keyPrefix: string) {
-  const nodes: ReactNode[] = [];
-  const input = String(text || "");
-  const boldPattern = /\*\*([^*]+)\*\*/g;
+function renderInlineAssistantText(text: string) {
+  const raw = String(text || "");
+  const parts: ReactNode[] = [];
 
-  let cursor = 0;
+  const markdownLinkPattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi;
+  let lastIndex = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = boldPattern.exec(input)) !== null) {
-    if (match.index > cursor) {
-      nodes.push(
-        <span key={`${keyPrefix}-text-${cursor}`}>
-          {input.slice(cursor, match.index)}
+  while ((match = markdownLinkPattern.exec(raw)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(...renderPlainTextWithBareUrls(raw.slice(lastIndex, match.index)));
+    }
+
+    const label = String(match[1] || "").replace(/\*\*/g, "").trim();
+    const url = String(match[2] || "").trim();
+
+    parts.push(renderLink(label || url, url, `md-link-${match.index}`));
+    lastIndex = markdownLinkPattern.lastIndex;
+  }
+
+  if (lastIndex < raw.length) {
+    parts.push(...renderPlainTextWithBareUrls(raw.slice(lastIndex)));
+  }
+
+  return parts;
+}
+
+function renderPlainTextWithBareUrls(text: string) {
+  const raw = String(text || "");
+  const parts: ReactNode[] = [];
+  const urlPattern = /(https?:\/\/[^\s<]+)/gi;
+
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = urlPattern.exec(raw)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(
+        <span key={`txt-${match.index}-${lastIndex}`}>
+          {raw.slice(lastIndex, match.index).replace(/\*\*/g, "")}
         </span>,
       );
     }
 
-    nodes.push(
-      <strong
-        key={`${keyPrefix}-strong-${match.index}`}
-        className="font-semibold text-slate-950"
-      >
-        {match[1]}
-      </strong>,
-    );
+    const { url, trailing } = trimTrailingUrlPunctuation(match[0]);
+    parts.push(renderLink(url, url, `bare-link-${match.index}`));
 
-    cursor = boldPattern.lastIndex;
+    if (trailing) {
+      parts.push(<span key={`trail-${match.index}`}>{trailing}</span>);
+    }
+
+    lastIndex = urlPattern.lastIndex;
   }
 
-  if (cursor < input.length) {
-    nodes.push(
-      <span key={`${keyPrefix}-text-tail-${cursor}`}>
-        {input.slice(cursor)}
+  if (lastIndex < raw.length) {
+    parts.push(
+      <span key={`txt-end-${lastIndex}`}>
+        {raw.slice(lastIndex).replace(/\*\*/g, "")}
       </span>,
     );
   }
 
-  return nodes.length ? nodes : input;
-}
-
-function renderTextWithBareUrls(text: string, keyPrefix: string) {
-  const nodes: ReactNode[] = [];
-  const input = String(text || "");
-  const urlPattern = /(https?:\/\/[^\s<>"']+)/gi;
-
-  let cursor = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = urlPattern.exec(input)) !== null) {
-    const rawUrl = String(match[1] || "");
-    const cleanUrl = trimUrlPunctuation(rawUrl);
-    const trailing = rawUrl.slice(cleanUrl.length);
-
-    if (match.index > cursor) {
-      nodes.push(
-        ...renderBoldText(
-          input.slice(cursor, match.index),
-          `${keyPrefix}-before-url-${cursor}`,
-        ),
-      );
-    }
-
-    if (isSafeExternalUrl(cleanUrl)) {
-      nodes.push(
-        <a
-          key={`${keyPrefix}-bare-url-${match.index}-${cleanUrl}`}
-          href={cleanUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-semibold text-emerald-700 underline decoration-emerald-500/40 underline-offset-2 transition-colors hover:text-emerald-900 hover:decoration-emerald-700"
-          title={cleanUrl}
-        >
-          {cleanUrl}
-        </a>,
-      );
-    } else {
-      nodes.push(cleanUrl);
-    }
-
-    if (trailing) {
-      nodes.push(
-        <span key={`${keyPrefix}-url-trailing-${match.index}`}>{trailing}</span>,
-      );
-    }
-
-    cursor = urlPattern.lastIndex;
-  }
-
-  if (cursor < input.length) {
-    nodes.push(
-      ...renderBoldText(input.slice(cursor), `${keyPrefix}-tail-${cursor}`),
-    );
-  }
-
-  return nodes.length ? nodes : renderBoldText(input, keyPrefix);
-}
-
-function renderInlineAssistantText(text: string) {
-  const nodes: ReactNode[] = [];
-  const input = String(text || "");
-
-  const markdownLinkPattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi;
-
-  let cursor = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = markdownLinkPattern.exec(input)) !== null) {
-    const label = String(match[1] || "").trim();
-    const rawUrl = String(match[2] || "").trim();
-    const url = trimUrlPunctuation(rawUrl);
-
-    if (match.index > cursor) {
-      nodes.push(
-        ...renderTextWithBareUrls(
-          input.slice(cursor, match.index),
-          `before-link-${cursor}`,
-        ),
-      );
-    }
-
-    if (label && isSafeExternalUrl(url)) {
-      nodes.push(
-        <a
-          key={`markdown-link-${match.index}-${url}`}
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-semibold text-emerald-700 underline decoration-emerald-500/40 underline-offset-2 transition-colors hover:text-emerald-900 hover:decoration-emerald-700"
-          title={url}
-        >
-          {label}
-        </a>,
-      );
-    } else {
-      nodes.push(
-        ...renderTextWithBareUrls(match[0], `bad-link-${match.index}`),
-      );
-    }
-
-    cursor = markdownLinkPattern.lastIndex;
-  }
-
-  if (cursor < input.length) {
-    nodes.push(
-      ...renderTextWithBareUrls(input.slice(cursor), `tail-${cursor}`),
-    );
-  }
-
-  return nodes.length ? nodes : input;
+  return parts;
 }
 
 function AssistantReadableText({ value }: { value: string }) {
-  const lines = String(value || "")
+  const cleanedValue = cleanReadableText(value);
+
+  const lines = cleanedValue
     .split("\n")
     .map((line) => line.trim())
     .filter((line, index, list) => {
@@ -226,11 +177,17 @@ function AssistantReadableText({ value }: { value: string }) {
     <div className="space-y-2.5">
       {lines.map((line, index) => {
         const isBullet = /^[-•]\s+/.test(line);
-        const cleanedLine = isBullet ? line.replace(/^[-•]\s+/, "").trim() : line;
+        const isNumbered = /^\d+\.\s+/.test(line);
+        const cleanedLine = isBullet
+          ? line.replace(/^[-•]\s+/, "").trim()
+          : line;
+
+        const headingCandidate = cleanedLine.replace(/\*\*/g, "");
         const isShortHeading =
           !isBullet &&
-          cleanedLine.length <= 74 &&
-          /[:：]$/.test(cleanedLine.replace(/\*\*/g, ""));
+          !isNumbered &&
+          headingCandidate.length <= 74 &&
+          /[:：]$/.test(headingCandidate);
 
         if (!cleanedLine) {
           return <div key={`gap-${index}`} className="h-1" />;
@@ -277,14 +234,10 @@ export function MessageBubble({
   onCtaClick,
   ctaActions,
   timestamp,
-  cleanAssistantTextForDisplay,
 }: MessageBubbleProps) {
   const isUser = role === "user";
 
-  const renderedContent =
-    typeof children === "string" && !isUser && cleanAssistantTextForDisplay
-      ? cleanAssistantTextForDisplay(children)
-      : children;
+  const renderedContent = children;
 
   const assistantTextContent =
     !isUser && typeof renderedContent === "string" ? renderedContent : "";
@@ -292,8 +245,7 @@ export function MessageBubble({
   const timeLabel = timestamp ? formatMessageTime(timestamp) : "";
   const hasPrimaryCta =
     !isUser && !!ctaLabel && typeof onCtaClick === "function";
-  const visibleCtaActions =
-    !isUser && Array.isArray(ctaActions) ? ctaActions : [];
+  const visibleCtaActions = !isUser && Array.isArray(ctaActions) ? ctaActions : [];
   const hasCtaArea = hasPrimaryCta || visibleCtaActions.length > 0;
 
   if (isSystem) {
@@ -313,7 +265,7 @@ export function MessageBubble({
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className={isUser ? "max-w-[74%]" : "max-w-[72%]"}>
+      <div className={isUser ? "max-w-[74%]" : "max-w-[76%]"}>
         <div
           className={`flex items-end gap-2 ${
             isUser ? "justify-end" : "justify-start"
