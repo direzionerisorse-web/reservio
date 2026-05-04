@@ -259,6 +259,82 @@ function sbAdminOrNull() {
   }
 }
 
+function isExplicitWebVerificationRequest(message: string): boolean {
+  return /\b(verifica online|verificare online|controlla online|controllare online|cerca online|cercare online|cerca sul web|controlla sul web|verifica sul web|fonti aggiornate|fonte aggiornata|fonti online|fonte online|internet|web)\b/i.test(
+    message,
+  );
+}
+
+function buildExplicitWebVerificationAnswer(args: {
+  internalAnswer?: string | null;
+  webContext: {
+    used: boolean;
+    unavailable: boolean;
+    provider?: string | null;
+    providerError?: string | null;
+    sources?: Array<{
+      title?: string | null;
+      url?: string | null;
+      snippet?: string | null;
+      provider?: string | null;
+    }>;
+  };
+}) {
+  const internalAnswer = String(args.internalAnswer || "").trim();
+  const sources = Array.isArray(args.webContext.sources)
+    ? args.webContext.sources
+    : [];
+
+  const sourceLines = sources
+    .slice(0, 4)
+    .map((source, index) => {
+      const title = String(source.title || `Fonte ${index + 1}`).trim();
+      const url = String(source.url || "").trim();
+      const snippet = String(source.snippet || "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      return [
+        `${index + 1}. ${title}${url ? `\n   ${url}` : ""}`,
+        snippet ? `   Nota: ${snippet}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+    })
+    .join("\n");
+
+  if (args.webContext.used && sourceLines) {
+    return [
+      internalAnswer ||
+        "Ho fatto la verifica online e ho trovato fonti utili da confrontare.",
+      "",
+      "Fonti trovate per la verifica:",
+      sourceLines,
+      "",
+      "Nota operativa: uso queste fonti come controllo esterno, ma per chiudere contratto, prova e cedolino conviene sempre allinearsi alla tabella CCNL primaria o al consulente.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  return [
+    internalAnswer ||
+      "Su questo punto non ho una fonte online utilizzabile in runtime.",
+    "",
+    "Ho provato ad attivare la verifica web, ma non ho ottenuto fonti affidabili da usare nella risposta.",
+    args.webContext.provider
+      ? `Provider: ${args.webContext.provider}`
+      : "",
+    args.webContext.providerError
+      ? `Errore: ${args.webContext.providerError}`
+      : "",
+    "",
+    "Per non inventare, resto sui dati interni disponibili e lo segnerei comunque da confermare sul testo CCNL primario o dal consulente.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 function isReservationFlowType(flowType: unknown): boolean {
   const value = String(flowType || "")
     .trim()
@@ -1160,9 +1236,23 @@ export async function processUserMessageWithGroqBrain(
     normalizedUserMessage,
   );
 
-  const explicitWebVerificationRequested = /\b(verifica online|verificare online|controlla online|controllare online|cerca online|cercare online|cerca sul web|controlla sul web|verifica sul web|fonti aggiornate|fonte aggiornata|fonti online|fonte online|internet|web)\b/i.test(
-    normalizedUserMessage,
-  );
+  const explicitWebVerificationRequested =
+    isExplicitWebVerificationRequest(normalizedUserMessage);
+
+  const earlyNoraWebContext = explicitWebVerificationRequested
+    ? await fetchNoraWebContext({
+        userMessage: normalizedUserMessage,
+        currentDomain: [
+          String(parsed.type || "").trim(),
+          String(parsed.flowType || "").trim(),
+          String(brainDecision.lane || "").trim(),
+          String(activeFlowAtStart?.type || "").trim(),
+          "explicit_web_verification",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      })
+    : null;
 
   const noraLaborLevelSheet = await fetchNoraLaborLevelSheetContext({
     admin: sbAdminOrNull(),
@@ -1354,6 +1444,97 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     previousUserMessage,
   });
+
+    if (explicitWebVerificationRequested && earlyNoraWebContext) {
+    const internalLaborAnswer =
+      String(noraLaborContractRules.directAnswer || "").trim() ||
+      String(noraLaborLevelSheet.directAnswer || "").trim() ||
+      String(noraLaborInterviewBands.directAnswer || "").trim();
+
+    const reply = buildReply(
+      buildExplicitWebVerificationAnswer({
+        internalAnswer: internalLaborAnswer,
+        webContext: earlyNoraWebContext,
+      }),
+      { type: "none" },
+      {
+        intent: parsed,
+        restaurantId,
+        sessionId,
+        uiContext: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
+        explicitWebVerificationRequested: true,
+        noraWebContextUsed: earlyNoraWebContext.used,
+        noraWebContextUnavailable: earlyNoraWebContext.unavailable,
+        noraWebContextLane: earlyNoraWebContext.lane,
+        noraWebContextPolicyLane: earlyNoraWebContext.policyLane,
+        noraWebContextReason: earlyNoraWebContext.reason,
+        noraWebContextQuery: earlyNoraWebContext.query,
+        noraWebContextRiskLevel: earlyNoraWebContext.riskLevel,
+        noraWebContextLatencyMs: earlyNoraWebContext.latencyMs,
+        noraWebProvider: earlyNoraWebContext.provider,
+        noraWebProviderAttempted: earlyNoraWebContext.providerAttempted,
+        noraWebProviderError: earlyNoraWebContext.providerError,
+        noraWebResultCount: earlyNoraWebContext.resultCount,
+        noraWebSources: compactNoraWebSourcesForMeta(
+          earlyNoraWebContext.sources,
+        ),
+      },
+    );
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        explicit_web_verification_requested: true,
+        nora_web_context_used: earlyNoraWebContext.used,
+        nora_web_context_unavailable: earlyNoraWebContext.unavailable,
+        nora_web_context_lane: earlyNoraWebContext.lane,
+        nora_web_context_policy_lane: earlyNoraWebContext.policyLane,
+        nora_web_context_reason: earlyNoraWebContext.reason,
+        nora_web_context_query: earlyNoraWebContext.query,
+        nora_web_context_risk_level: earlyNoraWebContext.riskLevel,
+        nora_web_context_latency_ms: earlyNoraWebContext.latencyMs,
+        nora_web_provider: earlyNoraWebContext.provider,
+        nora_web_provider_attempted: earlyNoraWebContext.providerAttempted,
+        nora_web_provider_error: earlyNoraWebContext.providerError,
+        nora_web_result_count: earlyNoraWebContext.resultCount,
+        nora_web_sources: compactNoraWebSourcesForMeta(
+          earlyNoraWebContext.sources,
+        ),
+        restaurantId,
+        sessionId,
+        ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+        latency_ms: Date.now() - t0,
+      },
+      {
+        restaurant_id: rid,
+        session_id: sid,
+        latency_ms: Date.now() - t0,
+      },
+    );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
 
   if (noraLaborInterviewBands.shouldUse && noraLaborInterviewBands.directAnswer) {
     const reply = buildReply(
@@ -2090,18 +2271,20 @@ export async function processUserMessageWithGroqBrain(
     (effectiveOperationalResponseLane === "local_operational_reply" ||
       effectiveOperationalResponseLane === "director_operational_reply");
 
-  const noraWebContext = await fetchNoraWebContext({
-    userMessage: normalizedUserMessage,
-    currentDomain: [
-      String(parsed.type || "").trim(),
-      String(parsed.flowType || "").trim(),
-      String(brainDecision.lane || "").trim(),
-      String(activeFlowAtStart?.type || "").trim(),
-      String(effectiveOperationalResponseLane || "").trim(),
-    ]
-      .filter(Boolean)
-      .join(" "),
-  });
+  const noraWebContext =
+    earlyNoraWebContext ||
+    (await fetchNoraWebContext({
+      userMessage: normalizedUserMessage,
+      currentDomain: [
+        String(parsed.type || "").trim(),
+        String(parsed.flowType || "").trim(),
+        String(brainDecision.lane || "").trim(),
+        String(activeFlowAtStart?.type || "").trim(),
+        String(effectiveOperationalResponseLane || "").trim(),
+      ]
+        .filter(Boolean)
+        .join(" "),
+    }));
 
   const contextPhaseLatencyMs = elapsedMs(contextPhaseStartedAt);
 
