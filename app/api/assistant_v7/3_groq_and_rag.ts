@@ -260,9 +260,47 @@ function sbAdminOrNull() {
 }
 
 function isExplicitWebVerificationRequest(message: string): boolean {
-  return /\b(verifica online|verificare online|controlla online|controllare online|cerca online|cercare online|cerca sul web|controlla sul web|verifica sul web|fonti aggiornate|fonte aggiornata|fonti online|fonte online|internet|web)\b/i.test(
-    message,
+  const text = String(message || "").trim();
+
+  if (!text) return false;
+
+  return /\b(verifica online|verificare online|controlla online|controllare online|cerca online|cercare online|cerca anche online|cercare anche online|cerca sul web|controlla sul web|verifica sul web|fonti aggiornate|fonte aggiornata|fonti online|fonte online|stessa ricerca sul web|stessa ricerca online|ricerca sul web|ricerca online|trovami.*sul web|trovami.*online|internet|web|online)\b/i.test(
+    text,
   );
+}
+
+function isFollowUpWebVerificationRequest(message: string): boolean {
+  const text = String(message || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!text) return false;
+
+  return (
+    /\b(stessa ricerca|stesso controllo|come sopra|anche online|sul web|online)\b/.test(
+      text,
+    ) &&
+    /\b(trovami|cerca|verifica|controlla|fonti|ricerca)\b/.test(text)
+  );
+}
+
+function buildWebVerificationLookupMessage(args: {
+  userMessage: string;
+  previousUserMessage?: string | null;
+}) {
+  const current = String(args.userMessage || "").trim();
+  const previous = String(args.previousUserMessage || "").trim();
+
+  if (!current) return previous;
+
+  if (previous && isFollowUpWebVerificationRequest(current)) {
+    return [previous, current].join(" ").replace(/\s+/g, " ").trim();
+  }
+
+  return current;
 }
 
 function buildExplicitWebVerificationAnswer(args: {
@@ -1251,22 +1289,31 @@ export async function processUserMessageWithGroqBrain(
   );
 
   const explicitWebVerificationRequested =
-    isExplicitWebVerificationRequest(normalizedUserMessage);
+  isExplicitWebVerificationRequest(normalizedUserMessage);
 
-  const earlyNoraWebContext = explicitWebVerificationRequested
-    ? await fetchNoraWebContext({
-        userMessage: normalizedUserMessage,
-        currentDomain: [
-          String(parsed.type || "").trim(),
-          String(parsed.flowType || "").trim(),
-          String(brainDecision.lane || "").trim(),
-          String(activeFlowAtStart?.type || "").trim(),
-          "explicit_web_verification",
-        ]
-          .filter(Boolean)
-          .join(" "),
-      })
-    : null;
+const webVerificationLookupMessage = buildWebVerificationLookupMessage({
+  userMessage: normalizedUserMessage,
+  previousUserMessage,
+});
+
+const earlyNoraWebContext = explicitWebVerificationRequested
+  ? await fetchNoraWebContext({
+      userMessage: webVerificationLookupMessage,
+      currentDomain: [
+        previousUserMessage &&
+        isFollowUpWebVerificationRequest(normalizedUserMessage)
+          ? `contesto precedente: ${previousUserMessage}`
+          : "",
+        String(parsed.type || "").trim(),
+        String(parsed.flowType || "").trim(),
+        String(brainDecision.lane || "").trim(),
+        String(activeFlowAtStart?.type || "").trim(),
+        "explicit_web_verification",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    })
+  : null;
 
   const noraLaborLevelSheet = await fetchNoraLaborLevelSheetContext({
     admin: sbAdminOrNull(),
