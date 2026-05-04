@@ -40,6 +40,20 @@ export function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
   return null;
 }
 
+function normalizeFallbackText(value: unknown) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hasAny(text: string, needles: string[]) {
+  return needles.some((needle) => text.includes(needle));
+}
+
 function detectLaborCostPreparationIntent(args: {
   userMessage: string;
   previousUserMessage: string;
@@ -56,6 +70,271 @@ function detectLaborCostPreparationIntent(args: {
     );
 
   return asksToPrepare && previousWasLabor;
+}
+
+function detectHospitalityKnowledgeIntent(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}) {
+  const text = normalizeFallbackText(
+    `${args.previousUserMessage || ""} ${args.userMessage || ""}`,
+  );
+
+  if (!text) {
+    return {
+      detected: false,
+      wantsWeb: false,
+      topic: "",
+    };
+  }
+
+  const wantsWeb = hasAny(text, [
+    "web",
+    "online",
+    "internet",
+    "fonti",
+    "fonte",
+    "cerca",
+    "ricerca",
+    "verifica",
+    "aggiornato",
+    "benchmark",
+    "trend",
+    "moderno",
+    "moderna",
+  ]);
+
+  const hospitality = hasAny(text, [
+    "bon ton",
+    "galateo",
+    "ospitalita",
+    "hospitality",
+    "accoglienza",
+    "sala",
+    "servizio",
+    "cliente",
+    "clienti",
+    "cliente arrabbiato",
+    "cliente nervoso",
+    "reclamo",
+    "recensione",
+    "recensioni",
+    "customer care",
+    "esperienza cliente",
+    "comunicazione cliente",
+    "whatsapp cliente",
+    "mail cliente",
+    "tono",
+    "risposta al cliente",
+    "cameriere",
+    "maitre",
+    "maitre",
+    "direttore di sala",
+    "staff",
+    "briefing",
+    "debrief",
+  ]);
+
+  const strategy = hasAny(text, [
+    "idee",
+    "consigli",
+    "suggerimenti",
+    "migliorare",
+    "strategia",
+    "marketing",
+    "fidelizzazione",
+    "loyalty",
+    "menu engineering",
+    "upselling",
+    "cross selling",
+    "social",
+    "campagna",
+    "offerta",
+    "promozione",
+    "reputation",
+    "brand",
+    "premium",
+  ]);
+
+  const asksAdvice = hasAny(text, [
+    "mi aiuti",
+    "aiutami",
+    "hai regole",
+    "regole",
+    "suggerisc",
+    "suggerimenti",
+    "consigli",
+    "consigliami",
+    "come posso",
+    "come faccio",
+    "cosa posso",
+    "cosa devo",
+    "fammi",
+    "preparami",
+    "spiegami",
+  ]);
+
+  const detected = (hospitality || strategy) && (asksAdvice || wantsWeb);
+
+  let topic = "ospitalità e servizio";
+  if (hasAny(text, ["bon ton", "galateo"])) topic = "bon ton e accoglienza";
+  else if (hasAny(text, ["reclamo", "cliente arrabbiato", "cliente nervoso"])) {
+    topic = "gestione dei clienti delicati";
+  } else if (hasAny(text, ["recensione", "recensioni", "reputation"])) {
+    topic = "recensioni e reputazione";
+  } else if (hasAny(text, ["marketing", "offerta", "campagna", "social"])) {
+    topic = "marketing e comunicazione cliente";
+  } else if (hasAny(text, ["sala", "servizio", "cameriere", "maitre"])) {
+    topic = "servizio di sala";
+  }
+
+  return {
+    detected,
+    wantsWeb,
+    topic,
+  };
+}
+
+function detectGeneralKnowledgeOrResearchIntent(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}) {
+  const text = normalizeFallbackText(
+    `${args.previousUserMessage || ""} ${args.userMessage || ""}`,
+  );
+
+  if (!text) {
+    return {
+      detected: false,
+      wantsWeb: false,
+      topic: "",
+    };
+  }
+
+  const wantsWeb = hasAny(text, [
+    "web",
+    "online",
+    "internet",
+    "fonti",
+    "fonte",
+    "cerca",
+    "ricerca",
+    "verifica",
+    "aggiornato",
+    "benchmark",
+    "trend",
+  ]);
+
+  const asksKnowledge = hasAny(text, [
+    "mi aiuti",
+    "aiutami",
+    "spiegami",
+    "come funziona",
+    "come posso",
+    "come faccio",
+    "cosa posso",
+    "cosa devo",
+    "idee",
+    "consigli",
+    "suggerimenti",
+    "suggerisc",
+    "preparami",
+    "fammi una guida",
+    "fammi un piano",
+    "regole",
+    "best practice",
+    "buone pratiche",
+  ]);
+
+  const operationalBusinessTopic = hasAny(text, [
+    "ristorante",
+    "locale",
+    "bar",
+    "pizzeria",
+    "servizio",
+    "sala",
+    "cucina",
+    "staff",
+    "turni",
+    "cliente",
+    "clienti",
+    "evento",
+    "eventi",
+    "preventivo",
+    "menu",
+    "food cost",
+    "fornitori",
+    "riordino",
+    "haccp",
+    "privacy",
+    "marketing",
+    "recensioni",
+    "prenotazioni",
+    "tavoli",
+  ]);
+
+  return {
+    detected: asksKnowledge && (operationalBusinessTopic || wantsWeb),
+    wantsWeb,
+    topic: "ricerca operativa",
+  };
+}
+
+function buildHospitalityKnowledgeFallbackAnswer(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}) {
+  const detected = detectHospitalityKnowledgeIntent(args);
+  const topic = detected.topic || "ospitalità e servizio";
+
+  return [
+    `Sì, su ${topic} ti posso aiutare in modo pratico.`,
+    "",
+    detected.wantsWeb
+      ? "Se il web runtime è disponibile, va usato come confronto esterno. Intanto ti do una base operativa seria, senza aspettare."
+      : "Ti do una base operativa da ristoratore, non una teoria da manuale.",
+    "",
+    "Regole da tenere come bussola:",
+    "1. Il cliente deve sentirsi visto prima ancora che servito.",
+    "2. Il tono viene prima della frase: calmo, netto, mai infastidito.",
+    "3. Mai correggere il cliente in modo frontale: prima si accoglie, poi si riporta il discorso sul concreto.",
+    "4. Davanti a un problema, la frase migliore è: capisco, verifico subito e ti do una soluzione.",
+    "5. Lo staff non discute in sala: si allinea fuori vista e poi rientra compatto.",
+    "6. Se c'è attesa, va nominata prima che diventi reclamo.",
+    "7. Ogni promessa al cliente deve essere mantenibile: meglio una risposta onesta che una frase elegante ma falsa.",
+    "",
+    "Applicazione immediata nel locale:",
+    "- accoglienza: saluto, nome se disponibile, conferma prenotazione e accompagnamento senza lasciare il cliente sospeso",
+    "- tavolo in ritardo: avviso chiaro, tempo realistico, piccola attenzione se l'attesa cresce",
+    "- reclamo: ascolto breve, scuse sobrie, soluzione concreta, controllo finale",
+    "- WhatsApp o email: messaggi cortesi, brevi, con una sola azione chiara",
+    "- staff: briefing con due frasi semplici, tono di sala e punti delicati del turno",
+    "",
+    "Se vuoi la rendiamo subito operativa: posso prepararti una mini guida per sala, WhatsApp cliente, reclami, recensioni o briefing staff.",
+  ].join("\n");
+}
+
+function buildGeneralKnowledgeFallbackAnswer(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}) {
+  const detected = detectGeneralKnowledgeOrResearchIntent(args);
+
+  return [
+    "Sì, ti seguo.",
+    "",
+    detected.wantsWeb
+      ? "Questa è una richiesta dove il web può aiutare come confronto, ma la risposta deve restare applicabile al tuo locale."
+      : "La tratto come richiesta operativa: niente teoria lunga, andiamo su cose utilizzabili.",
+    "",
+    "Metodo che userei:",
+    "1. capiamo l'obiettivo reale",
+    "2. separiamo cosa dipende dai dati WePAX e cosa da buone pratiche esterne",
+    "3. trasformiamo il tutto in regole semplici, messaggi pronti o checklist",
+    "4. se il tema è delicato, teniamo distinta la parte da confermare con fonte ufficiale o consulente",
+    "",
+    "Dimmi solo il risultato che vuoi ottenere: guida interna, messaggio cliente, procedura staff, checklist, strategia o confronto fonti.",
+  ].join("\n");
 }
 
 function pickLaborField(source: string, patterns: RegExp[]): string | null {
@@ -200,6 +479,30 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage,
     );
 
+  const hospitalityKnowledgeIntent = detectHospitalityKnowledgeIntent({
+    userMessage,
+    previousUserMessage,
+  });
+
+  const generalKnowledgeOrResearchIntent = detectGeneralKnowledgeOrResearchIntent({
+    userMessage,
+    previousUserMessage,
+  });
+
+  if (hospitalityKnowledgeIntent.detected) {
+    return buildHospitalityKnowledgeFallbackAnswer({
+      userMessage,
+      previousUserMessage,
+    });
+  }
+
+  if (generalKnowledgeOrResearchIntent.detected && !asksLabor) {
+    return buildGeneralKnowledgeFallbackAnswer({
+      userMessage,
+      previousUserMessage,
+    });
+  }
+
   if (asksLabor) {
     return buildLaborCostPreparationAnswer({
       userMessage,
@@ -342,7 +645,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       "Va bene, chiudiamolo bene.",
       "",
       "1. Parti dal riepilogo finale del servizio.",
-      "2. Guarda cosa e rimasto aperto o fatto a meta.",
+      "2. Guarda cosa è rimasto aperto o fatto a meta.",
       "3. Chiudi prima consegne, anomalie e cose da lasciare al turno dopo.",
     ].join("\n");
   }
@@ -367,8 +670,8 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
   }
 
   return [
-    "Qui mi manca solo un passaggio per leggerti bene.",
+    "Qui devo solo capire meglio la direzione.",
     "",
-    "Dimmi il punto operativo da chiudere e ci andiamo subito.",
+    "Vuoi che la tratti come procedura interna, consiglio operativo, messaggio cliente, ricerca fonti o piano di lavoro?",
   ].join("\n");
 }
