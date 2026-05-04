@@ -287,7 +287,10 @@ function buildExplicitWebVerificationAnswer(args: {
 
   const cleanSnippet = (value: unknown) =>
     String(value || "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ")
       .replace(/&#x27;/g, "'")
+      .replace(/&#39;/g, "'")
       .replace(/&quot;/g, '"')
       .replace(/&amp;/g, "&")
       .replace(/\s+/g, " ")
@@ -308,7 +311,7 @@ function buildExplicitWebVerificationAnswer(args: {
             : "Fonte di confronto";
 
       return [
-        `**${index + 1}. ${label}: [${title}](${url || "#"})**`,
+        `${index + 1}. ${label}: [${title}](${url || "#"})`,
         snippet ? `   ${snippet}` : "",
       ]
         .filter(Boolean)
@@ -321,11 +324,11 @@ function buildExplicitWebVerificationAnswer(args: {
       internalAnswer ||
         "Ho fatto la verifica online e ho trovato fonti utili da confrontare.",
       "",
-      "**Fonti trovate per la verifica**",
+      "Fonti trovate per la verifica",
       "",
       sourceLines,
       "",
-      "**Nota operativa**",
+      "Nota operativa",
       "Uso queste fonti come controllo esterno. Per chiudere contratto, periodo di prova e cedolino, la conferma finale deve restare sulla tabella CCNL primaria o sul consulente.",
     ]
       .filter(Boolean)
