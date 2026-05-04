@@ -56,6 +56,13 @@ type ChatMessage = {
 
 type LaborInterviewExportFormat = "csv" | "docx";
 
+type SalaryEstimateRow = {
+  hours: number;
+  grossMonthly: number | null;
+  netMonthlyValues: number[];
+  companyCostValues: number[];
+};
+
 type Props = {
   scrollRef: React.RefObject<HTMLDivElement>;
   messages: ChatMessage[];
@@ -108,6 +115,187 @@ function csvEscape(value: unknown) {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
+function parseItalianMoney(value: unknown): number | null {
+  const raw = compactText(value);
+  if (!raw) return null;
+
+  const normalized = raw.replace(/\./g, "").replace(",", ".");
+  const parsed = Number(normalized);
+
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function formatEuro(value: number | null | undefined) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+
+  return value.toLocaleString("it-IT", {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function formatEuroRange(values: number[]) {
+  const cleanValues = values.filter((value) => Number.isFinite(value));
+
+  if (!cleanValues.length) return "—";
+
+  if (cleanValues.length === 1) return formatEuro(cleanValues[0]);
+
+  return cleanValues.map((value) => formatEuro(value)).join(" / ");
+}
+
+function extractMoneyValues(segment: string) {
+  const matches = Array.from(
+    compactText(segment).matchAll(/(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/g),
+  );
+
+  return matches
+    .map((match) => parseItalianMoney(match[1]))
+    .filter((value): value is number => typeof value === "number");
+}
+
+function getSalaryLevelLabel(msg: ChatMessage) {
+  const meta = msg.meta as Record<string, unknown> | undefined;
+  const level =
+    compactText(meta?.noraLaborInterviewBandsLevel) ||
+    compactText(meta?.noraLaborLevelSheetLevel);
+
+  if (!level) return "livello indicato";
+
+  return level.toUpperCase();
+}
+
+function parseSalaryEstimateRows(content: string): SalaryEstimateRow[] {
+  const lines = String(content || "")
+    .split("\n")
+    .map((line) => compactText(line))
+    .filter(Boolean);
+
+  const rows: SalaryEstimateRow[] = [];
+
+  for (const line of lines) {
+    const hourMatch = line.match(/^(\d{1,2})\s*ore\s*:/i);
+    if (!hourMatch) continue;
+
+    const hours = Number(hourMatch[1]);
+    if (!Number.isFinite(hours)) continue;
+
+    const grossMatch = line.match(/lordo\s+tabellare\s+(.+?)(?:\s+euro|;)/i);
+    const grossMonthly = grossMatch ? parseItalianMoney(grossMatch[1]) : null;
+
+    const netSegment = line.match(/netto\s+circa\s+(.+?)(?:;\s*costo|$)/i);
+    const costSegment = line.match(/costo\s+azienda\s+circa\s+(.+)$/i);
+
+    const netMonthlyValues = netSegment
+      ? extractMoneyValues(netSegment[1])
+      : [];
+    const companyCostValues = costSegment
+      ? extractMoneyValues(costSegment[1])
+      : [];
+
+    if (!grossMonthly && !netMonthlyValues.length && !companyCostValues.length) {
+      continue;
+    }
+
+    rows.push({
+      hours,
+      grossMonthly,
+      netMonthlyValues,
+      companyCostValues,
+    });
+  }
+
+  return rows
+    .filter((row, index, list) => {
+      return list.findIndex((item) => item.hours === row.hours) === index;
+    })
+    .sort((a, b) => a.hours - b.hours);
+}
+
+function shouldShowSalaryEstimateCard(msg: ChatMessage) {
+  const meta = msg.meta as Record<string, unknown> | undefined;
+
+  if (msg.role !== "assistant" || msg.kind !== "normal") return false;
+
+  const hasLaborBandMeta =
+    meta?.noraLaborInterviewBandsUsed === true ||
+    meta?.noraLaborLevelSheetUsed === true;
+
+  if (!hasLaborBandMeta) return false;
+
+  return parseSalaryEstimateRows(msg.content).length > 0;
+}
+
+function NoraSalaryEstimateCard({
+  msg,
+}: {
+  msg: ChatMessage;
+}) {
+  const rows = parseSalaryEstimateRows(msg.content);
+  if (!rows.length) return null;
+
+  const levelLabel = getSalaryLevelLabel(msg);
+
+  return (
+    <div className="ml-10 max-w-[72%] overflow-hidden rounded-[22px] border border-[#e3d2b8]/42 bg-[linear-gradient(180deg,rgba(250,246,238,0.98),rgba(239,246,239,0.96))] text-slate-900 shadow-[0_18px_42px_rgba(0,0,0,0.16)]">
+      <div className="border-b border-[#dfcfb8]/55 px-4 py-3">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700/85">
+          Stima da colloquio
+        </div>
+        <div className="mt-1 text-[15px] font-semibold tracking-[-0.01em] text-slate-950">
+          Fasce indicative per {levelLabel}
+        </div>
+        <p className="mt-1 text-[12.5px] leading-5 text-slate-600">
+          Lettura utile per parlare con il candidato con numeri sensati, senza
+          trattarla come busta paga definitiva.
+        </p>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] border-collapse text-left text-[12.5px]">
+          <thead>
+            <tr className="bg-[#f1eadf]/80 text-[10.5px] uppercase tracking-[0.11em] text-slate-500">
+              <th className="px-4 py-2.5 font-semibold">Ore</th>
+              <th className="px-4 py-2.5 font-semibold">Lordo tabellare</th>
+              <th className="px-4 py-2.5 font-semibold">Netto indicativo</th>
+              <th className="px-4 py-2.5 font-semibold">Costo azienda</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr
+                key={row.hours}
+                className="border-t border-[#e4d6c1]/60 align-top"
+              >
+                <td className="px-4 py-3 font-semibold text-slate-950">
+                  {row.hours}h
+                </td>
+                <td className="px-4 py-3 font-medium text-slate-800">
+                  {formatEuro(row.grossMonthly)}
+                </td>
+                <td className="px-4 py-3 text-slate-700">
+                  {formatEuroRange(row.netMonthlyValues)}
+                </td>
+                <td className="px-4 py-3 text-slate-700">
+                  {formatEuroRange(row.companyCostValues)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="border-t border-[#dfcfb8]/55 px-4 py-3 text-[12px] leading-5 text-slate-600">
+        Il netto cambia con addizionali, detrazioni, carichi familiari,
+        eventuali benefit e dati reali del lavoratore. Per contratto e cedolino,
+        chiusura finale con consulente.
+      </div>
+    </div>
+  );
+}
+
 function downloadTextFile(args: {
   filename: string;
   mimeType: string;
@@ -150,7 +338,9 @@ function getNoraWebVerificationCard(msg: ChatMessage) {
   };
 }
 
-function buildNoraWebVerificationCsv(card: ReturnType<typeof getNoraWebVerificationCard>) {
+function buildNoraWebVerificationCsv(
+  card: ReturnType<typeof getNoraWebVerificationCard>,
+) {
   if (!card) return "";
 
   const rows = [
@@ -385,6 +575,8 @@ export default function AssistantWidgetChatBody({
             String(meta.noraLaborInterviewBandsLevel).trim().length > 0 &&
             Number(meta?.noraLaborInterviewBandsRowsCount || 0) > 0;
 
+          const showSalaryEstimateCard = shouldShowSalaryEstimateCard(msg);
+
           const previousTs =
             index > 0 ? messages[index - 1]?.timestamp : undefined;
           const showDivider = shouldShowConversationDividerAction(
@@ -474,6 +666,10 @@ export default function AssistantWidgetChatBody({
                   {msg.content}
                 </MessageBubble>
               </div>
+
+              {showSalaryEstimateCard ? (
+                <NoraSalaryEstimateCard msg={msg} />
+              ) : null}
             </div>
           );
         })}
