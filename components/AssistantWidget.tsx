@@ -149,23 +149,31 @@ type InteractionLog = {
   };
 };
 
+type AssistantResponseMeta = Record<string, unknown> & {
+  usedLLM?: boolean;
+  usedRAG?: boolean;
+  parsedIntent?: string;
+  confidence?: number;
+  latencyMs?: number;
+  whatsappManualUrl?: string | null;
+  flowSuggested?: {
+    type?: string;
+    step?: number;
+    data?: Record<string, unknown>;
+  };
+};
+
 type AssistantApiResponse = {
   ok: boolean;
   answer: string;
   action?: any;
   navigateTo?: string | null;
-  meta?: Record<string, unknown> & {
-    usedLLM?: boolean;
-    usedRAG?: boolean;
-    parsedIntent?: string;
-    confidence?: number;
-    latencyMs?: number;
-    whatsappManualUrl?: string | null;
-    flowSuggested?: {
-      type?: string;
-      step?: number;
-      data?: Record<string, unknown>;
-    };
+  meta?: AssistantResponseMeta;
+  reply?: {
+    answer?: string;
+    action?: any;
+    navigateTo?: string | null;
+    meta?: AssistantResponseMeta;
   };
   error?: string;
 };
@@ -728,6 +736,46 @@ function buildWelcomeMessage(): ChatMessage {
     content: "Benissimo, sono pronta. Da dove vuoi partire?",
     timestamp: Date.now(),
   };
+}
+
+function getAssistantResponseMeta(data: AssistantApiResponse | any): AssistantResponseMeta {
+  const replyMeta =
+    data?.reply?.meta && typeof data.reply.meta === "object"
+      ? (data.reply.meta as AssistantResponseMeta)
+      : null;
+
+  const directMeta =
+    data?.meta && typeof data.meta === "object"
+      ? (data.meta as AssistantResponseMeta)
+      : null;
+
+  return {
+    ...(replyMeta || {}),
+    ...(directMeta || {}),
+  };
+}
+
+function getAssistantResponseAction(data: AssistantApiResponse | any) {
+  return data?.action || data?.reply?.action || null;
+}
+
+function getAssistantResponseNavigateTo(data: AssistantApiResponse | any) {
+  const direct = typeof data?.navigateTo === "string" ? data.navigateTo : null;
+  const reply =
+    typeof data?.reply?.navigateTo === "string" ? data.reply.navigateTo : null;
+
+  return direct || reply || null;
+}
+
+function getAssistantResponseAnswer(data: AssistantApiResponse | any) {
+  return (
+    String(data?.answer || "").trim() ||
+    String(data?.reply?.answer || "").trim()
+  );
+}
+
+function hasAssistantMeta(meta: Record<string, unknown> | null | undefined) {
+  return !!meta && Object.keys(meta).length > 0;
 }
 
 function buildAssistantWidgetSessionStorageKey(restaurantId?: string | null) {
@@ -1561,25 +1609,28 @@ export default function AssistantWidget() {
               action: sanitizeMessageActionForChat(msg.action),
               navigateTo:
                 typeof msg.navigateTo === "string" ? msg.navigateTo : null,
-              meta:
-                msg.meta && typeof msg.meta === "object"
-                  ? {
-                      usedLLM: !!msg.meta.usedLLM,
-                      usedRAG: !!msg.meta.usedRAG,
-                      parsedIntent:
-                        typeof msg.meta.parsedIntent === "string"
-                          ? msg.meta.parsedIntent
-                          : undefined,
-                      confidence:
-                        typeof msg.meta.confidence === "number"
-                          ? msg.meta.confidence
-                          : undefined,
-                      latencyMs:
-                        typeof msg.meta.latencyMs === "number"
-                          ? msg.meta.latencyMs
-                          : undefined,
-                    }
-                  : undefined,
+             meta:
+  msg.meta && typeof msg.meta === "object"
+    ? {
+        ...(msg.meta as Record<string, unknown>),
+        usedLLM: !!msg.meta.usedLLM,
+        usedRAG: !!msg.meta.usedRAG,
+        parsedIntent:
+          typeof msg.meta.parsedIntent === "string"
+            ? msg.meta.parsedIntent
+            : undefined,
+        confidence:
+          typeof msg.meta.confidence === "number" &&
+          Number.isFinite(msg.meta.confidence)
+            ? msg.meta.confidence
+            : undefined,
+        latencyMs:
+          typeof msg.meta.latencyMs === "number" &&
+          Number.isFinite(msg.meta.latencyMs)
+            ? msg.meta.latencyMs
+            : undefined,
+      }
+    : undefined,
             };
           })
           .slice(-40);
@@ -2551,9 +2602,13 @@ export default function AssistantWidget() {
           throw new Error(errMsg);
         }
 
-        let aiContent =
-          data?.answer?.trim() ||
-          "Non ho una risposta pronta. Riprova tra pochi secondi.";
+        const assistantResponseMeta = getAssistantResponseMeta(data);
+const assistantResponseAction = getAssistantResponseAction(data);
+const assistantResponseNavigateTo = getAssistantResponseNavigateTo(data);
+
+let aiContent =
+  getAssistantResponseAnswer(data) ||
+  "Non ho una risposta pronta. Riprova tra pochi secondi.";
 
         if (isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)) {
           const docsAnswer = await tryAskDocsFallback();
@@ -2563,44 +2618,44 @@ export default function AssistantWidget() {
         }
 
         threadStateRef.current = {
-          flowSuggested:
-            data?.meta?.flowSuggested &&
-            typeof data.meta.flowSuggested === "object"
-              ? data.meta.flowSuggested
-              : undefined,
-          recentTurn: buildAssistantRecentTurn({
-            userMessage: trimmed,
-            assistantMessage: aiContent,
-            uiContext,
-            meta:
-              data?.meta && typeof data.meta === "object"
-                ? (data.meta as Record<string, unknown>)
-                : null,
-            previousTurn: threadStateRef.current.recentTurn,
-          }),
-          operationalSnapshot: buildAssistantOperationalSnapshot({
-            meta:
-              data?.meta && typeof data.meta === "object"
-                ? (data.meta as Record<string, unknown>)
-                : null,
-            previousSnapshot: threadStateRef.current.operationalSnapshot,
-          }),
-        };
+  flowSuggested:
+    assistantResponseMeta.flowSuggested &&
+    typeof assistantResponseMeta.flowSuggested === "object"
+      ? assistantResponseMeta.flowSuggested
+      : undefined,
+  recentTurn: buildAssistantRecentTurn({
+    userMessage: trimmed,
+    assistantMessage: aiContent,
+    uiContext,
+    meta: hasAssistantMeta(assistantResponseMeta)
+      ? assistantResponseMeta
+      : null,
+    previousTurn: threadStateRef.current.recentTurn,
+  }),
+  operationalSnapshot: buildAssistantOperationalSnapshot({
+    meta: hasAssistantMeta(assistantResponseMeta)
+      ? assistantResponseMeta
+      : null,
+    previousSnapshot: threadStateRef.current.operationalSnapshot,
+  }),
+};
 
         replaceAssistantPlaceholder(aiContent, {
-          action: sanitizeMessageActionForChat(data.action),
-          navigateTo: data.navigateTo ?? null,
-          meta: data.meta,
-        });
+  action: sanitizeMessageActionForChat(assistantResponseAction),
+  navigateTo: assistantResponseNavigateTo,
+  meta: hasAssistantMeta(assistantResponseMeta)
+    ? assistantResponseMeta
+    : undefined,
+});
 
         await speakIfEnabled(aiContent);
         await logInteraction(trimmed, aiContent);
 
         if (
-          data?.action &&
-          !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)
-        ) {
-          const action = data.action as any;
+  assistantResponseAction &&
+  !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)
+) {
+  const action = assistantResponseAction as any;
 
           if (action.type === "navigate" && action.target) {
             navigate(action.target);
@@ -2627,9 +2682,9 @@ export default function AssistantWidget() {
                 ? action.url.trim()
                 : "";
 
-            const metaAny = data?.meta as
-              | { whatsappManualUrl?: string | null }
-              | undefined;
+            const metaAny = assistantResponseMeta as
+  | { whatsappManualUrl?: string | null }
+  | undefined;
 
             const metaUrl =
               typeof metaAny?.whatsappManualUrl === "string" &&
@@ -3420,13 +3475,14 @@ export default function AssistantWidget() {
     }
   };
 
-  const hideAssistantToTab = useCallback(() => {
-    setDockState("hidden");
-  }, []);
+  const hideAssistantToTab = () => {
+  setDockState("hidden");
+};
 
-  const restoreAssistantAvatar = useCallback(() => {
-    setDockState("avatar");
-  }, []);
+const restoreAssistantAvatar = () => {
+  setDockState("avatar");
+};
+
 
   const handleAssistantTriggerOpen = () => {
     if (suppressAssistantOpenClickRef.current) {
