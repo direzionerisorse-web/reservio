@@ -4,7 +4,9 @@
 // chiama solo provider reali configurati e restituisce contesto sicuro.
 
 import {
+  buildNoraWebSearchFocus,
   detectNoraWebKnowledgePolicy,
+  type NoraWebKnowledgeDomain,
   type NoraWebKnowledgeLane,
 } from "./assistant_nora_web_policy";
 import { resolveNoraWebProviderContext } from "./assistant_nora_web_provider_router";
@@ -21,8 +23,13 @@ export type NoraWebRiskLevel = "low" | "medium" | "high";
 export type NoraWebNeedDecision = {
   shouldUseWeb: boolean;
   lane: NoraWebKnowledgeLane;
+  domain: NoraWebKnowledgeDomain;
   reason: string | null;
   query: string | null;
+  queryHints: string[];
+  preferredSourceHints: string[];
+  avoidSourceHints: string[];
+  maxResults: number;
   preferredSourceType: NoraWebPreferredSourceType;
   riskLevel: NoraWebRiskLevel;
 };
@@ -49,6 +56,7 @@ export type NoraWebContextResult = {
   query: string | null;
   lane: NoraWebRuntimeLane;
   policyLane: NoraWebKnowledgeLane;
+  policyDomain: NoraWebKnowledgeDomain;
   riskLevel: NoraWebRiskLevel;
   latencyMs: number;
   provider: string | null;
@@ -68,28 +76,84 @@ function normalizeNoraWebText(value: unknown) {
 }
 
 function hasAny(text: string, needles: string[]) {
-  return needles.some((needle) => text.includes(needle));
+  return needles.some((needle) => {
+    const normalizedNeedle = normalizeNoraWebText(needle);
+    return normalizedNeedle ? text.includes(normalizedNeedle) : false;
+  });
+}
+
+function compactForSearch(value: unknown, max = 220) {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+function uniqueCompact(values: Array<string | null | undefined>) {
+  return Array.from(
+    new Set(
+      values
+        .map((value) => compactForSearch(value, 180))
+        .filter(Boolean),
+    ),
+  );
 }
 
 function buildCompactQuery(args: {
   userMessage?: string | null;
   currentDomain?: string | null;
+  queryHints?: string[];
 }) {
-  const userMessage = String(args.userMessage || "").trim();
-  const currentDomain = String(args.currentDomain || "").trim();
+  const userMessage = compactForSearch(args.userMessage, 220);
+  const currentDomain = compactForSearch(args.currentDomain, 120);
+  const hints = Array.isArray(args.queryHints) ? args.queryHints : [];
 
-  if (!userMessage && !currentDomain) return null;
+  const usefulHints = hints
+    .map((hint) => compactForSearch(hint, 90))
+    .filter(Boolean)
+    .filter((hint) => {
+      const normalized = normalizeNoraWebText(hint);
 
-  const base = [userMessage, currentDomain].filter(Boolean).join(" ").trim();
+      if (!normalized) return false;
 
-  return base.replace(/\s+/g, " ").slice(0, 220);
+      return !hasAny(normalized, [
+        "fonti autorevoli",
+        "fonti aggiornate",
+        "fonti ufficiali quando disponibili",
+        "wepax dati interni prima",
+        "manuale operativo interno",
+        "director",
+        "memoria operativa",
+        "dati tenant",
+      ]);
+    })
+    .slice(0, 4);
+
+  const base = uniqueCompact([
+    userMessage,
+    currentDomain,
+    ...usefulHints,
+  ]).join(" ");
+
+  if (!base) return null;
+
+  return base.replace(/\s+/g, " ").trim().slice(0, 320);
 }
 
 function inferPreferredSourceType(args: {
   normalizedText: string;
   lane: NoraWebKnowledgeLane;
+  domain: NoraWebKnowledgeDomain;
 }): NoraWebPreferredSourceType {
-  const { normalizedText, lane } = args;
+  const { normalizedText, lane, domain } = args;
+
+  if (
+    domain === "labor_ccnl" ||
+    domain === "haccp_food_safety" ||
+    domain === "privacy_legal"
+  ) {
+    return "official";
+  }
 
   if (
     hasAny(normalizedText, [
@@ -124,6 +188,8 @@ function inferPreferredSourceType(args: {
   if (lane === "web_verify") return "authoritative";
 
   if (
+    domain === "hospitality_service" ||
+    domain === "restaurant_operations" ||
     hasAny(normalizedText, [
       "accoglienza",
       "servizio",
@@ -156,8 +222,17 @@ function inferPreferredSourceType(args: {
 function inferRiskLevel(args: {
   normalizedText: string;
   lane: NoraWebKnowledgeLane;
+  domain: NoraWebKnowledgeDomain;
 }): NoraWebRiskLevel {
-  const { normalizedText, lane } = args;
+  const { normalizedText, lane, domain } = args;
+
+  if (
+    domain === "labor_ccnl" ||
+    domain === "haccp_food_safety" ||
+    domain === "privacy_legal"
+  ) {
+    return "high";
+  }
 
   if (
     hasAny(normalizedText, [
@@ -240,6 +315,124 @@ function isClearlyLiveRestaurantDataRequest(normalizedText: string) {
   );
 }
 
+function filterOutClearlyBadSources(args: {
+  sources: NoraWebSourceMeta[];
+  avoidSourceHints: string[];
+}) {
+  const avoidHints = args.avoidSourceHints
+    .map((hint) => normalizeNoraWebText(hint))
+    .filter(Boolean);
+
+  if (!avoidHints.length) return args.sources;
+
+  return args.sources.filter((source) => {
+    const haystack = normalizeNoraWebText(
+      [
+        source.title,
+        source.url,
+        source.snippet,
+        source.provider,
+        source.sourceType,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+
+    if (!haystack) return false;
+
+    return !avoidHints.some((hint) => haystack.includes(hint));
+  });
+}
+
+function scoreSourceForPolicy(args: {
+  source: NoraWebSourceMeta;
+  preferredSourceHints: string[];
+}) {
+  const haystack = normalizeNoraWebText(
+    [
+      args.source.title,
+      args.source.url,
+      args.source.snippet,
+      args.source.provider,
+      args.source.sourceType,
+    ]
+      .filter(Boolean)
+      .join(" "),
+  );
+
+  let score = 0;
+
+  for (const hint of args.preferredSourceHints) {
+    const normalizedHint = normalizeNoraWebText(hint);
+    if (normalizedHint && haystack.includes(normalizedHint)) {
+      score += 5;
+    }
+  }
+
+  if (args.source.sourceType === "official") score += 8;
+  if (args.source.sourceType === "authoritative") score += 5;
+  if (args.source.sourceType === "hospitality_practice") score += 3;
+
+  if (/\.gov\.it|\.gouv\.|\.europa\.eu|\.inps\.it|\.inail\.it|\.cnel\.it/i.test(args.source.url || "")) {
+    score += 8;
+  }
+
+  if (/fipe|confcommercio|ministero|garante|asl|ats|ispettorato/i.test(args.source.url || "")) {
+    score += 6;
+  }
+
+  return score;
+}
+
+function rankSourcesForPolicy(args: {
+  sources: NoraWebSourceMeta[];
+  preferredSourceHints: string[];
+  maxResults: number;
+}) {
+  return [...args.sources]
+    .map((source, index) => ({
+      source,
+      index,
+      score: scoreSourceForPolicy({
+        source,
+        preferredSourceHints: args.preferredSourceHints,
+      }),
+    }))
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.index - b.index;
+    })
+    .map((item) => item.source)
+    .slice(0, Math.max(1, args.maxResults || 4));
+}
+
+function prepareProviderSources(args: {
+  sources: NoraWebSourceMeta[];
+  decision: NoraWebNeedDecision;
+}) {
+  const cleanSources = args.sources
+    .filter((source) => source && typeof source === "object")
+    .map((source) => ({
+      title: compactForSearch(source.title || "Fonte web", 180),
+      url: compactForSearch(source.url, 500),
+      snippet: compactForSearch(source.snippet, 900),
+      sourceType: source.sourceType,
+      provider: compactForSearch(source.provider, 80),
+    }))
+    .filter((source) => source.title || source.url || source.snippet);
+
+  const withoutBadSources = filterOutClearlyBadSources({
+    sources: cleanSources,
+    avoidSourceHints: args.decision.avoidSourceHints,
+  });
+
+  return rankSourcesForPolicy({
+    sources: withoutBadSources,
+    preferredSourceHints: args.decision.preferredSourceHints,
+    maxResults: args.decision.maxResults,
+  });
+}
+
 export function detectNoraWebNeed(args: {
   userMessage?: string | null;
   currentDomain?: string | null;
@@ -253,12 +446,36 @@ export function detectNoraWebNeed(args: {
     currentDomain: args.currentDomain,
   });
 
+  const searchFocus = buildNoraWebSearchFocus({
+    userMessage: args.userMessage,
+    currentDomain: args.currentDomain,
+  });
+
+  const domain = searchFocus.domain || policy.domain;
+  const queryHints = uniqueCompact(searchFocus.queryHints || []);
+  const preferredSourceHints = uniqueCompact(
+    searchFocus.preferredSourceHints || policy.preferredSourceHints || [],
+  );
+  const avoidSourceHints = uniqueCompact(
+    searchFocus.avoidSourceHints || policy.avoidSourceHints || [],
+  );
+  const maxResults =
+    Number.isFinite(Number(searchFocus.maxResults)) &&
+    Number(searchFocus.maxResults) > 0
+      ? Math.min(8, Math.max(1, Number(searchFocus.maxResults)))
+      : Math.min(8, Math.max(1, Number(policy.maxResults || 4)));
+
   if (!normalizedText) {
     return {
       shouldUseWeb: false,
       lane: policy.lane,
+      domain,
       reason: null,
       query: null,
+      queryHints,
+      preferredSourceHints,
+      avoidSourceHints,
+      maxResults,
       preferredSourceType: "none",
       riskLevel: "low",
     };
@@ -268,9 +485,14 @@ export function detectNoraWebNeed(args: {
     return {
       shouldUseWeb: false,
       lane: "native_first",
+      domain: "wepax_internal",
       reason:
         "La richiesta sembra riguardare dati vivi del locale: devono prevalere WePAX, memoria, Director e dati tenant.",
       query: null,
+      queryHints,
+      preferredSourceHints,
+      avoidSourceHints,
+      maxResults,
       preferredSourceType: "none",
       riskLevel: "low",
     };
@@ -284,20 +506,28 @@ export function detectNoraWebNeed(args: {
   return {
     shouldUseWeb,
     lane: policy.lane,
+    domain,
     reason: shouldUseWeb ? policy.reason : null,
     query: shouldUseWeb
       ? buildCompactQuery({
           userMessage: args.userMessage,
           currentDomain: args.currentDomain,
+          queryHints,
         })
       : null,
+    queryHints,
+    preferredSourceHints,
+    avoidSourceHints,
+    maxResults,
     preferredSourceType: inferPreferredSourceType({
       normalizedText,
       lane: policy.lane,
+      domain,
     }),
     riskLevel: inferRiskLevel({
       normalizedText,
       lane: policy.lane,
+      domain,
     }),
   };
 }
@@ -319,10 +549,12 @@ export function buildNoraWebContextText(args: {
     return [
       "CONTESTO_WEB_NORA",
       "- Stato: web utile ma non disponibile in runtime.",
+      `- Ambito: ${args.decision.domain}`,
       `- Corsia policy: ${args.decision.lane}`,
       `- Motivo: ${args.decision.reason || "non specificato"}`,
       `- Tipo fonte attesa: ${args.decision.preferredSourceType}`,
       `- Rischio risposta: ${args.decision.riskLevel}`,
+      args.decision.query ? `- Ricerca preparata: ${args.decision.query}` : "",
       args.provider ? `- Provider richiesto: ${args.provider}` : "",
       args.providerError ? `- Errore provider: ${args.providerError}` : "",
       "- Disciplina: non fingere fonti web, non citare risultati non letti, usa solo fonti interne disponibili.",
@@ -337,6 +569,7 @@ export function buildNoraWebContextText(args: {
       "CONTESTO_WEB_NORA",
       "- Stato: provider web disponibile, ma nessuna fonte utilizzabile è stata restituita.",
       `- Provider: ${args.provider || "non specificato"}`,
+      `- Ambito: ${args.decision.domain}`,
       `- Corsia policy: ${args.decision.lane}`,
       `- Motivo: ${args.decision.reason || "non specificato"}`,
       "- Disciplina: non inventare risultati. Usa contesto interno e segnala prudenza se la risposta dipende da fonti aggiornate.",
@@ -347,10 +580,12 @@ export function buildNoraWebContextText(args: {
     "CONTESTO_WEB_NORA",
     "- Stato: fonti web disponibili.",
     `- Provider: ${args.provider || "non specificato"}`,
+    `- Ambito: ${args.decision.domain}`,
     `- Corsia policy: ${args.decision.lane}`,
     `- Motivo: ${args.decision.reason || "non specificato"}`,
     `- Tipo fonte attesa: ${args.decision.preferredSourceType}`,
     `- Rischio risposta: ${args.decision.riskLevel}`,
+    args.decision.query ? `- Ricerca eseguita/preparata: ${args.decision.query}` : "",
     "- Disciplina: rispondi prima con il contenuto utile, poi cita la fonte come riferimento. Non trasformare la risposta in un elenco di link.",
     "- Fonti:",
     ...sources.map((source, index) => {
@@ -363,7 +598,9 @@ export function buildNoraWebContextText(args: {
         : "";
       return `  ${index + 1}. ${title}${sourceType}${provider}${url}${snippet}`;
     }),
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export async function fetchNoraWebContext(args: {
@@ -387,6 +624,7 @@ export async function fetchNoraWebContext(args: {
       query: decision.query,
       lane: "off",
       policyLane: decision.lane,
+      policyDomain: decision.domain,
       riskLevel: decision.riskLevel,
       latencyMs: Date.now() - startedAt,
       provider: null,
@@ -400,14 +638,18 @@ export async function fetchNoraWebContext(args: {
     decision,
   });
 
-  const providerAvailable =
-    providerResult.ok && providerResult.sources.length > 0;
+  const sources = prepareProviderSources({
+    sources: providerResult.sources,
+    decision,
+  });
+
+  const providerAvailable = providerResult.ok && sources.length > 0;
 
   const contextText = buildNoraWebContextText({
     decision,
     providerAvailable,
     provider: providerResult.provider,
-    sources: providerResult.sources,
+    sources,
     providerError: providerResult.error,
   });
 
@@ -415,17 +657,18 @@ export async function fetchNoraWebContext(args: {
     used: providerAvailable,
     unavailable: !providerAvailable,
     contextText,
-    sources: providerResult.sources,
+    sources,
     reason: decision.reason,
     query: decision.query,
     lane: providerAvailable ? "provider_result" : "needed_but_unavailable",
     policyLane: decision.lane,
+    policyDomain: decision.domain,
     riskLevel: decision.riskLevel,
     latencyMs: Date.now() - startedAt,
     provider: providerResult.provider,
     providerAttempted: providerResult.attempted,
     providerError: providerResult.error,
-    resultCount: providerResult.sources.length,
+    resultCount: sources.length,
   };
 }
 
