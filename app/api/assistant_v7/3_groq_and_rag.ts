@@ -285,7 +285,7 @@ function buildExplicitWebVerificationAnswer(args: {
     ? args.webContext.sources
     : [];
 
-  const cleanSnippet = (value: unknown) =>
+  const cleanText = (value: unknown) =>
     String(value || "")
       .replace(/<[^>]+>/g, " ")
       .replace(/&nbsp;/g, " ")
@@ -297,21 +297,18 @@ function buildExplicitWebVerificationAnswer(args: {
       .trim();
 
   const sourceLines = sources
-    .slice(0, 4)
+    .slice(0, 2)
     .map((source, index) => {
-      const title = String(source.title || `Fonte ${index + 1}`).trim();
-      const url = String(source.url || "").trim();
-      const snippet = cleanSnippet(source.snippet).slice(0, 420);
+      const title = cleanText(source.title || `Fonte ${index + 1}`);
+      const snippet = cleanText(source.snippet).slice(0, 260);
 
       const label =
         index === 0
           ? "Fonte principale"
-          : index === 1
-            ? "Fonte istituzionale / confronto"
-            : "Fonte di confronto";
+          : "Fonte istituzionale / confronto";
 
       return [
-        `${index + 1}. ${label}: [${title}](${url || "#"})`,
+        `${index + 1}. ${label}: ${title}`,
         snippet ? `   ${snippet}` : "",
       ]
         .filter(Boolean)
@@ -329,7 +326,7 @@ function buildExplicitWebVerificationAnswer(args: {
       sourceLines,
       "",
       "Nota operativa",
-      "Uso queste fonti come controllo esterno. Per chiudere contratto, periodo di prova e cedolino, la conferma finale deve restare sulla tabella CCNL primaria o sul consulente.",
+      "Uso queste fonti come controllo esterno. Per contratto, prova e cedolino, la conferma finale deve restare sul testo CCNL primario o sul consulente.",
     ]
       .filter(Boolean)
       .join("\n");
