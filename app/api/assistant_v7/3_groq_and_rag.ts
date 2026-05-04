@@ -334,7 +334,91 @@ function buildExplicitWebVerificationAnswer(args: {
       .replace(/\s+/g, " ")
       .trim();
 
-  const sourceLines = sources
+        const normalizedSearchText = (value: unknown) =>
+    String(value || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&#x27;/g, "'")
+      .replace(/&#39;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&amp;/g, "&")
+      .replace(/[^\w\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const requestText = normalizedSearchText(
+    [
+      internalAnswer,
+      args.webContext.provider,
+      ...(sources || []).map((source) =>
+        [source.title, source.url, source.snippet].filter(Boolean).join(" "),
+      ),
+    ].join(" "),
+  );
+
+  const isRestaurantLaborRequest =
+    /\b(ccnl|fipe|confcommercio|pubblici esercizi|ristorazione|turismo|livello|livelli|quadro|qa|qb|periodo di prova|retribuzione|stipendio|lordo|netto|tabelle retributive)\b/.test(
+      requestText,
+    );
+
+  const scoreWebSourceForNora = (source: {
+    title?: string | null;
+    url?: string | null;
+    snippet?: string | null;
+  }) => {
+    const haystack = normalizedSearchText(
+      [source.title, source.url, source.snippet].filter(Boolean).join(" "),
+    );
+
+    let score = 0;
+
+    if (haystack.includes("fipe")) score += 80;
+    if (haystack.includes("confcommercio")) score += 70;
+    if (haystack.includes("pubblici esercizi")) score += 60;
+    if (haystack.includes("ristorazione")) score += 45;
+    if (haystack.includes("turismo")) score += 30;
+    if (haystack.includes("ccnl")) score += 35;
+    if (haystack.includes("tabelle retributive")) score += 35;
+    if (haystack.includes("livelli")) score += 20;
+    if (haystack.includes("periodo di prova")) score += 25;
+    if (haystack.includes("quadro") || haystack.includes("qa")) score += 20;
+
+    if (haystack.includes("lexplain")) score += 12;
+    if (haystack.includes("soldioggi")) score += 4;
+    if (haystack.includes("jet hr")) score += 14;
+
+    if (isRestaurantLaborRequest) {
+      if (haystack.includes("search console")) score -= 120;
+      if (haystack.includes("verifica sito")) score -= 100;
+      if (haystack.includes("crawler")) score -= 100;
+      if (haystack.includes("zendesk")) score -= 80;
+      if (haystack.includes("google")) score -= 70;
+      if (haystack.includes("ccnl commercio") && !haystack.includes("pubblici esercizi")) {
+        score -= 45;
+      }
+      if (haystack.includes("quanto guadagna un quadro") && !haystack.includes("ccnl")) {
+        score -= 35;
+      }
+    }
+
+    return score;
+  };
+
+  const rankedSources = sources
+    .map((source) => ({
+      source,
+      score: scoreWebSourceForNora(source),
+    }))
+    .filter((item) => {
+      if (!isRestaurantLaborRequest) return true;
+      return item.score > -20;
+    })
+    .sort((a, b) => b.score - a.score)
+    .map((item) => item.source);
+
+  const sourceLines = rankedSources
     .slice(0, 4)
     .map((source, index) => {
       const title = cleanText(source.title || `Fonte ${index + 1}`).trim();
@@ -347,15 +431,16 @@ function buildExplicitWebVerificationAnswer(args: {
             ? "Fonte istituzionale / confronto"
             : "Fonte di confronto";
 
-      const titleLine = url
-        ? `${index + 1}. ${label}: [${title}](${url})`
-        : `${index + 1}. ${label}: ${title}`;
-
-      return titleLine;
+      return [
+        `${index + 1}. ${label}: ${title}`,
+        url ? url : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
     })
     .join("\n\n");
 
-  if (args.webContext.used && sourceLines) {
+  if (args.webContext.used && sourceLines && rankedSources.length > 0) {
     return [
       internalAnswer ||
         "Ho fatto la verifica online e ho trovato fonti utili da confrontare.",
