@@ -301,7 +301,6 @@ function buildExplicitWebVerificationAnswer(args: {
     .map((source, index) => {
       const title = cleanText(source.title || `Fonte ${index + 1}`).trim();
       const url = String(source.url || "").trim();
-      const snippet = cleanText(source.snippet).slice(0, 220);
 
       const label =
         index === 0
@@ -314,12 +313,7 @@ function buildExplicitWebVerificationAnswer(args: {
         ? `${index + 1}. ${label}: [${title}](${url})`
         : `${index + 1}. ${label}: ${title}`;
 
-      return [
-        titleLine,
-        snippet ? snippet : "",
-      ]
-        .filter(Boolean)
-        .join("\n");
+      return titleLine;
     })
     .join("\n\n");
 
