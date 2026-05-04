@@ -381,6 +381,65 @@ function isFollowUpWebVerificationRequest(message: string): boolean {
   );
 }
 
+function isWebSupportedKnowledgeOrAdviceRequest(message: string): boolean {
+  const text = normalizeWebIntentText(message);
+
+  if (!text) return false;
+
+  const knowledgeSignals = [
+    "mi aiuti",
+    "aiutami",
+    "spiegami",
+    "dimmi",
+    "consigli",
+    "consiglio",
+    "regole",
+    "linee guida",
+    "buone pratiche",
+    "come posso",
+    "come faccio",
+    "cosa posso fare",
+    "idee",
+    "strategia",
+    "migliorare",
+    "scrivi",
+    "prepara",
+    "fammi",
+    "bon ton",
+    "hospitality",
+    "ospitalita",
+    "accoglienza",
+    "servizio",
+    "sala",
+    "cliente",
+    "clienti",
+    "staff",
+    "marketing",
+    "menu",
+    "eventi",
+    "prenotazioni",
+    "tavoli",
+    "haccp",
+  ];
+
+  const webSignals = [
+    "anche dal web",
+    "anche online",
+    "con il web",
+    "dal web",
+    "sul web",
+    "online",
+    "internet",
+    "fonti",
+    "fonti aggiornate",
+  ];
+
+  return (
+    hasAnyWebIntentSignal(text, knowledgeSignals) &&
+    hasAnyWebIntentSignal(text, webSignals)
+  );
+}
+
 function buildWebVerificationLookupMessage(args: {
   userMessage: string;
   previousUserMessage?: string | null;
@@ -948,6 +1007,10 @@ export async function processUserMessageWithGroqBrain(
     }),
     taskRuntimeAction: taskRuntimeActionHint,
   });
+
+  const shouldLetWebSupportedKnowledgeReachModel =
+    isWebSupportedKnowledgeOrAdviceRequest(normalizedUserMessage);
+
   const taskAgendaDecision = detectTaskAgendaDecision({
     userMessage: normalizedUserMessage,
     activeFlow: activeFlowAtStart,
@@ -1077,10 +1140,11 @@ export async function processUserMessageWithGroqBrain(
   }
 
   if (
-    responseStrategy.kind === "guided_question" ||
-    responseStrategy.kind === "guided_menu" ||
-    responseStrategy.kind === "repair_reply" ||
-    responseStrategy.kind === "local_howto"
+    !shouldLetWebSupportedKnowledgeReachModel &&
+    (responseStrategy.kind === "guided_question" ||
+      responseStrategy.kind === "guided_menu" ||
+      responseStrategy.kind === "repair_reply" ||
+      responseStrategy.kind === "local_howto")
   ) {
     const clarifier =
       responseStrategy.kind === "repair_reply"
@@ -2105,7 +2169,10 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  if (targetedOperationalClarification.shouldClarify) {
+  if (
+    targetedOperationalClarification.shouldClarify &&
+    !shouldLetWebSupportedKnowledgeReachModel
+  ) {
     const clarificationReply = buildReply(
       targetedOperationalClarification.clarificationQuestion,
       { type: "none" },
@@ -2191,6 +2258,7 @@ export async function processUserMessageWithGroqBrain(
 
   if (
     !isReservationIntentNow &&
+    !shouldLetWebSupportedKnowledgeReachModel &&
     operationalDecision.mode === "operational_fallback" &&
     !shouldPreferOperationalReplyFromBrain &&
     !lightOperationalFollowUpContext?.shouldForceContinuity
