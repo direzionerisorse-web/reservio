@@ -1,12 +1,13 @@
 // app/api/assistant_v7/assistant_nora_web_context.ts
 // Runtime fail-closed per il contesto web di Nora.
-// Questo file NON finge ricerche web: prepara la corsia, decide quando servirebbe
-// e restituisce un contesto sicuro solo se in futuro sarà collegato un provider reale.
+// Questo file NON finge ricerche web: decide quando il web serve,
+// chiama solo provider reali configurati e restituisce contesto sicuro.
 
 import {
   detectNoraWebKnowledgePolicy,
   type NoraWebKnowledgeLane,
 } from "./assistant_nora_web_policy";
+import { resolveNoraWebProviderContext } from "./assistant_nora_web_provider_router";
 
 export type NoraWebPreferredSourceType =
   | "official"
@@ -29,8 +30,15 @@ export type NoraWebNeedDecision = {
 export type NoraWebSourceMeta = {
   title: string;
   url?: string;
+  snippet?: string;
   sourceType?: NoraWebPreferredSourceType;
+  provider?: string;
 };
+
+export type NoraWebRuntimeLane =
+  | "off"
+  | "needed_but_unavailable"
+  | "provider_result";
 
 export type NoraWebContextResult = {
   used: boolean;
@@ -39,10 +47,14 @@ export type NoraWebContextResult = {
   sources: NoraWebSourceMeta[];
   reason: string | null;
   query: string | null;
-  lane: "off" | "needed_but_unavailable" | "internal_provider";
+  lane: NoraWebRuntimeLane;
   policyLane: NoraWebKnowledgeLane;
   riskLevel: NoraWebRiskLevel;
   latencyMs: number;
+  provider: string | null;
+  providerAttempted: boolean;
+  providerError: string | null;
+  resultCount: number;
 };
 
 function normalizeNoraWebText(value: unknown) {
@@ -222,7 +234,10 @@ function isClearlyLiveRestaurantDataRequest(normalizedText: string) {
     "haccp",
   ];
 
-  return hasAny(normalizedText, liveDataSignals) && hasAny(normalizedText, internalSignals);
+  return (
+    hasAny(normalizedText, liveDataSignals) &&
+    hasAny(normalizedText, internalSignals)
+  );
 }
 
 export function detectNoraWebNeed(args: {
@@ -290,7 +305,9 @@ export function detectNoraWebNeed(args: {
 export function buildNoraWebContextText(args: {
   decision: NoraWebNeedDecision;
   providerAvailable: boolean;
+  provider?: string | null;
   sources?: NoraWebSourceMeta[];
+  providerError?: string | null;
 }) {
   const sources = args.sources || [];
 
@@ -306,15 +323,20 @@ export function buildNoraWebContextText(args: {
       `- Motivo: ${args.decision.reason || "non specificato"}`,
       `- Tipo fonte attesa: ${args.decision.preferredSourceType}`,
       `- Rischio risposta: ${args.decision.riskLevel}`,
+      args.provider ? `- Provider richiesto: ${args.provider}` : "",
+      args.providerError ? `- Errore provider: ${args.providerError}` : "",
       "- Disciplina: non fingere fonti web, non citare risultati non letti, usa solo fonti interne disponibili.",
       "- Se la domanda richiede aggiornamento normativo o fonte ufficiale e il dato interno non basta, rispondi con prudenza e indica che serve verifica su fonte aggiornata.",
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
   if (sources.length === 0) {
     return [
       "CONTESTO_WEB_NORA",
       "- Stato: provider web disponibile, ma nessuna fonte utilizzabile è stata restituita.",
+      `- Provider: ${args.provider || "non specificato"}`,
       `- Corsia policy: ${args.decision.lane}`,
       `- Motivo: ${args.decision.reason || "non specificato"}`,
       "- Disciplina: non inventare risultati. Usa contesto interno e segnala prudenza se la risposta dipende da fonti aggiornate.",
@@ -324,16 +346,22 @@ export function buildNoraWebContextText(args: {
   return [
     "CONTESTO_WEB_NORA",
     "- Stato: fonti web disponibili.",
+    `- Provider: ${args.provider || "non specificato"}`,
     `- Corsia policy: ${args.decision.lane}`,
     `- Motivo: ${args.decision.reason || "non specificato"}`,
     `- Tipo fonte attesa: ${args.decision.preferredSourceType}`,
     `- Rischio risposta: ${args.decision.riskLevel}`,
+    "- Disciplina: rispondi prima con il contenuto utile, poi cita la fonte come riferimento. Non trasformare la risposta in un elenco di link.",
     "- Fonti:",
     ...sources.map((source, index) => {
       const title = source.title || `Fonte ${index + 1}`;
       const sourceType = source.sourceType ? ` — ${source.sourceType}` : "";
+      const provider = source.provider ? ` — ${source.provider}` : "";
       const url = source.url ? ` — ${source.url}` : "";
-      return `  ${index + 1}. ${title}${sourceType}${url}`;
+      const snippet = source.snippet
+        ? `\n     Sintesi fonte: ${source.snippet.replace(/\s+/g, " ").trim()}`
+        : "";
+      return `  ${index + 1}. ${title}${sourceType}${provider}${url}${snippet}`;
     }),
   ].join("\n");
 }
@@ -361,30 +389,43 @@ export async function fetchNoraWebContext(args: {
       policyLane: decision.lane,
       riskLevel: decision.riskLevel,
       latencyMs: Date.now() - startedAt,
+      provider: null,
+      providerAttempted: false,
+      providerError: null,
+      resultCount: 0,
     };
   }
 
-  // Per ora non esiste un provider web reale nel progetto.
-  // Questo è intenzionale: vietato fingere ricerche o fonti.
-  const providerAvailable = false;
+  const providerResult = await resolveNoraWebProviderContext({
+    decision,
+  });
+
+  const providerAvailable =
+    providerResult.ok && providerResult.sources.length > 0;
 
   const contextText = buildNoraWebContextText({
     decision,
     providerAvailable,
-    sources: [],
+    provider: providerResult.provider,
+    sources: providerResult.sources,
+    providerError: providerResult.error,
   });
 
   return {
-    used: false,
-    unavailable: true,
+    used: providerAvailable,
+    unavailable: !providerAvailable,
     contextText,
-    sources: [],
+    sources: providerResult.sources,
     reason: decision.reason,
     query: decision.query,
-    lane: "needed_but_unavailable",
+    lane: providerAvailable ? "provider_result" : "needed_but_unavailable",
     policyLane: decision.lane,
     riskLevel: decision.riskLevel,
     latencyMs: Date.now() - startedAt,
+    provider: providerResult.provider,
+    providerAttempted: providerResult.attempted,
+    providerError: providerResult.error,
+    resultCount: providerResult.sources.length,
   };
 }
 
@@ -392,6 +433,8 @@ export function compactNoraWebSourcesForMeta(sources: NoraWebSourceMeta[]) {
   return sources.map((source) => ({
     title: source.title,
     url: source.url || null,
+    snippet: source.snippet || null,
     sourceType: source.sourceType || null,
+    provider: source.provider || null,
   }));
 }
