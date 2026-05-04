@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
   ArrowRight,
   FileSpreadsheet,
@@ -49,74 +50,165 @@ function isSafeExternalUrl(value: string) {
   return /^https?:\/\//i.test(value.trim());
 }
 
-function renderInlineAssistantText(text: string) {
-  const parts: React.ReactNode[] = [];
-  const pattern = /(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+function trimUrlPunctuation(url: string) {
+  let clean = String(url || "").trim();
 
-  let lastIndex = 0;
+  while (/[.,;:!?]$/.test(clean)) {
+    clean = clean.slice(0, -1);
+  }
+
+  return clean;
+}
+
+function renderBoldText(text: string, keyPrefix: string) {
+  const nodes: ReactNode[] = [];
+  const input = String(text || "");
+  const boldPattern = /\*\*([^*]+)\*\*/g;
+
+  let cursor = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = pattern.exec(text)) !== null) {
-    const token = match[0];
-
-    if (match.index > lastIndex) {
-      parts.push(text.slice(lastIndex, match.index));
-    }
-
-    const markdownLink = token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/i);
-    if (markdownLink) {
-      const label = markdownLink[1]?.trim() || markdownLink[2] || "Apri fonte";
-      const url = markdownLink[2]?.trim() || "";
-
-      if (isSafeExternalUrl(url)) {
-        parts.push(
-          <a
-            key={`link-${match.index}-${url}`}
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-semibold text-emerald-700 underline decoration-emerald-500/40 underline-offset-2 transition-colors hover:text-emerald-900 hover:decoration-emerald-700"
-            title={url}
-          >
-            {label}
-          </a>,
-        );
-      } else {
-        parts.push(label);
-      }
-
-      lastIndex = pattern.lastIndex;
-      continue;
-    }
-
-    if (token.startsWith("**") && token.endsWith("**")) {
-      parts.push(
-        <strong
-          key={`strong-${match.index}`}
-          className="font-semibold text-slate-950"
-        >
-          {token.slice(2, -2)}
-        </strong>,
+  while ((match = boldPattern.exec(input)) !== null) {
+    if (match.index > cursor) {
+      nodes.push(
+        <span key={`${keyPrefix}-text-${cursor}`}>
+          {input.slice(cursor, match.index)}
+        </span>,
       );
-      lastIndex = pattern.lastIndex;
-      continue;
     }
 
-    parts.push(token);
-    lastIndex = pattern.lastIndex;
+    nodes.push(
+      <strong
+        key={`${keyPrefix}-strong-${match.index}`}
+        className="font-semibold text-slate-950"
+      >
+        {match[1]}
+      </strong>,
+    );
+
+    cursor = boldPattern.lastIndex;
   }
 
-  if (lastIndex < text.length) {
-    parts.push(text.slice(lastIndex));
+  if (cursor < input.length) {
+    nodes.push(
+      <span key={`${keyPrefix}-text-tail-${cursor}`}>
+        {input.slice(cursor)}
+      </span>,
+    );
   }
 
-  return parts.map((part, index) =>
-    typeof part === "string" ? (
-      <span key={`text-${index}`}>{part}</span>
-    ) : (
-      <span key={`node-${index}`}>{part}</span>
-    ),
-  );
+  return nodes.length ? nodes : input;
+}
+
+function renderTextWithBareUrls(text: string, keyPrefix: string) {
+  const nodes: ReactNode[] = [];
+  const input = String(text || "");
+  const urlPattern = /(https?:\/\/[^\s<>"']+)/gi;
+
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = urlPattern.exec(input)) !== null) {
+    const rawUrl = String(match[1] || "");
+    const cleanUrl = trimUrlPunctuation(rawUrl);
+    const trailing = rawUrl.slice(cleanUrl.length);
+
+    if (match.index > cursor) {
+      nodes.push(
+        ...renderBoldText(
+          input.slice(cursor, match.index),
+          `${keyPrefix}-before-url-${cursor}`,
+        ),
+      );
+    }
+
+    if (isSafeExternalUrl(cleanUrl)) {
+      nodes.push(
+        <a
+          key={`${keyPrefix}-bare-url-${match.index}-${cleanUrl}`}
+          href={cleanUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-emerald-700 underline decoration-emerald-500/40 underline-offset-2 transition-colors hover:text-emerald-900 hover:decoration-emerald-700"
+          title={cleanUrl}
+        >
+          {cleanUrl}
+        </a>,
+      );
+    } else {
+      nodes.push(cleanUrl);
+    }
+
+    if (trailing) {
+      nodes.push(
+        <span key={`${keyPrefix}-url-trailing-${match.index}`}>{trailing}</span>,
+      );
+    }
+
+    cursor = urlPattern.lastIndex;
+  }
+
+  if (cursor < input.length) {
+    nodes.push(
+      ...renderBoldText(input.slice(cursor), `${keyPrefix}-tail-${cursor}`),
+    );
+  }
+
+  return nodes.length ? nodes : renderBoldText(input, keyPrefix);
+}
+
+function renderInlineAssistantText(text: string) {
+  const nodes: ReactNode[] = [];
+  const input = String(text || "");
+
+  const markdownLinkPattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi;
+
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = markdownLinkPattern.exec(input)) !== null) {
+    const label = String(match[1] || "").trim();
+    const rawUrl = String(match[2] || "").trim();
+    const url = trimUrlPunctuation(rawUrl);
+
+    if (match.index > cursor) {
+      nodes.push(
+        ...renderTextWithBareUrls(
+          input.slice(cursor, match.index),
+          `before-link-${cursor}`,
+        ),
+      );
+    }
+
+    if (label && isSafeExternalUrl(url)) {
+      nodes.push(
+        <a
+          key={`markdown-link-${match.index}-${url}`}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-emerald-700 underline decoration-emerald-500/40 underline-offset-2 transition-colors hover:text-emerald-900 hover:decoration-emerald-700"
+          title={url}
+        >
+          {label}
+        </a>,
+      );
+    } else {
+      nodes.push(
+        ...renderTextWithBareUrls(match[0], `bad-link-${match.index}`),
+      );
+    }
+
+    cursor = markdownLinkPattern.lastIndex;
+  }
+
+  if (cursor < input.length) {
+    nodes.push(
+      ...renderTextWithBareUrls(input.slice(cursor), `tail-${cursor}`),
+    );
+  }
+
+  return nodes.length ? nodes : input;
 }
 
 function AssistantReadableText({ value }: { value: string }) {
@@ -195,14 +287,13 @@ export function MessageBubble({
       : children;
 
   const assistantTextContent =
-    !isUser && typeof renderedContent === "string"
-      ? renderedContent
-      : "";
+    !isUser && typeof renderedContent === "string" ? renderedContent : "";
 
   const timeLabel = timestamp ? formatMessageTime(timestamp) : "";
   const hasPrimaryCta =
     !isUser && !!ctaLabel && typeof onCtaClick === "function";
-  const visibleCtaActions = !isUser && Array.isArray(ctaActions) ? ctaActions : [];
+  const visibleCtaActions =
+    !isUser && Array.isArray(ctaActions) ? ctaActions : [];
   const hasCtaArea = hasPrimaryCta || visibleCtaActions.length > 0;
 
   if (isSystem) {
