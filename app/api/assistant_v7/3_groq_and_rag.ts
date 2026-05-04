@@ -221,6 +221,10 @@ import {
 } from "./assistant_task_state_continuation";
 import { enrichStaffPlanningTaskStateWithLiveDemand } from "./assistant_staff_planning_task_bridge";
 import { buildThreadLockDecision } from "./assistant_thread_lock";
+import {
+  compactNoraWebSourcesForMeta,
+  fetchNoraWebContext,
+} from "./assistant_nora_web_context";
 
 // ============================================================
 // CONFIG
@@ -2074,6 +2078,19 @@ export async function processUserMessageWithGroqBrain(
     (effectiveOperationalResponseLane === "local_operational_reply" ||
       effectiveOperationalResponseLane === "director_operational_reply");
 
+  const noraWebContext = await fetchNoraWebContext({
+    userMessage: normalizedUserMessage,
+    currentDomain: [
+      String(parsed.type || "").trim(),
+      String(parsed.flowType || "").trim(),
+      String(brainDecision.lane || "").trim(),
+      String(activeFlowAtStart?.type || "").trim(),
+      String(effectiveOperationalResponseLane || "").trim(),
+    ]
+      .filter(Boolean)
+      .join(" "),
+  });
+
   const contextPhaseLatencyMs = elapsedMs(contextPhaseStartedAt);
 
   const systemPrompt = buildSystemPromptForGroq();
@@ -2171,6 +2188,7 @@ export async function processUserMessageWithGroqBrain(
       hospitalityCanonPromptBlock,
       rightHemisphereRuntimeBlock:
         rightHemispherePromptOptions.rightHemisphereRuntimeBlock,
+      webContext: noraWebContext.contextText,
     },
   );
 
@@ -2283,7 +2301,16 @@ export async function processUserMessageWithGroqBrain(
         interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
         docsAssistUsed: unified.docsUsed,
         docsAssistSources: unified.docsSources,
-                restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
+        noraWebContextUsed: noraWebContext.used,
+        noraWebContextUnavailable: noraWebContext.unavailable,
+        noraWebContextLane: noraWebContext.lane,
+        noraWebContextPolicyLane: noraWebContext.policyLane,
+        noraWebContextReason: noraWebContext.reason,
+        noraWebContextQuery: noraWebContext.query,
+        noraWebContextRiskLevel: noraWebContext.riskLevel,
+        noraWebContextLatencyMs: noraWebContext.latencyMs,
+        noraWebSources: compactNoraWebSourcesForMeta(noraWebContext.sources),
+        restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
         restaurantStandards: restaurantStandardsMeta,
         hospitalityCanonUsed: !!hospitalityCanonPromptBlock,
         hospitalityCanonSummary: hospitalityCanonPromptBlock?.summary || null,
@@ -2455,7 +2482,16 @@ export async function processUserMessageWithGroqBrain(
         interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
         docs_assist_used: unified.docsUsed,
         docs_assist_sources: unified.docsSources,
-                restaurant_standards_used: restaurantStandardsContext.hasStandards,
+        nora_web_context_used: noraWebContext.used,
+        nora_web_context_unavailable: noraWebContext.unavailable,
+        nora_web_context_lane: noraWebContext.lane,
+        nora_web_context_policy_lane: noraWebContext.policyLane,
+        nora_web_context_reason: noraWebContext.reason,
+        nora_web_context_query: noraWebContext.query,
+        nora_web_context_risk_level: noraWebContext.riskLevel,
+        nora_web_context_latency_ms: noraWebContext.latencyMs,
+        nora_web_sources: compactNoraWebSourcesForMeta(noraWebContext.sources),
+        restaurant_standards_used: restaurantStandardsContext.hasStandards,
         restaurant_standards: restaurantStandardsMeta,
         director_context_used: unified.directorContextUsed,
         director_context_date: unified.directorContextDate,
@@ -2721,7 +2757,16 @@ export async function processUserMessageWithGroqBrain(
     ...buildRightHemispherePromptPayloadMeta(rightHemispherePromptPayload),
     docsAssistUsed: unified.docsUsed,
     docsAssistSources: unified.docsSources,
-        restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
+    noraWebContextUsed: noraWebContext.used,
+    noraWebContextUnavailable: noraWebContext.unavailable,
+    noraWebContextLane: noraWebContext.lane,
+    noraWebContextPolicyLane: noraWebContext.policyLane,
+    noraWebContextReason: noraWebContext.reason,
+    noraWebContextQuery: noraWebContext.query,
+    noraWebContextRiskLevel: noraWebContext.riskLevel,
+    noraWebContextLatencyMs: noraWebContext.latencyMs,
+    noraWebSources: compactNoraWebSourcesForMeta(noraWebContext.sources),
+    restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
     restaurantStandards: restaurantStandardsMeta,
     hospitalityCanonUsed: !!hospitalityCanonPromptBlock,
     hospitalityCanonSummary: hospitalityCanonPromptBlock?.summary || null,
@@ -3301,7 +3346,16 @@ export async function processUserMessageWithGroqBrain(
       ...buildRightHemispherePromptPayloadLogMeta(rightHemispherePromptPayload),
       docs_assist_used: unified.docsUsed,
       docs_assist_sources: unified.docsSources,
-            restaurant_standards_used: restaurantStandardsContext.hasStandards,
+      nora_web_context_used: noraWebContext.used,
+      nora_web_context_unavailable: noraWebContext.unavailable,
+      nora_web_context_lane: noraWebContext.lane,
+      nora_web_context_policy_lane: noraWebContext.policyLane,
+      nora_web_context_reason: noraWebContext.reason,
+      nora_web_context_query: noraWebContext.query,
+      nora_web_context_risk_level: noraWebContext.riskLevel,
+      nora_web_context_latency_ms: noraWebContext.latencyMs,
+      nora_web_sources: compactNoraWebSourcesForMeta(noraWebContext.sources),
+      restaurant_standards_used: restaurantStandardsContext.hasStandards,
       restaurant_standards: restaurantStandardsMeta,
       hospitality_canon_used: !!hospitalityCanonPromptBlock,
       hospitality_canon_summary: hospitalityCanonPromptBlock?.summary || null,
@@ -3529,6 +3583,7 @@ export async function processUserMessageWithGroqBrain(
       unified.operationalSignals?.shortSummary || "",
       promptDocsContextText,
       promptRagContextText,
+      noraWebContext.contextText,
     ]
       .filter(Boolean)
       .join("\n\n"),
