@@ -285,33 +285,48 @@ function buildExplicitWebVerificationAnswer(args: {
     ? args.webContext.sources
     : [];
 
+  const cleanSnippet = (value: unknown) =>
+    String(value || "")
+      .replace(/&#x27;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&amp;/g, "&")
+      .replace(/\s+/g, " ")
+      .trim();
+
   const sourceLines = sources
     .slice(0, 4)
     .map((source, index) => {
       const title = String(source.title || `Fonte ${index + 1}`).trim();
       const url = String(source.url || "").trim();
-      const snippet = String(source.snippet || "")
-        .replace(/\s+/g, " ")
-        .trim();
+      const snippet = cleanSnippet(source.snippet).slice(0, 420);
+
+      const label =
+        index === 0
+          ? "Fonte principale"
+          : index === 1
+            ? "Fonte istituzionale / confronto"
+            : "Fonte di confronto";
 
       return [
-        `${index + 1}. ${title}${url ? `\n   ${url}` : ""}`,
-        snippet ? `   Nota: ${snippet}` : "",
+        `**${index + 1}. ${label}: [${title}](${url || "#"})**`,
+        snippet ? `   ${snippet}` : "",
       ]
         .filter(Boolean)
         .join("\n");
     })
-    .join("\n");
+    .join("\n\n");
 
   if (args.webContext.used && sourceLines) {
     return [
       internalAnswer ||
         "Ho fatto la verifica online e ho trovato fonti utili da confrontare.",
       "",
-      "Fonti trovate per la verifica:",
+      "**Fonti trovate per la verifica**",
+      "",
       sourceLines,
       "",
-      "Nota operativa: uso queste fonti come controllo esterno, ma per chiudere contratto, prova e cedolino conviene sempre allinearsi alla tabella CCNL primaria o al consulente.",
+      "**Nota operativa**",
+      "Uso queste fonti come controllo esterno. Per chiudere contratto, periodo di prova e cedolino, la conferma finale deve restare sulla tabella CCNL primaria o sul consulente.",
     ]
       .filter(Boolean)
       .join("\n");
@@ -322,9 +337,7 @@ function buildExplicitWebVerificationAnswer(args: {
       "Su questo punto non ho una fonte online utilizzabile in runtime.",
     "",
     "Ho provato ad attivare la verifica web, ma non ho ottenuto fonti affidabili da usare nella risposta.",
-    args.webContext.provider
-      ? `Provider: ${args.webContext.provider}`
-      : "",
+    args.webContext.provider ? `Provider: ${args.webContext.provider}` : "",
     args.webContext.providerError
       ? `Errore: ${args.webContext.providerError}`
       : "",
@@ -1480,6 +1493,16 @@ export async function processUserMessageWithGroqBrain(
         noraWebSources: compactNoraWebSourcesForMeta(
           earlyNoraWebContext.sources,
         ),
+        noraWebVerificationCard: {
+          title: "Verifica fonti online",
+          topic: normalizedUserMessage,
+          provider: earlyNoraWebContext.provider,
+          internalAnswer: internalLaborAnswer,
+          sources: compactNoraWebSourcesForMeta(
+            earlyNoraWebContext.sources,
+          ),
+          suggestedExports: ["word", "excel"],
+        },
       },
     );
 
