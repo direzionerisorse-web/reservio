@@ -259,14 +259,108 @@ function sbAdminOrNull() {
   }
 }
 
+function normalizeWebIntentText(value: unknown) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hasAnyWebIntentSignal(text: string, signals: string[]) {
+  return signals.some((signal) => text.includes(signal));
+}
+
 function isExplicitWebVerificationRequest(message: string): boolean {
-  const text = String(message || "").trim();
+  const text = normalizeWebIntentText(message);
 
   if (!text) return false;
 
-  return /\b(verifica online|verificare online|controlla online|controllare online|cerca online|cercare online|cerca anche online|cercare anche online|cerca sul web|controlla sul web|verifica sul web|fonti aggiornate|fonte aggiornata|fonti online|fonte online|stessa ricerca sul web|stessa ricerca online|ricerca sul web|ricerca online|trovami.*sul web|trovami.*online|internet|web|online)\b/i.test(
-    text,
-  );
+  const explicitVerificationSignals = [
+    "verifica online",
+    "verificare online",
+    "controlla online",
+    "controllare online",
+    "cerca online le fonti",
+    "cercare online le fonti",
+    "cerca sul web le fonti",
+    "controlla sul web le fonti",
+    "verifica sul web le fonti",
+    "fonti aggiornate",
+    "fonte aggiornata",
+    "fonti online",
+    "fonte online",
+    "fonti ufficiali",
+    "fonte ufficiale",
+    "citami le fonti",
+    "dammi le fonti",
+    "trovami le fonti",
+    "stessa ricerca sul web",
+    "stessa ricerca online",
+    "ricerca fonti sul web",
+    "ricerca fonti online",
+  ];
+
+  if (hasAnyWebIntentSignal(text, explicitVerificationSignals)) {
+    return true;
+  }
+
+  const webSupportSignals = [
+    "anche dal web",
+    "anche online",
+    "con il web",
+    "dal web",
+    "online",
+    "internet",
+    "sul web",
+  ];
+
+  const adviceOrWorkSignals = [
+    "aiutami",
+    "mi aiuti",
+    "consigli",
+    "consiglio",
+    "come posso",
+    "come faccio",
+    "cosa posso fare",
+    "regole",
+    "linee guida",
+    "buone pratiche",
+    "idee",
+    "strategia",
+    "migliorare",
+    "scrivi",
+    "prepara",
+    "fammi",
+    "spiegami",
+    "dimmi",
+    "bon ton",
+    "hospitality",
+    "ospitalita",
+    "accoglienza",
+    "servizio",
+    "sala",
+    "cliente",
+    "clienti",
+    "staff",
+    "marketing",
+    "menu",
+    "eventi",
+    "prenotazioni",
+    "tavoli",
+    "haccp",
+  ];
+
+  const hasWebSupport = hasAnyWebIntentSignal(text, webSupportSignals);
+  const hasAdviceOrWork = hasAnyWebIntentSignal(text, adviceOrWorkSignals);
+
+  if (hasWebSupport && hasAdviceOrWork) {
+    return false;
+  }
+
+  return false;
 }
 
 function isFollowUpWebVerificationRequest(message: string): boolean {
@@ -1374,31 +1468,31 @@ export async function processUserMessageWithGroqBrain(
   );
 
   const explicitWebVerificationRequested =
-  isExplicitWebVerificationRequest(normalizedUserMessage);
+    isExplicitWebVerificationRequest(normalizedUserMessage);
 
-const webVerificationLookupMessage = buildWebVerificationLookupMessage({
-  userMessage: normalizedUserMessage,
-  previousUserMessage,
-});
+  const webVerificationLookupMessage = buildWebVerificationLookupMessage({
+    userMessage: normalizedUserMessage,
+    previousUserMessage,
+  });
 
-const earlyNoraWebContext = explicitWebVerificationRequested
-  ? await fetchNoraWebContext({
-      userMessage: webVerificationLookupMessage,
-      currentDomain: [
-        previousUserMessage &&
-        isFollowUpWebVerificationRequest(normalizedUserMessage)
-          ? `contesto precedente: ${previousUserMessage}`
-          : "",
-        String(parsed.type || "").trim(),
-        String(parsed.flowType || "").trim(),
-        String(brainDecision.lane || "").trim(),
-        String(activeFlowAtStart?.type || "").trim(),
-        "explicit_web_verification",
-      ]
-        .filter(Boolean)
-        .join(" "),
-    })
-  : null;
+  const earlyNoraWebContext = explicitWebVerificationRequested
+    ? await fetchNoraWebContext({
+        userMessage: webVerificationLookupMessage,
+        currentDomain: [
+          previousUserMessage &&
+          isFollowUpWebVerificationRequest(normalizedUserMessage)
+            ? `contesto precedente: ${previousUserMessage}`
+            : "",
+          String(parsed.type || "").trim(),
+          String(parsed.flowType || "").trim(),
+          String(brainDecision.lane || "").trim(),
+          String(activeFlowAtStart?.type || "").trim(),
+          "explicit_web_verification",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      })
+    : null;
 
   const noraLaborLevelSheet = await fetchNoraLaborLevelSheetContext({
     admin: sbAdminOrNull(),
