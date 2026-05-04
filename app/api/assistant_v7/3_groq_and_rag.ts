@@ -1160,13 +1160,21 @@ export async function processUserMessageWithGroqBrain(
     normalizedUserMessage,
   );
 
+  const explicitWebVerificationRequested = /\b(verifica online|verificare online|controlla online|controllare online|cerca online|cercare online|cerca sul web|controlla sul web|verifica sul web|fonti aggiornate|fonte aggiornata|fonti online|fonte online|internet|web)\b/i.test(
+    normalizedUserMessage,
+  );
+
   const noraLaborLevelSheet = await fetchNoraLaborLevelSheetContext({
     admin: sbAdminOrNull(),
     userMessage: normalizedUserMessage,
     previousUserMessage,
   });
 
-  if (noraLaborLevelSheet.shouldUse && noraLaborLevelSheet.directAnswer) {
+  if (
+    noraLaborLevelSheet.shouldUse &&
+    noraLaborLevelSheet.directAnswer &&
+    !explicitWebVerificationRequested
+  ) {
     const reply = buildReply(
       noraLaborLevelSheet.directAnswer,
       { type: "none" },
@@ -1260,7 +1268,11 @@ export async function processUserMessageWithGroqBrain(
     previousUserMessage,
   });
 
-  if (noraLaborContractRules.shouldUse && noraLaborContractRules.directAnswer) {
+    if (
+    noraLaborContractRules.shouldUse &&
+    noraLaborContractRules.directAnswer &&
+    !explicitWebVerificationRequested
+  ) {
     const reply = buildReply(
       noraLaborContractRules.directAnswer,
       { type: "none" },
