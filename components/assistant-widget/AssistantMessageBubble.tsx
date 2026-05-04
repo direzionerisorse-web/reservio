@@ -45,6 +45,80 @@ export function TimeDivider({ label }: { label: string }) {
   );
 }
 
+function isSafeExternalUrl(value: string) {
+  return /^https?:\/\//i.test(value.trim());
+}
+
+function renderInlineAssistantText(text: string) {
+  const parts: React.ReactNode[] = [];
+  const pattern = /(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(text)) !== null) {
+    const token = match[0];
+
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+
+    const markdownLink = token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/i);
+    if (markdownLink) {
+      const label = markdownLink[1]?.trim() || markdownLink[2] || "Apri fonte";
+      const url = markdownLink[2]?.trim() || "";
+
+      if (isSafeExternalUrl(url)) {
+        parts.push(
+          <a
+            key={`link-${match.index}-${url}`}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-emerald-700 underline decoration-emerald-500/40 underline-offset-2 transition-colors hover:text-emerald-900 hover:decoration-emerald-700"
+            title={url}
+          >
+            {label}
+          </a>,
+        );
+      } else {
+        parts.push(label);
+      }
+
+      lastIndex = pattern.lastIndex;
+      continue;
+    }
+
+    if (token.startsWith("**") && token.endsWith("**")) {
+      parts.push(
+        <strong
+          key={`strong-${match.index}`}
+          className="font-semibold text-slate-950"
+        >
+          {token.slice(2, -2)}
+        </strong>,
+      );
+      lastIndex = pattern.lastIndex;
+      continue;
+    }
+
+    parts.push(token);
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+
+  return parts.map((part, index) =>
+    typeof part === "string" ? (
+      <span key={`text-${index}`}>{part}</span>
+    ) : (
+      <span key={`node-${index}`}>{part}</span>
+    ),
+  );
+}
+
 function AssistantReadableText({ value }: { value: string }) {
   const lines = String(value || "")
     .split("\n")
@@ -63,8 +137,8 @@ function AssistantReadableText({ value }: { value: string }) {
         const cleanedLine = isBullet ? line.replace(/^[-•]\s+/, "").trim() : line;
         const isShortHeading =
           !isBullet &&
-          cleanedLine.length <= 54 &&
-          /[:：]$/.test(cleanedLine);
+          cleanedLine.length <= 74 &&
+          /[:：]$/.test(cleanedLine.replace(/\*\*/g, ""));
 
         if (!cleanedLine) {
           return <div key={`gap-${index}`} className="h-1" />;
@@ -77,7 +151,9 @@ function AssistantReadableText({ value }: { value: string }) {
               className="flex gap-2.5 leading-[1.65]"
             >
               <span className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500/80" />
-              <span className="min-w-0 break-words">{cleanedLine}</span>
+              <span className="min-w-0 break-words">
+                {renderInlineAssistantText(cleanedLine)}
+              </span>
             </div>
           );
         }
@@ -90,7 +166,7 @@ function AssistantReadableText({ value }: { value: string }) {
               isShortHeading ? "font-semibold text-slate-900" : "",
             ].join(" ")}
           >
-            {cleanedLine}
+            {renderInlineAssistantText(cleanedLine)}
           </p>
         );
       })}

@@ -19,6 +19,23 @@ type AssistantAction =
     }
   | { type: "none" };
 
+type NoraWebVerificationSource = {
+  title?: string | null;
+  url?: string | null;
+  snippet?: string | null;
+  sourceType?: string | null;
+  provider?: string | null;
+};
+
+type NoraWebVerificationCard = {
+  title?: string | null;
+  topic?: string | null;
+  provider?: string | null;
+  internalAnswer?: string | null;
+  sources?: NoraWebVerificationSource[];
+  suggestedExports?: string[];
+};
+
 type ChatMessage = {
   id: string;
   role: "assistant" | "user";
@@ -33,6 +50,7 @@ type ChatMessage = {
     parsedIntent?: string;
     confidence?: number;
     latencyMs?: number;
+    noraWebVerificationCard?: NoraWebVerificationCard;
   };
 };
 
@@ -62,6 +80,250 @@ type Props = {
   onFeedbackAction: (msg: ChatMessage, rating: FeedbackRating) => void;
   onScrollToBottomAction: () => void;
 };
+
+function compactText(value: unknown) {
+  return String(value || "")
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function sanitizeFilename(value: unknown) {
+  const base =
+    compactText(value)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80) || "scheda-fonti-nora";
+
+  return base;
+}
+
+function csvEscape(value: unknown) {
+  const text = compactText(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function downloadTextFile(args: {
+  filename: string;
+  mimeType: string;
+  content: string;
+}) {
+  const blob = new Blob([args.content], {
+    type: args.mimeType,
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = args.filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  window.setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 250);
+}
+
+function getNoraWebVerificationCard(msg: ChatMessage) {
+  const card = msg.meta?.noraWebVerificationCard;
+
+  if (!card || typeof card !== "object") return null;
+
+  const sources = Array.isArray(card.sources)
+    ? card.sources.filter((source) => source && typeof source === "object")
+    : [];
+
+  if (!sources.length) return null;
+
+  return {
+    title: compactText(card.title) || "Verifica fonti online",
+    topic: compactText(card.topic) || compactText(msg.content),
+    provider: compactText(card.provider) || "provider non indicato",
+    internalAnswer: compactText(card.internalAnswer),
+    sources,
+  };
+}
+
+function buildNoraWebVerificationCsv(card: ReturnType<typeof getNoraWebVerificationCard>) {
+  if (!card) return "";
+
+  const rows = [
+    ["Campo", "Valore"],
+    ["Titolo", card.title],
+    ["Domanda", card.topic],
+    ["Provider", card.provider],
+    ["Risposta interna Nora", card.internalAnswer],
+    ["Data esportazione", new Date().toLocaleString("it-IT")],
+    [],
+    ["#", "Titolo fonte", "Link", "Tipo fonte", "Provider", "Nota"],
+    ...card.sources.map((source, index) => [
+      String(index + 1),
+      compactText(source.title),
+      compactText(source.url),
+      compactText(source.sourceType),
+      compactText(source.provider),
+      compactText(source.snippet),
+    ]),
+  ];
+
+  return rows.map((row) => row.map(csvEscape).join(";")).join("\n");
+}
+
+function buildNoraWebVerificationWordHtml(
+  card: ReturnType<typeof getNoraWebVerificationCard>,
+) {
+  if (!card) return "";
+
+  const esc = (value: unknown) =>
+    compactText(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+  const linkHtml = (url: unknown) => {
+    const clean = compactText(url);
+    if (!/^https?:\/\//i.test(clean)) return "";
+    return `<a href="${esc(clean)}">${esc(clean)}</a>`;
+  };
+
+  const sourceRows = card.sources
+    .map((source, index) => {
+      return `
+        <tr>
+          <td>${index + 1}</td>
+          <td><strong>${esc(source.title || `Fonte ${index + 1}`)}</strong></td>
+          <td>${linkHtml(source.url)}</td>
+          <td>${esc(source.sourceType)}</td>
+          <td>${esc(source.provider)}</td>
+          <td>${esc(source.snippet)}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(card.title)}</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      color: #1f2933;
+      line-height: 1.45;
+    }
+    h1 {
+      font-size: 22px;
+      margin-bottom: 4px;
+    }
+    h2 {
+      font-size: 16px;
+      margin-top: 24px;
+    }
+    .muted {
+      color: #5f6b7a;
+      font-size: 12px;
+    }
+    .box {
+      border: 1px solid #d7c7ae;
+      background: #fbf7ef;
+      padding: 12px;
+      border-radius: 10px;
+      margin: 14px 0;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 12px;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid #ddd3c2;
+      padding: 8px;
+      vertical-align: top;
+    }
+    th {
+      background: #f2eadf;
+      text-align: left;
+    }
+    a {
+      color: #047857;
+    }
+  </style>
+</head>
+<body>
+  <h1>${esc(card.title)}</h1>
+  <div class="muted">Esportata da Nora · ${esc(new Date().toLocaleString("it-IT"))}</div>
+
+  <div class="box">
+    <p><strong>Domanda:</strong><br />${esc(card.topic)}</p>
+    <p><strong>Provider:</strong> ${esc(card.provider)}</p>
+    ${
+      card.internalAnswer
+        ? `<p><strong>Risposta interna Nora:</strong><br />${esc(card.internalAnswer)}</p>`
+        : ""
+    }
+  </div>
+
+  <h2>Fonti trovate</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Fonte</th>
+        <th>Link</th>
+        <th>Tipo</th>
+        <th>Provider</th>
+        <th>Nota</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${sourceRows}
+    </tbody>
+  </table>
+
+  <h2>Nota operativa</h2>
+  <p>
+    Questa scheda raccoglie fonti online di supporto. Per contratti, prova,
+    cedolino e applicazione definitiva del CCNL, la conferma finale deve restare
+    sul testo primario del contratto collettivo o sul consulente.
+  </p>
+</body>
+</html>
+  `.trim();
+}
+
+function downloadNoraWebVerificationCard(args: {
+  msg: ChatMessage;
+  format: "csv" | "doc";
+}) {
+  const card = getNoraWebVerificationCard(args.msg);
+  if (!card) return;
+
+  const baseName = sanitizeFilename(card.title || card.topic);
+
+  if (args.format === "csv") {
+    downloadTextFile({
+      filename: `${baseName}.csv`,
+      mimeType: "text/csv;charset=utf-8",
+      content: buildNoraWebVerificationCsv(card),
+    });
+    return;
+  }
+
+  downloadTextFile({
+    filename: `${baseName}.doc`,
+    mimeType: "application/msword;charset=utf-8",
+    content: buildNoraWebVerificationWordHtml(card),
+  });
+}
 
 export default function AssistantWidgetChatBody({
   scrollRef,
@@ -110,6 +372,10 @@ export default function AssistantWidgetChatBody({
             ? labelForSuggestedNavAction(suggested)
             : null;
           const meta = msg.meta as Record<string, unknown> | undefined;
+          const webVerificationCard = isAssistantNormal
+            ? getNoraWebVerificationCard(msg)
+            : null;
+          const canExportWebVerificationCard = !!webVerificationCard;
           const canExportLaborInterviewBand =
             isAssistantNormal &&
             meta?.noraLaborInterviewBandsUsed === true &&
@@ -125,6 +391,55 @@ export default function AssistantWidgetChatBody({
             msg.timestamp,
             previousTs,
           );
+
+          const ctaActions = [
+            ...(canExportLaborInterviewBand
+              ? [
+                  {
+                    label: "Excel",
+                    title: "Scarica scheda assunzione CSV per Excel",
+                    icon: "spreadsheet" as const,
+                    onClick: () => {
+                      onLaborInterviewExportAction(msg, "csv");
+                    },
+                  },
+                  {
+                    label: "Word",
+                    title: "Scarica scheda assunzione DOCX per Word",
+                    icon: "document" as const,
+                    onClick: () => {
+                      onLaborInterviewExportAction(msg, "docx");
+                    },
+                  },
+                ]
+              : []),
+            ...(canExportWebVerificationCard
+              ? [
+                  {
+                    label: "Fonti Excel",
+                    title: "Scarica scheda fonti CSV per Excel",
+                    icon: "spreadsheet" as const,
+                    onClick: () => {
+                      downloadNoraWebVerificationCard({
+                        msg,
+                        format: "csv",
+                      });
+                    },
+                  },
+                  {
+                    label: "Fonti Word",
+                    title: "Scarica scheda fonti per Word",
+                    icon: "document" as const,
+                    onClick: () => {
+                      downloadNoraWebVerificationCard({
+                        msg,
+                        format: "doc",
+                      });
+                    },
+                  },
+                ]
+              : []),
+          ];
 
           return (
             <div key={msg.id} className="min-w-0 max-w-full space-y-2">
@@ -147,28 +462,7 @@ export default function AssistantWidgetChatBody({
                   cleanAssistantTextForDisplay={
                     cleanAssistantTextForDisplayAction
                   }
-                  ctaActions={
-                    canExportLaborInterviewBand
-                      ? [
-                          {
-                            label: "Excel",
-                            title: "Scarica scheda assunzione CSV per Excel",
-                            icon: "spreadsheet",
-                            onClick: () => {
-                              onLaborInterviewExportAction(msg, "csv");
-                            },
-                          },
-                          {
-                            label: "Word",
-                            title: "Scarica scheda assunzione DOCX per Word",
-                            icon: "document",
-                            onClick: () => {
-                              onLaborInterviewExportAction(msg, "docx");
-                            },
-                          },
-                        ]
-                      : undefined
-                  }
+                  ctaActions={ctaActions.length > 0 ? ctaActions : undefined}
                   onCtaClick={
                     suggested
                       ? () => {
