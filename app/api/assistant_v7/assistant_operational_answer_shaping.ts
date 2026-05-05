@@ -10,6 +10,9 @@ import {
 import {
   sanitizeUiContext,
 } from "./assistant_ui_context";
+import {
+  guardNoraVisibleLanguage,
+} from "./assistant_nora_visible_language_guard";
 
 import type {
   AssistantUiContext,
@@ -274,7 +277,7 @@ function sanitizeNonDocsTechnicalWording(answer: string) {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-  return out;
+  return guardNoraVisibleLanguage(out).text;
 }
 
 function startsWithAny(text: string, prefixes: string[]) {
@@ -1213,9 +1216,10 @@ export function sanitizeFinalOperationalWording(args: {
   answer: string;
   allowDocsStyle?: boolean;
 }) {
-  return args.allowDocsStyle
+  const cleaned = args.allowDocsStyle
     ? String(args.answer || "").trim()
     : sanitizeNonDocsTechnicalWording(String(args.answer || "").trim());
+  return guardNoraVisibleLanguage(cleaned).text;
 }
 
 export function refineFinalAnswerWithTaskRuntime(args: {

@@ -832,3 +832,23 @@ Nota Nora Answer Quality Rehearsal del 2026-05-05:
 - non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Visible Language Guard del 2026-05-05:
+- Step chiuso localmente: `N.visible.language.guard.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_visible_language_guard.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_operational_answer_shaping.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora ha un guardiano deterministicamente applicato alla lingua finale visibile.
+- Il guardiano ripulisce parole interne e termini troppo tecnici sostituendoli con parole da ristoratore.
+- Viene applicato nella rifinitura finale gia esistente, senza toccare orchestratore, UI o dati.
+- Vincoli:
+- non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

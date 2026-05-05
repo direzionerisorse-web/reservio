@@ -1021,3 +1021,13 @@ Step serio aperto in `N.labor.rules.1`:
 - Il blocco non aggiunge dati, fonti, memoria, azioni o scritture: e solo una prova interna di qualita finale.
 - Vincoli: nessuna UI, nessun DB/schema, nessun planner write, nessuna fonte lavoro, nessun POS Bridge, nessun Supabase hardening, nessun cambio a `3_groq_and_rag.ts`.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Visible Language Guard
+- Step Nora chiuso localmente: `N.visible.language.guard.1`.
+- Obiettivo: rendere deterministica la pulizia del linguaggio visibile, cosi Nora non affida solo al prompt il divieto di parole interne.
+- Nuovo helper dedicato: `app/api/assistant_v7/assistant_nora_visible_language_guard.ts`.
+- `assistant_operational_answer_shaping.ts` applica il guardiano nella pulizia finale della risposta, sia sulle risposte locali sia sulle risposte rifinite dal modello.
+- Il guardiano sostituisce termini interni con parole comprensibili da ristoratore: sistema, richiesta, percorso, punto aperto, fonti disponibili, dati disponibili, sala, cucina, accoglienza, personale e fascia principale.
+- Il blocco non cambia fatti, fonti, dati tenant, routing, memoria, azioni o decisioni: agisce solo sulla lingua finale visibile.
+- Vincoli: nessuna UI, nessun DB/schema, nessun planner write, nessuna fonte lavoro, nessun POS Bridge, nessun Supabase hardening, nessun cambio a `3_groq_and_rag.ts`.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

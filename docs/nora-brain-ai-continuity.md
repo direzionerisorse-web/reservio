@@ -867,3 +867,12 @@ Continuity note Nora Answer Quality Rehearsal 2026-05-05:
 - `assistant_right_hemisphere_runtime.ts` espone il blocco nel prompt e nei meta/log come `noraAnswerQualityRehearsal*`.
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o modifica a `3_groq_and_rag.ts`.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Visible Language Guard 2026-05-05:
+- `N.visible.language.guard.1` chiuso localmente.
+- Nuovo helper vivo: `app/api/assistant_v7/assistant_nora_visible_language_guard.ts`.
+- Scopo: pulire in modo deterministico la lingua visibile di Nora quando nella risposta finale compaiono parole interne o troppo tecniche.
+- `assistant_operational_answer_shaping.ts` usa il guardiano dentro `sanitizeNonDocsTechnicalWording` e `sanitizeFinalOperationalWording`, quindi copre sia risposte locali sia risposte rifinite dal modello.
+- Il guardiano sostituisce termini come `runtime`, `fallback`, `intent`, `router`, `flow`, `task state`, `LLM`, `RAG`, `payload`, `baseline`, `source state`, `lane`, `dining_room`, `kitchen`, `hosting`, `roster` e `blocco unico`.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o modifica a `3_groq_and_rag.ts`.
+- Controlli lasciati all'utente.
