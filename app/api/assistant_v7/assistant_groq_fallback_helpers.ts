@@ -54,6 +54,52 @@ function hasAny(text: string, needles: string[]) {
   return needles.some((needle) => text.includes(needle));
 }
 
+type RecentFallbackAdviceContext = {
+  topic: string;
+  kind: "hospitality" | "general";
+  createdAt: number;
+};
+
+let recentFallbackAdviceContext: RecentFallbackAdviceContext | null = null;
+
+function rememberFallbackAdviceContext(context: Omit<RecentFallbackAdviceContext, "createdAt">) {
+  recentFallbackAdviceContext = {
+    ...context,
+    createdAt: Date.now(),
+  };
+}
+
+function readRecentFallbackAdviceContext(): RecentFallbackAdviceContext | null {
+  if (!recentFallbackAdviceContext) return null;
+
+  const maxAgeMs = 20 * 60 * 1000;
+  if (Date.now() - recentFallbackAdviceContext.createdAt > maxAgeMs) {
+    recentFallbackAdviceContext = null;
+    return null;
+  }
+
+  return recentFallbackAdviceContext;
+}
+
+function detectFallbackContinuationIntent(message: string) {
+  const text = normalizeFallbackText(message);
+
+  const wantsPreparation =
+    /\b(ok|si|sì|va bene|procedi|prepara|preparala|preparalo|fallo|falla|trasformala|trasformalo|creala|crealo|fammi|scrivila|scrivilo)\b/.test(
+      text,
+    );
+
+  const wantsSources =
+    /\b(ricerca fonti|fonti|fonte|cerca fonti|cerca online|verifica online|web|online|internet|benchmark|trend)\b/.test(
+      text,
+    );
+
+  return {
+    wantsPreparation,
+    wantsSources,
+  };
+}
+
 function detectLaborCostPreparationIntent(args: {
   userMessage: string;
   previousUserMessage: string;
@@ -195,6 +241,37 @@ function buildHospitalityChecklistPreparationAnswer(args: {
     "□ Ringraziare.",
     "□ Controllare se il cliente è uscito soddisfatto.",
     "□ Segnare eventuali preferenze o criticità utili per la prossima volta.",
+  ].join("\n");
+}
+
+function buildHospitalitySourcesFallbackAnswer(args: {
+  topic: string;
+}) {
+  const topic = args.topic || "accoglienza clienti";
+
+  return [
+    `Perfetto. Per ${topic} io cercherei fonti e confronti in 4 direzioni, così non diventa una ricerca generica.`,
+    "",
+    "1. Standard di ospitalità",
+    "Fonti su guest experience, accoglienza, customer care e gestione del primo contatto.",
+    "",
+    "2. Ristorazione e sala",
+    "Materiali pratici su servizio, attesa, presa in carico del cliente, gestione reclami e tono del personale.",
+    "",
+    "3. Hotel e hospitality premium",
+    "Qui spesso si trovano spunti utili anche per il ristorante: saluto col nome, gestione attesa, cura dei dettagli e follow-up.",
+    "",
+    "4. Recensioni e fidelizzazione",
+    "Fonti su come l’accoglienza influenza ritorno cliente, passaparola e recensioni.",
+    "",
+    "Cosa esporterei poi nel sistema:",
+    "- elenco fonti",
+    "- sintesi delle idee utili",
+    "- regole operative per lo staff",
+    "- checklist accoglienza",
+    "- messaggi WhatsApp pronti",
+    "",
+    "Se il web runtime è attivo, questa richiesta dovrebbe partire come verifica esterna sul tema appena trattato. In ogni caso, i dati veri del locale restano WePAX prima del web.",
   ].join("\n");
 }
 
@@ -498,6 +575,11 @@ function buildHospitalityKnowledgeFallbackAnswer(args: {
 }) {
   const detected = detectHospitalityKnowledgeIntent(args);
   const topic = detected.currentTopic || detected.topic || "ospitalità e servizio";
+
+    rememberFallbackAdviceContext({
+    kind: "hospitality",
+    topic,
+  });
 
   if (topic === "accoglienza clienti") {
     return [
@@ -807,6 +889,27 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage,
       previousUserMessage,
     });
+
+      const fallbackContinuationIntent = detectFallbackContinuationIntent(userMessage);
+  const recentAdviceContext = readRecentFallbackAdviceContext();
+
+  if (
+    fallbackContinuationIntent.wantsPreparation &&
+    recentAdviceContext?.kind === "hospitality"
+  ) {
+    return buildHospitalityChecklistPreparationAnswer({
+      previousUserMessage: recentAdviceContext.topic,
+    });
+  }
+
+  if (
+    fallbackContinuationIntent.wantsSources &&
+    recentAdviceContext?.kind === "hospitality"
+  ) {
+    return buildHospitalitySourcesFallbackAnswer({
+      topic: recentAdviceContext.topic,
+    });
+  }
 
   const hospitalityKnowledgeIntent = detectHospitalityKnowledgeIntent({
     userMessage,
