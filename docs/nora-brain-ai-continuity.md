@@ -920,3 +920,13 @@ Continuity note Nora Web Sources Rehearsal 2026-05-05:
 - Follow-up risposta: allergeni, HACCP, CCNL e privacy sono ora temi validi per la continuita breve; `ricerca fonti` dopo una domanda sugli allergeni resta su allergeni.
 - Aggiunto caso probe `regulated_sources_followup_keeps_topic`.
 - Il fallback locale ora risponde a `ricerca fonti` su temi regolati con una traccia prudente di fonti ufficiali/procedura tenant/verifica, invece di chiedere di nuovo la direzione.
+
+Continuity note Nora Web Source Answer Framing 2026-05-05:
+- `N.web_source.answer_framing.1` chiuso localmente.
+- Nuovo helper vivo: `app/api/assistant_v7/assistant_nora_web_source_answer_framing.ts`.
+- Scopo: rendere piu naturale e utile la risposta quando Nora usa o prepara fonti esterne: risposta prima, fonti dopo, separazione chiara tra riferimento esterno, dato/procedura del locale e punto da confermare.
+- `assistant_nora_prompt.ts` importa il helper e inserisce `NORA_WEB_SOURCE_ANSWER_FRAMING` nel prompt di sistema e nel prompt utente.
+- Regola importante: `ricerca fonti` dopo un tema chiaro resta su quel tema e non deve riaprire la domanda generica su procedura, consiglio, messaggio o piano.
+- Su allergeni, HACCP, privacy, lavoro, CCNL e controlli ufficiali Nora deve dare presidio operativo, fonte esterna se presente e conferma del referente, senza via libera definitivo solo dal web.
+- Il blocco non cerca, non scarica, non salva e non promuove fonti; non cambia `3_groq_and_rag.ts`, UI, DB/schema, fonti lavoro, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

@@ -1076,3 +1076,18 @@ Step serio aperto in `N.labor.rules.1`:
 - Follow-up risposta reale: `assistant_conversation_continuity.ts` riconosce allergeni, HACCP, CCNL e privacy come temi attivi; `ricerca fonti` dopo `sugli allergeni` resta sul tema invece di ripetere la domanda di direzione.
 - `assistant_conversation_continuity_probe.ts` aggiunge il caso `regulated_sources_followup_keeps_topic`.
 - `assistant_groq_fallback_helpers.ts` evita il loop su temi regolati: se arriva `ricerca fonti` su allergeni/HACCP/privacy/CCNL, Nora prepara una traccia fonti prudente e separa fonte ufficiale, procedura del locale e consiglio operativo.
+
+## Nota Operativa 2026-05-05 - Nora Web Source Answer Framing
+- Step Nora chiuso localmente: `N.web_source.answer_framing.1`.
+- Obiettivo: far rispondere Nora meglio quando l'utente chiede fonti, ricerca web o aggiornamento esterno: risposta utile prima, fonti dopo, senza giri generici.
+- Nuovo helper dedicato: `app/api/assistant_v7/assistant_nora_web_source_answer_framing.ts`.
+- `assistant_nora_prompt.ts` aggiunge il blocco `NORA_WEB_SOURCE_ANSWER_FRAMING` sia al prompt di sistema sia al prompt utente.
+- Comportamento atteso:
+- se il web ha fonti, Nora sintetizza cosa indicano e lo traduce in azione pratica per il locale;
+- se il web non ha fonti utilizzabili, Nora non finge e prepara una traccia di controllo;
+- se l'utente dice `ricerca fonti` dopo un tema chiaro, Nora continua quel tema invece di chiedere di nuovo la direzione;
+- su allergeni, HACCP, privacy, lavoro, CCNL e controlli ufficiali separa riferimento esterno, procedura del locale e conferma del referente competente.
+- Il blocco vieta parole interne visibili come `runtime web`, `provider web`, `corsia policy`, `payload sources`, `source-backed`, `lane web`, `fallback web` e `contesto web verificato`.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

@@ -946,3 +946,25 @@ Nota Nora Web Sources Rehearsal del 2026-05-05:
 - non creare scraping casuale o fonti web persistite.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Web Source Answer Framing del 2026-05-05:
+- Step chiuso localmente: `N.web_source.answer_framing.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_web_source_answer_framing.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_nora_prompt.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve `NORA_WEB_SOURCE_ANSWER_FRAMING` per rispondere meglio quando usa fonti esterne o quando l'utente chiede ricerca fonti.
+- La risposta deve partire dal contenuto utile, poi citare o indicare fonti e controlli.
+- Se le fonti non sono disponibili, Nora non deve fingere: prepara cosa controllare e con chi confermare.
+- `ricerca fonti` dopo un tema chiaro, per esempio allergeni, deve continuare quel tema e non chiedere di nuovo la categoria della risposta.
+- Su temi regolati separa riferimento esterno, procedura del locale e conferma del referente competente.
+- Vincoli:
+- nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

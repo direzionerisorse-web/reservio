@@ -16,6 +16,7 @@ import { sanitizeUiContext } from "./assistant_ui_context";
 import { buildNoraRuntimePrompt } from "./nora_runtime_prompt";
 import type { HospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
 import * as NoraWebPolicy from "./assistant_nora_web_policy";
+import { buildNoraWebSourceAnswerFraming } from "./assistant_nora_web_source_answer_framing";
 
 export type AssistantUiContext = {
   pathname: string;
@@ -42,6 +43,8 @@ export function buildSystemPromptForGroq(): string {
     resolveNoraWebKnowledgePolicyPromptBlock();
   const noraWebResponseStylePromptBlock =
     buildNoraWebResponseStylePromptBlock();
+  const noraWebSourceAnswerFraming =
+    buildNoraWebSourceAnswerFraming().promptBlock;
 
   return `
 ${runtimePrompt}
@@ -49,6 +52,8 @@ ${runtimePrompt}
 ${noraWebKnowledgePolicyPromptBlock}
 
 ${noraWebResponseStylePromptBlock}
+
+${noraWebSourceAnswerFraming}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 NORA RUNTIME V2
@@ -594,6 +599,8 @@ export function buildUserPromptForGroq(
     resolveNoraWebKnowledgePolicyPromptBlock();
   const noraWebResponseStylePromptBlock =
     buildNoraWebResponseStylePromptBlock();
+  const noraWebSourceAnswerFraming =
+    buildNoraWebSourceAnswerFraming().promptBlock;
 
   const sections: string[] = [];
 
@@ -601,6 +608,7 @@ export function buildUserPromptForGroq(
   sections.push(`INTENT_EURISTICO:\n${JSON.stringify(parsed, null, 2)}\n`);
   sections.push(`${noraWebKnowledgePolicyPromptBlock}\n`);
   sections.push(`${noraWebResponseStylePromptBlock}\n`);
+  sections.push(`${noraWebSourceAnswerFraming}\n`);
 
   sections.push(
     `${buildWepaxNativeContextBlock({
@@ -622,6 +630,8 @@ USO_PRATICO_DELLA_CORSIA_WEB:
 - Le fonti esterne non devono mai far inventare azioni già eseguite dentro WePAX.
 - La risposta deve contenere il contenuto utile prima del riferimento alla fonte.
 - Il riferimento alla fonte va usato come appoggio, non come scarico della risposta.
+- Se l'utente chiede "ricerca fonti" dopo un tema già chiaro, continua quel tema e prepara fonti/controlli pertinenti invece di chiedere di nuovo che tipo di risposta vuole.
+- Se il tema è regolato, separa bene: riferimento esterno, procedura del locale, conferma del referente competente.
 - Dopo aver risposto, Nora può proporre un passo utile nello stesso ambito, senza diventare prolissa.
 \n`,
   );
