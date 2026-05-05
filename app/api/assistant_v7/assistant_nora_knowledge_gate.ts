@@ -12,10 +12,18 @@ export type NoraKnowledgeGateDecision = {
   matchedLane: "general_knowledge" | "web_supported_advice" | "blocked";
 };
 
+function normalizeKnowledgeGateText(value: unknown) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function isReservationFlowTypeForKnowledgeGate(flowType: unknown): boolean {
-  const value = String(flowType || "")
-    .trim()
-    .toLowerCase();
+  const value = normalizeKnowledgeGateText(flowType);
 
   return (
     value === "create_reservation" ||
@@ -26,6 +34,39 @@ function isReservationFlowTypeForKnowledgeGate(flowType: unknown): boolean {
     value === "confirm_duplicate_reservation_create" ||
     value.includes("reservation")
   );
+}
+
+function isSoftOperationalFlowForKnowledgeGate(flowType: unknown): boolean {
+  const value = normalizeKnowledgeGateText(flowType);
+
+  if (!value) return true;
+
+  return (
+    value === "generic_operational_support" ||
+    value === "operational_followup_timeframe" ||
+    value === "event_operational_support" ||
+    value === "service_orders_operational_support" ||
+    value === "staff_planning_light" ||
+    value === "unknown"
+  );
+}
+
+function isStrongKnowledgeAdviceRequest(message: string): boolean {
+  const text = normalizeKnowledgeGateText(message);
+
+  if (!text) return false;
+
+  const adviceSignals =
+    /\b(mi dai|dammi|idee|consigli|consiglio|suggerimenti|strategia|strategie|migliorare|come posso|come faccio|buone pratiche|best practice|accoglienza|hospitality|ospitalita|bon ton|customer care|recensione|recensioni|marketing|fidelizzazione|esperienza cliente)\b/.test(
+      text,
+    );
+
+  const restaurantTopicSignals =
+    /\b(cliente|clienti|ristorante|locale|sala|servizio|staff|cameriere|tavolo|tavoli|prenotazioni|eventi|menu|bar|pizzeria|accoglienza)\b/.test(
+      text,
+    );
+
+  return adviceSignals && restaurantTopicSignals;
 }
 
 export function buildNoraKnowledgeGateDecision(args: {
@@ -41,14 +82,6 @@ export function buildNoraKnowledgeGateDecision(args: {
     args.activeFlowType,
   );
 
-  if (args.taskStateDetourShieldActive) {
-    return {
-      shouldReachModel: false,
-      reason: "task_state_detour_shield_active",
-      matchedLane: "blocked",
-    };
-  }
-
   if (reservationFlowActive) {
     return {
       shouldReachModel: false,
@@ -57,18 +90,42 @@ export function buildNoraKnowledgeGateDecision(args: {
     };
   }
 
+  const strongKnowledgeAdvice = isStrongKnowledgeAdviceRequest(
+    args.userMessage,
+  );
+  const softOperationalFlow = isSoftOperationalFlowForKnowledgeGate(
+    args.activeFlowType,
+  );
+
+  if (
+    args.taskStateDetourShieldActive &&
+    !(strongKnowledgeAdvice && softOperationalFlow)
+  ) {
+    return {
+      shouldReachModel: false,
+      reason: "task_state_detour_shield_active",
+      matchedLane: "blocked",
+    };
+  }
+
   if (webSupportedAdvice) {
     return {
       shouldReachModel: true,
-      reason: "web_supported_knowledge_or_advice_request",
+      reason:
+        args.taskStateDetourShieldActive && softOperationalFlow
+          ? "web_supported_advice_soft_flow_override"
+          : "web_supported_knowledge_or_advice_request",
       matchedLane: "web_supported_advice",
     };
   }
 
-  if (generalKnowledge) {
+  if (generalKnowledge || strongKnowledgeAdvice) {
     return {
       shouldReachModel: true,
-      reason: "general_knowledge_research_request",
+      reason:
+        args.taskStateDetourShieldActive && softOperationalFlow
+          ? "general_knowledge_soft_flow_override"
+          : "general_knowledge_research_request",
       matchedLane: "general_knowledge",
     };
   }

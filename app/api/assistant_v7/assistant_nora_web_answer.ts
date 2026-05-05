@@ -153,7 +153,7 @@ export function isGeneralKnowledgeResearchRequest(message: string): boolean {
   if (!text) return false;
 
   const asksForHelp =
-    /\b(mi aiuti|aiutami|spiegami|consigliami|suggerisc|suggerimenti|idee|regole|best practice|buone pratiche|come posso|come faccio|cosa posso|cosa devo|fammi|preparami)\b/.test(
+    /\b(mi aiuti|aiutami|mi dai|dammi|vorrei|voglio|spiegami|consigliami|suggerisc|suggerimenti|idee|regole|best practice|buone pratiche|come posso|come faccio|cosa posso|cosa devo|fammi|preparami)\b/.test(
       text,
     );
 
