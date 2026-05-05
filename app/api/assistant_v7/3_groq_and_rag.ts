@@ -235,6 +235,11 @@ import {
   buildNoraKnowledgeAnswerStyleBlock,
   buildNoraKnowledgeGateDecision,
 } from "./assistant_nora_knowledge_gate";
+import {
+  buildConversationContinuationLookupMessage,
+  buildConversationContinuationPromptBlock,
+  resolveConversationContinuation,
+} from "./assistant_conversation_continuity";
 
 // ============================================================
 // CONFIG
@@ -527,6 +532,18 @@ export async function processUserMessageWithGroqBrain(
     consumedOperationalClarification?.continuityContext ||
     detectedLightOperationalFollowUpContext;
 
+  const conversationContinuationDecision = resolveConversationContinuation({
+    message: normalizedUserMessage,
+    parsed,
+    previousUserMessage,
+    lastAssistantLead: effectiveClientRecentTurn?.lastAssistantLead || null,
+    lastAssistantMessage: conversationState.lastAIMessage || null,
+    activeFlow: activeFlowAtStart,
+    clientRecentTurn: effectiveClientRecentTurn,
+    clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+    uiContext,
+  });
+
   const targetedOperationalClarification = consumedOperationalClarification
     ? {
         shouldClarify: false,
@@ -544,14 +561,31 @@ export async function processUserMessageWithGroqBrain(
           clarificationKind: null,
         },
       }
-    : detectTargetedOperationalClarification({
-        userMessage: normalizedUserMessage,
-        activeFlowType: activeFlowAtStart?.type || null,
-        parsed,
-        lightOperationalFollowUpShouldForceContinuity:
-          lightOperationalFollowUpContext?.shouldForceContinuity,
-        taskRuntimeAction: taskRuntimeActionHint,
-      });
+    : conversationContinuationDecision.shouldContinue
+      ? {
+          shouldClarify: false,
+          activeFlowType: activeFlowAtStart?.type || null,
+          clarificationKind: null,
+          clarificationQuestion: "",
+          reason: "conversation_continuity_v1_protected",
+          matchedSignals: conversationContinuationDecision.reasons,
+          promptBlock: "",
+          meta: {
+            detected: true,
+            shortFollowUp: true,
+            continuityConfirmed: true,
+            reason: "conversation_continuity_v1_protected",
+            clarificationKind: conversationContinuationDecision.kind,
+          },
+        }
+      : detectTargetedOperationalClarification({
+          userMessage: normalizedUserMessage,
+          activeFlowType: activeFlowAtStart?.type || null,
+          parsed,
+          lightOperationalFollowUpShouldForceContinuity:
+            lightOperationalFollowUpContext?.shouldForceContinuity,
+          taskRuntimeAction: taskRuntimeActionHint,
+        });
 
   let brainDecision = decideNoraBrainDecision({
     parsed,
@@ -585,6 +619,35 @@ export async function processUserMessageWithGroqBrain(
                 "operational_clarification_consumed",
                 `operational_clarification_kind:${consumedOperationalClarification.consumedKind}`,
               ]
+            : []),
+        ]),
+      ),
+    };
+  }
+
+  if (conversationContinuationDecision.shouldContinue) {
+    brainDecision = {
+      ...brainDecision,
+      shouldRespectActiveFlow: true,
+      shouldPreferOperationalReply: true,
+      primaryReason: `${brainDecision.primaryReason || "operational"} + conversation_continuity_v1`,
+      reasonFlags: Array.from(
+        new Set([
+          ...(Array.isArray(brainDecision.reasonFlags)
+            ? brainDecision.reasonFlags
+            : []),
+          "conversation_continuity_v1",
+          `conversation_continuity_kind:${conversationContinuationDecision.kind}`,
+          ...(conversationContinuationDecision.activeTopicLabel
+            ? [
+                `conversation_continuity_topic:${conversationContinuationDecision.activeTopicLabel}`,
+              ]
+            : []),
+          ...(conversationContinuationDecision.protectedFromSetup
+            ? ["conversation_continuity_protected_from_setup"]
+            : []),
+          ...(conversationContinuationDecision.protectedFromNavigation
+            ? ["conversation_continuity_protected_from_navigation"]
             : []),
         ]),
       ),
@@ -1186,6 +1249,11 @@ export async function processUserMessageWithGroqBrain(
     normalizedUserMessage,
   );
 
+  const conversationContinuationPromptBlock =
+    buildConversationContinuationPromptBlock({
+      decision: conversationContinuationDecision,
+    });
+
   const explicitWebVerificationRequested =
     isExplicitWebVerificationRequest(normalizedUserMessage);
 
@@ -1193,14 +1261,26 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     previousUserMessage,
   });
+  const conversationContinuationLookupMessage =
+    buildConversationContinuationLookupMessage({
+      decision: conversationContinuationDecision,
+      userMessage: normalizedUserMessage,
+      previousUserMessage,
+    });
 
   const earlyNoraWebContext = explicitWebVerificationRequested
     ? await fetchNoraWebContext({
-        userMessage: webVerificationLookupMessage,
+        userMessage: conversationContinuationDecision.shouldContinue
+          ? conversationContinuationLookupMessage
+          : webVerificationLookupMessage,
         currentDomain: [
           previousUserMessage &&
           isFollowUpWebVerificationRequest(normalizedUserMessage)
             ? `contesto precedente: ${previousUserMessage}`
+            : "",
+          conversationContinuationDecision.shouldContinue &&
+          conversationContinuationDecision.activeTopicLabel
+            ? `tema attivo: ${conversationContinuationDecision.activeTopicLabel}`
             : "",
           String(parsed.type || "").trim(),
           String(parsed.flowType || "").trim(),
@@ -1779,7 +1859,9 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  const cheap = answerWithoutLLM(parsed);
+  const cheap = conversationContinuationDecision.shouldContinue
+    ? null
+    : answerWithoutLLM(parsed);
   if (cheap) {
     const cheapWithContext = buildReply(
       cheap.answer,
@@ -1916,7 +1998,8 @@ export async function processUserMessageWithGroqBrain(
     !shouldLetWebSupportedKnowledgeReachModel &&
     operationalDecision.mode === "operational_fallback" &&
     !shouldPreferOperationalReplyFromBrain &&
-    !lightOperationalFollowUpContext?.shouldForceContinuity
+    !lightOperationalFollowUpContext?.shouldForceContinuity &&
+    !conversationContinuationDecision.shouldContinue
   ) {
     const operationalFallback = buildOperationalFallbackReply(parsed, uiContext);
     if (operationalFallback) {
@@ -2247,8 +2330,14 @@ export async function processUserMessageWithGroqBrain(
   const noraWebContext =
     earlyNoraWebContext ||
     (await fetchNoraWebContext({
-      userMessage: normalizedUserMessage,
+      userMessage: conversationContinuationDecision.kind === "source_request"
+        ? conversationContinuationLookupMessage
+        : normalizedUserMessage,
       currentDomain: [
+        conversationContinuationDecision.shouldContinue &&
+        conversationContinuationDecision.activeTopicLabel
+          ? `tema attivo: ${conversationContinuationDecision.activeTopicLabel}`
+          : "",
         String(parsed.type || "").trim(),
         String(parsed.flowType || "").trim(),
         String(brainDecision.lane || "").trim(),
@@ -2267,6 +2356,7 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldDeEmphasizeDocsForLightOperationalFollowUp =
     !!lightOperationalFollowUpContext?.shouldForceContinuity ||
+    !!conversationContinuationDecision.shouldContinue ||
     !!clientOperationalLaneBias ||
     clarificationContinuationBias.shouldDeEmphasizeDocs ||
     !!taskStateContinuationBias?.shouldDeEmphasizeDocs ||
@@ -2322,6 +2412,7 @@ export async function processUserMessageWithGroqBrain(
     unified.memoryDayContextText,
     clientOperationalContinuityPromptBlock,
     clientOperationalSnapshotPromptBlock,
+    conversationContinuationPromptBlock,
     lightOperationalFollowUpContext?.promptBlock || "",
     targetedOperationalClarificationPromptBlock,
     clarificationContinuationBias.promptBlock,
