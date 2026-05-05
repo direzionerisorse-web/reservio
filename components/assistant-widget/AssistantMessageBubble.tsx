@@ -5,6 +5,7 @@ import {
   ArrowRight,
   FileSpreadsheet,
   FileText,
+  Printer,
   RotateCcw,
   ThumbsDown,
   ThumbsUp,
@@ -26,7 +27,7 @@ export interface MessageBubbleProps {
   ctaActions?: Array<{
     label: string;
     title?: string;
-    icon?: "spreadsheet" | "document";
+    icon?: "spreadsheet" | "document" | "print";
     onClick: () => void;
   }>;
   timestamp?: number;
@@ -331,7 +332,11 @@ export function MessageBubble({
 
                   {visibleCtaActions.map((action) => {
                     const Icon =
-                      action.icon === "document" ? FileText : FileSpreadsheet;
+                      action.icon === "print"
+                        ? Printer
+                        : action.icon === "document"
+                          ? FileText
+                          : FileSpreadsheet;
 
                     return (
                       <button

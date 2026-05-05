@@ -296,6 +296,260 @@ function NoraSalaryEstimateCard({
   );
 }
 
+function escapePrintHtml(value: unknown) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function isPrintableChecklistMessage(msg: ChatMessage) {
+  if (msg.role !== "assistant" || msg.kind !== "normal") return false;
+
+  const text = compactText(msg.content).toUpperCase();
+
+  return (
+    text.includes("CHECKLIST STAMPABILE") ||
+    (text.includes("CHECKLIST") &&
+      text.includes("ACCOGLIENZA") &&
+      text.includes("FIRMA RESPONSABILE"))
+  );
+}
+
+function getPrintableChecklistTitle(content: string) {
+  const lines = String(content || "")
+    .split("\n")
+    .map((line) => compactText(line))
+    .filter(Boolean);
+
+  const titleLine =
+    lines.find((line) => /^CHECKLIST\s+STAMPABILE/i.test(line)) ||
+    lines.find((line) => /^CHECKLIST/i.test(line)) ||
+    "Checklist Nora";
+
+  return titleLine
+    .replace(/\s*-\s*/g, " - ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function buildPrintableChecklistHtml(args: {
+  title: string;
+  content: string;
+}) {
+  const title = escapePrintHtml(args.title || "Checklist Nora");
+  const body = escapePrintHtml(args.content || "")
+    .split("\n")
+    .map((line) => {
+      const clean = line.trim();
+
+      if (!clean) return "<br />";
+
+      if (/^CHECKLIST/i.test(clean)) {
+        return `<h1>${clean}</h1>`;
+      }
+
+      if (
+        /^(OBIETTIVO|DATA:|SERVIZIO:|RESPONSABILE|CONTROLLO FINALE|REGOLA DEL SERVIZIO|FIRMA)/i.test(
+          clean,
+        )
+      ) {
+        return `<div class="section-title">${clean}</div>`;
+      }
+
+      if (/^\d+\.\s+/.test(clean)) {
+        return `<h2>${clean}</h2>`;
+      }
+
+      if (/^□/.test(clean)) {
+        return `<div class="check-row">${clean}</div>`;
+      }
+
+      if (/^_+$/.test(clean)) {
+        return `<div class="write-line">${clean}</div>`;
+      }
+
+      return `<p>${clean}</p>`;
+    })
+    .join("\n");
+
+  return `
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${title}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 14mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: #172033;
+      font-family: Arial, Helvetica, sans-serif;
+      line-height: 1.35;
+      background: #ffffff;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .brand {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      border-bottom: 2px solid #d8c4a7;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .brand-title {
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #7a674f;
+      font-weight: 700;
+    }
+
+    .brand-date {
+      font-size: 11px;
+      color: #667085;
+      text-align: right;
+    }
+
+    h1 {
+      margin: 12px 0 14px;
+      font-size: 22px;
+      letter-spacing: 0.02em;
+      color: #111827;
+      text-transform: uppercase;
+    }
+
+    h2 {
+      margin: 18px 0 8px;
+      padding: 6px 8px;
+      border-left: 4px solid #b99767;
+      background: #f7f1e8;
+      color: #172033;
+      font-size: 14px;
+      text-transform: uppercase;
+    }
+
+    p {
+      margin: 6px 0;
+      font-size: 12.5px;
+    }
+
+    .section-title {
+      margin: 12px 0 6px;
+      font-weight: 700;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      color: #2f3a4a;
+    }
+
+    .check-row {
+      min-height: 22px;
+      margin: 4px 0;
+      padding: 4px 6px;
+      border-bottom: 1px solid #ece2d2;
+      font-size: 12.5px;
+    }
+
+    .write-line {
+      margin: 7px 0;
+      color: #98a2b3;
+      letter-spacing: 0.03em;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .footer {
+      margin-top: 18px;
+      border-top: 1px solid #e4d6c1;
+      padding-top: 8px;
+      font-size: 10.5px;
+      color: #667085;
+    }
+
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+
+      body {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="brand">
+      <div>
+        <div class="brand-title">WePAX · Nora</div>
+        <div>${title}</div>
+      </div>
+      <div class="brand-date">${escapePrintHtml(new Date().toLocaleString("it-IT"))}</div>
+    </div>
+
+    ${body}
+
+    <div class="footer">
+      Documento operativo generato da Nora per uso interno del servizio.
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+function printAssistantChecklistMessage(msg: ChatMessage) {
+  if (typeof window === "undefined") return;
+
+  const content = String(msg.content || "").trim();
+  if (!content) return;
+
+  const title = getPrintableChecklistTitle(content);
+  const html = buildPrintableChecklistHtml({
+    title,
+    content,
+  });
+
+  const printWindow = window.open("", "_blank", "noopener,noreferrer,width=920,height=760");
+
+  if (!printWindow) {
+    window.print();
+    return;
+  }
+
+  printWindow.document.open();
+  printWindow.document.write(html);
+  printWindow.document.close();
+
+  printWindow.setTimeout(() => {
+    try {
+      printWindow.focus();
+      printWindow.print();
+    } catch {
+      //
+    }
+  }, 250);
+}
+
 function downloadTextFile(args: {
   filename: string;
   mimeType: string;
@@ -566,6 +820,9 @@ export default function AssistantWidgetChatBody({
             ? getNoraWebVerificationCard(msg)
             : null;
           const canExportWebVerificationCard = !!webVerificationCard;
+          const canPrintChecklist = isAssistantNormal
+            ? isPrintableChecklistMessage(msg)
+            : false;
           const canExportLaborInterviewBand =
             isAssistantNormal &&
             meta?.noraLaborInterviewBandsUsed === true &&
@@ -601,6 +858,18 @@ export default function AssistantWidgetChatBody({
                     icon: "document" as const,
                     onClick: () => {
                       onLaborInterviewExportAction(msg, "docx");
+                    },
+                  },
+                ]
+              : []),
+                          ...(canPrintChecklist
+              ? [
+                  {
+                    label: "Stampa checklist",
+                    title: "Stampa questa checklist",
+                    icon: "print" as const,
+                    onClick: () => {
+                      printAssistantChecklistMessage(msg);
                     },
                   },
                 ]
