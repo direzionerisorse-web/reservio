@@ -39,6 +39,7 @@ import { buildNoraRestaurantRegulatedFinalResponseContractProbe } from "./assist
 import { buildNoraRestaurantRegulatedFinalResponseRehearsal } from "./assistant_restaurant_regulated_final_response_rehearsal";
 import { buildNoraRestaurantRegulatedResponsePlaybook } from "./assistant_restaurant_regulated_response_playbook";
 import { buildNoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
+import { buildNoraRestaurantWebSourceRehearsal } from "./assistant_restaurant_web_source_rehearsal";
 import { buildNoraRestaurantSourceGovernance } from "./assistant_restaurant_source_governance";
 import {
   buildNoraTenantRestaurantConvergence,
@@ -188,6 +189,10 @@ export function buildRightHemispherePromptPayload(args: {
     buildNoraRestaurantSourceResponsePolicy({
       sourceGovernance: restaurantSourceGovernance,
       controlledSourceIngestion,
+    });
+  const restaurantWebSourceRehearsal =
+    buildNoraRestaurantWebSourceRehearsal({
+      restaurantId: args.restaurantId,
     });
   const noraExpertDialogue = buildNoraExpertDialogue({
     userMessage: args.userMessage,
@@ -595,6 +600,32 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceResponsePolicy.audit.tenantProcedureNotNormative,
     restaurantSourceResponsePolicyWebSourcesStayExternal:
       restaurantSourceResponsePolicy.audit.webSourcesStayExternal,
+    restaurantWebSourceRehearsalUsed:
+      restaurantWebSourceRehearsal.shouldUse,
+    restaurantWebSourceRehearsalVersion:
+      restaurantWebSourceRehearsal.version,
+    restaurantWebSourceRehearsalTenantId:
+      restaurantWebSourceRehearsal.tenantId,
+    restaurantWebSourceRehearsalVerdict:
+      restaurantWebSourceRehearsal.verdict,
+    restaurantWebSourceRehearsalCheckedCases:
+      restaurantWebSourceRehearsal.checkedCases,
+    restaurantWebSourceRehearsalPassedCases:
+      restaurantWebSourceRehearsal.passedCases,
+    restaurantWebSourceRehearsalWarningCases:
+      restaurantWebSourceRehearsal.warningCases,
+    restaurantWebSourceRehearsalAllKeepWebExternal:
+      restaurantWebSourceRehearsal.allKeepWebExternal,
+    restaurantWebSourceRehearsalAllPreferTenantTruth:
+      restaurantWebSourceRehearsal.allPreferTenantTruth,
+    restaurantWebSourceRehearsalAllProtectRegulatedTopics:
+      restaurantWebSourceRehearsal.allProtectRegulatedTopics,
+    restaurantWebSourceRehearsalAllRequireVisibleSourceWhenCiting:
+      restaurantWebSourceRehearsal.allRequireVisibleSourceWhenCiting,
+    restaurantWebSourceRehearsalWarnings:
+      restaurantWebSourceRehearsal.warnings,
+    restaurantWebSourceRehearsalSummary:
+      restaurantWebSourceRehearsal.summary,
     restaurantRegulatedAdvisorRoutingUsed:
       restaurantRegulatedAdvisorRouting.shouldUse,
     restaurantRegulatedAdvisorRoutingVersion:
@@ -1435,6 +1466,7 @@ export function buildRightHemispherePromptPayload(args: {
       controlledSourceIngestion.promptBlock,
       restaurantSourceGovernance.promptBlock,
       restaurantSourceResponsePolicy.promptBlock,
+      restaurantWebSourceRehearsal.promptBlock,
       noraExpertDialogue.promptBlock,
       restaurantRegulatedAdvisorRouting.promptBlock,
       restaurantRegulatedResponsePlaybook.promptBlock,
@@ -1745,6 +1777,32 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantSourceResponsePolicyTenantProcedureNotNormative,
     noraRestaurantSourceResponsePolicyWebSourcesStayExternal:
       payload.restaurantSourceResponsePolicyWebSourcesStayExternal,
+    noraRestaurantWebSourceRehearsalUsed:
+      payload.restaurantWebSourceRehearsalUsed,
+    noraRestaurantWebSourceRehearsalVersion:
+      payload.restaurantWebSourceRehearsalVersion,
+    noraRestaurantWebSourceRehearsalTenantId:
+      payload.restaurantWebSourceRehearsalTenantId,
+    noraRestaurantWebSourceRehearsalVerdict:
+      payload.restaurantWebSourceRehearsalVerdict,
+    noraRestaurantWebSourceRehearsalCheckedCases:
+      payload.restaurantWebSourceRehearsalCheckedCases,
+    noraRestaurantWebSourceRehearsalPassedCases:
+      payload.restaurantWebSourceRehearsalPassedCases,
+    noraRestaurantWebSourceRehearsalWarningCases:
+      payload.restaurantWebSourceRehearsalWarningCases,
+    noraRestaurantWebSourceRehearsalAllKeepWebExternal:
+      payload.restaurantWebSourceRehearsalAllKeepWebExternal,
+    noraRestaurantWebSourceRehearsalAllPreferTenantTruth:
+      payload.restaurantWebSourceRehearsalAllPreferTenantTruth,
+    noraRestaurantWebSourceRehearsalAllProtectRegulatedTopics:
+      payload.restaurantWebSourceRehearsalAllProtectRegulatedTopics,
+    noraRestaurantWebSourceRehearsalAllRequireVisibleSourceWhenCiting:
+      payload.restaurantWebSourceRehearsalAllRequireVisibleSourceWhenCiting,
+    noraRestaurantWebSourceRehearsalWarnings:
+      payload.restaurantWebSourceRehearsalWarnings,
+    noraRestaurantWebSourceRehearsalSummary:
+      payload.restaurantWebSourceRehearsalSummary,
     noraRestaurantRegulatedAdvisorRoutingUsed:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     noraRestaurantRegulatedAdvisorRoutingVersion:
@@ -2877,6 +2935,32 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantSourceResponsePolicyTenantProcedureNotNormative,
     nora_restaurant_source_response_policy_web_sources_stay_external:
       payload.restaurantSourceResponsePolicyWebSourcesStayExternal,
+    nora_restaurant_web_source_rehearsal_used:
+      payload.restaurantWebSourceRehearsalUsed,
+    nora_restaurant_web_source_rehearsal_version:
+      payload.restaurantWebSourceRehearsalVersion,
+    nora_restaurant_web_source_rehearsal_tenant_id:
+      payload.restaurantWebSourceRehearsalTenantId,
+    nora_restaurant_web_source_rehearsal_verdict:
+      payload.restaurantWebSourceRehearsalVerdict,
+    nora_restaurant_web_source_rehearsal_checked_cases:
+      payload.restaurantWebSourceRehearsalCheckedCases,
+    nora_restaurant_web_source_rehearsal_passed_cases:
+      payload.restaurantWebSourceRehearsalPassedCases,
+    nora_restaurant_web_source_rehearsal_warning_cases:
+      payload.restaurantWebSourceRehearsalWarningCases,
+    nora_restaurant_web_source_rehearsal_all_keep_web_external:
+      payload.restaurantWebSourceRehearsalAllKeepWebExternal,
+    nora_restaurant_web_source_rehearsal_all_prefer_tenant_truth:
+      payload.restaurantWebSourceRehearsalAllPreferTenantTruth,
+    nora_restaurant_web_source_rehearsal_all_protect_regulated_topics:
+      payload.restaurantWebSourceRehearsalAllProtectRegulatedTopics,
+    nora_restaurant_web_source_rehearsal_all_require_visible_source_when_citing:
+      payload.restaurantWebSourceRehearsalAllRequireVisibleSourceWhenCiting,
+    nora_restaurant_web_source_rehearsal_warnings:
+      payload.restaurantWebSourceRehearsalWarnings,
+    nora_restaurant_web_source_rehearsal_summary:
+      payload.restaurantWebSourceRehearsalSummary,
     nora_restaurant_regulated_advisor_routing_used:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     nora_restaurant_regulated_advisor_routing_version:

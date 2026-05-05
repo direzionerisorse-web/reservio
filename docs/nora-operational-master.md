@@ -1062,3 +1062,13 @@ Step serio aperto in `N.labor.rules.1`:
 - `assistant_right_hemisphere_runtime.ts` espone i nuovi campi nei meta/log senza toccare `3_groq_and_rag.ts`.
 - Nessuna UI, DB/schema, planner write, POS Bridge, Supabase hardening o nuova ingestion.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Web Sources Rehearsal
+- Step Nora chiuso localmente: `N.restaurant.web_sources.rehearsal.1`.
+- Obiettivo: rendere verificabile il nuovo uso del web su casi concreti: confronto aggiornato, conflitto con procedura tenant, tema regolato solo web e richiesta esplicita di fonti.
+- Nuovo helper dedicato: `app/api/assistant_v7/assistant_restaurant_web_source_rehearsal.ts`.
+- La rehearsal controlla che il web resti fonte esterna, che dati WePAX/tenant vengano prima, che i temi regolati restino protetti e che Nora citi solo fonti realmente presenti.
+- `assistant_right_hemisphere_runtime.ts` aggiunge `NORA_RESTAURANT_WEB_SOURCE_REHEARSAL` al prompt e porta il verdict nei meta/log come `restaurantWebSourceRehearsal*`.
+- Il blocco non naviga, non scarica, non salva e non aggiunge fonti: prova solo il comportamento.
+- Vincoli: nessuna UI, DB/schema, planner write, POS Bridge, Supabase hardening, scraping o nuova ingestion; nessun cambio a `3_groq_and_rag.ts`.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

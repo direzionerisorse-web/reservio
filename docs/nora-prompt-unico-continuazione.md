@@ -915,3 +915,25 @@ Nota Nora Web Sources Contract del 2026-05-05:
 - non creare ingestion web o scraping casuale.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Web Sources Rehearsal del 2026-05-05:
+- Step chiuso localmente: `N.restaurant.web_sources.rehearsal.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_restaurant_web_source_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve una rehearsal del contratto web: aggiornamento esterno, procedura tenant diversa dal web, tema regolato solo web e richiesta di fonti.
+- Il prompt riceve `NORA_RESTAURANT_WEB_SOURCE_REHEARSAL`; meta/log espongono `restaurantWebSourceRehearsal*`.
+- La rehearsal controlla web esterno, verita tenant davanti, protezione dei temi regolati e citazione solo di fonti presenti.
+- Non naviga, non scarica e non salva fonti: e una prova di comportamento, non ingestion.
+- Vincoli:
+- non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
+- non creare scraping casuale o fonti web persistite.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

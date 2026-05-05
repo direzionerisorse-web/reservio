@@ -906,3 +906,13 @@ Continuity note Nora Web Sources Contract 2026-05-05:
 - `assistant_right_hemisphere_runtime.ts` porta i nuovi campi nei meta/log; `3_groq_and_rag.ts` resta invariato.
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o nuova ingestion.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Web Sources Rehearsal 2026-05-05:
+- `N.restaurant.web_sources.rehearsal.1` chiuso localmente.
+- Nuovo helper vivo: `app/api/assistant_v7/assistant_restaurant_web_source_rehearsal.ts`.
+- Scopo: provare il contratto web su 4 casi: aggiornamento esterno, procedura tenant contro web, tema regolato solo web e richiesta fonti.
+- La rehearsal verifica che Nora tenga il web esterno, metta prima WePAX/tenant, protegga i temi regolati e citi solo fonti presenti.
+- `assistant_right_hemisphere_runtime.ts` espone `NORA_RESTAURANT_WEB_SOURCE_REHEARSAL` nel prompt e nei meta/log come `restaurantWebSourceRehearsal*`.
+- Non naviga, non scarica, non salva e non aggiunge fonti: rende osservabile la postura di Nora verso il web.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o modifica a `3_groq_and_rag.ts`.
+- Controlli lasciati all'utente.
