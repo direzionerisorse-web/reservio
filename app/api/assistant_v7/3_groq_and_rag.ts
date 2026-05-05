@@ -230,9 +230,10 @@ import {
   buildWebVerificationLookupMessage,
   isExplicitWebVerificationRequest,
   isFollowUpWebVerificationRequest,
-  isGeneralKnowledgeResearchRequest,
-  isWebSupportedKnowledgeOrAdviceRequest,
 } from "./assistant_nora_web_answer";
+import {
+  buildNoraKnowledgeGateDecision,
+} from "./assistant_nora_knowledge_gate";
 
 // ============================================================
 // CONFIG
@@ -651,11 +652,14 @@ export async function processUserMessageWithGroqBrain(
     taskRuntimeAction: taskRuntimeActionHint,
   });
 
+  const noraKnowledgeGateDecision = buildNoraKnowledgeGateDecision({
+    userMessage: normalizedUserMessage,
+    taskStateDetourShieldActive,
+    activeFlowType: activeFlowAtStart?.type,
+  });
+
   const shouldLetWebSupportedKnowledgeReachModel =
-    (isGeneralKnowledgeResearchRequest(normalizedUserMessage) ||
-      isWebSupportedKnowledgeOrAdviceRequest(normalizedUserMessage)) &&
-    !taskStateDetourShieldActive &&
-    !isReservationFlowType(activeFlowAtStart?.type);
+    noraKnowledgeGateDecision.shouldReachModel;
   
   const taskAgendaDecision = detectTaskAgendaDecision({
     userMessage: normalizedUserMessage,
@@ -887,6 +891,10 @@ export async function processUserMessageWithGroqBrain(
           understanding_state: understandingState.kind,
           recovery_policy: recoveryPolicy,
           response_strategy: responseStrategy.kind,
+          nora_knowledge_gate_reached_model:
+            noraKnowledgeGateDecision.shouldReachModel,
+          nora_knowledge_gate_reason: noraKnowledgeGateDecision.reason,
+          nora_knowledge_gate_lane: noraKnowledgeGateDecision.matchedLane,
           restaurantId,
           sessionId,
           ui_context: compactUiContextForMeta(uiContext),
@@ -2839,6 +2847,10 @@ export async function processUserMessageWithGroqBrain(
 
   const meta: Record<string, any> = {
     parsedIntent: parsed,
+    noraKnowledgeGateReachedModel:
+      noraKnowledgeGateDecision.shouldReachModel,
+    noraKnowledgeGateReason: noraKnowledgeGateDecision.reason,
+    noraKnowledgeGateLane: noraKnowledgeGateDecision.matchedLane,
     clientOperationalContinuityUsed: !!clientOperationalContinuityPromptBlock,
     clientOperationalContinuityPriority:
       effectiveClientRecentTurn?.currentPriority || null,
@@ -3488,6 +3500,10 @@ export async function processUserMessageWithGroqBrain(
       ragChunksUsed: unified.ragChunks.length,
       modelContent,
       modelJson,
+      nora_knowledge_gate_reached_model:
+        noraKnowledgeGateDecision.shouldReachModel,
+      nora_knowledge_gate_reason: noraKnowledgeGateDecision.reason,
+      nora_knowledge_gate_lane: noraKnowledgeGateDecision.matchedLane,
       restaurantId,
       sessionId,
       ui_context: compactUiContextForMeta(uiContext),
