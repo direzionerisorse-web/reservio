@@ -922,6 +922,12 @@ Nota Nora Web Sources Rehearsal del 2026-05-05:
 - `app/api/assistant_v7/assistant_restaurant_web_source_rehearsal.ts`
 - File modificato:
 - `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Follow-up file modificati nello stesso step:
+- `app/api/assistant_v7/assistant_nora_director_response_plan_probe.ts`
+- `app/api/assistant_v7/assistant_restaurant_regulated_response_playbook.ts`
+- `app/api/assistant_v7/assistant_conversation_continuity.ts`
+- `app/api/assistant_v7/assistant_conversation_continuity_probe.ts`
+- `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
 - Canonici aggiornati:
 - `docs/nora-operational-master.md`
 - `docs/nora-brain-ai-continuity.md`
@@ -932,6 +938,9 @@ Nota Nora Web Sources Rehearsal del 2026-05-05:
 - Il prompt riceve `NORA_RESTAURANT_WEB_SOURCE_REHEARSAL`; meta/log espongono `restaurantWebSourceRehearsal*`.
 - La rehearsal controlla web esterno, verita tenant davanti, protezione dei temi regolati e citazione solo di fonti presenti.
 - Non naviga, non scarica e non salva fonti: e una prova di comportamento, non ingestion.
+- Fix typecheck: i fixture che costruiscono `NoraRestaurantSourceResponsePolicy` includono ora `mayUseWebSources`, `webSourceContract` e `webSourcesStayExternal`.
+- Fix risposta reale: `ricerca fonti` dopo `sugli allergeni` non deve chiedere di nuovo la direzione; deve continuare sul tema allergeni e preparare una traccia fonti prudente.
+- La continuita breve ora riconosce temi regolati come allergeni/intolleranze, HACCP, CCNL e privacy.
 - Vincoli:
 - non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
 - non creare scraping casuale o fonti web persistite.

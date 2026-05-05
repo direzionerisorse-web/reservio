@@ -9,6 +9,7 @@ export type NoraConversationContinuityProbeVerdict = "pass" | "warning";
 export type NoraConversationContinuityProbeCaseKey =
   | "settings_printable_followup"
   | "sources_followup_keeps_topic"
+  | "regulated_sources_followup_keeps_topic"
   | "whatsapp_transform"
   | "explicit_settings_navigation"
   | "explicit_calendar_navigation"
@@ -115,6 +116,18 @@ const SCENARIOS: ProbeScenario[] = [
     lastAssistantMessage:
       "Partirei da accoglienza, tono, recupero e controllo finale.",
     activeFlow: HOSPITALITY_FLOW,
+  },
+  {
+    key: "regulated_sources_followup_keeps_topic",
+    message: "ricerca fonti",
+    expectedShouldContinue: true,
+    expectedKind: "source_request",
+    expectedProtectedFromSetup: false,
+    expectedProtectedFromNavigation: true,
+    expectedTopicPresent: true,
+    previousUserMessage: "sugli allergeni che mi dici?",
+    lastAssistantMessage:
+      "Dimmi se vuoi procedura interna, consiglio operativo, messaggio cliente, ricerca fonti o piano di lavoro.",
   },
   {
     key: "whatsapp_transform",

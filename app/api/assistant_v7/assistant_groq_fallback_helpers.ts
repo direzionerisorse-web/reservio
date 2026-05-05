@@ -437,7 +437,64 @@ function buildHospitalitySourcesFallbackAnswer(args: {
     "- checklist accoglienza",
     "- messaggi WhatsApp pronti",
     "",
-    "Se il web runtime è attivo, questa richiesta dovrebbe partire come verifica esterna sul tema appena trattato. In ogni caso, i dati veri del locale restano WePAX prima del web.",
+    "Quando la ricerca esterna è disponibile, questa richiesta va trattata come verifica sul tema appena trattato. In ogni caso, i dati veri del locale restano WePAX prima del web.",
+  ].join("\n");
+}
+
+function detectRegulatedSourceFallbackIntent(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}) {
+  const text = normalizeFallbackText(
+    `${args.previousUserMessage || ""} ${args.userMessage || ""}`,
+  );
+  const current = normalizeFallbackText(args.userMessage || "");
+  const wantsSources = hasAny(current || text, [
+    "ricerca fonti",
+    "fonti",
+    "fonte",
+    "cerca online",
+    "verifica online",
+    "web",
+    "online",
+  ]);
+  const topic =
+    hasAny(text, ["allergeni", "allergene", "intolleranze", "intolleranza", "glutine", "celiaco", "celiaca"])
+      ? "allergeni e intolleranze"
+      : hasAny(text, ["haccp", "tracciabilita", "lotti", "scadenze", "temperature"])
+        ? "HACCP e sicurezza alimentare"
+        : hasAny(text, ["privacy", "gdpr", "consenso", "dati clienti"])
+          ? "privacy e dati clienti"
+          : hasAny(text, ["ccnl", "assunzione", "contratto", "busta paga", "ferie", "malattia"])
+            ? "lavoro e CCNL"
+            : "";
+
+  return {
+    detected: wantsSources && !!topic,
+    topic,
+  };
+}
+
+function buildRegulatedSourceFallbackAnswer(args: { topic: string }) {
+  return [
+    `Sì. Per ${args.topic} farei una ricerca fonti, ma la terrei separata dalla procedura del locale.`,
+    "",
+    "Io partirei così:",
+    "",
+    "1. Fonti ufficiali",
+    "Prima cercherei fonti istituzionali o documenti ufficiali aggiornati. Sono quelle da usare per capire obblighi, limiti e responsabilità.",
+    "",
+    "2. Procedura del locale",
+    "Poi confronterei quelle fonti con quello che avete già in WePAX: manuale, schede, registri, responsabili e abitudini operative vere.",
+    "",
+    "3. Cosa può dire Nora",
+    "Se la fonte è presente e leggibile, posso aiutarti a riassumerla e trasformarla in istruzioni pratiche.",
+    "Se manca o non basta, non do via libera: preparo cosa controllare e chi deve confermare.",
+    "",
+    "4. Output utile",
+    "Ti preparerei: elenco fonti, sintesi pratica, rischi da evitare, evidenze da tenere pronte e checklist per lo staff.",
+    "",
+    "Per me la prima mossa è questa: separare cosa è fonte ufficiale, cosa è procedura vostra e cosa è solo consiglio operativo.",
   ].join("\n");
 }
 
@@ -691,6 +748,8 @@ function detectGeneralKnowledgeOrResearchIntent(args: {
     "come faccio",
     "cosa posso",
     "cosa devo",
+    "che mi dici",
+    "cosa mi dici",
     "idee",
     "consigli",
     "consiglio",
@@ -724,6 +783,13 @@ function detectGeneralKnowledgeOrResearchIntent(args: {
     "fornitori",
     "riordino",
     "haccp",
+    "allergeni",
+    "allergene",
+    "intolleranze",
+    "intolleranza",
+    "glutine",
+    "celiaco",
+    "celiaca",
     "privacy",
     "marketing",
     "recensioni",
@@ -1069,7 +1135,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       previousUserMessage,
     });
 
-      const fallbackContinuationIntent = detectFallbackContinuationIntent(userMessage);
+  const fallbackContinuationIntent = detectFallbackContinuationIntent(userMessage);
   const recentAdviceContext = readRecentFallbackAdviceContext();
 
   if (
@@ -1104,6 +1170,11 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     previousUserMessage,
   });
 
+  const regulatedSourceFallbackIntent = detectRegulatedSourceFallbackIntent({
+    userMessage,
+    previousUserMessage,
+  });
+
   const generalKnowledgeOrResearchIntent = detectGeneralKnowledgeOrResearchIntent({
     userMessage,
     previousUserMessage,
@@ -1119,6 +1190,12 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     return buildHospitalityKnowledgeFallbackAnswer({
       userMessage,
       previousUserMessage,
+    });
+  }
+
+  if (regulatedSourceFallbackIntent.detected) {
+    return buildRegulatedSourceFallbackAnswer({
+      topic: regulatedSourceFallbackIntent.topic,
     });
   }
 

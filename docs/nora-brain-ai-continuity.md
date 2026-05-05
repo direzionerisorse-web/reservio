@@ -916,3 +916,7 @@ Continuity note Nora Web Sources Rehearsal 2026-05-05:
 - Non naviga, non scarica, non salva e non aggiunge fonti: rende osservabile la postura di Nora verso il web.
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o modifica a `3_groq_and_rag.ts`.
 - Controlli lasciati all'utente.
+- Follow-up fix: i fixture TypeScript della source policy sono stati allineati ai nuovi campi web.
+- Follow-up risposta: allergeni, HACCP, CCNL e privacy sono ora temi validi per la continuita breve; `ricerca fonti` dopo una domanda sugli allergeni resta su allergeni.
+- Aggiunto caso probe `regulated_sources_followup_keeps_topic`.
+- Il fallback locale ora risponde a `ricerca fonti` su temi regolati con una traccia prudente di fonti ufficiali/procedura tenant/verifica, invece di chiedere di nuovo la direzione.

@@ -1072,3 +1072,7 @@ Step serio aperto in `N.labor.rules.1`:
 - Il blocco non naviga, non scarica, non salva e non aggiunge fonti: prova solo il comportamento.
 - Vincoli: nessuna UI, DB/schema, planner write, POS Bridge, Supabase hardening, scraping o nuova ingestion; nessun cambio a `3_groq_and_rag.ts`.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+- Follow-up fix nello stesso step: aggiunti i nuovi campi web nei fixture tipizzati di `assistant_nora_director_response_plan_probe.ts` e `assistant_restaurant_regulated_response_playbook.ts`.
+- Follow-up risposta reale: `assistant_conversation_continuity.ts` riconosce allergeni, HACCP, CCNL e privacy come temi attivi; `ricerca fonti` dopo `sugli allergeni` resta sul tema invece di ripetere la domanda di direzione.
+- `assistant_conversation_continuity_probe.ts` aggiunge il caso `regulated_sources_followup_keeps_topic`.
+- `assistant_groq_fallback_helpers.ts` evita il loop su temi regolati: se arriva `ricerca fonti` su allergeni/HACCP/privacy/CCNL, Nora prepara una traccia fonti prudente e separa fonte ufficiale, procedura del locale e consiglio operativo.

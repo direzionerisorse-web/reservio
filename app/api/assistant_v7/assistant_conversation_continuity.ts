@@ -148,6 +148,10 @@ const HOSPITALITY_TOPIC_PATTERNS: Array<[RegExp, string]> = [
   [/\brecension[ei]\b|\breputation\b/, "recensioni e reputazione"],
   [/\bwhatsapp\b|\bmessaggio cliente\b|\bcomunicazione cliente\b/, "comunicazione cliente"],
   [/\bstaff\b|\bsquadra\b|\bbriefing\b|\bdebrief\b/, "staff e servizio"],
+  [/\ballergen[ei]\b|\bintolleranz[ae]\b|\bglutine\b|\bceliac[ao]\b/, "allergeni e intolleranze"],
+  [/\bhaccp\b|\btracciabilita\b|\blott[oi]\b|\bscadenz[ae]\b|\btemperature?\b/, "HACCP e sicurezza alimentare"],
+  [/\bccnl\b|\bassunzion[ei]\b|\bcontratt[oi]\b|\bbusta paga\b|\bferie\b|\bmalattia\b/, "lavoro e CCNL"],
+  [/\bprivacy\b|\bgdpr\b|\bconsenso\b|\bdati clienti\b/, "privacy e dati clienti"],
   [/\bchecklist\b|\bprocedura\b/, "procedura operativa"],
   [/\bpremium\b|\belegante\b/, "esperienza cliente premium"],
 ];

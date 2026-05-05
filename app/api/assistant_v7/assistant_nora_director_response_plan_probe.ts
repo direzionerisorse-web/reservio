@@ -228,6 +228,11 @@ function makeSourcePolicy(
     reason: `probe:${mode}`,
     mayCiteSources: false,
     mayTreatAsTenantProcedure: false,
+    mayUseWebSources: true,
+    webSourceContract: [
+      "prima vengono dati WePAX, procedura del locale e fonti tenant presenti",
+      "una fonte web resta esterna: non diventa procedura del locale",
+    ],
     mustUseOperationalPresidio: mode === "regulated_fail_closed",
     mustAskForVerification: mode === "regulated_fail_closed",
     forbiddenClaims:
@@ -245,6 +250,7 @@ function makeSourcePolicy(
       sourceBackedHasCitableSources: true,
       stablePracticeNotCitable: mode === "stable_practice_only",
       tenantProcedureNotNormative: true,
+      webSourcesStayExternal: true,
       warnings: [],
       summary: `probe_source_audit:${mode}`,
     },
