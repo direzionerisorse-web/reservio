@@ -232,6 +232,7 @@ import {
   isFollowUpWebVerificationRequest,
 } from "./assistant_nora_web_answer";
 import {
+  buildNoraKnowledgeAnswerStyleBlock,
   buildNoraKnowledgeGateDecision,
 } from "./assistant_nora_knowledge_gate";
 
@@ -2304,6 +2305,11 @@ export async function processUserMessageWithGroqBrain(
       laneBias: lightOperationalLaneBias,
     });
 
+  const noraKnowledgeAnswerStyleBlock = buildNoraKnowledgeAnswerStyleBlock({
+    decision: noraKnowledgeGateDecision,
+    userMessage: normalizedUserMessage,
+  });
+
   const targetedOperationalClarificationPromptBlock =
     targetedOperationalClarification.promptBlock || "";
 
@@ -2322,6 +2328,7 @@ export async function processUserMessageWithGroqBrain(
     taskStateDecisionBias?.promptBlock || "",
     taskStateContinuationBias?.promptBlock || "",
     lightOperationalContinuationPromptBlock,
+    noraKnowledgeAnswerStyleBlock,
     temporalOperationalIntelligence.promptBlock,
     persistentOperationalDecision.promptBlock,
     persistentOperationalMemoryCandidate.promptBlock,
@@ -2851,6 +2858,7 @@ export async function processUserMessageWithGroqBrain(
       noraKnowledgeGateDecision.shouldReachModel,
     noraKnowledgeGateReason: noraKnowledgeGateDecision.reason,
     noraKnowledgeGateLane: noraKnowledgeGateDecision.matchedLane,
+    noraKnowledgeAnswerStyleBlockUsed: !!noraKnowledgeAnswerStyleBlock,
     clientOperationalContinuityUsed: !!clientOperationalContinuityPromptBlock,
     clientOperationalContinuityPriority:
       effectiveClientRecentTurn?.currentPriority || null,
@@ -3746,6 +3754,7 @@ export async function processUserMessageWithGroqBrain(
       clientOperationalContinuityPromptBlock,
       clientOperationalSnapshotPromptBlock,
       lightOperationalContinuationPromptBlock,
+      noraKnowledgeAnswerStyleBlock,
       operationalAnswerGrounding.promptBlock,
       operationalAnswerGrounding.voiceLeadLine
         ? `VOICE_LEAD_RUNTIME: ${operationalAnswerGrounding.voiceLeadLine}`
