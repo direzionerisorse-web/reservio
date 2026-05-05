@@ -894,3 +894,24 @@ Nota Nora Reasoning Compass Rehearsal del 2026-05-05:
 - non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Web Sources Contract del 2026-05-05:
+- Step chiuso localmente: `N.restaurant.web_sources.1`.
+- File modificati:
+- `app/api/assistant_v7/assistant_restaurant_source_response_policy.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora puo usare il web come fonte esterna per aggiornamento, confronto o documentazione, ma non come verita automatica del locale.
+- La gerarchia resta: dati WePAX, dati tenant, procedure del locale e fonti governate prima; web dopo.
+- `NORA_RESTAURANT_SOURCE_RESPONSE_POLICY` passa a `N.restaurant.web_sources.1` e porta `CONTRATTO_FONTI_WEB` nel prompt.
+- Meta/log espongono `restaurantSourceResponsePolicyMayUseWebSources`, `restaurantSourceResponsePolicyWebSourceContract` e `restaurantSourceResponsePolicyWebSourcesStayExternal`.
+- Vincoli:
+- non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
+- non creare ingestion web o scraping casuale.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

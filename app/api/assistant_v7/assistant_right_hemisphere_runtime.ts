@@ -539,6 +539,10 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceResponsePolicy.mayCiteSources,
     restaurantSourceResponsePolicyMayTreatAsTenantProcedure:
       restaurantSourceResponsePolicy.mayTreatAsTenantProcedure,
+    restaurantSourceResponsePolicyMayUseWebSources:
+      restaurantSourceResponsePolicy.mayUseWebSources,
+    restaurantSourceResponsePolicyWebSourceContract:
+      restaurantSourceResponsePolicy.webSourceContract,
     restaurantSourceResponsePolicyMustUseOperationalPresidio:
       restaurantSourceResponsePolicy.mustUseOperationalPresidio,
     restaurantSourceResponsePolicyMustAskForVerification:
@@ -589,6 +593,8 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceResponsePolicy.audit.stablePracticeNotCitable,
     restaurantSourceResponsePolicyTenantProcedureNotNormative:
       restaurantSourceResponsePolicy.audit.tenantProcedureNotNormative,
+    restaurantSourceResponsePolicyWebSourcesStayExternal:
+      restaurantSourceResponsePolicy.audit.webSourcesStayExternal,
     restaurantRegulatedAdvisorRoutingUsed:
       restaurantRegulatedAdvisorRouting.shouldUse,
     restaurantRegulatedAdvisorRoutingVersion:
@@ -1680,6 +1686,10 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantSourceResponsePolicyMayCiteSources,
     noraRestaurantSourceResponsePolicyMayTreatAsTenantProcedure:
       payload.restaurantSourceResponsePolicyMayTreatAsTenantProcedure,
+    noraRestaurantSourceResponsePolicyMayUseWebSources:
+      payload.restaurantSourceResponsePolicyMayUseWebSources,
+    noraRestaurantSourceResponsePolicyWebSourceContract:
+      payload.restaurantSourceResponsePolicyWebSourceContract,
     noraRestaurantSourceResponsePolicyMustUseOperationalPresidio:
       payload.restaurantSourceResponsePolicyMustUseOperationalPresidio,
     noraRestaurantSourceResponsePolicyMustAskForVerification:
@@ -1733,6 +1743,8 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantSourceResponsePolicyStablePracticeNotCitable,
     noraRestaurantSourceResponsePolicyTenantProcedureNotNormative:
       payload.restaurantSourceResponsePolicyTenantProcedureNotNormative,
+    noraRestaurantSourceResponsePolicyWebSourcesStayExternal:
+      payload.restaurantSourceResponsePolicyWebSourcesStayExternal,
     noraRestaurantRegulatedAdvisorRoutingUsed:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     noraRestaurantRegulatedAdvisorRoutingVersion:
@@ -2804,6 +2816,10 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantSourceResponsePolicyMayCiteSources,
     nora_restaurant_source_response_policy_may_treat_as_tenant_procedure:
       payload.restaurantSourceResponsePolicyMayTreatAsTenantProcedure,
+    nora_restaurant_source_response_policy_may_use_web_sources:
+      payload.restaurantSourceResponsePolicyMayUseWebSources,
+    nora_restaurant_source_response_policy_web_source_contract:
+      payload.restaurantSourceResponsePolicyWebSourceContract,
     nora_restaurant_source_response_policy_must_use_operational_presidio:
       payload.restaurantSourceResponsePolicyMustUseOperationalPresidio,
     nora_restaurant_source_response_policy_must_ask_for_verification:
@@ -2859,6 +2875,8 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantSourceResponsePolicyStablePracticeNotCitable,
     nora_restaurant_source_response_policy_tenant_procedure_not_normative:
       payload.restaurantSourceResponsePolicyTenantProcedureNotNormative,
+    nora_restaurant_source_response_policy_web_sources_stay_external:
+      payload.restaurantSourceResponsePolicyWebSourcesStayExternal,
     nora_restaurant_regulated_advisor_routing_used:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     nora_restaurant_regulated_advisor_routing_version:

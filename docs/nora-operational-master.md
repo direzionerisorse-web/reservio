@@ -1052,3 +1052,13 @@ Step serio aperto in `N.labor.rules.1`:
 - Il blocco non aggiunge dati, fonti, memoria, azioni o scritture: prova solo la qualita del ragionamento visibile.
 - Vincoli: nessuna UI, DB/schema, planner write, fonti lavoro, POS Bridge, Supabase hardening, nessun cambio a `3_groq_and_rag.ts`.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Web Sources Contract
+- Step Nora chiuso localmente: `N.restaurant.web_sources.1`.
+- Obiettivo: recepire che Nora puo collegarsi al web e usare fonti esterne, ma senza scavalcare WePAX, dati del tenant, procedure del locale o fonti governate.
+- `app/api/assistant_v7/assistant_restaurant_source_response_policy.ts` passa a `N.restaurant.web_sources.1` e aggiunge `mayUseWebSources`, `webSourceContract` e audit `webSourcesStayExternal`.
+- Il contratto dice che il web serve per aggiornamento, confronto o documentazione esterna; una fonte web resta esterna e non diventa procedura del locale.
+- Su temi regolati o sensibili Nora deve preferire fonti ufficiali, responsabili competenti e fonti governate; se la fonte web non basta, resta prudente e lo dice in modo semplice.
+- `assistant_right_hemisphere_runtime.ts` espone i nuovi campi nei meta/log senza toccare `3_groq_and_rag.ts`.
+- Nessuna UI, DB/schema, planner write, POS Bridge, Supabase hardening o nuova ingestion.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

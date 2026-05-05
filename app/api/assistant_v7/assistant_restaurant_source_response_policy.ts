@@ -19,17 +19,20 @@ export type NoraRestaurantSourceResponsePolicyAudit = {
   sourceBackedHasCitableSources: boolean;
   stablePracticeNotCitable: boolean;
   tenantProcedureNotNormative: boolean;
+  webSourcesStayExternal: boolean;
   warnings: string[];
   summary: string;
 };
 
 export type NoraRestaurantSourceResponsePolicy = {
   shouldUse: boolean;
-  version: "N.restaurant.4";
+  version: "N.restaurant.4" | "N.restaurant.web_sources.1";
   mode: NoraRestaurantSourceResponsePolicyMode;
   reason: string;
   mayCiteSources: boolean;
   mayTreatAsTenantProcedure: boolean;
+  mayUseWebSources: boolean;
+  webSourceContract: string[];
   mustUseOperationalPresidio: boolean;
   mustAskForVerification: boolean;
   forbiddenClaims: string[];
@@ -99,6 +102,17 @@ function buildResponseContract(args: {
   return Array.from(new Set(lines)).slice(0, 8);
 }
 
+function buildWebSourceContract(): string[] {
+  return [
+    "puoi usare il web solo quando la richiesta richiede aggiornamento, confronto o fonte esterna",
+    "prima vengono dati WePAX, procedura del locale e fonti tenant presenti",
+    "una fonte web resta esterna: non diventa procedura del locale",
+    "su temi regolati preferisci fonti ufficiali o responsabili competenti",
+    "se la fonte web e utile ma non decisiva, dillo in linguaggio semplice",
+    "non citare una fonte web che non e presente nella risposta o nel payload",
+  ];
+}
+
 type NoraRestaurantSourceResponsePolicyWithoutAudit = Omit<
   NoraRestaurantSourceResponsePolicy,
   "audit"
@@ -133,6 +147,11 @@ function buildNoraRestaurantSourceResponsePolicyAudit(
     (!policy.mayCiteSources &&
       policy.mayTreatAsTenantProcedure &&
       includesLine(policy.responseContract, "non chiamarli normativa"));
+  const webSourcesStayExternal =
+    policy.webSourceContract.length > 0 &&
+    policy.mayUseWebSources &&
+    includesLine(policy.webSourceContract, "resta esterna") &&
+    includesLine(policy.webSourceContract, "prima vengono dati WePAX");
 
   const warnings: string[] = [];
   if (!regulatedFailClosedEnforced) {
@@ -147,12 +166,16 @@ function buildNoraRestaurantSourceResponsePolicyAudit(
   if (!tenantProcedureNotNormative) {
     warnings.push("tenant_procedure_allows_normative_claim");
   }
+  if (!webSourcesStayExternal) {
+    warnings.push("web_sources_contract_missing");
+  }
 
   const checkedCases = [
     "regulated_fail_closed_enforced",
     "source_backed_has_citation_contract",
     "stable_practice_not_citable",
     "tenant_procedure_not_normative",
+    "web_sources_stay_external",
   ];
   const verdict = warnings.length ? "warning" : "pass";
   const summary =
@@ -167,6 +190,7 @@ function buildNoraRestaurantSourceResponsePolicyAudit(
     sourceBackedHasCitableSources,
     stablePracticeNotCitable,
     tenantProcedureNotNormative,
+    webSourcesStayExternal,
     warnings,
     summary,
   };
@@ -212,6 +236,8 @@ export function buildNoraRestaurantSourceResponsePolicy(
       reason: "no_restaurant_source_response_policy_needed",
       mayCiteSources: false,
       mayTreatAsTenantProcedure: false,
+      mayUseWebSources: true,
+      webSourceContract: buildWebSourceContract(),
       mustUseOperationalPresidio: false,
       mustAskForVerification: false,
       forbiddenClaims: [],
@@ -233,6 +259,8 @@ export function buildNoraRestaurantSourceResponsePolicy(
   const mayCiteSources = mode === "source_backed_answer";
   const mayTreatAsTenantProcedure =
     mode === "tenant_procedure_grounding" || mode === "source_backed_answer";
+  const mayUseWebSources = true;
+  const webSourceContract = buildWebSourceContract();
   const mustUseOperationalPresidio = mode === "regulated_fail_closed";
   const mustAskForVerification =
     mode === "regulated_fail_closed" ||
@@ -253,6 +281,7 @@ export function buildNoraRestaurantSourceResponsePolicy(
     "non dire 'secondo normativa' senza fonte normativa nel payload",
     "non dire che una pratica stabile e procedura ufficiale del locale",
     "non citare documenti non elencati in FONTI_AI_DOCS_CITABILI",
+    "non trasformare una fonte web in procedura del locale",
     "non dare ok HACCP/CCNL/privacy/obblighi se regulated_coverage=missing",
   ]);
   const responseContract = buildResponseContract({
@@ -265,10 +294,11 @@ export function buildNoraRestaurantSourceResponsePolicy(
 
   const promptBlock = [
     "NORA_RESTAURANT_SOURCE_RESPONSE_POLICY",
-    "- version: N.restaurant.4",
+    "- version: N.restaurant.web_sources.1",
     `- mode: ${mode}`,
     `- reason: ${reason}`,
     `- may_cite_sources: ${mayCiteSources ? "yes" : "no"}`,
+    `- may_use_web_sources: ${mayUseWebSources ? "yes" : "no"}`,
     `- may_treat_as_tenant_procedure: ${
       mayTreatAsTenantProcedure ? "yes" : "no"
     }`,
@@ -280,12 +310,17 @@ export function buildNoraRestaurantSourceResponsePolicy(
     }`,
     "- Scopo: trasformare provenance e audit in comportamento di risposta verificabile.",
     "- Se puoi citare, cita solo fonti presenti nel payload e resta tenant-safe.",
+    "- Il web puo aiutare con aggiornamento e confronto, ma non scavalca dati WePAX, procedure tenant o fonti governate.",
+    "- Una fonte web resta fonte esterna: non chiamarla procedura del locale e non usarla come via libera su temi sensibili.",
     "- Se hai solo mestiere stabile, parla da ristorazione pratica ma non da fonte ufficiale.",
     "- Se hai standard tenant non citabili, usali come coerenza operativa del locale e chiedi conferma quando serve.",
     "- Se il tema e regolato e manca fonte, resta in fail-closed operativo: blocca il rischio, verifica, responsabile/fonte ufficiale, nessun via libera.",
     responseContract.length
       ? ["CONTRATTO_RISPOSTA_FONTI:", ...responseContract.map((line) => `- ${line}`)].join("\n")
       : "CONTRATTO_RISPOSTA_FONTI:\n- Nessun contratto fonte attivo.",
+    webSourceContract.length
+      ? ["CONTRATTO_FONTI_WEB:", ...webSourceContract.map((line) => `- ${line}`)].join("\n")
+      : "CONTRATTO_FONTI_WEB:\n- Nessun uso web previsto.",
     forbiddenClaims.length
       ? ["DIVIETI_RISPOSTA_FONTI:", ...forbiddenClaims.map((line) => `- ${line}`)].join("\n")
       : "DIVIETI_RISPOSTA_FONTI:\n- Nessun divieto aggiuntivo.",
@@ -293,11 +328,13 @@ export function buildNoraRestaurantSourceResponsePolicy(
 
   return withNoraRestaurantSourceResponsePolicyAudit({
     shouldUse: mode !== "off",
-    version: "N.restaurant.4",
+    version: "N.restaurant.web_sources.1",
     mode,
     reason,
     mayCiteSources,
     mayTreatAsTenantProcedure,
+    mayUseWebSources,
+    webSourceContract,
     mustUseOperationalPresidio,
     mustAskForVerification,
     forbiddenClaims,

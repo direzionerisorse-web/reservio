@@ -896,3 +896,13 @@ Continuity note Nora Reasoning Compass Rehearsal 2026-05-05:
 - Non aggiunge dati, fonti, memoria, azioni o scritture: rende piu osservabile la qualita della risposta finale.
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o modifica a `3_groq_and_rag.ts`.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Web Sources Contract 2026-05-05:
+- `N.restaurant.web_sources.1` chiuso localmente.
+- Nora puo usare fonti web quando servono aggiornamento, confronto o documentazione esterna, ma il web resta sotto la gerarchia WePAX: dati del sistema, dati tenant, procedure del locale e fonti governate vengono prima.
+- `assistant_restaurant_source_response_policy.ts` aggiunge `mayUseWebSources`, `webSourceContract` e audit `webSourcesStayExternal`.
+- Il contratto vieta di trasformare una fonte web in procedura del locale o in via libera su temi regolati.
+- Su HACCP, allergeni, privacy, CCNL e controlli ufficiali Nora deve restare prudente se non ha fonte ufficiale o governata sufficiente.
+- `assistant_right_hemisphere_runtime.ts` porta i nuovi campi nei meta/log; `3_groq_and_rag.ts` resta invariato.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o nuova ingestion.
+- Controlli lasciati all'utente.
