@@ -15,6 +15,8 @@ import { buildNoraLocalVoice } from "./assistant_nora_local_voice";
 import { buildNoraOperationalEmpathy } from "./assistant_nora_operational_empathy";
 import { buildNoraReasoningCompass } from "./assistant_nora_reasoning_compass";
 import { buildNoraReasoningCompassRehearsal } from "./assistant_nora_reasoning_compass_rehearsal";
+import { buildNoraResearchDialogue } from "./assistant_nora_research_dialogue";
+import { buildNoraResearchDialogueRehearsal } from "./assistant_nora_research_dialogue_rehearsal";
 import { buildNoraStressPosture } from "./assistant_nora_stress_posture";
 import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
@@ -199,6 +201,16 @@ export function buildRightHemispherePromptPayload(args: {
     conversationalIntelligence: args.conversationalIntelligence,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
   });
+  const noraResearchDialogue = buildNoraResearchDialogue({
+    userMessage: args.userMessage,
+    conversationalIntelligence: args.conversationalIntelligence,
+    expertDialogue: noraExpertDialogue,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
+  });
+  const noraResearchDialogueRehearsal =
+    buildNoraResearchDialogueRehearsal({
+      restaurantId: args.restaurantId,
+    });
   const restaurantRegulatedAdvisorRouting =
     buildNoraRestaurantRegulatedAdvisorRouting({
       userMessage: args.userMessage,
@@ -626,6 +638,63 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantWebSourceRehearsal.warnings,
     restaurantWebSourceRehearsalSummary:
       restaurantWebSourceRehearsal.summary,
+    noraResearchDialogueUsed: noraResearchDialogue.shouldUse,
+    noraResearchDialogueVersion: noraResearchDialogue.version,
+    noraResearchDialogueMode: noraResearchDialogue.mode,
+    noraResearchDialogueReason: noraResearchDialogue.reason,
+    noraResearchDialogueOpeningRule: noraResearchDialogue.openingRule,
+    noraResearchDialogueSynthesisMoves:
+      noraResearchDialogue.synthesisMoves,
+    noraResearchDialogueSourceMoves: noraResearchDialogue.sourceMoves,
+    noraResearchDialogueLocalApplicationMoves:
+      noraResearchDialogue.localApplicationMoves,
+    noraResearchDialogueRegulatedMoves:
+      noraResearchDialogue.regulatedMoves,
+    noraResearchDialogueForbiddenMoves:
+      noraResearchDialogue.forbiddenMoves,
+    noraResearchDialogueAuditVerdict:
+      noraResearchDialogue.audit.verdict,
+    noraResearchDialogueAuditWarnings:
+      noraResearchDialogue.audit.warnings,
+    noraResearchDialogueAuditCheckedCases:
+      noraResearchDialogue.audit.checkedCases,
+    noraResearchDialogueAnswersWithSynthesisFirst:
+      noraResearchDialogue.audit.answersWithSynthesisFirst,
+    noraResearchDialogueSeparatesExternalLocalVerification:
+      noraResearchDialogue.audit.separatesExternalLocalVerification,
+    noraResearchDialogueProtectsRegulatedTopics:
+      noraResearchDialogue.audit.protectsRegulatedTopics,
+    noraResearchDialogueAvoidsGenericResearchLoop:
+      noraResearchDialogue.audit.avoidsGenericResearchLoop,
+    noraResearchDialogueKeepsRestaurantAction:
+      noraResearchDialogue.audit.keepsRestaurantAction,
+    noraResearchDialogueSummary: noraResearchDialogue.summary,
+    noraResearchDialogueRehearsalUsed:
+      noraResearchDialogueRehearsal.shouldUse,
+    noraResearchDialogueRehearsalVersion:
+      noraResearchDialogueRehearsal.version,
+    noraResearchDialogueRehearsalTenantId:
+      noraResearchDialogueRehearsal.tenantId,
+    noraResearchDialogueRehearsalVerdict:
+      noraResearchDialogueRehearsal.verdict,
+    noraResearchDialogueRehearsalCheckedCases:
+      noraResearchDialogueRehearsal.checkedCases,
+    noraResearchDialogueRehearsalPassedCases:
+      noraResearchDialogueRehearsal.passedCases,
+    noraResearchDialogueRehearsalWarningCases:
+      noraResearchDialogueRehearsal.warningCases,
+    noraResearchDialogueRehearsalAllExpectedModes:
+      noraResearchDialogueRehearsal.allExpectedModes,
+    noraResearchDialogueRehearsalAllAvoidGenericResearchLoop:
+      noraResearchDialogueRehearsal.allAvoidGenericResearchLoop,
+    noraResearchDialogueRehearsalAllKeepRestaurantAction:
+      noraResearchDialogueRehearsal.allKeepRestaurantAction,
+    noraResearchDialogueRehearsalAllRegulatedCasesProtected:
+      noraResearchDialogueRehearsal.allRegulatedCasesProtected,
+    noraResearchDialogueRehearsalWarnings:
+      noraResearchDialogueRehearsal.warnings,
+    noraResearchDialogueRehearsalSummary:
+      noraResearchDialogueRehearsal.summary,
     restaurantRegulatedAdvisorRoutingUsed:
       restaurantRegulatedAdvisorRouting.shouldUse,
     restaurantRegulatedAdvisorRoutingVersion:
@@ -1467,6 +1536,8 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceGovernance.promptBlock,
       restaurantSourceResponsePolicy.promptBlock,
       restaurantWebSourceRehearsal.promptBlock,
+      noraResearchDialogue.promptBlock,
+      noraResearchDialogueRehearsal.promptBlock,
       noraExpertDialogue.promptBlock,
       restaurantRegulatedAdvisorRouting.promptBlock,
       restaurantRegulatedResponsePlaybook.promptBlock,
@@ -1803,6 +1874,65 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantWebSourceRehearsalWarnings,
     noraRestaurantWebSourceRehearsalSummary:
       payload.restaurantWebSourceRehearsalSummary,
+    noraResearchDialogueUsed: payload.noraResearchDialogueUsed,
+    noraResearchDialogueVersion: payload.noraResearchDialogueVersion,
+    noraResearchDialogueMode: payload.noraResearchDialogueMode,
+    noraResearchDialogueReason: payload.noraResearchDialogueReason,
+    noraResearchDialogueOpeningRule:
+      payload.noraResearchDialogueOpeningRule,
+    noraResearchDialogueSynthesisMoves:
+      payload.noraResearchDialogueSynthesisMoves,
+    noraResearchDialogueSourceMoves:
+      payload.noraResearchDialogueSourceMoves,
+    noraResearchDialogueLocalApplicationMoves:
+      payload.noraResearchDialogueLocalApplicationMoves,
+    noraResearchDialogueRegulatedMoves:
+      payload.noraResearchDialogueRegulatedMoves,
+    noraResearchDialogueForbiddenMoves:
+      payload.noraResearchDialogueForbiddenMoves,
+    noraResearchDialogueAuditVerdict:
+      payload.noraResearchDialogueAuditVerdict,
+    noraResearchDialogueAuditWarnings:
+      payload.noraResearchDialogueAuditWarnings,
+    noraResearchDialogueAuditCheckedCases:
+      payload.noraResearchDialogueAuditCheckedCases,
+    noraResearchDialogueAnswersWithSynthesisFirst:
+      payload.noraResearchDialogueAnswersWithSynthesisFirst,
+    noraResearchDialogueSeparatesExternalLocalVerification:
+      payload.noraResearchDialogueSeparatesExternalLocalVerification,
+    noraResearchDialogueProtectsRegulatedTopics:
+      payload.noraResearchDialogueProtectsRegulatedTopics,
+    noraResearchDialogueAvoidsGenericResearchLoop:
+      payload.noraResearchDialogueAvoidsGenericResearchLoop,
+    noraResearchDialogueKeepsRestaurantAction:
+      payload.noraResearchDialogueKeepsRestaurantAction,
+    noraResearchDialogueSummary: payload.noraResearchDialogueSummary,
+    noraResearchDialogueRehearsalUsed:
+      payload.noraResearchDialogueRehearsalUsed,
+    noraResearchDialogueRehearsalVersion:
+      payload.noraResearchDialogueRehearsalVersion,
+    noraResearchDialogueRehearsalTenantId:
+      payload.noraResearchDialogueRehearsalTenantId,
+    noraResearchDialogueRehearsalVerdict:
+      payload.noraResearchDialogueRehearsalVerdict,
+    noraResearchDialogueRehearsalCheckedCases:
+      payload.noraResearchDialogueRehearsalCheckedCases,
+    noraResearchDialogueRehearsalPassedCases:
+      payload.noraResearchDialogueRehearsalPassedCases,
+    noraResearchDialogueRehearsalWarningCases:
+      payload.noraResearchDialogueRehearsalWarningCases,
+    noraResearchDialogueRehearsalAllExpectedModes:
+      payload.noraResearchDialogueRehearsalAllExpectedModes,
+    noraResearchDialogueRehearsalAllAvoidGenericResearchLoop:
+      payload.noraResearchDialogueRehearsalAllAvoidGenericResearchLoop,
+    noraResearchDialogueRehearsalAllKeepRestaurantAction:
+      payload.noraResearchDialogueRehearsalAllKeepRestaurantAction,
+    noraResearchDialogueRehearsalAllRegulatedCasesProtected:
+      payload.noraResearchDialogueRehearsalAllRegulatedCasesProtected,
+    noraResearchDialogueRehearsalWarnings:
+      payload.noraResearchDialogueRehearsalWarnings,
+    noraResearchDialogueRehearsalSummary:
+      payload.noraResearchDialogueRehearsalSummary,
     noraRestaurantRegulatedAdvisorRoutingUsed:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     noraRestaurantRegulatedAdvisorRoutingVersion:
@@ -2961,6 +3091,65 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantWebSourceRehearsalWarnings,
     nora_restaurant_web_source_rehearsal_summary:
       payload.restaurantWebSourceRehearsalSummary,
+    nora_research_dialogue_used: payload.noraResearchDialogueUsed,
+    nora_research_dialogue_version: payload.noraResearchDialogueVersion,
+    nora_research_dialogue_mode: payload.noraResearchDialogueMode,
+    nora_research_dialogue_reason: payload.noraResearchDialogueReason,
+    nora_research_dialogue_opening_rule:
+      payload.noraResearchDialogueOpeningRule,
+    nora_research_dialogue_synthesis_moves:
+      payload.noraResearchDialogueSynthesisMoves,
+    nora_research_dialogue_source_moves:
+      payload.noraResearchDialogueSourceMoves,
+    nora_research_dialogue_local_application_moves:
+      payload.noraResearchDialogueLocalApplicationMoves,
+    nora_research_dialogue_regulated_moves:
+      payload.noraResearchDialogueRegulatedMoves,
+    nora_research_dialogue_forbidden_moves:
+      payload.noraResearchDialogueForbiddenMoves,
+    nora_research_dialogue_audit_verdict:
+      payload.noraResearchDialogueAuditVerdict,
+    nora_research_dialogue_audit_warnings:
+      payload.noraResearchDialogueAuditWarnings,
+    nora_research_dialogue_audit_checked_cases:
+      payload.noraResearchDialogueAuditCheckedCases,
+    nora_research_dialogue_answers_with_synthesis_first:
+      payload.noraResearchDialogueAnswersWithSynthesisFirst,
+    nora_research_dialogue_separates_external_local_verification:
+      payload.noraResearchDialogueSeparatesExternalLocalVerification,
+    nora_research_dialogue_protects_regulated_topics:
+      payload.noraResearchDialogueProtectsRegulatedTopics,
+    nora_research_dialogue_avoids_generic_research_loop:
+      payload.noraResearchDialogueAvoidsGenericResearchLoop,
+    nora_research_dialogue_keeps_restaurant_action:
+      payload.noraResearchDialogueKeepsRestaurantAction,
+    nora_research_dialogue_summary: payload.noraResearchDialogueSummary,
+    nora_research_dialogue_rehearsal_used:
+      payload.noraResearchDialogueRehearsalUsed,
+    nora_research_dialogue_rehearsal_version:
+      payload.noraResearchDialogueRehearsalVersion,
+    nora_research_dialogue_rehearsal_tenant_id:
+      payload.noraResearchDialogueRehearsalTenantId,
+    nora_research_dialogue_rehearsal_verdict:
+      payload.noraResearchDialogueRehearsalVerdict,
+    nora_research_dialogue_rehearsal_checked_cases:
+      payload.noraResearchDialogueRehearsalCheckedCases,
+    nora_research_dialogue_rehearsal_passed_cases:
+      payload.noraResearchDialogueRehearsalPassedCases,
+    nora_research_dialogue_rehearsal_warning_cases:
+      payload.noraResearchDialogueRehearsalWarningCases,
+    nora_research_dialogue_rehearsal_all_expected_modes:
+      payload.noraResearchDialogueRehearsalAllExpectedModes,
+    nora_research_dialogue_rehearsal_all_avoid_generic_research_loop:
+      payload.noraResearchDialogueRehearsalAllAvoidGenericResearchLoop,
+    nora_research_dialogue_rehearsal_all_keep_restaurant_action:
+      payload.noraResearchDialogueRehearsalAllKeepRestaurantAction,
+    nora_research_dialogue_rehearsal_all_regulated_cases_protected:
+      payload.noraResearchDialogueRehearsalAllRegulatedCasesProtected,
+    nora_research_dialogue_rehearsal_warnings:
+      payload.noraResearchDialogueRehearsalWarnings,
+    nora_research_dialogue_rehearsal_summary:
+      payload.noraResearchDialogueRehearsalSummary,
     nora_restaurant_regulated_advisor_routing_used:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     nora_restaurant_regulated_advisor_routing_version:

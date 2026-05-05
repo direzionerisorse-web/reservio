@@ -930,3 +930,16 @@ Continuity note Nora Web Source Answer Framing 2026-05-05:
 - Su allergeni, HACCP, privacy, lavoro, CCNL e controlli ufficiali Nora deve dare presidio operativo, fonte esterna se presente e conferma del referente, senza via libera definitivo solo dal web.
 - Il blocco non cerca, non scarica, non salva e non promuove fonti; non cambia `3_groq_and_rag.ts`, UI, DB/schema, fonti lavoro, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Research Dialogue 2026-05-05:
+- `N.research.dialogue.1` chiuso localmente come step serio, non micro-patch.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_research_dialogue.ts`
+- `app/api/assistant_v7/assistant_nora_research_dialogue_rehearsal.ts`
+- Scopo: quando l'utente chiede ricerca, web, fonti, confronto esterno o idee moderne, Nora deve comportarsi come direttrice preparata: sintesi utile, applicazione al locale, fonti/verifica separate, rischio chiaro e prossima azione.
+- Modalita vive: `source_research`, `external_benchmark`, `regulated_source_presidio`, `local_application`, con `off` quando non serve.
+- La rehearsal prova 4 casi: accoglienza moderna con web, allergeni/fonti, HACCP/fonti ufficiali, servizio tavoli da migliorare.
+- `assistant_right_hemisphere_runtime.ts` inserisce i blocchi nel prompt e porta meta/log `noraResearchDialogue*` e `noraResearchDialogueRehearsal*`.
+- Regola forte: mai piu loop generico su un tema chiaro; `ricerca fonti` deve produrre sintesi/traccia fonti o presidio regolato, non una nuova domanda astratta.
+- Nessun cambio a `3_groq_and_rag.ts`, UI, DB/schema, fonti lavoro, planner write, POS Bridge, scraping, salvataggio o promozione fonti.
+- Controlli lasciati all'utente.

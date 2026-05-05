@@ -1091,3 +1091,22 @@ Step serio aperto in `N.labor.rules.1`:
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Research Dialogue
+- Step Nora chiuso localmente: `N.research.dialogue.1`.
+- Obiettivo: fare un salto piu serio nella qualita di Nora quando l'utente chiede ricerca, fonti, web, confronto esterno o idee moderne. Nora non deve piu fermarsi a "posso cercare": deve sintetizzare, applicare al locale, separare fonti e verifiche, e chiudere con una mossa utile.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_research_dialogue.ts`
+- `app/api/assistant_v7/assistant_nora_research_dialogue_rehearsal.ts`
+- `assistant_right_hemisphere_runtime.ts` aggancia `NORA_RESEARCH_DIALOGUE` e `NORA_RESEARCH_DIALOGUE_REHEARSAL` nel payload dell'emisfero destro e nei meta/log.
+- Modalita vive:
+- `source_research`: richiesta esplicita di fonti, web o aggiornamento;
+- `external_benchmark`: confronto esterno su accoglienza, servizio, sala, cliente, reclami o idee moderne;
+- `regulated_source_presidio`: allergeni, HACCP, privacy, CCNL, lavoro, controlli ufficiali o temi sensibili con richiesta fonti/verifica;
+- `local_application`: consiglio al titolare da applicare al singolo locale.
+- La regia impone: sintesi prima dei link, fonti esterne separate dalla procedura del locale, azione pratica finale e nessun loop di domande generiche quando il tema e gia chiaro.
+- La rehearsal controlla 4 casi concreti: idee moderne per accoglienza cercando web, fonti sugli allergeni, fonti ufficiali HACCP e miglioramento servizio tavoli.
+- Il blocco non cerca, non scarica, non salva, non promuove fonti e non cambia verita tenant: ordina solo la risposta e rende verificabile il comportamento.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping o nuova ingestion.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

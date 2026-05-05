@@ -968,3 +968,27 @@ Nota Nora Web Source Answer Framing del 2026-05-05:
 - nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Research Dialogue del 2026-05-05:
+- Step chiuso localmente: `N.research.dialogue.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_research_dialogue.ts`
+- `app/api/assistant_v7/assistant_nora_research_dialogue_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve una regia ricerca/fonti per domande con web, fonti, idee moderne, confronto esterno e temi regolati.
+- Il prompt riceve `NORA_RESEARCH_DIALOGUE` e `NORA_RESEARCH_DIALOGUE_REHEARSAL`.
+- Meta/log espongono `noraResearchDialogue*` e `noraResearchDialogueRehearsal*`.
+- La risposta deve aprire con sintesi utile, poi fonti/verifica, poi applicazione al locale e mossa pratica.
+- Su allergeni, HACCP, privacy, CCNL, lavoro e controlli ufficiali deve usare presidio regolato: fonte esterna separata dalla procedura locale e conferma del referente.
+- La rehearsal controlla 4 casi reali per evitare loop di domanda generica e per tenere sempre azione da ristorante.
+- Vincoli:
+- nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
