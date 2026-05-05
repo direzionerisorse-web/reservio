@@ -85,7 +85,15 @@ function detectFallbackContinuationIntent(message: string) {
   const text = normalizeFallbackText(message);
 
   const wantsPreparation =
-    /\b(ok|si|sì|va bene|procedi|prepara|preparala|preparalo|fallo|falla|trasformala|trasformalo|creala|crealo|fammi|scrivila|scrivilo)\b/.test(
+    /\b(ok|si|sì|va bene|procedi|prepara|preparala|preparalo|fallo|falla|fai|crea|trasformala|trasformalo|trasforma|creala|crealo|fammi|scrivila|scrivilo)\b/.test(
+      text,
+    );
+
+  const wantsPrintableChecklist =
+    /\b(checklist|checklista|lista|stampabile|stampa|stampare|reparto|reparti|responsabile|spunta|spunte)\b/.test(
+      text,
+    ) &&
+    /\b(fai|crea|prepara|preparami|fammi|trasforma|trasformala|stampabile|stampa|stampare)\b/.test(
       text,
     );
 
@@ -96,6 +104,7 @@ function detectFallbackContinuationIntent(message: string) {
 
   return {
     wantsPreparation,
+    wantsPrintableChecklist,
     wantsSources,
   };
 }
@@ -148,6 +157,10 @@ function detectHospitalityChecklistPreparationIntent(args: {
 function buildHospitalityChecklistPreparationAnswer(args: {
   previousUserMessage: string;
 }) {
+    rememberFallbackAdviceContext({
+    kind: "hospitality",
+    topic: "accoglienza clienti",
+  });
   const previous = normalizeFallbackText(args.previousUserMessage);
 
   if (previous.includes("accoglienza")) {
@@ -241,6 +254,159 @@ function buildHospitalityChecklistPreparationAnswer(args: {
     "□ Ringraziare.",
     "□ Controllare se il cliente è uscito soddisfatto.",
     "□ Segnare eventuali preferenze o criticità utili per la prossima volta.",
+  ].join("\n");
+}
+
+function buildPrintableHospitalityChecklistAnswer(args: {
+  topic: string;
+}) {
+  const topic = args.topic || "accoglienza clienti";
+
+  if (topic.includes("accoglienza")) {
+    return [
+      "Certo. Te la preparo in formato stampabile, pensata per essere usata prima del servizio con responsabile, orario e spunte.",
+      "",
+      "CHECKLIST STAMPABILE - ACCOGLIENZA CLIENTI",
+      "",
+      "Data: ____________________",
+      "Servizio: □ Pranzo  □ Cena  □ Evento  □ Altro: ____________________",
+      "Responsabile accoglienza: ____________________",
+      "Responsabile sala: ____________________",
+      "",
+      "OBIETTIVO DEL SERVIZIO",
+      "Ogni cliente deve essere accolto, seguito e salutato con attenzione chiara e riconoscibile.",
+      "",
+      "1. PRIMA DELL’ARRIVO",
+      "□ Prenotazioni controllate",
+      "□ Nomi clienti importanti segnati",
+      "□ Pax, orari e aree verificati",
+      "□ Feste, bambini o richieste particolari evidenziate",
+      "□ Tavoli delicati comunicati allo staff",
+      "□ Eventuale messaggio WhatsApp inviato",
+      "",
+      "Note:",
+      "____________________________________________________________",
+      "____________________________________________________________",
+      "",
+      "2. INGRESSO CLIENTI",
+      "□ Cliente salutato entro pochi secondi",
+      "□ Nome usato quando disponibile",
+      "□ Prenotazione confermata con sicurezza",
+      "□ Cliente accompagnato o preso in carico senza lasciarlo fermo",
+      "□ Eventuali attese spiegate prima che il cliente chieda",
+      "",
+      "Frase guida:",
+      "“Buonasera, ben arrivati. Vi accompagno subito / vi seguo io tra un attimo.”",
+      "",
+      "Note:",
+      "____________________________________________________________",
+      "____________________________________________________________",
+      "",
+      "3. ATTESA O TAVOLO NON PRONTO",
+      "□ Tempo di attesa comunicato in modo realistico",
+      "□ Cliente aggiornato almeno ogni pochi minuti",
+      "□ Micro-attenzione valutata se l’attesa cresce",
+      "□ Responsabile avvisato se il cliente mostra disagio",
+      "",
+      "Frase guida:",
+      "“Vi tengo aggiornati io, così non restate in sospeso.”",
+      "",
+      "Note:",
+      "____________________________________________________________",
+      "____________________________________________________________",
+      "",
+      "4. ARRIVO AL TAVOLO",
+      "□ Tavolo controllato prima dell’accompagnamento",
+      "□ Sedie, bambini, passeggini o esigenze particolari gestiti",
+      "□ Primo passaggio cameriere entro pochi minuti",
+      "□ Proposte del giorno raccontate con tono chiaro",
+      "",
+      "Frase guida:",
+      "“Vi lascio sistemare, torno subito per raccontarvi le proposte di oggi.”",
+      "",
+      "Note:",
+      "____________________________________________________________",
+      "____________________________________________________________",
+      "",
+      "5. DURANTE IL SERVIZIO",
+      "□ Tavoli osservati senza aspettare sempre la chiamata",
+      "□ Attese o dubbi intercettati in anticipo",
+      "□ Problemi gestiti fuori dalla vista degli altri clienti",
+      "□ Responsabile chiamato quando serve",
+      "□ Almeno un controllo gentile fatto sui tavoli più importanti",
+      "",
+      "Frase guida:",
+      "“Controllo subito e torno da voi con una soluzione.”",
+      "",
+      "Note:",
+      "____________________________________________________________",
+      "____________________________________________________________",
+      "",
+      "6. USCITA E DOPO VISITA",
+      "□ Cliente salutato e ringraziato",
+      "□ Eventuali problemi chiusi prima dell’uscita",
+      "□ Preferenze o criticità segnate per la prossima volta",
+      "□ Messaggio post-visita previsto per feste o clienti importanti",
+      "",
+      "Frase guida:",
+      "“Grazie per essere stati con noi, ci ha fatto piacere avervi qui.”",
+      "",
+      "Note:",
+      "____________________________________________________________",
+      "____________________________________________________________",
+      "",
+      "CONTROLLO FINALE RESPONSABILE",
+      "□ Saluto iniziale presidiato",
+      "□ Attese gestite",
+      "□ Tavoli delicati seguiti",
+      "□ Problemi annotati",
+      "□ Staff allineato per il prossimo servizio",
+      "",
+      "Firma responsabile:",
+      "____________________________",
+      "",
+      "Regola del servizio:",
+      "Ogni tavolo deve ricevere almeno tre attenzioni: saluto chiaro, controllo durante il servizio e chiusura gentile.",
+    ].join("\n");
+  }
+
+  return [
+    "Certo. Te la preparo in formato stampabile.",
+    "",
+    `CHECKLIST STAMPABILE - ${topic.toUpperCase()}`,
+    "",
+    "Data: ____________________",
+    "Servizio: □ Pranzo  □ Cena  □ Evento  □ Altro: ____________________",
+    "Responsabile: ____________________",
+    "",
+    "1. PRIMA DEL SERVIZIO",
+    "□ Punto operativo controllato",
+    "□ Staff allineato",
+    "□ Priorità comunicate",
+    "□ Criticità segnate",
+    "",
+    "Note:",
+    "____________________________________________________________",
+    "____________________________________________________________",
+    "",
+    "2. DURANTE IL SERVIZIO",
+    "□ Situazione monitorata",
+    "□ Problemi intercettati",
+    "□ Responsabile avvisato se necessario",
+    "□ Azioni correttive segnate",
+    "",
+    "Note:",
+    "____________________________________________________________",
+    "____________________________________________________________",
+    "",
+    "3. FINE SERVIZIO",
+    "□ Controllo finale completato",
+    "□ Criticità annotate",
+    "□ Consegne preparate",
+    "□ Punto pronto per il turno successivo",
+    "",
+    "Firma responsabile:",
+    "____________________________",
   ].join("\n");
 }
 
@@ -429,7 +595,13 @@ function detectHospitalityKnowledgeIntent(args: {
     "fidelizzazione",
   ]);
 
+  const isOnlyContinuation =
+    /^(ok|si|sì|va bene|procedi|prepara|preparala|preparalo|fallo|falla|fai|trasformala|trasformalo|trasforma|creala|crealo|fammi|scrivila|scrivilo)(\s+\w+){0,3}$/.test(
+      currentText,
+    );
+
   const detected =
+    !isOnlyContinuation &&
     (hospitality || strategy) &&
     (asksAdvice || wantsWeb || (currentAsksAdvice && currentHospitality));
 
@@ -892,6 +1064,15 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
       const fallbackContinuationIntent = detectFallbackContinuationIntent(userMessage);
   const recentAdviceContext = readRecentFallbackAdviceContext();
+
+  if (
+    fallbackContinuationIntent.wantsPrintableChecklist &&
+    recentAdviceContext?.kind === "hospitality"
+  ) {
+    return buildPrintableHospitalityChecklistAnswer({
+      topic: recentAdviceContext.topic,
+    });
+  }
 
   if (
     fallbackContinuationIntent.wantsPreparation &&
