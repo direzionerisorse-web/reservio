@@ -363,6 +363,35 @@ function isExplicitWebVerificationRequest(message: string): boolean {
   return false;
 }
 
+function isGeneralKnowledgeResearchRequest(message: string): boolean {
+  const text = String(message || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!text) return false;
+
+  const asksForHelp =
+    /\b(mi aiuti|aiutami|spiegami|consigliami|suggerisc|suggerimenti|idee|regole|best practice|buone pratiche|come posso|come faccio|cosa posso|cosa devo|fammi|preparami)\b/.test(
+      text,
+    );
+
+  const hospitalityOrBusinessTopic =
+    /\b(bon ton|galateo|hospitality|ospitalita|accoglienza|servizio|sala|cliente|clienti|reclamo|recensione|recensioni|comunicazione|whatsapp|email|staff|cameriere|maitre|direttore di sala|marketing|fidelizzazione|loyalty|menu engineering|upselling|cross selling|customer care|esperienza cliente|reputation|brand|premium|ristorante|locale|bar|pizzeria)\b/.test(
+      text,
+    );
+
+  const webOrModernity =
+    /\b(web|online|internet|fonti|fonte|cerca|ricerca|verifica|aggiornato|moderno|moderna|trend|benchmark)\b/.test(
+      text,
+    );
+
+  return asksForHelp && (hospitalityOrBusinessTopic || webOrModernity);
+}
+
 function isFollowUpWebVerificationRequest(message: string): boolean {
   const text = String(message || "")
     .toLowerCase()
@@ -1008,9 +1037,12 @@ export async function processUserMessageWithGroqBrain(
     taskRuntimeAction: taskRuntimeActionHint,
   });
 
-  const shouldLetWebSupportedKnowledgeReachModel =
-    isWebSupportedKnowledgeOrAdviceRequest(normalizedUserMessage);
-
+    const shouldLetWebSupportedKnowledgeReachModel =
+  (isGeneralKnowledgeResearchRequest(normalizedUserMessage) ||
+    isWebSupportedKnowledgeOrAdviceRequest(normalizedUserMessage)) &&
+  !taskStateDetourShieldActive &&
+  !isReservationFlowType(activeFlowAtStart?.type);
+  
   const taskAgendaDecision = detectTaskAgendaDecision({
     userMessage: normalizedUserMessage,
     activeFlow: activeFlowAtStart,
