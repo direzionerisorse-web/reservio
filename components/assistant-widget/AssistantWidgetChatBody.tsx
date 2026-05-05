@@ -385,8 +385,10 @@ function buildPrintableChecklistHtml(args: {
       box-sizing: border-box;
     }
 
+    html,
     body {
       margin: 0;
+      padding: 0;
       color: #172033;
       font-family: Arial, Helvetica, sans-serif;
       line-height: 1.35;
@@ -480,7 +482,9 @@ function buildPrintableChecklistHtml(args: {
     }
 
     @media print {
+      html,
       body {
+        background: #ffffff !important;
         print-color-adjust: exact;
         -webkit-print-color-adjust: exact;
       }
@@ -524,29 +528,76 @@ function printAssistantChecklistMessage(args: {
     restaurantDisplayName: args.restaurantDisplayName,
   });
 
-  const printWindow = window.open(
-    "",
-    "_blank",
-    "noopener,noreferrer,width=920,height=760",
-  );
+  const existingFrame = document.getElementById("nora-checklist-print-frame");
+  if (existingFrame) {
+    existingFrame.remove();
+  }
 
-  if (!printWindow) {
-    window.print();
+  const frame = document.createElement("iframe");
+  frame.id = "nora-checklist-print-frame";
+  frame.title = title;
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.position = "fixed";
+  frame.style.right = "0";
+  frame.style.bottom = "0";
+  frame.style.width = "0";
+  frame.style.height = "0";
+  frame.style.border = "0";
+  frame.style.opacity = "0";
+  frame.style.pointerEvents = "none";
+
+  document.body.appendChild(frame);
+
+  const frameWindow = frame.contentWindow;
+  const frameDocument = frame.contentDocument || frameWindow?.document;
+
+  if (!frameWindow || !frameDocument) {
+    frame.remove();
+    window.dispatchEvent(
+      new CustomEvent("reservio:notify", {
+        detail: {
+          level: "warning",
+          message: "Non sono riuscita a preparare la stampa della checklist.",
+        },
+      }),
+    );
     return;
   }
 
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
+  frameDocument.open();
+  frameDocument.write(html);
+  frameDocument.close();
 
-  printWindow.setTimeout(() => {
+  const cleanFrame = () => {
+    window.setTimeout(() => {
+      try {
+        frame.remove();
+      } catch {
+        //
+      }
+    }, 1200);
+  };
+
+  const launchPrint = () => {
     try {
-      printWindow.focus();
-      printWindow.print();
+      frameWindow.focus();
+      frameWindow.print();
     } catch {
-      //
+      window.dispatchEvent(
+        new CustomEvent("reservio:notify", {
+          detail: {
+            level: "warning",
+            message:
+              "Checklist pronta, ma non sono riuscita ad aprire la finestra di stampa.",
+          },
+        }),
+      );
+    } finally {
+      cleanFrame();
     }
-  }, 250);
+  };
+
+  window.setTimeout(launchPrint, 250);
 }
 
 function downloadTextFile(args: {
