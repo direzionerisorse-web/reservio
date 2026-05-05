@@ -954,3 +954,16 @@ Continuity note Nora Web Evidence State 2026-05-05:
 - Su rischio alto resta prudente e rimanda a procedura del locale o referente competente.
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, scraping, salvataggio, promozione fonti o cambio provider.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Collaborative Voice 2026-05-05:
+- `N.collaborative.voice.1` chiuso localmente come step serio sulla presenza conversazionale di Nora.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_collaborative_voice.ts`
+- `app/api/assistant_v7/assistant_nora_collaborative_voice_rehearsal.ts`
+- Scopo: fare in modo che Nora comunichi come interlocutrice operativa del ristorante, non come risposta modulare. Deve continuare il filo, ragionare col titolare, correggere rotta quando l'utente non e convinto, abbassare il caos quando il servizio stringe e tenere le fonti sotto controllo.
+- Modalita vive: `continue_live_thread`, `co_director_decision`, `repair_and_reframe`, `steady_pressure_support`, `source_aware_counsel`, `regulated_prudent_dialogue`.
+- `assistant_right_hemisphere_runtime.ts` inserisce i blocchi nel prompt e porta meta/log `noraCollaborativeVoice*` e `noraCollaborativeVoiceRehearsal*`.
+- La rehearsal prova 5 casi: seguito breve, correzione del titolare, pressione operativa, richiesta web/fonti e tema allergeni/fonti.
+- Il blocco non aggiunge fatti, fonti, memoria, procedure, azioni o permessi: governa solo voce, continuita, postura e chiusura operativa.
+- Nessun cambio a `3_groq_and_rag.ts`, UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
+- Controlli lasciati all'utente.

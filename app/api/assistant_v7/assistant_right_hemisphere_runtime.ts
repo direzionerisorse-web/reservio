@@ -1,6 +1,8 @@
 import { buildHospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
 import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
 import { buildNoraConversationalFewShotsText } from "./assistant_conversational_few_shots";
+import { buildNoraCollaborativeVoice } from "./assistant_nora_collaborative_voice";
+import { buildNoraCollaborativeVoiceRehearsal } from "./assistant_nora_collaborative_voice_rehearsal";
 import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_source_contract";
 import { buildNoraConversationRhythm } from "./assistant_nora_conversation_rhythm";
 import { buildNoraAnswerQualityContract } from "./assistant_nora_answer_quality_contract";
@@ -339,6 +341,21 @@ export function buildRightHemispherePromptPayload(args: {
     ownerOperatingResponseContract: noraOwnerOperatingResponseContract,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
   });
+  const noraCollaborativeVoice = buildNoraCollaborativeVoice({
+    userMessage: args.userMessage,
+    conversationalIntelligence: args.conversationalIntelligence,
+    expertDialogue: noraExpertDialogue,
+    researchDialogue: noraResearchDialogue,
+    webEvidenceState: noraWebEvidenceState,
+    humanResponseMoves: noraHumanResponseMoves,
+    conversationRhythm: noraConversationRhythm,
+    answerQualityContract: noraAnswerQualityContract,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
+  });
+  const noraCollaborativeVoiceRehearsal =
+    buildNoraCollaborativeVoiceRehearsal({
+      restaurantId: args.restaurantId,
+    });
   const noraReasoningCompass = buildNoraReasoningCompass({
     userMessage: args.userMessage,
     directorResponsePlan: noraDirectorResponsePlan,
@@ -1278,6 +1295,69 @@ export function buildRightHemispherePromptPayload(args: {
     noraConversationRhythmAvoidsChatbotFillers:
       noraConversationRhythm.audit.avoidsChatbotFillers,
     noraConversationRhythmSummary: noraConversationRhythm.summary,
+    noraCollaborativeVoiceUsed: noraCollaborativeVoice.shouldUse,
+    noraCollaborativeVoiceVersion: noraCollaborativeVoice.version,
+    noraCollaborativeVoiceMode: noraCollaborativeVoice.mode,
+    noraCollaborativeVoiceReason: noraCollaborativeVoice.reason,
+    noraCollaborativeVoiceOpeningPosture:
+      noraCollaborativeVoice.openingPosture,
+    noraCollaborativeVoiceDialogueMoves:
+      noraCollaborativeVoice.dialogueMoves,
+    noraCollaborativeVoiceRepairMoves:
+      noraCollaborativeVoice.repairMoves,
+    noraCollaborativeVoiceSourceMoves:
+      noraCollaborativeVoice.sourceMoves,
+    noraCollaborativeVoiceTruthBoundary:
+      noraCollaborativeVoice.truthBoundary,
+    noraCollaborativeVoiceClosingPosture:
+      noraCollaborativeVoice.closingPosture,
+    noraCollaborativeVoiceForbiddenTone:
+      noraCollaborativeVoice.forbiddenTone,
+    noraCollaborativeVoiceAuditVerdict:
+      noraCollaborativeVoice.audit.verdict,
+    noraCollaborativeVoiceAuditWarnings:
+      noraCollaborativeVoice.audit.warnings,
+    noraCollaborativeVoiceAuditCheckedCases:
+      noraCollaborativeVoice.audit.checkedCases,
+    noraCollaborativeVoiceContinuesThread:
+      noraCollaborativeVoice.audit.continuesThread,
+    noraCollaborativeVoiceSoundsCollaborative:
+      noraCollaborativeVoice.audit.soundsCollaborative,
+    noraCollaborativeVoiceTakesPosition:
+      noraCollaborativeVoice.audit.takesPosition,
+    noraCollaborativeVoiceKeepsOperationalNextMove:
+      noraCollaborativeVoice.audit.keepsOperationalNextMove,
+    noraCollaborativeVoiceBlocksMechanicalTone:
+      noraCollaborativeVoice.audit.blocksMechanicalTone,
+    noraCollaborativeVoiceProtectsTruthAndSources:
+      noraCollaborativeVoice.audit.protectsTruthAndSources,
+    noraCollaborativeVoiceSummary: noraCollaborativeVoice.summary,
+    noraCollaborativeVoiceRehearsalUsed:
+      noraCollaborativeVoiceRehearsal.shouldUse,
+    noraCollaborativeVoiceRehearsalVersion:
+      noraCollaborativeVoiceRehearsal.version,
+    noraCollaborativeVoiceRehearsalTenantId:
+      noraCollaborativeVoiceRehearsal.tenantId,
+    noraCollaborativeVoiceRehearsalVerdict:
+      noraCollaborativeVoiceRehearsal.verdict,
+    noraCollaborativeVoiceRehearsalCheckedCases:
+      noraCollaborativeVoiceRehearsal.checkedCases,
+    noraCollaborativeVoiceRehearsalPassedCases:
+      noraCollaborativeVoiceRehearsal.passedCases,
+    noraCollaborativeVoiceRehearsalWarningCases:
+      noraCollaborativeVoiceRehearsal.warningCases,
+    noraCollaborativeVoiceRehearsalAllExpectedModes:
+      noraCollaborativeVoiceRehearsal.allExpectedModes,
+    noraCollaborativeVoiceRehearsalAllCollaborative:
+      noraCollaborativeVoiceRehearsal.allCollaborative,
+    noraCollaborativeVoiceRehearsalAllTakePosition:
+      noraCollaborativeVoiceRehearsal.allTakePosition,
+    noraCollaborativeVoiceRehearsalAllProtectTruth:
+      noraCollaborativeVoiceRehearsal.allProtectTruth,
+    noraCollaborativeVoiceRehearsalWarnings:
+      noraCollaborativeVoiceRehearsal.warnings,
+    noraCollaborativeVoiceRehearsalSummary:
+      noraCollaborativeVoiceRehearsal.summary,
     noraDirectorResponsePlanUsed: noraDirectorResponsePlan.shouldUse,
     noraDirectorResponsePlanVersion: noraDirectorResponsePlan.version,
     noraDirectorResponsePlanMode: noraDirectorResponsePlan.mode,
@@ -1596,6 +1676,8 @@ export function buildRightHemispherePromptPayload(args: {
       noraConversationRhythm.promptBlock,
       noraDirectorResponsePlan.promptBlock,
       noraAnswerQualityContract.promptBlock,
+      noraCollaborativeVoice.promptBlock,
+      noraCollaborativeVoiceRehearsal.promptBlock,
       noraReasoningCompass.promptBlock,
       noraReasoningCompassRehearsal.promptBlock,
       noraAnswerQualityRehearsal.promptBlock,
@@ -2552,6 +2634,69 @@ export function buildRightHemispherePromptPayloadMeta(
     noraConversationRhythmAvoidsChatbotFillers:
       payload.noraConversationRhythmAvoidsChatbotFillers,
     noraConversationRhythmSummary: payload.noraConversationRhythmSummary,
+    noraCollaborativeVoiceUsed: payload.noraCollaborativeVoiceUsed,
+    noraCollaborativeVoiceVersion: payload.noraCollaborativeVoiceVersion,
+    noraCollaborativeVoiceMode: payload.noraCollaborativeVoiceMode,
+    noraCollaborativeVoiceReason: payload.noraCollaborativeVoiceReason,
+    noraCollaborativeVoiceOpeningPosture:
+      payload.noraCollaborativeVoiceOpeningPosture,
+    noraCollaborativeVoiceDialogueMoves:
+      payload.noraCollaborativeVoiceDialogueMoves,
+    noraCollaborativeVoiceRepairMoves:
+      payload.noraCollaborativeVoiceRepairMoves,
+    noraCollaborativeVoiceSourceMoves:
+      payload.noraCollaborativeVoiceSourceMoves,
+    noraCollaborativeVoiceTruthBoundary:
+      payload.noraCollaborativeVoiceTruthBoundary,
+    noraCollaborativeVoiceClosingPosture:
+      payload.noraCollaborativeVoiceClosingPosture,
+    noraCollaborativeVoiceForbiddenTone:
+      payload.noraCollaborativeVoiceForbiddenTone,
+    noraCollaborativeVoiceAuditVerdict:
+      payload.noraCollaborativeVoiceAuditVerdict,
+    noraCollaborativeVoiceAuditWarnings:
+      payload.noraCollaborativeVoiceAuditWarnings,
+    noraCollaborativeVoiceAuditCheckedCases:
+      payload.noraCollaborativeVoiceAuditCheckedCases,
+    noraCollaborativeVoiceContinuesThread:
+      payload.noraCollaborativeVoiceContinuesThread,
+    noraCollaborativeVoiceSoundsCollaborative:
+      payload.noraCollaborativeVoiceSoundsCollaborative,
+    noraCollaborativeVoiceTakesPosition:
+      payload.noraCollaborativeVoiceTakesPosition,
+    noraCollaborativeVoiceKeepsOperationalNextMove:
+      payload.noraCollaborativeVoiceKeepsOperationalNextMove,
+    noraCollaborativeVoiceBlocksMechanicalTone:
+      payload.noraCollaborativeVoiceBlocksMechanicalTone,
+    noraCollaborativeVoiceProtectsTruthAndSources:
+      payload.noraCollaborativeVoiceProtectsTruthAndSources,
+    noraCollaborativeVoiceSummary: payload.noraCollaborativeVoiceSummary,
+    noraCollaborativeVoiceRehearsalUsed:
+      payload.noraCollaborativeVoiceRehearsalUsed,
+    noraCollaborativeVoiceRehearsalVersion:
+      payload.noraCollaborativeVoiceRehearsalVersion,
+    noraCollaborativeVoiceRehearsalTenantId:
+      payload.noraCollaborativeVoiceRehearsalTenantId,
+    noraCollaborativeVoiceRehearsalVerdict:
+      payload.noraCollaborativeVoiceRehearsalVerdict,
+    noraCollaborativeVoiceRehearsalCheckedCases:
+      payload.noraCollaborativeVoiceRehearsalCheckedCases,
+    noraCollaborativeVoiceRehearsalPassedCases:
+      payload.noraCollaborativeVoiceRehearsalPassedCases,
+    noraCollaborativeVoiceRehearsalWarningCases:
+      payload.noraCollaborativeVoiceRehearsalWarningCases,
+    noraCollaborativeVoiceRehearsalAllExpectedModes:
+      payload.noraCollaborativeVoiceRehearsalAllExpectedModes,
+    noraCollaborativeVoiceRehearsalAllCollaborative:
+      payload.noraCollaborativeVoiceRehearsalAllCollaborative,
+    noraCollaborativeVoiceRehearsalAllTakePosition:
+      payload.noraCollaborativeVoiceRehearsalAllTakePosition,
+    noraCollaborativeVoiceRehearsalAllProtectTruth:
+      payload.noraCollaborativeVoiceRehearsalAllProtectTruth,
+    noraCollaborativeVoiceRehearsalWarnings:
+      payload.noraCollaborativeVoiceRehearsalWarnings,
+    noraCollaborativeVoiceRehearsalSummary:
+      payload.noraCollaborativeVoiceRehearsalSummary,
     noraDirectorResponsePlanUsed: payload.noraDirectorResponsePlanUsed,
     noraDirectorResponsePlanVersion: payload.noraDirectorResponsePlanVersion,
     noraDirectorResponsePlanMode: payload.noraDirectorResponsePlanMode,
@@ -3818,6 +3963,69 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraConversationRhythmAvoidsChatbotFillers,
     nora_conversation_rhythm_summary:
       payload.noraConversationRhythmSummary,
+    nora_collaborative_voice_used: payload.noraCollaborativeVoiceUsed,
+    nora_collaborative_voice_version: payload.noraCollaborativeVoiceVersion,
+    nora_collaborative_voice_mode: payload.noraCollaborativeVoiceMode,
+    nora_collaborative_voice_reason: payload.noraCollaborativeVoiceReason,
+    nora_collaborative_voice_opening_posture:
+      payload.noraCollaborativeVoiceOpeningPosture,
+    nora_collaborative_voice_dialogue_moves:
+      payload.noraCollaborativeVoiceDialogueMoves,
+    nora_collaborative_voice_repair_moves:
+      payload.noraCollaborativeVoiceRepairMoves,
+    nora_collaborative_voice_source_moves:
+      payload.noraCollaborativeVoiceSourceMoves,
+    nora_collaborative_voice_truth_boundary:
+      payload.noraCollaborativeVoiceTruthBoundary,
+    nora_collaborative_voice_closing_posture:
+      payload.noraCollaborativeVoiceClosingPosture,
+    nora_collaborative_voice_forbidden_tone:
+      payload.noraCollaborativeVoiceForbiddenTone,
+    nora_collaborative_voice_audit_verdict:
+      payload.noraCollaborativeVoiceAuditVerdict,
+    nora_collaborative_voice_audit_warnings:
+      payload.noraCollaborativeVoiceAuditWarnings,
+    nora_collaborative_voice_audit_checked_cases:
+      payload.noraCollaborativeVoiceAuditCheckedCases,
+    nora_collaborative_voice_continues_thread:
+      payload.noraCollaborativeVoiceContinuesThread,
+    nora_collaborative_voice_sounds_collaborative:
+      payload.noraCollaborativeVoiceSoundsCollaborative,
+    nora_collaborative_voice_takes_position:
+      payload.noraCollaborativeVoiceTakesPosition,
+    nora_collaborative_voice_keeps_operational_next_move:
+      payload.noraCollaborativeVoiceKeepsOperationalNextMove,
+    nora_collaborative_voice_blocks_mechanical_tone:
+      payload.noraCollaborativeVoiceBlocksMechanicalTone,
+    nora_collaborative_voice_protects_truth_and_sources:
+      payload.noraCollaborativeVoiceProtectsTruthAndSources,
+    nora_collaborative_voice_summary: payload.noraCollaborativeVoiceSummary,
+    nora_collaborative_voice_rehearsal_used:
+      payload.noraCollaborativeVoiceRehearsalUsed,
+    nora_collaborative_voice_rehearsal_version:
+      payload.noraCollaborativeVoiceRehearsalVersion,
+    nora_collaborative_voice_rehearsal_tenant_id:
+      payload.noraCollaborativeVoiceRehearsalTenantId,
+    nora_collaborative_voice_rehearsal_verdict:
+      payload.noraCollaborativeVoiceRehearsalVerdict,
+    nora_collaborative_voice_rehearsal_checked_cases:
+      payload.noraCollaborativeVoiceRehearsalCheckedCases,
+    nora_collaborative_voice_rehearsal_passed_cases:
+      payload.noraCollaborativeVoiceRehearsalPassedCases,
+    nora_collaborative_voice_rehearsal_warning_cases:
+      payload.noraCollaborativeVoiceRehearsalWarningCases,
+    nora_collaborative_voice_rehearsal_all_expected_modes:
+      payload.noraCollaborativeVoiceRehearsalAllExpectedModes,
+    nora_collaborative_voice_rehearsal_all_collaborative:
+      payload.noraCollaborativeVoiceRehearsalAllCollaborative,
+    nora_collaborative_voice_rehearsal_all_take_position:
+      payload.noraCollaborativeVoiceRehearsalAllTakePosition,
+    nora_collaborative_voice_rehearsal_all_protect_truth:
+      payload.noraCollaborativeVoiceRehearsalAllProtectTruth,
+    nora_collaborative_voice_rehearsal_warnings:
+      payload.noraCollaborativeVoiceRehearsalWarnings,
+    nora_collaborative_voice_rehearsal_summary:
+      payload.noraCollaborativeVoiceRehearsalSummary,
     nora_director_response_plan_used: payload.noraDirectorResponsePlanUsed,
     nora_director_response_plan_version:
       payload.noraDirectorResponsePlanVersion,

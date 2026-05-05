@@ -1013,3 +1013,26 @@ Nota Nora Web Evidence State del 2026-05-05:
 - Vincoli:
 - nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio, promozione fonti o cambio provider.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Collaborative Voice del 2026-05-05:
+- Step chiuso localmente: `N.collaborative.voice.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_collaborative_voice.ts`
+- `app/api/assistant_v7/assistant_nora_collaborative_voice_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve `NORA_COLLABORATIVE_VOICE` per parlare come presenza operativa del locale: continua il filo, ragiona col titolare, prende posizione e chiude con un passo concreto.
+- Il prompt riceve anche `NORA_COLLABORATIVE_VOICE_REHEARSAL`, con casi su seguito breve, correzione, pressione del servizio, ricerca web e allergeni/fonti.
+- Meta/log espongono `noraCollaborativeVoice*` e `noraCollaborativeVoiceRehearsal*`.
+- Se l'utente dice `verde`, `ok`, `continua`, `prepara` o corregge il tono/formato, Nora deve restare nel tema attivo e non riaprire una scelta astratta.
+- Se ci sono web/fonti, Nora le usa come supporto esterno; se mancano, non finge. Su allergeni, HACCP, privacy, CCNL e temi sensibili resta prudente.
+- Vincoli:
+- nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

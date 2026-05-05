@@ -1126,3 +1126,17 @@ Step serio aperto in `N.labor.rules.1`:
 - Il blocco non cerca, non scarica, non salva, non promuove e non cambia provider: legge solo lo stato web gia calcolato.
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping o nuova ingestion.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Collaborative Voice
+- Step Nora chiuso localmente: `N.collaborative.voice.1`.
+- Obiettivo: far comunicare Nora piu come una grande AI operativa del ristorante, presente e collaborativa: capisce il filo, parla con il titolare, prende posizione, corregge rotta e chiude con una mossa utile.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_collaborative_voice.ts`
+- `app/api/assistant_v7/assistant_nora_collaborative_voice_rehearsal.ts`
+- `assistant_right_hemisphere_runtime.ts` aggancia `NORA_COLLABORATIVE_VOICE` e `NORA_COLLABORATIVE_VOICE_REHEARSAL` nel prompt e porta meta/log `noraCollaborativeVoice*`.
+- Modalita vive: `continue_live_thread`, `co_director_decision`, `repair_and_reframe`, `steady_pressure_support`, `source_aware_counsel`, `regulated_prudent_dialogue`.
+- La rehearsal prova 5 casi concreti: `verde, continua`, risposta che non convince, pressione del servizio, web/fonti per accoglienza e allergeni/fonti.
+- Il blocco non aggiunge dati, fonti, memoria, procedure, azioni o autorizzazioni; governa solo voce, continuita e relazione.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
