@@ -72,6 +72,132 @@ function detectLaborCostPreparationIntent(args: {
   return asksToPrepare && previousWasLabor;
 }
 
+function detectHospitalityChecklistPreparationIntent(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}): boolean {
+  const current = normalizeFallbackText(args.userMessage);
+  const previous = normalizeFallbackText(args.previousUserMessage);
+
+  if (!current || !previous) return false;
+
+  const asksToPrepare =
+    /\b(ok|si|sì|va bene|procedi|prepara|preparala|preparalo|fallo|falla|trasformala|trasformalo|creala|crealo|fammi|scrivila|scrivilo)\b/i.test(
+      current,
+    );
+
+  const previousWasHospitalityAdvice =
+    /\b(accoglienza|cliente|clienti|ospitalita|hospitality|sala|servizio|staff|cameriere|checklist|guida|procedura)\b/i.test(
+      previous,
+    );
+
+  const previousOfferedChecklist =
+    /\b(checklist|mini guida|procedura|standard|regola semplice|sala e accoglienza)\b/i.test(
+      previous,
+    );
+
+  return asksToPrepare && previousWasHospitalityAdvice && previousOfferedChecklist;
+}
+
+function buildHospitalityChecklistPreparationAnswer(args: {
+  previousUserMessage: string;
+}) {
+  const previous = normalizeFallbackText(args.previousUserMessage);
+
+  if (previous.includes("accoglienza")) {
+    return [
+      "Certo. Te la preparo come checklist breve da usare con lo staff prima del servizio.",
+      "",
+      "Checklist accoglienza clienti",
+      "",
+      "Obiettivo",
+      "Ogni cliente deve sentirsi riconosciuto, seguito e mai lasciato sospeso.",
+      "",
+      "1. Prima dell’arrivo",
+      "□ Controllare prenotazioni, nome cliente, orario, pax e area.",
+      "□ Segnare feste, bambini, clienti abituali o richieste particolari.",
+      "□ Se utile, inviare un WhatsApp chiaro con orario, area e indicazioni pratiche.",
+      "",
+      "Frase utile:",
+      "“Ti aspettiamo questa sera, abbiamo segnato la tua prenotazione. Per qualsiasi esigenza scrivici pure qui.”",
+      "",
+      "2. Ingresso",
+      "□ Salutare entro pochi secondi dall’arrivo.",
+      "□ Usare il nome del cliente quando disponibile.",
+      "□ Confermare con sicurezza prenotazione e area.",
+      "□ Non lasciare mai il cliente fermo senza una frase di presa in carico.",
+      "",
+      "Frase utile:",
+      "“Buonasera Marco, ben arrivati. Vi accompagno subito al tavolo.”",
+      "",
+      "3. Se il tavolo non è pronto",
+      "□ Avvisare prima che il cliente lo chieda.",
+      "□ Dare un tempo realistico.",
+      "□ Offrire una micro-attenzione se l’attesa supera pochi minuti.",
+      "□ Aggiornare il cliente, anche se non ci sono novità.",
+      "",
+      "Frase utile:",
+      "“Vi faccio accomodare un attimo qui, mi occupo io del tavolo e vi tengo aggiornati.”",
+      "",
+      "4. Arrivo al tavolo",
+      "□ Far accomodare con calma, senza fretta disordinata.",
+      "□ Controllare sedie, bambini, passeggini, esigenze particolari.",
+      "□ Fare un primo passaggio entro pochi minuti.",
+      "□ Spiegare con semplicità come parte il servizio.",
+      "",
+      "Frase utile:",
+      "“Vi lascio sistemare, torno subito per raccontarvi le proposte di oggi.”",
+      "",
+      "5. Durante il servizio",
+      "□ Guardare i tavoli, non solo aspettare che chiamino.",
+      "□ Intercettare attese, dubbi o disagio.",
+      "□ Non discutere mai problemi interni davanti ai clienti.",
+      "□ Se nasce un problema, chiamare subito un responsabile.",
+      "",
+      "Frase utile:",
+      "“Controllo subito e torno da voi con una soluzione.”",
+      "",
+      "6. Uscita e dopo visita",
+      "□ Salutare sempre, anche se il cliente è già alla porta.",
+      "□ Ringraziare in modo naturale.",
+      "□ Per feste o clienti importanti, inviare un messaggio il giorno dopo.",
+      "",
+      "Frase utile:",
+      "“Grazie per essere stati con noi, ci ha fatto piacere avervi qui.”",
+      "",
+      "Regola staff",
+      "Ogni tavolo deve ricevere almeno tre attenzioni: saluto chiaro, controllo durante il servizio, chiusura gentile.",
+      "",
+      "Se vuoi, il prossimo passaggio lo farei in versione ancora più operativa: checklist stampabile per reparto con responsabile, orario e spunta.",
+    ].join("\n");
+  }
+
+  return [
+    "Certo. Te la preparo come checklist operativa breve.",
+    "",
+    "Checklist servizio cliente",
+    "",
+    "1. Prima del servizio",
+    "□ Controllare prenotazioni, richieste particolari e tavoli delicati.",
+    "□ Allineare lo staff su tono, priorità e punti critici.",
+    "",
+    "2. Durante il servizio",
+    "□ Salutare e prendere in carico il cliente rapidamente.",
+    "□ Dare informazioni chiare.",
+    "□ Intervenire prima che un’attesa diventi reclamo.",
+    "",
+    "3. Problemi",
+    "□ Ascoltare senza interrompere.",
+    "□ Verificare subito.",
+    "□ Proporre una soluzione concreta.",
+    "",
+    "4. Fine esperienza",
+    "□ Ringraziare.",
+    "□ Controllare se il cliente è uscito soddisfatto.",
+    "□ Segnare eventuali preferenze o criticità utili per la prossima volta.",
+  ].join("\n");
+}
+
 function detectHospitalityKnowledgeIntent(args: {
   userMessage: string;
   previousUserMessage: string;
@@ -676,6 +802,12 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage,
     );
 
+  const hospitalityChecklistPreparationIntent =
+    detectHospitalityChecklistPreparationIntent({
+      userMessage,
+      previousUserMessage,
+    });
+
   const hospitalityKnowledgeIntent = detectHospitalityKnowledgeIntent({
     userMessage,
     previousUserMessage,
@@ -685,6 +817,12 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     userMessage,
     previousUserMessage,
   });
+
+  if (hospitalityChecklistPreparationIntent) {
+    return buildHospitalityChecklistPreparationAnswer({
+      previousUserMessage,
+    });
+  }
 
   if (hospitalityKnowledgeIntent.detected) {
     return buildHospitalityKnowledgeFallbackAnswer({
