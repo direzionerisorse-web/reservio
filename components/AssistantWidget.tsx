@@ -738,6 +738,172 @@ function buildWelcomeMessage(): ChatMessage {
   };
 }
 
+function normalizeAssistantContinuationText(value: unknown) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isPrintableHospitalityChecklistFollowUp(message: string) {
+  const text = normalizeAssistantContinuationText(message);
+
+  if (!text) return false;
+
+  const hasConfirmOrAction =
+    /\b(si|sì|ok|va bene|procedi|fai|falla|fallo|prepara|preparala|preparami|trasforma|trasformala|crea|creala|fammi)\b/.test(
+      text,
+    );
+
+  const hasPrintableSignal =
+    /\b(stampabile|stampa|stampare|operativa|operativo|checklist|checklista|spunte|responsabile|reparto|reparti)\b/.test(
+      text,
+    );
+
+  return hasConfirmOrAction && hasPrintableSignal;
+}
+
+function lastAssistantMessageMentionsHospitalityChecklist(messages: ChatMessage[]) {
+  const lastAssistant = [...messages]
+    .reverse()
+    .find((msg) => msg.role === "assistant" && msg.kind === "normal");
+
+  const text = normalizeAssistantContinuationText(lastAssistant?.content || "");
+
+  if (!text) return false;
+
+  return (
+    text.includes("accoglienza") &&
+    (text.includes("checklist") ||
+      text.includes("sala e accoglienza") ||
+      text.includes("versione piu operativa") ||
+      text.includes("versione piu operativa e stampabile") ||
+      text.includes("ogni cliente deve ricevere"))
+  );
+}
+
+function buildPrintableHospitalityChecklistContent() {
+  return [
+    "Certo. Te la preparo in formato stampabile, pensata per essere usata prima del servizio con responsabile, orario e spunte.",
+    "",
+    "CHECKLIST STAMPABILE - ACCOGLIENZA CLIENTI",
+    "",
+    "Data: ____________________",
+    "",
+    "Servizio: □ Pranzo  □ Cena  □ Evento  □ Altro: ____________________",
+    "",
+    "Responsabile accoglienza: ____________________",
+    "",
+    "Responsabile sala: ____________________",
+    "",
+    "OBIETTIVO DEL SERVIZIO",
+    "",
+    "Ogni cliente deve essere accolto, seguito e salutato con attenzione chiara e riconoscibile.",
+    "",
+    "1. PRIMA DELL’ARRIVO",
+    "",
+    "□ Prenotazioni controllate",
+    "□ Nomi clienti importanti segnati",
+    "□ Pax, orari e aree verificati",
+    "□ Feste, bambini o richieste particolari evidenziate",
+    "□ Tavoli delicati comunicati allo staff",
+    "□ Eventuale messaggio WhatsApp inviato",
+    "",
+    "Note:",
+    "____________________________________________________________",
+    "____________________________________________________________",
+    "",
+    "2. INGRESSO CLIENTI",
+    "",
+    "□ Cliente salutato entro pochi secondi",
+    "□ Nome usato quando disponibile",
+    "□ Prenotazione confermata con sicurezza",
+    "□ Cliente accompagnato o preso in carico senza lasciarlo fermo",
+    "□ Eventuali attese spiegate prima che il cliente chieda",
+    "",
+    "Frase guida:",
+    "“Buonasera, ben arrivati. Vi accompagno subito / vi seguo io tra un attimo.”",
+    "",
+    "Note:",
+    "____________________________________________________________",
+    "____________________________________________________________",
+    "",
+    "3. ATTESA O TAVOLO NON PRONTO",
+    "",
+    "□ Tempo di attesa comunicato in modo realistico",
+    "□ Cliente aggiornato almeno ogni pochi minuti",
+    "□ Micro-attenzione valutata se l’attesa cresce",
+    "□ Responsabile avvisato se il cliente mostra disagio",
+    "",
+    "Frase guida:",
+    "“Vi tengo aggiornati io, così non restate in sospeso.”",
+    "",
+    "Note:",
+    "____________________________________________________________",
+    "____________________________________________________________",
+    "",
+    "4. ARRIVO AL TAVOLO",
+    "",
+    "□ Tavolo controllato prima dell’accompagnamento",
+    "□ Sedie, bambini, passeggini o esigenze particolari gestiti",
+    "□ Primo passaggio cameriere entro pochi minuti",
+    "□ Proposte del giorno raccontate con tono chiaro",
+    "",
+    "Frase guida:",
+    "“Vi lascio sistemare, torno subito per raccontarvi le proposte di oggi.”",
+    "",
+    "Note:",
+    "____________________________________________________________",
+    "____________________________________________________________",
+    "",
+    "5. DURANTE IL SERVIZIO",
+    "",
+    "□ Tavoli osservati senza aspettare sempre la chiamata",
+    "□ Attese o dubbi intercettati in anticipo",
+    "□ Problemi gestiti fuori dalla vista degli altri clienti",
+    "□ Responsabile chiamato quando serve",
+    "□ Almeno un controllo gentile fatto sui tavoli più importanti",
+    "",
+    "Frase guida:",
+    "“Controllo subito e torno da voi con una soluzione.”",
+    "",
+    "Note:",
+    "____________________________________________________________",
+    "____________________________________________________________",
+    "",
+    "6. USCITA E DOPO VISITA",
+    "",
+    "□ Cliente salutato e ringraziato",
+    "□ Eventuali problemi chiusi prima dell’uscita",
+    "□ Preferenze o criticità segnate per la prossima volta",
+    "□ Messaggio post-visita previsto per feste o clienti importanti",
+    "",
+    "Frase guida:",
+    "“Grazie per essere stati con noi, ci ha fatto piacere avervi qui.”",
+    "",
+    "Note:",
+    "____________________________________________________________",
+    "____________________________________________________________",
+    "",
+    "CONTROLLO FINALE RESPONSABILE",
+    "",
+    "□ Saluto iniziale presidiato",
+    "□ Attese gestite",
+    "□ Tavoli delicati seguiti",
+    "□ Problemi annotati",
+    "□ Staff allineato per il prossimo servizio",
+    "",
+    "Firma responsabile:",
+    "____________________________",
+    "",
+    "Regola del servizio:",
+    "Ogni tavolo deve ricevere almeno tre attenzioni: saluto chiaro, controllo durante il servizio e chiusura gentile.",
+  ].join("\n");
+}
+
 function getAssistantResponseMeta(data: AssistantApiResponse | any): AssistantResponseMeta {
   const replyMeta =
     data?.reply?.meta && typeof data.reply.meta === "object"
@@ -2376,6 +2542,79 @@ export default function AssistantWidget() {
     async (rawText: string) => {
       const trimmed = rawText.trim();
       if (!trimmed || loading) return;
+
+            if (
+        isPrintableHospitalityChecklistFollowUp(trimmed) &&
+        lastAssistantMessageMentionsHospitalityChecklist(messagesRef.current)
+      ) {
+        clearVoiceAutoSendTimer();
+        justSentRef.current = true;
+
+        const userMsg: ChatMessage = {
+          id: generateId(),
+          role: "user",
+          kind: "normal",
+          content: trimmed,
+          timestamp: Date.now(),
+        };
+
+        const aiContent = buildPrintableHospitalityChecklistContent();
+
+        const aiMsg: ChatMessage = {
+          id: generateId(),
+          role: "assistant",
+          kind: "normal",
+          content: aiContent,
+          timestamp: Date.now(),
+          action: { type: "none" },
+          meta: {
+            localPrintableChecklist: true,
+            printableChecklistType: "accoglienza_clienti",
+          },
+        };
+
+        const nextMessages = [...messagesRef.current, userMsg, aiMsg];
+        messagesRef.current = nextMessages;
+        setMessages(nextMessages);
+
+        threadStateRef.current = {
+          ...threadStateRef.current,
+          recentTurn: buildAssistantRecentTurn({
+            userMessage: trimmed,
+            assistantMessage: aiContent,
+            uiContext: sanitizeUiContext({
+              pathname: pathname || "",
+              pageKey: derivePageKey(pathname),
+              moduleKey: deriveModuleKey(pathname),
+              source: "widget",
+              inputMode: "text",
+            }),
+            meta: aiMsg.meta,
+            previousTurn: threadStateRef.current.recentTurn,
+          }),
+        };
+
+        persistAssistantSession({
+          open: openRef.current,
+          widthMode: widthModeRef.current,
+          viewMode: viewModeRef.current,
+          showUtilityBar: showUtilityBarRef.current,
+          messages: nextMessages,
+          threadState: threadStateRef.current,
+        });
+
+        setInput("");
+        inputValueRef.current = "";
+        voiceDraftRef.current = "";
+        inputOriginRef.current = "text";
+        setVoiceSessionActive(false);
+        setVoiceSessionStatus(autoListenRef.current ? "ready" : "idle");
+
+        await speakIfEnabled(aiContent);
+        await logInteraction(trimmed, aiContent);
+        focusInput();
+        return;
+      }
 
       clearVoiceAutoSendTimer();
 
