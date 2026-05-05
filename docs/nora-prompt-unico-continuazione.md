@@ -735,3 +735,58 @@ Nota Nora Director Response Plan del 2026-05-01:
 - non tocca `3_groq_and_rag.ts`
 - non cambia DB/schema/labor/POS/UI
 - Controlli consigliati: `npx eslint app/api/assistant_v7/assistant_nora_director_response_plan.ts app/api/assistant_v7/assistant_nora_director_response_plan_probe.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`; `git diff --check`.
+
+Nota Nora Conversation Continuity Rehearsal del 2026-05-05:
+- Step chiuso localmente: `N.continuity.rehearsal.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_conversation_continuity_probe.ts`
+- File modificati:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora ha una rehearsal deterministica per la continuita conversazionale breve.
+- La rehearsal usa il coordinatore reale e verifica 8 casi vivi: stampabile in Settings, fonti sul tema attivo, WhatsApp, navigazione esplicita a impostazioni/calendario, versione cliente, correzione premium, conferma senza tema attivo.
+- Il flusso reale espone nei meta `conversationContinuation*` e `noraConversationContinuityProbe*`.
+- Il prompt riceve `NORA_CONVERSATION_CONTINUITY_REHEARSAL` per far pesare la verifica anche nella risposta finale.
+- Vincoli:
+- `3_groq_and_rag.ts` resta orchestratore, senza nuova logica di continuita al suo interno.
+- non toccare UI, DB, planner write, fonti lavoro, POS Bridge o schema Supabase.
+- non indebolire la protezione anagrafica: se un follow-up breve ha tema vivo, non deve diventare nome/indirizzo/descrizione del locale.
+- navigazione esplicita sempre ammessa quando il ristoratore dice chiaramente `apri` o `vai`.
+- Verifiche eseguite:
+- probe locale `N.continuity.rehearsal.1`: verdict `pass`, 8 casi passati, 0 warning.
+- `node --max-old-space-size=4096 .\node_modules\eslint\bin\eslint.js app/api/assistant_v7/assistant_conversation_continuity_probe.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`
+- `npm run typecheck`
+- Prossimo test utile: provare nel tenant reale una sequenza accoglienza/web -> `stampabile`, `con fonti`, `messaggio WhatsApp`, poi in `/admin/settings` verificare che `si fai la checklist` non venga letto come anagrafica.
+
+Nota Nora Expert Dialogue del 2026-05-05:
+- Step chiuso localmente: `N.expert.dialogue.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_expert_dialogue.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora ha una lente da esperta per il colloquio: `direct_expert_answer`, `owner_counsel`, `practical_training`, `challenge_weak_assumption`, `source_bound_expert`.
+- Questa lente dice a Nora quando rispondere secca, quando consigliare il titolare, quando formare con esempi pratici, quando correggere un'ipotesi rischiosa e quando restare vincolata a dati/fonti.
+- Il blocco entra nel prompt come `NORA_EXPERT_DIALOGUE` e nei meta/log come `noraExpertDialogue*`.
+- Non aggiunge dati o fonti: migliora ragionamento, postura e qualita della risposta.
+- Verifica funzionale locale:
+- `Mi conviene stringere il menu stasera?` -> `owner_counsel`, pass.
+- `Spiegami bene come fare briefing allo staff` -> `practical_training`, pass.
+- `Secondo me posso saltare il briefing tanto siamo pochi` -> `challenge_weak_assumption`, pass.
+- `Cliente celiaco senza scheda allergeni aggiornata: posso servire?` -> `source_bound_expert`, pass.
+- Verifiche eseguite:
+- `node --max-old-space-size=4096 .\node_modules\eslint\bin\eslint.js app/api/assistant_v7/assistant_nora_expert_dialogue.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`
+- `node --max-old-space-size=4096 .\node_modules\typescript\bin\tsc -p tsconfig.json --noEmit`
+- Vincoli:
+- non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Prossimo test utile: tenant reale con domande aperte da titolare tipo `tu cosa faresti?`, `spiegami come lo alleno allo staff`, `secondo me posso saltarlo`, e tema regolato senza fonte.

@@ -5,6 +5,7 @@ import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_so
 import { buildNoraConversationRhythm } from "./assistant_nora_conversation_rhythm";
 import { buildNoraDirectorResponsePlan } from "./assistant_nora_director_response_plan";
 import { buildNoraDirectorResponsePlanProbe } from "./assistant_nora_director_response_plan_probe";
+import { buildNoraExpertDialogue } from "./assistant_nora_expert_dialogue";
 import { buildNoraHumanResponseMoves } from "./assistant_nora_human_response_moves";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workbench";
@@ -184,6 +185,11 @@ export function buildRightHemispherePromptPayload(args: {
       sourceGovernance: restaurantSourceGovernance,
       controlledSourceIngestion,
     });
+  const noraExpertDialogue = buildNoraExpertDialogue({
+    userMessage: args.userMessage,
+    conversationalIntelligence: args.conversationalIntelligence,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
+  });
   const restaurantRegulatedAdvisorRouting =
     buildNoraRestaurantRegulatedAdvisorRouting({
       userMessage: args.userMessage,
@@ -519,6 +525,32 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceResponsePolicy.audit.verdict,
     restaurantSourceResponsePolicyAuditSummary:
       restaurantSourceResponsePolicy.audit.summary,
+    noraExpertDialogueUsed: noraExpertDialogue.shouldUse,
+    noraExpertDialogueVersion: noraExpertDialogue.version,
+    noraExpertDialogueMode: noraExpertDialogue.mode,
+    noraExpertDialogueReason: noraExpertDialogue.reason,
+    noraExpertDialogueAnswerDiscipline:
+      noraExpertDialogue.answerDiscipline,
+    noraExpertDialogueExpertMoves: noraExpertDialogue.expertMoves,
+    noraExpertDialogueEvidenceDiscipline:
+      noraExpertDialogue.evidenceDiscipline,
+    noraExpertDialogueDialogueRule: noraExpertDialogue.dialogueRule,
+    noraExpertDialogueForbiddenMoves: noraExpertDialogue.forbiddenMoves,
+    noraExpertDialogueAuditVerdict: noraExpertDialogue.audit.verdict,
+    noraExpertDialogueAuditWarnings: noraExpertDialogue.audit.warnings,
+    noraExpertDialogueAuditCheckedCases:
+      noraExpertDialogue.audit.checkedCases,
+    noraExpertDialogueAnswersBeforeTeaching:
+      noraExpertDialogue.audit.answersBeforeTeaching,
+    noraExpertDialogueTakesExpertPosition:
+      noraExpertDialogue.audit.takesExpertPosition,
+    noraExpertDialogueKeepsRestaurantCraft:
+      noraExpertDialogue.audit.keepsRestaurantCraft,
+    noraExpertDialogueChallengesWhenUseful:
+      noraExpertDialogue.audit.challengesWhenUseful,
+    noraExpertDialogueProtectsTruthBoundaries:
+      noraExpertDialogue.audit.protectsTruthBoundaries,
+    noraExpertDialogueSummary: noraExpertDialogue.summary,
     restaurantSourceResponsePolicyAuditWarnings:
       restaurantSourceResponsePolicy.audit.warnings,
     restaurantSourceResponsePolicyAuditCheckedCases:
@@ -1268,6 +1300,7 @@ export function buildRightHemispherePromptPayload(args: {
       controlledSourceIngestion.promptBlock,
       restaurantSourceGovernance.promptBlock,
       restaurantSourceResponsePolicy.promptBlock,
+      noraExpertDialogue.promptBlock,
       restaurantRegulatedAdvisorRouting.promptBlock,
       restaurantRegulatedResponsePlaybook.promptBlock,
       restaurantRegulatedChainProbe.promptBlock,
@@ -1526,6 +1559,35 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.restaurantSourceResponsePolicyAuditVerdict,
     noraRestaurantSourceResponsePolicyAuditSummary:
       payload.restaurantSourceResponsePolicyAuditSummary,
+    noraExpertDialogueUsed: payload.noraExpertDialogueUsed,
+    noraExpertDialogueVersion: payload.noraExpertDialogueVersion,
+    noraExpertDialogueMode: payload.noraExpertDialogueMode,
+    noraExpertDialogueReason: payload.noraExpertDialogueReason,
+    noraExpertDialogueAnswerDiscipline:
+      payload.noraExpertDialogueAnswerDiscipline,
+    noraExpertDialogueExpertMoves: payload.noraExpertDialogueExpertMoves,
+    noraExpertDialogueEvidenceDiscipline:
+      payload.noraExpertDialogueEvidenceDiscipline,
+    noraExpertDialogueDialogueRule: payload.noraExpertDialogueDialogueRule,
+    noraExpertDialogueForbiddenMoves:
+      payload.noraExpertDialogueForbiddenMoves,
+    noraExpertDialogueAuditVerdict:
+      payload.noraExpertDialogueAuditVerdict,
+    noraExpertDialogueAuditWarnings:
+      payload.noraExpertDialogueAuditWarnings,
+    noraExpertDialogueAuditCheckedCases:
+      payload.noraExpertDialogueAuditCheckedCases,
+    noraExpertDialogueAnswersBeforeTeaching:
+      payload.noraExpertDialogueAnswersBeforeTeaching,
+    noraExpertDialogueTakesExpertPosition:
+      payload.noraExpertDialogueTakesExpertPosition,
+    noraExpertDialogueKeepsRestaurantCraft:
+      payload.noraExpertDialogueKeepsRestaurantCraft,
+    noraExpertDialogueChallengesWhenUseful:
+      payload.noraExpertDialogueChallengesWhenUseful,
+    noraExpertDialogueProtectsTruthBoundaries:
+      payload.noraExpertDialogueProtectsTruthBoundaries,
+    noraExpertDialogueSummary: payload.noraExpertDialogueSummary,
     noraRestaurantSourceResponsePolicyAuditWarnings:
       payload.restaurantSourceResponsePolicyAuditWarnings,
     noraRestaurantSourceResponsePolicyAuditCheckedCases:
@@ -2502,6 +2564,37 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.restaurantSourceResponsePolicyAuditVerdict,
     nora_restaurant_source_response_policy_audit_summary:
       payload.restaurantSourceResponsePolicyAuditSummary,
+    nora_expert_dialogue_used: payload.noraExpertDialogueUsed,
+    nora_expert_dialogue_version: payload.noraExpertDialogueVersion,
+    nora_expert_dialogue_mode: payload.noraExpertDialogueMode,
+    nora_expert_dialogue_reason: payload.noraExpertDialogueReason,
+    nora_expert_dialogue_answer_discipline:
+      payload.noraExpertDialogueAnswerDiscipline,
+    nora_expert_dialogue_expert_moves:
+      payload.noraExpertDialogueExpertMoves,
+    nora_expert_dialogue_evidence_discipline:
+      payload.noraExpertDialogueEvidenceDiscipline,
+    nora_expert_dialogue_dialogue_rule:
+      payload.noraExpertDialogueDialogueRule,
+    nora_expert_dialogue_forbidden_moves:
+      payload.noraExpertDialogueForbiddenMoves,
+    nora_expert_dialogue_audit_verdict:
+      payload.noraExpertDialogueAuditVerdict,
+    nora_expert_dialogue_audit_warnings:
+      payload.noraExpertDialogueAuditWarnings,
+    nora_expert_dialogue_audit_checked_cases:
+      payload.noraExpertDialogueAuditCheckedCases,
+    nora_expert_dialogue_answers_before_teaching:
+      payload.noraExpertDialogueAnswersBeforeTeaching,
+    nora_expert_dialogue_takes_expert_position:
+      payload.noraExpertDialogueTakesExpertPosition,
+    nora_expert_dialogue_keeps_restaurant_craft:
+      payload.noraExpertDialogueKeepsRestaurantCraft,
+    nora_expert_dialogue_challenges_when_useful:
+      payload.noraExpertDialogueChallengesWhenUseful,
+    nora_expert_dialogue_protects_truth_boundaries:
+      payload.noraExpertDialogueProtectsTruthBoundaries,
+    nora_expert_dialogue_summary: payload.noraExpertDialogueSummary,
     nora_restaurant_source_response_policy_audit_warnings:
       payload.restaurantSourceResponsePolicyAuditWarnings,
     nora_restaurant_source_response_policy_audit_checked_cases:

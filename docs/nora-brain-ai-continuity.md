@@ -826,3 +826,24 @@ Continuity note Nora Director Response Plan 2026-05-01:
 - La probe interna controlla coerenza del piano su staff, temi regolati, pressione, strategia locale, watch outcome e handover outcome.
 - `assistant_right_hemisphere_runtime.ts` espone piano e probe in prompt/meta/log; il monolite `3_groq_and_rag.ts` resta intatto.
 - Nessun DB/schema/fonti, nessun planner write, nessun POS Bridge, nessuna UI Events/Admin.
+
+Continuity note Nora Conversation Continuity Rehearsal 2026-05-05:
+- `N.continuity.rehearsal.1` chiuso localmente.
+- Nuovo helper vivo: `app/api/assistant_v7/assistant_conversation_continuity_probe.ts`.
+- Scopo: provare con casi deterministici il coordinatore di continuita breve dentro il flusso reale di Nora, senza aggiungere nuova logica dentro `3_groq_and_rag.ts`.
+- La rehearsal verifica 8 casi: `stampabile` in Settings dopo tema accoglienza, `con fonti` sul tema attivo, messaggio WhatsApp, navigazione esplicita a impostazioni, navigazione esplicita a calendario, versione cliente, correzione premium, conferma senza tema attivo.
+- Risultato locale: verdict `pass`, 8 casi passati, 0 warning.
+- `3_groq_and_rag.ts` costruisce la probe, mette il prompt block nel payload e porta in meta verdict, casi, warning e stato della decisione di continuita.
+- La protezione anagrafica resta attiva su ogni follow-up breve con tema vivo: Nora non deve usare `stampabile`, `con fonti`, `messaggio WhatsApp` o correzioni come dati del locale.
+- Le richieste di navigazione esplicita restano fuori dalla continuita: `apri impostazioni` e `vai al calendario` non vengono bloccate dal tema precedente.
+- Vincoli: nessuna UI, nessun DB/schema, nessun planner write, nessuna fonte lavoro, nessun POS Bridge.
+
+Continuity note Nora Expert Dialogue 2026-05-05:
+- `N.expert.dialogue.1` chiuso localmente.
+- Nuovo helper vivo: `app/api/assistant_v7/assistant_nora_expert_dialogue.ts`.
+- Nora riceve una lente di risposta da esperta: risposta diretta, consiglio al titolare, formazione pratica, correzione di ipotesi debole o risposta vincolata da fonti/dati.
+- Il blocco entra in `assistant_right_hemisphere_runtime.ts` con prompt, meta e log dedicati; `3_groq_and_rag.ts` resta invariato per questo step.
+- Scopo prodotto: Nora deve colloquiare meglio, rispondere prima alla domanda, prendere posizione quando serve, insegnare mestiere del ristorante senza manuale e non assecondare scorciatoie rischiose.
+- Su temi regolati/fontati la lente diventa `source_bound_expert`: presidio operativo, cosa si sa, cosa manca, niente via libera senza base reale.
+- Prova funzionale locale: 4 casi passati, 0 warning su consiglio menu, formazione briefing, ipotesi debole da correggere e allergene/celiaco senza scheda aggiornata.
+- Vincoli: nessuna UI, nessun DB/schema, nessuna fonte lavoro, nessun planner write, nessun POS Bridge.

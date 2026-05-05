@@ -240,6 +240,9 @@ import {
   buildConversationContinuationPromptBlock,
   resolveConversationContinuation,
 } from "./assistant_conversation_continuity";
+import {
+  buildNoraConversationContinuityProbe,
+} from "./assistant_conversation_continuity_probe";
 
 // ============================================================
 // CONFIG
@@ -543,6 +546,8 @@ export async function processUserMessageWithGroqBrain(
     clientOperationalSnapshot: effectiveClientOperationalSnapshot,
     uiContext,
   });
+  const noraConversationContinuityProbe =
+    buildNoraConversationContinuityProbe();
 
   const targetedOperationalClarification = consumedOperationalClarification
     ? {
@@ -2413,6 +2418,7 @@ export async function processUserMessageWithGroqBrain(
     clientOperationalContinuityPromptBlock,
     clientOperationalSnapshotPromptBlock,
     conversationContinuationPromptBlock,
+    noraConversationContinuityProbe.promptBlock,
     lightOperationalFollowUpContext?.promptBlock || "",
     targetedOperationalClarificationPromptBlock,
     clarificationContinuationBias.promptBlock,
@@ -2985,6 +2991,46 @@ export async function processUserMessageWithGroqBrain(
       consumedOperationalClarification?.consumedKind || null,
     operationalClarificationConsumeReason:
       consumedOperationalClarification?.reason || null,
+    conversationContinuationUsed:
+      conversationContinuationDecision.shouldContinue,
+    conversationContinuationKind:
+      conversationContinuationDecision.shouldContinue
+        ? conversationContinuationDecision.kind
+        : null,
+    conversationContinuationConfidence:
+      conversationContinuationDecision.confidence,
+    conversationContinuationActiveTopic:
+      conversationContinuationDecision.activeTopicLabel,
+    conversationContinuationProtectedFromSetup:
+      conversationContinuationDecision.protectedFromSetup,
+    conversationContinuationProtectedFromNavigation:
+      conversationContinuationDecision.protectedFromNavigation,
+    conversationContinuationReasons:
+      conversationContinuationDecision.reasons,
+    noraConversationContinuityProbeUsed:
+      noraConversationContinuityProbe.shouldUse,
+    noraConversationContinuityProbeVersion:
+      noraConversationContinuityProbe.version,
+    noraConversationContinuityProbeVerdict:
+      noraConversationContinuityProbe.verdict,
+    noraConversationContinuityProbeCheckedCases:
+      noraConversationContinuityProbe.checkedCases,
+    noraConversationContinuityProbePassedCases:
+      noraConversationContinuityProbe.passedCases,
+    noraConversationContinuityProbeWarningCases:
+      noraConversationContinuityProbe.warningCases,
+    noraConversationContinuityProbeAllKeepActiveTopic:
+      noraConversationContinuityProbe.allKeepActiveTopicWhenExpected,
+    noraConversationContinuityProbeAllAllowExplicitNavigation:
+      noraConversationContinuityProbe.allAllowExplicitNavigation,
+    noraConversationContinuityProbeAllProtectSetup:
+      noraConversationContinuityProbe.allProtectSetupFromShortFollowups,
+    noraConversationContinuityProbeAllKeepNoTopicOff:
+      noraConversationContinuityProbe.allKeepNoTopicFollowupsOff,
+    noraConversationContinuityProbeWarnings:
+      noraConversationContinuityProbe.warnings,
+    noraConversationContinuityProbeSummary:
+      noraConversationContinuityProbe.summary,
     targetedOperationalClarificationDetected:
       !!targetedOperationalClarification.shouldClarify,
     targetedOperationalClarificationFlowType:

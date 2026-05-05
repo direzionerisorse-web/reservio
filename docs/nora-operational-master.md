@@ -958,3 +958,39 @@ Step serio aperto in `N.labor.rules.1`:
 - La probe interna verifica 6 casi: staff/esecuzione, tema regolato, pressione, strategia locale, punto da presidiare e handover pulito.
 - `assistant_right_hemisphere_runtime.ts` porta piano e probe nel payload, nei meta e nei log senza toccare `3_groq_and_rag.ts`.
 - Vincoli: nessun DB, nessuna fonte lavoro, nessun planner write, nessun POS Bridge, nessun Supabase schema hardening, nessuna UI Events/Admin.
+
+## Nota Operativa 2026-05-05 - Nora Conversation Continuity Rehearsal
+- Step Nora chiuso localmente: `N.continuity.rehearsal.1`.
+- Obiettivo: rendere verificabile nel flusso reale la continuita conversazionale breve appena introdotta, soprattutto dopo web/accoglienza, in settings/anagrafica, con richieste di fonti, stampabile, WhatsApp e navigazione esplicita.
+- Nuovo helper dedicato: `app/api/assistant_v7/assistant_conversation_continuity_probe.ts`.
+- La probe usa il coordinatore reale `resolveConversationContinuation` e verifica 8 casi:
+- follow-up `stampabile` da Settings su tema accoglienza;
+- `con fonti` come seguito del tema attivo;
+- trasformazione in messaggio WhatsApp;
+- navigazione esplicita verso impostazioni;
+- navigazione esplicita verso calendario;
+- versione cliente;
+- correzione `non cosi, piu premium`;
+- conferma breve senza tema attivo, che deve restare spenta.
+- `3_groq_and_rag.ts` resta orchestratore: costruisce la probe, aggiunge il prompt block di rehearsal al payload e porta verdict/casi/warning nei meta della risposta.
+- La protezione anagrafica resta forte: se un follow-up breve ha tema vivo, Nora non deve trattarlo come nome, indirizzo, descrizione o dato impostazioni del locale.
+- La navigazione resta libera solo quando e esplicita, tipo `apri impostazioni` o `vai al calendario`.
+- Nessuna UI, nessun DB, nessun planner write, nessuna fonte lavoro, nessun POS Bridge, nessun Supabase schema hardening.
+- Verifica funzionale locale: probe `N.continuity.rehearsal.1` con verdict `pass`, 8 casi passati, 0 warning.
+- Verifiche mirate eseguite: `node --max-old-space-size=4096 .\node_modules\eslint\bin\eslint.js app/api/assistant_v7/assistant_conversation_continuity_probe.ts app/api/assistant_v7/3_groq_and_rag.ts --max-warnings=0`; `npm run typecheck`.
+
+## Nota Operativa 2026-05-05 - Nora Expert Dialogue
+- Step Nora chiuso localmente: `N.expert.dialogue.1`.
+- Obiettivo: far rispondere Nora piu da grande AI operativa del ristorante: preparata, dialogica, capace di prendere posizione, insegnare mestiere pratico, correggere ipotesi deboli e restare vera quando servono fonti o dati.
+- Nuovo helper dedicato: `app/api/assistant_v7/assistant_nora_expert_dialogue.ts`.
+- L'helper sceglie una lente tra:
+- `direct_expert_answer`: risposta chiara prima, poi criterio e prossima mossa;
+- `owner_counsel`: consiglio al titolare con alternative, scelta e controllo;
+- `practical_training`: spiegazione breve, gesto osservabile e criterio riutilizzabile;
+- `challenge_weak_assumption`: Nora non asseconda una scorciatoia rischiosa solo per essere gradevole;
+- `source_bound_expert`: su temi fontati/regolati risponde con presidio, evidenze e confine di verita.
+- `assistant_right_hemisphere_runtime.ts` aggancia il blocco nell'emisfero destro, nel prompt e nei meta/log; `3_groq_and_rag.ts` non viene toccato da questo step.
+- La lente non aggiunge fatti, fonti, dati tenant o memoria: migliora qualita del colloquio e forma della risposta.
+- Prova funzionale locale su 4 casi: menu/consiglio titolare, briefing/formazione, ipotesi debole da correggere, celiaco senza scheda allergeni aggiornata. Tutti con audit `pass`.
+- Verifiche mirate eseguite: `node --max-old-space-size=4096 .\node_modules\eslint\bin\eslint.js app/api/assistant_v7/assistant_nora_expert_dialogue.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`; `node --max-old-space-size=4096 .\node_modules\typescript\bin\tsc -p tsconfig.json --noEmit`.
+- Vincoli: nessuna UI, nessun DB/schema, nessun planner write, nessuna fonte lavoro, nessun POS Bridge, nessun Supabase hardening.
