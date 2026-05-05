@@ -332,6 +332,21 @@ export function buildNoraAnswerQualityContract(
   args: BuildNoraAnswerQualityContractArgs,
 ): NoraAnswerQualityContract {
   const { mode, reason } = resolveMode(args);
+  return buildNoraAnswerQualityContractForMode({
+    mode,
+    reason,
+    conversationRhythm: args.conversationRhythm,
+    ownerOperatingResponseContract: args.ownerOperatingResponseContract,
+  });
+}
+
+export function buildNoraAnswerQualityContractForMode(args: {
+  mode: NoraAnswerQualityMode;
+  reason: string;
+  conversationRhythm?: NoraConversationRhythm | null;
+  ownerOperatingResponseContract?: NoraOwnerOperatingResponseContract | null;
+}): NoraAnswerQualityContract {
+  const { mode, reason } = args;
   const openingRule = openingRuleFor(mode);
   const bodyShape = bodyShapeFor({
     mode,
