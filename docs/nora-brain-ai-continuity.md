@@ -876,3 +876,13 @@ Continuity note Nora Visible Language Guard 2026-05-05:
 - Il guardiano sostituisce termini come `runtime`, `fallback`, `intent`, `router`, `flow`, `task state`, `LLM`, `RAG`, `payload`, `baseline`, `source state`, `lane`, `dining_room`, `kitchen`, `hosting`, `roster` e `blocco unico`.
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o modifica a `3_groq_and_rag.ts`.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Reasoning Compass 2026-05-05:
+- `N.reasoning.compass.1` chiuso localmente.
+- Nuovo helper vivo: `app/api/assistant_v7/assistant_nora_reasoning_compass.ts`.
+- Scopo: far scegliere a Nora una linea di ragionamento finale piu da direttrice del locale: posizione, criterio, rischio da evitare e chiusura operativa.
+- Modalita vive: `choose_line`, `explain_criterion`, `train_staff`, `protect_truth`, `recover_order`.
+- `assistant_right_hemisphere_runtime.ts` espone il blocco nel prompt e nei meta/log come `noraReasoningCompass*`.
+- La bussola usa solo segnali gia calcolati: expert dialogue, director response plan, answer quality contract e source response policy.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o modifica a `3_groq_and_rag.ts`.
+- Controlli lasciati all'utente.

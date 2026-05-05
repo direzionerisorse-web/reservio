@@ -852,3 +852,24 @@ Nota Nora Visible Language Guard del 2026-05-05:
 - non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Reasoning Compass del 2026-05-05:
+- Step chiuso localmente: `N.reasoning.compass.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_reasoning_compass.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve una bussola di ragionamento finale per rispondere da direttrice del locale: posizione, criterio, rischio e chiusura operativa.
+- Modalita: `choose_line`, `explain_criterion`, `train_staff`, `protect_truth`, `recover_order`.
+- Il prompt riceve `NORA_REASONING_COMPASS`; meta/log espongono `noraReasoningCompass*`.
+- Non aggiunge dati o fonti: usa solo i segnali gia presenti nel runtime dell'emisfero destro.
+- Vincoli:
+- non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

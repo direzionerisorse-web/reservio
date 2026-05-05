@@ -1031,3 +1031,14 @@ Step serio aperto in `N.labor.rules.1`:
 - Il blocco non cambia fatti, fonti, dati tenant, routing, memoria, azioni o decisioni: agisce solo sulla lingua finale visibile.
 - Vincoli: nessuna UI, nessun DB/schema, nessun planner write, nessuna fonte lavoro, nessun POS Bridge, nessun Supabase hardening, nessun cambio a `3_groq_and_rag.ts`.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Reasoning Compass
+- Step Nora chiuso localmente: `N.reasoning.compass.1`.
+- Obiettivo: far ragionare Nora in risposta finale come direttrice del locale: posizione, criterio, rischio e chiusura pratica, non solo testo pulito.
+- Nuovo helper dedicato: `app/api/assistant_v7/assistant_nora_reasoning_compass.ts`.
+- La bussola sceglie tra `choose_line`, `explain_criterion`, `train_staff`, `protect_truth` e `recover_order`.
+- Il blocco usa segnali gia presenti: expert dialogue, director response plan, answer quality contract e source response policy.
+- `assistant_right_hemisphere_runtime.ts` aggiunge `NORA_REASONING_COMPASS` al prompt e porta il verdict nei meta/log come `noraReasoningCompass*`.
+- Il blocco non aggiunge dati, fonti, memoria, azioni o scritture: ordina solo il ragionamento visibile di Nora.
+- Vincoli: nessuna UI, nessun DB/schema, nessun planner write, nessuna fonte lavoro, nessun POS Bridge, nessun Supabase hardening, nessun cambio a `3_groq_and_rag.ts`.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
