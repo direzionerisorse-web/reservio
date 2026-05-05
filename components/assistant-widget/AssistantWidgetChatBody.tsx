@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Printer } from "lucide-react";
 import {
   MessageBubble,
   TimeDivider,
@@ -228,11 +228,7 @@ function shouldShowSalaryEstimateCard(msg: ChatMessage) {
   return parseSalaryEstimateRows(msg.content).length > 0;
 }
 
-function NoraSalaryEstimateCard({
-  msg,
-}: {
-  msg: ChatMessage;
-}) {
+function NoraSalaryEstimateCard({ msg }: { msg: ChatMessage }) {
   const rows = parseSalaryEstimateRows(msg.content);
   if (!rows.length) return null;
 
@@ -328,17 +324,16 @@ function getPrintableChecklistTitle(content: string) {
     lines.find((line) => /^CHECKLIST/i.test(line)) ||
     "Checklist Nora";
 
-  return titleLine
-    .replace(/\s*-\s*/g, " - ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return titleLine.replace(/\s*-\s*/g, " - ").replace(/\s+/g, " ").trim();
 }
 
 function buildPrintableChecklistHtml(args: {
   title: string;
   content: string;
+  restaurantDisplayName?: string;
 }) {
   const title = escapePrintHtml(args.title || "Checklist Nora");
+  const restaurantName = escapePrintHtml(args.restaurantDisplayName || "WePAX");
   const body = escapePrintHtml(args.content || "")
     .split("\n")
     .map((line) => {
@@ -351,7 +346,7 @@ function buildPrintableChecklistHtml(args: {
       }
 
       if (
-        /^(OBIETTIVO|DATA:|SERVIZIO:|RESPONSABILE|CONTROLLO FINALE|REGOLA DEL SERVIZIO|FIRMA)/i.test(
+        /^(OBIETTIVO|DATA:|SERVIZIO:|RESPONSABILE|CONTROLLO FINALE|REGOLA DEL SERVIZIO|FIRMA|NOTE:|FRASE GUIDA:)/i.test(
           clean,
         )
       ) {
@@ -485,10 +480,6 @@ function buildPrintableChecklistHtml(args: {
     }
 
     @media print {
-      .no-print {
-        display: none !important;
-      }
-
       body {
         print-color-adjust: exact;
         -webkit-print-color-adjust: exact;
@@ -500,7 +491,7 @@ function buildPrintableChecklistHtml(args: {
   <div class="sheet">
     <div class="brand">
       <div>
-        <div class="brand-title">WePAX · Nora</div>
+        <div class="brand-title">${restaurantName} · Nora</div>
         <div>${title}</div>
       </div>
       <div class="brand-date">${escapePrintHtml(new Date().toLocaleString("it-IT"))}</div>
@@ -517,19 +508,27 @@ function buildPrintableChecklistHtml(args: {
   `.trim();
 }
 
-function printAssistantChecklistMessage(msg: ChatMessage) {
+function printAssistantChecklistMessage(args: {
+  msg: ChatMessage;
+  restaurantDisplayName: string;
+}) {
   if (typeof window === "undefined") return;
 
-  const content = String(msg.content || "").trim();
+  const content = String(args.msg.content || "").trim();
   if (!content) return;
 
   const title = getPrintableChecklistTitle(content);
   const html = buildPrintableChecklistHtml({
     title,
     content,
+    restaurantDisplayName: args.restaurantDisplayName,
   });
 
-  const printWindow = window.open("", "_blank", "noopener,noreferrer,width=920,height=760");
+  const printWindow = window.open(
+    "",
+    "_blank",
+    "noopener,noreferrer,width=920,height=760",
+  );
 
   if (!printWindow) {
     window.print();
@@ -862,18 +861,6 @@ export default function AssistantWidgetChatBody({
                   },
                 ]
               : []),
-                          ...(canPrintChecklist
-              ? [
-                  {
-                    label: "Stampa checklist",
-                    title: "Stampa questa checklist",
-                    icon: "print" as const,
-                    onClick: () => {
-                      printAssistantChecklistMessage(msg);
-                    },
-                  },
-                ]
-              : []),
             ...(canExportWebVerificationCard
               ? [
                   {
@@ -935,6 +922,25 @@ export default function AssistantWidgetChatBody({
                   {msg.content}
                 </MessageBubble>
               </div>
+
+              {canPrintChecklist ? (
+                <div className="ml-10 flex max-w-[76%] justify-start">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      printAssistantChecklistMessage({
+                        msg,
+                        restaurantDisplayName,
+                      });
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-[#e3d2b8]/46 bg-[linear-gradient(180deg,rgba(250,246,238,0.98),rgba(239,246,239,0.96))] px-3.5 py-2 text-[12px] font-semibold text-slate-800 shadow-[0_12px_26px_rgba(0,0,0,0.14)] transition-all hover:border-emerald-500/35 hover:bg-white hover:text-slate-950"
+                    title="Stampa questa checklist"
+                  >
+                    <Printer className="h-3.5 w-3.5 text-emerald-700" />
+                    <span>Stampa checklist</span>
+                  </button>
+                </div>
+              ) : null}
 
               {showSalaryEstimateCard ? (
                 <NoraSalaryEstimateCard msg={msg} />
