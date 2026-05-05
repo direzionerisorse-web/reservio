@@ -377,9 +377,9 @@ function buildPrintableChecklistHtml(args: {
   <title>${title}</title>
   <style>
     @page {
-      size: A4;
-      margin: 14mm;
-    }
+  size: A4;
+  margin: 8mm;
+}
 
     * {
       box-sizing: border-box;
@@ -387,13 +387,13 @@ function buildPrintableChecklistHtml(args: {
 
     html,
     body {
-      margin: 0;
-      padding: 0;
-      color: #172033;
-      font-family: Arial, Helvetica, sans-serif;
-      line-height: 1.35;
-      background: #ffffff;
-    }
+  margin: 0;
+  color: #172033;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 10px;
+  line-height: 1.18;
+  background: #ffffff;
+}
 
     .sheet {
       width: 100%;
@@ -426,16 +426,16 @@ function buildPrintableChecklistHtml(args: {
     }
 
     h1 {
-      margin: 12px 0 14px;
-      font-size: 22px;
+  margin: 8px 0 10px;
+  font-size: 17px;
       letter-spacing: 0.02em;
       color: #111827;
       text-transform: uppercase;
     }
 
     h2 {
-      margin: 18px 0 8px;
-      padding: 6px 8px;
+  margin: 10px 0 5px;
+  padding: 4px 6px;
       border-left: 4px solid #b99767;
       background: #f7f1e8;
       color: #172033;
@@ -444,31 +444,31 @@ function buildPrintableChecklistHtml(args: {
     }
 
     p {
-      margin: 6px 0;
-      font-size: 12.5px;
-    }
+  margin: 3px 0;
+  font-size: 10px;
+}
 
     .section-title {
-      margin: 12px 0 6px;
-      font-weight: 700;
-      font-size: 12.5px;
+  margin: 8px 0 4px;
+  font-weight: 700;
+  font-size: 10px;
       text-transform: uppercase;
       color: #2f3a4a;
     }
 
     .check-row {
-      min-height: 22px;
-      margin: 4px 0;
-      padding: 4px 6px;
+  min-height: 15px;
+  margin: 1px 0;
+  padding: 2px 5px;
       border-bottom: 1px solid #ece2d2;
       font-size: 12.5px;
     }
 
     .write-line {
-      margin: 7px 0;
-      color: #98a2b3;
-      letter-spacing: 0.03em;
-      font-size: 12px;
+  margin: 3px 0;
+  color: #98a2b3;
+  letter-spacing: 0.02em;
+  font-size: 9.5px;
       white-space: nowrap;
       overflow: hidden;
     }
