@@ -18,6 +18,8 @@ import { buildNoraReasoningCompassRehearsal } from "./assistant_nora_reasoning_c
 import { buildNoraResearchDialogue } from "./assistant_nora_research_dialogue";
 import { buildNoraResearchDialogueRehearsal } from "./assistant_nora_research_dialogue_rehearsal";
 import { buildNoraStressPosture } from "./assistant_nora_stress_posture";
+import { buildNoraWebEvidenceState } from "./assistant_nora_web_evidence_state";
+import type { NoraWebContextResult } from "./assistant_nora_web_context";
 import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
 import { buildNoraOwnerOperatingResponseContractProbe } from "./assistant_nora_owner_operating_response_contract_probe";
@@ -107,6 +109,7 @@ export function buildRightHemispherePromptPayload(args: {
   directorContextUsed?: boolean;
   operationalSignalsUsed?: boolean;
   docsSources?: DocsAssistSource[] | null;
+  noraWebContext?: NoraWebContextResult | null;
   noraLaborInterviewBands?: NoraLaborInterviewBandsContext | null;
 }) {
   const rightHemisphereMode = resolveRightHemisphereMode({
@@ -211,6 +214,11 @@ export function buildRightHemispherePromptPayload(args: {
     buildNoraResearchDialogueRehearsal({
       restaurantId: args.restaurantId,
     });
+  const noraWebEvidenceState = buildNoraWebEvidenceState({
+    webContext: args.noraWebContext,
+    researchDialogue: noraResearchDialogue,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
+  });
   const restaurantRegulatedAdvisorRouting =
     buildNoraRestaurantRegulatedAdvisorRouting({
       userMessage: args.userMessage,
@@ -695,6 +703,35 @@ export function buildRightHemispherePromptPayload(args: {
       noraResearchDialogueRehearsal.warnings,
     noraResearchDialogueRehearsalSummary:
       noraResearchDialogueRehearsal.summary,
+    noraWebEvidenceStateUsed: noraWebEvidenceState.shouldUse,
+    noraWebEvidenceStateVersion: noraWebEvidenceState.version,
+    noraWebEvidenceStateMode: noraWebEvidenceState.mode,
+    noraWebEvidenceStateReason: noraWebEvidenceState.reason,
+    noraWebEvidenceStateQuery: noraWebEvidenceState.query,
+    noraWebEvidenceStateLane: noraWebEvidenceState.lane,
+    noraWebEvidenceStateRiskLevel: noraWebEvidenceState.riskLevel,
+    noraWebEvidenceStateSourceCount: noraWebEvidenceState.sourceCount,
+    noraWebEvidenceStateSourceTitles: noraWebEvidenceState.sourceTitles,
+    noraWebEvidenceStateSourceHosts: noraWebEvidenceState.sourceHosts,
+    noraWebEvidenceStateAnswerContract:
+      noraWebEvidenceState.answerContract,
+    noraWebEvidenceStateForbiddenMoves:
+      noraWebEvidenceState.forbiddenMoves,
+    noraWebEvidenceStateAuditVerdict:
+      noraWebEvidenceState.audit.verdict,
+    noraWebEvidenceStateAuditWarnings:
+      noraWebEvidenceState.audit.warnings,
+    noraWebEvidenceStateAuditCheckedCases:
+      noraWebEvidenceState.audit.checkedCases,
+    noraWebEvidenceStateReadyRequiresSources:
+      noraWebEvidenceState.audit.readyRequiresSources,
+    noraWebEvidenceStateUnavailableBlocksFakeCitation:
+      noraWebEvidenceState.audit.unavailableBlocksFakeCitation,
+    noraWebEvidenceStateRegulatedKeepsPrudence:
+      noraWebEvidenceState.audit.regulatedKeepsPrudence,
+    noraWebEvidenceStateVisibleLanguageSafe:
+      noraWebEvidenceState.audit.visibleLanguageSafe,
+    noraWebEvidenceStateSummary: noraWebEvidenceState.summary,
     restaurantRegulatedAdvisorRoutingUsed:
       restaurantRegulatedAdvisorRouting.shouldUse,
     restaurantRegulatedAdvisorRoutingVersion:
@@ -1538,6 +1575,7 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantWebSourceRehearsal.promptBlock,
       noraResearchDialogue.promptBlock,
       noraResearchDialogueRehearsal.promptBlock,
+      noraWebEvidenceState.promptBlock,
       noraExpertDialogue.promptBlock,
       restaurantRegulatedAdvisorRouting.promptBlock,
       restaurantRegulatedResponsePlaybook.promptBlock,
@@ -1933,6 +1971,38 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraResearchDialogueRehearsalWarnings,
     noraResearchDialogueRehearsalSummary:
       payload.noraResearchDialogueRehearsalSummary,
+    noraWebEvidenceStateUsed: payload.noraWebEvidenceStateUsed,
+    noraWebEvidenceStateVersion: payload.noraWebEvidenceStateVersion,
+    noraWebEvidenceStateMode: payload.noraWebEvidenceStateMode,
+    noraWebEvidenceStateReason: payload.noraWebEvidenceStateReason,
+    noraWebEvidenceStateQuery: payload.noraWebEvidenceStateQuery,
+    noraWebEvidenceStateLane: payload.noraWebEvidenceStateLane,
+    noraWebEvidenceStateRiskLevel: payload.noraWebEvidenceStateRiskLevel,
+    noraWebEvidenceStateSourceCount:
+      payload.noraWebEvidenceStateSourceCount,
+    noraWebEvidenceStateSourceTitles:
+      payload.noraWebEvidenceStateSourceTitles,
+    noraWebEvidenceStateSourceHosts:
+      payload.noraWebEvidenceStateSourceHosts,
+    noraWebEvidenceStateAnswerContract:
+      payload.noraWebEvidenceStateAnswerContract,
+    noraWebEvidenceStateForbiddenMoves:
+      payload.noraWebEvidenceStateForbiddenMoves,
+    noraWebEvidenceStateAuditVerdict:
+      payload.noraWebEvidenceStateAuditVerdict,
+    noraWebEvidenceStateAuditWarnings:
+      payload.noraWebEvidenceStateAuditWarnings,
+    noraWebEvidenceStateAuditCheckedCases:
+      payload.noraWebEvidenceStateAuditCheckedCases,
+    noraWebEvidenceStateReadyRequiresSources:
+      payload.noraWebEvidenceStateReadyRequiresSources,
+    noraWebEvidenceStateUnavailableBlocksFakeCitation:
+      payload.noraWebEvidenceStateUnavailableBlocksFakeCitation,
+    noraWebEvidenceStateRegulatedKeepsPrudence:
+      payload.noraWebEvidenceStateRegulatedKeepsPrudence,
+    noraWebEvidenceStateVisibleLanguageSafe:
+      payload.noraWebEvidenceStateVisibleLanguageSafe,
+    noraWebEvidenceStateSummary: payload.noraWebEvidenceStateSummary,
     noraRestaurantRegulatedAdvisorRoutingUsed:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     noraRestaurantRegulatedAdvisorRoutingVersion:
@@ -3150,6 +3220,39 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraResearchDialogueRehearsalWarnings,
     nora_research_dialogue_rehearsal_summary:
       payload.noraResearchDialogueRehearsalSummary,
+    nora_web_evidence_state_used: payload.noraWebEvidenceStateUsed,
+    nora_web_evidence_state_version: payload.noraWebEvidenceStateVersion,
+    nora_web_evidence_state_mode: payload.noraWebEvidenceStateMode,
+    nora_web_evidence_state_reason: payload.noraWebEvidenceStateReason,
+    nora_web_evidence_state_query: payload.noraWebEvidenceStateQuery,
+    nora_web_evidence_state_lane: payload.noraWebEvidenceStateLane,
+    nora_web_evidence_state_risk_level:
+      payload.noraWebEvidenceStateRiskLevel,
+    nora_web_evidence_state_source_count:
+      payload.noraWebEvidenceStateSourceCount,
+    nora_web_evidence_state_source_titles:
+      payload.noraWebEvidenceStateSourceTitles,
+    nora_web_evidence_state_source_hosts:
+      payload.noraWebEvidenceStateSourceHosts,
+    nora_web_evidence_state_answer_contract:
+      payload.noraWebEvidenceStateAnswerContract,
+    nora_web_evidence_state_forbidden_moves:
+      payload.noraWebEvidenceStateForbiddenMoves,
+    nora_web_evidence_state_audit_verdict:
+      payload.noraWebEvidenceStateAuditVerdict,
+    nora_web_evidence_state_audit_warnings:
+      payload.noraWebEvidenceStateAuditWarnings,
+    nora_web_evidence_state_audit_checked_cases:
+      payload.noraWebEvidenceStateAuditCheckedCases,
+    nora_web_evidence_state_ready_requires_sources:
+      payload.noraWebEvidenceStateReadyRequiresSources,
+    nora_web_evidence_state_unavailable_blocks_fake_citation:
+      payload.noraWebEvidenceStateUnavailableBlocksFakeCitation,
+    nora_web_evidence_state_regulated_keeps_prudence:
+      payload.noraWebEvidenceStateRegulatedKeepsPrudence,
+    nora_web_evidence_state_visible_language_safe:
+      payload.noraWebEvidenceStateVisibleLanguageSafe,
+    nora_web_evidence_state_summary: payload.noraWebEvidenceStateSummary,
     nora_restaurant_regulated_advisor_routing_used:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     nora_restaurant_regulated_advisor_routing_version:

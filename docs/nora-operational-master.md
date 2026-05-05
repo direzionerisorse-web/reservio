@@ -1110,3 +1110,19 @@ Step serio aperto in `N.labor.rules.1`:
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping o nuova ingestion.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Web Evidence State
+- Step Nora chiuso localmente: `N.web.evidence_state.1`.
+- Obiettivo: rendere la regia finale consapevole dello stato reale delle fonti web gia calcolate dal sistema, non solo delle regole generiche di ricerca.
+- Nuovo helper dedicato: `app/api/assistant_v7/assistant_nora_web_evidence_state.ts`.
+- `3_groq_and_rag.ts` resta orchestratore: passa a `buildRightHemispherePromptPayload` il `noraWebContext` gia esistente, senza aggiungere logica nuova nel monolite.
+- `assistant_right_hemisphere_runtime.ts` costruisce `NORA_WEB_EVIDENCE_STATE`, lo inserisce nel prompt e lo espone nei meta/log come `noraWebEvidenceState*`.
+- Modalita vive:
+- `sources_ready`: fonti esterne presenti, con numero fonti, titoli e domini disponibili;
+- `needed_unavailable`: il web serviva ma non ci sono fonti utilizzabili, quindi Nora non deve fingere citazioni;
+- `not_needed`: il web e ammesso ma non serve per quella risposta;
+- `off`: nessuna regia web necessaria.
+- Il contratto blocca citazioni finte, separa fonti esterne e procedura del locale, mantiene prudenza sui temi sensibili e vieta parole interne nella risposta visibile.
+- Il blocco non cerca, non scarica, non salva, non promuove e non cambia provider: legge solo lo stato web gia calcolato.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping o nuova ingestion.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

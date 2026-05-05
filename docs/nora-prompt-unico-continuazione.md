@@ -992,3 +992,24 @@ Nota Nora Research Dialogue del 2026-05-05:
 - nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Web Evidence State del 2026-05-05:
+- Step chiuso localmente: `N.web.evidence_state.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_web_evidence_state.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve `NORA_WEB_EVIDENCE_STATE`, che distingue fonti web pronte, web necessario ma non disponibile, web non necessario e stato spento.
+- Se ci sono fonti, la regia porta titoli e domini disponibili; se non ci sono, blocca citazioni finte e prepara una traccia di verifica.
+- Su temi sensibili mantiene prudenza, procedura del locale e referente competente.
+- `3_groq_and_rag.ts` passa solo il `noraWebContext` gia calcolato: non contiene nuova logica di ricerca o risposta.
+- Vincoli:
+- nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio, promozione fonti o cambio provider.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

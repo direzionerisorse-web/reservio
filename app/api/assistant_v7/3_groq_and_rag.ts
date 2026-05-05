@@ -2392,6 +2392,7 @@ export async function processUserMessageWithGroqBrain(
     directorContextUsed: unified.directorContextUsed,
     operationalSignalsUsed: unified.operationalSignalsUsed,
     docsSources: unified.docsSources,
+    noraWebContext,
     noraLaborInterviewBands,
   });
 

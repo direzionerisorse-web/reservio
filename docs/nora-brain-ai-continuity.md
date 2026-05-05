@@ -943,3 +943,14 @@ Continuity note Nora Research Dialogue 2026-05-05:
 - Regola forte: mai piu loop generico su un tema chiaro; `ricerca fonti` deve produrre sintesi/traccia fonti o presidio regolato, non una nuova domanda astratta.
 - Nessun cambio a `3_groq_and_rag.ts`, UI, DB/schema, fonti lavoro, planner write, POS Bridge, scraping, salvataggio o promozione fonti.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Web Evidence State 2026-05-05:
+- `N.web.evidence_state.1` chiuso localmente.
+- Nuovo helper vivo: `app/api/assistant_v7/assistant_nora_web_evidence_state.ts`.
+- Scopo: portare dentro la regia finale lo stato reale del web gia calcolato: fonti pronte, fonti necessarie ma non disponibili, web non necessario.
+- `3_groq_and_rag.ts` passa solo il `noraWebContext` gia esistente a `buildRightHemispherePromptPayload`; resta orchestratore e non contiene la nuova logica.
+- `assistant_right_hemisphere_runtime.ts` inserisce `NORA_WEB_EVIDENCE_STATE` nel prompt e meta/log `noraWebEvidenceState*`.
+- Se `sources_ready`, Nora puo usare titoli e domini presenti come riferimento esterno; se `needed_unavailable`, Nora non deve dire di aver trovato fonti e deve preparare traccia di controllo/verifica.
+- Su rischio alto resta prudente e rimanda a procedura del locale o referente competente.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, scraping, salvataggio, promozione fonti o cambio provider.
+- Controlli lasciati all'utente.
