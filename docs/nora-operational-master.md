@@ -1010,3 +1010,14 @@ Step serio aperto in `N.labor.rules.1`:
 - Il contratto non aggiunge dati, fonti, memoria o azioni: governa solo forma, chiarezza, qualita e leggibilita della risposta.
 - Vincoli: nessuna UI, nessun DB/schema, nessun planner write, nessuna fonte lavoro, nessun POS Bridge, nessun Supabase hardening, nessun cambio a `3_groq_and_rag.ts`.
 - Nota operativa: i controlli non sono stati eseguiti da Codex in questo step; vanno eseguiti dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Answer Quality Rehearsal
+- Step Nora chiuso localmente: `N.answer.quality.rehearsal.1`.
+- Obiettivo: rendere verificabile il contratto di qualita della risposta finale su casi reali da ristoratore, prima di affidarsi solo al modello esterno.
+- Nuovo helper dedicato: `app/api/assistant_v7/assistant_nora_answer_quality_rehearsal.ts`.
+- La rehearsal controlla 5 casi: decisione del titolare, formazione staff, tema regolato senza fonte certa, dato bloccante mancante e domanda operativa semplice.
+- Per ogni caso verifica postura con risposta davanti, forma leggibile, massimo una domanda, blocco parole interne e confine di verita sui temi regolati.
+- `assistant_right_hemisphere_runtime.ts` aggiunge `NORA_ANSWER_QUALITY_REHEARSAL` al prompt e porta il verdict nei meta/log come `noraAnswerQualityRehearsal*`.
+- Il blocco non aggiunge dati, fonti, memoria, azioni o scritture: e solo una prova interna di qualita finale.
+- Vincoli: nessuna UI, nessun DB/schema, nessun planner write, nessuna fonte lavoro, nessun POS Bridge, nessun Supabase hardening, nessun cambio a `3_groq_and_rag.ts`.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

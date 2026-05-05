@@ -858,3 +858,12 @@ Continuity note Nora Answer Quality Contract 2026-05-05:
 - Termini interni vietati nella risposta finale: `builder`, `debug`, `runtime`, `fallback`, `intent`, `router`, `flow`, `task state`, `LLM`, `RAG`, `payload`, `baseline`, `source state`, `lane`.
 - Vincoli: nessuna UI, nessun DB/schema, nessuna fonte lavoro, nessun planner write, nessun POS Bridge, nessun cambio a `3_groq_and_rag.ts`.
 - Nota: controlli lasciati all'utente, come da nuova regola operativa.
+
+Continuity note Nora Answer Quality Rehearsal 2026-05-05:
+- `N.answer.quality.rehearsal.1` chiuso localmente.
+- Nuovo helper vivo: `app/api/assistant_v7/assistant_nora_answer_quality_rehearsal.ts`.
+- Scopo: provare il contratto di qualita finale su 5 forme di dialogo prima della risposta visibile: decisione titolare, formazione staff, presidio regolato, dato mancante e risposta operativa diretta.
+- La rehearsal controlla risposta davanti, forma leggibile, una sola domanda, blocco parole interne e confine di verita.
+- `assistant_right_hemisphere_runtime.ts` espone il blocco nel prompt e nei meta/log come `noraAnswerQualityRehearsal*`.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o modifica a `3_groq_and_rag.ts`.
+- Controlli lasciati all'utente.

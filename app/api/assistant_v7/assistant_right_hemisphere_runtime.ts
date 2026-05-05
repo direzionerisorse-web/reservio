@@ -4,6 +4,7 @@ import { buildNoraConversationalFewShotsText } from "./assistant_conversational_
 import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_source_contract";
 import { buildNoraConversationRhythm } from "./assistant_nora_conversation_rhythm";
 import { buildNoraAnswerQualityContract } from "./assistant_nora_answer_quality_contract";
+import { buildNoraAnswerQualityRehearsal } from "./assistant_nora_answer_quality_rehearsal";
 import { buildNoraDirectorResponsePlan } from "./assistant_nora_director_response_plan";
 import { buildNoraDirectorResponsePlanProbe } from "./assistant_nora_director_response_plan_probe";
 import { buildNoraExpertDialogue } from "./assistant_nora_expert_dialogue";
@@ -310,6 +311,9 @@ export function buildRightHemispherePromptPayload(args: {
     conversationRhythm: noraConversationRhythm,
     ownerOperatingResponseContract: noraOwnerOperatingResponseContract,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
+  });
+  const noraAnswerQualityRehearsal = buildNoraAnswerQualityRehearsal({
+    restaurantId: args.restaurantId,
   });
   const noraDirectorResponsePlanProbe = buildNoraDirectorResponsePlanProbe();
   const noraOwnerOperatingResponseContractProbe =
@@ -1191,6 +1195,28 @@ export function buildRightHemispherePromptPayload(args: {
     noraAnswerQualityContractProtectsTruth:
       noraAnswerQualityContract.audit.protectsTruth,
     noraAnswerQualityContractSummary: noraAnswerQualityContract.summary,
+    noraAnswerQualityRehearsalUsed: noraAnswerQualityRehearsal.shouldUse,
+    noraAnswerQualityRehearsalVersion: noraAnswerQualityRehearsal.version,
+    noraAnswerQualityRehearsalTenantId: noraAnswerQualityRehearsal.tenantId,
+    noraAnswerQualityRehearsalVerdict: noraAnswerQualityRehearsal.verdict,
+    noraAnswerQualityRehearsalCheckedCases:
+      noraAnswerQualityRehearsal.checkedCases,
+    noraAnswerQualityRehearsalPassedCases:
+      noraAnswerQualityRehearsal.passedCases,
+    noraAnswerQualityRehearsalWarningCases:
+      noraAnswerQualityRehearsal.warningCases,
+    noraAnswerQualityRehearsalAllAnswerFirst:
+      noraAnswerQualityRehearsal.allAnswerFirst,
+    noraAnswerQualityRehearsalAllReadable:
+      noraAnswerQualityRehearsal.allReadable,
+    noraAnswerQualityRehearsalAllOneQuestionMax:
+      noraAnswerQualityRehearsal.allOneQuestionMax,
+    noraAnswerQualityRehearsalAllBlockInternalWords:
+      noraAnswerQualityRehearsal.allBlockInternalWords,
+    noraAnswerQualityRehearsalAllProtectTruth:
+      noraAnswerQualityRehearsal.allProtectTruth,
+    noraAnswerQualityRehearsalWarnings: noraAnswerQualityRehearsal.warnings,
+    noraAnswerQualityRehearsalSummary: noraAnswerQualityRehearsal.summary,
     noraDirectorResponsePlanProbeUsed:
       noraDirectorResponsePlanProbe.shouldUse,
     noraDirectorResponsePlanProbeVersion:
@@ -1361,6 +1387,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraConversationRhythm.promptBlock,
       noraDirectorResponsePlan.promptBlock,
       noraAnswerQualityContract.promptBlock,
+      noraAnswerQualityRehearsal.promptBlock,
       noraDirectorResponsePlanProbe.promptBlock,
       noraOwnerOperatingResponseContractProbe.promptBlock,
       noraLaborCostWorkbench.promptBlock,
@@ -2266,6 +2293,34 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraAnswerQualityContractProtectsTruth,
     noraAnswerQualityContractSummary:
       payload.noraAnswerQualityContractSummary,
+    noraAnswerQualityRehearsalUsed:
+      payload.noraAnswerQualityRehearsalUsed,
+    noraAnswerQualityRehearsalVersion:
+      payload.noraAnswerQualityRehearsalVersion,
+    noraAnswerQualityRehearsalTenantId:
+      payload.noraAnswerQualityRehearsalTenantId,
+    noraAnswerQualityRehearsalVerdict:
+      payload.noraAnswerQualityRehearsalVerdict,
+    noraAnswerQualityRehearsalCheckedCases:
+      payload.noraAnswerQualityRehearsalCheckedCases,
+    noraAnswerQualityRehearsalPassedCases:
+      payload.noraAnswerQualityRehearsalPassedCases,
+    noraAnswerQualityRehearsalWarningCases:
+      payload.noraAnswerQualityRehearsalWarningCases,
+    noraAnswerQualityRehearsalAllAnswerFirst:
+      payload.noraAnswerQualityRehearsalAllAnswerFirst,
+    noraAnswerQualityRehearsalAllReadable:
+      payload.noraAnswerQualityRehearsalAllReadable,
+    noraAnswerQualityRehearsalAllOneQuestionMax:
+      payload.noraAnswerQualityRehearsalAllOneQuestionMax,
+    noraAnswerQualityRehearsalAllBlockInternalWords:
+      payload.noraAnswerQualityRehearsalAllBlockInternalWords,
+    noraAnswerQualityRehearsalAllProtectTruth:
+      payload.noraAnswerQualityRehearsalAllProtectTruth,
+    noraAnswerQualityRehearsalWarnings:
+      payload.noraAnswerQualityRehearsalWarnings,
+    noraAnswerQualityRehearsalSummary:
+      payload.noraAnswerQualityRehearsalSummary,
     noraDirectorResponsePlanProbeUsed:
       payload.noraDirectorResponsePlanProbeUsed,
     noraDirectorResponsePlanProbeVersion:
@@ -3330,6 +3385,34 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraAnswerQualityContractProtectsTruth,
     nora_answer_quality_contract_summary:
       payload.noraAnswerQualityContractSummary,
+    nora_answer_quality_rehearsal_used:
+      payload.noraAnswerQualityRehearsalUsed,
+    nora_answer_quality_rehearsal_version:
+      payload.noraAnswerQualityRehearsalVersion,
+    nora_answer_quality_rehearsal_tenant_id:
+      payload.noraAnswerQualityRehearsalTenantId,
+    nora_answer_quality_rehearsal_verdict:
+      payload.noraAnswerQualityRehearsalVerdict,
+    nora_answer_quality_rehearsal_checked_cases:
+      payload.noraAnswerQualityRehearsalCheckedCases,
+    nora_answer_quality_rehearsal_passed_cases:
+      payload.noraAnswerQualityRehearsalPassedCases,
+    nora_answer_quality_rehearsal_warning_cases:
+      payload.noraAnswerQualityRehearsalWarningCases,
+    nora_answer_quality_rehearsal_all_answer_first:
+      payload.noraAnswerQualityRehearsalAllAnswerFirst,
+    nora_answer_quality_rehearsal_all_readable:
+      payload.noraAnswerQualityRehearsalAllReadable,
+    nora_answer_quality_rehearsal_all_one_question_max:
+      payload.noraAnswerQualityRehearsalAllOneQuestionMax,
+    nora_answer_quality_rehearsal_all_block_internal_words:
+      payload.noraAnswerQualityRehearsalAllBlockInternalWords,
+    nora_answer_quality_rehearsal_all_protect_truth:
+      payload.noraAnswerQualityRehearsalAllProtectTruth,
+    nora_answer_quality_rehearsal_warnings:
+      payload.noraAnswerQualityRehearsalWarnings,
+    nora_answer_quality_rehearsal_summary:
+      payload.noraAnswerQualityRehearsalSummary,
     nora_director_response_plan_probe_used:
       payload.noraDirectorResponsePlanProbeUsed,
     nora_director_response_plan_probe_version:

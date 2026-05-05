@@ -812,3 +812,23 @@ Nota Nora Answer Quality Contract del 2026-05-05:
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex per rispettare la nuova regola. Dare sempre all'utente i comandi lint/typecheck/git; proseguire solo dopo `verde`.
 - Prossimo test utile: tenant reale con domande tipo `dimmi cosa faresti`, `spiegamelo al mio staff`, `mi manca un dato`, `posso servire senza scheda?`, verificando risposta breve, leggibile e senza parole interne.
+
+Nota Nora Answer Quality Rehearsal del 2026-05-05:
+- Step chiuso localmente: `N.answer.quality.rehearsal.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_answer_quality_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve una rehearsal del contratto di qualita finale, con 5 casi: titolare chiede consiglio, formazione staff, tema regolato senza fonte certa, dato mancante e domanda operativa semplice.
+- Il prompt riceve `NORA_ANSWER_QUALITY_REHEARSAL`; meta/log espongono `noraAnswerQualityRehearsal*`.
+- La rehearsal non aggiunge conoscenza: verifica solo che le forme previste spingano Nora a rispondere davanti, scrivere leggibile, chiedere al massimo un dato, evitare parole interne e proteggere la verita.
+- Vincoli:
+- non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

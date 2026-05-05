@@ -236,3 +236,5 @@ After `N.expert.dialogue.1`, no governed labor source/schema rule changes. The s
 ## Nota 2026-05-05 - Nora Answer Quality Contract
 
 Il passo `N.answer.quality.1` non cambia le fonti governate lavoro, le regole CCNL, i calcoli paga, gli stati di presidio o le soglie fail-closed. Aggiunge solo un contratto di qualita per la forma finale della risposta visibile di Nora: risposta prima della spiegazione, linguaggio da ristoratore, una sola domanda quando serve, confini di verita espliciti e blocco di parole interne nelle risposte al locale.
+
+After `N.answer.quality.rehearsal.1`, no governed labor source/schema rule changes. The step only adds a deterministic answer-quality rehearsal for Nora's final visible response shape. It checks owner counsel, staff training, regulated presidio, missing-data and direct-answer forms, but it does not alter labor values, payroll truth, CCNL gates, labor exports, absence entitlement, consultant guardrails, source promotion, staff attendance truth or planner writes.
