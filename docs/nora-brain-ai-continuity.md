@@ -847,3 +847,14 @@ Continuity note Nora Expert Dialogue 2026-05-05:
 - Su temi regolati/fontati la lente diventa `source_bound_expert`: presidio operativo, cosa si sa, cosa manca, niente via libera senza base reale.
 - Prova funzionale locale: 4 casi passati, 0 warning su consiglio menu, formazione briefing, ipotesi debole da correggere e allergene/celiaco senza scheda aggiornata.
 - Vincoli: nessuna UI, nessun DB/schema, nessuna fonte lavoro, nessun planner write, nessun POS Bridge.
+
+Continuity note Nora Answer Quality Contract 2026-05-05:
+- `N.answer.quality.1` chiuso localmente.
+- Nuovo helper vivo: `app/api/assistant_v7/assistant_nora_answer_quality_contract.ts`.
+- Scopo: far uscire la risposta finale piu pulita e professionale per il ristoratore: prima la risposta, poi criterio, prossima mossa o domanda singola.
+- Modalita vive: `answer_first`, `owner_counsel`, `practical_training`, `regulated_presidio`, `single_missing_data`.
+- Il blocco entra in `assistant_right_hemisphere_runtime.ts` come `NORA_ANSWER_QUALITY_CONTRACT` e nei meta/log come `noraAnswerQualityContract*`.
+- Regole forti: niente muri di testo, a capo quando cambia blocco, linguaggio da ristoratore, una sola domanda se manca il dato, nessuna parola interna visibile.
+- Termini interni vietati nella risposta finale: `builder`, `debug`, `runtime`, `fallback`, `intent`, `router`, `flow`, `task state`, `LLM`, `RAG`, `payload`, `baseline`, `source state`, `lane`.
+- Vincoli: nessuna UI, nessun DB/schema, nessuna fonte lavoro, nessun planner write, nessun POS Bridge, nessun cambio a `3_groq_and_rag.ts`.
+- Nota: controlli lasciati all'utente, come da nuova regola operativa.

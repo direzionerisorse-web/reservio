@@ -994,3 +994,19 @@ Step serio aperto in `N.labor.rules.1`:
 - Prova funzionale locale su 4 casi: menu/consiglio titolare, briefing/formazione, ipotesi debole da correggere, celiaco senza scheda allergeni aggiornata. Tutti con audit `pass`.
 - Verifiche mirate eseguite: `node --max-old-space-size=4096 .\node_modules\eslint\bin\eslint.js app/api/assistant_v7/assistant_nora_expert_dialogue.ts app/api/assistant_v7/assistant_right_hemisphere_runtime.ts --max-warnings=0`; `node --max-old-space-size=4096 .\node_modules\typescript\bin\tsc -p tsconfig.json --noEmit`.
 - Vincoli: nessuna UI, nessun DB/schema, nessun planner write, nessuna fonte lavoro, nessun POS Bridge, nessun Supabase hardening.
+
+## Nota Operativa 2026-05-05 - Nora Answer Quality Contract
+- Step Nora chiuso localmente: `N.answer.quality.1`.
+- Obiettivo: rendere piu affidabile la qualita della risposta finale visibile al ristoratore: risposta prima della spiegazione, forma leggibile, una sola domanda se serve, linguaggio del locale e nessuna parola interna.
+- Nuovo helper dedicato: `app/api/assistant_v7/assistant_nora_answer_quality_contract.ts`.
+- Il contratto sceglie una forma tra:
+- `answer_first`: risposta diretta, criterio operativo e prossimo controllo;
+- `owner_counsel`: posizione consigliata, perche conviene al locale, rischio da evitare e prossima mossa;
+- `practical_training`: criterio pratico, esempio nel servizio, gesto osservabile e controllo;
+- `regulated_presidio`: presidio immediato, cosa si sa, cosa manca e chi verifica;
+- `single_missing_data`: cosa e chiaro, una sola domanda e cosa Nora fara dopo.
+- Il blocco entra in `assistant_right_hemisphere_runtime.ts` come `NORA_ANSWER_QUALITY_CONTRACT`, con meta/log `noraAnswerQualityContract*`.
+- La lista parole vietate per risposta finale include termini interni come `builder`, `debug`, `runtime`, `fallback`, `intent`, `router`, `flow`, `task state`, `LLM`, `RAG`, `payload`, `baseline`, `source state`, `lane`.
+- Il contratto non aggiunge dati, fonti, memoria o azioni: governa solo forma, chiarezza, qualita e leggibilita della risposta.
+- Vincoli: nessuna UI, nessun DB/schema, nessun planner write, nessuna fonte lavoro, nessun POS Bridge, nessun Supabase hardening, nessun cambio a `3_groq_and_rag.ts`.
+- Nota operativa: i controlli non sono stati eseguiti da Codex in questo step; vanno eseguiti dall'utente con i comandi finali.

@@ -3,6 +3,7 @@ import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots"
 import { buildNoraConversationalFewShotsText } from "./assistant_conversational_few_shots";
 import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_source_contract";
 import { buildNoraConversationRhythm } from "./assistant_nora_conversation_rhythm";
+import { buildNoraAnswerQualityContract } from "./assistant_nora_answer_quality_contract";
 import { buildNoraDirectorResponsePlan } from "./assistant_nora_director_response_plan";
 import { buildNoraDirectorResponsePlanProbe } from "./assistant_nora_director_response_plan_probe";
 import { buildNoraExpertDialogue } from "./assistant_nora_expert_dialogue";
@@ -301,6 +302,14 @@ export function buildRightHemispherePromptPayload(args: {
     conversationRhythm: noraConversationRhythm,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
     learningHints: noraRestaurantLearningHints,
+  });
+  const noraAnswerQualityContract = buildNoraAnswerQualityContract({
+    userMessage: args.userMessage,
+    conversationalIntelligence: args.conversationalIntelligence,
+    expertDialogue: noraExpertDialogue,
+    conversationRhythm: noraConversationRhythm,
+    ownerOperatingResponseContract: noraOwnerOperatingResponseContract,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
   });
   const noraDirectorResponsePlanProbe = buildNoraDirectorResponsePlanProbe();
   const noraOwnerOperatingResponseContractProbe =
@@ -1150,6 +1159,38 @@ export function buildRightHemispherePromptPayload(args: {
     noraDirectorResponsePlanAvoidsGenericClosure:
       noraDirectorResponsePlan.audit.avoidsGenericClosure,
     noraDirectorResponsePlanSummary: noraDirectorResponsePlan.summary,
+    noraAnswerQualityContractUsed: noraAnswerQualityContract.shouldUse,
+    noraAnswerQualityContractVersion: noraAnswerQualityContract.version,
+    noraAnswerQualityContractMode: noraAnswerQualityContract.mode,
+    noraAnswerQualityContractReason: noraAnswerQualityContract.reason,
+    noraAnswerQualityContractOpeningRule:
+      noraAnswerQualityContract.openingRule,
+    noraAnswerQualityContractBodyShape: noraAnswerQualityContract.bodyShape,
+    noraAnswerQualityContractQuestionRule:
+      noraAnswerQualityContract.questionRule,
+    noraAnswerQualityContractClosingRule:
+      noraAnswerQualityContract.closingRule,
+    noraAnswerQualityContractForbiddenWords:
+      noraAnswerQualityContract.forbiddenWords,
+    noraAnswerQualityContractAuditVerdict:
+      noraAnswerQualityContract.audit.verdict,
+    noraAnswerQualityContractAuditWarnings:
+      noraAnswerQualityContract.audit.warnings,
+    noraAnswerQualityContractAuditCheckedCases:
+      noraAnswerQualityContract.audit.checkedCases,
+    noraAnswerQualityContractAnswerComesFirst:
+      noraAnswerQualityContract.audit.answerComesFirst,
+    noraAnswerQualityContractUsesRestaurantLanguage:
+      noraAnswerQualityContract.audit.usesRestaurantLanguage,
+    noraAnswerQualityContractHasReadableShape:
+      noraAnswerQualityContract.audit.hasReadableShape,
+    noraAnswerQualityContractOneQuestionMax:
+      noraAnswerQualityContract.audit.oneQuestionMax,
+    noraAnswerQualityContractBlocksInternalWords:
+      noraAnswerQualityContract.audit.blocksInternalWords,
+    noraAnswerQualityContractProtectsTruth:
+      noraAnswerQualityContract.audit.protectsTruth,
+    noraAnswerQualityContractSummary: noraAnswerQualityContract.summary,
     noraDirectorResponsePlanProbeUsed:
       noraDirectorResponsePlanProbe.shouldUse,
     noraDirectorResponsePlanProbeVersion:
@@ -1319,6 +1360,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraOwnerOperatingResponseContract.promptBlock,
       noraConversationRhythm.promptBlock,
       noraDirectorResponsePlan.promptBlock,
+      noraAnswerQualityContract.promptBlock,
       noraDirectorResponsePlanProbe.promptBlock,
       noraOwnerOperatingResponseContractProbe.promptBlock,
       noraLaborCostWorkbench.promptBlock,
@@ -2190,6 +2232,40 @@ export function buildRightHemispherePromptPayloadMeta(
     noraDirectorResponsePlanAvoidsGenericClosure:
       payload.noraDirectorResponsePlanAvoidsGenericClosure,
     noraDirectorResponsePlanSummary: payload.noraDirectorResponsePlanSummary,
+    noraAnswerQualityContractUsed: payload.noraAnswerQualityContractUsed,
+    noraAnswerQualityContractVersion: payload.noraAnswerQualityContractVersion,
+    noraAnswerQualityContractMode: payload.noraAnswerQualityContractMode,
+    noraAnswerQualityContractReason: payload.noraAnswerQualityContractReason,
+    noraAnswerQualityContractOpeningRule:
+      payload.noraAnswerQualityContractOpeningRule,
+    noraAnswerQualityContractBodyShape:
+      payload.noraAnswerQualityContractBodyShape,
+    noraAnswerQualityContractQuestionRule:
+      payload.noraAnswerQualityContractQuestionRule,
+    noraAnswerQualityContractClosingRule:
+      payload.noraAnswerQualityContractClosingRule,
+    noraAnswerQualityContractForbiddenWords:
+      payload.noraAnswerQualityContractForbiddenWords,
+    noraAnswerQualityContractAuditVerdict:
+      payload.noraAnswerQualityContractAuditVerdict,
+    noraAnswerQualityContractAuditWarnings:
+      payload.noraAnswerQualityContractAuditWarnings,
+    noraAnswerQualityContractAuditCheckedCases:
+      payload.noraAnswerQualityContractAuditCheckedCases,
+    noraAnswerQualityContractAnswerComesFirst:
+      payload.noraAnswerQualityContractAnswerComesFirst,
+    noraAnswerQualityContractUsesRestaurantLanguage:
+      payload.noraAnswerQualityContractUsesRestaurantLanguage,
+    noraAnswerQualityContractHasReadableShape:
+      payload.noraAnswerQualityContractHasReadableShape,
+    noraAnswerQualityContractOneQuestionMax:
+      payload.noraAnswerQualityContractOneQuestionMax,
+    noraAnswerQualityContractBlocksInternalWords:
+      payload.noraAnswerQualityContractBlocksInternalWords,
+    noraAnswerQualityContractProtectsTruth:
+      payload.noraAnswerQualityContractProtectsTruth,
+    noraAnswerQualityContractSummary:
+      payload.noraAnswerQualityContractSummary,
     noraDirectorResponsePlanProbeUsed:
       payload.noraDirectorResponsePlanProbeUsed,
     noraDirectorResponsePlanProbeVersion:
@@ -3216,6 +3292,44 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraDirectorResponsePlanAvoidsGenericClosure,
     nora_director_response_plan_summary:
       payload.noraDirectorResponsePlanSummary,
+    nora_answer_quality_contract_used:
+      payload.noraAnswerQualityContractUsed,
+    nora_answer_quality_contract_version:
+      payload.noraAnswerQualityContractVersion,
+    nora_answer_quality_contract_mode:
+      payload.noraAnswerQualityContractMode,
+    nora_answer_quality_contract_reason:
+      payload.noraAnswerQualityContractReason,
+    nora_answer_quality_contract_opening_rule:
+      payload.noraAnswerQualityContractOpeningRule,
+    nora_answer_quality_contract_body_shape:
+      payload.noraAnswerQualityContractBodyShape,
+    nora_answer_quality_contract_question_rule:
+      payload.noraAnswerQualityContractQuestionRule,
+    nora_answer_quality_contract_closing_rule:
+      payload.noraAnswerQualityContractClosingRule,
+    nora_answer_quality_contract_forbidden_words:
+      payload.noraAnswerQualityContractForbiddenWords,
+    nora_answer_quality_contract_audit_verdict:
+      payload.noraAnswerQualityContractAuditVerdict,
+    nora_answer_quality_contract_audit_warnings:
+      payload.noraAnswerQualityContractAuditWarnings,
+    nora_answer_quality_contract_audit_checked_cases:
+      payload.noraAnswerQualityContractAuditCheckedCases,
+    nora_answer_quality_contract_answer_comes_first:
+      payload.noraAnswerQualityContractAnswerComesFirst,
+    nora_answer_quality_contract_uses_restaurant_language:
+      payload.noraAnswerQualityContractUsesRestaurantLanguage,
+    nora_answer_quality_contract_has_readable_shape:
+      payload.noraAnswerQualityContractHasReadableShape,
+    nora_answer_quality_contract_one_question_max:
+      payload.noraAnswerQualityContractOneQuestionMax,
+    nora_answer_quality_contract_blocks_internal_words:
+      payload.noraAnswerQualityContractBlocksInternalWords,
+    nora_answer_quality_contract_protects_truth:
+      payload.noraAnswerQualityContractProtectsTruth,
+    nora_answer_quality_contract_summary:
+      payload.noraAnswerQualityContractSummary,
     nora_director_response_plan_probe_used:
       payload.noraDirectorResponsePlanProbeUsed,
     nora_director_response_plan_probe_version:
