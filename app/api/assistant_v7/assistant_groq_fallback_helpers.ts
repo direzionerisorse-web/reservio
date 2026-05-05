@@ -76,6 +76,7 @@ function detectHospitalityKnowledgeIntent(args: {
   userMessage: string;
   previousUserMessage: string;
 }) {
+  const currentText = normalizeFallbackText(args.userMessage || "");
   const text = normalizeFallbackText(
     `${args.previousUserMessage || ""} ${args.userMessage || ""}`,
   );
@@ -85,6 +86,7 @@ function detectHospitalityKnowledgeIntent(args: {
       detected: false,
       wantsWeb: false,
       topic: "",
+      currentTopic: "",
     };
   }
 
@@ -102,6 +104,8 @@ function detectHospitalityKnowledgeIntent(args: {
     "trend",
     "moderno",
     "moderna",
+    "moderne",
+    "moderni",
   ]);
 
   const hospitality = hasAny(text, [
@@ -128,7 +132,7 @@ function detectHospitalityKnowledgeIntent(args: {
     "risposta al cliente",
     "cameriere",
     "maitre",
-    "maitre",
+    "maître",
     "direttore di sala",
     "staff",
     "briefing",
@@ -141,6 +145,7 @@ function detectHospitalityKnowledgeIntent(args: {
     "suggerimenti",
     "migliorare",
     "strategia",
+    "strategie",
     "marketing",
     "fidelizzazione",
     "loyalty",
@@ -159,12 +164,18 @@ function detectHospitalityKnowledgeIntent(args: {
   const asksAdvice = hasAny(text, [
     "mi aiuti",
     "aiutami",
+    "mi dai",
+    "dammi",
+    "vorrei",
+    "voglio",
     "hai regole",
     "regole",
     "suggerisc",
     "suggerimenti",
     "consigli",
+    "consiglio",
     "consigliami",
+    "idee",
     "come posso",
     "come faccio",
     "cosa posso",
@@ -174,24 +185,91 @@ function detectHospitalityKnowledgeIntent(args: {
     "spiegami",
   ]);
 
-  const detected = (hospitality || strategy) && (asksAdvice || wantsWeb);
+  const currentAsksAdvice = hasAny(currentText, [
+    "mi aiuti",
+    "aiutami",
+    "mi dai",
+    "dammi",
+    "vorrei",
+    "voglio",
+    "suggerimenti",
+    "consigli",
+    "consiglio",
+    "consigliami",
+    "idee",
+    "come posso",
+    "come faccio",
+    "cosa posso",
+    "cosa devo",
+    "fammi",
+    "preparami",
+    "spiegami",
+  ]);
+
+  const currentHospitality = hasAny(currentText, [
+    "bon ton",
+    "galateo",
+    "ospitalita",
+    "hospitality",
+    "accoglienza",
+    "sala",
+    "servizio",
+    "cliente",
+    "clienti",
+    "reclamo",
+    "recensione",
+    "recensioni",
+    "customer care",
+    "esperienza cliente",
+    "staff",
+    "marketing",
+    "fidelizzazione",
+  ]);
+
+  const detected =
+    (hospitality || strategy) &&
+    (asksAdvice || wantsWeb || (currentAsksAdvice && currentHospitality));
 
   let topic = "ospitalità e servizio";
-  if (hasAny(text, ["bon ton", "galateo"])) topic = "bon ton e accoglienza";
-  else if (hasAny(text, ["reclamo", "cliente arrabbiato", "cliente nervoso"])) {
+  let currentTopic = "";
+
+  if (hasAny(text, ["accoglienza"])) {
+    topic = "accoglienza clienti";
+  } else if (hasAny(text, ["bon ton", "galateo"])) {
+    topic = "bon ton e accoglienza";
+  } else if (hasAny(text, ["reclamo", "cliente arrabbiato", "cliente nervoso"])) {
     topic = "gestione dei clienti delicati";
   } else if (hasAny(text, ["recensione", "recensioni", "reputation"])) {
     topic = "recensioni e reputazione";
   } else if (hasAny(text, ["marketing", "offerta", "campagna", "social"])) {
     topic = "marketing e comunicazione cliente";
-  } else if (hasAny(text, ["sala", "servizio", "cameriere", "maitre"])) {
+  } else if (hasAny(text, ["sala", "servizio", "cameriere", "maitre", "maître"])) {
     topic = "servizio di sala";
+  }
+
+  if (hasAny(currentText, ["accoglienza"])) {
+    currentTopic = "accoglienza clienti";
+  } else if (hasAny(currentText, ["bon ton", "galateo"])) {
+    currentTopic = "bon ton e accoglienza";
+  } else if (
+    hasAny(currentText, ["reclamo", "cliente arrabbiato", "cliente nervoso"])
+  ) {
+    currentTopic = "gestione dei clienti delicati";
+  } else if (hasAny(currentText, ["recensione", "recensioni", "reputation"])) {
+    currentTopic = "recensioni e reputazione";
+  } else if (hasAny(currentText, ["marketing", "offerta", "campagna", "social"])) {
+    currentTopic = "marketing e comunicazione cliente";
+  } else if (
+    hasAny(currentText, ["sala", "servizio", "cameriere", "maitre", "maître"])
+  ) {
+    currentTopic = "servizio di sala";
   }
 
   return {
     detected,
     wantsWeb,
     topic,
+    currentTopic,
   };
 }
 
@@ -228,6 +306,10 @@ function detectGeneralKnowledgeOrResearchIntent(args: {
   const asksKnowledge = hasAny(text, [
     "mi aiuti",
     "aiutami",
+    "mi dai",
+    "dammi",
+    "vorrei",
+    "voglio",
     "spiegami",
     "come funziona",
     "come posso",
@@ -236,6 +318,7 @@ function detectGeneralKnowledgeOrResearchIntent(args: {
     "cosa devo",
     "idee",
     "consigli",
+    "consiglio",
     "suggerimenti",
     "suggerisc",
     "preparami",
@@ -271,6 +354,9 @@ function detectGeneralKnowledgeOrResearchIntent(args: {
     "recensioni",
     "prenotazioni",
     "tavoli",
+    "accoglienza",
+    "ospitalita",
+    "hospitality",
   ]);
 
   return {
@@ -285,13 +371,113 @@ function buildHospitalityKnowledgeFallbackAnswer(args: {
   previousUserMessage: string;
 }) {
   const detected = detectHospitalityKnowledgeIntent(args);
-  const topic = detected.topic || "ospitalità e servizio";
+  const topic = detected.currentTopic || detected.topic || "ospitalità e servizio";
+
+  if (topic === "accoglienza clienti") {
+    return [
+      "Certo. Io lavorerei sull’accoglienza in 5 momenti, perché il cliente non giudica solo il tavolo: giudica come si sente dal primo contatto all’uscita.",
+      "",
+      "1. Prima dell’arrivo",
+      "Manderei un WhatsApp curato ma semplice: orario, area prenotata, indicazioni utili, eventuale parcheggio e una frase calda tipo: “Ti aspettiamo, abbiamo preparato tutto per la tua serata.”",
+      "",
+      "2. Ingresso",
+      "Quando possibile, saluto col nome: “Buonasera Marco, ben arrivati.” Anche se dura tre secondi, cambia subito la percezione. Il cliente sente che non è un numero.",
+      "",
+      "3. Attesa",
+      "Se il tavolo non è pronto, niente silenzio. Serve una micro-attenzione: “Vi faccio accomodare qui due minuti, vi tengo aggiornati io.” Meglio ancora se lo staff può offrire acqua, un piccolo assaggio o almeno presenza visibile.",
+      "",
+      "4. Arrivo al tavolo",
+      "Il primo passaggio del cameriere deve essere chiaro: “Vi lascio sistemare, torno subito per raccontarvi le proposte di oggi.” Così il tavolo non si sente abbandonato.",
+      "",
+      "5. Dopo visita",
+      "Il giorno dopo, per clienti importanti o feste, puoi mandare un messaggio leggero: “Grazie per essere stati da noi ieri, speriamo sia stata una bella serata.” È una piccola cosa, ma crea ritorno.",
+      "",
+      "Io partirei da una regola semplice per lo staff: ogni cliente deve ricevere almeno un gesto di riconoscimento, una spiegazione chiara e una chiusura gentile.",
+      "",
+      "Se vuoi, te la trasformo in una checklist breve per sala e accoglienza.",
+    ].join("\n");
+  }
+
+  if (topic === "gestione dei clienti delicati") {
+    return [
+      "Sì. Qui la cosa importante è non vincere la discussione: bisogna recuperare il cliente e proteggere la sala.",
+      "",
+      "Io userei questa sequenza:",
+      "",
+      "1. Ascolto breve",
+      "Lascia finire il cliente senza interrompere. Il tono deve dire: ti sto prendendo sul serio.",
+      "",
+      "2. Frase ponte",
+      "“Capisco, verifico subito e troviamo una soluzione.” È meglio di spiegare troppo presto.",
+      "",
+      "3. Soluzione concreta",
+      "Sposta tavolo, correggi piatto, richiama il responsabile o proponi un gesto reale. Piccolo, ma concreto.",
+      "",
+      "4. Controllo finale",
+      "Dopo qualche minuto qualcuno deve tornare: “Va meglio adesso?” Qui spesso salvi la serata.",
+      "",
+      "5. Allineamento staff",
+      "Mai commenti in sala. Si parla fuori vista e si rientra tutti con la stessa linea.",
+      "",
+      "Se vuoi, ti preparo anche 10 frasi pronte per reclami, ritardi, piatti contestati e clienti nervosi.",
+    ].join("\n");
+  }
+
+  if (topic === "recensioni e reputazione") {
+    return [
+      "Sì. Le recensioni non vanno gestite solo quando arrivano: vanno preparate durante il servizio.",
+      "",
+      "Io lavorerei così:",
+      "",
+      "1. Prima si previene",
+      "I clienti scontenti vanno intercettati in sala, non dopo su Google.",
+      "",
+      "2. Si chiede feedback al momento giusto",
+      "Non a tutti in modo freddo. Meglio ai tavoli che hanno vissuto una buona esperienza o una situazione recuperata bene.",
+      "",
+      "3. Risposte brevi e professionali",
+      "Alle recensioni negative: niente difesa lunga, niente tono piccato. Ringraziamento, presa in carico, invito al contatto diretto.",
+      "",
+      "4. Memoria dei casi",
+      "Se un problema si ripete, non è una recensione: è un segnale operativo.",
+      "",
+      "5. Valorizzare i complimenti",
+      "Quando un cliente nomina un cameriere, una serata o un piatto, quello diventa materiale utile per staff e comunicazione.",
+      "",
+      "Se vuoi, ti preparo un modello di risposta per recensioni negative, neutre e positive.",
+    ].join("\n");
+  }
+
+  if (topic === "marketing e comunicazione cliente") {
+    return [
+      "Sì. Io partirei da una comunicazione meno rumorosa e più utile: il cliente deve sentire che il locale gli sta parlando, non che sta ricevendo pubblicità.",
+      "",
+      "Idee pratiche:",
+      "",
+      "1. Messaggi legati ai momenti reali",
+      "Compleanno, ritorno dopo una festa, prenotazione importante, evento speciale o cliente abituale.",
+      "",
+      "2. Offerte più eleganti",
+      "Meglio “abbiamo pensato a una serata per…” che “sconto del 10%”. Il prezzo non deve essere sempre il protagonista.",
+      "",
+      "3. WhatsApp con una sola azione",
+      "Un messaggio deve avere un obiettivo: confermare, invitare, ringraziare o far prenotare.",
+      "",
+      "4. Segmenti semplici",
+      "Famiglie, coppie, feste, aziende, clienti abituali. Pochi gruppi, ma chiari.",
+      "",
+      "5. Ritorno dopo visita",
+      "Un ringraziamento ben scritto vale più di una campagna fredda.",
+      "",
+      "Se vuoi, ti preparo 5 messaggi WhatsApp premium già pronti per clienti, feste e ritorno prenotazione.",
+    ].join("\n");
+  }
 
   return [
     `Sì, su ${topic} ti posso aiutare in modo pratico.`,
     "",
     detected.wantsWeb
-      ? "Se il web runtime è disponibile, va usato come confronto esterno. Intanto ti do una base operativa seria, senza aspettare."
+      ? "Se il web è disponibile, lo userei come confronto esterno. Intanto ti do una base operativa seria, senza aspettare."
       : "Ti do una base operativa da ristoratore, non una teoria da manuale.",
     "",
     "Regole da tenere come bussola:",
@@ -324,16 +510,24 @@ function buildGeneralKnowledgeFallbackAnswer(args: {
     "Sì, ti seguo.",
     "",
     detected.wantsWeb
-      ? "Questa è una richiesta dove il web può aiutare come confronto, ma la risposta deve restare applicabile al tuo locale."
-      : "La tratto come richiesta operativa: niente teoria lunga, andiamo su cose utilizzabili.",
+      ? "Qui il web può essere utile come confronto, ma la risposta deve restare applicabile al locale."
+      : "Ti do subito una base concreta, poi la rifiniamo se serve.",
     "",
-    "Metodo che userei:",
-    "1. capiamo l'obiettivo reale",
-    "2. separiamo cosa dipende dai dati WePAX e cosa da buone pratiche esterne",
-    "3. trasformiamo il tutto in regole semplici, messaggi pronti o checklist",
-    "4. se il tema è delicato, teniamo distinta la parte da confermare con fonte ufficiale o consulente",
+    "Io la imposterei così:",
     "",
-    "Dimmi solo il risultato che vuoi ottenere: guida interna, messaggio cliente, procedura staff, checklist, strategia o confronto fonti.",
+    "1. Obiettivo",
+    "Prima capiamo cosa vuoi migliorare davvero: esperienza cliente, tempi, vendita, ordine interno, staff o reputazione.",
+    "",
+    "2. Azioni semplici",
+    "Meglio poche regole chiare che una guida lunga. Ogni idea deve diventare un gesto osservabile durante il servizio.",
+    "",
+    "3. Staff",
+    "La cosa va tradotta in frasi, ruoli e momenti precisi: chi fa cosa, quando lo fa e come lo comunica al cliente.",
+    "",
+    "4. Controllo",
+    "Dopo qualche giorno va verificato se ha funzionato: meno reclami, più ritorni, sala più ordinata, clienti più seguiti.",
+    "",
+    "Dimmi il punto che vuoi migliorare e te lo trasformo in una procedura breve, un messaggio cliente o una checklist staff.",
   ].join("\n");
 }
 
@@ -379,12 +573,12 @@ function buildLaborCostPreparationAnswer(args: {
   const blockingQuestion =
     role && level && weeklyHours
       ? "Mandami la paga base o la tabella del consulente per questo livello e ti completo la stima economica."
-      : "Per chiuderla mi manca il dato operativo: ruolo e ore settimanali, se non li hai gia scritti.";
+      : "Per chiuderla mi manca il dato operativo: ruolo e ore settimanali, se non li hai già scritti.";
 
   return [
     "Ok, te la preparo davvero. Non ti do un numero finto: ti metto in mano la scheda che serve per arrivare al costo azienda.",
     "",
-    "Dati gia presi:",
+    "Dati già presi:",
     ...knownRows.map((row) => `- ${row}`),
     "",
     "Tabella di lavoro:",
@@ -462,10 +656,12 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage,
       previousUserMessage,
     });
+
   const asksFoodCost =
     /\b(food cost|menu|piatto|ricetta|margine|prezzo consigliato|costo piatto)\b/i.test(
       userMessage,
     );
+
   const asksStaffing =
     /\b(turni|turno|planning|staff|squadra|personale|copertura)\b/i.test(
       userMessage,
@@ -474,6 +670,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       /\b(turni|turno|planning|staff|squadra|personale|copertura)\b/i.test(
         previousUserMessage,
       ));
+
   const asksAdvancedCapability =
     /\b(motore avanzato|cosa puoi|cosa sai|su cosa puoi|su cosa puo|come puoi aiutarmi|rispondere)\b/i.test(
       userMessage,
@@ -520,7 +717,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       "3. resa/scarto e porzioni",
       "4. prezzo vendita o margine desiderato",
       "",
-      "Dimmi il piatto e quello che hai gia in mano, anche solo ricetta o costi ingredienti. Poi lo mettiamo giu bene insieme.",
+      "Dimmi il piatto e quello che hai già in mano, anche solo ricetta o costi ingredienti. Poi lo mettiamo giù bene insieme.",
     ].join("\n");
   }
 
@@ -536,11 +733,11 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       `Va bene, guardiamo la squadra per ${dayLabel}.`,
       "",
       "Partirei da tre cose:",
-      "1. prenotazioni e fasce piu cariche",
+      "1. prenotazioni e fasce più cariche",
       "2. reparti scoperti: sala, cucina, accoglienza, pass",
       "3. persone disponibili e vincoli orari",
       "",
-      "Se WePAX ha gia prenotazioni e coperti parto da li. Se manca qualcosa, dimmi solo la fascia che ti preoccupa di piu.",
+      "Se WePAX ha già prenotazioni e coperti parto da lì. Se manca qualcosa, dimmi solo la fascia che ti preoccupa di più.",
     ].join("\n");
   }
 
@@ -566,7 +763,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
         "Va bene, guardiamolo insieme da qui.",
         "",
         "1. Guarda prima il riquadro **Mancanti**.",
-        "2. Poi guarda il **Percorso HACCP** per capire cosa e rimasto indietro.",
+        "2. Poi guarda il **Percorso HACCP** per capire cosa è rimasto indietro.",
         "3. Apri la **fase attiva** per vedere cosa va chiuso subito.",
         "",
         "Cosa controllare:",
@@ -585,8 +782,8 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
         "Va bene, guardiamolo da qui.",
         "",
         "1. Vai alla fase **Temperature** nel percorso HACCP del giorno.",
-        "2. Controlla il riepilogo del giorno per vedere se c'e qualcosa fuori posto.",
-        "3. Se vedi asset attivi e stato rapido, parti da li per capire dove intervenire.",
+        "2. Controlla il riepilogo del giorno per vedere se c'è qualcosa fuori posto.",
+        "3. Se vedi asset attivi e stato rapido, parti da lì per capire dove intervenire.",
         "",
         "Cosa controllare:",
         "• registrazioni mancanti",
@@ -600,7 +797,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
         "Qui **Fase attiva 1/7** vuol dire che sei al primo passaggio HACCP del giorno.",
         "",
         "1. Quel 1/7 ti dice a che punto sei.",
-        "2. In questo momento la fase aperta e **Stato del giorno**.",
+        "2. In questo momento la fase aperta è **Stato del giorno**.",
         "3. Le altre vengono dopo, una per volta.",
         "",
         "Cosa controllare:",
@@ -620,7 +817,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
         "",
         "1. Cerca il riquadro con il collegamento rapido.",
         "2. Usa **Inizio servizio** se devi aprire subito quel punto.",
-        "3. Poi torna qui e chiudi quello che e rimasto aperto.",
+        "3. Poi torna qui e chiudi quello che è rimasto aperto.",
         "",
         "Cosa controllare:",
         "• data lavoro corretta",
@@ -635,7 +832,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       "Va bene, partiamo da qui.",
       "",
       "1. Guarda prima come parte il turno.",
-      "2. Controlla prenotazioni, priorita e dove rischi di restare scoperto.",
+      "2. Controlla prenotazioni, priorità e dove rischi di restare scoperto.",
       "3. Se serve, andiamo subito su sala, cucina o accoglienza.",
     ].join("\n");
   }
@@ -645,7 +842,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       "Va bene, chiudiamolo bene.",
       "",
       "1. Parti dal riepilogo finale del servizio.",
-      "2. Guarda cosa è rimasto aperto o fatto a meta.",
+      "2. Guarda cosa è rimasto aperto o fatto a metà.",
       "3. Chiudi prima consegne, anomalie e cose da lasciare al turno dopo.",
     ].join("\n");
   }
@@ -654,7 +851,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     return [
       "Va bene.",
       "",
-      "Partiamo dal punto che ti pesa di piu adesso: servizio, squadra, prenotazioni, evento, riordini o un cliente delicato.",
+      "Partiamo dal punto che ti pesa di più adesso: servizio, squadra, prenotazioni, evento, riordini o un cliente delicato.",
       "",
       "Se ce l'hai davanti, lo stringiamo insieme e decidiamo la prossima mossa.",
     ].join("\n");
@@ -665,7 +862,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       "Va bene.",
       "",
       "Dimmi il punto preciso che vuoi sciogliere.",
-      "Restiamo li e, se serve, te lo traduco in passaggi pratici.",
+      "Restiamo lì e, se serve, te lo traduco in passaggi pratici.",
     ].join("\n");
   }
 
