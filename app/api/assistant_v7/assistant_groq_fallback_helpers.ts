@@ -755,7 +755,14 @@ function buildHospitalityKnowledgeFallbackAnswer(args: {
 
   if (topic === "accoglienza clienti") {
     return [
-      "Certo. Io lavorerei sull’accoglienza in 5 momenti, perché il cliente non giudica solo il tavolo: giudica come si sente dal primo contatto all’uscita.",
+      detected.wantsWeb
+        ? "Certo. Faccio una ricerca esterna applicata al locale: il web mi serve come confronto, ma la mia risposta sarà  pratica per accoglienza e sala."
+        : "Certo. Io lavorerei sull’accoglienza in 5 momenti, perché il cliente non giudica solo il tavolo: giudica come si sente dal primo contatto all’uscita.",
+      "",
+      detected.wantsWeb
+        ? "Cercherei spunti in quattro aree: hospitality e guest experience, ristorazione e customer care, hotel premium, recensioni e ritorno cliente. Da lì tirerei fuori solo ciò che lo staff può usare davvero."
+        : "",
+      "",
       "",
       "1. Prima dell’arrivo",
       "Manderei un WhatsApp curato ma semplice: orario, area prenotata, indicazioni utili, eventuale parcheggio e una frase calda tipo: “Ti aspettiamo, abbiamo preparato tutto per la tua serata.”",
