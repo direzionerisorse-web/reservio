@@ -886,3 +886,13 @@ Continuity note Nora Reasoning Compass 2026-05-05:
 - La bussola usa solo segnali gia calcolati: expert dialogue, director response plan, answer quality contract e source response policy.
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o modifica a `3_groq_and_rag.ts`.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Reasoning Compass Rehearsal 2026-05-05:
+- `N.reasoning.compass.rehearsal.1` chiuso localmente.
+- Nuovo helper vivo: `app/api/assistant_v7/assistant_nora_reasoning_compass_rehearsal.ts`.
+- Scopo: provare la bussola di ragionamento su 5 casi da ristoratore: scelta linea, criterio pratico, formazione staff, tema regolato e caos operativo.
+- La rehearsal controlla che ogni caso abbia posizione, criterio, rischio e chiusura operativa; per i temi regolati controlla anche il confine di verita.
+- `assistant_right_hemisphere_runtime.ts` espone `NORA_REASONING_COMPASS_REHEARSAL` nel prompt e nei meta/log come `noraReasoningCompassRehearsal*`.
+- Non aggiunge dati, fonti, memoria, azioni o scritture: rende piu osservabile la qualita della risposta finale.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening o modifica a `3_groq_and_rag.ts`.
+- Controlli lasciati all'utente.

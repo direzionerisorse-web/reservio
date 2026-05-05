@@ -14,6 +14,7 @@ import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workben
 import { buildNoraLocalVoice } from "./assistant_nora_local_voice";
 import { buildNoraOperationalEmpathy } from "./assistant_nora_operational_empathy";
 import { buildNoraReasoningCompass } from "./assistant_nora_reasoning_compass";
+import { buildNoraReasoningCompassRehearsal } from "./assistant_nora_reasoning_compass_rehearsal";
 import { buildNoraStressPosture } from "./assistant_nora_stress_posture";
 import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
@@ -320,6 +321,10 @@ export function buildRightHemispherePromptPayload(args: {
     answerQualityContract: noraAnswerQualityContract,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
   });
+  const noraReasoningCompassRehearsal =
+    buildNoraReasoningCompassRehearsal({
+      restaurantId: args.restaurantId,
+    });
   const noraAnswerQualityRehearsal = buildNoraAnswerQualityRehearsal({
     restaurantId: args.restaurantId,
   });
@@ -1224,6 +1229,34 @@ export function buildRightHemispherePromptPayload(args: {
     noraReasoningCompassProtectsTruth:
       noraReasoningCompass.audit.protectsTruth,
     noraReasoningCompassSummary: noraReasoningCompass.summary,
+    noraReasoningCompassRehearsalUsed:
+      noraReasoningCompassRehearsal.shouldUse,
+    noraReasoningCompassRehearsalVersion:
+      noraReasoningCompassRehearsal.version,
+    noraReasoningCompassRehearsalTenantId:
+      noraReasoningCompassRehearsal.tenantId,
+    noraReasoningCompassRehearsalVerdict:
+      noraReasoningCompassRehearsal.verdict,
+    noraReasoningCompassRehearsalCheckedCases:
+      noraReasoningCompassRehearsal.checkedCases,
+    noraReasoningCompassRehearsalPassedCases:
+      noraReasoningCompassRehearsal.passedCases,
+    noraReasoningCompassRehearsalWarningCases:
+      noraReasoningCompassRehearsal.warningCases,
+    noraReasoningCompassRehearsalAllHavePosition:
+      noraReasoningCompassRehearsal.allHavePosition,
+    noraReasoningCompassRehearsalAllHaveCriterion:
+      noraReasoningCompassRehearsal.allHaveCriterion,
+    noraReasoningCompassRehearsalAllHaveRiskCheck:
+      noraReasoningCompassRehearsal.allHaveRiskCheck,
+    noraReasoningCompassRehearsalAllHaveOperationalClose:
+      noraReasoningCompassRehearsal.allHaveOperationalClose,
+    noraReasoningCompassRehearsalAllProtectTruthWhenNeeded:
+      noraReasoningCompassRehearsal.allProtectTruthWhenNeeded,
+    noraReasoningCompassRehearsalWarnings:
+      noraReasoningCompassRehearsal.warnings,
+    noraReasoningCompassRehearsalSummary:
+      noraReasoningCompassRehearsal.summary,
     noraAnswerQualityRehearsalUsed: noraAnswerQualityRehearsal.shouldUse,
     noraAnswerQualityRehearsalVersion: noraAnswerQualityRehearsal.version,
     noraAnswerQualityRehearsalTenantId: noraAnswerQualityRehearsal.tenantId,
@@ -1417,6 +1450,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraDirectorResponsePlan.promptBlock,
       noraAnswerQualityContract.promptBlock,
       noraReasoningCompass.promptBlock,
+      noraReasoningCompassRehearsal.promptBlock,
       noraAnswerQualityRehearsal.promptBlock,
       noraDirectorResponsePlanProbe.promptBlock,
       noraOwnerOperatingResponseContractProbe.promptBlock,
@@ -2352,6 +2386,34 @@ export function buildRightHemispherePromptPayloadMeta(
     noraReasoningCompassProtectsTruth:
       payload.noraReasoningCompassProtectsTruth,
     noraReasoningCompassSummary: payload.noraReasoningCompassSummary,
+    noraReasoningCompassRehearsalUsed:
+      payload.noraReasoningCompassRehearsalUsed,
+    noraReasoningCompassRehearsalVersion:
+      payload.noraReasoningCompassRehearsalVersion,
+    noraReasoningCompassRehearsalTenantId:
+      payload.noraReasoningCompassRehearsalTenantId,
+    noraReasoningCompassRehearsalVerdict:
+      payload.noraReasoningCompassRehearsalVerdict,
+    noraReasoningCompassRehearsalCheckedCases:
+      payload.noraReasoningCompassRehearsalCheckedCases,
+    noraReasoningCompassRehearsalPassedCases:
+      payload.noraReasoningCompassRehearsalPassedCases,
+    noraReasoningCompassRehearsalWarningCases:
+      payload.noraReasoningCompassRehearsalWarningCases,
+    noraReasoningCompassRehearsalAllHavePosition:
+      payload.noraReasoningCompassRehearsalAllHavePosition,
+    noraReasoningCompassRehearsalAllHaveCriterion:
+      payload.noraReasoningCompassRehearsalAllHaveCriterion,
+    noraReasoningCompassRehearsalAllHaveRiskCheck:
+      payload.noraReasoningCompassRehearsalAllHaveRiskCheck,
+    noraReasoningCompassRehearsalAllHaveOperationalClose:
+      payload.noraReasoningCompassRehearsalAllHaveOperationalClose,
+    noraReasoningCompassRehearsalAllProtectTruthWhenNeeded:
+      payload.noraReasoningCompassRehearsalAllProtectTruthWhenNeeded,
+    noraReasoningCompassRehearsalWarnings:
+      payload.noraReasoningCompassRehearsalWarnings,
+    noraReasoningCompassRehearsalSummary:
+      payload.noraReasoningCompassRehearsalSummary,
     noraAnswerQualityRehearsalUsed:
       payload.noraAnswerQualityRehearsalUsed,
     noraAnswerQualityRehearsalVersion:
@@ -3480,6 +3542,34 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraReasoningCompassProtectsTruth,
     nora_reasoning_compass_summary:
       payload.noraReasoningCompassSummary,
+    nora_reasoning_compass_rehearsal_used:
+      payload.noraReasoningCompassRehearsalUsed,
+    nora_reasoning_compass_rehearsal_version:
+      payload.noraReasoningCompassRehearsalVersion,
+    nora_reasoning_compass_rehearsal_tenant_id:
+      payload.noraReasoningCompassRehearsalTenantId,
+    nora_reasoning_compass_rehearsal_verdict:
+      payload.noraReasoningCompassRehearsalVerdict,
+    nora_reasoning_compass_rehearsal_checked_cases:
+      payload.noraReasoningCompassRehearsalCheckedCases,
+    nora_reasoning_compass_rehearsal_passed_cases:
+      payload.noraReasoningCompassRehearsalPassedCases,
+    nora_reasoning_compass_rehearsal_warning_cases:
+      payload.noraReasoningCompassRehearsalWarningCases,
+    nora_reasoning_compass_rehearsal_all_have_position:
+      payload.noraReasoningCompassRehearsalAllHavePosition,
+    nora_reasoning_compass_rehearsal_all_have_criterion:
+      payload.noraReasoningCompassRehearsalAllHaveCriterion,
+    nora_reasoning_compass_rehearsal_all_have_risk_check:
+      payload.noraReasoningCompassRehearsalAllHaveRiskCheck,
+    nora_reasoning_compass_rehearsal_all_have_operational_close:
+      payload.noraReasoningCompassRehearsalAllHaveOperationalClose,
+    nora_reasoning_compass_rehearsal_all_protect_truth_when_needed:
+      payload.noraReasoningCompassRehearsalAllProtectTruthWhenNeeded,
+    nora_reasoning_compass_rehearsal_warnings:
+      payload.noraReasoningCompassRehearsalWarnings,
+    nora_reasoning_compass_rehearsal_summary:
+      payload.noraReasoningCompassRehearsalSummary,
     nora_answer_quality_rehearsal_used:
       payload.noraAnswerQualityRehearsalUsed,
     nora_answer_quality_rehearsal_version:

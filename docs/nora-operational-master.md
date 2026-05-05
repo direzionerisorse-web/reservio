@@ -1042,3 +1042,13 @@ Step serio aperto in `N.labor.rules.1`:
 - Il blocco non aggiunge dati, fonti, memoria, azioni o scritture: ordina solo il ragionamento visibile di Nora.
 - Vincoli: nessuna UI, nessun DB/schema, nessun planner write, nessuna fonte lavoro, nessun POS Bridge, nessun Supabase hardening, nessun cambio a `3_groq_and_rag.ts`.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Reasoning Compass Rehearsal
+- Step Nora chiuso localmente: `N.reasoning.compass.rehearsal.1`.
+- Obiettivo: rendere verificabile la bussola di ragionamento finale su casi da titolare: scelta linea, criterio operativo, formazione staff, presidio regolato e riordino del caos.
+- Nuovo helper dedicato: `app/api/assistant_v7/assistant_nora_reasoning_compass_rehearsal.ts`.
+- La rehearsal controlla posizione, criterio, rischio, chiusura operativa e confine di verita quando serve.
+- `assistant_right_hemisphere_runtime.ts` aggiunge `NORA_REASONING_COMPASS_REHEARSAL` al prompt e porta il verdict nei meta/log come `noraReasoningCompassRehearsal*`.
+- Il blocco non aggiunge dati, fonti, memoria, azioni o scritture: prova solo la qualita del ragionamento visibile.
+- Vincoli: nessuna UI, DB/schema, planner write, fonti lavoro, POS Bridge, Supabase hardening, nessun cambio a `3_groq_and_rag.ts`.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

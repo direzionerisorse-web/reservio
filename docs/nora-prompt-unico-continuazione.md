@@ -873,3 +873,24 @@ Nota Nora Reasoning Compass del 2026-05-05:
 - non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Reasoning Compass Rehearsal del 2026-05-05:
+- Step chiuso localmente: `N.reasoning.compass.rehearsal.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_reasoning_compass_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve una rehearsal della bussola di ragionamento finale, con 5 casi: scelta linea del titolare, spiegazione del criterio, formazione staff, presidio regolato e riordino del caos.
+- Il prompt riceve `NORA_REASONING_COMPASS_REHEARSAL`; meta/log espongono `noraReasoningCompassRehearsal*`.
+- La rehearsal controlla posizione, criterio, rischio, chiusura operativa e confine di verita quando serve.
+- Non aggiunge dati, fonti o azioni: aiuta Nora a ragionare meglio prima della risposta visibile.
+- Vincoli:
+- non toccare UI, DB/schema, fonti lavoro, POS Bridge, planner write o Supabase hardening.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
