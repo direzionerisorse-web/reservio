@@ -247,7 +247,8 @@ const VOICE_AUTO_SEND_DELAY_MS = 2000;
 const SPEECH_RESUME_GUARD_MS = 1100;
 const WAKE_WORD_VARIANTS = ["nora", "norah"];
 const ASSISTANT_WIDGET_SESSION_KEY = "wepax:assistant-widget:session";
-const ASSISTANT_WIDGET_SESSION_FALLBACK_KEY = "wepax:assistant-widget:session:last";
+const ASSISTANT_WIDGET_SESSION_FALLBACK_KEY =
+  "wepax:assistant-widget:session:last";
 const ASSISTANT_WIDGET_FLOATING_POSITION_KEY =
   "wepax:assistant-widget:floating-position:v1";
 const ASSISTANT_WIDGET_VOICE_NAME_KEY = "wepax:nora:voice-name:v1";
@@ -395,8 +396,7 @@ function buildAssistantRecentTurn(args: {
     deriveAssistantPriorityLabel({
       intentLabel,
       uiContext: args.uiContext,
-    }) ||
-    compactThreadCarryText(args.previousTurn?.currentPriority, 160);
+    }) || compactThreadCarryText(args.previousTurn?.currentPriority, 160);
   const lastMicroGoal =
     compactAssistantCarryText(args.userMessage, 180) ||
     compactThreadCarryText(args.previousTurn?.lastMicroGoal, 180);
@@ -446,7 +446,8 @@ function buildAssistantOperationalSnapshot(args: {
       ? (taskState.nextUsefulAction as Record<string, unknown>)
       : null;
   const firstPendingQuestion =
-    Array.isArray(taskState?.pendingQuestions) && taskState.pendingQuestions.length > 0
+    Array.isArray(taskState?.pendingQuestions) &&
+    taskState.pendingQuestions.length > 0
       ? taskState.pendingQuestions[0]
       : null;
   const primaryPendingQuestion =
@@ -516,7 +517,8 @@ function buildAssistantOperationalSnapshot(args: {
   const changedStep =
     sameTaskBlock &&
     currentStepLabel &&
-    currentStepLabel !== compactThreadCarryText(previousSnapshot?.currentStep, 120);
+    currentStepLabel !==
+      compactThreadCarryText(previousSnapshot?.currentStep, 120);
   const changedAction =
     sameTaskBlock &&
     nextUsefulActionLabel &&
@@ -569,10 +571,8 @@ function buildAssistantOperationalSnapshot(args: {
         ? constraintLabels
         : previousSnapshot?.constraintLabels || [],
     timeframe:
-      compactThreadCarryText(
-        taskAgenda?.timeframe || entityRef?.timeframe,
-        40,
-      ) || compactThreadCarryText(previousSnapshot?.timeframe, 40),
+      compactThreadCarryText(taskAgenda?.timeframe || entityRef?.timeframe, 40) ||
+      compactThreadCarryText(previousSnapshot?.timeframe, 40),
     serviceMoment:
       compactThreadCarryText(
         taskAgenda?.serviceMoment || entityRef?.serviceMoment,
@@ -706,15 +706,10 @@ function sanitizeMessageActionForChat(action: any): AssistantAction | undefined 
 
 function wakeWordRegex() {
   const variants = Array.from(
-    new Set(
-      [WAKE_WORD, ...WAKE_WORD_VARIANTS].map((x) => normalizeSpeechText(x)),
-    ),
+    new Set([WAKE_WORD, ...WAKE_WORD_VARIANTS].map((x) => normalizeSpeechText(x))),
   ).filter(Boolean);
 
-  return new RegExp(
-    `\\b(?:${variants.map(escapeRegExp).join("|")})\\b`,
-    "i",
-  );
+  return new RegExp(`\\b(?:${variants.map(escapeRegExp).join("|")})\\b`, "i");
 }
 
 function transcriptHasWakeWord(input: string) {
@@ -748,25 +743,9 @@ function normalizeAssistantContinuationText(value: unknown) {
     .trim();
 }
 
-function isPrintableHospitalityChecklistFollowUp(message: string) {
-  const text = normalizeAssistantContinuationText(message);
-
-  if (!text) return false;
-
-  const hasConfirmOrAction =
-    /\b(si|sì|ok|va bene|procedi|fai|falla|fallo|prepara|preparala|preparami|trasforma|trasformala|crea|creala|fammi)\b/.test(
-      text,
-    );
-
-  const hasPrintableSignal =
-    /\b(stampabile|stampa|stampare|operativa|operativo|checklist|checklista|spunte|responsabile|reparto|reparti)\b/.test(
-      text,
-    );
-
-  return hasConfirmOrAction && hasPrintableSignal;
-}
-
-function lastAssistantMessageMentionsHospitalityChecklist(messages: ChatMessage[]) {
+function lastAssistantMessageMentionsHospitalityChecklist(
+  messages: ChatMessage[],
+) {
   const lastAssistant = [...messages]
     .reverse()
     .find((msg) => msg.role === "assistant" && msg.kind === "normal");
@@ -775,15 +754,59 @@ function lastAssistantMessageMentionsHospitalityChecklist(messages: ChatMessage[
 
   if (!text) return false;
 
-  return (
-    text.includes("accoglienza") &&
-    (text.includes("checklist") ||
-      text.includes("sala e accoglienza") ||
-      text.includes("versione piu operativa") ||
-      text.includes("versione piu operativa e stampabile") ||
-      text.includes("ogni cliente deve ricevere"))
-  );
+  const talksAboutHospitality =
+    text.includes("accoglienza") ||
+    text.includes("hospitality") ||
+    text.includes("cliente") ||
+    text.includes("clienti") ||
+    text.includes("sala");
+
+  const offeredChecklist =
+    text.includes("checklist") ||
+    text.includes("sala e accoglienza") ||
+    text.includes("versione piu operativa") ||
+    text.includes("versione piu operativa e stampabile") ||
+    text.includes("ogni cliente deve ricevere") ||
+    text.includes("gesto di riconoscimento") ||
+    text.includes("prima dell arrivo") ||
+    text.includes("ingresso") ||
+    text.includes("attesa") ||
+    text.includes("dopo visita");
+
+  return talksAboutHospitality && offeredChecklist;
 }
+
+function detectHospitalityChecklistFollowUp(message: string) {
+  const text = normalizeAssistantContinuationText(message);
+
+  const hasConfirmOrAction =
+    /\b(si|ok|va bene|procedi|fai|falla|fallo|prepara|preparala|preparami|trasforma|trasformala|crea|creala|fammi|scrivi|scrivila)\b/.test(
+      text,
+    );
+
+  const hasChecklistSignal =
+    /\b(checklist|checklista|lista|procedura|guida|standard|spunte|responsabile|reparto|reparti)\b/.test(
+      text,
+    );
+
+  const hasPrintableSignal =
+    /\b(stampabile|stampa|stampare|operativa|operativo|spunte|responsabile|reparto|reparti)\b/.test(
+      text,
+    );
+
+  const isVeryShortConfirmation =
+    /^(si|ok|va bene|procedi|prepara|preparala|falla|fallo)(\s+(ok|pure|si|bene|checklist|checklista|stampabile|operativa|operativo|versione|piu)){0,8}$/.test(
+      text,
+    );
+
+  return {
+    wantsChecklist:
+      hasConfirmOrAction && (hasChecklistSignal || isVeryShortConfirmation),
+    wantsPrintableChecklist:
+      hasConfirmOrAction && (hasPrintableSignal || text.includes("stampabile")),
+  };
+}
+
 
 function buildPrintableHospitalityChecklistContent() {
   return [
@@ -948,6 +971,7 @@ function buildAssistantWidgetSessionStorageKey(restaurantId?: string | null) {
   const rid = String(restaurantId || "").trim() || "none";
   return `${ASSISTANT_WIDGET_SESSION_KEY}:${rid}`;
 }
+
 function readAssistantDockState(): AssistantDockState {
   if (typeof window === "undefined") return "avatar";
 
@@ -1204,8 +1228,7 @@ function buildQuickActionAssistantCopy(action: QuickAction) {
     case "/admin/ops-audio":
       return buildGuidedAssistantNote({
         intro: "Ti apro Audio AI.",
-        whatYouFind:
-          "strumenti vocali e funzioni collegate alla parte audio",
+        whatYouFind: "strumenti vocali e funzioni collegate alla parte audio",
         whyNow:
           "è utile se devi testare o usare il canale voce in modo operativo",
         lookNow: "strumento vocale attivo e funzioni disponibili subito",
@@ -1243,8 +1266,7 @@ function buildQuickActionAssistantCopy(action: QuickAction) {
     case "/admin/marketing":
       return buildGuidedAssistantNote({
         intro: "Ti apro Marketing.",
-        whatYouFind:
-          "comunicazioni, iniziative e attività rivolte ai clienti",
+        whatYouFind: "comunicazioni, iniziative e attività rivolte ai clienti",
         whyNow:
           "serve quando vuoi leggere o preparare una leva verso il cliente",
         lookNow: "attività aperte e comunicazione che merita attenzione",
@@ -1305,9 +1327,7 @@ function sanitizeUiContext(ctx: AssistantUiContext): AssistantUiContext {
                 .filter(Boolean)
                 .slice(0, 12)
             : null,
-          excerpt: ctx.doc.excerpt
-            ? String(ctx.doc.excerpt).slice(0, 1200)
-            : null,
+          excerpt: ctx.doc.excerpt ? String(ctx.doc.excerpt).slice(0, 1200) : null,
         }
       : undefined,
   };
@@ -1720,7 +1740,9 @@ export default function AssistantWidget() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (restoredAssistantStateKeyRef.current === assistantSessionStorageKey) return;
+    if (restoredAssistantStateKeyRef.current === assistantSessionStorageKey) {
+      return;
+    }
 
     restoredAssistantStateKeyRef.current = assistantSessionStorageKey;
 
@@ -1756,7 +1778,9 @@ export default function AssistantWidget() {
             const safeRole: ChatMessage["role"] =
               msg.role === "user" ? "user" : "assistant";
             const safeKind: ChatMessage["kind"] =
-              msg.kind === "welcome" || msg.kind === "help" || msg.kind === "normal"
+              msg.kind === "welcome" ||
+              msg.kind === "help" ||
+              msg.kind === "normal"
                 ? msg.kind
                 : "normal";
 
@@ -1775,28 +1799,28 @@ export default function AssistantWidget() {
               action: sanitizeMessageActionForChat(msg.action),
               navigateTo:
                 typeof msg.navigateTo === "string" ? msg.navigateTo : null,
-             meta:
-  msg.meta && typeof msg.meta === "object"
-    ? {
-        ...(msg.meta as Record<string, unknown>),
-        usedLLM: !!msg.meta.usedLLM,
-        usedRAG: !!msg.meta.usedRAG,
-        parsedIntent:
-          typeof msg.meta.parsedIntent === "string"
-            ? msg.meta.parsedIntent
-            : undefined,
-        confidence:
-          typeof msg.meta.confidence === "number" &&
-          Number.isFinite(msg.meta.confidence)
-            ? msg.meta.confidence
-            : undefined,
-        latencyMs:
-          typeof msg.meta.latencyMs === "number" &&
-          Number.isFinite(msg.meta.latencyMs)
-            ? msg.meta.latencyMs
-            : undefined,
-      }
-    : undefined,
+              meta:
+                msg.meta && typeof msg.meta === "object"
+                  ? {
+                      ...(msg.meta as Record<string, unknown>),
+                      usedLLM: !!msg.meta.usedLLM,
+                      usedRAG: !!msg.meta.usedRAG,
+                      parsedIntent:
+                        typeof msg.meta.parsedIntent === "string"
+                          ? msg.meta.parsedIntent
+                          : undefined,
+                      confidence:
+                        typeof msg.meta.confidence === "number" &&
+                        Number.isFinite(msg.meta.confidence)
+                          ? msg.meta.confidence
+                          : undefined,
+                      latencyMs:
+                        typeof msg.meta.latencyMs === "number" &&
+                        Number.isFinite(msg.meta.latencyMs)
+                          ? msg.meta.latencyMs
+                          : undefined,
+                    }
+                  : undefined,
             };
           })
           .slice(-40);
@@ -1816,7 +1840,14 @@ export default function AssistantWidget() {
 
   useEffect(() => {
     persistAssistantSession();
-  }, [persistAssistantSession, open, widthMode, viewMode, showUtilityBar, messages]);
+  }, [
+    persistAssistantSession,
+    open,
+    widthMode,
+    viewMode,
+    showUtilityBar,
+    messages,
+  ]);
 
   useEffect(() => {
     setMessages((prev) => {
@@ -1858,9 +1889,7 @@ export default function AssistantWidget() {
       const preferredVoiceNames = allVoiceNames.filter((voiceName) =>
         isPreferredNoraBrowserVoice(voiceName),
       );
-      const voiceNames = preferredVoiceNames.length
-        ? preferredVoiceNames
-        : [];
+      const voiceNames = preferredVoiceNames.length ? preferredVoiceNames : [];
 
       setAvailableVoiceNames(voiceNames);
     };
@@ -1878,6 +1907,7 @@ export default function AssistantWidget() {
     const onLocalVoiceChanged = () => {
       syncLocalVoice();
     };
+
     window.speechSynthesis?.addEventListener?.(
       "voiceschanged",
       onLocalVoiceChanged as EventListener,
@@ -2095,9 +2125,10 @@ export default function AssistantWidget() {
       const sourceState = safeStr(meta.noraLaborInterviewBandsSourceState);
       const rowsCount = Number(meta.noraLaborInterviewBandsRowsCount || 0);
       const weeklyHoursRaw = Number(meta.noraLaborInterviewBandsWeeklyHours || 0);
-      const weeklyHours = Number.isFinite(weeklyHoursRaw) && weeklyHoursRaw > 0
-        ? String(Math.round(weeklyHoursRaw))
-        : "";
+      const weeklyHours =
+        Number.isFinite(weeklyHoursRaw) && weeklyHoursRaw > 0
+          ? String(Math.round(weeklyHoursRaw))
+          : "";
 
       if (!rid || !level || sourceState !== "ready" || rowsCount <= 0) {
         notifyAssistantAction(
@@ -2147,7 +2178,9 @@ export default function AssistantWidget() {
         const blob = await res.blob();
         const disposition = res.headers.get("content-disposition") || "";
         const filenameMatch = disposition.match(/filename="([^"]+)"/i);
-        const fallbackName = `scheda_assunzione_${level}${weeklyHours ? `_${weeklyHours}h` : "_fasce"}.${format}`;
+        const fallbackName = `scheda_assunzione_${level}${
+          weeklyHours ? `_${weeklyHours}h` : "_fasce"
+        }.${format}`;
         const filename = filenameMatch?.[1] || fallbackName;
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -2160,9 +2193,7 @@ export default function AssistantWidget() {
 
         notifyAssistantAction(
           "success",
-          format === "csv"
-            ? "Scheda Excel pronta."
-            : "Scheda Word pronta.",
+          format === "csv" ? "Scheda Excel pronta." : "Scheda Word pronta.",
         );
       } catch (err: any) {
         notifyAssistantAction(
@@ -2538,16 +2569,26 @@ export default function AssistantWidget() {
     [feedbackByMsgId, pathname, restaurantId, sendFeedback],
   );
 
-  const sendMessage = useCallback(
+    const sendMessage = useCallback(
     async (rawText: string) => {
       const trimmed = rawText.trim();
       if (!trimmed || loading) return;
 
-            if (
-        isPrintableHospitalityChecklistFollowUp(trimmed) &&
-        lastAssistantMessageMentionsHospitalityChecklist(messagesRef.current)
-      ) {
+      const hospitalityChecklistFollowUp =
+  detectHospitalityChecklistFollowUp(trimmed);
+
+if (
+  hospitalityChecklistFollowUp.wantsPrintableChecklist &&
+  lastAssistantMessageMentionsHospitalityChecklist(messagesRef.current)
+) {
         clearVoiceAutoSendTimer();
+
+        try {
+          abortControllerRef.current?.abort?.();
+        } catch {
+          //
+        }
+
         justSentRef.current = true;
 
         const userMsg: ChatMessage = {
@@ -2577,18 +2618,20 @@ export default function AssistantWidget() {
         messagesRef.current = nextMessages;
         setMessages(nextMessages);
 
+        const uiContext = sanitizeUiContext({
+          pathname: pathname || "",
+          pageKey: derivePageKey(pathname),
+          moduleKey: deriveModuleKey(pathname),
+          source: "widget",
+          inputMode: sendInputModeRef.current === "voice" ? "voice" : "text",
+        });
+
         threadStateRef.current = {
           ...threadStateRef.current,
           recentTurn: buildAssistantRecentTurn({
             userMessage: trimmed,
             assistantMessage: aiContent,
-            uiContext: sanitizeUiContext({
-              pathname: pathname || "",
-              pageKey: derivePageKey(pathname),
-              moduleKey: deriveModuleKey(pathname),
-              source: "widget",
-              inputMode: "text",
-            }),
+            uiContext,
             meta: aiMsg.meta,
             previousTurn: threadStateRef.current.recentTurn,
           }),
@@ -2607,6 +2650,7 @@ export default function AssistantWidget() {
         inputValueRef.current = "";
         voiceDraftRef.current = "";
         inputOriginRef.current = "text";
+        sendInputModeRef.current = "text";
         setVoiceSessionActive(false);
         setVoiceSessionStatus(autoListenRef.current ? "ready" : "idle");
 
@@ -2661,6 +2705,7 @@ export default function AssistantWidget() {
             inputValueRef.current = "";
             voiceDraftRef.current = "";
             inputOriginRef.current = "text";
+            sendInputModeRef.current = "text";
             setVoiceSessionActive(false);
             setVoiceSessionStatus(autoListenRef.current ? "ready" : "idle");
             return;
@@ -2692,6 +2737,7 @@ export default function AssistantWidget() {
         inputValueRef.current = "";
         voiceDraftRef.current = "";
         inputOriginRef.current = "text";
+        sendInputModeRef.current = "text";
         setVoiceSessionActive(false);
         setVoiceSessionStatus(autoListenRef.current ? "ready" : "idle");
         return;
@@ -2842,12 +2888,12 @@ export default function AssistantWidget() {
         }
 
         const assistantResponseMeta = getAssistantResponseMeta(data);
-const assistantResponseAction = getAssistantResponseAction(data);
-const assistantResponseNavigateTo = getAssistantResponseNavigateTo(data);
+        const assistantResponseAction = getAssistantResponseAction(data);
+        const assistantResponseNavigateTo = getAssistantResponseNavigateTo(data);
 
-let aiContent =
-  getAssistantResponseAnswer(data) ||
-  "Non ho una risposta pronta. Riprova tra pochi secondi.";
+        let aiContent =
+          getAssistantResponseAnswer(data) ||
+          "Non ho una risposta pronta. Riprova tra pochi secondi.";
 
         if (isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)) {
           const docsAnswer = await tryAskDocsFallback();
@@ -2857,44 +2903,44 @@ let aiContent =
         }
 
         threadStateRef.current = {
-  flowSuggested:
-    assistantResponseMeta.flowSuggested &&
-    typeof assistantResponseMeta.flowSuggested === "object"
-      ? assistantResponseMeta.flowSuggested
-      : undefined,
-  recentTurn: buildAssistantRecentTurn({
-    userMessage: trimmed,
-    assistantMessage: aiContent,
-    uiContext,
-    meta: hasAssistantMeta(assistantResponseMeta)
-      ? assistantResponseMeta
-      : null,
-    previousTurn: threadStateRef.current.recentTurn,
-  }),
-  operationalSnapshot: buildAssistantOperationalSnapshot({
-    meta: hasAssistantMeta(assistantResponseMeta)
-      ? assistantResponseMeta
-      : null,
-    previousSnapshot: threadStateRef.current.operationalSnapshot,
-  }),
-};
+          flowSuggested:
+            assistantResponseMeta.flowSuggested &&
+            typeof assistantResponseMeta.flowSuggested === "object"
+              ? assistantResponseMeta.flowSuggested
+              : undefined,
+          recentTurn: buildAssistantRecentTurn({
+            userMessage: trimmed,
+            assistantMessage: aiContent,
+            uiContext,
+            meta: hasAssistantMeta(assistantResponseMeta)
+              ? assistantResponseMeta
+              : null,
+            previousTurn: threadStateRef.current.recentTurn,
+          }),
+          operationalSnapshot: buildAssistantOperationalSnapshot({
+            meta: hasAssistantMeta(assistantResponseMeta)
+              ? assistantResponseMeta
+              : null,
+            previousSnapshot: threadStateRef.current.operationalSnapshot,
+          }),
+        };
 
         replaceAssistantPlaceholder(aiContent, {
-  action: sanitizeMessageActionForChat(assistantResponseAction),
-  navigateTo: assistantResponseNavigateTo,
-  meta: hasAssistantMeta(assistantResponseMeta)
-    ? assistantResponseMeta
-    : undefined,
-});
+          action: sanitizeMessageActionForChat(assistantResponseAction),
+          navigateTo: assistantResponseNavigateTo,
+          meta: hasAssistantMeta(assistantResponseMeta)
+            ? assistantResponseMeta
+            : undefined,
+        });
 
         await speakIfEnabled(aiContent);
         await logInteraction(trimmed, aiContent);
 
         if (
-  assistantResponseAction &&
-  !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)
-) {
-  const action = assistantResponseAction as any;
+          assistantResponseAction &&
+          !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)
+        ) {
+          const action = assistantResponseAction as any;
 
           if (action.type === "navigate" && action.target) {
             navigate(action.target);
@@ -2922,8 +2968,8 @@ let aiContent =
                 : "";
 
             const metaAny = assistantResponseMeta as
-  | { whatsappManualUrl?: string | null }
-  | undefined;
+              | { whatsappManualUrl?: string | null }
+              | undefined;
 
             const metaUrl =
               typeof metaAny?.whatsappManualUrl === "string" &&
@@ -3013,7 +3059,7 @@ let aiContent =
     ],
   );
 
-  const commitVoiceAutoSend = useCallback(async () => {
+    const commitVoiceAutoSend = useCallback(async () => {
     const draft = String(
       voiceDraftRef.current || inputValueRef.current || "",
     ).trim();
@@ -3562,8 +3608,7 @@ let aiContent =
     },
   ];
 
-  const panelWidthClass =
-    widthMode === "wide" ? "w-[920px]" : "w-[748px]";
+  const panelWidthClass = widthMode === "wide" ? "w-[920px]" : "w-[748px]";
 
   const voiceUi = useMemo(() => {
     return buildAssistantVoiceUi({
@@ -3650,14 +3695,17 @@ let aiContent =
         try {
           pointerTarget?.setPointerCapture?.(pointerId);
         } catch {
-          // L'elemento può essere già stato smontato o il puntatore rilasciato.
+          //
         }
       }, ASSISTANT_WIDGET_LONG_PRESS_MS);
     };
 
   const handleAssistantTriggerPointerMove: PointerEventHandler<HTMLDivElement> =
     (event) => {
-      if (assistantLongPressTimerRef.current != null && !assistantDragRef.current) {
+      if (
+        assistantLongPressTimerRef.current != null &&
+        !assistantDragRef.current
+      ) {
         const pending = assistantLongPressStartRef.current;
         const deltaX = pending ? Math.abs(event.clientX - pending.startX) : 0;
         const deltaY = pending ? Math.abs(event.clientY - pending.startY) : 0;
@@ -3715,13 +3763,12 @@ let aiContent =
   };
 
   const hideAssistantToTab = () => {
-  setDockState("hidden");
-};
+    setDockState("hidden");
+  };
 
-const restoreAssistantAvatar = () => {
-  setDockState("avatar");
-};
-
+  const restoreAssistantAvatar = () => {
+    setDockState("avatar");
+  };
 
   const handleAssistantTriggerOpen = () => {
     if (suppressAssistantOpenClickRef.current) {
@@ -3774,18 +3821,18 @@ const restoreAssistantAvatar = () => {
               <div className="relative h-[108px] w-[88px]">
                 <div className="absolute inset-x-3 bottom-1 h-7 rounded-full bg-black/28 blur-xl transition-opacity group-hover:opacity-80" />
                 <Image
-                src="/avatars/nora.png"
-                alt={ASSISTANT_NAME}
-                fill
-                priority
-                sizes="88px"
-                draggable={false}
-                className={`select-none object-contain transition-all duration-200 ${
-                  restaurantId
-                    ? "opacity-95 drop-shadow-[0_14px_28px_rgba(0,0,0,0.30)] group-hover:scale-[1.035] group-hover:opacity-100"
-                    : "opacity-55 grayscale-[0.08] drop-shadow-[0_10px_20px_rgba(0,0,0,0.22)]"
-                }`}
-              />
+                  src="/avatars/nora.png"
+                  alt={ASSISTANT_NAME}
+                  fill
+                  priority
+                  sizes="88px"
+                  draggable={false}
+                  className={`select-none object-contain transition-all duration-200 ${
+                    restaurantId
+                      ? "opacity-95 drop-shadow-[0_14px_28px_rgba(0,0,0,0.30)] group-hover:scale-[1.035] group-hover:opacity-100"
+                      : "opacity-55 grayscale-[0.08] drop-shadow-[0_10px_20px_rgba(0,0,0,0.22)]"
+                  }`}
+                />
                 {unseenCount > 0 ? (
                   <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full border border-white/30 bg-amber-400 px-1 text-[10px] font-bold text-slate-950 shadow-lg">
                     {unseenCount > 9 ? "9+" : unseenCount}
@@ -3816,7 +3863,7 @@ const restoreAssistantAvatar = () => {
               onClick={handleAssistantTriggerOpen}
               aria-label={`Apri ${ASSISTANT_NAME}`}
               title={`Apri ${ASSISTANT_NAME}`}
-              className="relative flex h-14 w-8 items-center justify-center rounded-l-2xl border border-amber-200/18 bg-slate-950/45 text-[11px] font-bold text-amber-100/50 shadow-[0_18px_45px_rgba(0,0,0,0.28)] backdrop-blur-md opacity-35 transition-all duration-200 hover:w-10 hover:bg-slate-950/80 hover:text-amber-100 hover:opacity-100"
+              className="relative flex h-14 w-8 items-center justify-center rounded-l-2xl border border-amber-200/18 bg-slate-950/45 text-[11px] font-bold text-amber-100/50 opacity-35 shadow-[0_18px_45px_rgba(0,0,0,0.28)] backdrop-blur-md transition-all duration-200 hover:w-10 hover:bg-slate-950/80 hover:text-amber-100 hover:opacity-100"
             >
               N
               {unseenCount > 0 ? (
@@ -3951,6 +3998,7 @@ const restoreAssistantAvatar = () => {
           width: 8px;
           height: 8px;
         }
+
         .custom-scroll::-webkit-scrollbar-thumb {
           background: linear-gradient(
             to bottom,
@@ -3961,6 +4009,7 @@ const restoreAssistantAvatar = () => {
           border: 2px solid transparent;
           background-clip: padding-box;
         }
+
         .custom-scroll::-webkit-scrollbar-track {
           background: transparent;
         }
