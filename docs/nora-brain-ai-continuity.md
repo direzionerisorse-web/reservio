@@ -967,3 +967,16 @@ Continuity note Nora Collaborative Voice 2026-05-05:
 - Il blocco non aggiunge fatti, fonti, memoria, procedure, azioni o permessi: governa solo voce, continuita, postura e chiusura operativa.
 - Nessun cambio a `3_groq_and_rag.ts`, UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Source Hierarchy 2026-05-05:
+- `N.web.source_hierarchy.1` chiuso localmente.
+- La bozza "Nora Web" viene assorbita come fondazione stabile: WePAX decide, Nora capisce, il web integra solo quando serve e solo con fonti dichiarate.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_source_hierarchy.ts`
+- `app/api/assistant_v7/assistant_nora_source_hierarchy_rehearsal.ts`
+- Scopo: dare a Nora una gerarchia fonti unica e leggibile tra dati WePAX, memoria operativa, docs/procedure tenant, fonti governate/revisionate, fonti web dichiarate e mestiere generale non citabile.
+- `assistant_right_hemisphere_runtime.ts` inserisce i blocchi nel prompt e porta meta/log `noraSourceHierarchy*` e `noraSourceHierarchyRehearsal*`.
+- La rehearsal prova 5 casi: WePAX prima del web, procedura tenant separata da normativa, tema regolato senza fonte, web come supporto esterno e mestiere generale non citabile.
+- Questo step non apre ricerca web libera, endpoint dedicati, storico fonti o UI; prepara il contratto prima del gateway.
+- Nessun cambio a `3_groq_and_rag.ts`, UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
+- Controlli lasciati all'utente.

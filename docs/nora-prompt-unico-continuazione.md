@@ -1036,3 +1036,25 @@ Nota Nora Collaborative Voice del 2026-05-05:
 - nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Source Hierarchy del 2026-05-05:
+- Step chiuso localmente: `N.web.source_hierarchy.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_source_hierarchy.ts`
+- `app/api/assistant_v7/assistant_nora_source_hierarchy_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve `NORA_SOURCE_HIERARCHY` con la formula: WePAX decide, Nora capisce, il web integra solo quando serve e solo con fonti dichiarate.
+- La gerarchia fonti ora e esplicita: dati WePAX, memoria operativa, docs/procedure interne, fonti governate, fonti web dichiarate, mestiere generale non citabile.
+- Il prompt riceve anche `NORA_SOURCE_HIERARCHY_REHEARSAL`; meta/log espongono `noraSourceHierarchy*` e `noraSourceHierarchyRehearsal*`.
+- Su domande con dati del locale, Nora deve usare WePAX prima del web. Su fonti esterne deve dichiarare l'origine. Su temi sensibili resta prudente senza fonte governata, ufficiale o referente competente.
+- Vincoli:
+- nessun gateway web, scraping, salvataggio, promozione fonti, UI, DB/schema, fonti lavoro, planner write, POS Bridge o Supabase hardening.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

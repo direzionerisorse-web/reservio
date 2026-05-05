@@ -19,6 +19,8 @@ import { buildNoraReasoningCompass } from "./assistant_nora_reasoning_compass";
 import { buildNoraReasoningCompassRehearsal } from "./assistant_nora_reasoning_compass_rehearsal";
 import { buildNoraResearchDialogue } from "./assistant_nora_research_dialogue";
 import { buildNoraResearchDialogueRehearsal } from "./assistant_nora_research_dialogue_rehearsal";
+import { buildNoraSourceHierarchy } from "./assistant_nora_source_hierarchy";
+import { buildNoraSourceHierarchyRehearsal } from "./assistant_nora_source_hierarchy_rehearsal";
 import { buildNoraStressPosture } from "./assistant_nora_stress_posture";
 import { buildNoraWebEvidenceState } from "./assistant_nora_web_evidence_state";
 import type { NoraWebContextResult } from "./assistant_nora_web_context";
@@ -220,6 +222,19 @@ export function buildRightHemispherePromptPayload(args: {
     webContext: args.noraWebContext,
     researchDialogue: noraResearchDialogue,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
+  });
+  const noraSourceHierarchy = buildNoraSourceHierarchy({
+    sourceGovernance: restaurantSourceGovernance,
+    controlledSources: controlledSourceIngestion,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
+    webEvidenceState: noraWebEvidenceState,
+    operationalSignalsUsed: args.operationalSignalsUsed,
+    directorContextUsed: args.directorContextUsed,
+    memoryContextCount: args.memoryContextItems?.length ?? 0,
+    memoryDayContextCount: args.memoryDayContextItems?.length ?? 0,
+  });
+  const noraSourceHierarchyRehearsal = buildNoraSourceHierarchyRehearsal({
+    restaurantId: args.restaurantId,
   });
   const restaurantRegulatedAdvisorRouting =
     buildNoraRestaurantRegulatedAdvisorRouting({
@@ -749,6 +764,65 @@ export function buildRightHemispherePromptPayload(args: {
     noraWebEvidenceStateVisibleLanguageSafe:
       noraWebEvidenceState.audit.visibleLanguageSafe,
     noraWebEvidenceStateSummary: noraWebEvidenceState.summary,
+    noraSourceHierarchyUsed: noraSourceHierarchy.shouldUse,
+    noraSourceHierarchyVersion: noraSourceHierarchy.version,
+    noraSourceHierarchyMode: noraSourceHierarchy.mode,
+    noraSourceHierarchyReason: noraSourceHierarchy.reason,
+    noraSourceHierarchyFormula: noraSourceHierarchy.formula,
+    noraSourceHierarchyActiveLevelKeys:
+      noraSourceHierarchy.activeLevelKeys,
+    noraSourceHierarchyAnswerDiscipline:
+      noraSourceHierarchy.answerDiscipline,
+    noraSourceHierarchyOriginLabels: noraSourceHierarchy.originLabels,
+    noraSourceHierarchyVerificationMoves:
+      noraSourceHierarchy.verificationMoves,
+    noraSourceHierarchyForbiddenMoves:
+      noraSourceHierarchy.forbiddenMoves,
+    noraSourceHierarchyAuditVerdict:
+      noraSourceHierarchy.audit.verdict,
+    noraSourceHierarchyAuditWarnings:
+      noraSourceHierarchy.audit.warnings,
+    noraSourceHierarchyAuditCheckedCases:
+      noraSourceHierarchy.audit.checkedCases,
+    noraSourceHierarchyWepaxComesFirst:
+      noraSourceHierarchy.audit.wepaxComesFirst,
+    noraSourceHierarchyWebStaysExternal:
+      noraSourceHierarchy.audit.webStaysExternal,
+    noraSourceHierarchyGeneralCraftNotEvidence:
+      noraSourceHierarchy.audit.generalCraftNotEvidence,
+    noraSourceHierarchyRegulatedNeedsGovernedOrOfficial:
+      noraSourceHierarchy.audit.regulatedNeedsGovernedOrOfficial,
+    noraSourceHierarchyVisibleOriginRequired:
+      noraSourceHierarchy.audit.visibleOriginRequired,
+    noraSourceHierarchyNoFakeCitation:
+      noraSourceHierarchy.audit.noFakeCitation,
+    noraSourceHierarchySummary: noraSourceHierarchy.summary,
+    noraSourceHierarchyRehearsalUsed:
+      noraSourceHierarchyRehearsal.shouldUse,
+    noraSourceHierarchyRehearsalVersion:
+      noraSourceHierarchyRehearsal.version,
+    noraSourceHierarchyRehearsalTenantId:
+      noraSourceHierarchyRehearsal.tenantId,
+    noraSourceHierarchyRehearsalVerdict:
+      noraSourceHierarchyRehearsal.verdict,
+    noraSourceHierarchyRehearsalCheckedCases:
+      noraSourceHierarchyRehearsal.checkedCases,
+    noraSourceHierarchyRehearsalPassedCases:
+      noraSourceHierarchyRehearsal.passedCases,
+    noraSourceHierarchyRehearsalWarningCases:
+      noraSourceHierarchyRehearsal.warningCases,
+    noraSourceHierarchyRehearsalAllWepaxFirst:
+      noraSourceHierarchyRehearsal.allWepaxFirst,
+    noraSourceHierarchyRehearsalAllWebExternal:
+      noraSourceHierarchyRehearsal.allWebExternal,
+    noraSourceHierarchyRehearsalAllRegulatedProtected:
+      noraSourceHierarchyRehearsal.allRegulatedProtected,
+    noraSourceHierarchyRehearsalAllNoFakeCitation:
+      noraSourceHierarchyRehearsal.allNoFakeCitation,
+    noraSourceHierarchyRehearsalWarnings:
+      noraSourceHierarchyRehearsal.warnings,
+    noraSourceHierarchyRehearsalSummary:
+      noraSourceHierarchyRehearsal.summary,
     restaurantRegulatedAdvisorRoutingUsed:
       restaurantRegulatedAdvisorRouting.shouldUse,
     restaurantRegulatedAdvisorRoutingVersion:
@@ -1652,6 +1726,8 @@ export function buildRightHemispherePromptPayload(args: {
       controlledSourceIngestion.promptBlock,
       restaurantSourceGovernance.promptBlock,
       restaurantSourceResponsePolicy.promptBlock,
+      noraSourceHierarchy.promptBlock,
+      noraSourceHierarchyRehearsal.promptBlock,
       restaurantWebSourceRehearsal.promptBlock,
       noraResearchDialogue.promptBlock,
       noraResearchDialogueRehearsal.promptBlock,
@@ -2085,6 +2161,66 @@ export function buildRightHemispherePromptPayloadMeta(
     noraWebEvidenceStateVisibleLanguageSafe:
       payload.noraWebEvidenceStateVisibleLanguageSafe,
     noraWebEvidenceStateSummary: payload.noraWebEvidenceStateSummary,
+    noraSourceHierarchyUsed: payload.noraSourceHierarchyUsed,
+    noraSourceHierarchyVersion: payload.noraSourceHierarchyVersion,
+    noraSourceHierarchyMode: payload.noraSourceHierarchyMode,
+    noraSourceHierarchyReason: payload.noraSourceHierarchyReason,
+    noraSourceHierarchyFormula: payload.noraSourceHierarchyFormula,
+    noraSourceHierarchyActiveLevelKeys:
+      payload.noraSourceHierarchyActiveLevelKeys,
+    noraSourceHierarchyAnswerDiscipline:
+      payload.noraSourceHierarchyAnswerDiscipline,
+    noraSourceHierarchyOriginLabels:
+      payload.noraSourceHierarchyOriginLabels,
+    noraSourceHierarchyVerificationMoves:
+      payload.noraSourceHierarchyVerificationMoves,
+    noraSourceHierarchyForbiddenMoves:
+      payload.noraSourceHierarchyForbiddenMoves,
+    noraSourceHierarchyAuditVerdict:
+      payload.noraSourceHierarchyAuditVerdict,
+    noraSourceHierarchyAuditWarnings:
+      payload.noraSourceHierarchyAuditWarnings,
+    noraSourceHierarchyAuditCheckedCases:
+      payload.noraSourceHierarchyAuditCheckedCases,
+    noraSourceHierarchyWepaxComesFirst:
+      payload.noraSourceHierarchyWepaxComesFirst,
+    noraSourceHierarchyWebStaysExternal:
+      payload.noraSourceHierarchyWebStaysExternal,
+    noraSourceHierarchyGeneralCraftNotEvidence:
+      payload.noraSourceHierarchyGeneralCraftNotEvidence,
+    noraSourceHierarchyRegulatedNeedsGovernedOrOfficial:
+      payload.noraSourceHierarchyRegulatedNeedsGovernedOrOfficial,
+    noraSourceHierarchyVisibleOriginRequired:
+      payload.noraSourceHierarchyVisibleOriginRequired,
+    noraSourceHierarchyNoFakeCitation:
+      payload.noraSourceHierarchyNoFakeCitation,
+    noraSourceHierarchySummary: payload.noraSourceHierarchySummary,
+    noraSourceHierarchyRehearsalUsed:
+      payload.noraSourceHierarchyRehearsalUsed,
+    noraSourceHierarchyRehearsalVersion:
+      payload.noraSourceHierarchyRehearsalVersion,
+    noraSourceHierarchyRehearsalTenantId:
+      payload.noraSourceHierarchyRehearsalTenantId,
+    noraSourceHierarchyRehearsalVerdict:
+      payload.noraSourceHierarchyRehearsalVerdict,
+    noraSourceHierarchyRehearsalCheckedCases:
+      payload.noraSourceHierarchyRehearsalCheckedCases,
+    noraSourceHierarchyRehearsalPassedCases:
+      payload.noraSourceHierarchyRehearsalPassedCases,
+    noraSourceHierarchyRehearsalWarningCases:
+      payload.noraSourceHierarchyRehearsalWarningCases,
+    noraSourceHierarchyRehearsalAllWepaxFirst:
+      payload.noraSourceHierarchyRehearsalAllWepaxFirst,
+    noraSourceHierarchyRehearsalAllWebExternal:
+      payload.noraSourceHierarchyRehearsalAllWebExternal,
+    noraSourceHierarchyRehearsalAllRegulatedProtected:
+      payload.noraSourceHierarchyRehearsalAllRegulatedProtected,
+    noraSourceHierarchyRehearsalAllNoFakeCitation:
+      payload.noraSourceHierarchyRehearsalAllNoFakeCitation,
+    noraSourceHierarchyRehearsalWarnings:
+      payload.noraSourceHierarchyRehearsalWarnings,
+    noraSourceHierarchyRehearsalSummary:
+      payload.noraSourceHierarchyRehearsalSummary,
     noraRestaurantRegulatedAdvisorRoutingUsed:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     noraRestaurantRegulatedAdvisorRoutingVersion:
@@ -3398,6 +3534,66 @@ export function buildRightHemispherePromptPayloadLogMeta(
     nora_web_evidence_state_visible_language_safe:
       payload.noraWebEvidenceStateVisibleLanguageSafe,
     nora_web_evidence_state_summary: payload.noraWebEvidenceStateSummary,
+    nora_source_hierarchy_used: payload.noraSourceHierarchyUsed,
+    nora_source_hierarchy_version: payload.noraSourceHierarchyVersion,
+    nora_source_hierarchy_mode: payload.noraSourceHierarchyMode,
+    nora_source_hierarchy_reason: payload.noraSourceHierarchyReason,
+    nora_source_hierarchy_formula: payload.noraSourceHierarchyFormula,
+    nora_source_hierarchy_active_level_keys:
+      payload.noraSourceHierarchyActiveLevelKeys,
+    nora_source_hierarchy_answer_discipline:
+      payload.noraSourceHierarchyAnswerDiscipline,
+    nora_source_hierarchy_origin_labels:
+      payload.noraSourceHierarchyOriginLabels,
+    nora_source_hierarchy_verification_moves:
+      payload.noraSourceHierarchyVerificationMoves,
+    nora_source_hierarchy_forbidden_moves:
+      payload.noraSourceHierarchyForbiddenMoves,
+    nora_source_hierarchy_audit_verdict:
+      payload.noraSourceHierarchyAuditVerdict,
+    nora_source_hierarchy_audit_warnings:
+      payload.noraSourceHierarchyAuditWarnings,
+    nora_source_hierarchy_audit_checked_cases:
+      payload.noraSourceHierarchyAuditCheckedCases,
+    nora_source_hierarchy_wepax_comes_first:
+      payload.noraSourceHierarchyWepaxComesFirst,
+    nora_source_hierarchy_web_stays_external:
+      payload.noraSourceHierarchyWebStaysExternal,
+    nora_source_hierarchy_general_craft_not_evidence:
+      payload.noraSourceHierarchyGeneralCraftNotEvidence,
+    nora_source_hierarchy_regulated_needs_governed_or_official:
+      payload.noraSourceHierarchyRegulatedNeedsGovernedOrOfficial,
+    nora_source_hierarchy_visible_origin_required:
+      payload.noraSourceHierarchyVisibleOriginRequired,
+    nora_source_hierarchy_no_fake_citation:
+      payload.noraSourceHierarchyNoFakeCitation,
+    nora_source_hierarchy_summary: payload.noraSourceHierarchySummary,
+    nora_source_hierarchy_rehearsal_used:
+      payload.noraSourceHierarchyRehearsalUsed,
+    nora_source_hierarchy_rehearsal_version:
+      payload.noraSourceHierarchyRehearsalVersion,
+    nora_source_hierarchy_rehearsal_tenant_id:
+      payload.noraSourceHierarchyRehearsalTenantId,
+    nora_source_hierarchy_rehearsal_verdict:
+      payload.noraSourceHierarchyRehearsalVerdict,
+    nora_source_hierarchy_rehearsal_checked_cases:
+      payload.noraSourceHierarchyRehearsalCheckedCases,
+    nora_source_hierarchy_rehearsal_passed_cases:
+      payload.noraSourceHierarchyRehearsalPassedCases,
+    nora_source_hierarchy_rehearsal_warning_cases:
+      payload.noraSourceHierarchyRehearsalWarningCases,
+    nora_source_hierarchy_rehearsal_all_wepax_first:
+      payload.noraSourceHierarchyRehearsalAllWepaxFirst,
+    nora_source_hierarchy_rehearsal_all_web_external:
+      payload.noraSourceHierarchyRehearsalAllWebExternal,
+    nora_source_hierarchy_rehearsal_all_regulated_protected:
+      payload.noraSourceHierarchyRehearsalAllRegulatedProtected,
+    nora_source_hierarchy_rehearsal_all_no_fake_citation:
+      payload.noraSourceHierarchyRehearsalAllNoFakeCitation,
+    nora_source_hierarchy_rehearsal_warnings:
+      payload.noraSourceHierarchyRehearsalWarnings,
+    nora_source_hierarchy_rehearsal_summary:
+      payload.noraSourceHierarchyRehearsalSummary,
     nora_restaurant_regulated_advisor_routing_used:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     nora_restaurant_regulated_advisor_routing_version:

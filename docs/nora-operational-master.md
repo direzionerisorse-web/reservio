@@ -1140,3 +1140,24 @@ Step serio aperto in `N.labor.rules.1`:
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Source Hierarchy
+- Step Nora chiuso localmente: `N.web.source_hierarchy.1`.
+- Obiettivo: incorporare la roadmap "Nora Web" come fondazione stabile, senza aprire ancora gateway web, UI o storico fonti.
+- Formula guida inserita nel prompt: "WePAX decide. Nora capisce. Il web integra solo quando serve e solo con fonti dichiarate."
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_source_hierarchy.ts`
+- `app/api/assistant_v7/assistant_nora_source_hierarchy_rehearsal.ts`
+- `assistant_right_hemisphere_runtime.ts` aggancia `NORA_SOURCE_HIERARCHY` e `NORA_SOURCE_HIERARCHY_REHEARSAL` nel prompt e porta meta/log `noraSourceHierarchy*`.
+- Gerarchia fonti resa esplicita:
+- dati reali WePAX del ristorante;
+- memoria operativa WePAX gia tracciata;
+- manuali, standard e procedure interne del locale;
+- fonti governate o revisionate;
+- fonti web pubbliche dichiarate;
+- conoscenza generale e mestiere stabile di Nora solo come supporto.
+- La gerarchia impone che dati WePAX/tenant e procedure del locale vengano prima del web; il web resta fonte esterna e non diventa procedura, obbligo, fonte governata o via libera su temi sensibili.
+- La rehearsal prova 5 casi: dato WePAX contro web, procedura tenant, regolato senza fonte, fonti web esterne e mestiere generale non citabile.
+- Nessun gateway web, scraping, salvataggio, promozione fonti, UI, DB/schema, fonti lavoro, planner write, POS Bridge o Supabase hardening.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
