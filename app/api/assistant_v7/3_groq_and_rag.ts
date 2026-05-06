@@ -245,6 +245,10 @@ import {
 } from "./assistant_conversation_continuity_probe";
 import { buildNoraDirectUserCommandDecision } from "./assistant_nora_direct_user_command";
 import { findNoraContactPhoneForWhatsApp } from "./assistant_nora_contact_lookup";
+import {
+  rememberNoraIntentionFromDirectCommand,
+  resolveNoraIntentionMemory,
+} from "./assistant_nora_intention_memory";
 
 // ============================================================
 // CONFIG
@@ -756,9 +760,16 @@ export async function processUserMessageWithGroqBrain(
   const shouldLetWebSupportedKnowledgeReachModel =
     noraKnowledgeGateDecision.shouldReachModel;
 
+  const noraIntentionMemoryDecision = resolveNoraIntentionMemory({
+    restaurantId,
+    sessionId,
+    userMessage: normalizedUserMessage,
+  });
   const directUserCommandDecision = buildNoraDirectUserCommandDecision({
     userMessage: normalizedUserMessage,
-    previousUserMessage,
+    previousUserMessage:
+      noraIntentionMemoryDecision.syntheticPreviousUserMessage ||
+      previousUserMessage,
   });
 
   if (directUserCommandDecision.detected) {
@@ -785,8 +796,30 @@ export async function processUserMessageWithGroqBrain(
             ? `Provo a prenderlo dalla rubrica, ma adesso non riesco a leggere quel contatto. Mandami il numero e ti apro WhatsApp.`
             : directUserCommandDecision.answer;
     const directCommandAction = lookupWhatsAppUrl
-      ? { type: "open_whatsapp" as const, url: lookupWhatsAppUrl, target: "_blank" as const }
+      ? {
+          type: "open_whatsapp" as const,
+          url: lookupWhatsAppUrl,
+          target: "_blank" as const,
+        }
       : directUserCommandDecision.action;
+    const directCommandCompleted =
+      directCommandAction.type === "open_whatsapp" ||
+      contactLookup?.status === "found";
+    const directCommandNextAction =
+      contactLookup?.status === "multiple"
+        ? "choose_contact"
+        : directUserCommandDecision.needsContactLookup
+          ? "lookup_contact"
+          : "ask_phone";
+    rememberNoraIntentionFromDirectCommand({
+      restaurantId,
+      sessionId,
+      userMessage: normalizedUserMessage,
+      decision: directUserCommandDecision,
+      completed: directCommandCompleted,
+      nextAction: directCommandNextAction,
+      reason: contactLookup?.reason || directUserCommandDecision.reason,
+    });
     const reply = buildReply(
       directCommandAnswer,
       directCommandAction,
@@ -802,6 +835,8 @@ export async function processUserMessageWithGroqBrain(
         directUserCommandHasPhone: !!directUserCommandDecision.phone,
         directUserCommandContactLookupStatus: contactLookup?.status || null,
         directUserCommandContactLookupReason: contactLookup?.reason || null,
+        noraIntentionMemoryActive: !!noraIntentionMemoryDecision.active,
+        noraIntentionMemoryReason: noraIntentionMemoryDecision.reason,
       },
     );
 
@@ -821,6 +856,8 @@ export async function processUserMessageWithGroqBrain(
           contactLookup?.status || null,
         direct_user_command_contact_lookup_reason:
           contactLookup?.reason || null,
+        nora_intention_memory_active: !!noraIntentionMemoryDecision.active,
+        nora_intention_memory_reason: noraIntentionMemoryDecision.reason,
         restaurantId,
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),
@@ -2570,6 +2607,7 @@ export async function processUserMessageWithGroqBrain(
     unified.memoryDayContextText,
     clientOperationalContinuityPromptBlock,
     clientOperationalSnapshotPromptBlock,
+    noraIntentionMemoryDecision.promptBlock,
     conversationContinuationPromptBlock,
     noraConversationContinuityProbe.promptBlock,
     lightOperationalFollowUpContext?.promptBlock || "",

@@ -1099,3 +1099,18 @@ Continuity note Nora Direct User Commands 2026-05-06:
 - Se l'utente corregge una lettura sbagliata con frasi tipo `non sto configurando`, Nora recupera il comando WhatsApp precedente e ripara il discorso.
 - Nessuna UI, invio automatico, provider web, DB/schema, fonte governata, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Intention Memory 2026-05-06:
+- `N.intention.memory.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_intention_memory.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_direct_user_command.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: Nora tiene una memoria corta dell'obiettivo vivo del proprietario, non solo dell'ultimo testo.
+- Primo obiettivo supportato: `aprire WhatsApp per X`, con destinatario, slot mancante `phone`, prossima mossa e messaggio sorgente.
+- Se il seguito e `prendilo dalla rubrica`, `cercalo nei contatti` o arriva direttamente un numero, Nora prosegue quell'obiettivo invece di cadere in setup, menu o chiarimento astratto.
+- Il blocco `NORA_INTENTION_MEMORY_V1` entra nel prompt runtime per proteggere anche il percorso modellato.
+- La memoria e in-process, tenant/session scoped, TTL breve e si svuota quando l'azione e completata.
+- Nessuna UI, DB/schema, invio automatico, provider web, fonte governata, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

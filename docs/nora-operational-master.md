@@ -1298,3 +1298,19 @@ Step serio aperto in `N.labor.rules.1`:
 - Il guard passa prima di agenda/task-state locali, cosi la pagina aperta non schiaccia un comando chiaro.
 - Nessuna UI, DB/schema, provider web, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Intention Memory
+- Step Nora chiuso localmente: `N.intention.memory.1`.
+- Obiettivo: smettere di mettere toppe su singole frasi e dare a Nora una memoria corta dell'obiettivo vivo del proprietario.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_intention_memory.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_direct_user_command.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- La memoria intenzionale e tenant/session scoped, TTL breve, fail-soft e in-process.
+- Per ora memorizza l'obiettivo diretto `aprire WhatsApp per X`, il destinatario, il dato mancante `phone`, la prossima mossa e il messaggio sorgente.
+- Se l'utente dopo scrive `prendilo dalla rubrica`, `cercalo nei contatti` o manda solo il numero, Nora continua l'obiettivo vivo invece di ricadere in menu, setup o chiarimenti generici.
+- Il prompt runtime riceve un blocco `NORA_INTENTION_MEMORY_V1`, cosi anche le risposte modellate possono rispettare l'intenzione viva.
+- La memoria si svuota quando l'azione e completata; non salva dati lunghi, risposte finali, dati tenant sensibili oltre il minimo operativo gia nella sessione.
+- Nessuna UI, DB/schema, provider web, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

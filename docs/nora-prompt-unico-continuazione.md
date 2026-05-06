@@ -1254,3 +1254,24 @@ Nota Nora Direct User Commands del 2026-05-06:
 - Vincoli:
 - nessuna UI, invio automatico, provider web, DB/schema, fonte governata, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Intention Memory del 2026-05-06:
+- Step chiuso localmente: `N.intention.memory.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_intention_memory.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_direct_user_command.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora salva una memoria corta dell'obiettivo vivo, non solo dell'ultima frase.
+- Primo caso vivo: `aprire WhatsApp per X`; salva destinatario, dato mancante `phone`, prossima mossa e messaggio sorgente.
+- Se l'utente poi dice `prendilo dalla rubrica`, `cercalo nei contatti` o manda solo il numero, Nora continua quell'obiettivo.
+- Il prompt runtime riceve `NORA_INTENTION_MEMORY_V1`, cosi la memoria intenzionale pesa anche quando la risposta passa dal modello.
+- Vincoli:
+- memoria in-process, tenant/session scoped, TTL breve; nessuna UI, DB/schema, invio automatico, provider web, fonte governata, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

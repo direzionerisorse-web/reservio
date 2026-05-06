@@ -10,6 +10,7 @@ export type NoraDirectUserCommandDecision = {
   recipientName: string | null;
   phone: string | null;
   needsContactLookup: boolean;
+  sourceUserMessage: string | null;
   reason: string;
   promptBlock: string;
 };
@@ -134,8 +135,18 @@ export function buildNoraDirectUserCommandDecision(args: {
     isAddressBookLookupFollowUp(args.userMessage) &&
     !!args.previousUserMessage &&
     isExplicitWhatsAppCommand(args.previousUserMessage);
+  const phoneFollowUp =
+    !directWhatsApp &&
+    !!args.previousUserMessage &&
+    isExplicitWhatsAppCommand(args.previousUserMessage) &&
+    !!extractPhoneFromText(args.userMessage);
 
-  if (!directWhatsApp && !repairFromPreviousWhatsApp && !addressBookFollowUp) {
+  if (
+    !directWhatsApp &&
+    !repairFromPreviousWhatsApp &&
+    !addressBookFollowUp &&
+    !phoneFollowUp
+  ) {
     return {
       detected: false,
       kind: null,
@@ -144,16 +155,24 @@ export function buildNoraDirectUserCommandDecision(args: {
       recipientName: null,
       phone: null,
       needsContactLookup: false,
+      sourceUserMessage: null,
       reason: "no_direct_command",
       promptBlock: "",
     };
   }
 
+  const previousCommandMessage = String(args.previousUserMessage || "");
   const sourceMessage = directWhatsApp
     ? args.userMessage
-    : String(args.previousUserMessage || "");
-  const phone = extractPhoneFromText(sourceMessage);
-  const recipientName = extractWhatsAppRecipient(sourceMessage);
+    : phoneFollowUp
+      ? `${previousCommandMessage} ${args.userMessage}`
+      : previousCommandMessage;
+  const phone = phoneFollowUp
+    ? extractPhoneFromText(args.userMessage)
+    : extractPhoneFromText(sourceMessage);
+  const recipientName = extractWhatsAppRecipient(
+    directWhatsApp ? sourceMessage : previousCommandMessage,
+  );
   const url = phone ? buildWhatsAppUrl(phone) : null;
   const label = recipientName || "quel contatto";
 
@@ -166,9 +185,12 @@ export function buildNoraDirectUserCommandDecision(args: {
       recipientName,
       phone,
       needsContactLookup: false,
+      sourceUserMessage: sourceMessage,
       reason: directWhatsApp
         ? "explicit_whatsapp_command_with_phone"
-        : "repair_previous_whatsapp_command_with_phone",
+        : phoneFollowUp
+          ? "active_whatsapp_intention_phone_supplied"
+          : "repair_previous_whatsapp_command_with_phone",
       promptBlock: buildPromptBlock({
         message: sourceMessage,
         recipientName,
@@ -187,6 +209,7 @@ export function buildNoraDirectUserCommandDecision(args: {
       recipientName,
       phone: null,
       needsContactLookup: true,
+      sourceUserMessage: sourceMessage,
       reason: "address_book_lookup_requested",
       promptBlock: buildPromptBlock({
         message: sourceMessage,
@@ -207,6 +230,7 @@ export function buildNoraDirectUserCommandDecision(args: {
     recipientName,
     phone: null,
     needsContactLookup: false,
+    sourceUserMessage: sourceMessage,
     reason: directWhatsApp
       ? "explicit_whatsapp_command_missing_phone"
       : "repair_previous_whatsapp_command_missing_phone",
