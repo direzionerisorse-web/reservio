@@ -1186,3 +1186,17 @@ Continuity note Nora Owner Next Move 2026-05-06:
 - Il blocco non autorizza invii, salvataggi, azioni automatiche o dati inventati.
 - Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Owner Next Move Rehearsal 2026-05-06:
+- `N.owner.next_move.rehearsal.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_owner_next_move_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Scopo: verificare che Nora non perda la nuova proattivita.
+- Casi controllati: idee accoglienza, checklist come seguito, fonti allergeni, food cost senza numeri, WhatsApp e adempimento pubblico esercizio.
+- Il blocco `NORA_OWNER_NEXT_MOVE_REHEARSAL` entra nei prompt dell'emisfero destro.
+- Controlla: output pronto quando chiaro, una domanda solo se bloccante, regolati protetti, niente menu formato, niente dati inventati.
+- Non aggiunge dati, fonti, memoria persistente o azioni.
+- Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

@@ -1377,3 +1377,22 @@ Nota Nora Owner Next Move del 2026-05-06:
 - Vincoli:
 - non autorizza invii/salvataggi automatici, non inventa dati o fonti, non cambia UI, DB/schema, provider, fonti governate o planner write.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Owner Next Move Rehearsal del 2026-05-06:
+- Step chiuso localmente: `N.owner.next_move.rehearsal.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_owner_next_move_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- L'emisfero destro riceve una rehearsal della prossima mossa.
+- Casi: idee accoglienza, checklist follow-up, fonti allergeni, food cost senza numeri, WhatsApp, adempimento pubblico esercizio.
+- Serve a impedire regressioni verso menu astratti quando Nora puo gia produrre una prima risposta utile.
+- Vincoli:
+- non aggiunge dati, fonti, memoria, azioni, UI, DB/schema, provider, fonti governate o planner write.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

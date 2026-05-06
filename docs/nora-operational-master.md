@@ -1400,3 +1400,17 @@ Step serio aperto in `N.labor.rules.1`:
 - Su fonti, regolati e food cost restano i confini: non inventa fonti, non da via libera, non calcola con numeri mancanti.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Owner Next Move Rehearsal
+- Step Nora chiuso localmente: `N.owner.next_move.rehearsal.1`.
+- Obiettivo: proteggere la proattivita di Nora con casi deterministici, evitando regressioni verso menu/formati astratti.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_owner_next_move_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- La rehearsal controlla casi reali: idee accoglienza, checklist follow-up, fonti allergeni, food cost senza numeri, WhatsApp e adempimenti pubblici esercizi.
+- Il prompt runtime riceve `NORA_OWNER_NEXT_MOVE_REHEARSAL`.
+- Criteri: produrre quando l'obiettivo e chiaro, chiedere un solo dato bloccante, proteggere regolati, evitare menu formato, bloccare dati inventati.
+- Non aggiunge dati, fonti, memoria persistente o azioni: verifica solo la scelta della prossima mossa.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

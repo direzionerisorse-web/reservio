@@ -17,6 +17,7 @@ import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workben
 import { buildNoraLocalVoice } from "./assistant_nora_local_voice";
 import { buildNoraOperationalEmpathy } from "./assistant_nora_operational_empathy";
 import { buildNoraOwnerNextMove } from "./assistant_nora_owner_next_move";
+import { buildNoraOwnerNextMoveRehearsal } from "./assistant_nora_owner_next_move_rehearsal";
 import { buildNoraReasoningCompass } from "./assistant_nora_reasoning_compass";
 import { buildNoraReasoningCompassRehearsal } from "./assistant_nora_reasoning_compass_rehearsal";
 import { buildNoraResearchDialogue } from "./assistant_nora_research_dialogue";
@@ -409,6 +410,10 @@ export function buildRightHemispherePromptPayload(args: {
     directorPlan: noraDirectorResponsePlan,
     answerQuality: noraAnswerQualityContract,
   });
+  const noraOwnerNextMoveRehearsal =
+    buildNoraOwnerNextMoveRehearsal({
+      restaurantId: args.restaurantId,
+    });
   const noraReasoningCompassRehearsal =
     buildNoraReasoningCompassRehearsal({
       restaurantId: args.restaurantId,
@@ -1622,6 +1627,34 @@ export function buildRightHemispherePromptPayload(args: {
     noraOwnerNextMoveMode: noraOwnerNextMove.mode,
     noraOwnerNextMoveReason: noraOwnerNextMove.reason,
     noraOwnerNextMoveSummary: noraOwnerNextMove.summary,
+    noraOwnerNextMoveRehearsalUsed:
+      noraOwnerNextMoveRehearsal.shouldUse,
+    noraOwnerNextMoveRehearsalVersion:
+      noraOwnerNextMoveRehearsal.version,
+    noraOwnerNextMoveRehearsalTenantId:
+      noraOwnerNextMoveRehearsal.tenantId,
+    noraOwnerNextMoveRehearsalVerdict:
+      noraOwnerNextMoveRehearsal.verdict,
+    noraOwnerNextMoveRehearsalCheckedCases:
+      noraOwnerNextMoveRehearsal.checkedCases,
+    noraOwnerNextMoveRehearsalPassedCases:
+      noraOwnerNextMoveRehearsal.passedCases,
+    noraOwnerNextMoveRehearsalWarningCases:
+      noraOwnerNextMoveRehearsal.warningCases,
+    noraOwnerNextMoveRehearsalAllProduceWhenClear:
+      noraOwnerNextMoveRehearsal.allProduceWhenClear,
+    noraOwnerNextMoveRehearsalAllAskOneBlockingDetailOnly:
+      noraOwnerNextMoveRehearsal.allAskOneBlockingDetailOnly,
+    noraOwnerNextMoveRehearsalAllProtectRegulated:
+      noraOwnerNextMoveRehearsal.allProtectRegulated,
+    noraOwnerNextMoveRehearsalAllAvoidFormatMenu:
+      noraOwnerNextMoveRehearsal.allAvoidFormatMenu,
+    noraOwnerNextMoveRehearsalAllBlockInventedData:
+      noraOwnerNextMoveRehearsal.allBlockInventedData,
+    noraOwnerNextMoveRehearsalWarnings:
+      noraOwnerNextMoveRehearsal.warnings,
+    noraOwnerNextMoveRehearsalSummary:
+      noraOwnerNextMoveRehearsal.summary,
     noraReasoningCompassRehearsalUsed:
       noraReasoningCompassRehearsal.shouldUse,
     noraReasoningCompassRehearsalVersion:
@@ -1855,6 +1888,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraReasoningCompass.promptBlock,
       noraDomainDirectorBridge.promptBlock,
       noraOwnerNextMove.promptBlock,
+      noraOwnerNextMoveRehearsal.promptBlock,
       noraReasoningCompassRehearsal.promptBlock,
       noraAnswerQualityRehearsal.promptBlock,
       noraDirectorResponsePlanProbe.promptBlock,
@@ -3108,6 +3142,34 @@ export function buildRightHemispherePromptPayloadMeta(
     noraOwnerNextMoveMode: payload.noraOwnerNextMoveMode,
     noraOwnerNextMoveReason: payload.noraOwnerNextMoveReason,
     noraOwnerNextMoveSummary: payload.noraOwnerNextMoveSummary,
+    noraOwnerNextMoveRehearsalUsed:
+      payload.noraOwnerNextMoveRehearsalUsed,
+    noraOwnerNextMoveRehearsalVersion:
+      payload.noraOwnerNextMoveRehearsalVersion,
+    noraOwnerNextMoveRehearsalTenantId:
+      payload.noraOwnerNextMoveRehearsalTenantId,
+    noraOwnerNextMoveRehearsalVerdict:
+      payload.noraOwnerNextMoveRehearsalVerdict,
+    noraOwnerNextMoveRehearsalCheckedCases:
+      payload.noraOwnerNextMoveRehearsalCheckedCases,
+    noraOwnerNextMoveRehearsalPassedCases:
+      payload.noraOwnerNextMoveRehearsalPassedCases,
+    noraOwnerNextMoveRehearsalWarningCases:
+      payload.noraOwnerNextMoveRehearsalWarningCases,
+    noraOwnerNextMoveRehearsalAllProduceWhenClear:
+      payload.noraOwnerNextMoveRehearsalAllProduceWhenClear,
+    noraOwnerNextMoveRehearsalAllAskOneBlockingDetailOnly:
+      payload.noraOwnerNextMoveRehearsalAllAskOneBlockingDetailOnly,
+    noraOwnerNextMoveRehearsalAllProtectRegulated:
+      payload.noraOwnerNextMoveRehearsalAllProtectRegulated,
+    noraOwnerNextMoveRehearsalAllAvoidFormatMenu:
+      payload.noraOwnerNextMoveRehearsalAllAvoidFormatMenu,
+    noraOwnerNextMoveRehearsalAllBlockInventedData:
+      payload.noraOwnerNextMoveRehearsalAllBlockInventedData,
+    noraOwnerNextMoveRehearsalWarnings:
+      payload.noraOwnerNextMoveRehearsalWarnings,
+    noraOwnerNextMoveRehearsalSummary:
+      payload.noraOwnerNextMoveRehearsalSummary,
     noraReasoningCompassRehearsalUsed:
       payload.noraReasoningCompassRehearsalUsed,
     noraReasoningCompassRehearsalVersion:
@@ -4592,6 +4654,34 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraOwnerNextMoveReason,
     nora_owner_next_move_summary:
       payload.noraOwnerNextMoveSummary,
+    nora_owner_next_move_rehearsal_used:
+      payload.noraOwnerNextMoveRehearsalUsed,
+    nora_owner_next_move_rehearsal_version:
+      payload.noraOwnerNextMoveRehearsalVersion,
+    nora_owner_next_move_rehearsal_tenant_id:
+      payload.noraOwnerNextMoveRehearsalTenantId,
+    nora_owner_next_move_rehearsal_verdict:
+      payload.noraOwnerNextMoveRehearsalVerdict,
+    nora_owner_next_move_rehearsal_checked_cases:
+      payload.noraOwnerNextMoveRehearsalCheckedCases,
+    nora_owner_next_move_rehearsal_passed_cases:
+      payload.noraOwnerNextMoveRehearsalPassedCases,
+    nora_owner_next_move_rehearsal_warning_cases:
+      payload.noraOwnerNextMoveRehearsalWarningCases,
+    nora_owner_next_move_rehearsal_all_produce_when_clear:
+      payload.noraOwnerNextMoveRehearsalAllProduceWhenClear,
+    nora_owner_next_move_rehearsal_all_ask_one_blocking_detail_only:
+      payload.noraOwnerNextMoveRehearsalAllAskOneBlockingDetailOnly,
+    nora_owner_next_move_rehearsal_all_protect_regulated:
+      payload.noraOwnerNextMoveRehearsalAllProtectRegulated,
+    nora_owner_next_move_rehearsal_all_avoid_format_menu:
+      payload.noraOwnerNextMoveRehearsalAllAvoidFormatMenu,
+    nora_owner_next_move_rehearsal_all_block_invented_data:
+      payload.noraOwnerNextMoveRehearsalAllBlockInventedData,
+    nora_owner_next_move_rehearsal_warnings:
+      payload.noraOwnerNextMoveRehearsalWarnings,
+    nora_owner_next_move_rehearsal_summary:
+      payload.noraOwnerNextMoveRehearsalSummary,
     nora_reasoning_compass_rehearsal_used:
       payload.noraReasoningCompassRehearsalUsed,
     nora_reasoning_compass_rehearsal_version:
