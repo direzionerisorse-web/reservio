@@ -1331,3 +1331,23 @@ Step serio aperto in `N.labor.rules.1`:
 - Food cost resta fail-closed sui dati: Nora puo dare struttura, formula e richiesta mirata dei dati mancanti, ma non inventa costi, grammature o margini.
 - Nessuna UI, DB/schema, provider web nuovo, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Intention Reply Posture
+- Step Nora chiuso localmente: `N.intent.reply.1`.
+- Obiettivo: trasformare l'intenzione viva in postura concreta di risposta, cosi Nora non e solo protetta dai detour ma parla con una regia coerente.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_intention_reply.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Posture iniziali:
+- `operational_director` per consigli, servizio, accoglienza, staff, marketing e operativita;
+- `regulated_advisor` per norme, CCNL, HACCP, privacy e adempimenti;
+- `food_cost_controller` per food cost, menu, margini e prezzi;
+- `source_researcher` per ricerca fonti;
+- `system_operator` per azioni WePAX;
+- `empathetic_repair` per correzioni e fraintendimenti.
+- Il prompt runtime riceve `NORA_INTENTION_REPLY_POSTURE_V1` con forma risposta, cosa fare, cosa evitare e chiusura utile.
+- Food cost continua a non inventare costi, rese, grammature o margini.
+- Temi regolati continuano a separare dati WePAX, fonti esterne e verifica professionale.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

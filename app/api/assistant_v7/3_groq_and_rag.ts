@@ -251,6 +251,7 @@ import {
   resolveNoraIntentionMemory,
 } from "./assistant_nora_intention_memory";
 import { buildNoraIntentionCoreDecision } from "./assistant_nora_intention_core";
+import { buildNoraIntentionReplyPlan } from "./assistant_nora_intention_reply";
 
 // ============================================================
 // CONFIG
@@ -713,6 +714,9 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     previousUserMessage,
     uiContext,
+  });
+  const noraIntentionReplyPlan = buildNoraIntentionReplyPlan({
+    decision: noraIntentionCoreDecision,
   });
   rememberNoraIntentionFromCore({
     restaurantId,
@@ -2623,6 +2627,7 @@ export async function processUserMessageWithGroqBrain(
     clientOperationalContinuityPromptBlock,
     clientOperationalSnapshotPromptBlock,
     noraIntentionCoreDecision.promptBlock,
+    noraIntentionReplyPlan.promptBlock,
     noraIntentionMemoryDecision.promptBlock,
     conversationContinuationPromptBlock,
     noraConversationContinuityProbe.promptBlock,

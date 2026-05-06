@@ -1130,3 +1130,16 @@ Continuity note Nora Intention Core 2026-05-06:
 - Food cost e normative restano fail-closed: Nora puo strutturare, guidare, chiedere dati mancanti e usare fonti, ma non inventa numeri o certezze.
 - Nessuna UI, DB/schema, provider nuovo, invio automatico, fonte governata, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Intention Reply Posture 2026-05-06:
+- `N.intent.reply.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_intention_reply.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: l'intenzione viva non decide solo il passaggio al modello, ma anche la postura della risposta.
+- Posture iniziali: `operational_director`, `regulated_advisor`, `food_cost_controller`, `source_researcher`, `system_operator`, `empathetic_repair`.
+- Il prompt runtime riceve `NORA_INTENTION_REPLY_POSTURE_V1`: forma risposta, cose da fare, cose da evitare e chiusura.
+- Questo serve a far parlare Nora piu da direttrice: assertiva quando l'obiettivo e chiaro, prudente sui regolati, numerica ma fail-closed sul food cost, empatica nelle riparazioni.
+- Nessuna UI, DB/schema, provider nuovo, fonte governata, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

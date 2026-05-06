@@ -1297,3 +1297,23 @@ Nota Nora Intention Core del 2026-05-06:
 - Vincoli:
 - food cost e normative restano fail-closed; nessuna UI, DB/schema, provider nuovo, fonte governata, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Intention Reply Posture del 2026-05-06:
+- Step chiuso localmente: `N.intent.reply.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_intention_reply.ts`
+- File modificato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- L'intention core ora genera anche una postura di risposta.
+- Posture: direttrice operativa, consulente prudente, controller food cost, ricercatrice fonti, operatrice WePAX, riparazione empatica.
+- Il prompt runtime riceve forma risposta, cosa fare, cosa evitare e chiusura utile.
+- Obiettivo: Nora parla in modo piu assertivo, empatico e intenzionale, non solo piu protetto dai fallback.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
