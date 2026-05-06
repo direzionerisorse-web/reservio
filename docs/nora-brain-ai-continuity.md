@@ -1267,3 +1267,19 @@ Continuity note Nora Memory Identity 2026-05-06:
 - Meta/log espongono kind, classe, reason, summary e rehearsal dell'identita memoria.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Memory Recall Policy 2026-05-07:
+- `N.memory.recall_policy.1` chiuso localmente.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_memory_recall_policy.ts`
+- `app/api/assistant_v7/assistant_nora_memory_recall_policy_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: dopo identita e governo memoria, Nora decide se una memoria va usata adesso, usata solo come contesto, tenuta sullo sfondo, verificata prima o bloccata.
+- La policy legge identita memoria, governo memoria, memoria di continuita gia caricata e messaggio utente.
+- `NORA_MEMORY_RECALL_POLICY_V1` entra nel prompt runtime dopo identita/governo memoria.
+- `NORA_MEMORY_RECALL_POLICY_REHEARSAL` verifica casi base: decisione salvata richiesta, seguito di sessione, memoria non richiesta, regolati/fonti/numeri da verificare, rumore da bloccare.
+- Meta/log espongono mode, reason, uso memoria salvata/sessione, avoid claim, count decisioni Nora salvate, count continuita e rehearsal.
+- Nora non deve aprire con "mi ricordo" o simili se non esiste una memoria salvata, pertinente e richiamabile.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

@@ -1496,3 +1496,25 @@ Nota Nora Memory Identity del 2026-05-06:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Memory Recall Policy del 2026-05-07:
+- Step chiuso localmente: `N.memory.recall_policy.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_memory_recall_policy.ts`
+- `app/api/assistant_v7/assistant_nora_memory_recall_policy_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora decide quando usare memoria esistente nella risposta: usarla subito, usarla come contesto, tenerla sullo sfondo, verificarla prima o bloccarla.
+- La decisione usa identita memoria, governo memoria, memoria di continuita gia caricata e messaggio utente.
+- Il blocco `NORA_MEMORY_RECALL_POLICY_V1` entra nel prompt runtime dopo identita/governo memoria.
+- Il blocco `NORA_MEMORY_RECALL_POLICY_REHEARSAL` controlla che Nora usi memoria salvata solo se pertinente, non confonda sessione con memoria stabile, verifichi regolati/fonti/numeri e blocchi rumore.
+- Regola confermata: Nora non deve dire "me lo ricordo" o equivalenti se non c'e memoria salvata, pertinente e richiamabile.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

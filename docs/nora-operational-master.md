@@ -1608,3 +1608,25 @@ Step serio aperto in `N.labor.rules.1`:
 - Fonti esterne, regole regolate, dati numerici non verificati, preferenze non salvate e tracce di sessione non diventano memoria stabile del locale.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Memory Recall Policy
+- Step Nora chiuso localmente: `N.memory.recall_policy.1`.
+- Obiettivo: decidere quando Nora deve usare una memoria esistente nella risposta e quando deve lasciarla sullo sfondo.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_memory_recall_policy.ts`
+- `app/api/assistant_v7/assistant_nora_memory_recall_policy_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- La policy riceve identita memoria, governo memoria, memoria di continuita gia caricata e messaggio utente.
+- Modi iniziali:
+- `use_now`: usare memoria adesso quando il titolare riprende un punto vivo o chiede cosa resta aperto;
+- `use_as_context`: usare la memoria come contesto leggero, senza farle guidare tutta la risposta;
+- `keep_background`: tenere la memoria sullo sfondo se il presente del locale e piu importante;
+- `verify_before_use`: verificare prima di usare regolati, fonti esterne, numeri o preferenze non salvate;
+- `block_recall`: non richiamare rumore o tracce deboli.
+- Il prompt runtime riceve `NORA_MEMORY_RECALL_POLICY_V1` dopo identita e governo memoria.
+- Il prompt runtime riceve anche `NORA_MEMORY_RECALL_POLICY_REHEARSAL`, con casi deterministici su memoria salvata richiesta, sessione, memoria non richiesta, regolati/fonti/numeri e rumore.
+- Meta/log espongono modo richiamo, reason, uso memoria salvata/sessione, blocco falso richiamo, count decisioni Nora salvate, count continuita e rehearsal.
+- Regola forte: Nora puo riprendere una memoria solo se e pertinente al prossimo passo del ristorante; non deve dire "me lo ricordo" se non c'e memoria salvata, pertinente e richiamabile.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
