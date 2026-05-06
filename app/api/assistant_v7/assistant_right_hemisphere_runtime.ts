@@ -19,6 +19,8 @@ import { buildNoraReasoningCompass } from "./assistant_nora_reasoning_compass";
 import { buildNoraReasoningCompassRehearsal } from "./assistant_nora_reasoning_compass_rehearsal";
 import { buildNoraResearchDialogue } from "./assistant_nora_research_dialogue";
 import { buildNoraResearchDialogueRehearsal } from "./assistant_nora_research_dialogue_rehearsal";
+import { buildNoraSourceDisclosure } from "./assistant_nora_source_disclosure";
+import { buildNoraSourceDisclosureRehearsal } from "./assistant_nora_source_disclosure_rehearsal";
 import { buildNoraSourceHierarchy } from "./assistant_nora_source_hierarchy";
 import { buildNoraSourceHierarchyRehearsal } from "./assistant_nora_source_hierarchy_rehearsal";
 import { buildNoraStressPosture } from "./assistant_nora_stress_posture";
@@ -234,6 +236,19 @@ export function buildRightHemispherePromptPayload(args: {
     memoryDayContextCount: args.memoryDayContextItems?.length ?? 0,
   });
   const noraSourceHierarchyRehearsal = buildNoraSourceHierarchyRehearsal({
+    restaurantId: args.restaurantId,
+  });
+  const noraSourceDisclosure = buildNoraSourceDisclosure({
+    sourceHierarchy: noraSourceHierarchy,
+    webEvidenceState: noraWebEvidenceState,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
+    controlledSources: controlledSourceIngestion,
+    operationalSignalsUsed: args.operationalSignalsUsed,
+    directorContextUsed: args.directorContextUsed,
+    memoryContextCount: args.memoryContextItems?.length ?? 0,
+    memoryDayContextCount: args.memoryDayContextItems?.length ?? 0,
+  });
+  const noraSourceDisclosureRehearsal = buildNoraSourceDisclosureRehearsal({
     restaurantId: args.restaurantId,
   });
   const restaurantRegulatedAdvisorRouting =
@@ -823,6 +838,61 @@ export function buildRightHemispherePromptPayload(args: {
       noraSourceHierarchyRehearsal.warnings,
     noraSourceHierarchyRehearsalSummary:
       noraSourceHierarchyRehearsal.summary,
+    noraSourceDisclosureUsed: noraSourceDisclosure.shouldUse,
+    noraSourceDisclosureVersion: noraSourceDisclosure.version,
+    noraSourceDisclosureMode: noraSourceDisclosure.mode,
+    noraSourceDisclosureReason: noraSourceDisclosure.reason,
+    noraSourceDisclosureHeadingRule: noraSourceDisclosure.headingRule,
+    noraSourceDisclosureOriginLines: noraSourceDisclosure.originLines,
+    noraSourceDisclosureVerificationLines:
+      noraSourceDisclosure.verificationLines,
+    noraSourceDisclosureDisplayRules: noraSourceDisclosure.displayRules,
+    noraSourceDisclosureForbiddenMoves: noraSourceDisclosure.forbiddenMoves,
+    noraSourceDisclosureAuditVerdict: noraSourceDisclosure.audit.verdict,
+    noraSourceDisclosureAuditWarnings: noraSourceDisclosure.audit.warnings,
+    noraSourceDisclosureAuditCheckedCases:
+      noraSourceDisclosure.audit.checkedCases,
+    noraSourceDisclosureOnlyShowsWhenUseful:
+      noraSourceDisclosure.audit.onlyShowsWhenUseful,
+    noraSourceDisclosureMaxFourOriginLines:
+      noraSourceDisclosure.audit.maxFourOriginLines,
+    noraSourceDisclosureSeparatesExternalWeb:
+      noraSourceDisclosure.audit.separatesExternalWeb,
+    noraSourceDisclosureBlocksFakeSources:
+      noraSourceDisclosure.audit.blocksFakeSources,
+    noraSourceDisclosureRegulatedKeepsVerification:
+      noraSourceDisclosure.audit.regulatedKeepsVerification,
+    noraSourceDisclosureVisibleLanguageSafe:
+      noraSourceDisclosure.audit.visibleLanguageSafe,
+    noraSourceDisclosureSummary: noraSourceDisclosure.summary,
+    noraSourceDisclosureRehearsalUsed:
+      noraSourceDisclosureRehearsal.shouldUse,
+    noraSourceDisclosureRehearsalVersion:
+      noraSourceDisclosureRehearsal.version,
+    noraSourceDisclosureRehearsalTenantId:
+      noraSourceDisclosureRehearsal.tenantId,
+    noraSourceDisclosureRehearsalVerdict:
+      noraSourceDisclosureRehearsal.verdict,
+    noraSourceDisclosureRehearsalCheckedCases:
+      noraSourceDisclosureRehearsal.checkedCases,
+    noraSourceDisclosureRehearsalPassedCases:
+      noraSourceDisclosureRehearsal.passedCases,
+    noraSourceDisclosureRehearsalWarningCases:
+      noraSourceDisclosureRehearsal.warningCases,
+    noraSourceDisclosureRehearsalAllUsefulOnly:
+      noraSourceDisclosureRehearsal.allUsefulOnly,
+    noraSourceDisclosureRehearsalAllMaxFourOrigins:
+      noraSourceDisclosureRehearsal.allMaxFourOrigins,
+    noraSourceDisclosureRehearsalAllSeparateWeb:
+      noraSourceDisclosureRehearsal.allSeparateWeb,
+    noraSourceDisclosureRehearsalAllBlockFakeSources:
+      noraSourceDisclosureRehearsal.allBlockFakeSources,
+    noraSourceDisclosureRehearsalAllRegulatedVerified:
+      noraSourceDisclosureRehearsal.allRegulatedVerified,
+    noraSourceDisclosureRehearsalWarnings:
+      noraSourceDisclosureRehearsal.warnings,
+    noraSourceDisclosureRehearsalSummary:
+      noraSourceDisclosureRehearsal.summary,
     restaurantRegulatedAdvisorRoutingUsed:
       restaurantRegulatedAdvisorRouting.shouldUse,
     restaurantRegulatedAdvisorRoutingVersion:
@@ -1728,6 +1798,8 @@ export function buildRightHemispherePromptPayload(args: {
       restaurantSourceResponsePolicy.promptBlock,
       noraSourceHierarchy.promptBlock,
       noraSourceHierarchyRehearsal.promptBlock,
+      noraSourceDisclosure.promptBlock,
+      noraSourceDisclosureRehearsal.promptBlock,
       restaurantWebSourceRehearsal.promptBlock,
       noraResearchDialogue.promptBlock,
       noraResearchDialogueRehearsal.promptBlock,
@@ -2221,6 +2293,67 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraSourceHierarchyRehearsalWarnings,
     noraSourceHierarchyRehearsalSummary:
       payload.noraSourceHierarchyRehearsalSummary,
+    noraSourceDisclosureUsed: payload.noraSourceDisclosureUsed,
+    noraSourceDisclosureVersion: payload.noraSourceDisclosureVersion,
+    noraSourceDisclosureMode: payload.noraSourceDisclosureMode,
+    noraSourceDisclosureReason: payload.noraSourceDisclosureReason,
+    noraSourceDisclosureHeadingRule:
+      payload.noraSourceDisclosureHeadingRule,
+    noraSourceDisclosureOriginLines:
+      payload.noraSourceDisclosureOriginLines,
+    noraSourceDisclosureVerificationLines:
+      payload.noraSourceDisclosureVerificationLines,
+    noraSourceDisclosureDisplayRules:
+      payload.noraSourceDisclosureDisplayRules,
+    noraSourceDisclosureForbiddenMoves:
+      payload.noraSourceDisclosureForbiddenMoves,
+    noraSourceDisclosureAuditVerdict:
+      payload.noraSourceDisclosureAuditVerdict,
+    noraSourceDisclosureAuditWarnings:
+      payload.noraSourceDisclosureAuditWarnings,
+    noraSourceDisclosureAuditCheckedCases:
+      payload.noraSourceDisclosureAuditCheckedCases,
+    noraSourceDisclosureOnlyShowsWhenUseful:
+      payload.noraSourceDisclosureOnlyShowsWhenUseful,
+    noraSourceDisclosureMaxFourOriginLines:
+      payload.noraSourceDisclosureMaxFourOriginLines,
+    noraSourceDisclosureSeparatesExternalWeb:
+      payload.noraSourceDisclosureSeparatesExternalWeb,
+    noraSourceDisclosureBlocksFakeSources:
+      payload.noraSourceDisclosureBlocksFakeSources,
+    noraSourceDisclosureRegulatedKeepsVerification:
+      payload.noraSourceDisclosureRegulatedKeepsVerification,
+    noraSourceDisclosureVisibleLanguageSafe:
+      payload.noraSourceDisclosureVisibleLanguageSafe,
+    noraSourceDisclosureSummary: payload.noraSourceDisclosureSummary,
+    noraSourceDisclosureRehearsalUsed:
+      payload.noraSourceDisclosureRehearsalUsed,
+    noraSourceDisclosureRehearsalVersion:
+      payload.noraSourceDisclosureRehearsalVersion,
+    noraSourceDisclosureRehearsalTenantId:
+      payload.noraSourceDisclosureRehearsalTenantId,
+    noraSourceDisclosureRehearsalVerdict:
+      payload.noraSourceDisclosureRehearsalVerdict,
+    noraSourceDisclosureRehearsalCheckedCases:
+      payload.noraSourceDisclosureRehearsalCheckedCases,
+    noraSourceDisclosureRehearsalPassedCases:
+      payload.noraSourceDisclosureRehearsalPassedCases,
+    noraSourceDisclosureRehearsalWarningCases:
+      payload.noraSourceDisclosureRehearsalWarningCases,
+    noraSourceDisclosureRehearsalAllUsefulOnly:
+      payload.noraSourceDisclosureRehearsalAllUsefulOnly,
+    noraSourceDisclosureRehearsalAllMaxFourOrigins:
+      payload.noraSourceDisclosureRehearsalAllMaxFourOrigins,
+    noraSourceDisclosureRehearsalAllSeparateWeb:
+      payload.noraSourceDisclosureRehearsalAllSeparateWeb,
+    noraSourceDisclosureRehearsalAllBlockFakeSources:
+      payload.noraSourceDisclosureRehearsalAllBlockFakeSources,
+    noraSourceDisclosureRehearsalAllRegulatedVerified:
+      payload.noraSourceDisclosureRehearsalAllRegulatedVerified,
+    noraSourceDisclosureRehearsalWarnings:
+      payload.noraSourceDisclosureRehearsalWarnings,
+    noraSourceDisclosureRehearsalSummary:
+      payload.noraSourceDisclosureRehearsalSummary,
     noraRestaurantRegulatedAdvisorRoutingUsed:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     noraRestaurantRegulatedAdvisorRoutingVersion:
@@ -3594,6 +3727,67 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraSourceHierarchyRehearsalWarnings,
     nora_source_hierarchy_rehearsal_summary:
       payload.noraSourceHierarchyRehearsalSummary,
+    nora_source_disclosure_used: payload.noraSourceDisclosureUsed,
+    nora_source_disclosure_version: payload.noraSourceDisclosureVersion,
+    nora_source_disclosure_mode: payload.noraSourceDisclosureMode,
+    nora_source_disclosure_reason: payload.noraSourceDisclosureReason,
+    nora_source_disclosure_heading_rule:
+      payload.noraSourceDisclosureHeadingRule,
+    nora_source_disclosure_origin_lines:
+      payload.noraSourceDisclosureOriginLines,
+    nora_source_disclosure_verification_lines:
+      payload.noraSourceDisclosureVerificationLines,
+    nora_source_disclosure_display_rules:
+      payload.noraSourceDisclosureDisplayRules,
+    nora_source_disclosure_forbidden_moves:
+      payload.noraSourceDisclosureForbiddenMoves,
+    nora_source_disclosure_audit_verdict:
+      payload.noraSourceDisclosureAuditVerdict,
+    nora_source_disclosure_audit_warnings:
+      payload.noraSourceDisclosureAuditWarnings,
+    nora_source_disclosure_audit_checked_cases:
+      payload.noraSourceDisclosureAuditCheckedCases,
+    nora_source_disclosure_only_shows_when_useful:
+      payload.noraSourceDisclosureOnlyShowsWhenUseful,
+    nora_source_disclosure_max_four_origin_lines:
+      payload.noraSourceDisclosureMaxFourOriginLines,
+    nora_source_disclosure_separates_external_web:
+      payload.noraSourceDisclosureSeparatesExternalWeb,
+    nora_source_disclosure_blocks_fake_sources:
+      payload.noraSourceDisclosureBlocksFakeSources,
+    nora_source_disclosure_regulated_keeps_verification:
+      payload.noraSourceDisclosureRegulatedKeepsVerification,
+    nora_source_disclosure_visible_language_safe:
+      payload.noraSourceDisclosureVisibleLanguageSafe,
+    nora_source_disclosure_summary: payload.noraSourceDisclosureSummary,
+    nora_source_disclosure_rehearsal_used:
+      payload.noraSourceDisclosureRehearsalUsed,
+    nora_source_disclosure_rehearsal_version:
+      payload.noraSourceDisclosureRehearsalVersion,
+    nora_source_disclosure_rehearsal_tenant_id:
+      payload.noraSourceDisclosureRehearsalTenantId,
+    nora_source_disclosure_rehearsal_verdict:
+      payload.noraSourceDisclosureRehearsalVerdict,
+    nora_source_disclosure_rehearsal_checked_cases:
+      payload.noraSourceDisclosureRehearsalCheckedCases,
+    nora_source_disclosure_rehearsal_passed_cases:
+      payload.noraSourceDisclosureRehearsalPassedCases,
+    nora_source_disclosure_rehearsal_warning_cases:
+      payload.noraSourceDisclosureRehearsalWarningCases,
+    nora_source_disclosure_rehearsal_all_useful_only:
+      payload.noraSourceDisclosureRehearsalAllUsefulOnly,
+    nora_source_disclosure_rehearsal_all_max_four_origins:
+      payload.noraSourceDisclosureRehearsalAllMaxFourOrigins,
+    nora_source_disclosure_rehearsal_all_separate_web:
+      payload.noraSourceDisclosureRehearsalAllSeparateWeb,
+    nora_source_disclosure_rehearsal_all_block_fake_sources:
+      payload.noraSourceDisclosureRehearsalAllBlockFakeSources,
+    nora_source_disclosure_rehearsal_all_regulated_verified:
+      payload.noraSourceDisclosureRehearsalAllRegulatedVerified,
+    nora_source_disclosure_rehearsal_warnings:
+      payload.noraSourceDisclosureRehearsalWarnings,
+    nora_source_disclosure_rehearsal_summary:
+      payload.noraSourceDisclosureRehearsalSummary,
     nora_restaurant_regulated_advisor_routing_used:
       payload.restaurantRegulatedAdvisorRoutingUsed,
     nora_restaurant_regulated_advisor_routing_version:

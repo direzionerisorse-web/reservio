@@ -980,3 +980,17 @@ Continuity note Nora Source Hierarchy 2026-05-05:
 - Questo step non apre ricerca web libera, endpoint dedicati, storico fonti o UI; prepara il contratto prima del gateway.
 - Nessun cambio a `3_groq_and_rag.ts`, UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Source Disclosure 2026-05-05:
+- `N.web.source_disclosure.1` chiuso localmente.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_source_disclosure.ts`
+- `app/api/assistant_v7/assistant_nora_source_disclosure_rehearsal.ts`
+- Scopo: far decidere a Nora quando mostrare `Da dove arriva`, cosa elencare e quando usare `Da verificare` senza inventare fonti.
+- `assistant_right_hemisphere_runtime.ts` inserisce i blocchi nel prompt e porta meta/log `noraSourceDisclosure*` e `noraSourceDisclosureRehearsal*`.
+- Modi vivi: `silent`, `wepax_origin`, `tenant_origin`, `source_list`, `external_web`, `verification_needed`, `regulated_prudence`.
+- La sezione origine si mostra solo quando serve, resta corta e separa Sistema WePAX, memoria del locale, procedura interna, fonte governata e fonte esterna.
+- Se il web serviva ma non ci sono fonti, Nora non deve fingere: usa `Da verificare` con fonte ufficiale/documento interno/referente.
+- Su temi sensibili Nora resta prudente e non trasforma una fonte esterna in regola del locale.
+- Nessun cambio a `3_groq_and_rag.ts`, UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
+- Controlli lasciati all'utente.

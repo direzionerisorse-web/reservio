@@ -1058,3 +1058,27 @@ Nota Nora Source Hierarchy del 2026-05-05:
 - nessun gateway web, scraping, salvataggio, promozione fonti, UI, DB/schema, fonti lavoro, planner write, POS Bridge o Supabase hardening.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Source Disclosure del 2026-05-05:
+- Step chiuso localmente: `N.web.source_disclosure.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_source_disclosure.ts`
+- `app/api/assistant_v7/assistant_nora_source_disclosure_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve `NORA_SOURCE_DISCLOSURE` per decidere se mostrare `Da dove arriva`, con massimo poche righe e solo quando serve davvero.
+- Origini possibili: Sistema WePAX, memoria del locale, manuale/procedura interna, fonte governata o revisionata, fonte esterna dichiarata.
+- Se non ha una fonte certa usa `Da verificare`, non inventa titoli, enti, date o link.
+- Su web e fonti esterne separa sempre riferimento esterno e decisione/procedura del locale.
+- Su temi regolati o sensibili mantiene conferma da fonte ufficiale/governata o referente competente.
+- Il prompt riceve anche `NORA_SOURCE_DISCLOSURE_REHEARSAL`; meta/log espongono `noraSourceDisclosure*`.
+- Vincoli:
+- nessun gateway web, scraping, salvataggio, promozione fonti, UI, DB/schema, fonti lavoro, planner write, POS Bridge o Supabase hardening.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

@@ -1161,3 +1161,20 @@ Step serio aperto in `N.labor.rules.1`:
 - Nessun gateway web, scraping, salvataggio, promozione fonti, UI, DB/schema, fonti lavoro, planner write, POS Bridge o Supabase hardening.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Source Disclosure
+- Step Nora chiuso localmente: `N.web.source_disclosure.1`.
+- Obiettivo: rendere stabile e naturale il modo in cui Nora mostra le origini della risposta quando servono fonti, web, procedure interne o verifica, senza appesantire le risposte semplici.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_source_disclosure.ts`
+- `app/api/assistant_v7/assistant_nora_source_disclosure_rehearsal.ts`
+- `assistant_right_hemisphere_runtime.ts` aggancia `NORA_SOURCE_DISCLOSURE` e `NORA_SOURCE_DISCLOSURE_REHEARSAL` nel prompt e porta meta/log `noraSourceDisclosure*`.
+- Comportamento nuovo:
+- Nora mostra `Da dove arriva` solo quando e utile: dati WePAX, memoria del locale, procedura interna, fonte governata o fonte esterna realmente presente.
+- Se manca una fonte certa, usa `Da verificare` invece di inventare citazioni.
+- Le fonti web restano sempre esterne e separate da procedura o decisione del locale.
+- Su allergeni, HACCP, privacy, lavoro, CCNL e temi sensibili mantiene presidio prudente, fonte ufficiale/governata o referente competente.
+- La sezione fonti resta corta: massimo poche righe, leggibili da ristoratore, senza parole interne.
+- Nessun gateway web, scraping, salvataggio, promozione fonti, UI, DB/schema, fonti lavoro, planner write, POS Bridge o Supabase hardening.
+- `3_groq_and_rag.ts` non e stato toccato da questo step.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
