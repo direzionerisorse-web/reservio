@@ -1071,3 +1071,15 @@ Continuity note Nora Web Provider Fallbacks 2026-05-06:
 - Gemini grounding e opzionale: usa Google Search grounding e restituisce solo fonti, senza trasformare la sintesi modello in regola WePAX.
 - Nessuna UI, endpoint pubblico, fonte governata, planner write, POS Bridge, Supabase hardening o promozione fonti.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Checklist Follow-up Settings Guard 2026-05-06:
+- `N.continuity.settings_followup.1` chiuso localmente.
+- File aggiornati:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/assistant_conversation_continuity_probe.ts`
+- Scopo: impedire che un seguito breve come `si fai checklist`, dopo una risposta su accoglienza/clienti/web, venga letto dalla pagina Impostazioni come richiesta di completare anagrafica/setup.
+- `3_groq_and_rag.ts` ora spegne solo le uscite locali di agenda/task-state setup quando la continuita conversazionale e gia protetta e il contesto e settings/anagrafica.
+- La richiesta passa al modello con il tema attivo, cosi Nora puo generare la checklist operativa invece di chiedere telefono, email o indirizzo.
+- La rehearsal aggiunge il caso `settings_checklist_followup_keeps_topic`.
+- Nessuna UI, provider, DB/schema, fonte governata, planner write, POS Bridge, Supabase hardening o promozione fonti.
+- Controlli lasciati all'utente.

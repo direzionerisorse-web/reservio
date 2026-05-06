@@ -688,15 +688,32 @@ export async function processUserMessageWithGroqBrain(
     parsed,
     uiContext,
   });
-  const taskStateDecisionBias = buildTaskStateDecisionBias({
-    taskState: activeTaskState,
-    detourShieldActive: taskStateDetourShieldActive,
-    userMessage: normalizedUserMessage,
-  });
-  const taskStateContinuationBias = buildTaskStateContinuationBias({
-    taskState: activeTaskState,
-    detourShieldActive: taskStateDetourShieldActive,
-  });
+  const setupUiContextText = [
+    uiContext?.pathname,
+    uiContext?.pageKey,
+    uiContext?.moduleKey,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  const conversationContinuationSetupDetourShieldActive =
+    conversationContinuationDecision.shouldContinue &&
+    conversationContinuationDecision.protectedFromSetup &&
+    (activeTaskState?.taskKind === "restaurant_setup" ||
+      /\b(settings|impostazioni|setup|anagrafica)\b/.test(setupUiContextText));
+  const taskStateDecisionBias = conversationContinuationSetupDetourShieldActive
+    ? null
+    : buildTaskStateDecisionBias({
+        taskState: activeTaskState,
+        detourShieldActive: taskStateDetourShieldActive,
+        userMessage: normalizedUserMessage,
+      });
+  const taskStateContinuationBias = conversationContinuationSetupDetourShieldActive
+    ? null
+    : buildTaskStateContinuationBias({
+        taskState: activeTaskState,
+        detourShieldActive: taskStateDetourShieldActive,
+      });
 
   conversationState.lastUserMessage = normalizedUserMessage;
   conversationState.lastUpdated = new Date().toISOString();
@@ -729,7 +746,7 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldLetWebSupportedKnowledgeReachModel =
     noraKnowledgeGateDecision.shouldReachModel;
-  
+
   const taskAgendaDecision = detectTaskAgendaDecision({
     userMessage: normalizedUserMessage,
     activeFlow: activeFlowAtStart,
@@ -738,7 +755,12 @@ export async function processUserMessageWithGroqBrain(
     clientOperationalSnapshot: effectiveClientOperationalSnapshot,
   });
 
-  if (taskAgendaDecision.detected && taskAgendaDecision.answer && taskAgendaDecision.agenda) {
+  if (
+    !conversationContinuationSetupDetourShieldActive &&
+    taskAgendaDecision.detected &&
+    taskAgendaDecision.answer &&
+    taskAgendaDecision.agenda
+  ) {
     const taskAgendaFlowSuggested = buildTaskAgendaFlowSuggested({
       activeFlowType:
         taskAgendaDecision.activeFlowType ||

@@ -1267,3 +1267,15 @@ Step serio aperto in `N.labor.rules.1`:
 - Gemini resta opzionale e va tenuto sotto quota: produce fonti da grounding, non deve sostituire WePAX, cache, fonti governate o review interna.
 - Nessuna UI, endpoint pubblico, fonte governata, promozione fonti, POS Bridge, planner write o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Checklist Follow-up Settings Guard
+- Step Nora chiuso localmente: `N.continuity.settings_followup.1`.
+- Obiettivo: correggere il caso reale in cui Nora, su `/admin/settings`, dopo una richiesta web/accoglienza utile rispondeva a `si fai checklist` come se mancassero dati di anagrafica locale.
+- File aggiornati:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/assistant_conversation_continuity_probe.ts`
+- La continuita breve resta proprietaria: se esiste un tema operativo attivo e il seguito chiede checklist/formato, Nora continua il tema e non apre setup/anagrafica.
+- `3_groq_and_rag.ts` resta orchestratore: aggiunge solo uno shield locale per non far uscire agenda/task-state di setup prima del modello quando la continuita protetta arriva da Impostazioni.
+- La probe aggiunge il caso reale `settings_checklist_followup_keeps_topic`: accoglienza clienti + `si fai checklist` su settings deve restare sul tema accoglienza.
+- Nessuna UI, provider web, DB/schema, promozione fonti, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
