@@ -1143,3 +1143,17 @@ Continuity note Nora Intention Reply Posture 2026-05-06:
 - Questo serve a far parlare Nora piu da direttrice: assertiva quando l'obiettivo e chiaro, prudente sui regolati, numerica ma fail-closed sul food cost, empatica nelle riparazioni.
 - Nessuna UI, DB/schema, provider nuovo, fonte governata, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Domain Working Memory 2026-05-06:
+- `N.domain.memory.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_domain_working_memory.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: Nora tiene una memoria di lavoro dell'area viva della conversazione, cosi le risposte successive non ripartono da zero.
+- La memoria conserva dominio, tipo intenzione, postura, obiettivi recenti, segnali di fonte/prudenza, dati mancanti e forma di risposta utile.
+- Il blocco `NORA_DOMAIN_WORKING_MEMORY_V1` entra nel prompt runtime dopo intention core e reply posture.
+- La memoria e un tavolo di lavoro, non una fonte: non puo inventare dati, promuovere fonti, decidere regole del locale o sostituire WePAX.
+- Su food cost, CCNL, HACCP, privacy e adempimenti mantiene i confini fail-closed.
+- Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

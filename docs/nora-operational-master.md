@@ -1351,3 +1351,19 @@ Step serio aperto in `N.labor.rules.1`:
 - Temi regolati continuano a separare dati WePAX, fonti esterne e verifica professionale.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Domain Working Memory
+- Step Nora chiuso localmente: `N.domain.memory.1`.
+- Obiettivo: dare a Nora una memoria di lavoro del dominio vivo, non solo una memoria corta della singola intenzione.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_domain_working_memory.ts`
+- File orchestratore aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- La memoria e in-process, tenant/session scoped, TTL breve e fail-soft.
+- Conserva area viva, tipo lavoro, postura, obiettivi recenti, confini di fonte/prudenza, dati mancanti e forma risposta utile.
+- Il prompt runtime riceve `NORA_DOMAIN_WORKING_MEMORY_V1`.
+- Regola: Nora usa questa memoria come tavolo di lavoro conversazionale, non come fonte di verita.
+- Se il seguito e breve o sporco, Nora continua l'area viva prima di chiedere categorie astratte.
+- Temi regolati e food cost restano fail-closed: nessuna certezza senza fonte/base affidabile, nessun numero inventato.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

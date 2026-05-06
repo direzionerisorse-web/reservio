@@ -245,6 +245,7 @@ import {
 } from "./assistant_conversation_continuity_probe";
 import { buildNoraDirectUserCommandDecision } from "./assistant_nora_direct_user_command";
 import { findNoraContactPhoneForWhatsApp } from "./assistant_nora_contact_lookup";
+import { buildNoraDomainWorkingMemory } from "./assistant_nora_domain_working_memory";
 import {
   rememberNoraIntentionFromCore,
   rememberNoraIntentionFromDirectCommand,
@@ -717,6 +718,13 @@ export async function processUserMessageWithGroqBrain(
   });
   const noraIntentionReplyPlan = buildNoraIntentionReplyPlan({
     decision: noraIntentionCoreDecision,
+  });
+  const noraDomainWorkingMemory = buildNoraDomainWorkingMemory({
+    restaurantId,
+    sessionId,
+    userMessage: normalizedUserMessage,
+    decision: noraIntentionCoreDecision,
+    replyPlan: noraIntentionReplyPlan,
   });
   rememberNoraIntentionFromCore({
     restaurantId,
@@ -2628,6 +2636,7 @@ export async function processUserMessageWithGroqBrain(
     clientOperationalSnapshotPromptBlock,
     noraIntentionCoreDecision.promptBlock,
     noraIntentionReplyPlan.promptBlock,
+    noraDomainWorkingMemory.promptBlock,
     noraIntentionMemoryDecision.promptBlock,
     conversationContinuationPromptBlock,
     noraConversationContinuityProbe.promptBlock,
@@ -3189,6 +3198,13 @@ export async function processUserMessageWithGroqBrain(
     noraKnowledgeGateReason: noraKnowledgeGateDecision.reason,
     noraKnowledgeGateLane: noraKnowledgeGateDecision.matchedLane,
     noraKnowledgeAnswerStyleBlockUsed: !!noraKnowledgeAnswerStyleBlock,
+    noraDomainWorkingMemoryActive: !!noraDomainWorkingMemory.active,
+    noraDomainWorkingMemoryReason: noraDomainWorkingMemory.reason,
+    noraDomainWorkingMemoryDomain:
+      noraDomainWorkingMemory.active?.domain || null,
+    noraDomainWorkingMemoryKind: noraDomainWorkingMemory.active?.kind || null,
+    noraDomainWorkingMemoryPosture:
+      noraDomainWorkingMemory.active?.posture || null,
     clientOperationalContinuityUsed: !!clientOperationalContinuityPromptBlock,
     clientOperationalContinuityPriority:
       effectiveClientRecentTurn?.currentPriority || null,

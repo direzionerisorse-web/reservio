@@ -1317,3 +1317,23 @@ Nota Nora Intention Reply Posture del 2026-05-06:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Domain Working Memory del 2026-05-06:
+- Step chiuso localmente: `N.domain.memory.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_domain_working_memory.ts`
+- File modificato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora costruisce una memoria di lavoro breve del dominio vivo: area, intenzione, postura, obiettivi recenti, confini, dati mancanti e forma utile.
+- Il prompt runtime riceve `NORA_DOMAIN_WORKING_MEMORY_V1`.
+- Questo serve per continuita mentale: se l'utente continua con frasi corte, Nora resta sul tavolo giusto invece di chiedere menu astratti.
+- La memoria non e una fonte di verita e non puo sostituire WePAX, manuali, fonti governate o dati reali.
+- Vincoli:
+- in-process, tenant/session scoped, TTL breve; nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
