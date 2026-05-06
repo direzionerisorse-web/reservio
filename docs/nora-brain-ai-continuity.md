@@ -1283,3 +1283,21 @@ Continuity note Nora Memory Recall Policy 2026-05-07:
 - Nora non deve aprire con "mi ricordo" o simili se non esiste una memoria salvata, pertinente e richiamabile.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Memory Decay 2026-05-07:
+- `N.memory.decay.1` chiuso localmente.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_memory_decay_policy.ts`
+- `app/api/assistant_v7/assistant_nora_memory_decay_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: dopo la recall policy, Nora decide quanto e ancora viva una memoria gia caricata.
+- Modi runtime: memoria persistente protetta, fresca, morbida di sessione, da verificare o scaduta/bloccata.
+- La policy usa identita memoria, recall policy, continuita caricata e data di servizio director.
+- Le decisioni operative salvate da Nora possono restare guida solo se pertinenti e dentro una finestra viva; regolati, fonti esterne, numeri e preferenze passano in verifica.
+- `NORA_MEMORY_DECAY_V1` entra nel prompt runtime dopo `NORA_MEMORY_RECALL_POLICY_V1`.
+- `NORA_MEMORY_DECAY_REHEARSAL` verifica casi base: decisione salvata, contesto fresco, sessione, regolati/fonti/numeri e memoria scaduta o debole.
+- Meta/log espongono mode, reason, eta in giorni, can drive answer, must verify, avoid future claim e rehearsal.
+- Regola confermata: esistenza non significa memoria viva; Nora non deve inventare continuita futura da tracce vecchie o deboli.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

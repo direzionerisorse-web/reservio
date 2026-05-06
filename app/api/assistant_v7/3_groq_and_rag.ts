@@ -53,6 +53,10 @@ import { buildNoraMemoryRecallPolicy } from "./assistant_nora_memory_recall_poli
 import {
   buildNoraMemoryRecallPolicyRehearsal,
 } from "./assistant_nora_memory_recall_policy_rehearsal";
+import { buildNoraMemoryDecayPolicy } from "./assistant_nora_memory_decay_policy";
+import {
+  buildNoraMemoryDecayRehearsal,
+} from "./assistant_nora_memory_decay_rehearsal";
 import {
   applyNoraMemoryGovernanceToPersistentCandidate,
   buildNoraMemoryGovernance,
@@ -2531,6 +2535,15 @@ export async function processUserMessageWithGroqBrain(
     buildNoraMemoryRecallPolicyRehearsal({
       restaurantId,
     });
+  const noraMemoryDecayPolicy = buildNoraMemoryDecayPolicy({
+    identity: noraMemoryIdentity,
+    recallPolicy: noraMemoryRecallPolicy,
+    continuityItems: unified.memoryContextItems,
+    referenceServiceDate: unified.directorContextDate,
+  });
+  const noraMemoryDecayRehearsal = buildNoraMemoryDecayRehearsal({
+    restaurantId,
+  });
   const persistentOperationalMemoryCandidate =
     applyNoraMemoryGovernanceToPersistentCandidate({
       candidate: persistentOperationalMemoryCandidateRaw,
@@ -2701,6 +2714,8 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryGovernanceRehearsal.promptBlock,
     noraMemoryRecallPolicy.promptBlock,
     noraMemoryRecallPolicyRehearsal.promptBlock,
+    noraMemoryDecayPolicy.promptBlock,
+    noraMemoryDecayRehearsal.promptBlock,
     persistentOperationalMemoryCandidate.promptBlock,
     operationalAnswerGrounding.promptBlock,
     ...rightHemispherePromptPayload.promptRagBlocks,
@@ -3011,6 +3026,19 @@ export async function processUserMessageWithGroqBrain(
           noraMemoryRecallPolicyRehearsal.warnings,
         noraMemoryRecallPolicyRehearsalSummary:
           noraMemoryRecallPolicyRehearsal.summary,
+        noraMemoryDecayMode: noraMemoryDecayPolicy.mode,
+        noraMemoryDecayReason: noraMemoryDecayPolicy.reason,
+        noraMemoryDecayFreshnessDays: noraMemoryDecayPolicy.freshnessDays,
+        noraMemoryDecayCanDriveAnswer: noraMemoryDecayPolicy.canDriveAnswer,
+        noraMemoryDecayMustVerify:
+          noraMemoryDecayPolicy.mustAskOrVerifyIfUsed,
+        noraMemoryDecayAvoidFutureClaim:
+          noraMemoryDecayPolicy.mustAvoidFutureClaim,
+        noraMemoryDecaySummary: noraMemoryDecayPolicy.summary,
+        noraMemoryDecayRehearsalUsed: noraMemoryDecayRehearsal.shouldUse,
+        noraMemoryDecayRehearsalVerdict: noraMemoryDecayRehearsal.verdict,
+        noraMemoryDecayRehearsalWarnings: noraMemoryDecayRehearsal.warnings,
+        noraMemoryDecayRehearsalSummary: noraMemoryDecayRehearsal.summary,
         noraPersistentOperationalMemoryCandidate:
           persistentOperationalMemoryCandidate.shouldRemember,
         noraPersistentOperationalMemoryCandidateReason:
@@ -3248,6 +3276,25 @@ export async function processUserMessageWithGroqBrain(
           noraMemoryRecallPolicyRehearsal.warnings,
         nora_memory_recall_policy_rehearsal_summary:
           noraMemoryRecallPolicyRehearsal.summary,
+        nora_memory_decay_mode: noraMemoryDecayPolicy.mode,
+        nora_memory_decay_reason: noraMemoryDecayPolicy.reason,
+        nora_memory_decay_freshness_days:
+          noraMemoryDecayPolicy.freshnessDays,
+        nora_memory_decay_can_drive_answer:
+          noraMemoryDecayPolicy.canDriveAnswer,
+        nora_memory_decay_must_verify:
+          noraMemoryDecayPolicy.mustAskOrVerifyIfUsed,
+        nora_memory_decay_avoid_future_claim:
+          noraMemoryDecayPolicy.mustAvoidFutureClaim,
+        nora_memory_decay_summary: noraMemoryDecayPolicy.summary,
+        nora_memory_decay_rehearsal_used:
+          noraMemoryDecayRehearsal.shouldUse,
+        nora_memory_decay_rehearsal_verdict:
+          noraMemoryDecayRehearsal.verdict,
+        nora_memory_decay_rehearsal_warnings:
+          noraMemoryDecayRehearsal.warnings,
+        nora_memory_decay_rehearsal_summary:
+          noraMemoryDecayRehearsal.summary,
         nora_persistent_operational_memory_candidate:
           persistentOperationalMemoryCandidate.shouldRemember,
         nora_persistent_operational_memory_candidate_reason:
@@ -3922,6 +3969,19 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryRecallPolicyRehearsal.warnings;
   meta.noraMemoryRecallPolicyRehearsalSummary =
     noraMemoryRecallPolicyRehearsal.summary;
+  meta.noraMemoryDecayMode = noraMemoryDecayPolicy.mode;
+  meta.noraMemoryDecayReason = noraMemoryDecayPolicy.reason;
+  meta.noraMemoryDecayFreshnessDays = noraMemoryDecayPolicy.freshnessDays;
+  meta.noraMemoryDecayCanDriveAnswer = noraMemoryDecayPolicy.canDriveAnswer;
+  meta.noraMemoryDecayMustVerify =
+    noraMemoryDecayPolicy.mustAskOrVerifyIfUsed;
+  meta.noraMemoryDecayAvoidFutureClaim =
+    noraMemoryDecayPolicy.mustAvoidFutureClaim;
+  meta.noraMemoryDecaySummary = noraMemoryDecayPolicy.summary;
+  meta.noraMemoryDecayRehearsalUsed = noraMemoryDecayRehearsal.shouldUse;
+  meta.noraMemoryDecayRehearsalVerdict = noraMemoryDecayRehearsal.verdict;
+  meta.noraMemoryDecayRehearsalWarnings = noraMemoryDecayRehearsal.warnings;
+  meta.noraMemoryDecayRehearsalSummary = noraMemoryDecayRehearsal.summary;
   meta.noraPersistentOperationalMemoryCandidate =
     persistentOperationalMemoryCandidate.shouldRemember;
   meta.noraPersistentOperationalMemoryCandidateReason =
@@ -4256,6 +4316,21 @@ export async function processUserMessageWithGroqBrain(
         noraMemoryRecallPolicyRehearsal.warnings,
       nora_memory_recall_policy_rehearsal_summary:
         noraMemoryRecallPolicyRehearsal.summary,
+      nora_memory_decay_mode: noraMemoryDecayPolicy.mode,
+      nora_memory_decay_reason: noraMemoryDecayPolicy.reason,
+      nora_memory_decay_freshness_days: noraMemoryDecayPolicy.freshnessDays,
+      nora_memory_decay_can_drive_answer:
+        noraMemoryDecayPolicy.canDriveAnswer,
+      nora_memory_decay_must_verify:
+        noraMemoryDecayPolicy.mustAskOrVerifyIfUsed,
+      nora_memory_decay_avoid_future_claim:
+        noraMemoryDecayPolicy.mustAvoidFutureClaim,
+      nora_memory_decay_summary: noraMemoryDecayPolicy.summary,
+      nora_memory_decay_rehearsal_used: noraMemoryDecayRehearsal.shouldUse,
+      nora_memory_decay_rehearsal_verdict: noraMemoryDecayRehearsal.verdict,
+      nora_memory_decay_rehearsal_warnings:
+        noraMemoryDecayRehearsal.warnings,
+      nora_memory_decay_rehearsal_summary: noraMemoryDecayRehearsal.summary,
       nora_persistent_operational_memory_candidate:
         persistentOperationalMemoryCandidate.shouldRemember,
       nora_persistent_operational_memory_candidate_reason:

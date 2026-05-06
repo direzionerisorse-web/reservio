@@ -1630,3 +1630,24 @@ Step serio aperto in `N.labor.rules.1`:
 - Regola forte: Nora puo riprendere una memoria solo se e pertinente al prossimo passo del ristorante; non deve dire "me lo ricordo" se non c'e memoria salvata, pertinente e richiamabile.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Memory Decay
+- Step Nora chiuso localmente: `N.memory.decay.1`.
+- Obiettivo: dare alla memoria gia caricata un decadimento runtime, cosi Nora distingue cio che e fresco, morbido, da verificare, scaduto o protetto.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_memory_decay_policy.ts`
+- `app/api/assistant_v7/assistant_nora_memory_decay_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Modi iniziali:
+- `persistent_protected`: decisione operativa salvata da Nora, pertinente e dentro finestra viva;
+- `fresh`: memoria fresca che puo aiutare il passo operativo;
+- `soft_session`: continuita morbida di sessione, senza promessa futura;
+- `stale_verify`: preferenze, numeri, fonti esterne o regolati da verificare prima di usarli;
+- `expired_block`: tracce vecchie, deboli o rumore che non devono guidare la risposta.
+- Il prompt runtime riceve `NORA_MEMORY_DECAY_V1` dopo la recall policy.
+- Il prompt runtime riceve anche `NORA_MEMORY_DECAY_REHEARSAL`, con casi deterministici su decisioni salvate, contesto fresco, sessione, regolati/fonti/numeri e memoria scaduta.
+- Meta/log espongono mode, reason, freshness days, possibilita di guidare la risposta, obbligo di verifica, divieto di falsa promessa futura e rehearsal.
+- Regola forte: la memoria non resta viva per sempre solo perche esiste; se e vecchia, debole o non pertinente Nora la lascia sullo sfondo.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

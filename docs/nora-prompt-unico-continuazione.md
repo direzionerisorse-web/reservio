@@ -1518,3 +1518,25 @@ Nota Nora Memory Recall Policy del 2026-05-07:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Memory Decay del 2026-05-07:
+- Step chiuso localmente: `N.memory.decay.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_memory_decay_policy.ts`
+- `app/api/assistant_v7/assistant_nora_memory_decay_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora assegna alla memoria richiamabile uno stato di vita: protetta, fresca, morbida di sessione, da verificare o scaduta/bloccata.
+- La policy usa identita memoria, recall policy, memoria di continuita gia caricata e data di servizio.
+- Il blocco `NORA_MEMORY_DECAY_V1` entra nel prompt runtime dopo la recall policy.
+- Il blocco `NORA_MEMORY_DECAY_REHEARSAL` controlla che Nora non usi memoria vecchia o debole come base, non trasformi sessione in promessa futura e verifichi regolati/fonti/numeri.
+- Regola confermata: Nora puo usare memoria viva e pertinente, ma non deve dire o far intendere che una traccia resta valida per sempre.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
