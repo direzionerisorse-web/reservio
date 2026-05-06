@@ -101,10 +101,16 @@
 - Memory Layer: `ops_memory_items` e gia usata da service e HACCP; separare meglio carryover, follow-up e payload operativi strutturati
 - Analytics/Radar/Forecast: analytics base presente; futuri Service Radar, Forecast Engine, heatmap e funnel per HACCP, Start/End, controlli e criticita
 - POS Bridge / Multi-POS Foundation V1: nuovo blocco strategico post-Nora da tenere in pipeline; obiettivo costruire telemetria servizio reale multi-vendor, non integrazione Syrve-only. Guida dedicata: `docs/pos-bridge-multi-pos-foundation-v1.md`
+- Nora Phone Receptionist / Centralino AI: nuovo blocco strategico post-memoria Nora da tenere in pipeline come `N.voice.phone_receptionist.1`; Nora dovra poter rispondere al telefono del ristorante, seguire script e memoria tenant, raccogliere prenotazioni semplici, richieste feste/preventivi e modifiche, con audit completo collegato a prenotazioni, eventi o pagina audit chiamate
 - Suppliers/Procurement, Menu locale e Marketing AI: futuri moduli stabili solo dopo i blocchi core vivi, non da aprire prima del tempo
 - Direzione alta dopo Nora:
 - completare Nora come AI proprietaria indipendente del ristorante: pensa, ragiona, consiglia, agisce, ricorda, prevede, anticipa e crea entro limiti tenant-safe e fontati
-- poi riprendere la roadmap globale in ordine: Director 2050, Operations/Service/HACCP, POS Bridge / Multi-POS Foundation, Front of House unification, AI Docs vive, Memory/Forecast, quindi estensioni menu/marketing/procurement
+- poi riprendere la roadmap globale in ordine: Director 2050, Operations/Service/HACCP, Nora Phone Receptionist / Centralino AI, POS Bridge / Multi-POS Foundation, Front of House unification, AI Docs vive, Memory/Forecast, quindi estensioni menu/marketing/procurement
+- backlog post-Nora aggiunto: `N.voice.phone_receptionist.1`, centralino AI Nora per clienti del ristorante
+- non clone call center generico: receptionist telefonica tenant-safe con memoria del locale, regole prenotazioni, disponibilita reali, fallback umano, consenso registrazione/trascrizione, audit audio/testo/azioni e collegamento diretto a prenotazione, modifica, cancellazione, evento o richiesta festa
+- MVP prudente: Nora risponde, informa della registrazione, capisce intento, raccoglie dati minimi, crea audit e lead/preventivo feste; puo proporre alternative orarie e preparare prenotazioni semplici, ma le azioni automatiche restano limitate a regole certe e confermabili
+- fase successiva: modifiche/cancellazioni telefoniche con verifica numero/identita minima, conferma esplicita, storico prima/dopo e possibilita di approvazione umana quando confidence o impatto sono bassi
+- vincolo forte: la parte telefonica non e davvero a costo zero per numero/SIP/minuti/server, ma registrazione, trascrizione locale, estrazione dati e audit possono essere costruiti proprietari senza SaaS obbligatori
 - backlog post-Nora aggiunto: `W.communication.1` / `Director.ops.inbox.1`, sistema proprietario interno di comunicazione operativa WePAX
 - non clone chat generica: Ops Inbox tenant-safe con messaggi, card azionabili, stati, priorita, destinatari, presa in carico, avvisi, criticita, riordini e link sicuri fornitori
 - obiettivo: ridurre dipendenza da WhatsApp/SMS/API a pagamento per comunicazioni interne; usare canali esterni solo per clienti/fornitori fuori WePAX quando serve raggiungerli davvero
@@ -620,9 +626,11 @@
 - Fase futura dopo Nora proprietaria AI + Brain/Director:
 - `N.sources.official.1` Sistema fonti ufficiali aggiornabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti
 - questa fase dovra permettere risposte piu esaustive solo quando la fonte e presente, valida, revisionata e citabile
+- `N.voice.phone_receptionist.1` Nora Phone Receptionist / Centralino AI: numero SIP/centralino, consenso registrazione/trascrizione, memoria tenant del ristorante, script intenti, disponibilita WePAX, prenotazioni semplici, richieste feste/preventivi, modifiche prudenti, audit chiamate e collegamento diretto a prenotazioni/eventi/richieste
+- prima fase consigliata: audit assistito e prenotazioni semplici deterministic-first; feste e preventivi sempre come lead da richiamare finche non esistono regole tenant certe
 - `POS.bridge.foundation.1` Sistema POS Bridge / Multi-POS Foundation V1: registry integrazioni, canonical model, connector interface, mapping tavoli, live state, timeline, pressione reparti e matching prenotazione/tavolo/check-in/ordine. Primo vendor reale Syrve, ma sopra infrastruttura multi-vendor. Guida: `docs/pos-bridge-multi-pos-foundation-v1.md`
 - Quadro globale futuro:
-- dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, POS Bridge / Multi-POS Foundation, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
+- dopo Nora proprietaria AI, riprendere la roadmap WePAX come sistema operativo del ristorante: Director 2050, Operations/Service/HACCP, Nora Phone Receptionist / Centralino AI, POS Bridge / Multi-POS Foundation, Front of House unification, AI Docs vive, Memory/Forecast e solo poi menu/marketing/procurement
 
 ## Step Nora Aperto Ora
 - Nome blocco: `N.labor.negotiation.3`
@@ -1412,5 +1420,21 @@ Step serio aperto in `N.labor.rules.1`:
 - Il prompt runtime riceve `NORA_OWNER_NEXT_MOVE_REHEARSAL`.
 - Criteri: produrre quando l'obiettivo e chiaro, chiedere un solo dato bloccante, proteggere regolati, evitare menu formato, bloccare dati inventati.
 - Non aggiunge dati, fonti, memoria persistente o azioni: verifica solo la scelta della prossima mossa.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Memory Governance
+- Step Nora chiuso localmente: `N.memory.governance.1`.
+- Obiettivo: governare cosa puo diventare memoria stabile, cosa resta solo conversazione e cosa va bloccato.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_memory_governance.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Il governo memoria riceve memoria di dominio e candidato di memoria persistente.
+- Il prompt runtime riceve `NORA_MEMORY_GOVERNANCE_V1`.
+- Il candidato persistente viene applicato solo se il governo memoria consente il write.
+- Modi iniziali: candidato persistente ammesso, solo sessione, regolato da review, fonte esterna, food cost guardato, rumore da scartare.
+- Regola forte: Nora non deve dire che ha salvato o imparato qualcosa se non c'e conferma verificata dal sistema.
+- Fonti esterne, normative, food cost senza dati e segnali deboli non diventano memoria stabile del locale.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

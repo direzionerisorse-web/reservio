@@ -46,6 +46,10 @@ import {
   buildNoraPersistentOperationalMemoryCandidate,
 } from "./assistant_persistent_operational_memory_candidate";
 import {
+  applyNoraMemoryGovernanceToPersistentCandidate,
+  buildNoraMemoryGovernance,
+} from "./assistant_nora_memory_governance";
+import {
   buildNoraPersistentOperationalMemoryConfirmationLine,
   buildNoraPersistentOperationalMemoryUserConfirmationAudit,
   writeNoraPersistentOperationalMemoryCandidateSoft,
@@ -2486,10 +2490,19 @@ export async function processUserMessageWithGroqBrain(
       temporalIntelligence: temporalOperationalIntelligence,
     });
 
-  const persistentOperationalMemoryCandidate =
+  const persistentOperationalMemoryCandidateRaw =
     buildNoraPersistentOperationalMemoryCandidate({
       decision: persistentOperationalDecision,
       userMessage: normalizedUserMessage,
+    });
+  const noraMemoryGovernance = buildNoraMemoryGovernance({
+    domainWorkingMemory: noraDomainWorkingMemory,
+    candidate: persistentOperationalMemoryCandidateRaw,
+  });
+  const persistentOperationalMemoryCandidate =
+    applyNoraMemoryGovernanceToPersistentCandidate({
+      candidate: persistentOperationalMemoryCandidateRaw,
+      governance: noraMemoryGovernance,
     });
 
   const clarificationContinuationBias = buildClarificationContinuationBias({
@@ -2650,6 +2663,7 @@ export async function processUserMessageWithGroqBrain(
     noraKnowledgeAnswerStyleBlock,
     temporalOperationalIntelligence.promptBlock,
     persistentOperationalDecision.promptBlock,
+    noraMemoryGovernance.promptBlock,
     persistentOperationalMemoryCandidate.promptBlock,
     operationalAnswerGrounding.promptBlock,
     ...rightHemispherePromptPayload.promptRagBlocks,
@@ -2915,6 +2929,11 @@ export async function processUserMessageWithGroqBrain(
           persistentOperationalDecision.ownerLine,
         noraPersistentOperationalCheckpointLine:
           persistentOperationalDecision.checkpointLine,
+        noraMemoryGovernanceMode: noraMemoryGovernance.mode,
+        noraMemoryGovernanceAllowPersistentWrite:
+          noraMemoryGovernance.allowPersistentWrite,
+        noraMemoryGovernanceReason: noraMemoryGovernance.reason,
+        noraMemoryGovernanceSummary: noraMemoryGovernance.summary,
         noraPersistentOperationalMemoryCandidate:
           persistentOperationalMemoryCandidate.shouldRemember,
         noraPersistentOperationalMemoryCandidateReason:
@@ -3106,6 +3125,11 @@ export async function processUserMessageWithGroqBrain(
           persistentOperationalDecision.ownerLine,
         nora_persistent_operational_checkpoint_line:
           persistentOperationalDecision.checkpointLine,
+        nora_memory_governance_mode: noraMemoryGovernance.mode,
+        nora_memory_governance_allow_persistent_write:
+          noraMemoryGovernance.allowPersistentWrite,
+        nora_memory_governance_reason: noraMemoryGovernance.reason,
+        nora_memory_governance_summary: noraMemoryGovernance.summary,
         nora_persistent_operational_memory_candidate:
           persistentOperationalMemoryCandidate.shouldRemember,
         nora_persistent_operational_memory_candidate_reason:
@@ -3735,6 +3759,11 @@ export async function processUserMessageWithGroqBrain(
     persistentOperationalDecision.ownerLine;
   meta.noraPersistentOperationalCheckpointLine =
     persistentOperationalDecision.checkpointLine;
+  meta.noraMemoryGovernanceMode = noraMemoryGovernance.mode;
+  meta.noraMemoryGovernanceAllowPersistentWrite =
+    noraMemoryGovernance.allowPersistentWrite;
+  meta.noraMemoryGovernanceReason = noraMemoryGovernance.reason;
+  meta.noraMemoryGovernanceSummary = noraMemoryGovernance.summary;
   meta.noraPersistentOperationalMemoryCandidate =
     persistentOperationalMemoryCandidate.shouldRemember;
   meta.noraPersistentOperationalMemoryCandidateReason =
@@ -4023,6 +4052,11 @@ export async function processUserMessageWithGroqBrain(
         persistentOperationalDecision.ownerLine,
       nora_persistent_operational_checkpoint_line:
         persistentOperationalDecision.checkpointLine,
+      nora_memory_governance_mode: noraMemoryGovernance.mode,
+      nora_memory_governance_allow_persistent_write:
+        noraMemoryGovernance.allowPersistentWrite,
+      nora_memory_governance_reason: noraMemoryGovernance.reason,
+      nora_memory_governance_summary: noraMemoryGovernance.summary,
       nora_persistent_operational_memory_candidate:
         persistentOperationalMemoryCandidate.shouldRemember,
       nora_persistent_operational_memory_candidate_reason:

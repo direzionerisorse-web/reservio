@@ -55,6 +55,8 @@
 - AI Docs: guide reali per wizard e procedure vive, collegate ai controlli veri dei moduli
 - Analytics/Future Intelligence: Service Radar, Forecast Engine, heatmap e funnel su HACCP, Start/End, controlli e criticita
 - POS Bridge / Multi-POS Foundation V1: blocco strategico post-Nora per telemetria servizio reale da POS/casse, con core multi-vendor e connettori separati. Guida dedicata: `docs/pos-bridge-multi-pos-foundation-v1.md`
+- Nora Phone Receptionist / Centralino AI: blocco strategico post-memoria Nora da accodare come `N.voice.phone_receptionist.1`; Nora potra rispondere al telefono del ristorante con memoria tenant, regole prenotazioni, disponibilita WePAX, raccolta feste/preventivi, modifiche prudenti e audit chiamate collegato a prenotazioni/eventi/richieste
+- Guardrail futuri: consenso registrazione/trascrizione, fallback umano, audit audio/testo/azioni, azioni automatiche solo se deterministic-first e con dati reali, feste/preventivi come lead da richiamare finche mancano regole tenant certe, nessuna promessa inventata su prezzi o disponibilita
 - Futuro stabile: menu locale, Marketing AI, Procurement/Suppliers e comunicazione operativa interna solo dopo i blocchi core vivi
 - Backlog post-Nora comunicazione proprietaria: `W.communication.1` / `Director.ops.inbox.1`, una Ops Inbox WePAX tenant-safe per messaggi interni, card azionabili, avvisi, criticita, riordini, presa in carico e link sicuri fornitori
 - Scopo: evitare API WhatsApp/SMS a pagamento per la comunicazione interna; usare canali esterni solo quando destinatari fuori WePAX devono essere raggiunti davvero
@@ -1198,5 +1200,21 @@ Continuity note Nora Owner Next Move Rehearsal 2026-05-06:
 - Il blocco `NORA_OWNER_NEXT_MOVE_REHEARSAL` entra nei prompt dell'emisfero destro.
 - Controlla: output pronto quando chiaro, una domanda solo se bloccante, regolati protetti, niente menu formato, niente dati inventati.
 - Non aggiunge dati, fonti, memoria persistente o azioni.
+- Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.
+
+Continuity note Nora Memory Governance 2026-05-06:
+- `N.memory.governance.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_memory_governance.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: distinguere memoria stabile, memoria di sessione e rumore da non salvare.
+- Il governo memoria riceve domain working memory e candidato persistente.
+- Il blocco `NORA_MEMORY_GOVERNANCE_V1` entra nel prompt runtime prima del candidato persistente.
+- Se il governo blocca, il candidato persistente viene spento prima del write soft.
+- Modi iniziali: allow persistent candidate, session only, regulated review only, source external only, food cost guarded, discard noise.
+- Regola: Nora parla di memoria salvata solo dopo conferma verificata dal sistema.
+- Fonti esterne, regolati, food cost senza dati e segnali deboli non diventano memoria stabile del locale.
 - Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.

@@ -38,6 +38,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - AI Docs: guide vere per moduli/wizard/procedure collegate ai controlli reali
 - Memory/Forecast: carryover/follow-up/payload strutturati, Service Radar, Forecast Engine, heatmap e funnel
 - POS Bridge / Multi-POS Foundation V1: nuovo blocco strategico post-Nora per collegare POS/casse multiple a un modello unico WePAX. Guida: `docs/pos-bridge-multi-pos-foundation-v1.md`
+- Nora Phone Receptionist / Centralino AI: nuovo blocco strategico post-memoria Nora da accodare come `N.voice.phone_receptionist.1`; Nora dovra poter rispondere al telefono del ristorante, usare memoria e regole tenant, raccogliere prenotazioni semplici, richieste feste/preventivi e modifiche, creando audit collegato a prenotazioni, eventi o pagina audit chiamate
+- Vincoli Phone Receptionist: informativa/consenso registrazione e trascrizione, fallback umano, azioni automatiche solo con regole certe e disponibilita WePAX reale, audit audio/testo/azione, niente prezzi o promesse feste inventate, costo telefonico inevitabile per numero/SIP/minuti/server anche se trascrizione/estrazione/audit possono essere proprietari
 - Futuro stabile: menu locale, Marketing AI, Procurement/Suppliers e comunicazione operativa interna solo dopo i blocchi core vivi
 - Backlog post-Nora: `W.communication.1` / `Director.ops.inbox.1`, sistema proprietario WePAX di comunicazione interna, non clone chat generica
 - Componenti desiderati: Ops Inbox tenant-safe, card azionabili, stati, destinatari/reparti, priorita, presa in carico, avvisi, criticita, riordini, link sicuri fornitori e notifiche web dove possibile
@@ -180,6 +182,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - dopo `N.memory.11`, il passo successivo naturale e test end-to-end di salvataggio, conferma, dedupe e recupero turno dopo
 - dopo `N.memory.12`, il passo successivo naturale e verificare su tenant test i contract memoria e poi valutare `N.memory.13`
 - dopo `N.memory.13`, il passo successivo naturale e testare casi vivi e poi valutare `N.memory.14`: probe tenant-safe per confrontare meta/log, righe DB, dedupe e recupero turno dopo
+- dopo il completamento della memoria Nora e della fase proprietaria AI, tenere accodato `N.voice.phone_receptionist.1`: centralino AI Nora con prenotazioni semplici, feste/preventivi come lead, modifiche prudenti, consenso registrazione/trascrizione e audit collegato alle pagine WePAX
 - dopo `N.conversation.1`, il passo successivo naturale e `N.conversation.2`: esempi/few-shot conversazionali per far parlare Nora come interlocutrice WePAX su ristorazione, tenant e decisioni operative
 - dopo `N.conversation.2`, il passo successivo naturale e `N.restaurant.1`: ampliare sapere pratico di ristorazione oltre hospitality/sala verso cucina, margini, turni, eventi, reclami e gestione del locale
 - dopo `N.restaurant.1`, il passo successivo naturale e `N.restaurant.2` o `N.tenant.1`: fonti controllate e convergenza sul singolo ristorante, con menu, standard, abitudini, memoria e procedure locali
@@ -1395,4 +1398,24 @@ Nota Nora Owner Next Move Rehearsal del 2026-05-06:
 - Serve a impedire regressioni verso menu astratti quando Nora puo gia produrre una prima risposta utile.
 - Vincoli:
 - non aggiunge dati, fonti, memoria, azioni, UI, DB/schema, provider, fonti governate o planner write.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Memory Governance del 2026-05-06:
+- Step chiuso localmente: `N.memory.governance.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_memory_governance.ts`
+- File modificato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora governa il passaggio da memoria di conversazione a candidato persistente.
+- Se il tema e regolato, fonte esterna, food cost senza dati o segnale debole, il write persistente viene bloccato.
+- Se il candidato e ammesso, resta comunque valido solo dopo salvataggio verificato dal sistema.
+- Il prompt runtime riceve `NORA_MEMORY_GOVERNANCE_V1`.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
