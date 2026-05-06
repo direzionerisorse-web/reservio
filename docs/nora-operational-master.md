@@ -1280,3 +1280,18 @@ Step serio aperto in `N.labor.rules.1`:
 - La probe aggiunge i casi `settings_checklist_followup_keeps_topic` e `cross_page_checklist_followup_keeps_topic`.
 - Nessuna UI, provider web, DB/schema, promozione fonti, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Direct User Commands
+- Step Nora chiuso localmente: `N.direct.command.1`.
+- Obiettivo: far rispettare a Nora i comandi chiari del ristoratore prima del contesto pagina, partendo dal caso reale `mi apri un messaggio whatsapp per William`.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_direct_user_command.ts`
+- File orchestratore aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Il guard riconosce comandi espliciti WhatsApp come apri/aprimi/prepara/scrivi/manda/invia/contatta + WhatsApp.
+- Se nel messaggio c'e un numero, Nora restituisce azione `open_whatsapp` con `wa.me`.
+- Se manca il numero, Nora chiede solo il numero o il contatto corretto, senza menu procedura/fonti/setup.
+- Se il messaggio successivo corregge una lettura sbagliata tipo `non sto configurando`, Nora riprende il comando WhatsApp precedente e ripara in modo naturale.
+- Il guard passa prima di agenda/task-state locali, cosi la pagina aperta non schiaccia un comando chiaro.
+- Nessuna UI, DB/schema, provider web, rubrica DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

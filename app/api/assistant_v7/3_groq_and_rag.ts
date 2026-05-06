@@ -243,6 +243,7 @@ import {
 import {
   buildNoraConversationContinuityProbe,
 } from "./assistant_conversation_continuity_probe";
+import { buildNoraDirectUserCommandDecision } from "./assistant_nora_direct_user_command";
 
 // ============================================================
 // CONFIG
@@ -753,6 +754,69 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldLetWebSupportedKnowledgeReachModel =
     noraKnowledgeGateDecision.shouldReachModel;
+
+  const directUserCommandDecision = buildNoraDirectUserCommandDecision({
+    userMessage: normalizedUserMessage,
+    previousUserMessage,
+  });
+
+  if (directUserCommandDecision.detected) {
+    const reply = buildReply(
+      directUserCommandDecision.answer,
+      directUserCommandDecision.action,
+      {
+        intent: parsed,
+        restaurantId,
+        sessionId,
+        uiContext: compactUiContextForMeta(uiContext),
+        directUserCommand: true,
+        directUserCommandKind: directUserCommandDecision.kind,
+        directUserCommandReason: directUserCommandDecision.reason,
+        directUserCommandRecipient: directUserCommandDecision.recipientName,
+        directUserCommandHasPhone: !!directUserCommandDecision.phone,
+      },
+    );
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        direct_user_command: true,
+        direct_user_command_kind: directUserCommandDecision.kind,
+        direct_user_command_reason: directUserCommandDecision.reason,
+        direct_user_command_recipient: directUserCommandDecision.recipientName,
+        direct_user_command_has_phone: !!directUserCommandDecision.phone,
+        restaurantId,
+        sessionId,
+        ui_context: compactUiContextForMeta(uiContext),
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    );
+
+    writeLocalOperationalMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      userMessage: normalizedUserMessage,
+      answer: reply.answer,
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      clientRecentTurn: effectiveClientRecentTurn,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: activeTaskState,
+    });
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
 
   const taskAgendaDecision = detectTaskAgendaDecision({
     userMessage: normalizedUserMessage,

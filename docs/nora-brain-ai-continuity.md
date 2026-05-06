@@ -1084,3 +1084,15 @@ Continuity note Nora Checklist Follow-up Settings Guard 2026-05-06:
 - La rehearsal aggiunge i casi `settings_checklist_followup_keeps_topic` e `cross_page_checklist_followup_keeps_topic`.
 - Nessuna UI, provider, DB/schema, fonte governata, planner write, POS Bridge, Supabase hardening o promozione fonti.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Direct User Commands 2026-05-06:
+- `N.direct.command.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_direct_user_command.ts`
+- `3_groq_and_rag.ts` chiama il guard prima di agenda/task-state locali.
+- Scopo: quando il ristoratore formula un comando diretto, Nora deve eseguirlo o chiedere il solo dato mancante, non trasformarlo in configurazione, guida, procedura o menu di formati.
+- Primo comando coperto: WhatsApp esplicito, ad esempio `mi apri un messaggio whatsapp per William`.
+- Con numero presente, Nora restituisce azione `open_whatsapp`; senza numero chiede solo il numero/contatto.
+- Se l'utente corregge una lettura sbagliata con frasi tipo `non sto configurando`, Nora recupera il comando WhatsApp precedente e ripara il discorso.
+- Nessuna UI, rubrica DB, invio automatico, provider web, DB/schema, fonte governata, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.
