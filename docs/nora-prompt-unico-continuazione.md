@@ -1154,3 +1154,34 @@ Nota Nora Web Knowledge Candidates del 2026-05-06:
 - il candidato non e regola del locale, non e fonte governata, non e payroll/CCNL truth, non e procedura tenant e non e risposta finale Nora.
 - nessuna UI, endpoint pubblico, provider nuovo, promozione fonti, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Web Provider Quota del 2026-05-06:
+- Step chiuso localmente: `N.web.provider_quota.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_web_provider_quota.ts`
+- Migration creata:
+- `supabase/migrations/20260506124500_nora_web_provider_usage.sql`
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_web_provider_router.ts`
+- `app/api/assistant_v7/assistant_nora_web_context.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Prima di chiamare un provider web, Nora controlla soglie mensili opzionali.
+- Dopo una chiamata reale registra uso provider in `nora_web_provider_usage`.
+- Se Brave e oltre quota, il router puo provare il provider successivo in `NORA_WEB_PROVIDER_ORDER`.
+- Se nessun provider e disponibile, Nora non finge fonti e resta prudente.
+- Env opzionali:
+- `NORA_WEB_PROVIDER_QUOTA_ENABLED=false`
+- `NORA_WEB_MONTHLY_GLOBAL_LIMIT=...`
+- `NORA_WEB_BRAVE_MONTHLY_LIMIT=...`
+- `NORA_WEB_TAVILY_MONTHLY_LIMIT=...`
+- `NORA_WEB_GEMINI_MONTHLY_LIMIT=...`
+- `NORA_WEB_SERPER_MONTHLY_LIMIT=...`
+- Vincoli:
+- la tabella salva solo hash query e metadati provider, non domanda grezza, dati tenant, clienti, prenotazioni o risposte finali.
+- nessuna UI, endpoint pubblico, provider nuovo, fonte governata, promozione fonti, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

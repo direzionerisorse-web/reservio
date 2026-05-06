@@ -717,6 +717,7 @@ export async function fetchNoraWebContext(args: {
 
   const providerResult = await resolveNoraWebProviderContext({
     decision,
+    admin: args.admin,
   });
   const providerLatencyMs = providerResult.attempts.reduce(
     (sum, attempt) => sum + attempt.latencyMs,

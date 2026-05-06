@@ -1231,3 +1231,21 @@ Step serio aperto in `N.labor.rules.1`:
 - Se Supabase o la tabella non sono disponibili, il candidato fallisce in modo morbido e Nora continua con cache/provider.
 - Nessuna UI, endpoint pubblico, provider nuovo, fonte governata, promozione fonti, POS Bridge, planner write o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Web Provider Quota
+- Step Nora chiuso localmente: `N.web.provider_quota.1`.
+- Obiettivo: evitare consumo incontrollato di Brave/provider quando cache e candidati non bastano.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_web_provider_quota.ts`
+- Nuova migration:
+- `supabase/migrations/20260506124500_nora_web_provider_usage.sql`
+- `assistant_nora_web_provider_router.ts` controlla la quota prima di chiamare il provider e registra solo i tentativi reali.
+- Quote opzionali da env:
+- `NORA_WEB_PROVIDER_QUOTA_ENABLED=false` per spegnere il guardrail;
+- `NORA_WEB_MONTHLY_GLOBAL_LIMIT=...` per limite globale mensile;
+- `NORA_WEB_BRAVE_MONTHLY_LIMIT=...`, `NORA_WEB_TAVILY_MONTHLY_LIMIT=...`, `NORA_WEB_GEMINI_MONTHLY_LIMIT=...`, `NORA_WEB_SERPER_MONTHLY_LIMIT=...` per limite provider.
+- Se un provider supera quota, il router passa al provider successivo configurato in `NORA_WEB_PROVIDER_ORDER`; se nessuno e disponibile, Nora resta prudente senza fingere fonti.
+- La tabella `nora_web_provider_usage` salva provider, mese, dominio, corsia, rischio, hash query, esito, conteggio risultati e latenza; non salva domanda grezza, dati tenant o contenuti cliente.
+- Se Supabase o la tabella non sono disponibili, resta un contatore runtime in memoria e Nora non si blocca.
+- Nessuna UI, endpoint pubblico, provider nuovo, fonte governata, promozione fonti, POS Bridge, planner write o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

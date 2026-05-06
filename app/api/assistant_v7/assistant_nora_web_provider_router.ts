@@ -13,6 +13,11 @@ import {
   type NoraWebProviderId,
   type NoraWebProviderSearchResult,
 } from "./assistant_nora_web_providers";
+import {
+  recordNoraWebProviderUsageSoft,
+  resolveNoraWebProviderQuotaSoft,
+  type NoraWebProviderQuotaDbClient,
+} from "./assistant_nora_web_provider_quota";
 
 export type NoraWebProviderRouterResult = {
   ok: boolean;
@@ -29,6 +34,7 @@ export type NoraWebProviderRouterResult = {
     error: string | null;
     latencyMs: number;
     rawResultCount: number;
+    quotaReason?: string | null;
   }>;
 };
 
@@ -503,6 +509,7 @@ function compactAttempt(result: NoraWebProviderSearchResult) {
 
 export async function resolveNoraWebProviderContext(args: {
   decision: NoraWebNeedDecision;
+  admin?: NoraWebProviderQuotaDbClient | null;
 }): Promise<NoraWebProviderRouterResult> {
   if (!args.decision.shouldUseWeb) {
     return {
@@ -534,12 +541,47 @@ export async function resolveNoraWebProviderContext(args: {
   const attempts: NoraWebProviderRouterResult["attempts"] = [];
 
   for (const provider of providerOrder) {
+    const quota = await resolveNoraWebProviderQuotaSoft({
+      admin: args.admin,
+      provider,
+      decision: providerDecision,
+    });
+
+    if (!quota.allowed) {
+      attempts.push({
+        provider,
+        attempted: false,
+        ok: false,
+        unavailable: true,
+        error: quota.reason,
+        latencyMs: 0,
+        rawResultCount: 0,
+        quotaReason: quota.reason,
+      });
+      continue;
+    }
+
     const result = await runProviderSearch({
       provider,
       decision: providerDecision,
     });
 
-    attempts.push(compactAttempt(result));
+    attempts.push({
+      ...compactAttempt(result),
+      quotaReason: quota.reason,
+    });
+
+    await recordNoraWebProviderUsageSoft({
+      admin: args.admin,
+      provider,
+      decision: providerDecision,
+      monthKey: quota.monthKey,
+      attempted: result.attempted,
+      success: result.ok,
+      resultCount: result.rawResultCount,
+      latencyMs: result.latencyMs,
+      errorCode: result.error,
+    });
 
     const sources = postProcessSources({
       sources: result.sources,

@@ -1039,3 +1039,18 @@ Continuity note Nora Web Knowledge Candidates 2026-05-06:
 - Se il salvataggio candidato fallisce, Nora non si blocca.
 - Nessuna UI, endpoint pubblico, provider nuovo, fonte governata, planner write, POS Bridge, Supabase hardening o promozione fonti.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Web Provider Quota 2026-05-06:
+- `N.web.provider_quota.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_web_provider_quota.ts`
+- Nuova migration viva:
+- `supabase/migrations/20260506124500_nora_web_provider_usage.sql`
+- Scopo: aggiungere un governatore mensile ai provider web, cosi Brave/Tavily/Gemini/Serper non vengono consumati senza soglia.
+- `assistant_nora_web_provider_router.ts` controlla quota prima di ogni provider e, se un provider e pieno, prova il successivo ordine configurato.
+- `assistant_nora_web_context.ts` passa il client admin gia disponibile al router; `3_groq_and_rag.ts` resta orchestratore.
+- Env opzionali: `NORA_WEB_PROVIDER_QUOTA_ENABLED`, `NORA_WEB_MONTHLY_GLOBAL_LIMIT`, `NORA_WEB_BRAVE_MONTHLY_LIMIT`, `NORA_WEB_TAVILY_MONTHLY_LIMIT`, `NORA_WEB_GEMINI_MONTHLY_LIMIT`, `NORA_WEB_SERPER_MONTHLY_LIMIT`.
+- La tabella `nora_web_provider_usage` non salva query grezze o dati tenant: usa solo hash query, provider, mese, dominio, corsia, rischio, esito e latenza.
+- Se DB o tabella mancano, il guardrail resta in memoria processo e non blocca Nora.
+- Nessuna UI, endpoint pubblico, provider nuovo, fonte governata, planner write, POS Bridge, Supabase hardening o promozione fonti.
+- Controlli lasciati all'utente.
