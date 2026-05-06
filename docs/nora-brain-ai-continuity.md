@@ -1114,3 +1114,19 @@ Continuity note Nora Intention Memory 2026-05-06:
 - La memoria e in-process, tenant/session scoped, TTL breve e si svuota quando l'azione e completata.
 - Nessuna UI, DB/schema, invio automatico, provider web, fonte governata, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Intention Core 2026-05-06:
+- `N.intent.core.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_intention_core.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_intention_memory.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: Nora classifica prima l'intenzione viva, poi usa pagina, task-state, fonti e modello.
+- Intenzioni iniziali: consiglio operativo, tema regolato, food cost, ricerca fonti, azione di sistema, riparazione.
+- Domini iniziali: hospitality/servizio, operations, food cost/menu, lavoro/CCNL, HACCP/allergeni/sicurezza alimentare, privacy/GDPR, adempimenti pubblici esercizi, clienti/rubrica, prenotazioni, staff, sistema WePAX.
+- Se l'intenzione e chiara, il core protegge dalle uscite locali non pertinenti e lascia passare al modello quando serve ragionamento.
+- Il prompt runtime riceve `NORA_INTENTION_CORE_V1`; la memoria intenzionale corta puo conservare obiettivi anche fuori dai comandi WhatsApp.
+- Food cost e normative restano fail-closed: Nora puo strutturare, guidare, chiedere dati mancanti e usare fonti, ma non inventa numeri o certezze.
+- Nessuna UI, DB/schema, provider nuovo, invio automatico, fonte governata, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

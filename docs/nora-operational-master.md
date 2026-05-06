@@ -1314,3 +1314,20 @@ Step serio aperto in `N.labor.rules.1`:
 - La memoria si svuota quando l'azione e completata; non salva dati lunghi, risposte finali, dati tenant sensibili oltre il minimo operativo gia nella sessione.
 - Nessuna UI, DB/schema, provider web, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Intention Core
+- Step Nora chiuso localmente: `N.intent.core.1`.
+- Obiettivo: espandere la memoria intenzionale a tutto il sistema e ai domini veri del ristorante, evitando toppe su singole frasi.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_intention_core.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_intention_memory.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Il core classifica l'intenzione viva prima delle uscite locali: consiglio operativo, tema regolato, food cost, ricerca fonti, azione di sistema, riparazione.
+- Domini iniziali: hospitality/servizio, operations, food cost/menu, CCNL/lavoro, HACCP/sicurezza alimentare, privacy/GDPR, adempimenti pubblici esercizi, clienti/rubrica, prenotazioni, staff, WePAX system.
+- Se l'intenzione e chiara, il core protegge da menu astratti, setup/pagina aperta e task-state non pertinenti.
+- Il prompt runtime riceve `NORA_INTENTION_CORE_V1`; la memoria corta riceve obiettivi vivi anche fuori WhatsApp.
+- Temi regolati e adempimenti restano prudenti: dati WePAX prima, fonti esterne/generate separate, conferma professionale quando serve.
+- Food cost resta fail-closed sui dati: Nora puo dare struttura, formula e richiesta mirata dei dati mancanti, ma non inventa costi, grammature o margini.
+- Nessuna UI, DB/schema, provider web nuovo, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

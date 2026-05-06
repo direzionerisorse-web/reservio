@@ -1275,3 +1275,25 @@ Nota Nora Intention Memory del 2026-05-06:
 - Vincoli:
 - memoria in-process, tenant/session scoped, TTL breve; nessuna UI, DB/schema, invio automatico, provider web, fonte governata, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Intention Core del 2026-05-06:
+- Step chiuso localmente: `N.intent.core.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_intention_core.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_intention_memory.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora classifica l'intenzione prima del contesto pagina: consiglio operativo, tema regolato, food cost, ricerca fonti, azione di sistema, riparazione.
+- Domini iniziali: hospitality/servizio, operations, food cost/menu, CCNL/lavoro, HACCP/allergeni/sicurezza alimentare, privacy/GDPR, adempimenti pubblici esercizi, clienti/rubrica, prenotazioni, staff, sistema WePAX.
+- Se l'intenzione e chiara, protegge la richiesta da menu astratti, task-state non pertinenti e setup/pagina aperta.
+- Il prompt runtime riceve `NORA_INTENTION_CORE_V1`.
+- La memoria intenzionale corta puo salvare obiettivi vivi anche fuori WhatsApp.
+- Vincoli:
+- food cost e normative restano fail-closed; nessuna UI, DB/schema, provider nuovo, fonte governata, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

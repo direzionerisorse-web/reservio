@@ -246,9 +246,11 @@ import {
 import { buildNoraDirectUserCommandDecision } from "./assistant_nora_direct_user_command";
 import { findNoraContactPhoneForWhatsApp } from "./assistant_nora_contact_lookup";
 import {
+  rememberNoraIntentionFromCore,
   rememberNoraIntentionFromDirectCommand,
   resolveNoraIntentionMemory,
 } from "./assistant_nora_intention_memory";
+import { buildNoraIntentionCoreDecision } from "./assistant_nora_intention_core";
 
 // ============================================================
 // CONFIG
@@ -707,13 +709,25 @@ export async function processUserMessageWithGroqBrain(
     conversationContinuationDecision.protectedFromSetup &&
     (activeTaskState?.taskKind === "restaurant_setup" ||
       /\b(settings|impostazioni|setup|anagrafica)\b/.test(setupUiContextText));
+  const noraIntentionCoreDecision = buildNoraIntentionCoreDecision({
+    userMessage: normalizedUserMessage,
+    previousUserMessage,
+    uiContext,
+  });
+  rememberNoraIntentionFromCore({
+    restaurantId,
+    sessionId,
+    decision: noraIntentionCoreDecision,
+  });
+
   const conversationContinuationFormatDetourShieldActive =
     conversationContinuationDecision.shouldContinue &&
     conversationContinuationDecision.protectedFromSetup &&
     conversationContinuationDecision.kind !== "confirmation";
   const conversationContinuationLocalDetourShieldActive =
     conversationContinuationSetupDetourShieldActive ||
-    conversationContinuationFormatDetourShieldActive;
+    conversationContinuationFormatDetourShieldActive ||
+    noraIntentionCoreDecision.shouldProtectFromLocalDetours;
   const taskStateDecisionBias = conversationContinuationLocalDetourShieldActive
     ? null
     : buildTaskStateDecisionBias({
@@ -758,7 +772,8 @@ export async function processUserMessageWithGroqBrain(
   });
 
   const shouldLetWebSupportedKnowledgeReachModel =
-    noraKnowledgeGateDecision.shouldReachModel;
+    noraKnowledgeGateDecision.shouldReachModel ||
+    noraIntentionCoreDecision.shouldReachModel;
 
   const noraIntentionMemoryDecision = resolveNoraIntentionMemory({
     restaurantId,
@@ -2607,6 +2622,7 @@ export async function processUserMessageWithGroqBrain(
     unified.memoryDayContextText,
     clientOperationalContinuityPromptBlock,
     clientOperationalSnapshotPromptBlock,
+    noraIntentionCoreDecision.promptBlock,
     noraIntentionMemoryDecision.promptBlock,
     conversationContinuationPromptBlock,
     noraConversationContinuityProbe.promptBlock,

@@ -1,15 +1,26 @@
 import type { NoraDirectUserCommandDecision } from "./assistant_nora_direct_user_command";
+import type { NoraIntentionCoreDecision } from "./assistant_nora_intention_core";
 
-export type NoraIntentionMemoryKind = "open_whatsapp";
+export type NoraIntentionMemoryKind =
+  | "open_whatsapp"
+  | "operational_advice"
+  | "regulated_guidance"
+  | "food_cost"
+  | "source_research"
+  | "system_action"
+  | "repair";
 
 export type NoraIntentionMemoryNextAction =
   | "ask_phone"
   | "lookup_contact"
   | "choose_contact"
+  | "ask_missing_data"
+  | "continue_goal"
   | "complete";
 
 export type NoraIntentionMemoryItem = {
   kind: NoraIntentionMemoryKind;
+  domain: string;
   goalLabel: string;
   recipientName: string | null;
   sourceUserMessage: string;
@@ -97,6 +108,7 @@ function buildPromptBlock(item: NoraIntentionMemoryItem) {
   return [
     "NORA_INTENTION_MEMORY_V1",
     `- Obiettivo vivo: ${item.goalLabel}`,
+    `- Dominio: ${item.domain}`,
     item.recipientName ? `- Persona/oggetto: ${item.recipientName}` : "",
     item.missingSlots.length
       ? `- Dati mancanti: ${item.missingSlots.join(", ")}`
@@ -181,6 +193,7 @@ export function rememberNoraIntentionFromDirectCommand(args: {
 
   intentionMemoryByKey.set(key, {
     kind: "open_whatsapp",
+    domain: "customers",
     goalLabel: recipientName
       ? `aprire WhatsApp per ${recipientName}`
       : "aprire WhatsApp per un contatto",
@@ -189,6 +202,42 @@ export function rememberNoraIntentionFromDirectCommand(args: {
     missingSlots: args.decision.phone ? [] : ["phone"],
     nextAction: args.nextAction || "ask_phone",
     reason: safeText(args.reason || args.decision.reason, 160),
+    createdAt: existing?.createdAt || createdAt,
+    updatedAt: createdAt,
+    expiresAt: nowMs() + INTENTION_MEMORY_TTL_MS,
+  });
+}
+
+export function rememberNoraIntentionFromCore(args: {
+  restaurantId?: string | null;
+  sessionId?: string | null;
+  decision: NoraIntentionCoreDecision;
+}) {
+  cleanupIntentionMemory();
+
+  if (
+    !args.decision.detected ||
+    args.decision.kind === "unknown" ||
+    args.decision.kind === "system_action"
+  ) {
+    return;
+  }
+
+  const key = makeKey(args);
+  const createdAt = nowIso();
+  const existing = intentionMemoryByKey.get(key);
+
+  intentionMemoryByKey.set(key, {
+    kind: args.decision.kind,
+    domain: args.decision.domain,
+    goalLabel: args.decision.goalLabel,
+    recipientName: existing?.recipientName || null,
+    sourceUserMessage: safeText(args.decision.sourceUserMessage, 240),
+    missingSlots: args.decision.missingSlots,
+    nextAction: args.decision.missingSlots.length
+      ? "ask_missing_data"
+      : "continue_goal",
+    reason: safeText(args.decision.reason, 160),
     createdAt: existing?.createdAt || createdAt,
     updatedAt: createdAt,
     expiresAt: nowMs() + INTENTION_MEMORY_TTL_MS,
