@@ -49,6 +49,7 @@ import {
   applyNoraMemoryGovernanceToPersistentCandidate,
   buildNoraMemoryGovernance,
 } from "./assistant_nora_memory_governance";
+import { buildNoraMemoryGovernanceRehearsal } from "./assistant_nora_memory_governance_rehearsal";
 import {
   buildNoraPersistentOperationalMemoryConfirmationLine,
   buildNoraPersistentOperationalMemoryUserConfirmationAudit,
@@ -2499,6 +2500,10 @@ export async function processUserMessageWithGroqBrain(
     domainWorkingMemory: noraDomainWorkingMemory,
     candidate: persistentOperationalMemoryCandidateRaw,
   });
+  const noraMemoryGovernanceRehearsal =
+    buildNoraMemoryGovernanceRehearsal({
+      restaurantId,
+    });
   const persistentOperationalMemoryCandidate =
     applyNoraMemoryGovernanceToPersistentCandidate({
       candidate: persistentOperationalMemoryCandidateRaw,
@@ -2664,6 +2669,7 @@ export async function processUserMessageWithGroqBrain(
     temporalOperationalIntelligence.promptBlock,
     persistentOperationalDecision.promptBlock,
     noraMemoryGovernance.promptBlock,
+    noraMemoryGovernanceRehearsal.promptBlock,
     persistentOperationalMemoryCandidate.promptBlock,
     operationalAnswerGrounding.promptBlock,
     ...rightHemispherePromptPayload.promptRagBlocks,
@@ -2934,6 +2940,14 @@ export async function processUserMessageWithGroqBrain(
           noraMemoryGovernance.allowPersistentWrite,
         noraMemoryGovernanceReason: noraMemoryGovernance.reason,
         noraMemoryGovernanceSummary: noraMemoryGovernance.summary,
+        noraMemoryGovernanceRehearsalUsed:
+          noraMemoryGovernanceRehearsal.shouldUse,
+        noraMemoryGovernanceRehearsalVerdict:
+          noraMemoryGovernanceRehearsal.verdict,
+        noraMemoryGovernanceRehearsalWarnings:
+          noraMemoryGovernanceRehearsal.warnings,
+        noraMemoryGovernanceRehearsalSummary:
+          noraMemoryGovernanceRehearsal.summary,
         noraPersistentOperationalMemoryCandidate:
           persistentOperationalMemoryCandidate.shouldRemember,
         noraPersistentOperationalMemoryCandidateReason:
@@ -3130,6 +3144,14 @@ export async function processUserMessageWithGroqBrain(
           noraMemoryGovernance.allowPersistentWrite,
         nora_memory_governance_reason: noraMemoryGovernance.reason,
         nora_memory_governance_summary: noraMemoryGovernance.summary,
+        nora_memory_governance_rehearsal_used:
+          noraMemoryGovernanceRehearsal.shouldUse,
+        nora_memory_governance_rehearsal_verdict:
+          noraMemoryGovernanceRehearsal.verdict,
+        nora_memory_governance_rehearsal_warnings:
+          noraMemoryGovernanceRehearsal.warnings,
+        nora_memory_governance_rehearsal_summary:
+          noraMemoryGovernanceRehearsal.summary,
         nora_persistent_operational_memory_candidate:
           persistentOperationalMemoryCandidate.shouldRemember,
         nora_persistent_operational_memory_candidate_reason:
@@ -3764,6 +3786,14 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryGovernance.allowPersistentWrite;
   meta.noraMemoryGovernanceReason = noraMemoryGovernance.reason;
   meta.noraMemoryGovernanceSummary = noraMemoryGovernance.summary;
+  meta.noraMemoryGovernanceRehearsalUsed =
+    noraMemoryGovernanceRehearsal.shouldUse;
+  meta.noraMemoryGovernanceRehearsalVerdict =
+    noraMemoryGovernanceRehearsal.verdict;
+  meta.noraMemoryGovernanceRehearsalWarnings =
+    noraMemoryGovernanceRehearsal.warnings;
+  meta.noraMemoryGovernanceRehearsalSummary =
+    noraMemoryGovernanceRehearsal.summary;
   meta.noraPersistentOperationalMemoryCandidate =
     persistentOperationalMemoryCandidate.shouldRemember;
   meta.noraPersistentOperationalMemoryCandidateReason =
@@ -4057,6 +4087,14 @@ export async function processUserMessageWithGroqBrain(
         noraMemoryGovernance.allowPersistentWrite,
       nora_memory_governance_reason: noraMemoryGovernance.reason,
       nora_memory_governance_summary: noraMemoryGovernance.summary,
+      nora_memory_governance_rehearsal_used:
+        noraMemoryGovernanceRehearsal.shouldUse,
+      nora_memory_governance_rehearsal_verdict:
+        noraMemoryGovernanceRehearsal.verdict,
+      nora_memory_governance_rehearsal_warnings:
+        noraMemoryGovernanceRehearsal.warnings,
+      nora_memory_governance_rehearsal_summary:
+        noraMemoryGovernanceRehearsal.summary,
       nora_persistent_operational_memory_candidate:
         persistentOperationalMemoryCandidate.shouldRemember,
       nora_persistent_operational_memory_candidate_reason:

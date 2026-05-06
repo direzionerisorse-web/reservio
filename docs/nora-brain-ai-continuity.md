@@ -1218,3 +1218,35 @@ Continuity note Nora Memory Governance 2026-05-06:
 - Fonti esterne, regolati, food cost senza dati e segnali deboli non diventano memoria stabile del locale.
 - Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Memory Governance Rehearsal 2026-05-06:
+- `N.memory.governance.rehearsal.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_memory_governance_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: verificare il contratto del governo memoria prima del candidato persistente.
+- Il blocco `NORA_MEMORY_GOVERNANCE_REHEARSAL` entra nel prompt runtime accanto a `NORA_MEMORY_GOVERNANCE_V1`.
+- Casi: candidato operativo forte, tema regolato, fonte esterna, food cost senza input verificati, tema solo sessione, rumore debole.
+- La rehearsal controlla che regolati/fonti/food cost/rumore non diventino memoria stabile e che Nora non annunci salvataggi non confermati.
+- Non aggiunge dati, fonti, memoria o azioni.
+- Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.
+
+Continuity note Future Admin Menu Module 2026-05-06:
+- Backlog governato da eseguire dopo chiusura memoria Nora e dopo pipeline Director UI/master.
+- Obiettivo futuro: creare modulo admin reale `Menu` su `/admin/menu`, file target `app/admin/menu/page.tsx`.
+- Motivo: la sidebar sembra gia avere voce Menu, ma la pagina admin manca/non e collegata; esiste anche una vecchia pagina Menu demo/pubblica con dati hardcoded e carrello da non usare come base admin.
+- Prima di patchare verificare `app/menu/page.tsx`, `app/admin/menu/page.tsx`, route group, componenti collegati e configurazione sidebar/admin navigation.
+- Se `/admin/menu` e linkato ma manca page, creare la page; se demo e scollegata, segnalarla; se confligge con `/admin/menu`, sostituirla col modulo admin.
+- Modulo: Menu.
+- Sottotitolo: Gestione menu, ricette, materie prime e margini.
+- Tab: Situazione, Materie prime, Ricette, Menu, Riordini collegati, Prezzi mercato.
+- V1: dashboard sintetica, stato vuoto gentile, CRUD base materie prime/ricette/menu, composizione ricette/menu, calcoli food cost/margini/prezzo consigliato, predisposizione riordini, UI prezzi mercato senza ricerca web obbligatoria.
+- Reparti: cucina, pizzeria, bar, cocktail_bar, banqueting; in UI: Cucina, Pizzeria, Bar, Cocktail bar, Banqueting.
+- Tabelle se mancanti: `menu_food_ingredients`, `menu_food_recipes`, `menu_food_recipe_items`, `menu_food_menus`, `menu_food_menu_items`, `menu_food_price_checks`.
+- RLS tenant-safe su `restaurant_id`, riusando pattern repo; non inventare policy se esiste helper SQL.
+- `reorder_item_id` resta `uuid null` senza FK finche non e verificato lo schema reale riordini.
+- Componenti consigliati sotto `app/admin/menu/_components`; logica in `_lib/menuTypes.ts`, `_lib/menuMath.ts`, `_lib/menuNormalize.ts`.
+- Niente Gemini, niente parole UI tecniche, niente dati finti salvati come reali.
+- Commit futuro suggerito: `feat(menu): add admin menu food cost workspace`.

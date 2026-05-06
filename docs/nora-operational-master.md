@@ -1438,3 +1438,147 @@ Step serio aperto in `N.labor.rules.1`:
 - Fonti esterne, normative, food cost senza dati e segnali deboli non diventano memoria stabile del locale.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Memory Governance Rehearsal
+- Step Nora chiuso localmente: `N.memory.governance.rehearsal.1`.
+- Obiettivo: rendere verificabile il governo memoria prima che una traccia arrivi al salvataggio persistente.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_memory_governance_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Il prompt runtime riceve `NORA_MEMORY_GOVERNANCE_REHEARSAL`.
+- Casi controllati: candidato operativo forte, tema regolato, fonte esterna, food cost senza input verificati, tema solo sessione, rumore debole.
+- Controlli della rehearsal:
+- regolati bloccati;
+- fonti esterne bloccate come memoria stabile;
+- food cost guardato finche non ci sono dati reali;
+- solo candidati persistenti forti possono passare;
+- nessun falso annuncio di salvataggio.
+- La rehearsal non aggiunge dati, fonti, memoria o azioni: controlla solo il contratto di governo memoria.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Backlog Governato Post-Memoria Nora - Admin Menu Food Cost Workspace
+- Stato: da fare dopo chiusura memoria Nora e dopo la pipeline gia prevista su Director UI/master.
+- Commit suggerito futuro: `feat(menu): add admin menu food cost workspace`.
+- Route target: `/admin/menu`.
+- File pagina target: `app/admin/menu/page.tsx`.
+- Motivo: la sidebar risulta gia avere la voce Menu, ma la pagina admin reale manca o non e collegata correttamente. Esiste anche una vecchia pagina Menu con dati finti/hardcoded e UI pubblica/carrello: non usarla come base del modulo admin.
+- Prima di patchare verificare:
+- `app/menu/page.tsx`
+- `app/admin/menu/page.tsx`
+- eventuali route group
+- componenti collegati alla vecchia pagina Menu
+- configurazione sidebar/admin navigation
+- se `/admin/menu` e gia linkato dalla sidebar
+- Se `/admin/menu` e linkato ma manca la page, creare `app/admin/menu/page.tsx`.
+- Se una pagina demo e scollegata, non cancellarla alla cieca: segnalarla nel report finale.
+- Se una pagina demo confligge con `/admin/menu`, sostituirla con il nuovo modulo admin.
+- Regole stabili:
+- linguaggio UI da ristoratore, non da sviluppatore;
+- niente diciture visibili come debug, builder, provider, endpoint, raw, runtime, JSON, mock, demo;
+- tenant-first: letture/scritture con `restaurant_id`;
+- fail-closed, TypeScript strict, no cast bugiardi;
+- pattern `DBRaw -> normalize -> UI-safe` dove si leggono dati DB;
+- patch minima ma seria, file nuovi dove utile, non gonfiare file grandi;
+- niente Gemini;
+- nessun dato finto salvato come reale;
+- se mancano tabelle DB, creare migration Supabase ordinata;
+- non rompere sidebar, routing admin o pagine pubbliche;
+- UI pulita, professionale, poco rumorosa.
+- Nome modulo: Menu.
+- Sottotitolo operativo: Gestione menu, ricette, materie prime e margini.
+- Scopo: modulo admin per cucina, pizzeria, bar, cocktail bar e banqueting, con creazione menu, ricette/prodotti vendibili, materie prime, calcolo food cost, margine, prezzo consigliato, collegamento futuro ai riordini e predisposizione futura ricerca prezzi mercato Brave/Tavily/Serper senza Gemini.
+- Tab previste:
+- Situazione
+- Materie prime
+- Ricette
+- Menu
+- Riordini collegati
+- Prezzi mercato
+- V1 richiesta:
+- pagina admin `/admin/menu`;
+- layout coerente con WePAX admin;
+- tab interne leggibili;
+- dashboard con numero ricette, materie prime, food cost medio, ricette sopra soglia, margine medio, menu attivi, materie prime da controllare;
+- stato vuoto gentile se tabelle mancanti;
+- CRUD base materie prime;
+- CRUD base ricette;
+- composizione ricetta con ingredienti e quantita;
+- CRUD base menu;
+- composizione menu con ricette/prodotti;
+- calcolo costo ricetta, food cost %, margine lordo, prezzo consigliato;
+- predisposizione collegamento riordini;
+- nessuna ricerca online obbligatoria nella V1.
+- Reparti operativi: cucina, pizzeria, bar, cocktail_bar, banqueting.
+- In UI mostrare: Cucina, Pizzeria, Bar, Cocktail bar, Banqueting.
+- Non mostrare valori grezzi tipo `cocktail_bar`.
+- Tabelle Supabase da creare se mancanti:
+- `public.menu_food_ingredients`
+- `public.menu_food_recipes`
+- `public.menu_food_recipe_items`
+- `public.menu_food_menus`
+- `public.menu_food_menu_items`
+- `public.menu_food_price_checks`
+- Campi principali richiesti:
+- tutte con `id uuid primary key default gen_random_uuid()`, `restaurant_id uuid not null references public.restaurants(id) on delete cascade`, `created_at`, `updated_at`;
+- ingredients: name, department, category, base_unit, purchase_unit, purchase_quantity, purchase_price, unit_cost, waste_pct, supplier_name, reorder_item_id uuid null, last_price_checked_at, last_price_source, notes, active;
+- recipes: name, department, category, sale_price, target_food_cost_pct, active, notes;
+- recipe_items: recipe_id, ingredient_id, quantity, unit, waste_pct;
+- menus: name, department, menu_type, sale_price, active, notes;
+- menu_items: menu_id, recipe_id, quantity;
+- price_checks: ingredient_id, query, provider, price_min, price_max, suggested_unit_price, currency, source_label, source_url, confidence, raw_summary.
+- Nota riordini: prima di usare FK su `reorder_item_id`, verificare tabelle reali riordini. Se non e chiaro, lasciare `reorder_item_id uuid null` senza FK nella prima migration e spiegarlo nel report.
+- Indici: `restaurant_id` su tutte; `recipe_id`, `ingredient_id`, `menu_id`; eventuale `reorder_item_id`.
+- RLS: abilitare su tutte e usare pattern tenant-safe gia presenti nel repo per `restaurant_id` / `restaurant_members`; non inventare policy se esiste helper SQL/pattern standard.
+- Componenti consigliati:
+- `app/admin/menu/_components/MenuDashboard.tsx`
+- `app/admin/menu/_components/MenuIngredients.tsx`
+- `app/admin/menu/_components/MenuRecipes.tsx`
+- `app/admin/menu/_components/MenuMenus.tsx`
+- `app/admin/menu/_components/MenuLinkedReorders.tsx`
+- `app/admin/menu/_components/MenuMarketPrices.tsx`
+- `app/admin/menu/_lib/menuTypes.ts`
+- `app/admin/menu/_lib/menuMath.ts`
+- `app/admin/menu/_lib/menuNormalize.ts`
+- Calcoli:
+- `unit_cost = purchase_price / purchase_quantity`;
+- costo utile = `unit_cost * (1 + waste_pct / 100)`;
+- costo ingrediente ricetta = costo utile * quantity;
+- costo ricetta = somma ingredienti;
+- food cost % = costo ricetta / sale_price * 100;
+- margine lordo = sale_price - costo ricetta;
+- prezzo consigliato = costo ricetta / target_food_cost_pct * 100;
+- costo menu = somma costo ricette * quantity;
+- food cost menu % = costo menu / sale_price * 100;
+- margine menu = sale_price - costo menu.
+- Soglie iniziali in costante isolata, non sparse nel JSX:
+- Bar ok fino 25%, attenzione fino 32%, critico oltre 32%;
+- Cocktail bar ok fino 22%, attenzione fino 30%, critico oltre 30%;
+- Pizzeria ok fino 28%, attenzione fino 35%, critico oltre 35%;
+- Cucina ok fino 30%, attenzione fino 38%, critico oltre 38%;
+- Banqueting ok fino 32%, attenzione fino 40%, critico oltre 40%.
+- Riordini collegati V1:
+- tab preparata e utile;
+- leggere tabelle reali riordini solo se schema sicuro;
+- messaggio operativo: "Collega le materie prime agli articoli di riordino per aggiornare piu velocemente prezzi e disponibilita.";
+- preparare struttura per associare `ingredient.reorder_item_id` in futuro;
+- non creare FK verso tabelle non verificate.
+- Prezzi mercato V1:
+- non implementare ricerca web completa;
+- preparare UI con pulsante "Controlla prezzo";
+- se endpoint non esiste: "Controllo prezzi non ancora configurato.";
+- niente Gemini;
+- non mostrare provider/API/raw/debug nella UI.
+- Wording UI consigliato: Situazione, Materie prime, Ricette, Menu, Riordini collegati, Prezzi mercato, Costo porzione, Costo menu, Margine, Prezzo consigliato, Sopra soglia, Da controllare, Collega a riordino, Controlla prezzo, Usa questo prezzo, Inserisci manualmente.
+- Report finale futuro richiesto:
+- cosa e stato trovato sulla route Menu esistente;
+- file creati;
+- file modificati;
+- migration SQL creata;
+- eventuali dubbi sul collegamento ai riordini;
+- controlli mirati;
+- comandi git add/commit/push.
+- Controlli futuri consigliati:
+- `npm run lint -- app/admin/menu`
+- `npm run typecheck`

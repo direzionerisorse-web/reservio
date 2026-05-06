@@ -1419,3 +1419,57 @@ Nota Nora Memory Governance del 2026-05-06:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Memory Governance Rehearsal del 2026-05-06:
+- Step chiuso localmente: `N.memory.governance.rehearsal.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_memory_governance_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve una rehearsal del governo memoria.
+- Casi controllati: candidato operativo forte, tema regolato, fonte esterna, food cost senza input verificati, tema solo sessione, rumore debole.
+- Serve a impedire memoria stabile indebita e falsi annunci di salvataggio.
+- Vincoli:
+- non aggiunge dati, fonti, memoria, azioni, UI, DB/schema, provider, fonti governate o planner write.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Backlog Futuro Admin Menu del 2026-05-06:
+- Da fare solo dopo chiusura memoria Nora e dopo pipeline Director UI/master.
+- Obiettivo: creare pagina admin reale `Menu` su `/admin/menu`, file `app/admin/menu/page.tsx`.
+- Prima verificare vecchia route Menu, sidebar/admin navigation, eventuali route group e componenti esistenti.
+- Non usare come base una vecchia pagina pubblica/demo con dati hardcoded, carrello o `menuItems` finti.
+- Se vecchia pagina e fuori admin e non usata, lasciarla e segnalarla; se confligge con `/admin/menu`, sostituirla.
+- Modulo: Menu.
+- Sottotitolo: Gestione menu, ricette, materie prime e margini.
+- Tab: Situazione, Materie prime, Ricette, Menu, Riordini collegati, Prezzi mercato.
+- V1:
+- layout coerente admin WePAX;
+- dashboard ricette, materie prime, food cost medio, ricette sopra soglia, margine medio, menu attivi, materie prime da controllare;
+- stato vuoto gentile se tabelle assenti;
+- CRUD base materie prime, ricette, menu;
+- composizione ricette con ingredienti/quantita;
+- composizione menu con ricette/prodotti;
+- calcolo costo ricetta, food cost %, margine lordo, prezzo consigliato, costo menu;
+- predisposizione riordini senza FK inventate;
+- UI prezzi mercato con "Controlla prezzo" e messaggio "Controllo prezzi non ancora configurato." se manca endpoint.
+- Tabelle Supabase se mancanti: `menu_food_ingredients`, `menu_food_recipes`, `menu_food_recipe_items`, `menu_food_menus`, `menu_food_menu_items`, `menu_food_price_checks`.
+- Usare RLS tenant-safe con `restaurant_id` e pattern repo; no policy inventate se esiste helper/pattern.
+- Componenti consigliati:
+- `app/admin/menu/_components/MenuDashboard.tsx`
+- `app/admin/menu/_components/MenuIngredients.tsx`
+- `app/admin/menu/_components/MenuRecipes.tsx`
+- `app/admin/menu/_components/MenuMenus.tsx`
+- `app/admin/menu/_components/MenuLinkedReorders.tsx`
+- `app/admin/menu/_components/MenuMarketPrices.tsx`
+- `app/admin/menu/_lib/menuTypes.ts`
+- `app/admin/menu/_lib/menuMath.ts`
+- `app/admin/menu/_lib/menuNormalize.ts`
+- Regole: UI da ristoratore, no termini tecnici visibili, tenant-first, fail-closed, TS strict, no cast bugiardi, `DBRaw -> normalize -> UI-safe`, niente Gemini, niente dati finti salvati, non rompere sidebar o pagine pubbliche.
+- Commit futuro suggerito: `feat(menu): add admin menu food cost workspace`.
+- Controlli futuri: `npm run lint -- app/admin/menu`, `npm run typecheck`.
