@@ -1073,13 +1073,14 @@ Continuity note Nora Web Provider Fallbacks 2026-05-06:
 - Controlli lasciati all'utente.
 
 Continuity note Nora Checklist Follow-up Settings Guard 2026-05-06:
-- `N.continuity.settings_followup.1` chiuso localmente.
+- `N.continuity.settings_followup.1` chiuso localmente, poi allargato a `N.continuity.cross_context_followup.1`.
 - File aggiornati:
 - `app/api/assistant_v7/3_groq_and_rag.ts`
 - `app/api/assistant_v7/assistant_conversation_continuity_probe.ts`
-- Scopo: impedire che un seguito breve come `si fai checklist`, dopo una risposta su accoglienza/clienti/web, venga letto dalla pagina Impostazioni come richiesta di completare anagrafica/setup.
-- `3_groq_and_rag.ts` ora spegne solo le uscite locali di agenda/task-state setup quando la continuita conversazionale e gia protetta e il contesto e settings/anagrafica.
-- La richiesta passa al modello con il tema attivo, cosi Nora puo generare la checklist operativa invece di chiedere telefono, email o indirizzo.
-- La rehearsal aggiunge il caso `settings_checklist_followup_keeps_topic`.
+- Scopo: impedire che un seguito breve come `si fai checklist`, dopo una risposta su un tema operativo vivo, venga letto dalla pagina aperta come richiesta diversa.
+- `3_groq_and_rag.ts` ora spegne le uscite locali di agenda/task-state quando la continuita conversazionale protetta e una trasformazione del tema vivo: checklist/formato, fonti, correzione, versione staff/cliente o WhatsApp.
+- La richiesta passa al modello con il tema attivo, cosi Nora puo generare la risposta operativa invece di chiedere dati della pagina o riaprire categorie.
+- Le conferme pure restano piu prudenti per non rompere i veri flussi guidati.
+- La rehearsal aggiunge i casi `settings_checklist_followup_keeps_topic` e `cross_page_checklist_followup_keeps_topic`.
 - Nessuna UI, provider, DB/schema, fonte governata, planner write, POS Bridge, Supabase hardening o promozione fonti.
 - Controlli lasciati all'utente.

@@ -1269,13 +1269,14 @@ Step serio aperto in `N.labor.rules.1`:
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
 
 ## Nota Operativa 2026-05-06 - Nora Checklist Follow-up Settings Guard
-- Step Nora chiuso localmente: `N.continuity.settings_followup.1`.
-- Obiettivo: correggere il caso reale in cui Nora, su `/admin/settings`, dopo una richiesta web/accoglienza utile rispondeva a `si fai checklist` come se mancassero dati di anagrafica locale.
+- Step Nora chiuso localmente: `N.continuity.settings_followup.1`, poi allargato a `N.continuity.cross_context_followup.1`.
+- Obiettivo: correggere il caso reale in cui Nora, su `/admin/settings`, dopo una richiesta web/accoglienza utile rispondeva a `si fai checklist` come se mancassero dati di anagrafica locale, e rendere la protezione valida su qualunque pagina.
 - File aggiornati:
 - `app/api/assistant_v7/3_groq_and_rag.ts`
 - `app/api/assistant_v7/assistant_conversation_continuity_probe.ts`
-- La continuita breve resta proprietaria: se esiste un tema operativo attivo e il seguito chiede checklist/formato, Nora continua il tema e non apre setup/anagrafica.
-- `3_groq_and_rag.ts` resta orchestratore: aggiunge solo uno shield locale per non far uscire agenda/task-state di setup prima del modello quando la continuita protetta arriva da Impostazioni.
-- La probe aggiunge il caso reale `settings_checklist_followup_keeps_topic`: accoglienza clienti + `si fai checklist` su settings deve restare sul tema accoglienza.
+- La continuita breve resta proprietaria: se esiste un tema operativo attivo e il seguito chiede checklist, formato, fonti, correzione, versione staff/cliente o WhatsApp, Nora continua il tema e non si fa guidare dal contesto pagina.
+- `3_groq_and_rag.ts` resta orchestratore: aggiunge solo uno shield locale per non far uscire agenda/task-state prima del modello quando la continuita protetta e una trasformazione del tema vivo.
+- Le conferme pure restano piu prudenti, cosi i veri flussi operativi possono ancora usare il task-state quando serve.
+- La probe aggiunge i casi `settings_checklist_followup_keeps_topic` e `cross_page_checklist_followup_keeps_topic`.
 - Nessuna UI, provider web, DB/schema, promozione fonti, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

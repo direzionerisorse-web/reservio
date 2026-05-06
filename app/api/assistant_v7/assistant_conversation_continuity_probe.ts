@@ -9,6 +9,7 @@ export type NoraConversationContinuityProbeVerdict = "pass" | "warning";
 export type NoraConversationContinuityProbeCaseKey =
   | "settings_printable_followup"
   | "settings_checklist_followup_keeps_topic"
+  | "cross_page_checklist_followup_keeps_topic"
   | "sources_followup_keeps_topic"
   | "regulated_sources_followup_keeps_topic"
   | "whatsapp_transform"
@@ -118,6 +119,27 @@ const SCENARIOS: ProbeScenario[] = [
     lastAssistantMessage:
       "Io partirei da saluto col nome, gestione attesa e messaggio post-visita. Se vuoi, te le trasformo in una checklist staff da usare a inizio servizio.",
     activeFlow: HOSPITALITY_FLOW,
+  },
+  {
+    key: "cross_page_checklist_followup_keeps_topic",
+    message: "si fai la checklist",
+    expectedShouldContinue: true,
+    expectedKind: "format_transform",
+    expectedProtectedFromSetup: true,
+    expectedProtectedFromNavigation: true,
+    expectedTopicPresent: true,
+    uiContext: CALENDAR_UI_CONTEXT,
+    previousUserMessage:
+      "dammi idee moderne per migliorare il servizio al tavolo",
+    lastAssistantMessage:
+      "Io lavorerei su primo passaggio, lettura del tavolo, gestione attese e chiusura gentile. Se vuoi, te la preparo come checklist staff.",
+    activeFlow: {
+      type: "generic_operational_support",
+      data: {
+        topic: "servizio di sala",
+        nextUsefulAction: "preparare una checklist breve per il servizio",
+      },
+    },
   },
   {
     key: "sources_followup_keeps_topic",

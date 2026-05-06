@@ -701,14 +701,21 @@ export async function processUserMessageWithGroqBrain(
     conversationContinuationDecision.protectedFromSetup &&
     (activeTaskState?.taskKind === "restaurant_setup" ||
       /\b(settings|impostazioni|setup|anagrafica)\b/.test(setupUiContextText));
-  const taskStateDecisionBias = conversationContinuationSetupDetourShieldActive
+  const conversationContinuationFormatDetourShieldActive =
+    conversationContinuationDecision.shouldContinue &&
+    conversationContinuationDecision.protectedFromSetup &&
+    conversationContinuationDecision.kind !== "confirmation";
+  const conversationContinuationLocalDetourShieldActive =
+    conversationContinuationSetupDetourShieldActive ||
+    conversationContinuationFormatDetourShieldActive;
+  const taskStateDecisionBias = conversationContinuationLocalDetourShieldActive
     ? null
     : buildTaskStateDecisionBias({
         taskState: activeTaskState,
         detourShieldActive: taskStateDetourShieldActive,
         userMessage: normalizedUserMessage,
       });
-  const taskStateContinuationBias = conversationContinuationSetupDetourShieldActive
+  const taskStateContinuationBias = conversationContinuationLocalDetourShieldActive
     ? null
     : buildTaskStateContinuationBias({
         taskState: activeTaskState,
@@ -756,7 +763,7 @@ export async function processUserMessageWithGroqBrain(
   });
 
   if (
-    !conversationContinuationSetupDetourShieldActive &&
+    !conversationContinuationLocalDetourShieldActive &&
     taskAgendaDecision.detected &&
     taskAgendaDecision.answer &&
     taskAgendaDecision.agenda
@@ -1720,19 +1727,22 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  const taskStateContinuationDecision = buildTaskStateContinuationDecision({
-    taskState: activeTaskState,
-    activeFlowType: activeFlowAtStart?.type || null,
-    existingData:
-      activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
-        ? (activeFlowAtStart.data as Record<string, unknown>)
-        : {},
-    userMessage: normalizedUserMessage,
-    parsed,
-    uiContext,
-    forceDecision: !!taskStateDecisionBias?.shouldForceContinuationDecision,
-    decisionReason: taskStateDecisionBias?.reason || null,
-  });
+  const taskStateContinuationDecision =
+    conversationContinuationLocalDetourShieldActive
+      ? null
+      : buildTaskStateContinuationDecision({
+          taskState: activeTaskState,
+          activeFlowType: activeFlowAtStart?.type || null,
+          existingData:
+            activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
+              ? (activeFlowAtStart.data as Record<string, unknown>)
+              : {},
+          userMessage: normalizedUserMessage,
+          parsed,
+          uiContext,
+          forceDecision: !!taskStateDecisionBias?.shouldForceContinuationDecision,
+          decisionReason: taskStateDecisionBias?.reason || null,
+        });
 
   if (taskStateContinuationDecision) {
     const reply = buildReply(

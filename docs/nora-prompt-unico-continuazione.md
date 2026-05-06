@@ -1213,7 +1213,7 @@ Nota Nora Web Provider Fallbacks del 2026-05-06:
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
 
 Nota Nora Checklist Follow-up Settings Guard del 2026-05-06:
-- Step chiuso localmente: `N.continuity.settings_followup.1`.
+- Step chiuso localmente: `N.continuity.settings_followup.1`, poi allargato a `N.continuity.cross_context_followup.1`.
 - File modificati:
 - `app/api/assistant_v7/3_groq_and_rag.ts`
 - `app/api/assistant_v7/assistant_conversation_continuity_probe.ts`
@@ -1224,8 +1224,10 @@ Nota Nora Checklist Follow-up Settings Guard del 2026-05-06:
 - `docs/nora-governed-labor-sources.md`
 - Comportamento nuovo:
 - Se Nora e su `/admin/settings` e l'utente fa un seguito breve come `si fai checklist` dopo un tema operativo vivo, la pagina Impostazioni non deve trascinarla su anagrafica/setup.
-- La continuita protetta spegne le uscite locali di agenda/task-state setup e lascia arrivare la richiesta al modello con il tema attivo.
-- Caso coperto in rehearsal: `settings_checklist_followup_keeps_topic`.
+- La regola ora vale in qualunque contesto: checklist/formato, fonti, correzione, versione staff/cliente o WhatsApp continuano il tema vivo e non la pagina aperta.
+- La continuita protetta spegne le uscite locali di agenda/task-state per queste trasformazioni e lascia arrivare la richiesta al modello con il tema attivo.
+- Le conferme pure restano piu prudenti per non rompere i flussi guidati veri.
+- Casi coperti in rehearsal: `settings_checklist_followup_keeps_topic`, `cross_page_checklist_followup_keeps_topic`.
 - Vincoli:
 - nessuna UI, provider web, DB/schema, fonte governata, promozione fonti, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
