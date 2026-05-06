@@ -1082,3 +1082,27 @@ Nota Nora Source Disclosure del 2026-05-05:
 - nessun gateway web, scraping, salvataggio, promozione fonti, UI, DB/schema, fonti lavoro, planner write, POS Bridge o Supabase hardening.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Web Search Cache del 2026-05-05:
+- Step chiuso localmente: `N.web.cache.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_web_search_cache.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_web_context.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora prova a riusare fonti web pubbliche gia cercate prima di chiamare Brave/provider.
+- La cache e globale solo per domande pubbliche sicure e non tenant-specifiche.
+- Se la domanda contiene segnali del singolo locale, clienti, prenotazioni, tavoli, eventi, rubrica o dati privati, la cache resta spenta.
+- La cache salva solo fonti normalizzate e contesto fonte, non la risposta finale del modello e non decisioni del ristorante.
+- `3_groq_and_rag.ts` espone nei meta/log `noraWebCacheStatus`, `noraWebCacheScope`, `noraWebCacheKey`, `noraWebCacheTtlMs`, `noraWebCacheReason`.
+- Stati: `hit`, `saved`, `miss`, `skipped`, `off`.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovi, planner write, POS Bridge, Supabase hardening, salvataggio persistente o promozione fonti.
+- La futura versione seria con Supabase potra usare tabella `nora_web_search_cache`, query hash, TTL per ambito e audit consumo provider.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

@@ -1178,3 +1178,25 @@ Step serio aperto in `N.labor.rules.1`:
 - Nessun gateway web, scraping, salvataggio, promozione fonti, UI, DB/schema, fonti lavoro, planner write, POS Bridge o Supabase hardening.
 - `3_groq_and_rag.ts` non e stato toccato da questo step.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-05 - Nora Web Search Cache
+- Step Nora chiuso localmente: `N.web.cache.1`.
+- Obiettivo: ridurre consumo Brave/provider quando piu ristoranti fanno la stessa ricerca pubblica o la stessa domanda gia cercata.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_web_search_cache.ts`
+- `assistant_nora_web_context.ts` ora controlla una cache interna prima di chiamare il provider web.
+- La cache e globale solo per ricerche pubbliche sicure: hospitality, marketing, HACCP/CCNL/privacy come domanda generale, ristorazione, servizio, accoglienza, benchmark e buone pratiche.
+- Se la richiesta sembra del singolo locale, contiene segnali tenant, clienti, prenotazioni, tavoli, rubrica, calendario, evento o dati privati, la cache si spegne fail-closed.
+- La cache salva solo fonti web normalizzate e contesto sorgente, non risposte finali del modello e non decisioni tenant.
+- TTL iniziali in memoria processo:
+- lavoro/CCNL/privacy: circa 30 giorni;
+- HACCP: circa 90 giorni;
+- hospitality/servizio: circa 90 giorni;
+- marketing/reputation: circa 30 giorni;
+- eventi/menu: circa 60 giorni;
+- generale: circa 14 giorni.
+- `3_groq_and_rag.ts` resta orchestratore: espone nei meta/log `noraWebCacheStatus`, `noraWebCacheScope`, `noraWebCacheKey`, `noraWebCacheTtlMs`, `noraWebCacheReason`.
+- Stati attesi: `hit`, `saved`, `miss`, `skipped`, `off`.
+- Questo step non aggiunge DB, Supabase schema, UI, provider nuovi o salvataggio persistente: prepara il comportamento anti-spreco prima della futura tabella `nora_web_search_cache`.
+- Nessun POS Bridge, nessun planner write, nessuna promozione fonti, nessun consolidamento automatico come regola del locale.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

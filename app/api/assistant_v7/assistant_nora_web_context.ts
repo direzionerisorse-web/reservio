@@ -10,6 +10,13 @@ import {
   type NoraWebKnowledgeLane,
 } from "./assistant_nora_web_policy";
 import { resolveNoraWebProviderContext } from "./assistant_nora_web_provider_router";
+import {
+  readNoraWebSearchCache,
+  resolveNoraWebSearchCacheDecision,
+  writeNoraWebSearchCache,
+  type NoraWebSearchCacheScope,
+  type NoraWebSearchCacheStatus,
+} from "./assistant_nora_web_search_cache";
 
 export type NoraWebPreferredSourceType =
   | "official"
@@ -63,6 +70,11 @@ export type NoraWebContextResult = {
   providerAttempted: boolean;
   providerError: string | null;
   resultCount: number;
+  cacheStatus: NoraWebSearchCacheStatus;
+  cacheScope: NoraWebSearchCacheScope;
+  cacheKey: string | null;
+  cacheTtlMs: number | null;
+  cacheReason: string | null;
 };
 
 function normalizeNoraWebText(value: unknown) {
@@ -631,6 +643,46 @@ export async function fetchNoraWebContext(args: {
       providerAttempted: false,
       providerError: null,
       resultCount: 0,
+      cacheStatus: "off",
+      cacheScope: "off",
+      cacheKey: null,
+      cacheTtlMs: null,
+      cacheReason: "web_not_needed",
+    };
+  }
+
+  const cacheDecision = resolveNoraWebSearchCacheDecision(decision);
+  const cachedEntry = readNoraWebSearchCache(cacheDecision);
+
+  if (cachedEntry) {
+    const contextText = buildNoraWebContextText({
+      decision,
+      providerAvailable: true,
+      provider: cachedEntry.provider || "cache",
+      sources: cachedEntry.sources,
+    });
+
+    return {
+      used: true,
+      unavailable: false,
+      contextText,
+      sources: cachedEntry.sources,
+      reason: decision.reason,
+      query: decision.query,
+      lane: "provider_result",
+      policyLane: decision.lane,
+      policyDomain: decision.domain,
+      riskLevel: decision.riskLevel,
+      latencyMs: Date.now() - startedAt,
+      provider: cachedEntry.provider,
+      providerAttempted: false,
+      providerError: null,
+      resultCount: cachedEntry.sourceCount,
+      cacheStatus: "hit",
+      cacheScope: cachedEntry.scope,
+      cacheKey: cachedEntry.key,
+      cacheTtlMs: Math.max(0, cachedEntry.expiresAt - Date.now()),
+      cacheReason: "global_public_web_cache_hit",
     };
   }
 
@@ -644,6 +696,18 @@ export async function fetchNoraWebContext(args: {
   });
 
   const providerAvailable = providerResult.ok && sources.length > 0;
+  const cacheWrite = providerAvailable
+    ? writeNoraWebSearchCache({
+        decision: cacheDecision,
+        provider: providerResult.provider,
+        webDecision: decision,
+        sources,
+      })
+    : {
+        saved: false,
+        status: cacheDecision.enabled ? ("miss" as const) : ("skipped" as const),
+        reason: cacheDecision.reason,
+      };
 
   const contextText = buildNoraWebContextText({
     decision,
@@ -669,6 +733,11 @@ export async function fetchNoraWebContext(args: {
     providerAttempted: providerResult.attempted,
     providerError: providerResult.error,
     resultCount: sources.length,
+    cacheStatus: cacheWrite.status,
+    cacheScope: cacheDecision.scope,
+    cacheKey: cacheDecision.key,
+    cacheTtlMs: cacheDecision.ttlMs,
+    cacheReason: cacheWrite.reason,
   };
 }
 

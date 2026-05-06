@@ -994,3 +994,16 @@ Continuity note Nora Source Disclosure 2026-05-05:
 - Su temi sensibili Nora resta prudente e non trasforma una fonte esterna in regola del locale.
 - Nessun cambio a `3_groq_and_rag.ts`, UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, scraping, salvataggio o promozione fonti.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Web Search Cache 2026-05-05:
+- `N.web.cache.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_web_search_cache.ts`
+- Scopo: evitare che domande pubbliche ripetute da ristoranti diversi consumino ogni volta Brave o provider web.
+- `assistant_nora_web_context.ts` legge la cache prima del provider e salva in cache solo fonti pubbliche sicure dopo una ricerca riuscita.
+- La cache e globale solo quando la domanda non sembra contenere dati tenant o privati; altrimenti resta spenta.
+- La cache non salva risposte finali Nora, non salva decisioni del ristorante e non trasforma fonti esterne in procedure interne.
+- `3_groq_and_rag.ts` espone lo stato nei meta/log: `hit`, `saved`, `miss`, `skipped`, `off`, piu scope, key, TTL e reason.
+- La memoria e per ora in-process: utile subito per risparmiare nella stessa istanza, e base per il futuro step DB `nora_web_search_cache`.
+- Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, provider nuovi, salvataggio persistente o promozione fonti.
+- Controlli lasciati all'utente.
