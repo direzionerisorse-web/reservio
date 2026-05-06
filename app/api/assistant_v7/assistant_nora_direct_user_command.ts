@@ -9,6 +9,7 @@ export type NoraDirectUserCommandDecision = {
   action: AssistantAction;
   recipientName: string | null;
   phone: string | null;
+  needsContactLookup: boolean;
   reason: string;
   promptBlock: string;
 };
@@ -89,6 +90,16 @@ function isRepairingMisreadSetup(message: string) {
   );
 }
 
+function isAddressBookLookupFollowUp(message: string) {
+  const text = normalizeDirectCommandText(message);
+  return (
+    /\b(prendilo|prendila|cercalo|cercala|trovalo|trovala|cerca|rubrica|contatto|contatti)\b/.test(
+      text,
+    ) &&
+    /\b(rubrica|contatto|contatti|clienti|cliente)\b/.test(text)
+  );
+}
+
 function buildPromptBlock(args: {
   message: string;
   recipientName: string | null;
@@ -118,8 +129,13 @@ export function buildNoraDirectUserCommandDecision(args: {
     isRepairingMisreadSetup(args.userMessage) &&
     !!args.previousUserMessage &&
     isExplicitWhatsAppCommand(args.previousUserMessage);
+  const addressBookFollowUp =
+    !directWhatsApp &&
+    isAddressBookLookupFollowUp(args.userMessage) &&
+    !!args.previousUserMessage &&
+    isExplicitWhatsAppCommand(args.previousUserMessage);
 
-  if (!directWhatsApp && !repairFromPreviousWhatsApp) {
+  if (!directWhatsApp && !repairFromPreviousWhatsApp && !addressBookFollowUp) {
     return {
       detected: false,
       kind: null,
@@ -127,6 +143,7 @@ export function buildNoraDirectUserCommandDecision(args: {
       action: { type: "none" },
       recipientName: null,
       phone: null,
+      needsContactLookup: false,
       reason: "no_direct_command",
       promptBlock: "",
     };
@@ -148,6 +165,7 @@ export function buildNoraDirectUserCommandDecision(args: {
       action: { type: "open_whatsapp", url, target: "_blank" },
       recipientName,
       phone,
+      needsContactLookup: false,
       reason: directWhatsApp
         ? "explicit_whatsapp_command_with_phone"
         : "repair_previous_whatsapp_command_with_phone",
@@ -156,6 +174,25 @@ export function buildNoraDirectUserCommandDecision(args: {
         recipientName,
         phone,
         reason: "numero presente",
+      }),
+    };
+  }
+
+  if (addressBookFollowUp) {
+    return {
+      detected: true,
+      kind: "open_whatsapp",
+      answer: "",
+      action: { type: "none" },
+      recipientName,
+      phone: null,
+      needsContactLookup: true,
+      reason: "address_book_lookup_requested",
+      promptBlock: buildPromptBlock({
+        message: sourceMessage,
+        recipientName,
+        phone: null,
+        reason: "cercare in rubrica",
       }),
     };
   }
@@ -169,6 +206,7 @@ export function buildNoraDirectUserCommandDecision(args: {
     action: { type: "none" },
     recipientName,
     phone: null,
+    needsContactLookup: false,
     reason: directWhatsApp
       ? "explicit_whatsapp_command_missing_phone"
       : "repair_previous_whatsapp_command_missing_phone",

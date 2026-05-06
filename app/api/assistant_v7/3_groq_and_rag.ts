@@ -244,6 +244,7 @@ import {
   buildNoraConversationContinuityProbe,
 } from "./assistant_conversation_continuity_probe";
 import { buildNoraDirectUserCommandDecision } from "./assistant_nora_direct_user_command";
+import { findNoraContactPhoneForWhatsApp } from "./assistant_nora_contact_lookup";
 
 // ============================================================
 // CONFIG
@@ -761,9 +762,34 @@ export async function processUserMessageWithGroqBrain(
   });
 
   if (directUserCommandDecision.detected) {
+    const contactLookup = directUserCommandDecision.needsContactLookup
+      ? await findNoraContactPhoneForWhatsApp({
+          admin: sbAdminOrNull(),
+          restaurantId,
+          recipientName: directUserCommandDecision.recipientName,
+        })
+      : null;
+    const lookupMatch = contactLookup?.match || null;
+    const lookupWhatsAppUrl = lookupMatch?.phone
+      ? `https://wa.me/${encodeURIComponent(lookupMatch.phone.replace(/\D/g, ""))}`
+      : null;
+    const directCommandAnswer = lookupWhatsAppUrl
+      ? `Trovato in rubrica: ${lookupMatch?.displayName}. Ti apro WhatsApp.`
+      : contactLookup?.status === "multiple"
+        ? `Ho trovato più contatti simili in rubrica: ${contactLookup.candidates
+            .map((candidate) => candidate.displayName)
+            .join(", ")}. Dimmi quale devo usare.`
+        : contactLookup?.status === "not_found"
+          ? `Non ho trovato un numero in rubrica per ${directUserCommandDecision.recipientName || "quel contatto"}. Mandami il numero e ti apro WhatsApp.`
+          : contactLookup
+            ? `Provo a prenderlo dalla rubrica, ma adesso non riesco a leggere quel contatto. Mandami il numero e ti apro WhatsApp.`
+            : directUserCommandDecision.answer;
+    const directCommandAction = lookupWhatsAppUrl
+      ? { type: "open_whatsapp" as const, url: lookupWhatsAppUrl, target: "_blank" as const }
+      : directUserCommandDecision.action;
     const reply = buildReply(
-      directUserCommandDecision.answer,
-      directUserCommandDecision.action,
+      directCommandAnswer,
+      directCommandAction,
       {
         intent: parsed,
         restaurantId,
@@ -774,6 +800,8 @@ export async function processUserMessageWithGroqBrain(
         directUserCommandReason: directUserCommandDecision.reason,
         directUserCommandRecipient: directUserCommandDecision.recipientName,
         directUserCommandHasPhone: !!directUserCommandDecision.phone,
+        directUserCommandContactLookupStatus: contactLookup?.status || null,
+        directUserCommandContactLookupReason: contactLookup?.reason || null,
       },
     );
 
@@ -789,6 +817,10 @@ export async function processUserMessageWithGroqBrain(
         direct_user_command_reason: directUserCommandDecision.reason,
         direct_user_command_recipient: directUserCommandDecision.recipientName,
         direct_user_command_has_phone: !!directUserCommandDecision.phone,
+        direct_user_command_contact_lookup_status:
+          contactLookup?.status || null,
+        direct_user_command_contact_lookup_reason:
+          contactLookup?.reason || null,
         restaurantId,
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),

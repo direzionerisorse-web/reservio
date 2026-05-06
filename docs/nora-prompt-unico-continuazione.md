@@ -1233,9 +1233,10 @@ Nota Nora Checklist Follow-up Settings Guard del 2026-05-06:
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
 
 Nota Nora Direct User Commands del 2026-05-06:
-- Step chiuso localmente: `N.direct.command.1`.
+- Step chiuso localmente: `N.direct.command.1`, poi esteso a `N.direct.command.rubrica.1`.
 - File creato:
 - `app/api/assistant_v7/assistant_nora_direct_user_command.ts`
+- `app/api/assistant_v7/assistant_nora_contact_lookup.ts`
 - File modificato:
 - `app/api/assistant_v7/3_groq_and_rag.ts`
 - Canonici aggiornati:
@@ -1247,7 +1248,9 @@ Nota Nora Direct User Commands del 2026-05-06:
 - I comandi espliciti del ristoratore devono passare prima del contesto pagina.
 - Primo guard: WhatsApp. Frasi come `mi apri un messaggio whatsapp per William` non sono setup, non sono procedura e non sono richiesta fonti.
 - Se c'e il numero, Nora prepara `open_whatsapp`; se manca, chiede solo il numero o il contatto corretto.
+- Se il seguito e `prendilo dalla rubrica`, Nora cerca il nome nel tenant corrente su `customers`, senza uscire dal comando WhatsApp.
+- Esiti: contatto unico con telefono -> apre WhatsApp; piu omonimi -> chiede quale; nessun telefono -> chiede solo il numero.
 - Se il messaggio dopo corregge Nora con `non sto configurando`, il guard recupera il comando WhatsApp precedente e ripara.
 - Vincoli:
-- nessuna UI, rubrica DB, invio automatico, provider web, DB/schema, fonte governata, planner write, POS Bridge o Supabase hardening.
+- nessuna UI, invio automatico, provider web, DB/schema, fonte governata, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

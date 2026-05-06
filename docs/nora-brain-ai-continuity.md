@@ -1086,13 +1086,16 @@ Continuity note Nora Checklist Follow-up Settings Guard 2026-05-06:
 - Controlli lasciati all'utente.
 
 Continuity note Nora Direct User Commands 2026-05-06:
-- `N.direct.command.1` chiuso localmente.
+- `N.direct.command.1` chiuso localmente, poi esteso a `N.direct.command.rubrica.1`.
 - Nuovo helper vivo:
 - `app/api/assistant_v7/assistant_nora_direct_user_command.ts`
+- `app/api/assistant_v7/assistant_nora_contact_lookup.ts`
 - `3_groq_and_rag.ts` chiama il guard prima di agenda/task-state locali.
 - Scopo: quando il ristoratore formula un comando diretto, Nora deve eseguirlo o chiedere il solo dato mancante, non trasformarlo in configurazione, guida, procedura o menu di formati.
 - Primo comando coperto: WhatsApp esplicito, ad esempio `mi apri un messaggio whatsapp per William`.
 - Con numero presente, Nora restituisce azione `open_whatsapp`; senza numero chiede solo il numero/contatto.
+- Il seguito `prendilo dalla rubrica` resta agganciato al comando WhatsApp precedente: Nora cerca il nome in `customers` del ristorante corrente.
+- Se trova un contatto unico con telefono apre WhatsApp; se trova omonimi chiede quale; se non trova telefono chiede solo il numero.
 - Se l'utente corregge una lettura sbagliata con frasi tipo `non sto configurando`, Nora recupera il comando WhatsApp precedente e ripara il discorso.
-- Nessuna UI, rubrica DB, invio automatico, provider web, DB/schema, fonte governata, planner write, POS Bridge o Supabase hardening.
+- Nessuna UI, invio automatico, provider web, DB/schema, fonte governata, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
