@@ -1216,3 +1216,18 @@ Step serio aperto in `N.labor.rules.1`:
 - Restano vietati salvataggio di risposte finali Nora, dati tenant, clienti, prenotazioni, decisioni del ristorante, procedure interne e fonti private.
 - Nessuna UI, provider nuovo, endpoint pubblico, promozione fonti, POS Bridge, planner write o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Web Knowledge Candidates
+- Step Nora chiuso localmente: `N.web.knowledge_candidate.1`.
+- Obiettivo: trasformare una ricerca web pubblica riuscita in materiale ordinato da revisionare, senza farla diventare automaticamente conoscenza interna o regola del locale.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_web_knowledge_candidate.ts`
+- Nuova migration:
+- `supabase/migrations/20260506123000_nora_web_knowledge_candidates.sql`
+- `assistant_nora_web_context.ts` prova a salvare un candidato quando esistono fonti web pubbliche reali, sia da provider sia da cache.
+- La tabella `nora_web_knowledge_candidates` contiene pacchi fonte: topic, dominio, corsia, rischio, tipo candidato, titoli/link/sintesi fonti e stato `candidate`.
+- Nessuna risposta finale Nora viene salvata come verita; nessuna fonte esterna viene promossa; nessuna procedura tenant viene creata.
+- `3_groq_and_rag.ts` resta orchestratore e aggiunge solo meta/log: `noraWebKnowledgeCandidateStatus`, `noraWebKnowledgeCandidateKey`, `noraWebKnowledgeCandidateReason`.
+- Se Supabase o la tabella non sono disponibili, il candidato fallisce in modo morbido e Nora continua con cache/provider.
+- Nessuna UI, endpoint pubblico, provider nuovo, fonte governata, promozione fonti, POS Bridge, planner write o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

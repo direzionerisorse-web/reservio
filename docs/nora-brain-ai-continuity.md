@@ -1024,3 +1024,18 @@ Continuity note Nora Persistent Web Search Cache 2026-05-06:
 - RLS attiva senza policy client aperte; lettura/scrittura solo runtime service role.
 - Nessuna UI, provider nuovo, endpoint pubblico, fonte governata, planner write, POS Bridge, Supabase hardening o promozione fonti.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Web Knowledge Candidates 2026-05-06:
+- `N.web.knowledge_candidate.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_web_knowledge_candidate.ts`
+- Nuova migration viva:
+- `supabase/migrations/20260506123000_nora_web_knowledge_candidates.sql`
+- Scopo: quando Nora ha fonti web pubbliche vere e sicure, puo salvare un pacco fonte candidato da revisionare invece di rifare sempre la stessa ricerca.
+- `assistant_nora_web_context.ts` chiama il candidato dopo cache/provider, senza cambiare la risposta visibile.
+- `3_groq_and_rag.ts` espone solo meta/log `noraWebKnowledgeCandidate*`.
+- La tabella `nora_web_knowledge_candidates` e globale pubblica, RLS chiusa lato client, e conserva solo materiale esterno revisionabile.
+- Un candidato non e una regola del locale, non e una fonte governata, non e una citazione approvata e non e una risposta finale.
+- Se il salvataggio candidato fallisce, Nora non si blocca.
+- Nessuna UI, endpoint pubblico, provider nuovo, fonte governata, planner write, POS Bridge, Supabase hardening o promozione fonti.
+- Controlli lasciati all'utente.

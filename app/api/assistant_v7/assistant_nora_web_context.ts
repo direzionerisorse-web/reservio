@@ -11,6 +11,10 @@ import {
 } from "./assistant_nora_web_policy";
 import { resolveNoraWebProviderContext } from "./assistant_nora_web_provider_router";
 import {
+  writeNoraWebKnowledgeCandidateSoft,
+  type NoraWebKnowledgeCandidateStatus,
+} from "./assistant_nora_web_knowledge_candidate";
+import {
   readNoraWebSearchCache,
   readNoraWebSearchCacheFromDb,
   resolveNoraWebSearchCacheDecision,
@@ -78,6 +82,9 @@ export type NoraWebContextResult = {
   cacheKey: string | null;
   cacheTtlMs: number | null;
   cacheReason: string | null;
+  knowledgeCandidateStatus: NoraWebKnowledgeCandidateStatus;
+  knowledgeCandidateKey: string | null;
+  knowledgeCandidateReason: string | null;
 };
 
 function normalizeNoraWebText(value: unknown) {
@@ -652,6 +659,9 @@ export async function fetchNoraWebContext(args: {
       cacheKey: null,
       cacheTtlMs: null,
       cacheReason: "web_not_needed",
+      knowledgeCandidateStatus: "off",
+      knowledgeCandidateKey: null,
+      knowledgeCandidateReason: "web_not_needed",
     };
   }
 
@@ -663,6 +673,12 @@ export async function fetchNoraWebContext(args: {
   const cachedEntry = dbCachedEntry || readNoraWebSearchCache(cacheDecision);
 
   if (cachedEntry) {
+    const knowledgeCandidate = await writeNoraWebKnowledgeCandidateSoft({
+      admin: args.admin,
+      cacheKey: cachedEntry.key,
+      decision,
+      sources: cachedEntry.sources,
+    });
     const contextText = buildNoraWebContextText({
       decision,
       providerAvailable: true,
@@ -693,6 +709,9 @@ export async function fetchNoraWebContext(args: {
       cacheReason: dbCachedEntry
         ? "db_global_public_web_cache_hit"
         : "global_public_web_cache_hit",
+      knowledgeCandidateStatus: knowledgeCandidate.status,
+      knowledgeCandidateKey: knowledgeCandidate.candidateKey,
+      knowledgeCandidateReason: knowledgeCandidate.reason,
     };
   }
 
@@ -735,6 +754,18 @@ export async function fetchNoraWebContext(args: {
         status: cacheDecision.enabled ? ("miss" as const) : ("skipped" as const),
         reason: cacheDecision.reason,
       };
+  const knowledgeCandidate = providerAvailable
+    ? await writeNoraWebKnowledgeCandidateSoft({
+        admin: args.admin,
+        cacheKey: cacheDecision.key,
+        decision,
+        sources,
+      })
+    : {
+        status: "skipped" as const,
+        candidateKey: null,
+        reason: "provider_unavailable",
+      };
 
   const contextText = buildNoraWebContextText({
     decision,
@@ -765,6 +796,9 @@ export async function fetchNoraWebContext(args: {
     cacheKey: cacheDecision.key,
     cacheTtlMs: cacheDecision.ttlMs,
     cacheReason: dbCacheWrite.saved ? dbCacheWrite.reason : cacheWrite.reason,
+    knowledgeCandidateStatus: knowledgeCandidate.status,
+    knowledgeCandidateKey: knowledgeCandidate.candidateKey,
+    knowledgeCandidateReason: knowledgeCandidate.reason,
   };
 }
 

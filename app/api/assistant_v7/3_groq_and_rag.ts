@@ -1527,6 +1527,12 @@ export async function processUserMessageWithGroqBrain(
         noraWebCacheKey: earlyNoraWebContext.cacheKey,
         noraWebCacheTtlMs: earlyNoraWebContext.cacheTtlMs,
         noraWebCacheReason: earlyNoraWebContext.cacheReason,
+        noraWebKnowledgeCandidateStatus:
+          earlyNoraWebContext.knowledgeCandidateStatus,
+        noraWebKnowledgeCandidateKey:
+          earlyNoraWebContext.knowledgeCandidateKey,
+        noraWebKnowledgeCandidateReason:
+          earlyNoraWebContext.knowledgeCandidateReason,
         noraWebSources: compactNoraWebSourcesForMeta(
           earlyNoraWebContext.sources,
         ),
@@ -1568,6 +1574,12 @@ export async function processUserMessageWithGroqBrain(
         nora_web_cache_key: earlyNoraWebContext.cacheKey,
         nora_web_cache_ttl_ms: earlyNoraWebContext.cacheTtlMs,
         nora_web_cache_reason: earlyNoraWebContext.cacheReason,
+        nora_web_knowledge_candidate_status:
+          earlyNoraWebContext.knowledgeCandidateStatus,
+        nora_web_knowledge_candidate_key:
+          earlyNoraWebContext.knowledgeCandidateKey,
+        nora_web_knowledge_candidate_reason:
+          earlyNoraWebContext.knowledgeCandidateReason,
         nora_web_sources: compactNoraWebSourcesForMeta(
           earlyNoraWebContext.sources,
         ),
@@ -2598,6 +2610,11 @@ export async function processUserMessageWithGroqBrain(
         noraWebCacheKey: noraWebContext.cacheKey,
         noraWebCacheTtlMs: noraWebContext.cacheTtlMs,
         noraWebCacheReason: noraWebContext.cacheReason,
+        noraWebKnowledgeCandidateStatus:
+          noraWebContext.knowledgeCandidateStatus,
+        noraWebKnowledgeCandidateKey: noraWebContext.knowledgeCandidateKey,
+        noraWebKnowledgeCandidateReason:
+          noraWebContext.knowledgeCandidateReason,
         noraWebSources: compactNoraWebSourcesForMeta(noraWebContext.sources),
         restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
         restaurantStandards: restaurantStandardsMeta,
@@ -2784,6 +2801,12 @@ export async function processUserMessageWithGroqBrain(
         nora_web_cache_key: noraWebContext.cacheKey,
         nora_web_cache_ttl_ms: noraWebContext.cacheTtlMs,
         nora_web_cache_reason: noraWebContext.cacheReason,
+        nora_web_knowledge_candidate_status:
+          noraWebContext.knowledgeCandidateStatus,
+        nora_web_knowledge_candidate_key:
+          noraWebContext.knowledgeCandidateKey,
+        nora_web_knowledge_candidate_reason:
+          noraWebContext.knowledgeCandidateReason,
         nora_web_sources: compactNoraWebSourcesForMeta(noraWebContext.sources),
         restaurant_standards_used: restaurantStandardsContext.hasStandards,
         restaurant_standards: restaurantStandardsMeta,
@@ -3109,6 +3132,11 @@ export async function processUserMessageWithGroqBrain(
     noraWebCacheKey: noraWebContext.cacheKey,
     noraWebCacheTtlMs: noraWebContext.cacheTtlMs,
     noraWebCacheReason: noraWebContext.cacheReason,
+    noraWebKnowledgeCandidateStatus:
+      noraWebContext.knowledgeCandidateStatus,
+    noraWebKnowledgeCandidateKey: noraWebContext.knowledgeCandidateKey,
+    noraWebKnowledgeCandidateReason:
+      noraWebContext.knowledgeCandidateReason,
     noraWebSources: compactNoraWebSourcesForMeta(noraWebContext.sources),
     restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
     restaurantStandards: restaurantStandardsMeta,
@@ -3707,6 +3735,11 @@ export async function processUserMessageWithGroqBrain(
       nora_web_cache_key: noraWebContext.cacheKey,
       nora_web_cache_ttl_ms: noraWebContext.cacheTtlMs,
       nora_web_cache_reason: noraWebContext.cacheReason,
+      nora_web_knowledge_candidate_status:
+        noraWebContext.knowledgeCandidateStatus,
+      nora_web_knowledge_candidate_key: noraWebContext.knowledgeCandidateKey,
+      nora_web_knowledge_candidate_reason:
+        noraWebContext.knowledgeCandidateReason,
       nora_web_sources: compactNoraWebSourcesForMeta(noraWebContext.sources),
       restaurant_standards_used: restaurantStandardsContext.hasStandards,
       restaurant_standards: restaurantStandardsMeta,

@@ -1130,3 +1130,27 @@ Nota Nora Persistent Web Search Cache del 2026-05-06:
 - Vincoli:
 - nessuna UI, endpoint pubblico, provider nuovo, fonte governata, promozione fonti, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Web Knowledge Candidates del 2026-05-06:
+- Step chiuso localmente: `N.web.knowledge_candidate.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_web_knowledge_candidate.ts`
+- Migration creata:
+- `supabase/migrations/20260506123000_nora_web_knowledge_candidates.sql`
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_web_context.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Dopo una ricerca web pubblica riuscita, Nora puo salvare un candidato revisionabile con fonti, topic, dominio, rischio e tipo pacco fonte.
+- Il candidato puo nascere anche da cache hit, cosi una fonte pubblica gia riusata viene messa in coda review senza richiamare il provider.
+- Il salvataggio candidato e soft-fail: se DB o tabella mancano, Nora continua.
+- La risposta visibile non cambia: niente parole tecniche al ristoratore e nessuna promessa di conoscenza salvata.
+- Vincoli:
+- il candidato non e regola del locale, non e fonte governata, non e payroll/CCNL truth, non e procedura tenant e non e risposta finale Nora.
+- nessuna UI, endpoint pubblico, provider nuovo, promozione fonti, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
