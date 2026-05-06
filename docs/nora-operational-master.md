@@ -1249,3 +1249,21 @@ Step serio aperto in `N.labor.rules.1`:
 - Se Supabase o la tabella non sono disponibili, resta un contatore runtime in memoria e Nora non si blocca.
 - Nessuna UI, endpoint pubblico, provider nuovo, fonte governata, promozione fonti, POS Bridge, planner write o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Web Provider Fallbacks
+- Step Nora chiuso localmente: `N.web.providers.1`.
+- Obiettivo: rendere reali i provider gia previsti dal router, cosi Nora non dipende solo da Brave quando cache/quota/provider primario non bastano.
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_web_providers.ts`
+- `app/api/assistant_v7/assistant_nora_web_provider_router.ts`
+- Provider reali:
+- Brave Search API come primario;
+- Tavily Search API come fallback leggero per ricerche AI-ready;
+- Serper Google Search API come fallback tecnico/Google SERP;
+- Gemini grounding con Google Search come opzione speciale, usata solo se abilitata e con chiave presente.
+- Il router continua a non fingere fonti: se il provider e spento, senza chiave, oltre quota o senza fonti utilizzabili, passa al successivo o torna prudente.
+- Env principali: `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, `SERPER_API_KEY`, `GEMINI_API_KEY` o `GOOGLE_API_KEY`.
+- Env di ordine consigliato: `NORA_WEB_PROVIDER_ORDER=brave,tavily,serper,gemini`.
+- Gemini resta opzionale e va tenuto sotto quota: produce fonti da grounding, non deve sostituire WePAX, cache, fonti governate o review interna.
+- Nessuna UI, endpoint pubblico, fonte governata, promozione fonti, POS Bridge, planner write o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

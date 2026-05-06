@@ -1185,3 +1185,29 @@ Nota Nora Web Provider Quota del 2026-05-06:
 - la tabella salva solo hash query e metadati provider, non domanda grezza, dati tenant, clienti, prenotazioni o risposte finali.
 - nessuna UI, endpoint pubblico, provider nuovo, fonte governata, promozione fonti, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Web Provider Fallbacks del 2026-05-06:
+- Step chiuso localmente: `N.web.providers.1`.
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_web_providers.ts`
+- `app/api/assistant_v7/assistant_nora_web_provider_router.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Tavily, Serper e Gemini non sono piu solo predisposti: hanno chiamate provider reali.
+- Brave resta primario.
+- Tavily usa `https://api.tavily.com/search` con `TAVILY_API_KEY`.
+- Serper usa `https://google.serper.dev/search` con `SERPER_API_KEY`.
+- Gemini usa `generateContent` con `google_search` grounding e `GEMINI_API_KEY` o `GOOGLE_API_KEY`.
+- Il router non inventa fonti: se provider spento, senza chiave, oltre quota o senza fonti, passa al successivo.
+- Env consigliato:
+- `NORA_WEB_PROVIDER_ORDER=brave,tavily,serper,gemini`
+- `NORA_WEB_TAVILY_ENABLED=true`
+- `NORA_WEB_SERPER_ENABLED=true`
+- `NORA_WEB_GEMINI_ENABLED=false` finche non si decide di usarlo davvero.
+- Vincoli:
+- nessuna UI, endpoint pubblico, fonte governata, promozione fonti, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

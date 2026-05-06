@@ -1,7 +1,6 @@
 // app/api/assistant_v7/assistant_nora_web_provider_router.ts
 // Router provider web Nora.
-// Implementa Brave come primo provider reale.
-// Tavily, Gemini e Serper sono predisposti, ma non fingono supporto.
+// Implementa provider reali e fallback ordinato, senza fingere fonti.
 
 import type {
   NoraWebNeedDecision,
@@ -9,6 +8,9 @@ import type {
 } from "./assistant_nora_web_context";
 import {
   runBraveWebSearch,
+  runGeminiGroundingSearch,
+  runSerperWebSearch,
+  runTavilyWebSearch,
   runUnsupportedProviderSearch,
   type NoraWebProviderId,
   type NoraWebProviderSearchResult,
@@ -485,6 +487,24 @@ async function runProviderSearch(args: {
 
   if (args.provider === "brave") {
     return runBraveWebSearch({
+      decision: args.decision,
+    });
+  }
+
+  if (args.provider === "tavily") {
+    return runTavilyWebSearch({
+      decision: args.decision,
+    });
+  }
+
+  if (args.provider === "serper") {
+    return runSerperWebSearch({
+      decision: args.decision,
+    });
+  }
+
+  if (args.provider === "gemini") {
+    return runGeminiGroundingSearch({
       decision: args.decision,
     });
   }

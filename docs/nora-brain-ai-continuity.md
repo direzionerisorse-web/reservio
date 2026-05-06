@@ -1054,3 +1054,20 @@ Continuity note Nora Web Provider Quota 2026-05-06:
 - Se DB o tabella mancano, il guardrail resta in memoria processo e non blocca Nora.
 - Nessuna UI, endpoint pubblico, provider nuovo, fonte governata, planner write, POS Bridge, Supabase hardening o promozione fonti.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Web Provider Fallbacks 2026-05-06:
+- `N.web.providers.1` chiuso localmente.
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_web_providers.ts`
+- `app/api/assistant_v7/assistant_nora_web_provider_router.ts`
+- Scopo: trasformare Tavily, Serper e Gemini da predisposizione a provider reali, mantenendo Brave come primario.
+- `assistant_nora_web_providers.ts` ora implementa:
+- `runTavilyWebSearch`
+- `runSerperWebSearch`
+- `runGeminiGroundingSearch`
+- Il router prova i provider nell'ordine `NORA_WEB_PROVIDER_ORDER` e rispetta enabled flag, chiavi mancanti, quota e assenza fonti.
+- Env chiavi: `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, `SERPER_API_KEY`, `GEMINI_API_KEY`/`GOOGLE_API_KEY`.
+- Env consigliato: `NORA_WEB_PROVIDER_ORDER=brave,tavily,serper,gemini`.
+- Gemini grounding e opzionale: usa Google Search grounding e restituisce solo fonti, senza trasformare la sintesi modello in regola WePAX.
+- Nessuna UI, endpoint pubblico, fonte governata, planner write, POS Bridge, Supabase hardening o promozione fonti.
+- Controlli lasciati all'utente.
