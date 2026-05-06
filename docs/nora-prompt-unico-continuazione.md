@@ -1358,3 +1358,22 @@ Nota Nora Domain Director Bridge del 2026-05-06:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Owner Next Move del 2026-05-06:
+- Step chiuso localmente: `N.owner.next_move.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_owner_next_move.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve una mossa primaria: produrre output pronto, chiedere un solo dato, verificare fonti, presidiare, impostare calcolo o agire nel sistema.
+- Se la richiesta e chiara, deve produrre una prima versione utile invece di chiedere subito il formato.
+- Esempi attesi: checklist, messaggio cliente, procedura staff, piano breve, formula food cost, controllo fonte.
+- Vincoli:
+- non autorizza invii/salvataggi automatici, non inventa dati o fonti, non cambia UI, DB/schema, provider, fonti governate o planner write.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

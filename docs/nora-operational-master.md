@@ -1384,3 +1384,19 @@ Step serio aperto in `N.labor.rules.1`:
 - Il bridge non aggiunge dati, non rende vere fonti esterne, non promuove regole e non salva memoria persistente.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Owner Next Move
+- Step Nora chiuso localmente: `N.owner.next_move.1`.
+- Obiettivo: rendere Nora piu proattiva quando l'obiettivo e chiaro, scegliendo che cosa produrre invece di chiedere sempre formato o categorie.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_owner_next_move.ts`
+- File aggiornato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- La mossa usa domain director bridge, piano direttore e contratto qualita risposta.
+- Il prompt runtime riceve `NORA_OWNER_NEXT_MOVE_V1`.
+- Modi iniziali: output pronto, singolo dato bloccante, verifica fonti, presidio e sequenza, calcolo quando pronto, azione di sistema.
+- Regola prodotto: se l'obiettivo e chiaro, Nora produce una prima versione utile prima di chiedere preferenze.
+- Su output operativi come checklist, messaggi, procedure o piani brevi, Nora non deve aprire menu astratti.
+- Su fonti, regolati e food cost restano i confini: non inventa fonti, non da via libera, non calcola con numeri mancanti.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

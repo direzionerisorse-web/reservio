@@ -1172,3 +1172,17 @@ Continuity note Nora Domain Director Bridge 2026-05-06:
 - Il bridge non aggiunge dati: allinea solo la risposta e mantiene i confini di verita gia stabiliti.
 - Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Owner Next Move 2026-05-06:
+- `N.owner.next_move.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_owner_next_move.ts`
+- File aggiornato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Scopo: Nora sceglie la prossima mossa utile quando l'obiettivo e chiaro.
+- Modi iniziali: produrre output pronto, chiedere un solo dato bloccante, verificare fonti, presidiare e sequenziare, impostare calcolo, eseguire azione di sistema.
+- Il blocco `NORA_OWNER_NEXT_MOVE_V1` entra nei prompt dell'emisfero destro dopo il domain director bridge.
+- Regola: se puo gia dare checklist, messaggio, procedura, piano o bozza, Nora lo fa prima di chiedere il formato.
+- Il blocco non autorizza invii, salvataggi, azioni automatiche o dati inventati.
+- Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.
