@@ -1582,3 +1582,29 @@ Step serio aperto in `N.labor.rules.1`:
 - Controlli futuri consigliati:
 - `npm run lint -- app/admin/menu`
 - `npm run typecheck`
+
+## Nota Operativa 2026-05-06 - Nora Memory Identity
+- Step Nora chiuso localmente: `N.memory.identity.1`.
+- Obiettivo: dare un'identita esplicita alla traccia che Nora sta per usare o salvare, prima del governo memoria e prima del write persistente.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_memory_identity.ts`
+- `app/api/assistant_v7/assistant_nora_memory_identity_rehearsal.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_memory_governance.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Nora distingue ora:
+- ricordo operativo;
+- preferenza locale;
+- decisione aperta;
+- fonte esterna;
+- dato numerico;
+- regola regolata;
+- contesto di sessione;
+- rumore da scartare.
+- Il prompt runtime riceve `NORA_MEMORY_IDENTITY_V1` prima di `NORA_MEMORY_GOVERNANCE_V1`.
+- Il prompt runtime riceve anche `NORA_MEMORY_IDENTITY_REHEARSAL`, con casi deterministici per separare memoria operativa, preferenze locali, decisioni aperte, fonti esterne, dati numerici, regolati, sessione e rumore.
+- Il governo memoria ora espone anche `memory_identity` e `memory_identity_class`, e blocca un candidato persistente se l'identita non e `persistent_candidate`.
+- Regola forte confermata: Nora non deve dire che ha ricordato, imparato o salvato qualcosa se il sistema non conferma davvero il salvataggio.
+- Fonti esterne, regole regolate, dati numerici non verificati, preferenze non salvate e tracce di sessione non diventano memoria stabile del locale.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

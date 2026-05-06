@@ -1,4 +1,5 @@
 import type { NoraDomainWorkingMemoryDecision } from "./assistant_nora_domain_working_memory";
+import type { NoraMemoryIdentity } from "./assistant_nora_memory_identity";
 import type { NoraPersistentOperationalMemoryCandidate } from "./assistant_persistent_operational_memory_candidate";
 
 export type NoraMemoryGovernanceMode =
@@ -15,6 +16,8 @@ export type NoraMemoryGovernance = {
   mode: NoraMemoryGovernanceMode;
   allowPersistentWrite: boolean;
   reason: string;
+  memoryIdentityKind: NoraMemoryIdentity["kind"];
+  memoryIdentityClass: NoraMemoryIdentity["persistenceClass"];
   memoryLine: string;
   visibleBoundaryLine: string;
   promptBlock: string;
@@ -47,6 +50,7 @@ function buildBlockedCandidate(args: {
 
 function resolveMode(args: {
   domainWorkingMemory?: NoraDomainWorkingMemoryDecision | null;
+  memoryIdentity?: NoraMemoryIdentity | null;
   candidate: NoraPersistentOperationalMemoryCandidate;
 }): {
   mode: NoraMemoryGovernanceMode;
@@ -54,6 +58,39 @@ function resolveMode(args: {
   reason: string;
 } {
   const item = args.domainWorkingMemory?.active || null;
+  const identity = args.memoryIdentity || null;
+
+  if (!args.candidate.shouldRemember && identity) {
+    switch (identity.persistenceClass) {
+      case "regulated_review":
+        return {
+          mode: "regulated_review_only",
+          allowPersistentWrite: false,
+          reason: `memory_identity:${identity.kind}`,
+        };
+      case "external_only":
+        return {
+          mode: "source_external_only",
+          allowPersistentWrite: false,
+          reason: `memory_identity:${identity.kind}`,
+        };
+      case "verified_numeric_only":
+        return {
+          mode: "food_cost_guarded",
+          allowPersistentWrite: false,
+          reason: `memory_identity:${identity.kind}`,
+        };
+      case "session_only":
+        return {
+          mode: "session_only",
+          allowPersistentWrite: false,
+          reason: `memory_identity:${identity.kind}`,
+        };
+      case "persistent_candidate":
+      case "discard":
+        break;
+    }
+  }
 
   if (!item && !args.candidate.shouldRemember) {
     return {
@@ -88,6 +125,26 @@ function resolveMode(args: {
   }
 
   if (args.candidate.shouldRemember) {
+    if (
+      identity?.persistenceClass &&
+      identity.persistenceClass !== "persistent_candidate"
+    ) {
+      const blockedMode =
+        identity.persistenceClass === "verified_numeric_only"
+          ? "food_cost_guarded"
+          : identity.persistenceClass === "regulated_review"
+            ? "regulated_review_only"
+            : identity.persistenceClass === "external_only"
+              ? "source_external_only"
+              : "session_only";
+
+      return {
+        mode: blockedMode,
+        allowPersistentWrite: false,
+        reason: `memory_identity_blocks_persistent:${identity.kind}`,
+      };
+    }
+
     return {
       mode: "allow_persistent_candidate",
       allowPersistentWrite: true,
@@ -150,6 +207,8 @@ function buildPromptBlock(governance: Omit<NoraMemoryGovernance, "promptBlock">)
   return [
     "NORA_MEMORY_GOVERNANCE_V1",
     `- mode: ${governance.mode}`,
+    `- memory_identity: ${governance.memoryIdentityKind}`,
+    `- memory_identity_class: ${governance.memoryIdentityClass}`,
     `- persistent_write: ${governance.allowPersistentWrite ? "allowed" : "blocked"}`,
     `- reason: ${governance.reason}`,
     `- Memoria: ${governance.memoryLine}`,
@@ -161,18 +220,23 @@ function buildPromptBlock(governance: Omit<NoraMemoryGovernance, "promptBlock">)
 
 export function buildNoraMemoryGovernance(args: {
   domainWorkingMemory?: NoraDomainWorkingMemoryDecision | null;
+  memoryIdentity?: NoraMemoryIdentity | null;
   candidate: NoraPersistentOperationalMemoryCandidate;
 }): NoraMemoryGovernance {
   const resolved = resolveMode(args);
+  const memoryIdentityKind = args.memoryIdentity?.kind || "discardable_noise";
+  const memoryIdentityClass = args.memoryIdentity?.persistenceClass || "discard";
   const governanceWithoutPrompt: Omit<NoraMemoryGovernance, "promptBlock"> = {
     shouldUse: true,
     version: "N.memory.governance.1",
     mode: resolved.mode,
     allowPersistentWrite: resolved.allowPersistentWrite,
     reason: resolved.reason,
+    memoryIdentityKind,
+    memoryIdentityClass,
     memoryLine: memoryLineFor(resolved.mode),
     visibleBoundaryLine: visibleBoundaryLineFor(resolved.mode),
-    summary: `memory_governance:${resolved.mode}:${resolved.reason}`,
+    summary: `memory_governance:${resolved.mode}:${memoryIdentityKind}:${resolved.reason}`,
   };
 
   return {

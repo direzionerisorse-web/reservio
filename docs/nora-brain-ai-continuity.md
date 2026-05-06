@@ -1250,3 +1250,20 @@ Continuity note Future Admin Menu Module 2026-05-06:
 - Componenti consigliati sotto `app/admin/menu/_components`; logica in `_lib/menuTypes.ts`, `_lib/menuMath.ts`, `_lib/menuNormalize.ts`.
 - Niente Gemini, niente parole UI tecniche, niente dati finti salvati come reali.
 - Commit futuro suggerito: `feat(menu): add admin menu food cost workspace`.
+
+Continuity note Nora Memory Identity 2026-05-06:
+- `N.memory.identity.1` chiuso localmente.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_memory_identity.ts`
+- `app/api/assistant_v7/assistant_nora_memory_identity_rehearsal.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_memory_governance.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: prima di governare o salvare una traccia, Nora le assegna un'identita esplicita.
+- Identita iniziali: ricordo operativo, preferenza locale, decisione aperta, fonte esterna, dato numerico, regola regolata, contesto di sessione, rumore.
+- `NORA_MEMORY_IDENTITY_V1` entra nel prompt runtime prima del governo memoria.
+- `NORA_MEMORY_IDENTITY_REHEARSAL` verifica i casi base e impedisce che fonti, regolati, numeri non verificati, preferenze o sessione diventino memoria stabile.
+- `assistant_nora_memory_governance.ts` riceve l'identita memoria e blocca il write se la classe non e `persistent_candidate`.
+- Meta/log espongono kind, classe, reason, summary e rehearsal dell'identita memoria.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

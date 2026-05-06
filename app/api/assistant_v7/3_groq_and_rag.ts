@@ -45,6 +45,10 @@ import {
 import {
   buildNoraPersistentOperationalMemoryCandidate,
 } from "./assistant_persistent_operational_memory_candidate";
+import { buildNoraMemoryIdentity } from "./assistant_nora_memory_identity";
+import {
+  buildNoraMemoryIdentityRehearsal,
+} from "./assistant_nora_memory_identity_rehearsal";
 import {
   applyNoraMemoryGovernanceToPersistentCandidate,
   buildNoraMemoryGovernance,
@@ -2496,8 +2500,17 @@ export async function processUserMessageWithGroqBrain(
       decision: persistentOperationalDecision,
       userMessage: normalizedUserMessage,
     });
+  const noraMemoryIdentity = buildNoraMemoryIdentity({
+    domainWorkingMemory: noraDomainWorkingMemory,
+    candidate: persistentOperationalMemoryCandidateRaw,
+    userMessage: normalizedUserMessage,
+  });
+  const noraMemoryIdentityRehearsal = buildNoraMemoryIdentityRehearsal({
+    restaurantId,
+  });
   const noraMemoryGovernance = buildNoraMemoryGovernance({
     domainWorkingMemory: noraDomainWorkingMemory,
+    memoryIdentity: noraMemoryIdentity,
     candidate: persistentOperationalMemoryCandidateRaw,
   });
   const noraMemoryGovernanceRehearsal =
@@ -2668,6 +2681,8 @@ export async function processUserMessageWithGroqBrain(
     noraKnowledgeAnswerStyleBlock,
     temporalOperationalIntelligence.promptBlock,
     persistentOperationalDecision.promptBlock,
+    noraMemoryIdentity.promptBlock,
+    noraMemoryIdentityRehearsal.promptBlock,
     noraMemoryGovernance.promptBlock,
     noraMemoryGovernanceRehearsal.promptBlock,
     persistentOperationalMemoryCandidate.promptBlock,
@@ -2935,6 +2950,17 @@ export async function processUserMessageWithGroqBrain(
           persistentOperationalDecision.ownerLine,
         noraPersistentOperationalCheckpointLine:
           persistentOperationalDecision.checkpointLine,
+        noraMemoryIdentityKind: noraMemoryIdentity.kind,
+        noraMemoryIdentityClass: noraMemoryIdentity.persistenceClass,
+        noraMemoryIdentityReason: noraMemoryIdentity.reason,
+        noraMemoryIdentitySummary: noraMemoryIdentity.summary,
+        noraMemoryIdentityRehearsalUsed: noraMemoryIdentityRehearsal.shouldUse,
+        noraMemoryIdentityRehearsalVerdict:
+          noraMemoryIdentityRehearsal.verdict,
+        noraMemoryIdentityRehearsalWarnings:
+          noraMemoryIdentityRehearsal.warnings,
+        noraMemoryIdentityRehearsalSummary:
+          noraMemoryIdentityRehearsal.summary,
         noraMemoryGovernanceMode: noraMemoryGovernance.mode,
         noraMemoryGovernanceAllowPersistentWrite:
           noraMemoryGovernance.allowPersistentWrite,
@@ -3139,6 +3165,18 @@ export async function processUserMessageWithGroqBrain(
           persistentOperationalDecision.ownerLine,
         nora_persistent_operational_checkpoint_line:
           persistentOperationalDecision.checkpointLine,
+        nora_memory_identity_kind: noraMemoryIdentity.kind,
+        nora_memory_identity_class: noraMemoryIdentity.persistenceClass,
+        nora_memory_identity_reason: noraMemoryIdentity.reason,
+        nora_memory_identity_summary: noraMemoryIdentity.summary,
+        nora_memory_identity_rehearsal_used:
+          noraMemoryIdentityRehearsal.shouldUse,
+        nora_memory_identity_rehearsal_verdict:
+          noraMemoryIdentityRehearsal.verdict,
+        nora_memory_identity_rehearsal_warnings:
+          noraMemoryIdentityRehearsal.warnings,
+        nora_memory_identity_rehearsal_summary:
+          noraMemoryIdentityRehearsal.summary,
         nora_memory_governance_mode: noraMemoryGovernance.mode,
         nora_memory_governance_allow_persistent_write:
           noraMemoryGovernance.allowPersistentWrite,
@@ -3781,6 +3819,17 @@ export async function processUserMessageWithGroqBrain(
     persistentOperationalDecision.ownerLine;
   meta.noraPersistentOperationalCheckpointLine =
     persistentOperationalDecision.checkpointLine;
+  meta.noraMemoryIdentityKind = noraMemoryIdentity.kind;
+  meta.noraMemoryIdentityClass = noraMemoryIdentity.persistenceClass;
+  meta.noraMemoryIdentityReason = noraMemoryIdentity.reason;
+  meta.noraMemoryIdentitySummary = noraMemoryIdentity.summary;
+  meta.noraMemoryIdentityRehearsalUsed = noraMemoryIdentityRehearsal.shouldUse;
+  meta.noraMemoryIdentityRehearsalVerdict =
+    noraMemoryIdentityRehearsal.verdict;
+  meta.noraMemoryIdentityRehearsalWarnings =
+    noraMemoryIdentityRehearsal.warnings;
+  meta.noraMemoryIdentityRehearsalSummary =
+    noraMemoryIdentityRehearsal.summary;
   meta.noraMemoryGovernanceMode = noraMemoryGovernance.mode;
   meta.noraMemoryGovernanceAllowPersistentWrite =
     noraMemoryGovernance.allowPersistentWrite;
@@ -4082,6 +4131,18 @@ export async function processUserMessageWithGroqBrain(
         persistentOperationalDecision.ownerLine,
       nora_persistent_operational_checkpoint_line:
         persistentOperationalDecision.checkpointLine,
+      nora_memory_identity_kind: noraMemoryIdentity.kind,
+      nora_memory_identity_class: noraMemoryIdentity.persistenceClass,
+      nora_memory_identity_reason: noraMemoryIdentity.reason,
+      nora_memory_identity_summary: noraMemoryIdentity.summary,
+      nora_memory_identity_rehearsal_used:
+        noraMemoryIdentityRehearsal.shouldUse,
+      nora_memory_identity_rehearsal_verdict:
+        noraMemoryIdentityRehearsal.verdict,
+      nora_memory_identity_rehearsal_warnings:
+        noraMemoryIdentityRehearsal.warnings,
+      nora_memory_identity_rehearsal_summary:
+        noraMemoryIdentityRehearsal.summary,
       nora_memory_governance_mode: noraMemoryGovernance.mode,
       nora_memory_governance_allow_persistent_write:
         noraMemoryGovernance.allowPersistentWrite,

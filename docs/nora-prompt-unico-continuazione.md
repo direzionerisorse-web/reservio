@@ -1473,3 +1473,26 @@ Nota Backlog Futuro Admin Menu del 2026-05-06:
 - Regole: UI da ristoratore, no termini tecnici visibili, tenant-first, fail-closed, TS strict, no cast bugiardi, `DBRaw -> normalize -> UI-safe`, niente Gemini, niente dati finti salvati, non rompere sidebar o pagine pubbliche.
 - Commit futuro suggerito: `feat(menu): add admin menu food cost workspace`.
 - Controlli futuri: `npm run lint -- app/admin/menu`, `npm run typecheck`.
+
+Nota Nora Memory Identity del 2026-05-06:
+- Step chiuso localmente: `N.memory.identity.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_memory_identity.ts`
+- `app/api/assistant_v7/assistant_nora_memory_identity_rehearsal.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_memory_governance.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora classifica il tipo di memoria prima del governo memoria: ricordo operativo, preferenza locale, decisione aperta, fonte esterna, dato numerico, regola regolata, sessione o rumore.
+- Il blocco `NORA_MEMORY_IDENTITY_V1` entra prima di `NORA_MEMORY_GOVERNANCE_V1`.
+- Il blocco `NORA_MEMORY_IDENTITY_REHEARSAL` controlla casi deterministici per evitare memoria stabile indebita e falsi annunci di salvataggio.
+- Il governo memoria riceve `memory_identity` e `memory_identity_class`; un candidato persistente passa solo se la classe e `persistent_candidate`.
+- Regola confermata: Nora parla di salvataggio solo dopo conferma reale del sistema.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
