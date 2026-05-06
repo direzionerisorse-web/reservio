@@ -1200,3 +1200,19 @@ Step serio aperto in `N.labor.rules.1`:
 - Questo step non aggiunge DB, Supabase schema, UI, provider nuovi o salvataggio persistente: prepara il comportamento anti-spreco prima della futura tabella `nora_web_search_cache`.
 - Nessun POS Bridge, nessun planner write, nessuna promozione fonti, nessun consolidamento automatico come regola del locale.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Persistent Web Search Cache
+- Step Nora chiuso localmente: `N.web.cache.db.1`.
+- Obiettivo: rendere la cache web pubblica riutilizzabile anche dopo riavvio runtime, cosi la stessa ricerca pubblica fatta da piu ristoranti non consuma ogni volta Brave/provider.
+- Nuova migration:
+- `supabase/migrations/20260506121000_nora_web_search_cache.sql`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_web_search_cache.ts`
+- `app/api/assistant_v7/assistant_nora_web_context.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- La tabella `nora_web_search_cache` e globale e contiene solo fonti web pubbliche normalizzate: query normalizzata, provider, ambito policy, rischio, fonti, scadenza, stato review.
+- RLS e attiva e non vengono aperte policy client: la scrittura/lettura passa solo da service role runtime.
+- Il runtime prova prima la cache DB, poi la cache in memoria, poi il provider. Se la tabella manca, Supabase non e configurato o la scrittura fallisce, Nora continua fail-soft con cache in-process o provider.
+- Restano vietati salvataggio di risposte finali Nora, dati tenant, clienti, prenotazioni, decisioni del ristorante, procedure interne e fonti private.
+- Nessuna UI, provider nuovo, endpoint pubblico, promozione fonti, POS Bridge, planner write o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

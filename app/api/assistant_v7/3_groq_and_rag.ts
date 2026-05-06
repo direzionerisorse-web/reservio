@@ -1295,6 +1295,7 @@ export async function processUserMessageWithGroqBrain(
         ]
           .filter(Boolean)
           .join(" "),
+        admin: sbAdminOrNull(),
       })
     : null;
 
@@ -2361,6 +2362,7 @@ export async function processUserMessageWithGroqBrain(
       ]
         .filter(Boolean)
         .join(" "),
+      admin: sbAdminOrNull(),
     }));
 
   const contextPhaseLatencyMs = elapsedMs(contextPhaseStartedAt);

@@ -34,6 +34,48 @@ export type NoraWebSearchCacheEntry = {
   expiresAt: number;
 };
 
+export type NoraWebSearchCacheDbClient = {
+  from(table: string): unknown;
+};
+
+type NoraWebSearchCacheDbError = {
+  message?: string;
+  code?: string;
+};
+
+type NoraWebSearchCacheDbRow = {
+  cache_key: string | null;
+  scope: string | null;
+  provider: string | null;
+  normalized_query: string | null;
+  policy_lane: string | null;
+  policy_domain: string | null;
+  risk_level: string | null;
+  source_count: number | null;
+  sources: unknown;
+  created_at: string | null;
+  expires_at: string | null;
+};
+
+type NoraWebSearchCacheDbPayload = {
+  cache_key: string;
+  scope: "global_public";
+  provider: string | null;
+  normalized_query: string;
+  policy_lane: string;
+  policy_domain: string;
+  risk_level: string;
+  preferred_source_type: string;
+  source_count: number;
+  sources: NoraWebSourceMeta[];
+  updated_at: string;
+  expires_at: string;
+  last_provider_at: string;
+  last_provider_latency_ms: number | null;
+};
+
+type MethodRecord = Record<string, (...args: unknown[]) => unknown>;
+
 type WriteNoraWebSearchCacheArgs = {
   decision: NoraWebSearchCacheDecision;
   provider: string | null;
@@ -79,7 +121,10 @@ function stableHash(value: string) {
 }
 
 function cacheEnabled() {
-  return String(process.env.NORA_WEB_CACHE_ENABLED || "true").toLowerCase() !== "false";
+  return (
+    String(process.env.NORA_WEB_CACHE_ENABLED || "true").toLowerCase() !==
+    "false"
+  );
 }
 
 function ttlForDecision(decision: NoraWebNeedDecision) {
@@ -161,6 +206,130 @@ function copySources(sources: NoraWebSourceMeta[]) {
   }));
 }
 
+function methodRecord(value: unknown): MethodRecord | null {
+  if (!value || typeof value !== "object") return null;
+  return value as MethodRecord;
+}
+
+function callMethod(
+  value: unknown,
+  methodName: string,
+  ...args: unknown[]
+): unknown {
+  const record = methodRecord(value);
+  const method = record?.[methodName];
+  if (typeof method !== "function") return null;
+  return Reflect.apply(method, value, args);
+}
+
+function readDbResult(value: unknown): {
+  data: unknown;
+  error: NoraWebSearchCacheDbError | null;
+} {
+  const record = readRecord(value);
+  if (!record) return { data: null, error: null };
+
+  const errorRecord = readRecord(record.error);
+
+  return {
+    data: record.data,
+    error: errorRecord
+      ? {
+          message: compactCacheText(errorRecord.message, 500),
+          code: compactCacheText(errorRecord.code, 80),
+        }
+      : null,
+  };
+}
+
+function readDbRow(value: unknown): NoraWebSearchCacheDbRow | null {
+  const record = readRecord(value);
+  if (!record) return null;
+
+  return {
+    cache_key: compactCacheText(record.cache_key, 120) || null,
+    scope: compactCacheText(record.scope, 80) || null,
+    provider: compactCacheText(record.provider, 80) || null,
+    normalized_query: compactCacheText(record.normalized_query, 500) || null,
+    policy_lane: compactCacheText(record.policy_lane, 80) || null,
+    policy_domain: compactCacheText(record.policy_domain, 80) || null,
+    risk_level: compactCacheText(record.risk_level, 80) || null,
+    source_count: Number.isFinite(Number(record.source_count))
+      ? Number(record.source_count)
+      : null,
+    sources: record.sources,
+    created_at: compactCacheText(record.created_at, 80) || null,
+    expires_at: compactCacheText(record.expires_at, 80) || null,
+  };
+}
+
+function readRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function readSourceArray(value: unknown): NoraWebSourceMeta[] {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .map((item) => {
+      const record = readRecord(item);
+      if (!record) return null;
+      const rawSourceType = compactCacheText(record.sourceType, 80);
+      const sourceType: NoraWebSourceMeta["sourceType"] =
+        rawSourceType === "official" ||
+        rawSourceType === "authoritative" ||
+        rawSourceType === "hospitality_practice" ||
+        rawSourceType === "public_info" ||
+        rawSourceType === "none"
+          ? rawSourceType
+          : undefined;
+
+      const source: NoraWebSourceMeta = {
+        title: compactCacheText(record.title, 180),
+        url: compactCacheText(record.url, 500) || undefined,
+        snippet: compactCacheText(record.snippet, 900) || undefined,
+        sourceType,
+        provider: compactCacheText(record.provider, 80) || undefined,
+      };
+
+      return source;
+    })
+    .filter((source): source is NoraWebSourceMeta => {
+      return !!source && !!(source.title || source.url || source.snippet);
+    });
+}
+
+function rowToEntry(
+  row: NoraWebSearchCacheDbRow,
+): NoraWebSearchCacheEntry | null {
+  const key = compactCacheText(row.cache_key, 120);
+  const expiresAt = Date.parse(String(row.expires_at || ""));
+
+  if (!key || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    return null;
+  }
+
+  const sources = readSourceArray(row.sources);
+  if (!sources.length) return null;
+
+  const createdAt = Date.parse(String(row.created_at || ""));
+
+  return {
+    key,
+    scope: "global_public",
+    provider: compactCacheText(row.provider, 80) || null,
+    query: compactCacheText(row.normalized_query, 500),
+    policyLane: compactCacheText(row.policy_lane, 80),
+    policyDomain: compactCacheText(row.policy_domain, 80),
+    riskLevel: compactCacheText(row.risk_level, 80),
+    sourceCount: Number(row.source_count || sources.length),
+    sources: copySources(sources),
+    createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
+    expiresAt,
+  };
+}
+
 export function resolveNoraWebSearchCacheDecision(
   decision: NoraWebNeedDecision,
 ): NoraWebSearchCacheDecision {
@@ -230,6 +399,46 @@ export function readNoraWebSearchCache(decision: NoraWebSearchCacheDecision) {
   };
 }
 
+export async function readNoraWebSearchCacheFromDb(args: {
+  decision: NoraWebSearchCacheDecision;
+  admin?: NoraWebSearchCacheDbClient | null;
+}) {
+  if (!args.admin || !args.decision.enabled || !args.decision.key) return null;
+
+  try {
+    const table = args.admin.from("nora_web_search_cache");
+    const selected = callMethod(
+      table,
+      "select",
+      "cache_key,scope,provider,normalized_query,policy_lane,policy_domain,risk_level,source_count,sources,created_at,expires_at",
+    );
+    const keyed = callMethod(selected, "eq", "cache_key", args.decision.key);
+    const unexpired = callMethod(
+      keyed,
+      "gt",
+      "expires_at",
+      new Date().toISOString(),
+    );
+    const result = await callMethod(unexpired, "maybeSingle");
+    const { data, error } = readDbResult(result);
+
+    if (error) return null;
+
+    const row = readDbRow(data);
+    const entry = row ? rowToEntry(row) : null;
+    if (!entry) return null;
+
+    cache.set(entry.key, entry);
+
+    return {
+      ...entry,
+      sources: copySources(entry.sources),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function writeNoraWebSearchCache(args: WriteNoraWebSearchCacheArgs) {
   if (!args.decision.enabled || !args.decision.key || !args.decision.ttlMs) {
     return {
@@ -273,4 +482,81 @@ export function writeNoraWebSearchCache(args: WriteNoraWebSearchCacheArgs) {
     status: "saved" as const,
     reason: "cached_global_public_web_sources",
   };
+}
+
+export async function writeNoraWebSearchCacheToDb(
+  args: WriteNoraWebSearchCacheArgs & {
+    admin?: NoraWebSearchCacheDbClient | null;
+    providerLatencyMs?: number | null;
+  },
+) {
+  if (
+    !args.admin ||
+    !args.decision.enabled ||
+    !args.decision.key ||
+    !args.decision.ttlMs
+  ) {
+    return {
+      saved: false,
+      reason: "db_cache_unavailable",
+    };
+  }
+
+  const sources = copySources(args.sources).filter(
+    (source) => source.title || source.url || source.snippet,
+  );
+
+  if (!sources.length) {
+    return {
+      saved: false,
+      reason: "no_sources_to_cache",
+    };
+  }
+
+  const now = new Date();
+  const payload: NoraWebSearchCacheDbPayload = {
+    cache_key: args.decision.key,
+    scope: "global_public",
+    provider: args.provider,
+    normalized_query: compactCacheText(args.webDecision.query, 500),
+    policy_lane: args.webDecision.lane,
+    policy_domain: args.webDecision.domain,
+    risk_level: args.webDecision.riskLevel,
+    preferred_source_type: args.webDecision.preferredSourceType,
+    source_count: sources.length,
+    sources,
+    updated_at: now.toISOString(),
+    expires_at: new Date(now.getTime() + args.decision.ttlMs).toISOString(),
+    last_provider_at: now.toISOString(),
+    last_provider_latency_ms: Number.isFinite(args.providerLatencyMs || NaN)
+      ? Number(args.providerLatencyMs)
+      : null,
+  };
+
+  try {
+    const table = args.admin.from("nora_web_search_cache");
+    const upserted = callMethod(table, "upsert", payload, {
+      onConflict: "cache_key",
+    });
+    const selected = callMethod(upserted, "select", "cache_key");
+    const result = await callMethod(selected, "maybeSingle");
+    const { error } = readDbResult(result);
+
+    if (error) {
+      return {
+        saved: false,
+        reason: `db_cache_write_failed:${compactCacheText(error.message, 180)}`,
+      };
+    }
+
+    return {
+      saved: true,
+      reason: "db_global_public_web_cache_saved",
+    };
+  } catch {
+    return {
+      saved: false,
+      reason: "db_cache_write_failed",
+    };
+  }
 }

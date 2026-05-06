@@ -12,8 +12,11 @@ import {
 import { resolveNoraWebProviderContext } from "./assistant_nora_web_provider_router";
 import {
   readNoraWebSearchCache,
+  readNoraWebSearchCacheFromDb,
   resolveNoraWebSearchCacheDecision,
   writeNoraWebSearchCache,
+  writeNoraWebSearchCacheToDb,
+  type NoraWebSearchCacheDbClient,
   type NoraWebSearchCacheScope,
   type NoraWebSearchCacheStatus,
 } from "./assistant_nora_web_search_cache";
@@ -618,6 +621,7 @@ export function buildNoraWebContextText(args: {
 export async function fetchNoraWebContext(args: {
   userMessage?: string | null;
   currentDomain?: string | null;
+  admin?: NoraWebSearchCacheDbClient | null;
 }): Promise<NoraWebContextResult> {
   const startedAt = Date.now();
 
@@ -652,7 +656,11 @@ export async function fetchNoraWebContext(args: {
   }
 
   const cacheDecision = resolveNoraWebSearchCacheDecision(decision);
-  const cachedEntry = readNoraWebSearchCache(cacheDecision);
+  const dbCachedEntry = await readNoraWebSearchCacheFromDb({
+    decision: cacheDecision,
+    admin: args.admin,
+  });
+  const cachedEntry = dbCachedEntry || readNoraWebSearchCache(cacheDecision);
 
   if (cachedEntry) {
     const contextText = buildNoraWebContextText({
@@ -682,13 +690,19 @@ export async function fetchNoraWebContext(args: {
       cacheScope: cachedEntry.scope,
       cacheKey: cachedEntry.key,
       cacheTtlMs: Math.max(0, cachedEntry.expiresAt - Date.now()),
-      cacheReason: "global_public_web_cache_hit",
+      cacheReason: dbCachedEntry
+        ? "db_global_public_web_cache_hit"
+        : "global_public_web_cache_hit",
     };
   }
 
   const providerResult = await resolveNoraWebProviderContext({
     decision,
   });
+  const providerLatencyMs = providerResult.attempts.reduce(
+    (sum, attempt) => sum + attempt.latencyMs,
+    0,
+  );
 
   const sources = prepareProviderSources({
     sources: providerResult.sources,
@@ -696,6 +710,19 @@ export async function fetchNoraWebContext(args: {
   });
 
   const providerAvailable = providerResult.ok && sources.length > 0;
+  const dbCacheWrite = providerAvailable
+    ? await writeNoraWebSearchCacheToDb({
+        admin: args.admin,
+        decision: cacheDecision,
+        provider: providerResult.provider,
+        providerLatencyMs,
+        webDecision: decision,
+        sources,
+      })
+    : {
+        saved: false,
+        reason: cacheDecision.reason,
+      };
   const cacheWrite = providerAvailable
     ? writeNoraWebSearchCache({
         decision: cacheDecision,
@@ -737,7 +764,7 @@ export async function fetchNoraWebContext(args: {
     cacheScope: cacheDecision.scope,
     cacheKey: cacheDecision.key,
     cacheTtlMs: cacheDecision.ttlMs,
-    cacheReason: cacheWrite.reason,
+    cacheReason: dbCacheWrite.saved ? dbCacheWrite.reason : cacheWrite.reason,
   };
 }
 

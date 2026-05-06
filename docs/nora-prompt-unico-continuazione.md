@@ -1106,3 +1106,27 @@ Nota Nora Web Search Cache del 2026-05-05:
 - nessuna UI, DB/schema, provider nuovi, planner write, POS Bridge, Supabase hardening, salvataggio persistente o promozione fonti.
 - La futura versione seria con Supabase potra usare tabella `nora_web_search_cache`, query hash, TTL per ambito e audit consumo provider.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Persistent Web Search Cache del 2026-05-06:
+- Step chiuso localmente: `N.web.cache.db.1`.
+- File creato:
+- `supabase/migrations/20260506121000_nora_web_search_cache.sql`
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_web_search_cache.ts`
+- `app/api/assistant_v7/assistant_nora_web_context.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora puo riusare fonti web pubbliche salvate in Supabase prima di chiamare Brave/provider.
+- Ordine runtime: cache DB, cache in-process, provider.
+- Se la cache DB non esiste, non e configurata o fallisce, Nora continua senza bloccare la risposta.
+- La tabella e solo globale pubblica: niente dati tenant, niente clienti, niente prenotazioni, niente decisioni o procedure del ristorante.
+- La cache salva fonti normalizzate e scadenza, non risposte finali Nora.
+- RLS resta chiusa lato client; accesso solo runtime service role.
+- Vincoli:
+- nessuna UI, endpoint pubblico, provider nuovo, fonte governata, promozione fonti, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

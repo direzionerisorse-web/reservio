@@ -1007,3 +1007,20 @@ Continuity note Nora Web Search Cache 2026-05-05:
 - La memoria e per ora in-process: utile subito per risparmiare nella stessa istanza, e base per il futuro step DB `nora_web_search_cache`.
 - Nessuna UI, DB/schema, fonti lavoro, planner write, POS Bridge, Supabase hardening, provider nuovi, salvataggio persistente o promozione fonti.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Persistent Web Search Cache 2026-05-06:
+- `N.web.cache.db.1` chiuso localmente.
+- Nuova migration viva:
+- `supabase/migrations/20260506121000_nora_web_search_cache.sql`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_web_search_cache.ts`
+- `app/api/assistant_v7/assistant_nora_web_context.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: portare la cache web pubblica da memoria processo a base persistente Supabase, senza cambiare il modo in cui Nora decide o parla.
+- `assistant_nora_web_context.ts` ora prova cache DB, poi cache in-process, poi provider.
+- Se DB/table/config non sono disponibili, la risposta non si rompe: la cache persistente si spegne e resta la cache in memoria o il provider.
+- La tabella e globale pubblica ma non tenant: accetta solo ricerche gia ammesse dal gate fail-closed, quindi niente dati cliente, prenotazioni, tavoli, rubrica, eventi specifici o procedure del locale.
+- Nora non salva risposte finali, non salva decisioni tenant e non promuove fonti esterne a regole interne.
+- RLS attiva senza policy client aperte; lettura/scrittura solo runtime service role.
+- Nessuna UI, provider nuovo, endpoint pubblico, fonte governata, planner write, POS Bridge, Supabase hardening o promozione fonti.
+- Controlli lasciati all'utente.
