@@ -1367,3 +1367,20 @@ Step serio aperto in `N.labor.rules.1`:
 - Temi regolati e food cost restano fail-closed: nessuna certezza senza fonte/base affidabile, nessun numero inventato.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-06 - Nora Domain Director Bridge
+- Step Nora chiuso localmente: `N.domain.director_bridge.1`.
+- Obiettivo: collegare la memoria di dominio alla regia alta della risposta, cosi Nora non lavora a moduli separati.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_domain_director_bridge.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Il bridge riceve memoria di dominio, piano direttore, contratto qualita risposta e bussola di ragionamento.
+- Il prompt runtime riceve `NORA_DOMAIN_DIRECTOR_BRIDGE_V1`.
+- Se esiste un'area viva, qualita, regia e ragionamento devono restare coerenti con quell'area e con i suoi confini.
+- Modi iniziali: continuita dominio, presidio regolato, food cost workbench, seguito fonti, consiglio operativo al titolare.
+- La regola forte: se i blocchi tirano in direzioni diverse, prevale l'area viva con i confini di verita.
+- Il bridge non aggiunge dati, non rende vere fonti esterne, non promuove regole e non salva memoria persistente.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

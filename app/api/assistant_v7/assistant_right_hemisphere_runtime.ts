@@ -7,6 +7,7 @@ import { buildNoraDataFirstSourceContract } from "./assistant_nora_data_first_so
 import { buildNoraConversationRhythm } from "./assistant_nora_conversation_rhythm";
 import { buildNoraAnswerQualityContract } from "./assistant_nora_answer_quality_contract";
 import { buildNoraAnswerQualityRehearsal } from "./assistant_nora_answer_quality_rehearsal";
+import { buildNoraDomainDirectorBridge } from "./assistant_nora_domain_director_bridge";
 import { buildNoraDirectorResponsePlan } from "./assistant_nora_director_response_plan";
 import { buildNoraDirectorResponsePlanProbe } from "./assistant_nora_director_response_plan_probe";
 import { buildNoraExpertDialogue } from "./assistant_nora_expert_dialogue";
@@ -26,6 +27,7 @@ import { buildNoraSourceHierarchyRehearsal } from "./assistant_nora_source_hiera
 import { buildNoraStressPosture } from "./assistant_nora_stress_posture";
 import { buildNoraWebEvidenceState } from "./assistant_nora_web_evidence_state";
 import type { NoraWebContextResult } from "./assistant_nora_web_context";
+import type { NoraDomainWorkingMemoryDecision } from "./assistant_nora_domain_working_memory";
 import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
 import { buildNoraOwnerOperatingResponseContractProbe } from "./assistant_nora_owner_operating_response_contract_probe";
@@ -116,6 +118,7 @@ export function buildRightHemispherePromptPayload(args: {
   operationalSignalsUsed?: boolean;
   docsSources?: DocsAssistSource[] | null;
   noraWebContext?: NoraWebContextResult | null;
+  noraDomainWorkingMemory?: NoraDomainWorkingMemoryDecision | null;
   noraLaborInterviewBands?: NoraLaborInterviewBandsContext | null;
 }) {
   const rightHemisphereMode = resolveRightHemisphereMode({
@@ -392,6 +395,12 @@ export function buildRightHemispherePromptPayload(args: {
     expertDialogue: noraExpertDialogue,
     answerQualityContract: noraAnswerQualityContract,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
+  });
+  const noraDomainDirectorBridge = buildNoraDomainDirectorBridge({
+    domainWorkingMemory: args.noraDomainWorkingMemory,
+    directorPlan: noraDirectorResponsePlan,
+    answerQuality: noraAnswerQualityContract,
+    reasoningCompass: noraReasoningCompass,
   });
   const noraReasoningCompassRehearsal =
     buildNoraReasoningCompassRehearsal({
@@ -1596,6 +1605,11 @@ export function buildRightHemispherePromptPayload(args: {
     noraReasoningCompassProtectsTruth:
       noraReasoningCompass.audit.protectsTruth,
     noraReasoningCompassSummary: noraReasoningCompass.summary,
+    noraDomainDirectorBridgeUsed: noraDomainDirectorBridge.shouldUse,
+    noraDomainDirectorBridgeVersion: noraDomainDirectorBridge.version,
+    noraDomainDirectorBridgeMode: noraDomainDirectorBridge.mode,
+    noraDomainDirectorBridgeReason: noraDomainDirectorBridge.reason,
+    noraDomainDirectorBridgeSummary: noraDomainDirectorBridge.summary,
     noraReasoningCompassRehearsalUsed:
       noraReasoningCompassRehearsal.shouldUse,
     noraReasoningCompassRehearsalVersion:
@@ -1827,6 +1841,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraCollaborativeVoice.promptBlock,
       noraCollaborativeVoiceRehearsal.promptBlock,
       noraReasoningCompass.promptBlock,
+      noraDomainDirectorBridge.promptBlock,
       noraReasoningCompassRehearsal.promptBlock,
       noraAnswerQualityRehearsal.promptBlock,
       noraDirectorResponsePlanProbe.promptBlock,
@@ -3070,6 +3085,11 @@ export function buildRightHemispherePromptPayloadMeta(
     noraReasoningCompassProtectsTruth:
       payload.noraReasoningCompassProtectsTruth,
     noraReasoningCompassSummary: payload.noraReasoningCompassSummary,
+    noraDomainDirectorBridgeUsed: payload.noraDomainDirectorBridgeUsed,
+    noraDomainDirectorBridgeVersion: payload.noraDomainDirectorBridgeVersion,
+    noraDomainDirectorBridgeMode: payload.noraDomainDirectorBridgeMode,
+    noraDomainDirectorBridgeReason: payload.noraDomainDirectorBridgeReason,
+    noraDomainDirectorBridgeSummary: payload.noraDomainDirectorBridgeSummary,
     noraReasoningCompassRehearsalUsed:
       payload.noraReasoningCompassRehearsalUsed,
     noraReasoningCompassRehearsalVersion:
@@ -4534,6 +4554,16 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraReasoningCompassProtectsTruth,
     nora_reasoning_compass_summary:
       payload.noraReasoningCompassSummary,
+    nora_domain_director_bridge_used:
+      payload.noraDomainDirectorBridgeUsed,
+    nora_domain_director_bridge_version:
+      payload.noraDomainDirectorBridgeVersion,
+    nora_domain_director_bridge_mode:
+      payload.noraDomainDirectorBridgeMode,
+    nora_domain_director_bridge_reason:
+      payload.noraDomainDirectorBridgeReason,
+    nora_domain_director_bridge_summary:
+      payload.noraDomainDirectorBridgeSummary,
     nora_reasoning_compass_rehearsal_used:
       payload.noraReasoningCompassRehearsalUsed,
     nora_reasoning_compass_rehearsal_version:

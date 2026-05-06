@@ -1337,3 +1337,24 @@ Nota Nora Domain Working Memory del 2026-05-06:
 - Vincoli:
 - in-process, tenant/session scoped, TTL breve; nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Domain Director Bridge del 2026-05-06:
+- Step chiuso localmente: `N.domain.director_bridge.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_domain_director_bridge.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- La memoria di dominio viene passata anche all'emisfero destro.
+- Il bridge allinea area viva, piano direttore, qualita risposta e bussola di ragionamento.
+- Nora deve restare coerente: se il tema vivo e food cost, ragiona per margine e dati; se e regolato, presidia; se e operativo, prende posizione.
+- Il blocco `NORA_DOMAIN_DIRECTOR_BRIDGE_V1` non aggiunge dati, fonti o memoria persistente: impedisce solo che la risposta si scomponga.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
