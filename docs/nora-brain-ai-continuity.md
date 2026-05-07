@@ -1384,3 +1384,20 @@ Continuity note Nora Owner Decision Dialogue 2026-05-07:
 - Guardrail confermati: niente liste senza scelta consigliata, niente tre opzioni quando bastano due, niente falso salvataggio, niente certezza su regolati/fonti/numeri senza base reale.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Owner Decision Register 2026-05-07:
+- `N.owner.decision_register.1` chiuso localmente.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_owner_decision_register.ts`
+- `app/api/assistant_v7/assistant_nora_owner_decision_register_rehearsal.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Scopo: distinguere se il "tu cosa faresti?" richiede una regia veloce di servizio o un ragionamento strategico col titolare.
+- Modi runtime: decisione immediata di servizio, tavolo strategico col titolare, pianificazione operativa, prudenza regolata, richiesta ambigua oppure spento.
+- `NORA_OWNER_DECISION_REGISTER_V1` entra nell'emisfero destro tra prossima mossa e decision dialogue.
+- `NORA_OWNER_DECISION_REGISTER_REHEARSAL` controlla casi base: tavolo nervoso stasera, assunzione responsabile sala, turni della settimana, allergeni e richiesta ambigua.
+- La decision dialogue ora riceve il registro e adatta cadenza, profondita, incertezza e chiusura.
+- Regola prodotto: Nora deve essere rapida quando il servizio brucia, ma sedersi davvero al tavolo quando la scelta e strutturale.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

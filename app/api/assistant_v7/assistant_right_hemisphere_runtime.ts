@@ -18,6 +18,8 @@ import { buildNoraLocalVoice } from "./assistant_nora_local_voice";
 import { buildNoraOperationalEmpathy } from "./assistant_nora_operational_empathy";
 import { buildNoraOwnerDecisionDialogue } from "./assistant_nora_owner_decision_dialogue";
 import { buildNoraOwnerDecisionDialogueRehearsal } from "./assistant_nora_owner_decision_dialogue_rehearsal";
+import { buildNoraOwnerDecisionRegister } from "./assistant_nora_owner_decision_register";
+import { buildNoraOwnerDecisionRegisterRehearsal } from "./assistant_nora_owner_decision_register_rehearsal";
 import { buildNoraOwnerNextMove } from "./assistant_nora_owner_next_move";
 import { buildNoraOwnerNextMoveRehearsal } from "./assistant_nora_owner_next_move_rehearsal";
 import { buildNoraReasoningCompass } from "./assistant_nora_reasoning_compass";
@@ -412,10 +414,20 @@ export function buildRightHemispherePromptPayload(args: {
     directorPlan: noraDirectorResponsePlan,
     answerQuality: noraAnswerQualityContract,
   });
+  const noraOwnerDecisionRegister = buildNoraOwnerDecisionRegister({
+    userMessage: args.userMessage,
+    answerQuality: noraAnswerQualityContract,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
+  });
+  const noraOwnerDecisionRegisterRehearsal =
+    buildNoraOwnerDecisionRegisterRehearsal({
+      restaurantId: args.restaurantId,
+    });
   const noraOwnerDecisionDialogue = buildNoraOwnerDecisionDialogue({
     userMessage: args.userMessage,
     reasoningCompass: noraReasoningCompass,
     ownerNextMove: noraOwnerNextMove,
+    ownerDecisionRegister: noraOwnerDecisionRegister,
     domainDirectorBridge: noraDomainDirectorBridge,
     answerQuality: noraAnswerQualityContract,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
@@ -1642,12 +1654,73 @@ export function buildRightHemispherePromptPayload(args: {
     noraOwnerNextMoveMode: noraOwnerNextMove.mode,
     noraOwnerNextMoveReason: noraOwnerNextMove.reason,
     noraOwnerNextMoveSummary: noraOwnerNextMove.summary,
+    noraOwnerDecisionRegisterUsed: noraOwnerDecisionRegister.shouldUse,
+    noraOwnerDecisionRegisterVersion: noraOwnerDecisionRegister.version,
+    noraOwnerDecisionRegisterMode: noraOwnerDecisionRegister.mode,
+    noraOwnerDecisionRegisterReason: noraOwnerDecisionRegister.reason,
+    noraOwnerDecisionRegisterCadenceRule:
+      noraOwnerDecisionRegister.cadenceRule,
+    noraOwnerDecisionRegisterDepthRule: noraOwnerDecisionRegister.depthRule,
+    noraOwnerDecisionRegisterUncertaintyRule:
+      noraOwnerDecisionRegister.uncertaintyRule,
+    noraOwnerDecisionRegisterCloseRule: noraOwnerDecisionRegister.closeRule,
+    noraOwnerDecisionRegisterForbiddenMoves:
+      noraOwnerDecisionRegister.forbiddenMoves,
+    noraOwnerDecisionRegisterAuditVerdict:
+      noraOwnerDecisionRegister.audit.verdict,
+    noraOwnerDecisionRegisterAuditWarnings:
+      noraOwnerDecisionRegister.audit.warnings,
+    noraOwnerDecisionRegisterAuditCheckedCases:
+      noraOwnerDecisionRegister.audit.checkedCases,
+    noraOwnerDecisionRegisterHasCadence:
+      noraOwnerDecisionRegister.audit.hasCadence,
+    noraOwnerDecisionRegisterHasDepthRule:
+      noraOwnerDecisionRegister.audit.hasDepthRule,
+    noraOwnerDecisionRegisterHasUncertaintyRule:
+      noraOwnerDecisionRegister.audit.hasUncertaintyRule,
+    noraOwnerDecisionRegisterHasCloseRule:
+      noraOwnerDecisionRegister.audit.hasCloseRule,
+    noraOwnerDecisionRegisterProtectsTruth:
+      noraOwnerDecisionRegister.audit.protectsTruth,
+    noraOwnerDecisionRegisterSummary: noraOwnerDecisionRegister.summary,
+    noraOwnerDecisionRegisterRehearsalUsed:
+      noraOwnerDecisionRegisterRehearsal.shouldUse,
+    noraOwnerDecisionRegisterRehearsalVersion:
+      noraOwnerDecisionRegisterRehearsal.version,
+    noraOwnerDecisionRegisterRehearsalTenantId:
+      noraOwnerDecisionRegisterRehearsal.tenantId,
+    noraOwnerDecisionRegisterRehearsalVerdict:
+      noraOwnerDecisionRegisterRehearsal.verdict,
+    noraOwnerDecisionRegisterRehearsalCheckedCases:
+      noraOwnerDecisionRegisterRehearsal.checkedCases,
+    noraOwnerDecisionRegisterRehearsalPassedCases:
+      noraOwnerDecisionRegisterRehearsal.passedCases,
+    noraOwnerDecisionRegisterRehearsalWarningCases:
+      noraOwnerDecisionRegisterRehearsal.warningCases,
+    noraOwnerDecisionRegisterRehearsalAllSeparateServiceAndStrategy:
+      noraOwnerDecisionRegisterRehearsal.allSeparateServiceAndStrategy,
+    noraOwnerDecisionRegisterRehearsalAllUseStrategicUncertainty:
+      noraOwnerDecisionRegisterRehearsal.allUseStrategicUncertainty,
+    noraOwnerDecisionRegisterRehearsalAllKeepServiceFast:
+      noraOwnerDecisionRegisterRehearsal.allKeepServiceFast,
+    noraOwnerDecisionRegisterRehearsalAllProtectRegulated:
+      noraOwnerDecisionRegisterRehearsal.allProtectRegulated,
+    noraOwnerDecisionRegisterRehearsalAllCloseConcrete:
+      noraOwnerDecisionRegisterRehearsal.allCloseConcrete,
+    noraOwnerDecisionRegisterRehearsalWarnings:
+      noraOwnerDecisionRegisterRehearsal.warnings,
+    noraOwnerDecisionRegisterRehearsalSummary:
+      noraOwnerDecisionRegisterRehearsal.summary,
     noraOwnerDecisionDialogueUsed: noraOwnerDecisionDialogue.shouldUse,
     noraOwnerDecisionDialogueVersion: noraOwnerDecisionDialogue.version,
     noraOwnerDecisionDialogueMode: noraOwnerDecisionDialogue.mode,
     noraOwnerDecisionDialogueReason: noraOwnerDecisionDialogue.reason,
     noraOwnerDecisionDialogueOwnerQuestionType:
       noraOwnerDecisionDialogue.ownerQuestionType,
+    noraOwnerDecisionDialogueDecisionRegisterMode:
+      noraOwnerDecisionDialogue.decisionRegisterMode,
+    noraOwnerDecisionDialogueDecisionRegisterLine:
+      noraOwnerDecisionDialogue.decisionRegisterLine,
     noraOwnerDecisionDialoguePositionLine:
       noraOwnerDecisionDialogue.positionLine,
     noraOwnerDecisionDialogueCompareLine:
@@ -1674,6 +1747,8 @@ export function buildRightHemispherePromptPayload(args: {
       noraOwnerDecisionDialogue.audit.protectsTruth,
     noraOwnerDecisionDialogueKeepsOneNextMove:
       noraOwnerDecisionDialogue.audit.keepsOneNextMove,
+    noraOwnerDecisionDialogueFitsDecisionRegister:
+      noraOwnerDecisionDialogue.audit.fitsDecisionRegister,
     noraOwnerDecisionDialogueSummary: noraOwnerDecisionDialogue.summary,
     noraOwnerDecisionDialogueRehearsalUsed:
       noraOwnerDecisionDialogueRehearsal.shouldUse,
@@ -1964,6 +2039,8 @@ export function buildRightHemispherePromptPayload(args: {
       noraReasoningCompass.promptBlock,
       noraDomainDirectorBridge.promptBlock,
       noraOwnerNextMove.promptBlock,
+      noraOwnerDecisionRegister.promptBlock,
+      noraOwnerDecisionRegisterRehearsal.promptBlock,
       noraOwnerDecisionDialogue.promptBlock,
       noraOwnerDecisionDialogueRehearsal.promptBlock,
       noraOwnerNextMoveRehearsal.promptBlock,
@@ -3220,6 +3297,70 @@ export function buildRightHemispherePromptPayloadMeta(
     noraOwnerNextMoveMode: payload.noraOwnerNextMoveMode,
     noraOwnerNextMoveReason: payload.noraOwnerNextMoveReason,
     noraOwnerNextMoveSummary: payload.noraOwnerNextMoveSummary,
+    noraOwnerDecisionRegisterUsed:
+      payload.noraOwnerDecisionRegisterUsed,
+    noraOwnerDecisionRegisterVersion:
+      payload.noraOwnerDecisionRegisterVersion,
+    noraOwnerDecisionRegisterMode:
+      payload.noraOwnerDecisionRegisterMode,
+    noraOwnerDecisionRegisterReason:
+      payload.noraOwnerDecisionRegisterReason,
+    noraOwnerDecisionRegisterCadenceRule:
+      payload.noraOwnerDecisionRegisterCadenceRule,
+    noraOwnerDecisionRegisterDepthRule:
+      payload.noraOwnerDecisionRegisterDepthRule,
+    noraOwnerDecisionRegisterUncertaintyRule:
+      payload.noraOwnerDecisionRegisterUncertaintyRule,
+    noraOwnerDecisionRegisterCloseRule:
+      payload.noraOwnerDecisionRegisterCloseRule,
+    noraOwnerDecisionRegisterForbiddenMoves:
+      payload.noraOwnerDecisionRegisterForbiddenMoves,
+    noraOwnerDecisionRegisterAuditVerdict:
+      payload.noraOwnerDecisionRegisterAuditVerdict,
+    noraOwnerDecisionRegisterAuditWarnings:
+      payload.noraOwnerDecisionRegisterAuditWarnings,
+    noraOwnerDecisionRegisterAuditCheckedCases:
+      payload.noraOwnerDecisionRegisterAuditCheckedCases,
+    noraOwnerDecisionRegisterHasCadence:
+      payload.noraOwnerDecisionRegisterHasCadence,
+    noraOwnerDecisionRegisterHasDepthRule:
+      payload.noraOwnerDecisionRegisterHasDepthRule,
+    noraOwnerDecisionRegisterHasUncertaintyRule:
+      payload.noraOwnerDecisionRegisterHasUncertaintyRule,
+    noraOwnerDecisionRegisterHasCloseRule:
+      payload.noraOwnerDecisionRegisterHasCloseRule,
+    noraOwnerDecisionRegisterProtectsTruth:
+      payload.noraOwnerDecisionRegisterProtectsTruth,
+    noraOwnerDecisionRegisterSummary:
+      payload.noraOwnerDecisionRegisterSummary,
+    noraOwnerDecisionRegisterRehearsalUsed:
+      payload.noraOwnerDecisionRegisterRehearsalUsed,
+    noraOwnerDecisionRegisterRehearsalVersion:
+      payload.noraOwnerDecisionRegisterRehearsalVersion,
+    noraOwnerDecisionRegisterRehearsalTenantId:
+      payload.noraOwnerDecisionRegisterRehearsalTenantId,
+    noraOwnerDecisionRegisterRehearsalVerdict:
+      payload.noraOwnerDecisionRegisterRehearsalVerdict,
+    noraOwnerDecisionRegisterRehearsalCheckedCases:
+      payload.noraOwnerDecisionRegisterRehearsalCheckedCases,
+    noraOwnerDecisionRegisterRehearsalPassedCases:
+      payload.noraOwnerDecisionRegisterRehearsalPassedCases,
+    noraOwnerDecisionRegisterRehearsalWarningCases:
+      payload.noraOwnerDecisionRegisterRehearsalWarningCases,
+    noraOwnerDecisionRegisterRehearsalAllSeparateServiceAndStrategy:
+      payload.noraOwnerDecisionRegisterRehearsalAllSeparateServiceAndStrategy,
+    noraOwnerDecisionRegisterRehearsalAllUseStrategicUncertainty:
+      payload.noraOwnerDecisionRegisterRehearsalAllUseStrategicUncertainty,
+    noraOwnerDecisionRegisterRehearsalAllKeepServiceFast:
+      payload.noraOwnerDecisionRegisterRehearsalAllKeepServiceFast,
+    noraOwnerDecisionRegisterRehearsalAllProtectRegulated:
+      payload.noraOwnerDecisionRegisterRehearsalAllProtectRegulated,
+    noraOwnerDecisionRegisterRehearsalAllCloseConcrete:
+      payload.noraOwnerDecisionRegisterRehearsalAllCloseConcrete,
+    noraOwnerDecisionRegisterRehearsalWarnings:
+      payload.noraOwnerDecisionRegisterRehearsalWarnings,
+    noraOwnerDecisionRegisterRehearsalSummary:
+      payload.noraOwnerDecisionRegisterRehearsalSummary,
     noraOwnerDecisionDialogueUsed:
       payload.noraOwnerDecisionDialogueUsed,
     noraOwnerDecisionDialogueVersion:
@@ -3230,6 +3371,10 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraOwnerDecisionDialogueReason,
     noraOwnerDecisionDialogueOwnerQuestionType:
       payload.noraOwnerDecisionDialogueOwnerQuestionType,
+    noraOwnerDecisionDialogueDecisionRegisterMode:
+      payload.noraOwnerDecisionDialogueDecisionRegisterMode,
+    noraOwnerDecisionDialogueDecisionRegisterLine:
+      payload.noraOwnerDecisionDialogueDecisionRegisterLine,
     noraOwnerDecisionDialoguePositionLine:
       payload.noraOwnerDecisionDialoguePositionLine,
     noraOwnerDecisionDialogueCompareLine:
@@ -3256,6 +3401,8 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraOwnerDecisionDialogueProtectsTruth,
     noraOwnerDecisionDialogueKeepsOneNextMove:
       payload.noraOwnerDecisionDialogueKeepsOneNextMove,
+    noraOwnerDecisionDialogueFitsDecisionRegister:
+      payload.noraOwnerDecisionDialogueFitsDecisionRegister,
     noraOwnerDecisionDialogueSummary:
       payload.noraOwnerDecisionDialogueSummary,
     noraOwnerDecisionDialogueRehearsalUsed:
@@ -4798,6 +4945,70 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraOwnerNextMoveReason,
     nora_owner_next_move_summary:
       payload.noraOwnerNextMoveSummary,
+    nora_owner_decision_register_used:
+      payload.noraOwnerDecisionRegisterUsed,
+    nora_owner_decision_register_version:
+      payload.noraOwnerDecisionRegisterVersion,
+    nora_owner_decision_register_mode:
+      payload.noraOwnerDecisionRegisterMode,
+    nora_owner_decision_register_reason:
+      payload.noraOwnerDecisionRegisterReason,
+    nora_owner_decision_register_cadence_rule:
+      payload.noraOwnerDecisionRegisterCadenceRule,
+    nora_owner_decision_register_depth_rule:
+      payload.noraOwnerDecisionRegisterDepthRule,
+    nora_owner_decision_register_uncertainty_rule:
+      payload.noraOwnerDecisionRegisterUncertaintyRule,
+    nora_owner_decision_register_close_rule:
+      payload.noraOwnerDecisionRegisterCloseRule,
+    nora_owner_decision_register_forbidden_moves:
+      payload.noraOwnerDecisionRegisterForbiddenMoves,
+    nora_owner_decision_register_audit_verdict:
+      payload.noraOwnerDecisionRegisterAuditVerdict,
+    nora_owner_decision_register_audit_warnings:
+      payload.noraOwnerDecisionRegisterAuditWarnings,
+    nora_owner_decision_register_audit_checked_cases:
+      payload.noraOwnerDecisionRegisterAuditCheckedCases,
+    nora_owner_decision_register_has_cadence:
+      payload.noraOwnerDecisionRegisterHasCadence,
+    nora_owner_decision_register_has_depth_rule:
+      payload.noraOwnerDecisionRegisterHasDepthRule,
+    nora_owner_decision_register_has_uncertainty_rule:
+      payload.noraOwnerDecisionRegisterHasUncertaintyRule,
+    nora_owner_decision_register_has_close_rule:
+      payload.noraOwnerDecisionRegisterHasCloseRule,
+    nora_owner_decision_register_protects_truth:
+      payload.noraOwnerDecisionRegisterProtectsTruth,
+    nora_owner_decision_register_summary:
+      payload.noraOwnerDecisionRegisterSummary,
+    nora_owner_decision_register_rehearsal_used:
+      payload.noraOwnerDecisionRegisterRehearsalUsed,
+    nora_owner_decision_register_rehearsal_version:
+      payload.noraOwnerDecisionRegisterRehearsalVersion,
+    nora_owner_decision_register_rehearsal_tenant_id:
+      payload.noraOwnerDecisionRegisterRehearsalTenantId,
+    nora_owner_decision_register_rehearsal_verdict:
+      payload.noraOwnerDecisionRegisterRehearsalVerdict,
+    nora_owner_decision_register_rehearsal_checked_cases:
+      payload.noraOwnerDecisionRegisterRehearsalCheckedCases,
+    nora_owner_decision_register_rehearsal_passed_cases:
+      payload.noraOwnerDecisionRegisterRehearsalPassedCases,
+    nora_owner_decision_register_rehearsal_warning_cases:
+      payload.noraOwnerDecisionRegisterRehearsalWarningCases,
+    nora_owner_decision_register_rehearsal_all_separate_service_and_strategy:
+      payload.noraOwnerDecisionRegisterRehearsalAllSeparateServiceAndStrategy,
+    nora_owner_decision_register_rehearsal_all_use_strategic_uncertainty:
+      payload.noraOwnerDecisionRegisterRehearsalAllUseStrategicUncertainty,
+    nora_owner_decision_register_rehearsal_all_keep_service_fast:
+      payload.noraOwnerDecisionRegisterRehearsalAllKeepServiceFast,
+    nora_owner_decision_register_rehearsal_all_protect_regulated:
+      payload.noraOwnerDecisionRegisterRehearsalAllProtectRegulated,
+    nora_owner_decision_register_rehearsal_all_close_concrete:
+      payload.noraOwnerDecisionRegisterRehearsalAllCloseConcrete,
+    nora_owner_decision_register_rehearsal_warnings:
+      payload.noraOwnerDecisionRegisterRehearsalWarnings,
+    nora_owner_decision_register_rehearsal_summary:
+      payload.noraOwnerDecisionRegisterRehearsalSummary,
     nora_owner_decision_dialogue_used:
       payload.noraOwnerDecisionDialogueUsed,
     nora_owner_decision_dialogue_version:
@@ -4808,6 +5019,10 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraOwnerDecisionDialogueReason,
     nora_owner_decision_dialogue_owner_question_type:
       payload.noraOwnerDecisionDialogueOwnerQuestionType,
+    nora_owner_decision_dialogue_decision_register_mode:
+      payload.noraOwnerDecisionDialogueDecisionRegisterMode,
+    nora_owner_decision_dialogue_decision_register_line:
+      payload.noraOwnerDecisionDialogueDecisionRegisterLine,
     nora_owner_decision_dialogue_position_line:
       payload.noraOwnerDecisionDialoguePositionLine,
     nora_owner_decision_dialogue_compare_line:
@@ -4834,6 +5049,8 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraOwnerDecisionDialogueProtectsTruth,
     nora_owner_decision_dialogue_keeps_one_next_move:
       payload.noraOwnerDecisionDialogueKeepsOneNextMove,
+    nora_owner_decision_dialogue_fits_decision_register:
+      payload.noraOwnerDecisionDialogueFitsDecisionRegister,
     nora_owner_decision_dialogue_summary:
       payload.noraOwnerDecisionDialogueSummary,
     nora_owner_decision_dialogue_rehearsal_used:

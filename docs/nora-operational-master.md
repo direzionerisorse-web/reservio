@@ -1765,3 +1765,25 @@ Step serio aperto in `N.labor.rules.1`:
 - Guardrail: niente menu di alternative senza scelta, niente piu di una domanda, niente parole interne, niente dati/fonti/regole inventate, niente claim di memoria non confermati.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Owner Decision Register
+- Step Nora chiuso localmente: `N.owner.decision_register.1`.
+- Obiettivo: distinguere il registro dietro una domanda tipo "tu cosa faresti?", separando urgenza di servizio, scelta strategica, pianificazione operativa e tema prudente/regolato.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_register.ts`
+- `app/api/assistant_v7/assistant_nora_owner_decision_register_rehearsal.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Modi iniziali:
+- `service_immediate`: tavolo nervoso, sala piena, cucina in ritardo, decisione da prendere ora;
+- `strategic_owner_table`: assunzioni, responsabili, format, investimenti, posizionamento, fornitori principali;
+- `operational_planning`: turni, squadra, menu, eventi, scorte, briefing e piani di lavoro;
+- `regulated_prudent`: CCNL/lavoro, HACCP, allergeni, privacy, NAS/ASL e temi con fonte o responsabile competente;
+- `unclear`: quando la richiesta di consiglio non chiarisce se serve una mossa immediata o una scelta strutturale.
+- Il blocco `NORA_OWNER_DECISION_REGISTER_V1` entra dopo `NORA_OWNER_NEXT_MOVE_V1` e prima di `NORA_OWNER_DECISION_DIALOGUE_V1`.
+- Il blocco `NORA_OWNER_DECISION_REGISTER_REHEARSAL` verifica casi deterministici su tavolo nervoso, assunzione responsabile sala, turni settimana, allergeni e richiesta ambigua.
+- La decision dialogue ora riceve `decision_register` e cambia profondita: servizio rapido e concreto, strategia con criteri/incertezza/prova controllata, pianificazione con sequenza e controllo.
+- Guardrail: il registro non aggiunge dati, fonti, memoria o azioni; non autorizza salvataggi, invii, numeri inventati o certezze su temi regolati.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

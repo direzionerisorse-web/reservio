@@ -1,6 +1,7 @@
 import type { NoraAnswerQualityContract } from "./assistant_nora_answer_quality_contract";
 import type { NoraDomainDirectorBridge } from "./assistant_nora_domain_director_bridge";
 import type { NoraOwnerNextMove } from "./assistant_nora_owner_next_move";
+import type { NoraOwnerDecisionRegister } from "./assistant_nora_owner_decision_register";
 import type { NoraReasoningCompass } from "./assistant_nora_reasoning_compass";
 import type { NoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
 import type { NoraConversationalIntelligence } from "./assistant_conversational_intelligence";
@@ -32,6 +33,7 @@ export type NoraOwnerDecisionDialogueAudit = {
   challengesGently: boolean;
   protectsTruth: boolean;
   keepsOneNextMove: boolean;
+  fitsDecisionRegister: boolean;
 };
 
 export type NoraOwnerDecisionDialogue = {
@@ -40,6 +42,8 @@ export type NoraOwnerDecisionDialogue = {
   mode: NoraOwnerDecisionDialogueMode;
   reason: string;
   ownerQuestionType: NoraOwnerQuestionType;
+  decisionRegisterMode: NoraOwnerDecisionRegister["mode"];
+  decisionRegisterLine: string;
   positionLine: string;
   compareLine: string;
   challengeLine: string;
@@ -54,6 +58,7 @@ type BuildNoraOwnerDecisionDialogueArgs = {
   userMessage: string;
   reasoningCompass: NoraReasoningCompass;
   ownerNextMove: NoraOwnerNextMove;
+  ownerDecisionRegister: NoraOwnerDecisionRegister;
   domainDirectorBridge: NoraDomainDirectorBridge;
   answerQuality: NoraAnswerQualityContract;
   sourceResponsePolicy: NoraRestaurantSourceResponsePolicy;
@@ -200,7 +205,34 @@ function resolveMode(args: BuildNoraOwnerDecisionDialogueArgs): {
   return { mode: "off", questionType, reason: "no_decision_dialogue_needed" };
 }
 
-function positionLineFor(mode: NoraOwnerDecisionDialogueMode) {
+function decisionRegisterLineFor(register: NoraOwnerDecisionRegister) {
+  if (!register.shouldUse) return "Nessun registro decisionale specifico.";
+
+  return `${register.cadenceRule} ${register.depthRule}`;
+}
+
+function positionLineFor(args: {
+  mode: NoraOwnerDecisionDialogueMode;
+  register: NoraOwnerDecisionRegister;
+}) {
+  if (args.register.mode === "service_immediate") {
+    return "Prendi una linea di servizio immediata: cosa fare adesso, senza tavolo strategico lungo.";
+  }
+
+  if (args.register.mode === "strategic_owner_table") {
+    return "Prendi posizione da tavolo proprietario: criteri, rischi, incertezza utile e scelta consigliata.";
+  }
+
+  if (args.register.mode === "operational_planning") {
+    return "Prendi posizione traducendola in piano breve: priorita, reparti coinvolti e primo controllo.";
+  }
+
+  if (args.register.mode === "regulated_prudent") {
+    return "Prendi posizione sul limite: presidio operativo ora, verifica competente prima del via libera.";
+  }
+
+  const mode = args.mode;
+
   switch (mode) {
     case "compare_options":
       return "Scegli una linea dopo il confronto: non lasciare il titolare con due strade aperte.";
@@ -236,8 +268,21 @@ function challengeLineFor(mode: NoraOwnerDecisionDialogueMode) {
 
 function nextMoveLineFor(args: {
   mode: NoraOwnerDecisionDialogueMode;
+  register: NoraOwnerDecisionRegister;
   ownerNextMove: NoraOwnerNextMove;
 }) {
+  if (args.register.mode === "service_immediate") {
+    return "Chiudi con cosa fare nei prossimi minuti e chi deve tenerlo d'occhio.";
+  }
+
+  if (args.register.mode === "strategic_owner_table") {
+    return "Chiudi con scelta consigliata, condizione che la conferma e prova controllata.";
+  }
+
+  if (args.register.mode === "operational_planning") {
+    return "Chiudi con primo passo, reparto o persona da coinvolgere e controllo.";
+  }
+
   switch (args.mode) {
     case "protect_truth":
       return "Chiudi con verifica concreta o responsabile da coinvolgere, non con rassicurazione.";
@@ -319,12 +364,16 @@ function buildAudit(args: {
     text.includes("primo gesto") ||
     text.includes("prima versione") ||
     text.includes("mossa");
+  const registerFit =
+    !text.includes("tavolo proprietario") ||
+    (text.includes("criteri") && text.includes("incertezza"));
 
   if (!hasPosition) warnings.push("position_missing");
   if (!comparesTwoOptionsOnly) warnings.push("two_option_limit_missing");
   if (!challengesGently) warnings.push("gentle_challenge_missing");
   if (!protectsTruth) warnings.push("truth_protection_missing");
   if (!keepsOneNextMove) warnings.push("one_next_move_missing");
+  if (!registerFit) warnings.push("decision_register_fit_missing");
 
   return {
     verdict: warnings.length ? "warning" : "pass",
@@ -334,6 +383,7 @@ function buildAudit(args: {
       "gentle_challenge",
       "truth_protection",
       "one_next_move",
+      "decision_register_fit",
     ],
     warnings,
     hasPosition,
@@ -341,6 +391,7 @@ function buildAudit(args: {
     challengesGently,
     protectsTruth,
     keepsOneNextMove,
+    fitsDecisionRegister: registerFit,
   } satisfies NoraOwnerDecisionDialogueAudit;
 }
 
@@ -353,7 +404,9 @@ function buildPromptBlock(dialogue: NoraOwnerDecisionDialogue) {
     "- Questo blocco non aggiunge dati, fonti, memoria o azioni: decide solo la forma del dialogo.",
     `- mode: ${dialogue.mode}`,
     `- owner_question_type: ${dialogue.ownerQuestionType}`,
+    `- decision_register: ${dialogue.decisionRegisterMode}`,
     `- reason: ${dialogue.reason}`,
+    `REGISTRO_DECISIONALE: ${dialogue.decisionRegisterLine}`,
     `POSIZIONE: ${dialogue.positionLine}`,
     `CONFRONTO: ${dialogue.compareLine}`,
     `CORREZIONE_GENTILE: ${dialogue.challengeLine}`,
@@ -373,11 +426,15 @@ export function buildNoraOwnerDecisionDialogue(
 ): NoraOwnerDecisionDialogue {
   const { mode, questionType, reason } = resolveMode(args);
   const shouldUse = mode !== "off";
-  const positionLine = positionLineFor(mode);
+  const positionLine = positionLineFor({
+    mode,
+    register: args.ownerDecisionRegister,
+  });
   const compareLine = compareLineFor(mode);
   const challengeLine = challengeLineFor(mode);
   const nextMoveLine = nextMoveLineFor({
     mode,
+    register: args.ownerDecisionRegister,
     ownerNextMove: args.ownerNextMove,
   });
   const forbiddenMoves = forbiddenMovesFor(mode);
@@ -398,6 +455,8 @@ export function buildNoraOwnerDecisionDialogue(
     mode,
     reason,
     ownerQuestionType: questionType,
+    decisionRegisterMode: args.ownerDecisionRegister.mode,
+    decisionRegisterLine: decisionRegisterLineFor(args.ownerDecisionRegister),
     positionLine,
     compareLine,
     challengeLine,

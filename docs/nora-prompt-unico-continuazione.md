@@ -1656,3 +1656,28 @@ Nota Nora Owner Decision Dialogue del 2026-05-07:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Owner Decision Register del 2026-05-07:
+- Step chiuso localmente: `N.owner.decision_register.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_register.ts`
+- `app/api/assistant_v7/assistant_nora_owner_decision_register_rehearsal.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora distingue il registro decisionale prima di rifinire la risposta.
+- Se e servizio immediato, risponde corta e concreta: cosa fare adesso, chi guarda, controllo rapido.
+- Se e scelta strategica, ragiona con criteri, rischi, incertezza utile, segnali mancanti e scelta consigliata.
+- Se e pianificazione operativa, trasforma la scelta in sequenza breve con reparto/persona e controllo.
+- Se e regolato o fontato, resta prudente e separa presidio operativo da verifica competente.
+- Se la richiesta e troppo ambigua, chiede una sola cosa: e una decisione per adesso o una scelta piu strutturale?
+- Il prompt runtime riceve `NORA_OWNER_DECISION_REGISTER_V1` e `NORA_OWNER_DECISION_REGISTER_REHEARSAL`.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
