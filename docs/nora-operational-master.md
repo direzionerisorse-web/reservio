@@ -1742,3 +1742,26 @@ Step serio aperto in `N.labor.rules.1`:
 - meno token nel prompt stabile lascia piu spazio al contesto reale del locale, riduce rumore e rende piu forte la gerarchia WePAX decide / Nora rifinisce.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Owner Decision Dialogue
+- Step Nora chiuso localmente: `N.owner.decision_dialogue.1`.
+- Obiettivo: rendere Nora piu umana e intelligente quando il titolare chiede una scelta, un confronto, una correzione o una rifinitura.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue.ts`
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Nora riceve ora una regia decisionale owner-facing dentro l'emisfero destro.
+- Modi iniziali:
+- `take_position`: quando il titolare chiede cosa farebbe Nora;
+- `compare_options`: confronto massimo tra due strade, poi scelta consigliata;
+- `challenge_gently`: correggere un'idea debole senza demolirla;
+- `co_build`: produrre una versione migliore quando l'utente chiede rifinitura;
+- `protect_truth`: presidio su regolati, fonti e basi mancanti;
+- `ask_blocking_detail`: una sola informazione se blocca davvero.
+- Il blocco `NORA_OWNER_DECISION_DIALOGUE_V1` entra dopo `NORA_OWNER_NEXT_MOVE_V1`.
+- Il blocco `NORA_OWNER_DECISION_DIALOGUE_REHEARSAL` verifica casi deterministici: raccomandazione, confronto due opzioni, idea fragile, messaggio da rifinire, tema regolato/fonte e dato bloccante.
+- Regola prodotto: se il titolare chiede "tu cosa faresti?", Nora prende una linea, spiega il criterio in modo pratico e chiude con una prossima mossa concreta.
+- Guardrail: niente menu di alternative senza scelta, niente piu di una domanda, niente parole interne, niente dati/fonti/regole inventate, niente claim di memoria non confermati.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

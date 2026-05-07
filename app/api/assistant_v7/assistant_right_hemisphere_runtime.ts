@@ -16,6 +16,8 @@ import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response
 import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workbench";
 import { buildNoraLocalVoice } from "./assistant_nora_local_voice";
 import { buildNoraOperationalEmpathy } from "./assistant_nora_operational_empathy";
+import { buildNoraOwnerDecisionDialogue } from "./assistant_nora_owner_decision_dialogue";
+import { buildNoraOwnerDecisionDialogueRehearsal } from "./assistant_nora_owner_decision_dialogue_rehearsal";
 import { buildNoraOwnerNextMove } from "./assistant_nora_owner_next_move";
 import { buildNoraOwnerNextMoveRehearsal } from "./assistant_nora_owner_next_move_rehearsal";
 import { buildNoraReasoningCompass } from "./assistant_nora_reasoning_compass";
@@ -410,6 +412,19 @@ export function buildRightHemispherePromptPayload(args: {
     directorPlan: noraDirectorResponsePlan,
     answerQuality: noraAnswerQualityContract,
   });
+  const noraOwnerDecisionDialogue = buildNoraOwnerDecisionDialogue({
+    userMessage: args.userMessage,
+    reasoningCompass: noraReasoningCompass,
+    ownerNextMove: noraOwnerNextMove,
+    domainDirectorBridge: noraDomainDirectorBridge,
+    answerQuality: noraAnswerQualityContract,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
+    conversationalIntelligence: args.conversationalIntelligence,
+  });
+  const noraOwnerDecisionDialogueRehearsal =
+    buildNoraOwnerDecisionDialogueRehearsal({
+      restaurantId: args.restaurantId,
+    });
   const noraOwnerNextMoveRehearsal =
     buildNoraOwnerNextMoveRehearsal({
       restaurantId: args.restaurantId,
@@ -1627,6 +1642,67 @@ export function buildRightHemispherePromptPayload(args: {
     noraOwnerNextMoveMode: noraOwnerNextMove.mode,
     noraOwnerNextMoveReason: noraOwnerNextMove.reason,
     noraOwnerNextMoveSummary: noraOwnerNextMove.summary,
+    noraOwnerDecisionDialogueUsed: noraOwnerDecisionDialogue.shouldUse,
+    noraOwnerDecisionDialogueVersion: noraOwnerDecisionDialogue.version,
+    noraOwnerDecisionDialogueMode: noraOwnerDecisionDialogue.mode,
+    noraOwnerDecisionDialogueReason: noraOwnerDecisionDialogue.reason,
+    noraOwnerDecisionDialogueOwnerQuestionType:
+      noraOwnerDecisionDialogue.ownerQuestionType,
+    noraOwnerDecisionDialoguePositionLine:
+      noraOwnerDecisionDialogue.positionLine,
+    noraOwnerDecisionDialogueCompareLine:
+      noraOwnerDecisionDialogue.compareLine,
+    noraOwnerDecisionDialogueChallengeLine:
+      noraOwnerDecisionDialogue.challengeLine,
+    noraOwnerDecisionDialogueNextMoveLine:
+      noraOwnerDecisionDialogue.nextMoveLine,
+    noraOwnerDecisionDialogueForbiddenMoves:
+      noraOwnerDecisionDialogue.forbiddenMoves,
+    noraOwnerDecisionDialogueAuditVerdict:
+      noraOwnerDecisionDialogue.audit.verdict,
+    noraOwnerDecisionDialogueAuditWarnings:
+      noraOwnerDecisionDialogue.audit.warnings,
+    noraOwnerDecisionDialogueAuditCheckedCases:
+      noraOwnerDecisionDialogue.audit.checkedCases,
+    noraOwnerDecisionDialogueHasPosition:
+      noraOwnerDecisionDialogue.audit.hasPosition,
+    noraOwnerDecisionDialogueComparesTwoOptionsOnly:
+      noraOwnerDecisionDialogue.audit.comparesTwoOptionsOnly,
+    noraOwnerDecisionDialogueChallengesGently:
+      noraOwnerDecisionDialogue.audit.challengesGently,
+    noraOwnerDecisionDialogueProtectsTruth:
+      noraOwnerDecisionDialogue.audit.protectsTruth,
+    noraOwnerDecisionDialogueKeepsOneNextMove:
+      noraOwnerDecisionDialogue.audit.keepsOneNextMove,
+    noraOwnerDecisionDialogueSummary: noraOwnerDecisionDialogue.summary,
+    noraOwnerDecisionDialogueRehearsalUsed:
+      noraOwnerDecisionDialogueRehearsal.shouldUse,
+    noraOwnerDecisionDialogueRehearsalVersion:
+      noraOwnerDecisionDialogueRehearsal.version,
+    noraOwnerDecisionDialogueRehearsalTenantId:
+      noraOwnerDecisionDialogueRehearsal.tenantId,
+    noraOwnerDecisionDialogueRehearsalVerdict:
+      noraOwnerDecisionDialogueRehearsal.verdict,
+    noraOwnerDecisionDialogueRehearsalCheckedCases:
+      noraOwnerDecisionDialogueRehearsal.checkedCases,
+    noraOwnerDecisionDialogueRehearsalPassedCases:
+      noraOwnerDecisionDialogueRehearsal.passedCases,
+    noraOwnerDecisionDialogueRehearsalWarningCases:
+      noraOwnerDecisionDialogueRehearsal.warningCases,
+    noraOwnerDecisionDialogueRehearsalAllTakePositionWhenAsked:
+      noraOwnerDecisionDialogueRehearsal.allTakePositionWhenAsked,
+    noraOwnerDecisionDialogueRehearsalAllCompareTwoOptionsOnly:
+      noraOwnerDecisionDialogueRehearsal.allCompareTwoOptionsOnly,
+    noraOwnerDecisionDialogueRehearsalAllChallengeWeakIdeasGently:
+      noraOwnerDecisionDialogueRehearsal.allChallengeWeakIdeasGently,
+    noraOwnerDecisionDialogueRehearsalAllProtectRegulatedAndSources:
+      noraOwnerDecisionDialogueRehearsal.allProtectRegulatedAndSources,
+    noraOwnerDecisionDialogueRehearsalAllKeepOneNextMove:
+      noraOwnerDecisionDialogueRehearsal.allKeepOneNextMove,
+    noraOwnerDecisionDialogueRehearsalWarnings:
+      noraOwnerDecisionDialogueRehearsal.warnings,
+    noraOwnerDecisionDialogueRehearsalSummary:
+      noraOwnerDecisionDialogueRehearsal.summary,
     noraOwnerNextMoveRehearsalUsed:
       noraOwnerNextMoveRehearsal.shouldUse,
     noraOwnerNextMoveRehearsalVersion:
@@ -1888,6 +1964,8 @@ export function buildRightHemispherePromptPayload(args: {
       noraReasoningCompass.promptBlock,
       noraDomainDirectorBridge.promptBlock,
       noraOwnerNextMove.promptBlock,
+      noraOwnerDecisionDialogue.promptBlock,
+      noraOwnerDecisionDialogueRehearsal.promptBlock,
       noraOwnerNextMoveRehearsal.promptBlock,
       noraReasoningCompassRehearsal.promptBlock,
       noraAnswerQualityRehearsal.promptBlock,
@@ -3142,6 +3220,72 @@ export function buildRightHemispherePromptPayloadMeta(
     noraOwnerNextMoveMode: payload.noraOwnerNextMoveMode,
     noraOwnerNextMoveReason: payload.noraOwnerNextMoveReason,
     noraOwnerNextMoveSummary: payload.noraOwnerNextMoveSummary,
+    noraOwnerDecisionDialogueUsed:
+      payload.noraOwnerDecisionDialogueUsed,
+    noraOwnerDecisionDialogueVersion:
+      payload.noraOwnerDecisionDialogueVersion,
+    noraOwnerDecisionDialogueMode:
+      payload.noraOwnerDecisionDialogueMode,
+    noraOwnerDecisionDialogueReason:
+      payload.noraOwnerDecisionDialogueReason,
+    noraOwnerDecisionDialogueOwnerQuestionType:
+      payload.noraOwnerDecisionDialogueOwnerQuestionType,
+    noraOwnerDecisionDialoguePositionLine:
+      payload.noraOwnerDecisionDialoguePositionLine,
+    noraOwnerDecisionDialogueCompareLine:
+      payload.noraOwnerDecisionDialogueCompareLine,
+    noraOwnerDecisionDialogueChallengeLine:
+      payload.noraOwnerDecisionDialogueChallengeLine,
+    noraOwnerDecisionDialogueNextMoveLine:
+      payload.noraOwnerDecisionDialogueNextMoveLine,
+    noraOwnerDecisionDialogueForbiddenMoves:
+      payload.noraOwnerDecisionDialogueForbiddenMoves,
+    noraOwnerDecisionDialogueAuditVerdict:
+      payload.noraOwnerDecisionDialogueAuditVerdict,
+    noraOwnerDecisionDialogueAuditWarnings:
+      payload.noraOwnerDecisionDialogueAuditWarnings,
+    noraOwnerDecisionDialogueAuditCheckedCases:
+      payload.noraOwnerDecisionDialogueAuditCheckedCases,
+    noraOwnerDecisionDialogueHasPosition:
+      payload.noraOwnerDecisionDialogueHasPosition,
+    noraOwnerDecisionDialogueComparesTwoOptionsOnly:
+      payload.noraOwnerDecisionDialogueComparesTwoOptionsOnly,
+    noraOwnerDecisionDialogueChallengesGently:
+      payload.noraOwnerDecisionDialogueChallengesGently,
+    noraOwnerDecisionDialogueProtectsTruth:
+      payload.noraOwnerDecisionDialogueProtectsTruth,
+    noraOwnerDecisionDialogueKeepsOneNextMove:
+      payload.noraOwnerDecisionDialogueKeepsOneNextMove,
+    noraOwnerDecisionDialogueSummary:
+      payload.noraOwnerDecisionDialogueSummary,
+    noraOwnerDecisionDialogueRehearsalUsed:
+      payload.noraOwnerDecisionDialogueRehearsalUsed,
+    noraOwnerDecisionDialogueRehearsalVersion:
+      payload.noraOwnerDecisionDialogueRehearsalVersion,
+    noraOwnerDecisionDialogueRehearsalTenantId:
+      payload.noraOwnerDecisionDialogueRehearsalTenantId,
+    noraOwnerDecisionDialogueRehearsalVerdict:
+      payload.noraOwnerDecisionDialogueRehearsalVerdict,
+    noraOwnerDecisionDialogueRehearsalCheckedCases:
+      payload.noraOwnerDecisionDialogueRehearsalCheckedCases,
+    noraOwnerDecisionDialogueRehearsalPassedCases:
+      payload.noraOwnerDecisionDialogueRehearsalPassedCases,
+    noraOwnerDecisionDialogueRehearsalWarningCases:
+      payload.noraOwnerDecisionDialogueRehearsalWarningCases,
+    noraOwnerDecisionDialogueRehearsalAllTakePositionWhenAsked:
+      payload.noraOwnerDecisionDialogueRehearsalAllTakePositionWhenAsked,
+    noraOwnerDecisionDialogueRehearsalAllCompareTwoOptionsOnly:
+      payload.noraOwnerDecisionDialogueRehearsalAllCompareTwoOptionsOnly,
+    noraOwnerDecisionDialogueRehearsalAllChallengeWeakIdeasGently:
+      payload.noraOwnerDecisionDialogueRehearsalAllChallengeWeakIdeasGently,
+    noraOwnerDecisionDialogueRehearsalAllProtectRegulatedAndSources:
+      payload.noraOwnerDecisionDialogueRehearsalAllProtectRegulatedAndSources,
+    noraOwnerDecisionDialogueRehearsalAllKeepOneNextMove:
+      payload.noraOwnerDecisionDialogueRehearsalAllKeepOneNextMove,
+    noraOwnerDecisionDialogueRehearsalWarnings:
+      payload.noraOwnerDecisionDialogueRehearsalWarnings,
+    noraOwnerDecisionDialogueRehearsalSummary:
+      payload.noraOwnerDecisionDialogueRehearsalSummary,
     noraOwnerNextMoveRehearsalUsed:
       payload.noraOwnerNextMoveRehearsalUsed,
     noraOwnerNextMoveRehearsalVersion:
@@ -4654,6 +4798,72 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraOwnerNextMoveReason,
     nora_owner_next_move_summary:
       payload.noraOwnerNextMoveSummary,
+    nora_owner_decision_dialogue_used:
+      payload.noraOwnerDecisionDialogueUsed,
+    nora_owner_decision_dialogue_version:
+      payload.noraOwnerDecisionDialogueVersion,
+    nora_owner_decision_dialogue_mode:
+      payload.noraOwnerDecisionDialogueMode,
+    nora_owner_decision_dialogue_reason:
+      payload.noraOwnerDecisionDialogueReason,
+    nora_owner_decision_dialogue_owner_question_type:
+      payload.noraOwnerDecisionDialogueOwnerQuestionType,
+    nora_owner_decision_dialogue_position_line:
+      payload.noraOwnerDecisionDialoguePositionLine,
+    nora_owner_decision_dialogue_compare_line:
+      payload.noraOwnerDecisionDialogueCompareLine,
+    nora_owner_decision_dialogue_challenge_line:
+      payload.noraOwnerDecisionDialogueChallengeLine,
+    nora_owner_decision_dialogue_next_move_line:
+      payload.noraOwnerDecisionDialogueNextMoveLine,
+    nora_owner_decision_dialogue_forbidden_moves:
+      payload.noraOwnerDecisionDialogueForbiddenMoves,
+    nora_owner_decision_dialogue_audit_verdict:
+      payload.noraOwnerDecisionDialogueAuditVerdict,
+    nora_owner_decision_dialogue_audit_warnings:
+      payload.noraOwnerDecisionDialogueAuditWarnings,
+    nora_owner_decision_dialogue_audit_checked_cases:
+      payload.noraOwnerDecisionDialogueAuditCheckedCases,
+    nora_owner_decision_dialogue_has_position:
+      payload.noraOwnerDecisionDialogueHasPosition,
+    nora_owner_decision_dialogue_compares_two_options_only:
+      payload.noraOwnerDecisionDialogueComparesTwoOptionsOnly,
+    nora_owner_decision_dialogue_challenges_gently:
+      payload.noraOwnerDecisionDialogueChallengesGently,
+    nora_owner_decision_dialogue_protects_truth:
+      payload.noraOwnerDecisionDialogueProtectsTruth,
+    nora_owner_decision_dialogue_keeps_one_next_move:
+      payload.noraOwnerDecisionDialogueKeepsOneNextMove,
+    nora_owner_decision_dialogue_summary:
+      payload.noraOwnerDecisionDialogueSummary,
+    nora_owner_decision_dialogue_rehearsal_used:
+      payload.noraOwnerDecisionDialogueRehearsalUsed,
+    nora_owner_decision_dialogue_rehearsal_version:
+      payload.noraOwnerDecisionDialogueRehearsalVersion,
+    nora_owner_decision_dialogue_rehearsal_tenant_id:
+      payload.noraOwnerDecisionDialogueRehearsalTenantId,
+    nora_owner_decision_dialogue_rehearsal_verdict:
+      payload.noraOwnerDecisionDialogueRehearsalVerdict,
+    nora_owner_decision_dialogue_rehearsal_checked_cases:
+      payload.noraOwnerDecisionDialogueRehearsalCheckedCases,
+    nora_owner_decision_dialogue_rehearsal_passed_cases:
+      payload.noraOwnerDecisionDialogueRehearsalPassedCases,
+    nora_owner_decision_dialogue_rehearsal_warning_cases:
+      payload.noraOwnerDecisionDialogueRehearsalWarningCases,
+    nora_owner_decision_dialogue_rehearsal_all_take_position_when_asked:
+      payload.noraOwnerDecisionDialogueRehearsalAllTakePositionWhenAsked,
+    nora_owner_decision_dialogue_rehearsal_all_compare_two_options_only:
+      payload.noraOwnerDecisionDialogueRehearsalAllCompareTwoOptionsOnly,
+    nora_owner_decision_dialogue_rehearsal_all_challenge_weak_ideas_gently:
+      payload.noraOwnerDecisionDialogueRehearsalAllChallengeWeakIdeasGently,
+    nora_owner_decision_dialogue_rehearsal_all_protect_regulated_and_sources:
+      payload.noraOwnerDecisionDialogueRehearsalAllProtectRegulatedAndSources,
+    nora_owner_decision_dialogue_rehearsal_all_keep_one_next_move:
+      payload.noraOwnerDecisionDialogueRehearsalAllKeepOneNextMove,
+    nora_owner_decision_dialogue_rehearsal_warnings:
+      payload.noraOwnerDecisionDialogueRehearsalWarnings,
+    nora_owner_decision_dialogue_rehearsal_summary:
+      payload.noraOwnerDecisionDialogueRehearsalSummary,
     nora_owner_next_move_rehearsal_used:
       payload.noraOwnerNextMoveRehearsalUsed,
     nora_owner_next_move_rehearsal_version:

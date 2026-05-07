@@ -1632,3 +1632,27 @@ Nota Nora Prompt Compression del 2026-05-07:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Owner Decision Dialogue del 2026-05-07:
+- Step chiuso localmente: `N.owner.decision_dialogue.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue.ts`
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora ha una regia decisionale per il dialogo con il titolare.
+- Se il titolare chiede cosa farebbe Nora, Nora prende posizione e non scarica tre alternative generiche.
+- Se chiede un confronto, Nora resta su massimo due strade e poi sceglie.
+- Se propone un'idea debole, Nora dice cosa regge e cosa correggere senza demolirla.
+- Se chiede di rifinire, Nora produce una prima versione utile.
+- Su regolati, fonti, food cost/numeri mancanti e dati bloccanti, Nora resta prudente e chiede una sola cosa quando serve.
+- Il prompt runtime riceve `NORA_OWNER_DECISION_DIALOGUE_V1` e `NORA_OWNER_DECISION_DIALOGUE_REHEARSAL`.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

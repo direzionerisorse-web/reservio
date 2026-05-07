@@ -1368,3 +1368,19 @@ Continuity note Nora Prompt Compression 2026-05-07:
 - Aggiunto guardrail esplicito sul campo `answer`: non esporre termini interni/tecnici come builder, debug, runtime, fallback, intent, router, flow, task state, LLM, RAG, endpoint, provider, raw o JSON.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Owner Decision Dialogue 2026-05-07:
+- `N.owner.decision_dialogue.1` chiuso localmente.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue.ts`
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Scopo: quando il titolare chiede una scelta, Nora deve dialogare come direttrice operativa del locale: prende posizione, confronta massimo due strade, corregge con tatto le idee fragili e produce una versione utile quando l'obiettivo e chiaro.
+- Modi runtime: prendere posizione, confrontare opzioni, correggere gentilmente, co-costruire, proteggere la verita o chiedere un dato bloccante.
+- `NORA_OWNER_DECISION_DIALOGUE_V1` entra nei prompt dell'emisfero destro dopo la prossima mossa owner.
+- `NORA_OWNER_DECISION_DIALOGUE_REHEARSAL` controlla casi su consiglio, confronto, idea debole, rifinitura, regolati/fonti e dati mancanti.
+- Il blocco non aggiunge dati, fonti, memoria o azioni: governa solo la forma decisionale visibile.
+- Guardrail confermati: niente liste senza scelta consigliata, niente tre opzioni quando bastano due, niente falso salvataggio, niente certezza su regolati/fonti/numeri senza base reale.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.
