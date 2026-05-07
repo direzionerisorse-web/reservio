@@ -1448,6 +1448,7 @@ Continuity note Nora Capabilities Direct Answer 2026-05-07:
 - Scopo: quando il titolare chiede cosa Nora sa fare o come puo aiutare, Nora risponde direttamente con una mappa operativa del ristorante.
 - Il guard deterministico intercetta domande dirette e ripetizioni ravvicinate prima dei chiarimenti e prima del modello.
 - Il guard copre anche varianti colloquiali corte da uso reale: "dimmi cosa fai", "in cosa mi aiuti", "a cosa servi", "cosa sai fare tu" e "come funzioni".
+- Confine: se la domanda ha un oggetto operativo concreto, come "questo tavolo", "la prenotazione", "questo cliente", "qui con" o "adesso con", non e autopresentazione; Nora deve trattarla come domanda operativa.
 - La risposta copre prenotazioni, sala, menu/food cost, cucina, riordini, eventi, personale, HACCP, comunicazioni e direzione operativa.
 - Regola: prima valore, poi una sola domanda su quale area aprire.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.

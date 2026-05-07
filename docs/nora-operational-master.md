@@ -1857,6 +1857,7 @@ Step serio aperto in `N.labor.rules.1`:
 - Comportamento nuovo:
 - richieste come "cosa sai fare", "cosa puoi fare", "come puoi aiutarmi", "fammi un elenco di cosa puoi fare", "quali funzioni hai" ricevono una risposta deterministica diretta;
 - il guard copre anche varianti colloquiali corte da uso reale, come "dimmi cosa fai", "in cosa mi aiuti", "a cosa servi", "cosa sai fare tu" e "come funzioni";
+- criterio di confine: se la frase contiene un referente operativo concreto, per esempio "questo tavolo", "la prenotazione", "questo cliente", "qui con" o "adesso con", non e autopresentazione ma domanda operativa e il guard lascia passare;
 - la risposta e una mappa operativa per aree del ristorante: prenotazioni/clienti, sala/tavoli, menu/food cost, cucina/produzione, riordini/materie prime, eventi, personale/turni, HACCP, comunicazioni clienti e direzione operativa;
 - Nora non chiede formato, procedura, consiglio, messaggio cliente, ricerca fonti o piano di lavoro prima di dare valore;
 - se l'utente ripete una richiesta simile entro pochi messaggi, Nora non ripete la domanda di chiarimento e risponde direttamente;

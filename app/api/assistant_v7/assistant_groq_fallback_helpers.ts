@@ -49,10 +49,47 @@ function hasAny(text: string, needles: string[]) {
   return needles.some((needle) => text.includes(needle));
 }
 
+function hasOperationalQuestionReferent(text: string): boolean {
+  const operationalObjects = [
+    "tavolo",
+    "prenotazione",
+    "cliente",
+    "reparto",
+    "sala",
+    "cucina",
+    "bar",
+    "banco",
+    "turno",
+    "servizio",
+    "evento",
+    "ordine",
+    "riordino",
+    "menu",
+    "piatto",
+    "fornitore",
+    "staff",
+    "squadra",
+    "situazione",
+    "problema",
+    "caso",
+  ];
+  const objects = operationalObjects.join("|");
+
+  return [
+    new RegExp(`\\b(questo|questa|questi|queste|quello|quella|quei|quelle)\\s+(${objects})\\b`),
+    new RegExp(`\\b(il|lo|la|l|un|una)\\s+(${objects})\\b`),
+    new RegExp(`\\b(con|su|per|di|del|della|nel|nella)\\s+(questo|questa|quel|quello|quella|il|lo|la|un|una)\\s+(${objects})\\b`),
+    /\bqui\s+con\b/,
+    /\badesso\s+con\b/,
+    /\bora\s+con\b/,
+  ].some((pattern) => pattern.test(text));
+}
+
 export function isNoraCapabilitiesQuestion(input: string): boolean {
   const text = normalizeFallbackText(input || "");
 
   if (!text) return false;
+  if (hasOperationalQuestionReferent(text)) return false;
 
   return [
     /^(dimmi|spiegami)\s+(tu\s+)?cosa\s+fai(\s+tu|\s+nora)?$/,
