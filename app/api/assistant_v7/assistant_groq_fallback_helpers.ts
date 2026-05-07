@@ -14,19 +14,14 @@ export function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
   const parsedType = String(parsed?.type || "").trim().toLowerCase();
 
   if (parsedType === "help") {
-    const answer = [
-      "Dimmi pure cosa devi chiudere e ci andiamo dritte.",
-      "",
-      "Se vuoi, possiamo partire da qui:",
-      '• "oggi" per leggere la giornata',
-      '• "domani 20:30 ristorante 4 pax a nome Luca 333..." per preparare una prenotazione',
-      '• "/tavoli" per aprire la sala',
-      '• "inizio servizio" per mettere in ordine la partenza',
-      '• "passaggio consegne" per chiudere bene il turno',
-      '• "ordini di servizio reparti" per andare sui reparti',
-    ].join("\n");
-
-    return buildReply(answer, { type: "none" }, { intent: parsed });
+    return buildReply(
+      buildNoraCapabilitiesSelfPresentationAnswer(),
+      { type: "none" },
+      {
+        intent: parsed,
+        fallbackReason: "nora_capabilities_self_presentation",
+      },
+    );
   }
 
   if (parsedType === "smalltalk") {
@@ -52,6 +47,92 @@ function normalizeFallbackText(value: unknown) {
 
 function hasAny(text: string, needles: string[]) {
   return needles.some((needle) => text.includes(needle));
+}
+
+export function isNoraCapabilitiesQuestion(input: string): boolean {
+  const text = normalizeFallbackText(input || "");
+
+  if (!text) return false;
+
+  return [
+    /\bcosa\s+sai\s+fare\b/,
+    /\bcosa\s+puoi\s+fare\b/,
+    /\bcome\s+puoi\s+aiutarmi\b/,
+    /\bcome\s+mi\s+puoi\s+aiutare\b/,
+    /\bin\s+cosa\s+mi\s+puoi\s+aiutare\b/,
+    /\bcome\s+mi\s+aiuti\b/,
+    /\bfammi\s+un\s+elenco\s+di\s+(tutto\s+)?quello\s+che\s+puoi\s+fare\b/,
+    /\bfammi\s+un\s+elenco\s+di\s+come\s+puoi\s+aiutarmi\b/,
+    /\belenco\s+di\s+cosa\s+puoi\s+fare\b/,
+    /\belenco\s+delle\s+tue\s+funzioni\b/,
+    /\bquali\s+funzioni\s+hai\b/,
+    /\bcosa\s+posso\s+chiederti\b/,
+    /\bcome\s+funzioni\b/,
+    /\bcosa\s+puoi\s+fare\s+per\s+(il\s+)?(locale|ristorante)\b/,
+  ].some((pattern) => pattern.test(text));
+}
+
+function isRepeatedNoraCapabilitiesQuestion(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}): boolean {
+  const current = normalizeFallbackText(args.userMessage || "");
+  const previous = normalizeFallbackText(args.previousUserMessage || "");
+
+  if (!current || !previous) return false;
+  if (!isNoraCapabilitiesQuestion(previous)) return false;
+
+  return hasAny(current, [
+    "elenco",
+    "lista",
+    "dettaglio",
+    "dettagliato",
+    "dettagliata",
+    "tutto",
+    "come puoi",
+    "cosa puoi",
+    "cosa sai",
+    "aiutarmi",
+    "mi puoi aiutare",
+  ]);
+}
+
+export function buildNoraCapabilitiesSelfPresentationAnswer(): string {
+  return [
+    "Certo. Ti posso aiutare in modo pratico su queste aree:",
+    "",
+    "1. Prenotazioni e clienti",
+    "Creo, modifico e controllo prenotazioni, cerco doppioni, anomalie, clienti ricorrenti e preparo messaggi WhatsApp o email.",
+    "",
+    "2. Sala e tavoli",
+    "Ti aiuto a leggere la situazione del servizio, tavoli occupati, check-in, criticità, assegnazioni e priorità operative.",
+    "",
+    "3. Menu, ricette e food cost",
+    "Ti aiuto a creare menu semplici, calcolare food cost, margini, prezzi consigliati e piatti più convenienti da vendere.",
+    "",
+    "4. Cucina e produzione",
+    "Ti aiuto con preparazioni, grammature, rese, scarti, prep list e organizzazione della linea.",
+    "",
+    "5. Riordini e materie prime",
+    "Ti aiuto a collegare ingredienti, ricette e riordini, evidenziando cosa manca o cosa pesa troppo sui costi.",
+    "",
+    "6. Eventi e banqueting",
+    "Ti aiuto a costruire menu evento, preventivi, schede operative e riepiloghi per cucina e sala.",
+    "",
+    "7. Personale e turni",
+    "Ti aiuto a ragionare su copertura, reparti, briefing, debrief e carichi di lavoro.",
+    "",
+    "8. HACCP e controlli",
+    "Ti aiuto a controllare aperture, chiusure, temperature, mancanze e azioni correttive.",
+    "",
+    "9. Comunicazioni clienti",
+    "Ti preparo messaggi chiari per conferme, modifiche, annulli, eventi, richiami e promozioni.",
+    "",
+    "10. Direzione operativa",
+    "Ti aiuto a leggere criticità, margini, priorità del giorno e prossime azioni da fare.",
+    "",
+    "Da quale area vuoi partire adesso?",
+  ].join("\n");
 }
 
 type RecentFallbackAdviceContext = {
@@ -85,7 +166,7 @@ function detectFallbackContinuationIntent(message: string) {
   const text = normalizeFallbackText(message);
 
   const wantsPreparation =
-    /\b(ok|si|sì|va bene|procedi|prepara|preparala|preparalo|fallo|falla|fai|crea|trasformala|trasformalo|trasforma|creala|crealo|fammi|scrivila|scrivilo)\b/.test(
+    /\b(ok|si|va bene|procedi|prepara|preparala|preparalo|fallo|falla|fai|crea|trasformala|trasformalo|trasforma|creala|crealo|fammi|scrivila|scrivilo)\b/.test(
       text,
     );
 
@@ -137,7 +218,7 @@ function detectHospitalityChecklistPreparationIntent(args: {
   if (!current || !previous) return false;
 
   const asksToPrepare =
-    /\b(ok|si|sì|va bene|procedi|prepara|preparala|preparalo|fallo|falla|trasformala|trasformalo|creala|crealo|fammi|scrivila|scrivilo)\b/i.test(
+    /\b(ok|si|va bene|procedi|prepara|preparala|preparalo|fallo|falla|trasformala|trasformalo|creala|crealo|fammi|scrivila|scrivilo)\b/i.test(
       current,
     );
 
@@ -157,10 +238,11 @@ function detectHospitalityChecklistPreparationIntent(args: {
 function buildHospitalityChecklistPreparationAnswer(args: {
   previousUserMessage: string;
 }) {
-    rememberFallbackAdviceContext({
+  rememberFallbackAdviceContext({
     kind: "hospitality",
     topic: "accoglienza clienti",
   });
+
   const previous = normalizeFallbackText(args.previousUserMessage);
 
   if (previous.includes("accoglienza")) {
@@ -558,7 +640,6 @@ function detectHospitalityKnowledgeIntent(args: {
     "risposta al cliente",
     "cameriere",
     "maitre",
-    "maître",
     "direttore di sala",
     "staff",
     "briefing",
@@ -653,7 +734,7 @@ function detectHospitalityKnowledgeIntent(args: {
   ]);
 
   const isOnlyContinuation =
-    /^(ok|si|sì|va bene|procedi|prepara|preparala|preparalo|fallo|falla|fai|trasformala|trasformalo|trasforma|creala|crealo|fammi|scrivila|scrivilo)(\s+\w+){0,3}$/.test(
+    /^(ok|si|va bene|procedi|prepara|preparala|preparalo|fallo|falla|fai|trasformala|trasformalo|trasforma|creala|crealo|fammi|scrivila|scrivilo)(\s+\w+){0,3}$/.test(
       currentText,
     );
 
@@ -675,7 +756,7 @@ function detectHospitalityKnowledgeIntent(args: {
     topic = "recensioni e reputazione";
   } else if (hasAny(text, ["marketing", "offerta", "campagna", "social"])) {
     topic = "marketing e comunicazione cliente";
-  } else if (hasAny(text, ["sala", "servizio", "cameriere", "maitre", "maître"])) {
+  } else if (hasAny(text, ["sala", "servizio", "cameriere", "maitre"])) {
     topic = "servizio di sala";
   }
 
@@ -692,7 +773,7 @@ function detectHospitalityKnowledgeIntent(args: {
   } else if (hasAny(currentText, ["marketing", "offerta", "campagna", "social"])) {
     currentTopic = "marketing e comunicazione cliente";
   } else if (
-    hasAny(currentText, ["sala", "servizio", "cameriere", "maitre", "maître"])
+    hasAny(currentText, ["sala", "servizio", "cameriere", "maitre"])
   ) {
     currentTopic = "servizio di sala";
   }
@@ -814,7 +895,7 @@ function buildHospitalityKnowledgeFallbackAnswer(args: {
   const detected = detectHospitalityKnowledgeIntent(args);
   const topic = detected.currentTopic || detected.topic || "ospitalità e servizio";
 
-    rememberFallbackAdviceContext({
+  rememberFallbackAdviceContext({
     kind: "hospitality",
     topic,
   });
@@ -822,7 +903,7 @@ function buildHospitalityKnowledgeFallbackAnswer(args: {
   if (topic === "accoglienza clienti") {
     return [
       detected.wantsWeb
-        ? "Certo. Faccio una ricerca esterna applicata al locale: il web mi serve come confronto, ma la mia risposta sarà  pratica per accoglienza e sala."
+        ? "Certo. Faccio una ricerca esterna applicata al locale: il web mi serve come confronto, ma la mia risposta sarà pratica per accoglienza e sala."
         : "Certo. Io lavorerei sull’accoglienza in 5 momenti, perché il cliente non giudica solo il tavolo: giudica come si sente dal primo contatto all’uscita.",
       "",
       detected.wantsWeb
@@ -1052,6 +1133,78 @@ function buildLaborCostPreparationAnswer(args: {
   ].join("\n");
 }
 
+function detectMenuEngineeringFoodCostIntent(message: string): boolean {
+  const text = normalizeFallbackText(message || "");
+
+  if (!text) return false;
+
+  const hasMenu = hasAny(text, [
+    "menu",
+    "carta",
+    "proposta menu",
+    "menu semplice",
+    "menu semplici",
+    "menu engineering",
+  ]);
+
+  const hasFoodCost = hasAny(text, [
+    "food cost",
+    "margine",
+    "margini",
+    "costo basso",
+    "costi bassi",
+    "costo piatto",
+    "prezzo consigliato",
+  ]);
+
+  const asksConstruction = hasAny(text, [
+    "creare",
+    "costruire",
+    "fare",
+    "preparare",
+    "impostare",
+    "semplice",
+    "semplici",
+    "basso",
+    "bassi",
+    "economico",
+    "economici",
+    "conveniente",
+    "convenienti",
+  ]);
+
+  return hasMenu && hasFoodCost && asksConstruction;
+}
+
+function buildMenuEngineeringFoodCostAnswer(): string {
+  return [
+    "Perfetto. Questo non lo tratterei come singola ricetta: qui parliamo di costruire menu furbi, semplici da produrre e con margine sano.",
+    "",
+    "Io lavorerei così:",
+    "",
+    "1. Poche basi comuni",
+    "Scegliamo ingredienti che tornano in più piatti: una salsa, una base, una verdura, una proteina o un impasto che regge più uscite.",
+    "",
+    "2. Piatti semplici da eseguire",
+    "Meglio pochi passaggi, grammature chiare e preparazioni anticipabili. Il food cost basso non basta se poi la cucina si incarta durante il servizio.",
+    "",
+    "3. Ingredienti costosi solo dove servono",
+    "Gli ingredienti più cari devono essere controllati a grammo o usati come elemento di valore percepito, non come riempitivo.",
+    "",
+    "4. Piatti di margine e piatti immagine",
+    "Nel menu devono convivere piatti che vendono bene, piatti che fanno margine e qualche piatto più rappresentativo. Non tutto deve avere lo stesso ruolo.",
+    "",
+    "5. Prezzo vendita ragionato",
+    "Per ogni piatto guardiamo costo porzione, prezzo vendita, food cost %, margine lordo e prezzo consigliato.",
+    "",
+    "6. Riordini collegati",
+    "Le materie prime devono tornare nei riordini: così capiamo subito cosa pesa, cosa manca e cosa conviene tenere in linea.",
+    "",
+    "Per partire bene mi basta una scelta:",
+    "vuoi costruire prima un menu cucina, pizzeria, bar, cocktail bar o banqueting?",
+  ].join("\n");
+}
+
 export function buildContextAwareAdvancedMotorFailureAnswer(args: {
   userMessage: string;
   parsed: ParsedIntent;
@@ -1128,6 +1281,16 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     /\b(motore avanzato|cosa puoi|cosa sai|su cosa puoi|su cosa puo|come puoi aiutarmi|rispondere)\b/i.test(
       userMessage,
     );
+
+  if (
+    isNoraCapabilitiesQuestion(userMessage) ||
+    isRepeatedNoraCapabilitiesQuestion({
+      userMessage,
+      previousUserMessage,
+    })
+  ) {
+    return buildNoraCapabilitiesSelfPresentationAnswer();
+  }
 
   const hospitalityChecklistPreparationIntent =
     detectHospitalityChecklistPreparationIntent({
@@ -1211,6 +1374,10 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage,
       previousUserMessage,
     });
+  }
+
+  if (detectMenuEngineeringFoodCostIntent(userMessage)) {
+    return buildMenuEngineeringFoodCostAnswer();
   }
 
   if (asksFoodCost) {
@@ -1373,8 +1540,10 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
   }
 
   return [
-    "Qui devo solo capire meglio la direzione.",
+    "Ti seguo. Prima ti do una direzione utile, poi scegliamo il taglio giusto.",
     "",
-    "Vuoi che la tratti come procedura interna, consiglio operativo, messaggio cliente, ricerca fonti o piano di lavoro?",
+    "Posso trasformare questa richiesta in una procedura interna, un consiglio operativo, un messaggio cliente, una ricerca fonti o un piano di lavoro.",
+    "",
+    "Dimmi solo il risultato finale che vuoi ottenere.",
   ].join("\n");
 }
