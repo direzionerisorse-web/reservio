@@ -1352,3 +1352,19 @@ Continuity note Nora Human Follow-Through 2026-05-07:
 - La regia non cambia fatti, non inventa dati, non salva nulla, non cita fonti e non autorizza azioni.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Prompt Compression 2026-05-07:
+- `N.prompt.compression.1` chiuso localmente.
+- File aggiornato:
+- `app/api/assistant_v7/assistant_nora_prompt.ts`
+- Base applicata:
+- `C:\Users\Pc2\Downloads\assistant_nora_prompt_v2.ts`
+- Scopo: comprimere il prompt stabile Nora, riducendo ridondanze e lasciando piu spazio al contesto vivo.
+- Cambi principali:
+- `STILE OBBLIGATORIO`, `STILE RISPOSTA`, regole `answer` e divieti duplicati sono stati collassati;
+- `VOCE E TONO` sostituisce molte ripetizioni di stile;
+- le coppie astratte sono state tradotte in ancore concrete: decisa, sensibile, vera;
+- la gerarchia dei contesti e ora una riga ordinata: dati live/grounding WePAX, contesto reale del turno, standards locali, saperi stabili.
+- Aggiunto guardrail esplicito sul campo `answer`: non esporre termini interni/tecnici come builder, debug, runtime, fallback, intent, router, flow, task state, LLM, RAG, endpoint, provider, raw o JSON.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

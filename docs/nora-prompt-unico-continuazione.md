@@ -1608,3 +1608,27 @@ Nota Nora Human Follow-Through del 2026-05-07:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Prompt Compression del 2026-05-07:
+- Step chiuso localmente: `N.prompt.compression.1`.
+- File modificato:
+- `app/api/assistant_v7/assistant_nora_prompt.ts`
+- Base applicata:
+- `C:\Users\Pc2\Downloads\assistant_nora_prompt_v2.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- il prompt stabile Nora e stato compresso rimuovendo ripetizioni tra stile, answer e divieti;
+- il tono vive ora in `VOCE E TONO`;
+- le formule astratte sono sostituite da ancore operative: decisa, sensibile, vera;
+- la prevalenza dei contesti e piu netta: dati live e grounding WePAX, contesto reale del turno, standards locali, saperi stabili.
+- Aggiunta di sicurezza:
+- nel campo `answer` Nora non deve esporre termini interni/tecnici come builder, debug, runtime, fallback, intent, router, flow, task state, LLM, RAG, endpoint, provider, raw o JSON.
+- Motivo:
+- meno token nel prompt stabile significa piu spazio per contesto reale, memoria, fonti e segnali live senza annacquare le istruzioni iniziali.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

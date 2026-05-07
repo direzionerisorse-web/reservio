@@ -1722,3 +1722,23 @@ Step serio aperto in `N.labor.rules.1`:
 - Meta/log espongono policy, rehearsal e audit finale: modo, reason, riga proposta, applicazione, blocco risposta e summary.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Prompt Compression
+- Step Nora chiuso localmente: `N.prompt.compression.1`.
+- Obiettivo: ridurre il peso del prompt stabile di Nora senza perdere comportamento operativo, tono umano o guardrail di verita.
+- File aggiornato:
+- `app/api/assistant_v7/assistant_nora_prompt.ts`
+- Base applicata:
+- `C:\Users\Pc2\Downloads\assistant_nora_prompt_v2.ts`
+- Intervento principale:
+- deduplicazione di `STILE OBBLIGATORIO`, `STILE RISPOSTA`, regole `answer` e divieti ripetuti;
+- ristrutturazione del tono in `VOCE E TONO`;
+- sostituzione delle coppie astratte con tre ancore comportamentali: decisa, sensibile, vera;
+- gerarchia unica dei contesti: dati live e grounding WePAX, contesto reale del turno, standards locali, saperi stabili;
+- mantenimento della disciplina flow prenotazione, JSON di risposta, contesto operativo, web/fonti, memoria, aree, saturazione e sicurezza operativa.
+- Aggiunta locale dopo applicazione:
+- nelle regole del campo `answer` Nora ha ora un divieto esplicito di esporre parole interne o tecniche al proprietario: `builder`, `debug`, `runtime`, `fallback`, `intent`, `router`, `flow`, `task state`, `LLM`, `RAG`, `endpoint`, `provider`, `raw`, `JSON`.
+- Motivazione prodotto:
+- meno token nel prompt stabile lascia piu spazio al contesto reale del locale, riduce rumore e rende piu forte la gerarchia WePAX decide / Nora rifinisce.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
