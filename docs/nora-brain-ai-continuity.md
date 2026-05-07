@@ -1471,3 +1471,22 @@ Continuity note Nora Tenant Operating Constitution Schema 2026-05-07:
 - RLS usa membership tenant del repo, non `current_setting`.
 - Nessuna UI, onboarding conversazionale, writer automatico, runtime Nora o prompt nuovo in questo step.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Tenant Operating Constitution Runtime 2026-05-07:
+- `N.tenant.standards.runtime.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_tenant_operating_constitution_context.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_restaurant_standards_context.ts`
+- `app/api/assistant_v7/assistant_groq_context_blocks.ts`
+- `app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract_probe.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: leggere la costituzione operativa `published` del tenant e passarla a Nora come standard locale approvato.
+- Il reader usa `restaurant_id`, legge solo principi `active`, normalizza area/severita/testo/eccezioni e fallisce spento se mancano DB, costituzione pubblicata o principi attivi.
+- I principi pubblicati entrano dentro `STANDARD_OPERATIVI_DEL_LOCALE`, prima degli standard dedotti dalle Docs.
+- Gerarchia confermata: dati live/grounding WePAX > standard locale approvato > memoria confermata > mestiere generale.
+- Se memoria vissuta e standard approvato entrano in tensione, Nora segnala la tensione con prudenza e non la risolve da sola.
+- Nora non deve dire che ha messo un conflitto in coda se non esiste una conferma di scrittura.
+- Meta/log espongono uso costituzione, reason, id, versione, count principi, severita e aree.
+- Nessuna UI, onboarding, writer automatico conflitti, schema nuovo, fonti governate o azioni automatiche.
+- Controlli lasciati all'utente.

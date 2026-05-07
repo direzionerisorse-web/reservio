@@ -1887,3 +1887,25 @@ Step serio aperto in `N.labor.rules.1`:
 - il titolare decide se confermare lo standard, creare eccezione o aggiornare la costituzione con nuova revisione.
 - Lo schema non aggiunge UI, runtime Nora, onboarding conversazionale, writer automatico, prompt nuovo o azioni automatiche. Quelli restano step successivi.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Tenant Operating Constitution Runtime
+- Step Nora chiuso localmente: `N.tenant.standards.runtime.1`.
+- Obiettivo: iniziare a far usare a Nora la costituzione operativa pubblicata del locale come standard locale approvato, senza darle potere di modificarla o risolvere conflitti.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_tenant_operating_constitution_context.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_restaurant_standards_context.ts`
+- `app/api/assistant_v7/assistant_groq_context_blocks.ts`
+- `app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract_probe.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Comportamento nuovo:
+- Nora legge in modo soft/fail-closed la sola costituzione `published` del `restaurant_id` corrente;
+- legge solo principi `active`, con area, priorita, severita, testo regola ed eccezioni approvate;
+- se Supabase manca, la query fallisce o non esiste una costituzione pubblicata, il blocco resta spento e Nora non inventa standard;
+- i principi pubblicati entrano nella corsia `STANDARD_OPERATIVI_DEL_LOCALE`, davanti agli standard dedotti da Docs;
+- la gerarchia runtime e esplicita: dati live e grounding WePAX, standard locale approvato, memoria confermata, mestiere generale;
+- la memoria vissuta non sovrascrive lo standard approvato: se emerge tensione, Nora deve segnalarla con prudenza e non decidere da sola;
+- Nora non deve dire che un conflitto e stato messo in coda se il sistema non lo conferma.
+- Meta/log ora espongono `tenantConstitution` dentro gli standard: usata/non usata, reason, id costituzione, versione, count principi, bloccanti, importanti e aree.
+- Lo step non aggiunge UI, onboarding conversazionale, writer automatico conflitti, prompt stabile, schema nuovo, invio automatico, planner write, POS Bridge o fonti governate.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

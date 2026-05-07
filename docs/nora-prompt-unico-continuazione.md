@@ -1776,3 +1776,29 @@ Nota Nora Tenant Operating Constitution Schema del 2026-05-07:
 - Vincoli:
 - nessuna UI, onboarding conversazionale, writer automatico, runtime Nora, prompt nuovo, invio automatico, planner write, POS Bridge o Supabase schema hardening generico.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Tenant Operating Constitution Runtime del 2026-05-07:
+- Step chiuso localmente: `N.tenant.standards.runtime.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_tenant_operating_constitution_context.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_restaurant_standards_context.ts`
+- `app/api/assistant_v7/assistant_groq_context_blocks.ts`
+- `app/api/assistant_v7/assistant_restaurant_regulated_final_response_contract_probe.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora prova a caricare la costituzione operativa pubblicata del tenant, usando solo `restaurant_id` e solo principi attivi;
+- se manca DB, manca costituzione `published` o non ci sono principi attivi, il contesto resta spento;
+- i principi approvati entrano nella corsia degli standard locali con severita, area, regola ed eccezioni;
+- la costituzione pubblicata viene trattata come standard locale approvato dal titolare, prima della memoria e del mestiere generale ma dopo dati live/grounding WePAX;
+- la memoria vissuta puo alzare una bandiera, non sovrascrivere lo standard.
+- Regola forte:
+- Nora non risolve da sola un conflitto tra standard e memoria e non dice che lo ha messo in coda se il writer non lo conferma.
+- Vincoli:
+- nessuna UI, onboarding conversazionale, writer conflitti, schema nuovo, prompt stabile, invio automatico, planner write, POS Bridge o fonti governate.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

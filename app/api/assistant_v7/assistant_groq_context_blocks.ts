@@ -91,6 +91,32 @@ export function buildRestaurantStandardsMeta(
     sourceLabels: Array.isArray(context.sourceLabels)
       ? context.sourceLabels.slice(0, 8)
       : [],
+    tenantConstitution: context.tenantConstitution
+      ? {
+          used: !!context.tenantConstitution.used,
+          reason: context.tenantConstitution.reason || "not_loaded",
+          constitutionId: context.tenantConstitution.constitutionId || null,
+          version:
+            typeof context.tenantConstitution.version === "number"
+              ? context.tenantConstitution.version
+              : null,
+          itemCount:
+            typeof context.tenantConstitution.itemCount === "number"
+              ? context.tenantConstitution.itemCount
+              : 0,
+          blockingCount:
+            typeof context.tenantConstitution.blockingCount === "number"
+              ? context.tenantConstitution.blockingCount
+              : 0,
+          importantCount:
+            typeof context.tenantConstitution.importantCount === "number"
+              ? context.tenantConstitution.importantCount
+              : 0,
+          areas: Array.isArray(context.tenantConstitution.areas)
+            ? context.tenantConstitution.areas.slice(0, 8)
+            : [],
+        }
+      : null,
   };
 }
 

@@ -17,6 +17,10 @@ import {
   buildRestaurantStandardsPromptHint,
   type RestaurantStandardsPromptHint,
 } from "./assistant_restaurant_standards_prompting";
+import type {
+  TenantOperatingConstitutionContext,
+  TenantOperatingConstitutionItem,
+} from "./assistant_tenant_operating_constitution_context";
 
 export type RestaurantStandardsConfidence = "low" | "medium" | "high";
 
@@ -29,6 +33,16 @@ export type RestaurantStandardsContext = {
   topTypes: RestaurantStandardType[];
   dominantType: RestaurantStandardType | null;
   typedSourceCount: number;
+  tenantConstitution: {
+    used: boolean;
+    reason: string;
+    constitutionId: string | null;
+    version: number | null;
+    itemCount: number;
+    blockingCount: number;
+    importantCount: number;
+    areas: string[];
+  };
   promptHint: RestaurantStandardsPromptHint;
   text: string;
 };
@@ -36,6 +50,7 @@ export type RestaurantStandardsContext = {
 type BuildRestaurantStandardsContextArgs = {
   restaurantId?: string | null;
   docsSources?: DocsAssistSource[] | null;
+  tenantConstitution?: TenantOperatingConstitutionContext | null;
   maxSources?: number;
   maxChars?: number;
 };
@@ -178,6 +193,62 @@ function buildSnippet(
   return `- [${typeLabel}] ${title}: ${shortBody}`;
 }
 
+function standardTypeFromConstitutionArea(
+  area: TenantOperatingConstitutionItem["area"],
+): RestaurantStandardType {
+  switch (area) {
+    case "cliente_e_sala":
+      return "hospitality";
+    case "squadra_e_ruoli":
+      return "roles";
+    case "controlli_sensibili":
+      return "haccp";
+    case "identita_servizio":
+    case "qualita_compromessi":
+    case "menu_e_costi":
+    case "eventi_comunicazione":
+      return "generic";
+  }
+}
+
+function buildConstitutionSnippet(item: TenantOperatingConstitutionItem): string {
+  const typeLabel = restaurantStandardTypeLabel(
+    standardTypeFromConstitutionArea(item.area),
+  );
+  const exceptionLine = item.exceptions
+    ? ` Eccezioni approvate: ${item.exceptions}`
+    : "";
+  return `- [costituzione/${typeLabel}/${item.severity}] ${item.ruleText}${exceptionLine}`;
+}
+
+function buildTenantConstitutionMeta(
+  context: TenantOperatingConstitutionContext | null | undefined,
+): RestaurantStandardsContext["tenantConstitution"] {
+  if (!context?.hasPublishedConstitution) {
+    return {
+      used: false,
+      reason: context?.reason || "not_loaded",
+      constitutionId: context?.constitutionId || null,
+      version: context?.version ?? null,
+      itemCount: 0,
+      blockingCount: 0,
+      importantCount: 0,
+      areas: [],
+    };
+  }
+
+  return {
+    used: context.itemCount > 0,
+    reason: context.reason,
+    constitutionId: context.constitutionId,
+    version: context.version,
+    itemCount: context.itemCount,
+    blockingCount: context.blockingCount,
+    importantCount: context.importantCount,
+    areas: context.areas.slice(0, 8),
+  };
+}
+
 function confidenceFromRankedSources(
   ranked: RankedStandardSource[],
 ): RestaurantStandardsConfidence {
@@ -204,6 +275,7 @@ export function buildRestaurantStandardsContext(
   const {
     restaurantId,
     docsSources = [],
+    tenantConstitution = null,
     maxSources = 4,
     maxChars = 1500,
   } = args;
@@ -226,7 +298,14 @@ export function buildRestaurantStandardsContext(
     maxSources,
   );
 
-  if (!ranked.length) {
+  const constitutionItems =
+    tenantConstitution?.hasPublishedConstitution &&
+    tenantConstitution.itemCount > 0
+      ? tenantConstitution.items.slice(0, maxSources)
+      : [];
+  const hasConstitutionStandards = constitutionItems.length > 0;
+
+  if (!ranked.length && !hasConstitutionStandards) {
     return {
       enabled: true,
       hasStandards: false,
@@ -236,6 +315,7 @@ export function buildRestaurantStandardsContext(
       topTypes: [],
       dominantType: null,
       typedSourceCount: 0,
+      tenantConstitution: buildTenantConstitutionMeta(tenantConstitution),
       promptHint: buildRestaurantStandardsPromptHint({
         hasStandards: false,
         confidence: "low",
@@ -248,13 +328,28 @@ export function buildRestaurantStandardsContext(
   }
 
   const summary = summarizeRankedRestaurantStandards(ranked);
-  const confidence = confidenceFromRankedSources(ranked);
+  const constitutionTopTypes = constitutionItems.map((item) =>
+    standardTypeFromConstitutionArea(item.area),
+  );
+  const topTypes = Array.from(
+    new Set([...constitutionTopTypes, ...summary.topTypes]),
+  ).slice(0, 4);
+  const typedConstitutionCount = constitutionTopTypes.filter(
+    (type) => type !== "generic",
+  ).length;
+  const typedSourceCount = summary.typedCount + typedConstitutionCount;
+  const confidence = hasConstitutionStandards
+    ? "high"
+    : confidenceFromRankedSources(ranked);
 
   const perSourceMaxChars = Math.max(
     180,
-    Math.floor(maxChars / Math.max(1, ranked.length)),
+    Math.floor(
+      maxChars / Math.max(1, ranked.length + constitutionItems.length),
+    ),
   );
 
+  const constitutionSnippets = constitutionItems.map(buildConstitutionSnippet);
   const snippets = ranked.map((item) =>
     buildSnippet(item.source, item.standardType, perSourceMaxChars),
   );
@@ -263,10 +358,15 @@ export function buildRestaurantStandardsContext(
     [
       "STANDARD_OPERATIVI_DEL_LOCALE",
       "Usa questi standard come riferimento di coerenza operativa e stile del locale.",
+      hasConstitutionStandards
+        ? "La costituzione operativa pubblicata e lo standard locale approvato dal titolare."
+        : "",
       "Non devono superare il contesto reale del momento.",
-      "Se il servizio live o i dati attuali dicono altro, prevale il contesto attuale.",
+      "Gerarchia: dati live e grounding WePAX, standard locale approvato, memoria confermata, mestiere generale.",
+      "Se memoria vissuta e standard approvato sono in tensione, non risolvere da sola: segnala la tensione con prudenza.",
       "Considera più affidabili i contenuti che descrivono procedure, checklist e modo di lavorare concreto del locale.",
       "",
+      ...constitutionSnippets,
       ...snippets,
     ].join("\n"),
     maxChars,
@@ -276,17 +376,27 @@ export function buildRestaurantStandardsContext(
     enabled: true,
     hasStandards: true,
     confidence,
-    sourceCount: ranked.length,
-    sourceLabels: ranked.map((item) => item.label),
-    topTypes: summary.topTypes,
-    dominantType: summary.dominantType,
-    typedSourceCount: summary.typedCount,
+    sourceCount: ranked.length + constitutionItems.length,
+    sourceLabels: [
+      ...constitutionItems.map(
+        (item) => `Costituzione operativa · ${item.area} · ${item.severity}`,
+      ),
+      ...ranked.map((item) => item.label),
+    ],
+    topTypes,
+    dominantType:
+      constitutionTopTypes.find((type) => type !== "generic") ||
+      summary.dominantType,
+    typedSourceCount,
+    tenantConstitution: buildTenantConstitutionMeta(tenantConstitution),
     promptHint: buildRestaurantStandardsPromptHint({
       hasStandards: true,
       confidence,
-      typedSourceCount: summary.typedCount,
-      dominantType: summary.dominantType,
-      topTypes: summary.topTypes,
+      typedSourceCount,
+      dominantType:
+        constitutionTopTypes.find((type) => type !== "generic") ||
+        summary.dominantType,
+      topTypes,
     }),
     text,
   };

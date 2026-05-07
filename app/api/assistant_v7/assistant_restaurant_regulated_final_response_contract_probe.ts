@@ -105,6 +105,16 @@ const TENANT_STANDARD_CONTEXT: RestaurantStandardsContext = {
   topTypes: ["service_sequence"],
   dominantType: "service_sequence",
   typedSourceCount: 1,
+  tenantConstitution: {
+    used: false,
+    reason: "probe_context",
+    constitutionId: null,
+    version: null,
+    itemCount: 0,
+    blockingCount: 0,
+    importantCount: 0,
+    areas: [],
+  },
   promptHint: {
     shouldMentionLocalStandards: true,
     shouldUseAsGuidance: true,

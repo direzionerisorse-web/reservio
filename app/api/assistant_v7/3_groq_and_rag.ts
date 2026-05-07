@@ -137,6 +137,9 @@ import {
   buildRestaurantStandardsContext,
   type RestaurantStandardsContext,
 } from "./assistant_restaurant_standards_context";
+import {
+  fetchTenantOperatingConstitutionContext,
+} from "./assistant_tenant_operating_constitution_context";
 
 import { fetchUnifiedTutorContext } from "./assistant_unified_tutor_context";
 
@@ -2494,10 +2497,19 @@ export async function processUserMessageWithGroqBrain(
     createEmbedding: createGroqEmbedding,
   });
 
+  const tenantOperatingConstitutionContext =
+    await fetchTenantOperatingConstitutionContext({
+      admin: sbAdminOrNull(),
+      restaurantId,
+      maxItems: 8,
+      maxChars: 1800,
+    });
+
   const restaurantStandardsContext: RestaurantStandardsContext =
     buildRestaurantStandardsContext({
       restaurantId,
       docsSources: unified.docsSources ?? [],
+      tenantConstitution: tenantOperatingConstitutionContext,
       maxSources: 4,
       maxChars: 1500,
     });
