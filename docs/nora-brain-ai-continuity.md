@@ -1507,3 +1507,19 @@ Continuity note Nora Tenant Constitution Conflict Audit 2026-05-07:
 - Il prompt runtime riceve audit e rehearsal; meta/log espongono mode, reason, signal strength, superfici, audit e warnings.
 - Nessuna UI, schema, writer automatico conflitti, onboarding, fonti governate o azioni automatiche.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Labor Lane Context Guard 2026-05-07:
+- `N.labor.context_guard.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_labor_intent_guard.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_labor_interview_bands.ts`
+- `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
+- Scopo: evitare che la corsia CCNL/fasce colloquio si attivi su richieste operative solo perche compaiono parole normali da ristorante come sala, cucina, cameriere, bar, fascia o responsabile.
+- La lane lavoro ora richiede un segnale reale: costo/lordo/netto/paga/contratto/CCNL, assunzione, colloquio, candidato, regola contrattuale, livello+ore o seguito corto di un tema lavoro gia attivo.
+- Se il messaggio corrente parla di tavolo, cliente, servizio, stasera, menu, food cost, bar/banco o riordino senza segnale lavoro reale, il contesto operativo vince e la risposta diretta lavoro resta spenta.
+- Il termine `livello` non e piu sufficiente da solo: puo essere livello del locale o del servizio, quindi pesa come CCNL solo con ore, costo, assunzione, colloquio o regola contrattuale.
+- Il fallback costo lavoro usa lo stesso guard e non eredita piu `sala/cucina` come prova di domanda CCNL.
+- Casi da riprovare dopo verde: tavolo 8 nervoso, responsabile nuovo capo sala, Mario al bar, cliente/tavolo preferito, menu degustazione con margine.
+- Nessuna UI, DB/schema, fonte governata, export, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

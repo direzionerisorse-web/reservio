@@ -1828,3 +1828,25 @@ Nota Nora Tenant Constitution Conflict Audit del 2026-05-07:
 - Vincoli:
 - nessuna UI, schema, writer automatico conflitti, onboarding, prompt stabile, invio automatico, planner write, POS Bridge o fonti governate.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Labor Lane Context Guard del 2026-05-07:
+- Step chiuso localmente: `N.labor.context_guard.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_labor_intent_guard.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_labor_interview_bands.ts`
+- `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- la lane lavoro/colloquio non si accende piu solo per parole da ristorante come sala, cucina, cameriere, bar, fascia o responsabile;
+- servono segnali reali di lavoro: costo, lordo, netto, paga, contratto, CCNL, assunzione, colloquio, candidato, regola contrattuale, livello+ore o seguito corto di un tema lavoro gia attivo;
+- se la richiesta corrente e operativa, per esempio tavolo nervoso, responsabile nuovo stasera, Mario al bar, cliente/tavolo preferito o menu degustazione, il guard spegne la risposta diretta CCNL;
+- il termine `livello` non basta da solo, perche puo indicare livello del locale o del servizio;
+- il fallback costo lavoro usa lo stesso criterio e non eredita piu sala/cucina dal messaggio precedente.
+- Vincoli:
+- nessuna UI, DB/schema, fonte governata, export, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

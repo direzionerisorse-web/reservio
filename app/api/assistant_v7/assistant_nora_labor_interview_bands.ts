@@ -1,3 +1,5 @@
+import { evaluateNoraLaborIntentGuard } from "./assistant_nora_labor_intent_guard";
+
 type SupabaseLike = {
   from: (table: string) => any;
 };
@@ -44,18 +46,25 @@ function normalizeText(value: string): string {
 }
 
 function detectIntent(message: string, previousMessage = ""): boolean {
-  const text = `${message} ${previousMessage}`.toLowerCase();
+  const guard = evaluateNoraLaborIntentGuard({
+    userMessage: message,
+    previousUserMessage: previousMessage,
+  });
+  if (!guard.shouldUseLaborLane) return false;
+
+  const text = message.toLowerCase();
+  const previous = previousMessage.toLowerCase();
   const hasLaborSignal =
-    /\b(colloquio|assumere|assunzion\w*|retribuzion\w*|stipendio|netto|costo azienda|quanto mi costa|costo lavoro|fascia|livello|ccnl|chef de rang|cameriere|cameriera|sala|cucina|cuoco|commis|barista)\b/i.test(
+    /\b(colloquio|candidato|retribuzion\w*|stipendio|netto|lordo|paga|costo azienda|quanto mi costa|costo lavoro|fascia economica|fascia retributiva|livello|ccnl|contratto|cedolino|busta paga)\b/i.test(
       text,
     );
   const previousWasInterview =
     /\b(colloquio|assunzion\w*|retribuzion\w*|candidato|hiring)\b/i.test(
-      previousMessage,
+      previous,
     ) ||
-    /^(qa|qb|[1-7]|6s)$/i.test(previousMessage.trim()) ||
+    /^(qa|qb|[1-7]|6s)$/i.test(previous.trim()) ||
     /\b([1-7])\s*(?:°|º|o|a)?\s*livello\b|\blivello\s*([1-7])\b|\bqa\b|\bqb\b|\b6s\b/i.test(
-      previousMessage,
+      previous,
     );
   const currentContinuesInterview =
     /\b(ok|aiutami|costo|costa|netto|ore|livello|fascia|quanto|retribuzion\w*|assunzion\w*)\b/i.test(

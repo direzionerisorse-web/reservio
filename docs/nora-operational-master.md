@@ -1937,3 +1937,26 @@ Step serio aperto in `N.labor.rules.1`:
 - Meta/log espongono modo, reason, versione costituzione, signal strength, superfici, audit, warnings, rehearsal e summary.
 - Nessuna UI, DB/schema, writer automatico conflitti, onboarding, invio automatico, planner write, POS Bridge o fonti governate.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Labor Lane Context Guard
+- Step Nora chiuso localmente: `N.labor.context_guard.1`.
+- Obiettivo: correggere il caso reale in cui Nora restava incastrata sulla corsia lavoro/CCNL e rispondeva con richiesta di livello anche a domande operative su tavoli, sala, Mario al bar, cliente e menu.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_labor_intent_guard.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_labor_interview_bands.ts`
+- `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
+- Comportamento nuovo:
+- la lane fasce colloquio/lavoro si attiva solo con segnali economici, contrattuali, assunzione, colloquio, livello+ore o seguito corto di una vera richiesta lavoro;
+- parole normali da ristorante come cameriere, sala, cucina, bar, fascia o responsabile non bastano piu da sole a far partire la risposta CCNL;
+- se il messaggio corrente contiene un contesto operativo concreto, per esempio tavolo, cliente, servizio, stasera, bar, banco, menu, food cost, piatto o riordino, e non contiene segnali lavoro reali, vince il contesto operativo;
+- il termine `livello` non vale da solo come livello CCNL: pesa come lavoro solo se legato a costo, assunzione, colloquio, regole contrattuali o ore;
+- il fallback preparazione costo lavoro usa lo stesso guard e non eredita piu `sala/cucina` dal messaggio precedente come prova di tema CCNL.
+- Casi protetti:
+- `Ho il tavolo 8 nervoso...` deve andare a regia servizio, non a richiesta livello;
+- `Stasera provo il responsabile nuovo come capo sala...` deve andare a decisione operativa/strategica;
+- `Sposto Mario al bar stasera...` deve andare al boundary operativo/strategico;
+- `Ho un cliente che vuole sempre lo stesso tavolo...` deve andare a memoria/standard/ospite;
+- `Fammi un menu degustazione...` deve andare a menu/food cost, non lavoro.
+- Nessuna UI, DB/schema, fonte governata, export, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

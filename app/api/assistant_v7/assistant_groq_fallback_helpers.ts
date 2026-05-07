@@ -9,6 +9,7 @@ import {
 import type {
   AssistantUiContext,
 } from "./assistant_nora_prompt";
+import { evaluateNoraLaborIntentGuard } from "./assistant_nora_labor_intent_guard";
 
 export function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
   const parsedType = String(parsed?.type || "").trim().toLowerCase();
@@ -268,12 +269,19 @@ function detectLaborCostPreparationIntent(args: {
 }): boolean {
   const current = args.userMessage;
   const previous = args.previousUserMessage;
+  const laborGuard = evaluateNoraLaborIntentGuard({
+    userMessage: current,
+    previousUserMessage: previous,
+  });
+
+  if (!laborGuard.shouldUseLaborLane) return false;
+
   const asksToPrepare =
     /\b(ok|si|sì|va bene|procedi|prepara|preparalo|preparala|fallo|falla|costruisci|imposta)\b/i.test(
       current,
     );
   const previousWasLabor =
-    /\b(assunzioni|assunzione|assumere|contratto|ccnl|costo lavoro|costo azienda|netto|contributi|livello|13a|14a|prova|chef de rang|cameriere|cuoco|commis|sala|cucina)\b/i.test(
+    /\b(assunzioni|assunzione|assumere|contratto|ccnl|costo lavoro|costo azienda|netto|lordo|paga|contributi|cedolino|busta paga|livello|13a|14a|prova|chef de rang|cameriere|cuoco|commis)\b/i.test(
       previous,
     );
 
