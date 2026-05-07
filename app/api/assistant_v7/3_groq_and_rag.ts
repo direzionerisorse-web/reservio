@@ -65,6 +65,10 @@ import {
   buildNoraMemoryClaimContractRehearsal,
 } from "./assistant_nora_memory_claim_contract_rehearsal";
 import {
+  applyNoraWhatsAppPresenceToFinalAnswer,
+  buildNoraWhatsAppPresencePolicy,
+} from "./assistant_nora_whatsapp_presence";
+import {
   applyNoraMemoryGovernanceToPersistentCandidate,
   buildNoraMemoryGovernance,
 } from "./assistant_nora_memory_governance";
@@ -2567,6 +2571,11 @@ export async function processUserMessageWithGroqBrain(
     buildNoraMemoryClaimContractRehearsal({
       restaurantId,
     });
+  const noraWhatsAppPresencePolicy = buildNoraWhatsAppPresencePolicy({
+    intention: noraIntentionCoreDecision,
+    operationalAnswerGrounding,
+    isReservationIntentNow,
+  });
 
   const clarificationContinuationBias = buildClarificationContinuationBias({
     consumedClarification: consumedOperationalClarification,
@@ -2736,6 +2745,7 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryDecayRehearsal.promptBlock,
     noraMemoryClaimContract.promptBlock,
     noraMemoryClaimContractRehearsal.promptBlock,
+    noraWhatsAppPresencePolicy.promptBlock,
     persistentOperationalMemoryCandidate.promptBlock,
     operationalAnswerGrounding.promptBlock,
     ...rightHemispherePromptPayload.promptRagBlocks,
@@ -3080,6 +3090,12 @@ export async function processUserMessageWithGroqBrain(
           noraMemoryClaimContractRehearsal.warnings,
         noraMemoryClaimContractRehearsalSummary:
           noraMemoryClaimContractRehearsal.summary,
+        noraWhatsAppPresenceMode: noraWhatsAppPresencePolicy.mode,
+        noraWhatsAppPresenceReason: noraWhatsAppPresencePolicy.reason,
+        noraWhatsAppPresenceEmoji: noraWhatsAppPresencePolicy.emoji,
+        noraWhatsAppPresenceCanDecorate:
+          noraWhatsAppPresencePolicy.canDecorateFinalAnswer,
+        noraWhatsAppPresenceSummary: noraWhatsAppPresencePolicy.summary,
         noraPersistentOperationalMemoryCandidate:
           persistentOperationalMemoryCandidate.shouldRemember,
         noraPersistentOperationalMemoryCandidateReason:
@@ -3357,6 +3373,12 @@ export async function processUserMessageWithGroqBrain(
           noraMemoryClaimContractRehearsal.warnings,
         nora_memory_claim_contract_rehearsal_summary:
           noraMemoryClaimContractRehearsal.summary,
+        nora_whatsapp_presence_mode: noraWhatsAppPresencePolicy.mode,
+        nora_whatsapp_presence_reason: noraWhatsAppPresencePolicy.reason,
+        nora_whatsapp_presence_emoji: noraWhatsAppPresencePolicy.emoji,
+        nora_whatsapp_presence_can_decorate:
+          noraWhatsAppPresencePolicy.canDecorateFinalAnswer,
+        nora_whatsapp_presence_summary: noraWhatsAppPresencePolicy.summary,
         nora_persistent_operational_memory_candidate:
           persistentOperationalMemoryCandidate.shouldRemember,
         nora_persistent_operational_memory_candidate_reason:
@@ -4065,6 +4087,12 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryClaimContractRehearsal.warnings;
   meta.noraMemoryClaimContractRehearsalSummary =
     noraMemoryClaimContractRehearsal.summary;
+  meta.noraWhatsAppPresenceMode = noraWhatsAppPresencePolicy.mode;
+  meta.noraWhatsAppPresenceReason = noraWhatsAppPresencePolicy.reason;
+  meta.noraWhatsAppPresenceEmoji = noraWhatsAppPresencePolicy.emoji;
+  meta.noraWhatsAppPresenceCanDecorate =
+    noraWhatsAppPresencePolicy.canDecorateFinalAnswer;
+  meta.noraWhatsAppPresenceSummary = noraWhatsAppPresencePolicy.summary;
   meta.noraPersistentOperationalMemoryCandidate =
     persistentOperationalMemoryCandidate.shouldRemember;
   meta.noraPersistentOperationalMemoryCandidateReason =
@@ -4203,6 +4231,23 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryClaimFinalAudit.canSayKeepAlive;
   meta.noraMemoryClaimFinalWarning = noraMemoryClaimFinalAudit.warning;
   meta.noraMemoryClaimFinalSummary = noraMemoryClaimFinalAudit.summary;
+
+  const noraWhatsAppPresenceFinalAudit =
+    applyNoraWhatsAppPresenceToFinalAnswer({
+      answer: finalAnswer,
+      policy: noraWhatsAppPresencePolicy,
+    });
+  finalAnswer = noraWhatsAppPresenceFinalAudit.finalAnswer;
+  meta.noraWhatsAppPresenceFinalMode = noraWhatsAppPresenceFinalAudit.mode;
+  meta.noraWhatsAppPresenceFinalApplied =
+    noraWhatsAppPresenceFinalAudit.applied;
+  meta.noraWhatsAppPresenceFinalReason =
+    noraWhatsAppPresenceFinalAudit.reason;
+  meta.noraWhatsAppPresenceFinalEmoji = noraWhatsAppPresenceFinalAudit.emoji;
+  meta.noraWhatsAppPresenceFinalBlockedByAnswer =
+    noraWhatsAppPresenceFinalAudit.blockedByAnswer;
+  meta.noraWhatsAppPresenceFinalSummary =
+    noraWhatsAppPresenceFinalAudit.summary;
 
   const reply = buildReply(finalAnswer, finalAction, meta);
 
@@ -4458,6 +4503,12 @@ export async function processUserMessageWithGroqBrain(
         noraMemoryClaimContractRehearsal.warnings,
       nora_memory_claim_contract_rehearsal_summary:
         noraMemoryClaimContractRehearsal.summary,
+      nora_whatsapp_presence_mode: noraWhatsAppPresencePolicy.mode,
+      nora_whatsapp_presence_reason: noraWhatsAppPresencePolicy.reason,
+      nora_whatsapp_presence_emoji: noraWhatsAppPresencePolicy.emoji,
+      nora_whatsapp_presence_can_decorate:
+        noraWhatsAppPresencePolicy.canDecorateFinalAnswer,
+      nora_whatsapp_presence_summary: noraWhatsAppPresencePolicy.summary,
       nora_persistent_operational_memory_candidate:
         persistentOperationalMemoryCandidate.shouldRemember,
       nora_persistent_operational_memory_candidate_reason:
@@ -4521,6 +4572,16 @@ export async function processUserMessageWithGroqBrain(
         noraMemoryClaimFinalAudit.canSayKeepAlive,
       nora_memory_claim_final_warning: noraMemoryClaimFinalAudit.warning,
       nora_memory_claim_final_summary: noraMemoryClaimFinalAudit.summary,
+      nora_whatsapp_presence_final_mode: noraWhatsAppPresenceFinalAudit.mode,
+      nora_whatsapp_presence_final_applied:
+        noraWhatsAppPresenceFinalAudit.applied,
+      nora_whatsapp_presence_final_reason:
+        noraWhatsAppPresenceFinalAudit.reason,
+      nora_whatsapp_presence_final_emoji: noraWhatsAppPresenceFinalAudit.emoji,
+      nora_whatsapp_presence_final_blocked_by_answer:
+        noraWhatsAppPresenceFinalAudit.blockedByAnswer,
+      nora_whatsapp_presence_final_summary:
+        noraWhatsAppPresenceFinalAudit.summary,
       memory_day_risk_grounding_mode:
         operationalAnswerGrounding.memoryDayRiskGroundingMode,
       forced_grounded_operational_answer:

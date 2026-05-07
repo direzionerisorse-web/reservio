@@ -1562,3 +1562,24 @@ Nota Nora Memory Claim Contract del 2026-05-07:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora WhatsApp Presence del 2026-05-07:
+- Step chiuso localmente: `N.human.whatsapp_presence.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_whatsapp_presence.ts`
+- File modificato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora puo usare una sola emoticon leggera stile WhatsApp quando la risposta e operativa, sicura e non sensibile.
+- Il blocco `NORA_WHATSAPP_PRESENCE_V1` entra nel prompt runtime.
+- L'audit finale aggiunge l'emoticon solo alla prima riga adatta, mai in modo automatico su ogni risposta.
+- Blocchi: regolati, CCNL, HACCP, privacy, allergeni, adempimenti, fonti mancanti, errori, memoria/salvataggi, criticita e numeri incerti.
+- Obiettivo: piu presenza umana, senza diventare chat generica o perdere tono da direttrice operativa del locale.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

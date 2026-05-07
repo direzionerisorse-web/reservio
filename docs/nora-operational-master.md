@@ -1674,3 +1674,25 @@ Step serio aperto in `N.labor.rules.1`:
 - Regola forte: Nora non dice "ho salvato", "ho imparato", "me lo ricordo" o promesse future se il sistema non lo conferma o non sta richiamando memoria salvata pertinente.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora WhatsApp Presence
+- Step Nora chiuso localmente: `N.human.whatsapp_presence.1`.
+- Obiettivo: rendere Nora piu umana e naturale nelle risposte visibili, con micro-emoticon stile WhatsApp solo quando aiutano il tono senza sporcare professionalita e verita.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_whatsapp_presence.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- La policy usa intention core, grounding operativo, stato prenotazione e contratto memoria finale.
+- Modi iniziali:
+- `warm_ack`: piccola conferma umana su consiglio operativo;
+- `operational_push`: spinta leggera su risposta operativa gia sicura;
+- `calm_support`: presenza morbida in riparazione;
+- `system_action`: comando diretto o azione pronta;
+- `off`: temi sensibili o risposta non adatta.
+- Il prompt runtime riceve `NORA_WHATSAPP_PRESENCE_V1`.
+- Prima del `buildReply`, la risposta finale passa da un audit che puo aggiungere al massimo una emoticon alla prima riga adatta.
+- Blocchi forti: niente emoticon su CCNL, HACCP, privacy, allergeni, adempimenti, fonti mancanti, errori, memoria/salvataggi, numeri incerti, criticita o risposte gia marcate con emoticon.
+- Meta/log espongono mode, reason, emoticon scelta, permesso di decorazione, applicazione finale, blocco per risposta non adatta e summary.
+- Regola prodotto: Nora resta concreta da ristoratore; l'emoticon e un segnale umano leggero, non un abbellimento fisso.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

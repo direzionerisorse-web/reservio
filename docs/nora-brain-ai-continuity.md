@@ -1319,3 +1319,19 @@ Continuity note Nora Memory Claim Contract 2026-05-07:
 - Regola confermata: Nora puo parlare di memoria salvata solo dopo conferma reale; puo dire o suggerire richiamo memoria solo quando esiste memoria salvata, pertinente e richiamabile.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora WhatsApp Presence 2026-05-07:
+- `N.human.whatsapp_presence.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_whatsapp_presence.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: rendere Nora piu umana e simile a una conversazione WhatsApp quando il contesto lo consente.
+- La policy decide se una sola emoticon leggera puo entrare nella risposta finale.
+- Modi runtime: conferma calda, spinta operativa, supporto calmo, azione sistema oppure spento.
+- `NORA_WHATSAPP_PRESENCE_V1` entra nel prompt runtime.
+- L'audit finale aggiunge al massimo una emoticon alla prima riga adatta e solo se la risposta non contiene gia emoticon.
+- Guardrail: nessuna emoticon su regolati, fonti mancanti, errori, memoria/salvataggi, criticita, numeri incerti o risposte non professionali.
+- Meta/log espongono policy e applicazione finale.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.
