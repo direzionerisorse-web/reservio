@@ -1965,3 +1965,29 @@ Step serio aperto in `N.labor.rules.1`:
 - `Stasera assumo un cameriere, tu cosa faresti?` deve andare a boundary misto: mossa prudente ora e cornice contrattuale rimandata.
 - Nessuna UI, DB/schema, fonte governata, export, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Operational Direct Answers
+- Step Nora chiuso localmente: `N.operational.direct_answers.1`.
+- Obiettivo: correggere casi reali in cui Nora rispondeva con guide generiche, domande di formato o capability reply invece di prendere una linea operativa immediata.
+- Nuovo helper dedicato:
+- `app/api/assistant_v7/assistant_nora_operational_direct_answers.ts`
+- File aggiornati:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
+- `app/api/assistant_v7/assistant_meta_capability.ts`
+- Comportamento nuovo:
+- prima delle capability e dei fallback generici, Nora intercetta alcuni casi vivi owner-facing e risponde direttamente;
+- `Ho il tavolo 8 nervoso, il cameriere e in ritardo e sono le 21:15. Tu cosa faresti?` riceve una mossa immediata di sala: presa in carico, copertura tavolo, attenzione controllata, allineamento staff fuori vista e ricontrollo;
+- `Stasera provo il responsabile nuovo come capo sala, tu cosa faresti?` riceve il confine corretto: prova vera ma perimetro stretto, zona limitata e decisione dopo turno;
+- `Ho un cliente che vuole sempre lo stesso tavolo, ma l'ultima volta vicino alla cucina si e lamentato. Che faccio?` riceve gestione della tensione preferenza/comfort senza inventare memoria salvata;
+- `Fammi un menu degustazione per sabato sera, semplice ma con buon margine` produce una prima traccia di menu, non una richiesta generica di singola ricetta;
+- `Stasera assumo un cameriere, tu cosa faresti?` resta caso misto: copertura prudente ora, ragionamento contratto/livello/costo solo se l'utente chiede quei dati.
+- Il fallback avanzato usa lo stesso helper come rete di sicurezza, cosi non torna alla domanda `procedura, consiglio, messaggio, fonti o piano`.
+- La meta capability food-cost non si accende piu su comandi reali di menu come `fammi/preparami un menu`: resta per domande su cosa Nora puo fare.
+- Guardrail:
+- nessuna promessa di calcolo food cost senza costi reali;
+- nessun dato finto salvato o ricordato;
+- nessuna trasformazione automatica in CCNL se non ci sono soldi, contratto, livello CCNL, ore, netto o costo azienda;
+- linguaggio visibile da ristoratore, non da sistema tecnico.
+- Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

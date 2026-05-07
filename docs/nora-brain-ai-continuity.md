@@ -1525,3 +1525,24 @@ Continuity note Nora Labor Lane Context Guard 2026-05-07:
 - Casi da riprovare dopo verde: tavolo 8 nervoso, responsabile nuovo capo sala, Mario al bar, cliente/tavolo preferito, menu degustazione con margine, assunzione stasera mista.
 - Nessuna UI, DB/schema, fonte governata, export, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Operational Direct Answers 2026-05-07:
+- `N.operational.direct_answers.1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_operational_direct_answers.ts`
+- File aggiornati:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
+- `app/api/assistant_v7/assistant_meta_capability.ts`
+- Scopo: far rispondere Nora da direttrice operativa quando il titolare chiede una mossa concreta, prima che entrino capability, fallback generici o guide hospitality.
+- Casi deterministici coperti:
+- tavolo nervoso + cameriere in ritardo + ora del servizio: presa in carico immediata e recupero sala;
+- responsabile nuovo provato come capo sala stasera: prova controllata, zona limitata, decisione dopo turno;
+- cliente con preferenza tavolo ricorrente ma reclamo vicino cucina: preferenza condizionata, comfort prima della promessa cieca;
+- menu degustazione sabato sera con buon margine: prima traccia concreta di menu e una sola scelta finale;
+- assunzione stasera senza domanda economica/contrattuale: confine misto, copertura prudente ora e valutazione contratto/costo separata dopo.
+- Il helper e agganciato presto in `3_groq_and_rag.ts` e anche nel fallback avanzato, cosi il vecchio testo `procedura interna, consiglio operativo, messaggio cliente, ricerca fonti o piano di lavoro` non deve comparire su questi casi.
+- La meta capability food-cost e stata ristretta: `fammi/preparami un menu` e comando operativo, non domanda su cosa Nora sa fare.
+- Regole: non inventare food cost, non dichiarare memoria salvata, non far partire CCNL senza segnali economici/contrattuali espliciti, una sola domanda finale quando serve.
+- Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, planner write, invio automatico, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

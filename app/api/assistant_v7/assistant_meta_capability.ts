@@ -52,10 +52,19 @@ export function detectNoraMetaCapabilityIntent(
       text,
     ) &&
     /\b(aiutarmi|aiutare|puoi|posso|sai|come)\b/.test(text);
+  const looksCapabilityQuestion =
+    /\b(aiutarmi|aiutare|puoi|posso|sai|come|cosa sai|cosa puoi|in cosa|su cosa)\b/.test(
+      text,
+    );
+  const looksConcreteMenuCommand =
+    /\b(fammi|preparami|creami|costruisci|voglio|dammi)\b/.test(text) &&
+    /\b(menu|piatto|ricetta|degustazione)\b/.test(text);
   const looksFoodCostCapabilityRequest =
     /\b(food cost|menu|piatto|ricetta|margine|prezzo consigliato|costo piatto)\b/.test(
       text,
-    ) && /\b(aiutarmi|aiutare|puoi|posso|sai|costruire|creare|menu)\b/.test(text);
+    ) &&
+    looksCapabilityQuestion &&
+    !looksConcreteMenuCommand;
 
   if (
     matchesAny([

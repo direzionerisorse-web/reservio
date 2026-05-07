@@ -160,6 +160,7 @@ import {
   buildContextAwareAdvancedMotorFailureAnswer,
   shouldAnswerNoraCapabilitiesQuestion,
 } from "./assistant_groq_fallback_helpers";
+import { buildNoraOperationalDirectAnswer } from "./assistant_nora_operational_direct_answers";
 import {
   buildInterlocutorMeta,
   buildMemoryContinuityPromptBlock,
@@ -1538,6 +1539,91 @@ export async function processUserMessageWithGroqBrain(
   const metaCapabilityIntent = detectNoraMetaCapabilityIntent(
     normalizedUserMessage,
   );
+
+  const noraOperationalDirectAnswer = buildNoraOperationalDirectAnswer({
+    userMessage: normalizedUserMessage,
+    previousUserMessage,
+  });
+
+  if (
+    noraOperationalDirectAnswer.shouldUse &&
+    noraOperationalDirectAnswer.answer
+  ) {
+    const reply = buildReply(
+      noraOperationalDirectAnswer.answer,
+      { type: "none" },
+      {
+        intent: parsed,
+        restaurantId,
+        sessionId,
+        uiContext: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
+        noraOperationalDirectAnswerUsed: true,
+        noraOperationalDirectAnswerVersion: noraOperationalDirectAnswer.version,
+        noraOperationalDirectAnswerKind: noraOperationalDirectAnswer.kind,
+        noraOperationalDirectAnswerReason: noraOperationalDirectAnswer.reason,
+        noraOperationalDirectAnswerSummary: noraOperationalDirectAnswer.summary,
+      },
+    );
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        nora_operational_direct_answer: true,
+        nora_operational_direct_answer_version:
+          noraOperationalDirectAnswer.version,
+        nora_operational_direct_answer_kind:
+          noraOperationalDirectAnswer.kind,
+        nora_operational_direct_answer_reason:
+          noraOperationalDirectAnswer.reason,
+        nora_operational_direct_answer_summary:
+          noraOperationalDirectAnswer.summary,
+        restaurantId,
+        sessionId,
+        ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+        latency_ms: Date.now() - t0,
+      },
+      {
+        restaurant_id: rid,
+        session_id: sid,
+        latency_ms: Date.now() - t0,
+      },
+    );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+    writeLocalOperationalMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      userMessage: normalizedUserMessage,
+      answer: reply.answer,
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      clientRecentTurn: effectiveClientRecentTurn,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: activeTaskState,
+    });
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
 
   const conversationContinuationPromptBlock =
     buildConversationContinuationPromptBlock({

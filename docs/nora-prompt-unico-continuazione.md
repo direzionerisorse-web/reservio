@@ -1854,3 +1854,30 @@ Nota Nora Labor Lane Context Guard del 2026-05-07:
 - Vincoli:
 - nessuna UI, DB/schema, fonte governata, export, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Operational Direct Answers del 2026-05-07:
+- Step chiuso localmente: `N.operational.direct_answers.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_operational_direct_answers.ts`
+- File modificati:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
+- `app/api/assistant_v7/assistant_meta_capability.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora ha una corsia deterministica per risposte operative vive owner-facing prima di capability e fallback generici;
+- su tavolo nervoso con cameriere in ritardo e orario di servizio, Nora deve dare la sequenza immediata di recupero sala;
+- su responsabile nuovo provato come capo sala stasera, Nora deve sequenziare prova controllata ora e valutazione dopo turno;
+- su cliente che vuole sempre lo stesso tavolo ma si e lamentato vicino cucina, Nora deve proteggere comfort e standard senza promettere memoria o salvare finti dati;
+- su menu degustazione con buon margine, Nora deve proporre una traccia concreta e chiedere solo la scelta bloccante carne/pesce/vegetariano;
+- su `Stasera assumo un cameriere, tu cosa faresti?`, Nora deve trattare il caso come confine misto: copertura prudente ora, contratto/livello/costo solo se richiesti esplicitamente.
+- Il fallback avanzato usa lo stesso helper come rete di sicurezza.
+- `assistant_meta_capability.ts` non classifica piu i comandi concreti di menu come capability food-cost.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening;
+- nessun calcolo food cost inventato, nessuna memoria salvata dichiarata, nessun CCNL senza segnali economici/contrattuali veri.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

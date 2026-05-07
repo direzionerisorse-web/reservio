@@ -10,6 +10,7 @@ import type {
   AssistantUiContext,
 } from "./assistant_nora_prompt";
 import { evaluateNoraLaborIntentGuard } from "./assistant_nora_labor_intent_guard";
+import { buildNoraOperationalDirectAnswer } from "./assistant_nora_operational_direct_answers";
 
 export function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
   const parsedType = String(parsed?.type || "").trim().toLowerCase();
@@ -1292,6 +1293,15 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
   docsContextText?: string;
   previousUserMessage?: string | null;
 }): string {
+  const operationalDirectAnswer = buildNoraOperationalDirectAnswer({
+    userMessage: args.userMessage,
+    previousUserMessage: args.previousUserMessage,
+  });
+
+  if (operationalDirectAnswer.shouldUse && operationalDirectAnswer.answer) {
+    return operationalDirectAnswer.answer;
+  }
+
   const userMessage = String(args.userMessage || "").trim().toLowerCase();
   const previousUserMessage = String(args.previousUserMessage || "")
     .trim()
