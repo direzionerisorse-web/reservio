@@ -55,7 +55,7 @@ function detectIntent(message: string, previousMessage = ""): boolean {
   const text = message.toLowerCase();
   const previous = previousMessage.toLowerCase();
   const hasLaborSignal =
-    /\b(colloquio|candidato|retribuzion\w*|stipendio|netto|lordo|paga|costo azienda|quanto mi costa|costo lavoro|fascia economica|fascia retributiva|livello|ccnl|contratto|cedolino|busta paga)\b/i.test(
+    /\b(colloquio|candidato|retribuzion\w*|stipendio|netto|lordo|paga|costo azienda|quanto mi costa|quanto gli do|quanto le do|costo lavoro|fascia economica|fascia retributiva|offerta economica|proposta economica|livello|ccnl|contratto|cedolino|busta paga)\b/i.test(
       text,
     );
   const previousWasInterview =

@@ -5,6 +5,7 @@ export type NoraLaborIntentGuardResult = {
   currentHasEmploymentAction: boolean;
   currentHasLaborRule: boolean;
   currentHasOperationalServiceBlocker: boolean;
+  currentHasMixedServiceEmploymentBoundary: boolean;
   previousWasLaborLane: boolean;
   currentContinuesLaborLane: boolean;
 };
@@ -20,7 +21,13 @@ function normalize(value: string): string {
 }
 
 function hasLaborEconomics(text: string): boolean {
-  return /\b(ccnl|contratto|assunzion\w*|assumere|colloquio|candidato|retribuzion\w*|stipendio|paga|lordo|netto|costo azienda|costo lavoro|quanto costa|quanto mi costa|contributi|cedolino|busta paga|13a|13esima|tredicesima|14a|14esima|quattordicesima|tfr|periodo di prova|ferie|rol|permessi|preavviso)\b/i.test(
+  return /\b(ccnl|contratto|assunzion\w*|assumere|colloquio|candidato|retribuzion\w*|stipendio|paga|lordo|netto|costo azienda|costo lavoro|quanto costa|quanto mi costa|quanto gli do|quanto le do|contributi|cedolino|busta paga|13a|13esima|tredicesima|14a|14esima|quattordicesima|tfr|periodo di prova|ferie|rol|permessi|preavviso)\b/i.test(
+    text,
+  );
+}
+
+function hasExplicitLaborEconomics(text: string): boolean {
+  return /\b(ccnl|contratto|retribuzion\w*|stipendio|paga|lordo|netto|costo azienda|costo lavoro|quanto costa|quanto mi costa|quanto gli do|quanto le do|contributi|cedolino|busta paga|offerta economica|proposta economica|13a|13esima|tredicesima|14a|14esima|quattordicesima|tfr|periodo di prova|ferie|rol|permessi|preavviso)\b/i.test(
     text,
   );
 }
@@ -51,6 +58,29 @@ function hasContractLevel(text: string): boolean {
 
 function hasWeeklyHours(text: string): boolean {
   return /\b(20|30|40)\s*(?:ore|h)\b/i.test(text);
+}
+
+function hasImmediateServiceTiming(text: string): boolean {
+  return /\b(stasera|questa sera|oggi|adesso|ora|subito|nel servizio|durante il servizio|per il turno|turno di oggi|turno di stasera)\b/i.test(
+    text,
+  );
+}
+
+function asksOwnerDecision(text: string): boolean {
+  return /\b(tu cosa faresti|cosa faresti|che faccio|cosa faccio|secondo te|mi conviene|lo faccio|procedo|come mi muovo)\b/i.test(
+    text,
+  );
+}
+
+function hasMixedServiceEmploymentBoundary(text: string): boolean {
+  return (
+    hasImmediateServiceTiming(text) &&
+    hasEmploymentAction(text) &&
+    asksOwnerDecision(text) &&
+    !hasExplicitLaborEconomics(text) &&
+    !hasLaborRule(text) &&
+    !(hasContractLevel(text) && hasWeeklyHours(text))
+  );
 }
 
 function hasOperationalServiceBlocker(text: string): boolean {
@@ -90,6 +120,8 @@ export function evaluateNoraLaborIntentGuard(args: {
   const currentHasEmploymentAction = hasEmploymentAction(current);
   const currentHasLaborRule = hasLaborRule(current);
   const currentHasOperationalServiceBlocker = hasOperationalServiceBlocker(current);
+  const currentHasMixedServiceEmploymentBoundary =
+    hasMixedServiceEmploymentBoundary(current);
   const wasLaborLane = previousWasLaborLane(previous);
   const continuesLaborLane = currentContinuesLaborLane(current);
 
@@ -101,6 +133,21 @@ export function evaluateNoraLaborIntentGuard(args: {
       currentHasEmploymentAction,
       currentHasLaborRule,
       currentHasOperationalServiceBlocker,
+      currentHasMixedServiceEmploymentBoundary,
+      previousWasLaborLane: wasLaborLane,
+      currentContinuesLaborLane: continuesLaborLane,
+    };
+  }
+
+  if (currentHasMixedServiceEmploymentBoundary) {
+    return {
+      shouldUseLaborLane: false,
+      reason: "mixed_service_employment_boundary",
+      currentHasLaborEconomics,
+      currentHasEmploymentAction,
+      currentHasLaborRule,
+      currentHasOperationalServiceBlocker,
+      currentHasMixedServiceEmploymentBoundary,
       previousWasLaborLane: wasLaborLane,
       currentContinuesLaborLane: continuesLaborLane,
     };
@@ -114,6 +161,7 @@ export function evaluateNoraLaborIntentGuard(args: {
       currentHasEmploymentAction,
       currentHasLaborRule,
       currentHasOperationalServiceBlocker,
+      currentHasMixedServiceEmploymentBoundary,
       previousWasLaborLane: wasLaborLane,
       currentContinuesLaborLane: continuesLaborLane,
     };
@@ -137,6 +185,7 @@ export function evaluateNoraLaborIntentGuard(args: {
     currentHasEmploymentAction,
     currentHasLaborRule,
     currentHasOperationalServiceBlocker,
+    currentHasMixedServiceEmploymentBoundary,
     previousWasLaborLane: wasLaborLane,
     currentContinuesLaborLane: continuesLaborLane,
   };

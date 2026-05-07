@@ -1952,11 +1952,16 @@ Step serio aperto in `N.labor.rules.1`:
 - se il messaggio corrente contiene un contesto operativo concreto, per esempio tavolo, cliente, servizio, stasera, bar, banco, menu, food cost, piatto o riordino, e non contiene segnali lavoro reali, vince il contesto operativo;
 - il termine `livello` non vale da solo come livello CCNL: pesa come lavoro solo se legato a costo, assunzione, colloquio, regole contrattuali o ore;
 - il fallback preparazione costo lavoro usa lo stesso guard e non eredita piu `sala/cucina` dal messaggio precedente come prova di tema CCNL.
+- Rifinitura boundary:
+- `Stasera assumo un cameriere, tu cosa faresti?` non deve andare in risposta diretta CCNL e non deve chiedere il livello;
+- il guard lo tratta come `mixed_service_employment_boundary`: spegne la lane lavoro diretta e lascia passare il boundary decisionale;
+- se invece la frase contiene domanda economica o contrattuale esplicita, per esempio `quanto gli do`, `che contratto`, `livello CCNL`, `40 ore`, `netto` o `costo azienda`, la lane lavoro resta ammessa.
 - Casi protetti:
 - `Ho il tavolo 8 nervoso...` deve andare a regia servizio, non a richiesta livello;
 - `Stasera provo il responsabile nuovo come capo sala...` deve andare a decisione operativa/strategica;
 - `Sposto Mario al bar stasera...` deve andare al boundary operativo/strategico;
 - `Ho un cliente che vuole sempre lo stesso tavolo...` deve andare a memoria/standard/ospite;
 - `Fammi un menu degustazione...` deve andare a menu/food cost, non lavoro.
+- `Stasera assumo un cameriere, tu cosa faresti?` deve andare a boundary misto: mossa prudente ora e cornice contrattuale rimandata.
 - Nessuna UI, DB/schema, fonte governata, export, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

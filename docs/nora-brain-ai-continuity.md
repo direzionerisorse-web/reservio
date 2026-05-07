@@ -1520,6 +1520,8 @@ Continuity note Nora Labor Lane Context Guard 2026-05-07:
 - Se il messaggio corrente parla di tavolo, cliente, servizio, stasera, menu, food cost, bar/banco o riordino senza segnale lavoro reale, il contesto operativo vince e la risposta diretta lavoro resta spenta.
 - Il termine `livello` non e piu sufficiente da solo: puo essere livello del locale o del servizio, quindi pesa come CCNL solo con ore, costo, assunzione, colloquio o regola contrattuale.
 - Il fallback costo lavoro usa lo stesso guard e non eredita piu `sala/cucina` come prova di domanda CCNL.
-- Casi da riprovare dopo verde: tavolo 8 nervoso, responsabile nuovo capo sala, Mario al bar, cliente/tavolo preferito, menu degustazione con margine.
+- Rifinitura aggiunta: `Stasera assumo un cameriere, tu cosa faresti?` e un caso misto. Il guard lo marca come `mixed_service_employment_boundary`, spegne la risposta diretta lavoro e lascia passare il boundary decisionale.
+- Se la frase contiene economia/contratto esplicito, per esempio `quanto gli do`, `che contratto`, `livello CCNL`, `40 ore`, `netto` o `costo azienda`, la lane lavoro resta ammessa.
+- Casi da riprovare dopo verde: tavolo 8 nervoso, responsabile nuovo capo sala, Mario al bar, cliente/tavolo preferito, menu degustazione con margine, assunzione stasera mista.
 - Nessuna UI, DB/schema, fonte governata, export, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.

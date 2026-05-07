@@ -1847,6 +1847,10 @@ Nota Nora Labor Lane Context Guard del 2026-05-07:
 - se la richiesta corrente e operativa, per esempio tavolo nervoso, responsabile nuovo stasera, Mario al bar, cliente/tavolo preferito o menu degustazione, il guard spegne la risposta diretta CCNL;
 - il termine `livello` non basta da solo, perche puo indicare livello del locale o del servizio;
 - il fallback costo lavoro usa lo stesso criterio e non eredita piu sala/cucina dal messaggio precedente.
+- Rifinitura:
+- `Stasera assumo un cameriere, tu cosa faresti?` non va trattata come CCNL puro;
+- il guard la classifica come confine misto servizio/assunzione, spegne la risposta diretta lavoro e lascia passare il boundary decisionale;
+- se invece l'utente chiede esplicitamente soldi, contratto, livello CCNL, ore, netto o costo azienda, la corsia lavoro puo rispondere.
 - Vincoli:
 - nessuna UI, DB/schema, fonte governata, export, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
