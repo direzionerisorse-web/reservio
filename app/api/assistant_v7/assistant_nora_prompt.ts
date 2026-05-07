@@ -318,7 +318,191 @@ function normalizeNativeContextText(value: unknown): string {
   return String(value || "").trim().toLowerCase();
 }
 
-function inferWepaxCurrentDomain(uiContext?: AssistantUiContext | null) {
+type WepaxNativeDomain =
+  | "system_setup"
+  | "front_of_house"
+  | "operations"
+  | "haccp"
+  | "events"
+  | "menu_food_cost"
+  | "docs"
+  | "director"
+  | "analytics"
+  | "generic";
+
+type WepaxNativeDomainConfidence = "high" | "medium" | "low";
+
+type WepaxNativeDomainDecision = {
+  domain: WepaxNativeDomain;
+  source: "current_message" | "ui_context" | "fallback";
+  confidence: WepaxNativeDomainConfidence;
+  messageDomain: WepaxNativeDomain | null;
+  uiDomain: WepaxNativeDomain;
+};
+
+function hasNativeDomainSignal(text: string, patterns: RegExp[]) {
+  return patterns.some((pattern) => pattern.test(text));
+}
+
+function inferWepaxDomainFromCurrentMessage(
+  userMessage?: string | null,
+): {
+  domain: WepaxNativeDomain | null;
+  confidence: WepaxNativeDomainConfidence;
+} {
+  const text = normalizeNativeContextText(userMessage)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (!text) {
+    return { domain: null, confidence: "low" };
+  }
+
+  if (
+    hasNativeDomainSignal(text, [
+      /\b(food cost|foodcost)\b/,
+      /\bmenu degustazione\b/,
+      /\bmenu degustazion[ei]\b/,
+      /\bmenu(?:\s+del|\s+di|\s+per)?\s*(?:cucina|pizzeria|bar|cocktail|cocktail bar|banqueting)\b/,
+      /\bmen[uù]\b/,
+      /\bcarta\b/,
+      /\bricett[ae]\b/,
+      /\bcosto piatto\b/,
+      /\bcosto ricetta\b/,
+      /\bmargine\b/,
+      /\bprezzo consigliato\b/,
+      /\bpizzeria\b/,
+      /\bcocktail\b/,
+      /\bbar\b/,
+      /\bbanqueting\b/,
+    ])
+  ) {
+    return { domain: "menu_food_cost", confidence: "high" };
+  }
+
+  if (
+    hasNativeDomainSignal(text, [
+      /\bprenotazion[ei]\b/,
+      /\bprenota\b/,
+      /\bprenotare\b/,
+      /\bmodifica prenotazione\b/,
+      /\bannulla prenotazione\b/,
+      /\bcheck[-\s]?in\b/,
+      /\bcliente prenotato\b/,
+    ])
+  ) {
+    return { domain: "front_of_house", confidence: "high" };
+  }
+
+  if (
+    hasNativeDomainSignal(text, [
+      /\btavol[oi]\b/,
+      /\btavolo libero\b/,
+      /\btavoli liberi\b/,
+      /\btavoli occupati\b/,
+      /\bsala\b/,
+      /\bpiantina\b/,
+      /\bassegna(?:re|zione)? tavol[oi]\b/,
+    ])
+  ) {
+    return { domain: "front_of_house", confidence: "high" };
+  }
+
+  if (
+    hasNativeDomainSignal(text, [
+      /\bevent[oi]\b/,
+      /\bfest[ae]\b/,
+      /\bcompleanno\b/,
+      /\bbattesimo\b/,
+      /\bcomunione\b/,
+      /\bcresima\b/,
+      /\bpreventiv[oi]\b/,
+      /\bmenu evento\b/,
+      /\bmenu per evento\b/,
+    ])
+  ) {
+    return { domain: "events", confidence: "high" };
+  }
+
+  if (
+    hasNativeDomainSignal(text, [
+      /\bturn[oi]\b/,
+      /\bstaff\b/,
+      /\bpersonale\b/,
+      /\bsquadra\b/,
+      /\bcopertura\b/,
+      /\bcamerier[ei]\b/,
+      /\bcuoch[oi]\b/,
+      /\bbarist[ai]\b/,
+      /\bplanning\b/,
+    ])
+  ) {
+    return { domain: "operations", confidence: "high" };
+  }
+
+  if (
+    hasNativeDomainSignal(text, [
+      /\bhaccp\b/,
+      /\btemperature?\b/,
+      /\bfrigo\b/,
+      /\bfrigorifer[oi]\b/,
+      /\babbattitore\b/,
+      /\bscadenz[ae]\b/,
+      /\blott[oi]\b/,
+      /\bsanificazion[ei]\b/,
+      /\btracciabilita\b/,
+    ])
+  ) {
+    return { domain: "haccp", confidence: "high" };
+  }
+
+  if (
+    hasNativeDomainSignal(text, [
+      /\binizio servizio\b/,
+      /\bfine servizio\b/,
+      /\bbriefing\b/,
+      /\bdebrief\b/,
+      /\bpassaggio consegne\b/,
+      /\bservizio\b/,
+    ])
+  ) {
+    return { domain: "operations", confidence: "medium" };
+  }
+
+  if (
+    hasNativeDomainSignal(text, [
+      /\briordin[oi]\b/,
+      /\bfornitor[ei]\b/,
+      /\bmaterie prime\b/,
+      /\barticol[oi]\b/,
+      /\brepart[oi]\b/,
+    ])
+  ) {
+    return { domain: "operations", confidence: "high" };
+  }
+
+  if (
+    hasNativeDomainSignal(text, [
+      /\bcriticita\b/,
+      /\bcriticit[aà]\b/,
+      /\bsituazione\b/,
+      /\bpriorita\b/,
+      /\bpriorit[aà]\b/,
+      /\bcosa devo fare\b/,
+      /\bcosa vedi\b/,
+      /\bquadro\b/,
+      /\bregia\b/,
+    ])
+  ) {
+    return { domain: "director", confidence: "medium" };
+  }
+
+  return { domain: null, confidence: "low" };
+}
+
+function inferWepaxDomainFromUiContext(
+  uiContext?: AssistantUiContext | null,
+): WepaxNativeDomain {
   const pageKey = normalizeNativeContextText(uiContext?.pageKey);
   const moduleKey = normalizeNativeContextText(uiContext?.moduleKey);
   const pathname = normalizeNativeContextText(uiContext?.pathname);
@@ -347,6 +531,15 @@ function inferWepaxCurrentDomain(uiContext?: AssistantUiContext | null) {
     combined.includes("customers")
   ) {
     return "front_of_house";
+  }
+
+  if (
+    combined.includes("menu") ||
+    combined.includes("food-cost") ||
+    combined.includes("food_cost") ||
+    combined.includes("foodcost")
+  ) {
+    return "menu_food_cost";
   }
 
   if (
@@ -381,6 +574,49 @@ function inferWepaxCurrentDomain(uiContext?: AssistantUiContext | null) {
   }
 
   return "generic";
+}
+
+function inferWepaxCurrentDomain(args: {
+  userMessage?: string | null;
+  uiContext?: AssistantUiContext | null;
+}): WepaxNativeDomainDecision {
+  const messageDecision = inferWepaxDomainFromCurrentMessage(args.userMessage);
+  const uiDomain = inferWepaxDomainFromUiContext(args.uiContext);
+
+  if (messageDecision.domain && messageDecision.confidence === "high") {
+    return {
+      domain: messageDecision.domain,
+      source: "current_message",
+      confidence: "high",
+      messageDomain: messageDecision.domain,
+      uiDomain,
+    };
+  }
+
+  if (
+    messageDecision.domain &&
+    messageDecision.confidence === "medium" &&
+    (uiDomain === "generic" ||
+      uiDomain === "docs" ||
+      uiDomain === "analytics" ||
+      uiDomain === "operations")
+  ) {
+    return {
+      domain: messageDecision.domain,
+      source: "current_message",
+      confidence: "medium",
+      messageDomain: messageDecision.domain,
+      uiDomain,
+    };
+  }
+
+  return {
+    domain: uiDomain,
+    source: uiDomain === "generic" ? "fallback" : "ui_context",
+    confidence: uiDomain === "generic" ? "low" : "medium",
+    messageDomain: messageDecision.domain,
+    uiDomain,
+  };
 }
 
 function buildWepaxDomainActionMap(domain: string) {
@@ -420,6 +656,13 @@ function buildWepaxDomainActionMap(domain: string) {
         "- Obiettivo tipico del dominio: tenere insieme evento e operatività del locale senza trattarli come mondi separati.",
       ].join("\n");
 
+    case "menu_food_cost":
+      return [
+        "- Moduli vivi collegati: menu, ricette, food cost, materie prime, riordini, fornitori, cucina, pizzeria, bar, cocktail bar e banqueting.",
+        "- Segnali da leggere insieme: ingredienti, grammature, resa, scarto, costo aggiornato, prezzo vendita, margine, reparto e menu collegato.",
+        "- Obiettivo tipico del dominio: costruire menu semplici, sostenibili e vendibili, con food cost leggibile e collegato ai riordini reali del locale.",
+      ].join("\n");
+
     case "director":
       return [
         "- Moduli vivi collegati: Director context, memory, segnali HACCP, briefing/debrief, events, service orders, stato turno.",
@@ -451,11 +694,16 @@ function buildWepaxDomainActionMap(domain: string) {
 }
 
 function buildWepaxNativeContextBlock(args: {
+  userMessage?: string | null;
   uiContext?: AssistantUiContext | null;
   restaurantId?: string | null;
   sessionId?: string | null;
 }) {
-  const currentDomain = inferWepaxCurrentDomain(args.uiContext);
+  const domainDecision = inferWepaxCurrentDomain({
+    userMessage: args.userMessage,
+    uiContext: args.uiContext,
+  });
+  const currentDomain = domainDecision.domain;
   const domainActionMap = buildWepaxDomainActionMap(currentDomain);
 
   return [
@@ -465,7 +713,13 @@ function buildWepaxNativeContextBlock(args: {
     "  staff, HACCP, events, docs, memory e Director fanno parte dello stesso ecosistema.",
     "- Quando un modulo è aperto, trattalo come pezzo vivo di un sistema unico e collegato.",
     "- Prima di cadere in risposta generica, verifica se il contesto WePAX disponibile basta.",
+    "- Se il messaggio corrente indica chiaramente un ambito diverso dalla pagina aperta, segui il messaggio corrente.",
+    "- Usa la pagina aperta come contesto solo quando il messaggio è generico, ambiguo o coerente con quella pagina.",
     `- Dominio WePAX attuale: ${currentDomain}`,
+    `- Dominio ricavato da: ${domainDecision.source}`,
+    `- Dominio messaggio corrente: ${domainDecision.messageDomain || "(non chiaro)"}`,
+    `- Dominio pagina corrente: ${domainDecision.uiDomain}`,
+    `- Confidenza dominio: ${domainDecision.confidence}`,
     `- Tenant attivo: ${String(args.restaurantId || "").trim() || "(non disponibile)"}`,
     `- Sessione attiva: ${String(args.sessionId || "").trim() || "(non disponibile)"}`,
     "",
@@ -615,6 +869,7 @@ export function buildUserPromptForGroq(
 
   sections.push(
     `${buildWepaxNativeContextBlock({
+      userMessage,
       uiContext,
       restaurantId: opts?.restaurantId ?? null,
       sessionId: opts?.sessionId ?? null,
@@ -897,7 +1152,11 @@ VALIDAZIONE E COERENZA
 - Se due dati si contraddicono, fai una sola domanda mirata di chiarimento.
 
 CONTESTO UI E ROUTING
-- Se hai il contesto UI, adatta la risposta alla pagina aperta e al punto del flusso.
+- Se hai il contesto UI, usalo come supporto operativo, non come padrone assoluto della risposta.
+- Se il messaggio corrente indica chiaramente un ambito diverso dalla pagina aperta, segui il messaggio corrente.
+- La pagina aperta prevale solo quando il messaggio è generico, ambiguo o coerente con quella pagina.
+- Esempio: se l'utente è in Cockpit ma chiede menu degustazione, food cost o ricette, lavora su menu e food cost, non sul Cockpit.
+- Esempio: se l'utente è in HACCP ma chiede turni o squadra, lavora su staff e servizio, non su HACCP.
 - Per aprire un modulo operativo usa preferibilmente "action.type": "navigate".
 - Target canonici:
   - "/admin/service/start" / "/admin/service/end"
