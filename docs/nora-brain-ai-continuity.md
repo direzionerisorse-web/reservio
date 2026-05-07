@@ -1335,3 +1335,20 @@ Continuity note Nora WhatsApp Presence 2026-05-07:
 - Meta/log espongono policy e applicazione finale.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Human Follow-Through 2026-05-07:
+- `N.human.followthrough.1` chiuso localmente.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_human_followthrough.ts`
+- `app/api/assistant_v7/assistant_nora_human_followthrough_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: Nora aggiunge una micro-regia umana alla risposta finale solo quando il contenuto e gia sicuro.
+- Modi runtime: apertura calda, traccia pronta, focus operativo stretto, riparazione calma, azione sistema oppure spento.
+- `NORA_HUMAN_FOLLOWTHROUGH_V1` entra nel prompt runtime prima della presenza WhatsApp.
+- `NORA_HUMAN_FOLLOWTHROUGH_REHEARSAL` verifica casi base: checklist/traccia, grounding operativo, riparazione, regolati, memoria e numeri mancanti.
+- L'audit finale puo anteporre una sola riga breve come `Ti preparo una prima traccia:` o `Io qui starei corta:`.
+- Guardrail: niente apertura colloquiale su regolati, fonti mancanti, errori, food cost/numeri incerti, criticita o memoria/salvataggi.
+- La regia non cambia fatti, non inventa dati, non salva nulla, non cita fonti e non autorizza azioni.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

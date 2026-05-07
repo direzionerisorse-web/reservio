@@ -1696,3 +1696,29 @@ Step serio aperto in `N.labor.rules.1`:
 - Regola prodotto: Nora resta concreta da ristoratore; l'emoticon e un segnale umano leggero, non un abbellimento fisso.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Human Follow-Through
+- Step Nora chiuso localmente: `N.human.followthrough.1`.
+- Obiettivo: rendere Nora piu umana e intelligente nella forma finale, non solo piu calda nel tono.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_human_followthrough.ts`
+- `app/api/assistant_v7/assistant_nora_human_followthrough_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Nora riceve ora una micro-regia di apertura/follow-through per risposte sicure e operative.
+- Modi iniziali:
+- `warm_opening`: conferma breve quando l'obiettivo e chiaro;
+- `ready_trace`: apertura naturale prima di produrre traccia, checklist, piano o messaggio;
+- `tighten_focus`: posizione pratica quando il grounding operativo e forte;
+- `calm_repair`: reset umano quando l'utente corregge o segnala incomprensione;
+- `system_action`: apertura chiara per azioni gia supportate;
+- `off`: temi sensibili o risposta non adatta.
+- Il prompt runtime riceve `NORA_HUMAN_FOLLOWTHROUGH_V1`.
+- Il prompt runtime riceve anche `NORA_HUMAN_FOLLOWTHROUGH_REHEARSAL`, con casi su traccia pronta, focus operativo, riparazione, regolati, memoria e numeri mancanti.
+- Prima del `buildReply`, dopo il contratto memoria e prima della presenza WhatsApp, la risposta finale passa da un audit che puo aggiungere una sola riga breve iniziale.
+- Esempi visibili ammessi quando sicuri: `Ok, ci sono:`, `Ti preparo una prima traccia:`, `Io qui starei corta:`, `Fermiamoci un secondo:`, `Ok, procedo cosi:`.
+- Blocchi forti: nessuna apertura colloquiale su CCNL/lavoro, HACCP, privacy, allergeni, adempimenti, fonti mancanti, food cost/numeri incerti, criticita, errori o claim di memoria/salvataggio.
+- La micro-regia non aggiunge dati, fonti, memoria, calcoli, promesse o azioni: cambia solo la postura visibile quando il contenuto e gia sicuro.
+- Meta/log espongono policy, rehearsal e audit finale: modo, reason, riga proposta, applicazione, blocco risposta e summary.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

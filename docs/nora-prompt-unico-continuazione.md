@@ -1583,3 +1583,28 @@ Nota Nora WhatsApp Presence del 2026-05-07:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Human Follow-Through del 2026-05-07:
+- Step chiuso localmente: `N.human.followthrough.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_human_followthrough.ts`
+- `app/api/assistant_v7/assistant_nora_human_followthrough_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve una micro-regia umana per aprire risposte operative sicure in modo piu naturale.
+- Modi: apertura calda, traccia pronta, focus operativo, riparazione calma, azione sistema, spento.
+- Il prompt runtime riceve `NORA_HUMAN_FOLLOWTHROUGH_V1`.
+- Il prompt runtime riceve anche `NORA_HUMAN_FOLLOWTHROUGH_REHEARSAL`.
+- Dopo il contratto memoria e prima della presenza WhatsApp, un audit finale puo aggiungere una sola riga iniziale breve, per esempio `Ok, ci sono:` o `Ti preparo una prima traccia:`.
+- Blocchi:
+- niente apertura colloquiale su CCNL, HACCP, privacy, allergeni, adempimenti, fonti mancanti, numeri incerti, food cost senza dati, errori, criticita o claim di memoria/salvataggio.
+- La regia non aggiunge dati, fonti, memoria, calcoli, promesse o azioni: cambia solo la postura quando la risposta e gia sicura.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
