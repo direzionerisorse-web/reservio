@@ -1745,6 +1745,7 @@ Nota Nora Capabilities Direct Answer del 2026-05-07:
 - `docs/nora-governed-labor-sources.md`
 - Comportamento nuovo:
 - Nora risponde direttamente alle richieste "cosa puoi fare", "come puoi aiutarmi", "fammi un elenco", "quali funzioni hai" e simili.
+- Il guard include anche varianti colloquiali corte da uso reale, per esempio "dimmi cosa fai", "in cosa mi aiuti", "a cosa servi", "cosa sai fare tu" e "come funzioni".
 - Non chiede se l'utente vuole procedura, consiglio, messaggio cliente, ricerca fonti o piano di lavoro.
 - Se la richiesta viene ripetuta entro pochi messaggi, Nora non ripete una domanda di chiarimento.
 - La risposta stabile e una mappa operativa per aree del ristorante e chiude con una sola domanda su quale area aprire.
