@@ -2,6 +2,7 @@ import type { NoraAnswerQualityContract } from "./assistant_nora_answer_quality_
 import type { NoraDomainDirectorBridge } from "./assistant_nora_domain_director_bridge";
 import type { NoraOwnerNextMove } from "./assistant_nora_owner_next_move";
 import type { NoraOwnerDecisionRegister } from "./assistant_nora_owner_decision_register";
+import type { NoraDecisionRegisterBoundary } from "./assistant_nora_owner_decision_register_boundary";
 import type { NoraReasoningCompass } from "./assistant_nora_reasoning_compass";
 import type { NoraRestaurantSourceResponsePolicy } from "./assistant_restaurant_source_response_policy";
 import type { NoraConversationalIntelligence } from "./assistant_conversational_intelligence";
@@ -44,6 +45,8 @@ export type NoraOwnerDecisionDialogue = {
   ownerQuestionType: NoraOwnerQuestionType;
   decisionRegisterMode: NoraOwnerDecisionRegister["mode"];
   decisionRegisterLine: string;
+  decisionBoundaryMode: NoraDecisionRegisterBoundary["mode"];
+  decisionBoundaryLine: string;
   positionLine: string;
   compareLine: string;
   challengeLine: string;
@@ -59,6 +62,7 @@ type BuildNoraOwnerDecisionDialogueArgs = {
   reasoningCompass: NoraReasoningCompass;
   ownerNextMove: NoraOwnerNextMove;
   ownerDecisionRegister: NoraOwnerDecisionRegister;
+  ownerDecisionBoundary: NoraDecisionRegisterBoundary;
   domainDirectorBridge: NoraDomainDirectorBridge;
   answerQuality: NoraAnswerQualityContract;
   sourceResponsePolicy: NoraRestaurantSourceResponsePolicy;
@@ -211,10 +215,28 @@ function decisionRegisterLineFor(register: NoraOwnerDecisionRegister) {
   return `${register.cadenceRule} ${register.depthRule}`;
 }
 
+function decisionBoundaryLineFor(boundary: NoraDecisionRegisterBoundary) {
+  if (!boundary.shouldUse) return "Nessun confine operativo/strategico specifico.";
+
+  return `Adesso: ${boundary.safeImmediateMove} Dopo: ${boundary.deferredDecisionFrame}`;
+}
+
 function positionLineFor(args: {
   mode: NoraOwnerDecisionDialogueMode;
   register: NoraOwnerDecisionRegister;
+  boundary: NoraDecisionRegisterBoundary;
 }) {
+  if (args.boundary.mode === "mixed_service_strategy") {
+    return "Non scegliere tra operativo e strategico: sequenzia mossa sicura adesso e cornice dopo.";
+  }
+
+  if (
+    args.boundary.mode === "low_reversibility" ||
+    args.boundary.mode === "impact_conflict"
+  ) {
+    return "Prendi posizione proteggendo la superficie piu alta e rendendo temporanea la mossa rischiosa.";
+  }
+
   if (args.register.mode === "service_immediate") {
     return "Prendi una linea di servizio immediata: cosa fare adesso, senza tavolo strategico lungo.";
   }
@@ -269,8 +291,13 @@ function challengeLineFor(mode: NoraOwnerDecisionDialogueMode) {
 function nextMoveLineFor(args: {
   mode: NoraOwnerDecisionDialogueMode;
   register: NoraOwnerDecisionRegister;
+  boundary: NoraDecisionRegisterBoundary;
   ownerNextMove: NoraOwnerNextMove;
 }) {
+  if (args.boundary.shouldUse) {
+    return `${args.boundary.safeImmediateMove} ${args.boundary.deferredDecisionFrame}`;
+  }
+
   if (args.register.mode === "service_immediate") {
     return "Chiudi con cosa fare nei prossimi minuti e chi deve tenerlo d'occhio.";
   }
@@ -405,8 +432,10 @@ function buildPromptBlock(dialogue: NoraOwnerDecisionDialogue) {
     `- mode: ${dialogue.mode}`,
     `- owner_question_type: ${dialogue.ownerQuestionType}`,
     `- decision_register: ${dialogue.decisionRegisterMode}`,
+    `- decision_boundary: ${dialogue.decisionBoundaryMode}`,
     `- reason: ${dialogue.reason}`,
     `REGISTRO_DECISIONALE: ${dialogue.decisionRegisterLine}`,
+    `CONFINE_DECISIONALE: ${dialogue.decisionBoundaryLine}`,
     `POSIZIONE: ${dialogue.positionLine}`,
     `CONFRONTO: ${dialogue.compareLine}`,
     `CORREZIONE_GENTILE: ${dialogue.challengeLine}`,
@@ -429,12 +458,14 @@ export function buildNoraOwnerDecisionDialogue(
   const positionLine = positionLineFor({
     mode,
     register: args.ownerDecisionRegister,
+    boundary: args.ownerDecisionBoundary,
   });
   const compareLine = compareLineFor(mode);
   const challengeLine = challengeLineFor(mode);
   const nextMoveLine = nextMoveLineFor({
     mode,
     register: args.ownerDecisionRegister,
+    boundary: args.ownerDecisionBoundary,
     ownerNextMove: args.ownerNextMove,
   });
   const forbiddenMoves = forbiddenMovesFor(mode);
@@ -457,6 +488,8 @@ export function buildNoraOwnerDecisionDialogue(
     ownerQuestionType: questionType,
     decisionRegisterMode: args.ownerDecisionRegister.mode,
     decisionRegisterLine: decisionRegisterLineFor(args.ownerDecisionRegister),
+    decisionBoundaryMode: args.ownerDecisionBoundary.mode,
+    decisionBoundaryLine: decisionBoundaryLineFor(args.ownerDecisionBoundary),
     positionLine,
     compareLine,
     challengeLine,

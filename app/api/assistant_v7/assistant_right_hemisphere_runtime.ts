@@ -19,6 +19,8 @@ import { buildNoraOperationalEmpathy } from "./assistant_nora_operational_empath
 import { buildNoraOwnerDecisionDialogue } from "./assistant_nora_owner_decision_dialogue";
 import { buildNoraOwnerDecisionDialogueRehearsal } from "./assistant_nora_owner_decision_dialogue_rehearsal";
 import { buildNoraOwnerDecisionRegister } from "./assistant_nora_owner_decision_register";
+import { buildNoraDecisionRegisterBoundary } from "./assistant_nora_owner_decision_register_boundary";
+import { buildNoraDecisionRegisterBoundaryRehearsal } from "./assistant_nora_owner_decision_register_boundary_rehearsal";
 import { buildNoraOwnerDecisionRegisterRehearsal } from "./assistant_nora_owner_decision_register_rehearsal";
 import { buildNoraOwnerNextMove } from "./assistant_nora_owner_next_move";
 import { buildNoraOwnerNextMoveRehearsal } from "./assistant_nora_owner_next_move_rehearsal";
@@ -423,11 +425,21 @@ export function buildRightHemispherePromptPayload(args: {
     buildNoraOwnerDecisionRegisterRehearsal({
       restaurantId: args.restaurantId,
     });
+  const noraDecisionRegisterBoundary = buildNoraDecisionRegisterBoundary({
+    userMessage: args.userMessage,
+    decisionRegister: noraOwnerDecisionRegister,
+    sourceResponsePolicy: restaurantSourceResponsePolicy,
+  });
+  const noraDecisionRegisterBoundaryRehearsal =
+    buildNoraDecisionRegisterBoundaryRehearsal({
+      restaurantId: args.restaurantId,
+    });
   const noraOwnerDecisionDialogue = buildNoraOwnerDecisionDialogue({
     userMessage: args.userMessage,
     reasoningCompass: noraReasoningCompass,
     ownerNextMove: noraOwnerNextMove,
     ownerDecisionRegister: noraOwnerDecisionRegister,
+    ownerDecisionBoundary: noraDecisionRegisterBoundary,
     domainDirectorBridge: noraDomainDirectorBridge,
     answerQuality: noraAnswerQualityContract,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
@@ -1711,6 +1723,75 @@ export function buildRightHemispherePromptPayload(args: {
       noraOwnerDecisionRegisterRehearsal.warnings,
     noraOwnerDecisionRegisterRehearsalSummary:
       noraOwnerDecisionRegisterRehearsal.summary,
+    noraDecisionRegisterBoundaryUsed: noraDecisionRegisterBoundary.shouldUse,
+    noraDecisionRegisterBoundaryVersion: noraDecisionRegisterBoundary.version,
+    noraDecisionRegisterBoundaryMode: noraDecisionRegisterBoundary.mode,
+    noraDecisionRegisterBoundaryReason: noraDecisionRegisterBoundary.reason,
+    noraDecisionRegisterBoundaryReversibility:
+      noraDecisionRegisterBoundary.reversibility,
+    noraDecisionRegisterBoundaryImpactSurfaces:
+      noraDecisionRegisterBoundary.impactSurfaces,
+    noraDecisionRegisterBoundaryImpactPriority:
+      noraDecisionRegisterBoundary.impactPriority,
+    noraDecisionRegisterBoundaryImpactSurfaceOrder:
+      noraDecisionRegisterBoundary.impactSurfaceOrder,
+    noraDecisionRegisterBoundaryConflictRule:
+      noraDecisionRegisterBoundary.conflictRule,
+    noraDecisionRegisterBoundaryExceptionRule:
+      noraDecisionRegisterBoundary.exceptionRule,
+    noraDecisionRegisterBoundarySafeImmediateMove:
+      noraDecisionRegisterBoundary.safeImmediateMove,
+    noraDecisionRegisterBoundaryDeferredDecisionFrame:
+      noraDecisionRegisterBoundary.deferredDecisionFrame,
+    noraDecisionRegisterBoundaryAskOnlyIfNoSafeMove:
+      noraDecisionRegisterBoundary.askOnlyIfNoSafeMove,
+    noraDecisionRegisterBoundaryForbiddenMoves:
+      noraDecisionRegisterBoundary.forbiddenMoves,
+    noraDecisionRegisterBoundaryAuditVerdict:
+      noraDecisionRegisterBoundary.audit.verdict,
+    noraDecisionRegisterBoundaryAuditWarnings:
+      noraDecisionRegisterBoundary.audit.warnings,
+    noraDecisionRegisterBoundaryAuditCheckedCases:
+      noraDecisionRegisterBoundary.audit.checkedCases,
+    noraDecisionRegisterBoundaryHasSafeImmediateMove:
+      noraDecisionRegisterBoundary.audit.hasSafeImmediateMove,
+    noraDecisionRegisterBoundaryHasDeferredFrame:
+      noraDecisionRegisterBoundary.audit.hasDeferredFrame,
+    noraDecisionRegisterBoundaryAsksOnlyIfNoSafeMove:
+      noraDecisionRegisterBoundary.audit.asksOnlyIfNoSafeMove,
+    noraDecisionRegisterBoundaryHasImpactPriority:
+      noraDecisionRegisterBoundary.audit.hasImpactPriority,
+    noraDecisionRegisterBoundaryProtectsHigherSurface:
+      noraDecisionRegisterBoundary.audit.protectsHigherSurface,
+    noraDecisionRegisterBoundarySummary: noraDecisionRegisterBoundary.summary,
+    noraDecisionRegisterBoundaryRehearsalUsed:
+      noraDecisionRegisterBoundaryRehearsal.shouldUse,
+    noraDecisionRegisterBoundaryRehearsalVersion:
+      noraDecisionRegisterBoundaryRehearsal.version,
+    noraDecisionRegisterBoundaryRehearsalTenantId:
+      noraDecisionRegisterBoundaryRehearsal.tenantId,
+    noraDecisionRegisterBoundaryRehearsalVerdict:
+      noraDecisionRegisterBoundaryRehearsal.verdict,
+    noraDecisionRegisterBoundaryRehearsalCheckedCases:
+      noraDecisionRegisterBoundaryRehearsal.checkedCases,
+    noraDecisionRegisterBoundaryRehearsalPassedCases:
+      noraDecisionRegisterBoundaryRehearsal.passedCases,
+    noraDecisionRegisterBoundaryRehearsalWarningCases:
+      noraDecisionRegisterBoundaryRehearsal.warningCases,
+    noraDecisionRegisterBoundaryRehearsalAllDetectMixedRegister:
+      noraDecisionRegisterBoundaryRehearsal.allDetectMixedRegister,
+    noraDecisionRegisterBoundaryRehearsalAllUseReversibility:
+      noraDecisionRegisterBoundaryRehearsal.allUseReversibility,
+    noraDecisionRegisterBoundaryRehearsalAllRespectImpactPriority:
+      noraDecisionRegisterBoundaryRehearsal.allRespectImpactPriority,
+    noraDecisionRegisterBoundaryRehearsalAllUseTwoStepAnswer:
+      noraDecisionRegisterBoundaryRehearsal.allUseTwoStepAnswer,
+    noraDecisionRegisterBoundaryRehearsalAllAskOnlyIfNoSafeMove:
+      noraDecisionRegisterBoundaryRehearsal.allAskOnlyIfNoSafeMove,
+    noraDecisionRegisterBoundaryRehearsalWarnings:
+      noraDecisionRegisterBoundaryRehearsal.warnings,
+    noraDecisionRegisterBoundaryRehearsalSummary:
+      noraDecisionRegisterBoundaryRehearsal.summary,
     noraOwnerDecisionDialogueUsed: noraOwnerDecisionDialogue.shouldUse,
     noraOwnerDecisionDialogueVersion: noraOwnerDecisionDialogue.version,
     noraOwnerDecisionDialogueMode: noraOwnerDecisionDialogue.mode,
@@ -1721,6 +1802,10 @@ export function buildRightHemispherePromptPayload(args: {
       noraOwnerDecisionDialogue.decisionRegisterMode,
     noraOwnerDecisionDialogueDecisionRegisterLine:
       noraOwnerDecisionDialogue.decisionRegisterLine,
+    noraOwnerDecisionDialogueDecisionBoundaryMode:
+      noraOwnerDecisionDialogue.decisionBoundaryMode,
+    noraOwnerDecisionDialogueDecisionBoundaryLine:
+      noraOwnerDecisionDialogue.decisionBoundaryLine,
     noraOwnerDecisionDialoguePositionLine:
       noraOwnerDecisionDialogue.positionLine,
     noraOwnerDecisionDialogueCompareLine:
@@ -2041,6 +2126,8 @@ export function buildRightHemispherePromptPayload(args: {
       noraOwnerNextMove.promptBlock,
       noraOwnerDecisionRegister.promptBlock,
       noraOwnerDecisionRegisterRehearsal.promptBlock,
+      noraDecisionRegisterBoundary.promptBlock,
+      noraDecisionRegisterBoundaryRehearsal.promptBlock,
       noraOwnerDecisionDialogue.promptBlock,
       noraOwnerDecisionDialogueRehearsal.promptBlock,
       noraOwnerNextMoveRehearsal.promptBlock,
@@ -3361,6 +3448,80 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraOwnerDecisionRegisterRehearsalWarnings,
     noraOwnerDecisionRegisterRehearsalSummary:
       payload.noraOwnerDecisionRegisterRehearsalSummary,
+    noraDecisionRegisterBoundaryUsed:
+      payload.noraDecisionRegisterBoundaryUsed,
+    noraDecisionRegisterBoundaryVersion:
+      payload.noraDecisionRegisterBoundaryVersion,
+    noraDecisionRegisterBoundaryMode:
+      payload.noraDecisionRegisterBoundaryMode,
+    noraDecisionRegisterBoundaryReason:
+      payload.noraDecisionRegisterBoundaryReason,
+    noraDecisionRegisterBoundaryReversibility:
+      payload.noraDecisionRegisterBoundaryReversibility,
+    noraDecisionRegisterBoundaryImpactSurfaces:
+      payload.noraDecisionRegisterBoundaryImpactSurfaces,
+    noraDecisionRegisterBoundaryImpactPriority:
+      payload.noraDecisionRegisterBoundaryImpactPriority,
+    noraDecisionRegisterBoundaryImpactSurfaceOrder:
+      payload.noraDecisionRegisterBoundaryImpactSurfaceOrder,
+    noraDecisionRegisterBoundaryConflictRule:
+      payload.noraDecisionRegisterBoundaryConflictRule,
+    noraDecisionRegisterBoundaryExceptionRule:
+      payload.noraDecisionRegisterBoundaryExceptionRule,
+    noraDecisionRegisterBoundarySafeImmediateMove:
+      payload.noraDecisionRegisterBoundarySafeImmediateMove,
+    noraDecisionRegisterBoundaryDeferredDecisionFrame:
+      payload.noraDecisionRegisterBoundaryDeferredDecisionFrame,
+    noraDecisionRegisterBoundaryAskOnlyIfNoSafeMove:
+      payload.noraDecisionRegisterBoundaryAskOnlyIfNoSafeMove,
+    noraDecisionRegisterBoundaryForbiddenMoves:
+      payload.noraDecisionRegisterBoundaryForbiddenMoves,
+    noraDecisionRegisterBoundaryAuditVerdict:
+      payload.noraDecisionRegisterBoundaryAuditVerdict,
+    noraDecisionRegisterBoundaryAuditWarnings:
+      payload.noraDecisionRegisterBoundaryAuditWarnings,
+    noraDecisionRegisterBoundaryAuditCheckedCases:
+      payload.noraDecisionRegisterBoundaryAuditCheckedCases,
+    noraDecisionRegisterBoundaryHasSafeImmediateMove:
+      payload.noraDecisionRegisterBoundaryHasSafeImmediateMove,
+    noraDecisionRegisterBoundaryHasDeferredFrame:
+      payload.noraDecisionRegisterBoundaryHasDeferredFrame,
+    noraDecisionRegisterBoundaryAsksOnlyIfNoSafeMove:
+      payload.noraDecisionRegisterBoundaryAsksOnlyIfNoSafeMove,
+    noraDecisionRegisterBoundaryHasImpactPriority:
+      payload.noraDecisionRegisterBoundaryHasImpactPriority,
+    noraDecisionRegisterBoundaryProtectsHigherSurface:
+      payload.noraDecisionRegisterBoundaryProtectsHigherSurface,
+    noraDecisionRegisterBoundarySummary:
+      payload.noraDecisionRegisterBoundarySummary,
+    noraDecisionRegisterBoundaryRehearsalUsed:
+      payload.noraDecisionRegisterBoundaryRehearsalUsed,
+    noraDecisionRegisterBoundaryRehearsalVersion:
+      payload.noraDecisionRegisterBoundaryRehearsalVersion,
+    noraDecisionRegisterBoundaryRehearsalTenantId:
+      payload.noraDecisionRegisterBoundaryRehearsalTenantId,
+    noraDecisionRegisterBoundaryRehearsalVerdict:
+      payload.noraDecisionRegisterBoundaryRehearsalVerdict,
+    noraDecisionRegisterBoundaryRehearsalCheckedCases:
+      payload.noraDecisionRegisterBoundaryRehearsalCheckedCases,
+    noraDecisionRegisterBoundaryRehearsalPassedCases:
+      payload.noraDecisionRegisterBoundaryRehearsalPassedCases,
+    noraDecisionRegisterBoundaryRehearsalWarningCases:
+      payload.noraDecisionRegisterBoundaryRehearsalWarningCases,
+    noraDecisionRegisterBoundaryRehearsalAllDetectMixedRegister:
+      payload.noraDecisionRegisterBoundaryRehearsalAllDetectMixedRegister,
+    noraDecisionRegisterBoundaryRehearsalAllUseReversibility:
+      payload.noraDecisionRegisterBoundaryRehearsalAllUseReversibility,
+    noraDecisionRegisterBoundaryRehearsalAllRespectImpactPriority:
+      payload.noraDecisionRegisterBoundaryRehearsalAllRespectImpactPriority,
+    noraDecisionRegisterBoundaryRehearsalAllUseTwoStepAnswer:
+      payload.noraDecisionRegisterBoundaryRehearsalAllUseTwoStepAnswer,
+    noraDecisionRegisterBoundaryRehearsalAllAskOnlyIfNoSafeMove:
+      payload.noraDecisionRegisterBoundaryRehearsalAllAskOnlyIfNoSafeMove,
+    noraDecisionRegisterBoundaryRehearsalWarnings:
+      payload.noraDecisionRegisterBoundaryRehearsalWarnings,
+    noraDecisionRegisterBoundaryRehearsalSummary:
+      payload.noraDecisionRegisterBoundaryRehearsalSummary,
     noraOwnerDecisionDialogueUsed:
       payload.noraOwnerDecisionDialogueUsed,
     noraOwnerDecisionDialogueVersion:
@@ -3375,6 +3536,10 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraOwnerDecisionDialogueDecisionRegisterMode,
     noraOwnerDecisionDialogueDecisionRegisterLine:
       payload.noraOwnerDecisionDialogueDecisionRegisterLine,
+    noraOwnerDecisionDialogueDecisionBoundaryMode:
+      payload.noraOwnerDecisionDialogueDecisionBoundaryMode,
+    noraOwnerDecisionDialogueDecisionBoundaryLine:
+      payload.noraOwnerDecisionDialogueDecisionBoundaryLine,
     noraOwnerDecisionDialoguePositionLine:
       payload.noraOwnerDecisionDialoguePositionLine,
     noraOwnerDecisionDialogueCompareLine:
@@ -5009,6 +5174,80 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraOwnerDecisionRegisterRehearsalWarnings,
     nora_owner_decision_register_rehearsal_summary:
       payload.noraOwnerDecisionRegisterRehearsalSummary,
+    nora_decision_register_boundary_used:
+      payload.noraDecisionRegisterBoundaryUsed,
+    nora_decision_register_boundary_version:
+      payload.noraDecisionRegisterBoundaryVersion,
+    nora_decision_register_boundary_mode:
+      payload.noraDecisionRegisterBoundaryMode,
+    nora_decision_register_boundary_reason:
+      payload.noraDecisionRegisterBoundaryReason,
+    nora_decision_register_boundary_reversibility:
+      payload.noraDecisionRegisterBoundaryReversibility,
+    nora_decision_register_boundary_impact_surfaces:
+      payload.noraDecisionRegisterBoundaryImpactSurfaces,
+    nora_decision_register_boundary_impact_priority:
+      payload.noraDecisionRegisterBoundaryImpactPriority,
+    nora_decision_register_boundary_impact_surface_order:
+      payload.noraDecisionRegisterBoundaryImpactSurfaceOrder,
+    nora_decision_register_boundary_conflict_rule:
+      payload.noraDecisionRegisterBoundaryConflictRule,
+    nora_decision_register_boundary_exception_rule:
+      payload.noraDecisionRegisterBoundaryExceptionRule,
+    nora_decision_register_boundary_safe_immediate_move:
+      payload.noraDecisionRegisterBoundarySafeImmediateMove,
+    nora_decision_register_boundary_deferred_decision_frame:
+      payload.noraDecisionRegisterBoundaryDeferredDecisionFrame,
+    nora_decision_register_boundary_ask_only_if_no_safe_move:
+      payload.noraDecisionRegisterBoundaryAskOnlyIfNoSafeMove,
+    nora_decision_register_boundary_forbidden_moves:
+      payload.noraDecisionRegisterBoundaryForbiddenMoves,
+    nora_decision_register_boundary_audit_verdict:
+      payload.noraDecisionRegisterBoundaryAuditVerdict,
+    nora_decision_register_boundary_audit_warnings:
+      payload.noraDecisionRegisterBoundaryAuditWarnings,
+    nora_decision_register_boundary_audit_checked_cases:
+      payload.noraDecisionRegisterBoundaryAuditCheckedCases,
+    nora_decision_register_boundary_has_safe_immediate_move:
+      payload.noraDecisionRegisterBoundaryHasSafeImmediateMove,
+    nora_decision_register_boundary_has_deferred_frame:
+      payload.noraDecisionRegisterBoundaryHasDeferredFrame,
+    nora_decision_register_boundary_asks_only_if_no_safe_move:
+      payload.noraDecisionRegisterBoundaryAsksOnlyIfNoSafeMove,
+    nora_decision_register_boundary_has_impact_priority:
+      payload.noraDecisionRegisterBoundaryHasImpactPriority,
+    nora_decision_register_boundary_protects_higher_surface:
+      payload.noraDecisionRegisterBoundaryProtectsHigherSurface,
+    nora_decision_register_boundary_summary:
+      payload.noraDecisionRegisterBoundarySummary,
+    nora_decision_register_boundary_rehearsal_used:
+      payload.noraDecisionRegisterBoundaryRehearsalUsed,
+    nora_decision_register_boundary_rehearsal_version:
+      payload.noraDecisionRegisterBoundaryRehearsalVersion,
+    nora_decision_register_boundary_rehearsal_tenant_id:
+      payload.noraDecisionRegisterBoundaryRehearsalTenantId,
+    nora_decision_register_boundary_rehearsal_verdict:
+      payload.noraDecisionRegisterBoundaryRehearsalVerdict,
+    nora_decision_register_boundary_rehearsal_checked_cases:
+      payload.noraDecisionRegisterBoundaryRehearsalCheckedCases,
+    nora_decision_register_boundary_rehearsal_passed_cases:
+      payload.noraDecisionRegisterBoundaryRehearsalPassedCases,
+    nora_decision_register_boundary_rehearsal_warning_cases:
+      payload.noraDecisionRegisterBoundaryRehearsalWarningCases,
+    nora_decision_register_boundary_rehearsal_all_detect_mixed_register:
+      payload.noraDecisionRegisterBoundaryRehearsalAllDetectMixedRegister,
+    nora_decision_register_boundary_rehearsal_all_use_reversibility:
+      payload.noraDecisionRegisterBoundaryRehearsalAllUseReversibility,
+    nora_decision_register_boundary_rehearsal_all_respect_impact_priority:
+      payload.noraDecisionRegisterBoundaryRehearsalAllRespectImpactPriority,
+    nora_decision_register_boundary_rehearsal_all_use_two_step_answer:
+      payload.noraDecisionRegisterBoundaryRehearsalAllUseTwoStepAnswer,
+    nora_decision_register_boundary_rehearsal_all_ask_only_if_no_safe_move:
+      payload.noraDecisionRegisterBoundaryRehearsalAllAskOnlyIfNoSafeMove,
+    nora_decision_register_boundary_rehearsal_warnings:
+      payload.noraDecisionRegisterBoundaryRehearsalWarnings,
+    nora_decision_register_boundary_rehearsal_summary:
+      payload.noraDecisionRegisterBoundaryRehearsalSummary,
     nora_owner_decision_dialogue_used:
       payload.noraOwnerDecisionDialogueUsed,
     nora_owner_decision_dialogue_version:
@@ -5023,6 +5262,10 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraOwnerDecisionDialogueDecisionRegisterMode,
     nora_owner_decision_dialogue_decision_register_line:
       payload.noraOwnerDecisionDialogueDecisionRegisterLine,
+    nora_owner_decision_dialogue_decision_boundary_mode:
+      payload.noraOwnerDecisionDialogueDecisionBoundaryMode,
+    nora_owner_decision_dialogue_decision_boundary_line:
+      payload.noraOwnerDecisionDialogueDecisionBoundaryLine,
     nora_owner_decision_dialogue_position_line:
       payload.noraOwnerDecisionDialoguePositionLine,
     nora_owner_decision_dialogue_compare_line:

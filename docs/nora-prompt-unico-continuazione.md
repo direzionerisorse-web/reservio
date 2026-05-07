@@ -1681,3 +1681,28 @@ Nota Nora Owner Decision Register del 2026-05-07:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Owner Decision Register Boundary del 2026-05-07:
+- Step chiuso localmente: `N.owner.decision_register.boundary.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_register_boundary.ts`
+- `app/api/assistant_v7/assistant_nora_owner_decision_register_boundary_rehearsal.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora intercetta decisioni miste tra urgenza del servizio e peso strutturale.
+- Valuta reversibilita, superfici d'impatto, superficie prioritaria, regola conflitto, mossa sicura immediata e cornice decisionale rimandata.
+- Se esiste una mossa prudente, Nora non chiede chiarimenti: la propone e poi spiega cosa osservare dopo.
+- Gli spostamenti di persone tra sala/bar/cucina nel turno sono un segnale di possibile peso strutturale se possono toccare ospite, standard, squadra o copertura.
+- Se non sa che una persona e critica, non lo inventa: usa una formula condizionale.
+- La scala di protezione e: compliance, guest, quality standard, team, role hierarchy, margin.
+- Il prompt runtime riceve `NORA_OWNER_DECISION_REGISTER_BOUNDARY_V1` e `NORA_OWNER_DECISION_REGISTER_BOUNDARY_REHEARSAL`.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

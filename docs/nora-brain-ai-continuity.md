@@ -1401,3 +1401,22 @@ Continuity note Nora Owner Decision Register 2026-05-07:
 - Regola prodotto: Nora deve essere rapida quando il servizio brucia, ma sedersi davvero al tavolo quando la scelta e strutturale.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Owner Decision Register Boundary 2026-05-07:
+- `N.owner.decision_register.boundary.1` chiuso localmente.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_owner_decision_register_boundary.ts`
+- `app/api/assistant_v7/assistant_nora_owner_decision_register_boundary_rehearsal.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Scopo: quando una decisione sembra operativa ma lascia traccia, Nora deve ragionare da direttrice: mossa sicura adesso, cornice per decidere dopo.
+- Il boundary usa reversibilita, superfici d'impatto, priorita di protezione, mossa immediata sicura e frame decisionale rimandato.
+- Scala impatto: compliance, guest, quality standard, team, role hierarchy, margin.
+- Gli spostamenti reparto/persona durante il turno sono trattati come possibili confini misti quando toccano sala, bar, copertura, squadra o standard: Nora non assume dati non presenti, ma protegge la zona critica in forma condizionale.
+- Modi runtime: registro misto servizio/strategia, bassa reversibilita, conflitto di superfici, confine regolato oppure spento.
+- `NORA_OWNER_DECISION_REGISTER_BOUNDARY_V1` entra tra `NORA_OWNER_DECISION_REGISTER_V1` e `NORA_OWNER_DECISION_DIALOGUE_V1`.
+- `NORA_OWNER_DECISION_REGISTER_BOUNDARY_REHEARSAL` controlla casi su responsabile nuovo stasera, Mario spostato al bar, HACCP che batte guest e assunzione strategica.
+- La decision dialogue usa il boundary per non chiedere chiarimenti quando esiste gia una mossa prudente.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

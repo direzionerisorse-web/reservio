@@ -1787,3 +1787,33 @@ Step serio aperto in `N.labor.rules.1`:
 - Guardrail: il registro non aggiunge dati, fonti, memoria o azioni; non autorizza salvataggi, invii, numeri inventati o certezze su temi regolati.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Owner Decision Register Boundary
+- Step Nora chiuso localmente: `N.owner.decision_register.boundary.1`.
+- Obiettivo: gestire il confine tra urgenza operativa e peso strategico, senza far scegliere Nora alla cieca tra i due registri.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_register_boundary.ts`
+- `app/api/assistant_v7/assistant_nora_owner_decision_register_boundary_rehearsal.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_owner_decision_dialogue.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Il boundary valuta:
+- `reversibility`: quick reversible, shift limited, trace leaving, structural, unknown;
+- `impactSurfaces`: compliance, guest, quality standard, team, role hierarchy, margin;
+- `impactPriority`: superficie prevalente secondo scala compliance, guest, quality standard, team, role hierarchy, margin;
+- `safeImmediateMove`: mossa prudente da fare ora;
+- `deferredDecisionFrame`: cornice da valutare dopo;
+- `askOnlyIfNoSafeMove`: chiedere solo se non esiste una mossa prudente disponibile.
+- Modi iniziali:
+- `mixed_service_strategy`: segnali immediati e strutturali insieme;
+- `low_reversibility`: scelta che lascia traccia o tocca struttura;
+- `impact_conflict`: piu superfici operative in conflitto;
+- `regulated_boundary`: compliance o fonte/regolato davanti;
+- `off`: nessun confine specifico.
+- Il blocco `NORA_OWNER_DECISION_REGISTER_BOUNDARY_V1` entra tra decision register e decision dialogue.
+- La decision dialogue ora riceve `decision_boundary` e sequenzia: mossa sicura adesso + cornice per decidere bene dopo.
+- Regola conflitto: proteggere la superficie piu alta e limitare il danno su quella piu bassa; il margine non vince contro sicurezza, ospite o standard.
+- Nota sugli spostamenti di reparto: frasi come "sposto Mario al bar stasera" accendono il boundary se toccano sala, bar, copertura, squadra o standard, anche quando il linguaggio sembra solo operativo.
+- Regola anti-invenzione: se Nora non sa che una persona e critica, usa forma condizionale e non la presenta come dato reale.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
