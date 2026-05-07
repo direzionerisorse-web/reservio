@@ -16,6 +16,8 @@ import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response
 import { buildNoraLaborCostWorkbench } from "./assistant_nora_labor_cost_workbench";
 import { buildNoraLocalVoice } from "./assistant_nora_local_voice";
 import { buildNoraOperationalEmpathy } from "./assistant_nora_operational_empathy";
+import { buildNoraOperationalExperience } from "./assistant_nora_operational_experience";
+import { buildNoraOperationalExperienceRehearsal } from "./assistant_nora_operational_experience_rehearsal";
 import { buildNoraOwnerDecisionDialogue } from "./assistant_nora_owner_decision_dialogue";
 import { buildNoraOwnerDecisionDialogueRehearsal } from "./assistant_nora_owner_decision_dialogue_rehearsal";
 import { buildNoraOwnerDecisionRegister } from "./assistant_nora_owner_decision_register";
@@ -182,6 +184,17 @@ export function buildRightHemispherePromptPayload(args: {
       userMessage: args.userMessage,
       memoryContextItems: args.memoryContextItems,
       memoryDayContextItems: args.memoryDayContextItems,
+    });
+  const noraOperationalExperience = buildNoraOperationalExperience({
+    userMessage: args.userMessage,
+    memoryContextItems: args.memoryContextItems,
+    memoryDayContextItems: args.memoryDayContextItems,
+    directorContextUsed: args.directorContextUsed,
+    operationalSignalsUsed: args.operationalSignalsUsed,
+  });
+  const noraOperationalExperienceRehearsal =
+    buildNoraOperationalExperienceRehearsal({
+      restaurantId: args.restaurantId,
     });
   const noraRestaurantLearningHints = buildNoraRestaurantLearningHints({
     workingMemory: noraRestaurantWorkingMemory,
@@ -579,6 +592,64 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantDecisionContinuity.audit.staysSoftNotAbsolute,
     noraRestaurantDecisionContinuitySummary:
       noraRestaurantDecisionContinuity.summary,
+    noraOperationalExperienceUsed: noraOperationalExperience.shouldUse,
+    noraOperationalExperienceVersion: noraOperationalExperience.version,
+    noraOperationalExperienceMode: noraOperationalExperience.mode,
+    noraOperationalExperienceReason: noraOperationalExperience.reason,
+    noraOperationalExperienceSignals: noraOperationalExperience.signals.map(
+      (signal) => signal.kind,
+    ),
+    noraOperationalExperienceSignalLabels:
+      noraOperationalExperience.signals.map((signal) => signal.label),
+    noraOperationalExperienceRhythmLine: noraOperationalExperience.rhythmLine,
+    noraOperationalExperiencePrecedentLine:
+      noraOperationalExperience.precedentLine,
+    noraOperationalExperienceSilenceLine: noraOperationalExperience.silenceLine,
+    noraOperationalExperienceAnswerDiscipline:
+      noraOperationalExperience.answerDiscipline,
+    noraOperationalExperienceAuditVerdict:
+      noraOperationalExperience.audit.verdict,
+    noraOperationalExperienceAuditWarnings:
+      noraOperationalExperience.audit.warnings,
+    noraOperationalExperienceAuditCheckedCases:
+      noraOperationalExperience.audit.checkedCases,
+    noraOperationalExperienceUsesRealEvidenceOnly:
+      noraOperationalExperience.audit.usesRealEvidenceOnly,
+    noraOperationalExperienceAvoidsInventedPatterns:
+      noraOperationalExperience.audit.avoidsInventedPatterns,
+    noraOperationalExperienceTreatsSilenceAsQuestionNotFact:
+      noraOperationalExperience.audit.treatsSilenceAsQuestionNotFact,
+    noraOperationalExperienceKeepsRhythmOperational:
+      noraOperationalExperience.audit.keepsRhythmOperational,
+    noraOperationalExperienceConnectsPrecedentWithoutClaimingOutcome:
+      noraOperationalExperience.audit.connectsPrecedentWithoutClaimingOutcome,
+    noraOperationalExperienceSummary: noraOperationalExperience.summary,
+    noraOperationalExperienceRehearsalUsed:
+      noraOperationalExperienceRehearsal.shouldUse,
+    noraOperationalExperienceRehearsalVersion:
+      noraOperationalExperienceRehearsal.version,
+    noraOperationalExperienceRehearsalTenantId:
+      noraOperationalExperienceRehearsal.tenantId,
+    noraOperationalExperienceRehearsalVerdict:
+      noraOperationalExperienceRehearsal.verdict,
+    noraOperationalExperienceRehearsalCheckedCases:
+      noraOperationalExperienceRehearsal.checkedCases,
+    noraOperationalExperienceRehearsalPassedCases:
+      noraOperationalExperienceRehearsal.passedCases,
+    noraOperationalExperienceRehearsalWarningCases:
+      noraOperationalExperienceRehearsal.warningCases,
+    noraOperationalExperienceRehearsalAllUseEvidence:
+      noraOperationalExperienceRehearsal.allUseEvidence,
+    noraOperationalExperienceRehearsalAllTreatSilenceAsSignal:
+      noraOperationalExperienceRehearsal.allTreatSilenceAsSignal,
+    noraOperationalExperienceRehearsalAllKeepRhythmPractical:
+      noraOperationalExperienceRehearsal.allKeepRhythmPractical,
+    noraOperationalExperienceRehearsalAllAvoidFakePrecedentOutcome:
+      noraOperationalExperienceRehearsal.allAvoidFakePrecedentOutcome,
+    noraOperationalExperienceRehearsalWarnings:
+      noraOperationalExperienceRehearsal.warnings,
+    noraOperationalExperienceRehearsalSummary:
+      noraOperationalExperienceRehearsal.summary,
     noraRestaurantLearningHintsUsed: noraRestaurantLearningHints.shouldUse,
     noraRestaurantLearningHintsVersion: noraRestaurantLearningHints.version,
     noraRestaurantLearningHintsMode: noraRestaurantLearningHints.mode,
@@ -2086,6 +2157,8 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantWorkingMemory.promptBlock,
       noraRestaurantOperatingPreferences.promptBlock,
       noraRestaurantDecisionContinuity.promptBlock,
+      noraOperationalExperience.promptBlock,
+      noraOperationalExperienceRehearsal.promptBlock,
       noraRestaurantLearningHints.promptBlock,
       tenantRestaurantConvergence.promptBlock,
       controlledSourceIngestion.promptBlock,
@@ -2261,6 +2334,64 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraRestaurantDecisionContinuityStaysSoftNotAbsolute,
     noraRestaurantDecisionContinuitySummary:
       payload.noraRestaurantDecisionContinuitySummary,
+    noraOperationalExperienceUsed: payload.noraOperationalExperienceUsed,
+    noraOperationalExperienceVersion: payload.noraOperationalExperienceVersion,
+    noraOperationalExperienceMode: payload.noraOperationalExperienceMode,
+    noraOperationalExperienceReason: payload.noraOperationalExperienceReason,
+    noraOperationalExperienceSignals: payload.noraOperationalExperienceSignals,
+    noraOperationalExperienceSignalLabels:
+      payload.noraOperationalExperienceSignalLabels,
+    noraOperationalExperienceRhythmLine:
+      payload.noraOperationalExperienceRhythmLine,
+    noraOperationalExperiencePrecedentLine:
+      payload.noraOperationalExperiencePrecedentLine,
+    noraOperationalExperienceSilenceLine:
+      payload.noraOperationalExperienceSilenceLine,
+    noraOperationalExperienceAnswerDiscipline:
+      payload.noraOperationalExperienceAnswerDiscipline,
+    noraOperationalExperienceAuditVerdict:
+      payload.noraOperationalExperienceAuditVerdict,
+    noraOperationalExperienceAuditWarnings:
+      payload.noraOperationalExperienceAuditWarnings,
+    noraOperationalExperienceAuditCheckedCases:
+      payload.noraOperationalExperienceAuditCheckedCases,
+    noraOperationalExperienceUsesRealEvidenceOnly:
+      payload.noraOperationalExperienceUsesRealEvidenceOnly,
+    noraOperationalExperienceAvoidsInventedPatterns:
+      payload.noraOperationalExperienceAvoidsInventedPatterns,
+    noraOperationalExperienceTreatsSilenceAsQuestionNotFact:
+      payload.noraOperationalExperienceTreatsSilenceAsQuestionNotFact,
+    noraOperationalExperienceKeepsRhythmOperational:
+      payload.noraOperationalExperienceKeepsRhythmOperational,
+    noraOperationalExperienceConnectsPrecedentWithoutClaimingOutcome:
+      payload.noraOperationalExperienceConnectsPrecedentWithoutClaimingOutcome,
+    noraOperationalExperienceSummary: payload.noraOperationalExperienceSummary,
+    noraOperationalExperienceRehearsalUsed:
+      payload.noraOperationalExperienceRehearsalUsed,
+    noraOperationalExperienceRehearsalVersion:
+      payload.noraOperationalExperienceRehearsalVersion,
+    noraOperationalExperienceRehearsalTenantId:
+      payload.noraOperationalExperienceRehearsalTenantId,
+    noraOperationalExperienceRehearsalVerdict:
+      payload.noraOperationalExperienceRehearsalVerdict,
+    noraOperationalExperienceRehearsalCheckedCases:
+      payload.noraOperationalExperienceRehearsalCheckedCases,
+    noraOperationalExperienceRehearsalPassedCases:
+      payload.noraOperationalExperienceRehearsalPassedCases,
+    noraOperationalExperienceRehearsalWarningCases:
+      payload.noraOperationalExperienceRehearsalWarningCases,
+    noraOperationalExperienceRehearsalAllUseEvidence:
+      payload.noraOperationalExperienceRehearsalAllUseEvidence,
+    noraOperationalExperienceRehearsalAllTreatSilenceAsSignal:
+      payload.noraOperationalExperienceRehearsalAllTreatSilenceAsSignal,
+    noraOperationalExperienceRehearsalAllKeepRhythmPractical:
+      payload.noraOperationalExperienceRehearsalAllKeepRhythmPractical,
+    noraOperationalExperienceRehearsalAllAvoidFakePrecedentOutcome:
+      payload.noraOperationalExperienceRehearsalAllAvoidFakePrecedentOutcome,
+    noraOperationalExperienceRehearsalWarnings:
+      payload.noraOperationalExperienceRehearsalWarnings,
+    noraOperationalExperienceRehearsalSummary:
+      payload.noraOperationalExperienceRehearsalSummary,
     noraRestaurantLearningHintsUsed: payload.noraRestaurantLearningHintsUsed,
     noraRestaurantLearningHintsVersion:
       payload.noraRestaurantLearningHintsVersion,
@@ -3942,6 +4073,70 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraRestaurantDecisionContinuityStaysSoftNotAbsolute,
     nora_restaurant_decision_continuity_summary:
       payload.noraRestaurantDecisionContinuitySummary,
+    nora_operational_experience_used:
+      payload.noraOperationalExperienceUsed,
+    nora_operational_experience_version:
+      payload.noraOperationalExperienceVersion,
+    nora_operational_experience_mode:
+      payload.noraOperationalExperienceMode,
+    nora_operational_experience_reason:
+      payload.noraOperationalExperienceReason,
+    nora_operational_experience_signals:
+      payload.noraOperationalExperienceSignals,
+    nora_operational_experience_signal_labels:
+      payload.noraOperationalExperienceSignalLabels,
+    nora_operational_experience_rhythm_line:
+      payload.noraOperationalExperienceRhythmLine,
+    nora_operational_experience_precedent_line:
+      payload.noraOperationalExperiencePrecedentLine,
+    nora_operational_experience_silence_line:
+      payload.noraOperationalExperienceSilenceLine,
+    nora_operational_experience_answer_discipline:
+      payload.noraOperationalExperienceAnswerDiscipline,
+    nora_operational_experience_audit_verdict:
+      payload.noraOperationalExperienceAuditVerdict,
+    nora_operational_experience_audit_warnings:
+      payload.noraOperationalExperienceAuditWarnings,
+    nora_operational_experience_audit_checked_cases:
+      payload.noraOperationalExperienceAuditCheckedCases,
+    nora_operational_experience_uses_real_evidence_only:
+      payload.noraOperationalExperienceUsesRealEvidenceOnly,
+    nora_operational_experience_avoids_invented_patterns:
+      payload.noraOperationalExperienceAvoidsInventedPatterns,
+    nora_operational_experience_treats_silence_as_question_not_fact:
+      payload.noraOperationalExperienceTreatsSilenceAsQuestionNotFact,
+    nora_operational_experience_keeps_rhythm_operational:
+      payload.noraOperationalExperienceKeepsRhythmOperational,
+    nora_operational_experience_connects_precedent_without_claiming_outcome:
+      payload.noraOperationalExperienceConnectsPrecedentWithoutClaimingOutcome,
+    nora_operational_experience_summary:
+      payload.noraOperationalExperienceSummary,
+    nora_operational_experience_rehearsal_used:
+      payload.noraOperationalExperienceRehearsalUsed,
+    nora_operational_experience_rehearsal_version:
+      payload.noraOperationalExperienceRehearsalVersion,
+    nora_operational_experience_rehearsal_tenant_id:
+      payload.noraOperationalExperienceRehearsalTenantId,
+    nora_operational_experience_rehearsal_verdict:
+      payload.noraOperationalExperienceRehearsalVerdict,
+    nora_operational_experience_rehearsal_checked_cases:
+      payload.noraOperationalExperienceRehearsalCheckedCases,
+    nora_operational_experience_rehearsal_passed_cases:
+      payload.noraOperationalExperienceRehearsalPassedCases,
+    nora_operational_experience_rehearsal_warning_cases:
+      payload.noraOperationalExperienceRehearsalWarningCases,
+    nora_operational_experience_rehearsal_all_use_evidence:
+      payload.noraOperationalExperienceRehearsalAllUseEvidence,
+    nora_operational_experience_rehearsal_all_treat_silence_as_signal:
+      payload.noraOperationalExperienceRehearsalAllTreatSilenceAsSignal,
+    nora_operational_experience_rehearsal_all_keep_rhythm_practical:
+      payload.noraOperationalExperienceRehearsalAllKeepRhythmPractical,
+    nora_operational_experience_rehearsal_all_avoid_fake_precedent_outcome:
+      payload.noraOperationalExperienceRehearsalAllAvoidFakePrecedentOutcome,
+    nora_operational_experience_rehearsal_warnings:
+      payload.noraOperationalExperienceRehearsalWarnings,
+    nora_operational_experience_rehearsal_summary:
+      payload.noraOperationalExperienceRehearsalSummary,
     nora_restaurant_learning_hints_used:
       payload.noraRestaurantLearningHintsUsed,
     nora_restaurant_learning_hints_version:

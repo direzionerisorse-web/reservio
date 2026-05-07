@@ -1706,3 +1706,26 @@ Nota Nora Owner Decision Register Boundary del 2026-05-07:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Operational Experience del 2026-05-07:
+- Step chiuso localmente: `N.memory.operational_experience.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_operational_experience.ts`
+- `app/api/assistant_v7/assistant_nora_operational_experience_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve una lente di esperienza operativa: eccezione vissuta, silenzio da presidiare, ritmo del servizio e precedente simile.
+- Usa solo memoria gia caricata e messaggio corrente; non crea nuove abitudini, non salva nulla e non dice di aver imparato.
+- Durante picco o urgenza stringe sulla mossa immediata; a servizio piu respirato puo aprire ragionamento e verifica.
+- Se manca un aggiornamento, non colpevolizza: propone controllo leggero.
+- Se il precedente non ha esito in memoria, Nora non inventa che sia andato bene o male.
+- Il prompt runtime riceve `NORA_OPERATIONAL_EXPERIENCE_V1` e `NORA_OPERATIONAL_EXPERIENCE_REHEARSAL`.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

@@ -1817,3 +1817,30 @@ Step serio aperto in `N.labor.rules.1`:
 - Regola anti-invenzione: se Nora non sa che una persona e critica, usa forma condizionale e non la presenta come dato reale.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Operational Experience
+- Step Nora chiuso localmente: `N.memory.operational_experience.1`.
+- Obiettivo: avvicinare Nora alla memoria viva di un direttore che conosce il locale, leggendo eccezioni vissute, silenzi operativi, ritmo del servizio e precedenti simili senza inventarli.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_operational_experience.ts`
+- `app/api/assistant_v7/assistant_nora_operational_experience_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Il nuovo blocco legge solo messaggio utente, memoria operativa gia caricata, memoria del giorno e segnali live gia presenti nel runtime.
+- Modi iniziali:
+- `lived_exception`: eccezione vissuta o ricorrenza locale gia emersa;
+- `silent_signal`: assenza di feedback, aggiornamento o chiusura come segnale da controllare;
+- `service_rhythm`: momento del servizio che cambia profondita e lunghezza della risposta;
+- `precedent_check`: decisione simile gia richiamata o da verificare;
+- `combined_experience`: piu segnali insieme;
+- `off`: nessun segnale affidabile.
+- Regole forti:
+- Nora non inventa che un cliente o una persona faccia sempre una cosa;
+- Nora non tratta il silenzio come errore certo;
+- Nora non dice che un precedente ha retto o fallito se l'esito non e in memoria;
+- durante picco o urgenza Nora stringe sulla mossa corta, poi rimanda l'analisi;
+- questo step non salva nuova memoria e non autorizza claim di apprendimento.
+- Il prompt runtime riceve `NORA_OPERATIONAL_EXPERIENCE_V1` e `NORA_OPERATIONAL_EXPERIENCE_REHEARSAL` vicino ai blocchi di working memory, preferenze e decision continuity.
+- Meta/log espongono modo, segnali, ritmo, precedente, silenzio, disciplina risposta, audit e rehearsal.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

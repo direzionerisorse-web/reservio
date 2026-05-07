@@ -1420,3 +1420,19 @@ Continuity note Nora Owner Decision Register Boundary 2026-05-07:
 - La decision dialogue usa il boundary per non chiedere chiarimenti quando esiste gia una mossa prudente.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Operational Experience 2026-05-07:
+- `N.memory.operational_experience.1` chiuso localmente.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_operational_experience.ts`
+- `app/api/assistant_v7/assistant_nora_operational_experience_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Scopo: Nora legge esperienza vissuta del locale senza trasformarla in invenzione.
+- Segnali letti: eccezioni ricorrenti, silenzi operativi, ritmo del servizio, precedenti simili.
+- Il blocco usa solo messaggio, memorie gia caricate, day context e segnali live gia disponibili; non scrive DB e non crea memoria nuova.
+- `NORA_OPERATIONAL_EXPERIENCE_V1` entra vicino ai blocchi working memory/preferenze/decision continuity.
+- `NORA_OPERATIONAL_EXPERIENCE_REHEARSAL` controlla casi su cliente del martedi, HACCP non aggiornato, sabato 21:30, Mario al bar e segnali combinati.
+- Regola: il silenzio e un segnale da presidiare, non una prova; il precedente si usa solo se esiste, altrimenti si propone verifica o prova controllata.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.
