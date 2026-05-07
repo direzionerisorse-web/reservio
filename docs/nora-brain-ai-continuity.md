@@ -1431,8 +1431,23 @@ Continuity note Nora Operational Experience 2026-05-07:
 - Scopo: Nora legge esperienza vissuta del locale senza trasformarla in invenzione.
 - Segnali letti: eccezioni ricorrenti, silenzi operativi, ritmo del servizio, precedenti simili.
 - Il blocco usa solo messaggio, memorie gia caricate, day context e segnali live gia disponibili; non scrive DB e non crea memoria nuova.
+- Separazione forte: il layer non parla al proprietario e non produce output diretto. Espone solo segnali leggibili dal destro; l'emisfero destro decide se usarli e come formularli.
+- Analogia debole: se una memoria parziale assomiglia al caso attuale, Nora deve restare prudente e non trattarla come precedente certo.
 - `NORA_OPERATIONAL_EXPERIENCE_V1` entra vicino ai blocchi working memory/preferenze/decision continuity.
 - `NORA_OPERATIONAL_EXPERIENCE_REHEARSAL` controlla casi su cliente del martedi, HACCP non aggiornato, sabato 21:30, Mario al bar e segnali combinati.
 - Regola: il silenzio e un segnale da presidiare, non una prova; il precedente si usa solo se esiste, altrimenti si propone verifica o prova controllata.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.
+
+Continuity note Nora Capabilities Direct Answer 2026-05-07:
+- `N.capabilities.direct_answer.1` chiuso localmente.
+- File aggiornati:
+- `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/assistant_nora_prompt.ts`
+- Scopo: quando il titolare chiede cosa Nora sa fare o come puo aiutare, Nora risponde direttamente con una mappa operativa del ristorante.
+- Il guard deterministico intercetta domande dirette e ripetizioni ravvicinate prima dei chiarimenti e prima del modello.
+- La risposta copre prenotazioni, sala, menu/food cost, cucina, riordini, eventi, personale, HACCP, comunicazioni e direzione operativa.
+- Regola: prima valore, poi una sola domanda su quale area aprire.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.

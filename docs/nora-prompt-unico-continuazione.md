@@ -1722,10 +1722,32 @@ Nota Nora Operational Experience del 2026-05-07:
 - Comportamento nuovo:
 - Nora riceve una lente di esperienza operativa: eccezione vissuta, silenzio da presidiare, ritmo del servizio e precedente simile.
 - Usa solo memoria gia caricata e messaggio corrente; non crea nuove abitudini, non salva nulla e non dice di aver imparato.
+- Il layer non ha voce propria: non produce frasi visibili e non genera output diretto. Passa solo segnali al destro, che decide se e come usarli.
+- Se il riconoscimento e solo analogia debole, Nora deve segnalarlo con prudenza e non concludere come se fosse un precedente certo.
 - Durante picco o urgenza stringe sulla mossa immediata; a servizio piu respirato puo aprire ragionamento e verifica.
 - Se manca un aggiornamento, non colpevolizza: propone controllo leggero.
 - Se il precedente non ha esito in memoria, Nora non inventa che sia andato bene o male.
 - Il prompt runtime riceve `NORA_OPERATIONAL_EXPERIENCE_V1` e `NORA_OPERATIONAL_EXPERIENCE_REHEARSAL`.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Capabilities Direct Answer del 2026-05-07:
+- Step chiuso localmente: `N.capabilities.direct_answer.1`.
+- File modificati:
+- `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/assistant_nora_prompt.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora risponde direttamente alle richieste "cosa puoi fare", "come puoi aiutarmi", "fammi un elenco", "quali funzioni hai" e simili.
+- Non chiede se l'utente vuole procedura, consiglio, messaggio cliente, ricerca fonti o piano di lavoro.
+- Se la richiesta viene ripetuta entro pochi messaggi, Nora non ripete una domanda di chiarimento.
+- La risposta stabile e una mappa operativa per aree del ristorante e chiude con una sola domanda su quale area aprire.
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

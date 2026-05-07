@@ -153,7 +153,9 @@ import {
 } from "./assistant_operational_answer_shaping";
 import {
   answerWithoutLLM,
+  buildNoraCapabilitiesSelfPresentationAnswer,
   buildContextAwareAdvancedMotorFailureAnswer,
+  shouldAnswerNoraCapabilitiesQuestion,
 } from "./assistant_groq_fallback_helpers";
 import {
   buildInterlocutorMeta,
@@ -431,6 +433,8 @@ export async function processUserMessageWithGroqBrain(
     String(opts?.previousUserMessage || "").trim() ||
     conversationState.lastUserMessage ||
     "";
+  const rid = restaurantId || (conversationState as any).restaurant_id || null;
+  const sid = sessionId || (conversationState as any).session_id || null;
   const localOperationalMemory = readLocalOperationalMemory({
     restaurantId,
     sessionId,
@@ -526,6 +530,62 @@ export async function processUserMessageWithGroqBrain(
     }
   } else {
     parsed = heuristicParsedForSituationalProbe;
+  }
+
+  if (
+    shouldAnswerNoraCapabilitiesQuestion({
+      userMessage: normalizedUserMessage,
+      previousUserMessage,
+    })
+  ) {
+    conversationState.lastUserMessage = normalizedUserMessage;
+    conversationState.lastUpdated = new Date().toISOString();
+
+    const reply = buildReply(
+      buildNoraCapabilitiesSelfPresentationAnswer(),
+      { type: "none" },
+      {
+        intent: parsed,
+        deterministicCapabilitiesAnswer: true,
+        fallbackReason: "nora_capabilities_direct_map",
+        uiContext: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
+      },
+    );
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        deterministic_capabilities_answer: true,
+        restaurantId,
+        sessionId,
+        ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
   }
 
   const consumedOperationalClarification =
@@ -792,8 +852,6 @@ export async function processUserMessageWithGroqBrain(
   conversationState.lastUserMessage = normalizedUserMessage;
   conversationState.lastUpdated = new Date().toISOString();
 
-  const rid = restaurantId || (conversationState as any).restaurant_id || null;
-  const sid = sessionId || (conversationState as any).session_id || null;
   const understandingState = buildUnderstandingState({
     userMessage: normalizedUserMessage,
     previousUserMessage,

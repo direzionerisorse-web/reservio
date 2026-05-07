@@ -72,7 +72,7 @@ export function isNoraCapabilitiesQuestion(input: string): boolean {
   ].some((pattern) => pattern.test(text));
 }
 
-function isRepeatedNoraCapabilitiesQuestion(args: {
+export function isRepeatedNoraCapabilitiesQuestion(args: {
   userMessage: string;
   previousUserMessage: string;
 }): boolean {
@@ -95,6 +95,19 @@ function isRepeatedNoraCapabilitiesQuestion(args: {
     "aiutarmi",
     "mi puoi aiutare",
   ]);
+}
+
+export function shouldAnswerNoraCapabilitiesQuestion(args: {
+  userMessage: string;
+  previousUserMessage?: string | null;
+}): boolean {
+  return (
+    isNoraCapabilitiesQuestion(args.userMessage) ||
+    isRepeatedNoraCapabilitiesQuestion({
+      userMessage: args.userMessage,
+      previousUserMessage: args.previousUserMessage || "",
+    })
+  );
 }
 
 export function buildNoraCapabilitiesSelfPresentationAnswer(): string {

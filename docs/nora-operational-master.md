@@ -1840,7 +1840,26 @@ Step serio aperto in `N.labor.rules.1`:
 - Nora non dice che un precedente ha retto o fallito se l'esito non e in memoria;
 - durante picco o urgenza Nora stringe sulla mossa corta, poi rimanda l'analisi;
 - questo step non salva nuova memoria e non autorizza claim di apprendimento.
+- Separazione architetturale: il layer `N.memory.operational_experience.1` non ha voce propria e non produce frasi utente. Produce solo segnali per l'emisfero destro, per esempio pattern simile, silenzio da controllare o precedente su una superficie operativa. Il destro decide se e come usarli nella risposta.
+- Rischio futuro da presidiare: falso riconoscimento. Se la memoria e parziale o l'analogia e debole, Nora deve segnalarla con prudenza e non concludere come se fosse un precedente certo.
 - Il prompt runtime riceve `NORA_OPERATIONAL_EXPERIENCE_V1` e `NORA_OPERATIONAL_EXPERIENCE_REHEARSAL` vicino ai blocchi di working memory, preferenze e decision continuity.
 - Meta/log espongono modo, segnali, ritmo, precedente, silenzio, disciplina risposta, audit e rehearsal.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Capabilities Direct Answer
+- Step Nora chiuso localmente: `N.capabilities.direct_answer.1`.
+- Obiettivo: correggere il caso reale in cui Nora chiedeva un chiarimento invece di spiegare cosa puo fare.
+- File aggiornati:
+- `app/api/assistant_v7/assistant_groq_fallback_helpers.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/assistant_nora_prompt.ts`
+- Comportamento nuovo:
+- richieste come "cosa sai fare", "cosa puoi fare", "come puoi aiutarmi", "fammi un elenco di cosa puoi fare", "quali funzioni hai" ricevono una risposta deterministica diretta;
+- la risposta e una mappa operativa per aree del ristorante: prenotazioni/clienti, sala/tavoli, menu/food cost, cucina/produzione, riordini/materie prime, eventi, personale/turni, HACCP, comunicazioni clienti e direzione operativa;
+- Nora non chiede formato, procedura, consiglio, messaggio cliente, ricerca fonti o piano di lavoro prima di dare valore;
+- se l'utente ripete una richiesta simile entro pochi messaggi, Nora non ripete la domanda di chiarimento e risponde direttamente;
+- la risposta chiude con una sola domanda: da quale area partire.
+- Guardrail: non promettere azioni automatiche non garantite; usare "ti aiuto a preparare/ragionare/controllare/proporre" quando l'azione non e automatica.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
