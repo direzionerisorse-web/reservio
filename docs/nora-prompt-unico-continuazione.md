@@ -1802,3 +1802,29 @@ Nota Nora Tenant Operating Constitution Runtime del 2026-05-07:
 - Vincoli:
 - nessuna UI, onboarding conversazionale, writer conflitti, schema nuovo, prompt stabile, invio automatico, planner write, POS Bridge o fonti governate.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Tenant Constitution Conflict Audit del 2026-05-07:
+- Step chiuso localmente: `N.tenant.standards.conflict_audit.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_tenant_constitution_conflict_audit.ts`
+- `app/api/assistant_v7/assistant_tenant_constitution_conflict_audit_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve un audit di tensione tra costituzione pubblicata e memoria vissuta;
+- l'audit usa solo standard pubblicati gia caricati e segnali esperienza gia presenti;
+- classifica la tensione in possibile tensione, protezione standard, analogia debole o spento;
+- espone superfici impatto: compliance, guest, quality standard, team, role hierarchy, margin;
+- passa prompt e rehearsal all'emisfero destro.
+- Regola forte:
+- questo step non scrive conflitti in DB, non apre code e non risolve conflitti;
+- Nora non deve dire che un conflitto e in coda senza conferma del sistema;
+- memoria vissuta puo alzare bandiera, ma non sovrascrive la costituzione approvata.
+- Vincoli:
+- nessuna UI, schema, writer automatico conflitti, onboarding, prompt stabile, invio automatico, planner write, POS Bridge o fonti governate.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

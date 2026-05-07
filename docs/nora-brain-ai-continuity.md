@@ -1490,3 +1490,20 @@ Continuity note Nora Tenant Operating Constitution Runtime 2026-05-07:
 - Meta/log espongono uso costituzione, reason, id, versione, count principi, severita e aree.
 - Nessuna UI, onboarding, writer automatico conflitti, schema nuovo, fonti governate o azioni automatiche.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Tenant Constitution Conflict Audit 2026-05-07:
+- `N.tenant.standards.conflict_audit.1` chiuso localmente.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_tenant_constitution_conflict_audit.ts`
+- `app/api/assistant_v7/assistant_tenant_constitution_conflict_audit_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Scopo: riconoscere possibili tensioni tra costituzione operativa pubblicata e memoria vissuta gia caricata.
+- Il blocco legge solo standard pubblicati gia nel `restaurantStandardsContext` e segnali gia auditati da `N.memory.operational_experience.1`.
+- Modi runtime: `possible_tension`, `standard_protection`, `weak_analogy`, `off`.
+- Superfici: compliance, guest, quality standard, team, role hierarchy, margin.
+- Regola: Nora puo segnalare prudenza e tensione, ma non risolve, non aggiorna costituzione e non dichiara coda senza writer confermato.
+- Analogia debole resta debole: non diventa precedente certo e non diventa conflitto da chiudere.
+- Il prompt runtime riceve audit e rehearsal; meta/log espongono mode, reason, signal strength, superfici, audit e warnings.
+- Nessuna UI, schema, writer automatico conflitti, onboarding, fonti governate o azioni automatiche.
+- Controlli lasciati all'utente.

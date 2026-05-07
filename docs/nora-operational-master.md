@@ -1909,3 +1909,31 @@ Step serio aperto in `N.labor.rules.1`:
 - Meta/log ora espongono `tenantConstitution` dentro gli standard: usata/non usata, reason, id costituzione, versione, count principi, bloccanti, importanti e aree.
 - Lo step non aggiunge UI, onboarding conversazionale, writer automatico conflitti, prompt stabile, schema nuovo, invio automatico, planner write, POS Bridge o fonti governate.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Tenant Constitution Conflict Audit
+- Step Nora chiuso localmente: `N.tenant.standards.conflict_audit.1`.
+- Obiettivo: far riconoscere a Nora una possibile tensione tra costituzione operativa approvata e memoria vissuta, senza farle risolvere il conflitto e senza dichiarare una coda non scritta.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_tenant_constitution_conflict_audit.ts`
+- `app/api/assistant_v7/assistant_tenant_constitution_conflict_audit_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Il blocco legge:
+- `restaurantStandardsContext.tenantConstitution`, quindi solo costituzione `published` gia caricata;
+- `noraOperationalExperience`, quindi solo segnali di esperienza/memoria gia presenti e auditati;
+- superfici operative coerenti con il decision boundary: compliance, guest, quality standard, team, role hierarchy, margin.
+- Modi runtime:
+- `possible_tension`: standard approvato e memoria vissuta condividono una superficie operativa;
+- `standard_protection`: la costituzione ha principi bloccanti/importanti e il segnale memoria tocca una superficie;
+- `weak_analogy`: esiste esperienza ma la superficie non e abbastanza chiara;
+- `off`: manca costituzione pubblicata o manca segnale vissuto.
+- Regole forti:
+- l'audit non scrive in `tenant_operating_constitution_conflicts`;
+- Nora non dice che un conflitto e in coda senza conferma del sistema;
+- Nora non modifica, non archivia, non aggiorna e non risolve la costituzione;
+- analogia debole resta analogia debole e non diventa precedente certo;
+- lo standard approvato resta davanti alla memoria vissuta, che puo solo alzare una bandiera.
+- Il prompt runtime riceve `NORA_TENANT_CONSTITUTION_CONFLICT_AUDIT_V1` e `NORA_TENANT_CONSTITUTION_CONFLICT_AUDIT_REHEARSAL`.
+- Meta/log espongono modo, reason, versione costituzione, signal strength, superfici, audit, warnings, rehearsal e summary.
+- Nessuna UI, DB/schema, writer automatico conflitti, onboarding, invio automatico, planner write, POS Bridge o fonti governate.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

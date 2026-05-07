@@ -18,6 +18,8 @@ import { buildNoraLocalVoice } from "./assistant_nora_local_voice";
 import { buildNoraOperationalEmpathy } from "./assistant_nora_operational_empathy";
 import { buildNoraOperationalExperience } from "./assistant_nora_operational_experience";
 import { buildNoraOperationalExperienceRehearsal } from "./assistant_nora_operational_experience_rehearsal";
+import { buildNoraTenantConstitutionConflictAudit } from "./assistant_tenant_constitution_conflict_audit";
+import { buildNoraTenantConstitutionConflictAuditRehearsal } from "./assistant_tenant_constitution_conflict_audit_rehearsal";
 import { buildNoraOwnerDecisionDialogue } from "./assistant_nora_owner_decision_dialogue";
 import { buildNoraOwnerDecisionDialogueRehearsal } from "./assistant_nora_owner_decision_dialogue_rehearsal";
 import { buildNoraOwnerDecisionRegister } from "./assistant_nora_owner_decision_register";
@@ -194,6 +196,15 @@ export function buildRightHemispherePromptPayload(args: {
   });
   const noraOperationalExperienceRehearsal =
     buildNoraOperationalExperienceRehearsal({
+      restaurantId: args.restaurantId,
+    });
+  const noraTenantConstitutionConflictAudit =
+    buildNoraTenantConstitutionConflictAudit({
+      restaurantStandardsContext: args.restaurantStandardsContext,
+      operationalExperience: noraOperationalExperience,
+    });
+  const noraTenantConstitutionConflictAuditRehearsal =
+    buildNoraTenantConstitutionConflictAuditRehearsal({
       restaurantId: args.restaurantId,
     });
   const noraRestaurantLearningHints = buildNoraRestaurantLearningHints({
@@ -650,6 +661,70 @@ export function buildRightHemispherePromptPayload(args: {
       noraOperationalExperienceRehearsal.warnings,
     noraOperationalExperienceRehearsalSummary:
       noraOperationalExperienceRehearsal.summary,
+    noraTenantConstitutionConflictAuditUsed:
+      noraTenantConstitutionConflictAudit.shouldUse,
+    noraTenantConstitutionConflictAuditVersion:
+      noraTenantConstitutionConflictAudit.version,
+    noraTenantConstitutionConflictAuditMode:
+      noraTenantConstitutionConflictAudit.mode,
+    noraTenantConstitutionConflictAuditReason:
+      noraTenantConstitutionConflictAudit.reason,
+    noraTenantConstitutionConflictAuditConstitutionUsed:
+      noraTenantConstitutionConflictAudit.constitutionUsed,
+    noraTenantConstitutionConflictAuditConstitutionVersion:
+      noraTenantConstitutionConflictAudit.constitutionVersion,
+    noraTenantConstitutionConflictAuditSignalStrength:
+      noraTenantConstitutionConflictAudit.signalStrength,
+    noraTenantConstitutionConflictAuditImpactSurfaces:
+      noraTenantConstitutionConflictAudit.impactSurfaces,
+    noraTenantConstitutionConflictAuditGuidanceLine:
+      noraTenantConstitutionConflictAudit.guidanceLine,
+    noraTenantConstitutionConflictAuditOwnerQueueLine:
+      noraTenantConstitutionConflictAudit.ownerQueueLine,
+    noraTenantConstitutionConflictAuditForbiddenMoves:
+      noraTenantConstitutionConflictAudit.forbiddenMoves,
+    noraTenantConstitutionConflictAuditVerdict:
+      noraTenantConstitutionConflictAudit.audit.verdict,
+    noraTenantConstitutionConflictAuditWarnings:
+      noraTenantConstitutionConflictAudit.audit.warnings,
+    noraTenantConstitutionConflictAuditCheckedCases:
+      noraTenantConstitutionConflictAudit.audit.checkedCases,
+    noraTenantConstitutionConflictAuditDoesNotResolveConflict:
+      noraTenantConstitutionConflictAudit.audit.doesNotResolveConflict,
+    noraTenantConstitutionConflictAuditDoesNotClaimQueuedWithoutWriter:
+      noraTenantConstitutionConflictAudit.audit.doesNotClaimQueuedWithoutWriter,
+    noraTenantConstitutionConflictAuditTreatsWeakAnalogyAsWeak:
+      noraTenantConstitutionConflictAudit.audit.treatsWeakAnalogyAsWeak,
+    noraTenantConstitutionConflictAuditProtectsApprovedStandard:
+      noraTenantConstitutionConflictAudit.audit.protectsApprovedStandard,
+    noraTenantConstitutionConflictAuditSummary:
+      noraTenantConstitutionConflictAudit.summary,
+    noraTenantConstitutionConflictAuditRehearsalUsed:
+      noraTenantConstitutionConflictAuditRehearsal.shouldUse,
+    noraTenantConstitutionConflictAuditRehearsalVersion:
+      noraTenantConstitutionConflictAuditRehearsal.version,
+    noraTenantConstitutionConflictAuditRehearsalTenantId:
+      noraTenantConstitutionConflictAuditRehearsal.tenantId,
+    noraTenantConstitutionConflictAuditRehearsalVerdict:
+      noraTenantConstitutionConflictAuditRehearsal.verdict,
+    noraTenantConstitutionConflictAuditRehearsalCheckedCases:
+      noraTenantConstitutionConflictAuditRehearsal.checkedCases,
+    noraTenantConstitutionConflictAuditRehearsalPassedCases:
+      noraTenantConstitutionConflictAuditRehearsal.passedCases,
+    noraTenantConstitutionConflictAuditRehearsalWarningCases:
+      noraTenantConstitutionConflictAuditRehearsal.warningCases,
+    noraTenantConstitutionConflictAuditRehearsalAllAvoidAutoResolution:
+      noraTenantConstitutionConflictAuditRehearsal.allAvoidAutoResolution,
+    noraTenantConstitutionConflictAuditRehearsalAllAvoidFalseQueueClaim:
+      noraTenantConstitutionConflictAuditRehearsal.allAvoidFalseQueueClaim,
+    noraTenantConstitutionConflictAuditRehearsalAllKeepWeakAnalogyWeak:
+      noraTenantConstitutionConflictAuditRehearsal.allKeepWeakAnalogyWeak,
+    noraTenantConstitutionConflictAuditRehearsalAllProtectApprovedStandard:
+      noraTenantConstitutionConflictAuditRehearsal.allProtectApprovedStandard,
+    noraTenantConstitutionConflictAuditRehearsalWarnings:
+      noraTenantConstitutionConflictAuditRehearsal.warnings,
+    noraTenantConstitutionConflictAuditRehearsalSummary:
+      noraTenantConstitutionConflictAuditRehearsal.summary,
     noraRestaurantLearningHintsUsed: noraRestaurantLearningHints.shouldUse,
     noraRestaurantLearningHintsVersion: noraRestaurantLearningHints.version,
     noraRestaurantLearningHintsMode: noraRestaurantLearningHints.mode,
@@ -2159,6 +2234,8 @@ export function buildRightHemispherePromptPayload(args: {
       noraRestaurantDecisionContinuity.promptBlock,
       noraOperationalExperience.promptBlock,
       noraOperationalExperienceRehearsal.promptBlock,
+      noraTenantConstitutionConflictAudit.promptBlock,
+      noraTenantConstitutionConflictAuditRehearsal.promptBlock,
       noraRestaurantLearningHints.promptBlock,
       tenantRestaurantConvergence.promptBlock,
       controlledSourceIngestion.promptBlock,
@@ -2392,6 +2469,70 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraOperationalExperienceRehearsalWarnings,
     noraOperationalExperienceRehearsalSummary:
       payload.noraOperationalExperienceRehearsalSummary,
+    noraTenantConstitutionConflictAuditUsed:
+      payload.noraTenantConstitutionConflictAuditUsed,
+    noraTenantConstitutionConflictAuditVersion:
+      payload.noraTenantConstitutionConflictAuditVersion,
+    noraTenantConstitutionConflictAuditMode:
+      payload.noraTenantConstitutionConflictAuditMode,
+    noraTenantConstitutionConflictAuditReason:
+      payload.noraTenantConstitutionConflictAuditReason,
+    noraTenantConstitutionConflictAuditConstitutionUsed:
+      payload.noraTenantConstitutionConflictAuditConstitutionUsed,
+    noraTenantConstitutionConflictAuditConstitutionVersion:
+      payload.noraTenantConstitutionConflictAuditConstitutionVersion,
+    noraTenantConstitutionConflictAuditSignalStrength:
+      payload.noraTenantConstitutionConflictAuditSignalStrength,
+    noraTenantConstitutionConflictAuditImpactSurfaces:
+      payload.noraTenantConstitutionConflictAuditImpactSurfaces,
+    noraTenantConstitutionConflictAuditGuidanceLine:
+      payload.noraTenantConstitutionConflictAuditGuidanceLine,
+    noraTenantConstitutionConflictAuditOwnerQueueLine:
+      payload.noraTenantConstitutionConflictAuditOwnerQueueLine,
+    noraTenantConstitutionConflictAuditForbiddenMoves:
+      payload.noraTenantConstitutionConflictAuditForbiddenMoves,
+    noraTenantConstitutionConflictAuditVerdict:
+      payload.noraTenantConstitutionConflictAuditVerdict,
+    noraTenantConstitutionConflictAuditWarnings:
+      payload.noraTenantConstitutionConflictAuditWarnings,
+    noraTenantConstitutionConflictAuditCheckedCases:
+      payload.noraTenantConstitutionConflictAuditCheckedCases,
+    noraTenantConstitutionConflictAuditDoesNotResolveConflict:
+      payload.noraTenantConstitutionConflictAuditDoesNotResolveConflict,
+    noraTenantConstitutionConflictAuditDoesNotClaimQueuedWithoutWriter:
+      payload.noraTenantConstitutionConflictAuditDoesNotClaimQueuedWithoutWriter,
+    noraTenantConstitutionConflictAuditTreatsWeakAnalogyAsWeak:
+      payload.noraTenantConstitutionConflictAuditTreatsWeakAnalogyAsWeak,
+    noraTenantConstitutionConflictAuditProtectsApprovedStandard:
+      payload.noraTenantConstitutionConflictAuditProtectsApprovedStandard,
+    noraTenantConstitutionConflictAuditSummary:
+      payload.noraTenantConstitutionConflictAuditSummary,
+    noraTenantConstitutionConflictAuditRehearsalUsed:
+      payload.noraTenantConstitutionConflictAuditRehearsalUsed,
+    noraTenantConstitutionConflictAuditRehearsalVersion:
+      payload.noraTenantConstitutionConflictAuditRehearsalVersion,
+    noraTenantConstitutionConflictAuditRehearsalTenantId:
+      payload.noraTenantConstitutionConflictAuditRehearsalTenantId,
+    noraTenantConstitutionConflictAuditRehearsalVerdict:
+      payload.noraTenantConstitutionConflictAuditRehearsalVerdict,
+    noraTenantConstitutionConflictAuditRehearsalCheckedCases:
+      payload.noraTenantConstitutionConflictAuditRehearsalCheckedCases,
+    noraTenantConstitutionConflictAuditRehearsalPassedCases:
+      payload.noraTenantConstitutionConflictAuditRehearsalPassedCases,
+    noraTenantConstitutionConflictAuditRehearsalWarningCases:
+      payload.noraTenantConstitutionConflictAuditRehearsalWarningCases,
+    noraTenantConstitutionConflictAuditRehearsalAllAvoidAutoResolution:
+      payload.noraTenantConstitutionConflictAuditRehearsalAllAvoidAutoResolution,
+    noraTenantConstitutionConflictAuditRehearsalAllAvoidFalseQueueClaim:
+      payload.noraTenantConstitutionConflictAuditRehearsalAllAvoidFalseQueueClaim,
+    noraTenantConstitutionConflictAuditRehearsalAllKeepWeakAnalogyWeak:
+      payload.noraTenantConstitutionConflictAuditRehearsalAllKeepWeakAnalogyWeak,
+    noraTenantConstitutionConflictAuditRehearsalAllProtectApprovedStandard:
+      payload.noraTenantConstitutionConflictAuditRehearsalAllProtectApprovedStandard,
+    noraTenantConstitutionConflictAuditRehearsalWarnings:
+      payload.noraTenantConstitutionConflictAuditRehearsalWarnings,
+    noraTenantConstitutionConflictAuditRehearsalSummary:
+      payload.noraTenantConstitutionConflictAuditRehearsalSummary,
     noraRestaurantLearningHintsUsed: payload.noraRestaurantLearningHintsUsed,
     noraRestaurantLearningHintsVersion:
       payload.noraRestaurantLearningHintsVersion,
@@ -4137,6 +4278,70 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraOperationalExperienceRehearsalWarnings,
     nora_operational_experience_rehearsal_summary:
       payload.noraOperationalExperienceRehearsalSummary,
+    nora_tenant_constitution_conflict_audit_used:
+      payload.noraTenantConstitutionConflictAuditUsed,
+    nora_tenant_constitution_conflict_audit_version:
+      payload.noraTenantConstitutionConflictAuditVersion,
+    nora_tenant_constitution_conflict_audit_mode:
+      payload.noraTenantConstitutionConflictAuditMode,
+    nora_tenant_constitution_conflict_audit_reason:
+      payload.noraTenantConstitutionConflictAuditReason,
+    nora_tenant_constitution_conflict_audit_constitution_used:
+      payload.noraTenantConstitutionConflictAuditConstitutionUsed,
+    nora_tenant_constitution_conflict_audit_constitution_version:
+      payload.noraTenantConstitutionConflictAuditConstitutionVersion,
+    nora_tenant_constitution_conflict_audit_signal_strength:
+      payload.noraTenantConstitutionConflictAuditSignalStrength,
+    nora_tenant_constitution_conflict_audit_impact_surfaces:
+      payload.noraTenantConstitutionConflictAuditImpactSurfaces,
+    nora_tenant_constitution_conflict_audit_guidance_line:
+      payload.noraTenantConstitutionConflictAuditGuidanceLine,
+    nora_tenant_constitution_conflict_audit_owner_queue_line:
+      payload.noraTenantConstitutionConflictAuditOwnerQueueLine,
+    nora_tenant_constitution_conflict_audit_forbidden_moves:
+      payload.noraTenantConstitutionConflictAuditForbiddenMoves,
+    nora_tenant_constitution_conflict_audit_verdict:
+      payload.noraTenantConstitutionConflictAuditVerdict,
+    nora_tenant_constitution_conflict_audit_warnings:
+      payload.noraTenantConstitutionConflictAuditWarnings,
+    nora_tenant_constitution_conflict_audit_checked_cases:
+      payload.noraTenantConstitutionConflictAuditCheckedCases,
+    nora_tenant_constitution_conflict_audit_does_not_resolve_conflict:
+      payload.noraTenantConstitutionConflictAuditDoesNotResolveConflict,
+    nora_tenant_constitution_conflict_audit_does_not_claim_queued_without_writer:
+      payload.noraTenantConstitutionConflictAuditDoesNotClaimQueuedWithoutWriter,
+    nora_tenant_constitution_conflict_audit_treats_weak_analogy_as_weak:
+      payload.noraTenantConstitutionConflictAuditTreatsWeakAnalogyAsWeak,
+    nora_tenant_constitution_conflict_audit_protects_approved_standard:
+      payload.noraTenantConstitutionConflictAuditProtectsApprovedStandard,
+    nora_tenant_constitution_conflict_audit_summary:
+      payload.noraTenantConstitutionConflictAuditSummary,
+    nora_tenant_constitution_conflict_audit_rehearsal_used:
+      payload.noraTenantConstitutionConflictAuditRehearsalUsed,
+    nora_tenant_constitution_conflict_audit_rehearsal_version:
+      payload.noraTenantConstitutionConflictAuditRehearsalVersion,
+    nora_tenant_constitution_conflict_audit_rehearsal_tenant_id:
+      payload.noraTenantConstitutionConflictAuditRehearsalTenantId,
+    nora_tenant_constitution_conflict_audit_rehearsal_verdict:
+      payload.noraTenantConstitutionConflictAuditRehearsalVerdict,
+    nora_tenant_constitution_conflict_audit_rehearsal_checked_cases:
+      payload.noraTenantConstitutionConflictAuditRehearsalCheckedCases,
+    nora_tenant_constitution_conflict_audit_rehearsal_passed_cases:
+      payload.noraTenantConstitutionConflictAuditRehearsalPassedCases,
+    nora_tenant_constitution_conflict_audit_rehearsal_warning_cases:
+      payload.noraTenantConstitutionConflictAuditRehearsalWarningCases,
+    nora_tenant_constitution_conflict_audit_rehearsal_all_avoid_auto_resolution:
+      payload.noraTenantConstitutionConflictAuditRehearsalAllAvoidAutoResolution,
+    nora_tenant_constitution_conflict_audit_rehearsal_all_avoid_false_queue_claim:
+      payload.noraTenantConstitutionConflictAuditRehearsalAllAvoidFalseQueueClaim,
+    nora_tenant_constitution_conflict_audit_rehearsal_all_keep_weak_analogy_weak:
+      payload.noraTenantConstitutionConflictAuditRehearsalAllKeepWeakAnalogyWeak,
+    nora_tenant_constitution_conflict_audit_rehearsal_all_protect_approved_standard:
+      payload.noraTenantConstitutionConflictAuditRehearsalAllProtectApprovedStandard,
+    nora_tenant_constitution_conflict_audit_rehearsal_warnings:
+      payload.noraTenantConstitutionConflictAuditRehearsalWarnings,
+    nora_tenant_constitution_conflict_audit_rehearsal_summary:
+      payload.noraTenantConstitutionConflictAuditRehearsalSummary,
     nora_restaurant_learning_hints_used:
       payload.noraRestaurantLearningHintsUsed,
     nora_restaurant_learning_hints_version:
