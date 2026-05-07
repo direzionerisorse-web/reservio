@@ -1881,3 +1881,26 @@ Nota Nora Operational Direct Answers del 2026-05-07:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening;
 - nessun calcolo food cost inventato, nessuna memoria salvata dichiarata, nessun CCNL senza segnali economici/contrattuali veri.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Backlog Nora Current Message Domain Precedence del 2026-05-07:
+- Step futuro da accodare, non aperto ora: `N.domain.current_message_precedence.1`.
+- Problema: il dominio pagina/modulo e utile ma puo dominare troppo quando l'utente fa una richiesta chiara su un altro ambito del ristorante.
+- Regola futura:
+- messaggio corrente > pagina aperta, quando divergono;
+- pagina aperta = contesto;
+- messaggio corrente = comando operativo;
+- se il messaggio e ambiguo o corto, allora la pagina aiuta a sciogliere il contesto;
+- se il messaggio e chiaro, Nora segue il dominio del messaggio.
+- Evoluzione tecnica:
+- far leggere a `inferWepaxCurrentDomain` anche `userMessage`, oppure creare un helper dedicato di dominio corrente;
+- esporre dominio messaggio, dominio pagina, conflitto e dominio finale;
+- far pesare questa scelta prima dei fallback generici, cockpit/docs reply e capability non pertinenti.
+- Esempi:
+- cockpit + `Fammi un menu degustazione` => menu/food cost;
+- prenotazioni + `Ho il tavolo 8 nervoso` => sala/servizio live;
+- HACCP + `Scrivimi un messaggio WhatsApp al cliente` => comunicazione cliente, salvo HACCP esplicito;
+- qualunque pagina + `Che contratto faccio a un cameriere?` => lavoro/CCNL prudente.
+- Vincoli:
+- fail-closed, tenant-safe, nessun dato inventato, nessuna UI;
+- non schiacciare flow attivi forti, prenotazioni in compilazione, chiarimenti pendenti o azioni sistema confermate;
+- nuova logica in file dedicato, `3_groq_and_rag.ts` resta orchestratore.

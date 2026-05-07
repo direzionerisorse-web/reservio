@@ -1991,3 +1991,29 @@ Step serio aperto in `N.labor.rules.1`:
 - linguaggio visibile da ristoratore, non da sistema tecnico.
 - Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Backlog Futuro - Nora Current Message Domain Precedence
+- Step futuro consigliato: `N.domain.current_message_precedence.1`.
+- Motivazione: oggi `inferWepaxCurrentDomain` legge il dominio dal contesto pagina/modulo/pathname; questo e utile, ma non basta quando il messaggio corrente parla chiaramente di un altro pezzo del ristorante.
+- Regola architetturale da implementare piu avanti:
+- il dominio del messaggio corrente deve pesare piu del dominio della pagina quando i due divergono;
+- la pagina aperta e contesto, non comando;
+- se il messaggio e chiaro, guida lui la risposta;
+- se il messaggio e corto, ambiguo o di follow-up, allora il dominio pagina puo aiutare;
+- se messaggio e pagina divergono, Nora deve usare la pagina come sfondo operativo, non come binario dominante.
+- Evoluzione tecnica attesa:
+- `inferWepaxCurrentDomain` o un nuovo helper dedicato dovra leggere `userMessage + uiContext`, non solo `uiContext`;
+- la decisione dovra esporre almeno dominio da messaggio, dominio da pagina, conflitto rilevato e dominio finale scelto;
+- il risultato dovra pesare prima delle risposte generiche, docs/cockpit fallback e capability non pertinenti.
+- Esempi da proteggere:
+- in cockpit/director, `Fammi un menu degustazione` deve andare a menu/food cost, non a monitoraggio cockpit;
+- in prenotazioni, `Ho il tavolo 8 nervoso` deve andare a sala/servizio live;
+- in HACCP, `Scrivimi un messaggio WhatsApp al cliente` deve andare a comunicazione cliente, salvo tema HACCP esplicito;
+- in qualsiasi pagina, `Che contratto faccio a un cameriere?` deve andare a lavoro/CCNL prudente;
+- in qualsiasi pagina, `Stasera provo il responsabile nuovo come capo sala` deve andare a boundary operativo/strategico.
+- Vincoli futuri:
+- fail-closed;
+- nessun dato tenant inventato;
+- nessun cambio UI;
+- `3_groq_and_rag.ts` resta orchestratore e la nuova logica vive in file dedicato;
+- il dominio messaggio non deve schiacciare flow attivi forti come prenotazioni in compilazione, chiarimenti pendenti o azioni sistema gia confermate.
