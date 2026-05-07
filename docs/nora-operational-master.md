@@ -1865,3 +1865,25 @@ Step serio aperto in `N.labor.rules.1`:
 - Guardrail: non promettere azioni automatiche non garantite; usare "ti aiuto a preparare/ragionare/controllare/proporre" quando l'azione non e automatica.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Tenant Operating Constitution Schema
+- Step Nora chiuso localmente: `N.tenant.standards.1`.
+- Obiettivo: creare la base Supabase tenant-safe per la costituzione operativa del locale, versionata, approvata, auditabile e collegata a una coda di conflitti.
+- Nuova migrazione:
+- `supabase/migrations/20260507130000_tenant_operating_constitution.sql`
+- Tabelle create:
+- `tenant_operating_constitutions`: versioni della costituzione del tenant, con `draft`, `published`, `archived`, approvazione e archiviazione.
+- `tenant_operating_constitution_items`: principi operativi per area, con severita `bloccante`, `importante`, `standard`, `preferenza`, eccezioni e priorita.
+- `tenant_operating_constitution_revisions`: storico delle modifiche approvate, con versione precedente/successiva, diff operativo, motivo, approvatore e origine del cambio.
+- `tenant_operating_constitution_conflicts`: coda di revisione per tensioni tra standard approvato e memoria vissuta.
+- Correzioni rispetto alla bozza iniziale:
+- la regola "una sola published per tenant" e un indice unico parziale solo su `status = 'published'`, cosi draft e archived possono esistere in piu versioni;
+- RLS usa il pattern tenant-safe del repo con `restaurant_members` / `is_restaurant_member`, non `current_setting('app.restaurant_id')`;
+- la coda conflitti ha `status`, `resolution`, `resolved_by`, `resolved_at` e consente solo uscite deliberate: standard confermato, eccezione aggiunta, costituzione aggiornata o segnalazione scartata.
+- Regola prodotto scolpita:
+- Nora non risolve mai da sola un conflitto tra costituzione e memoria vissuta;
+- lo standard approvato non viene sovrascritto dalla memoria;
+- la memoria puo solo alzare una bandiera e mettere il conflitto in coda;
+- il titolare decide se confermare lo standard, creare eccezione o aggiornare la costituzione con nuova revisione.
+- Lo schema non aggiunge UI, runtime Nora, onboarding conversazionale, writer automatico, prompt nuovo o azioni automatiche. Quelli restano step successivi.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

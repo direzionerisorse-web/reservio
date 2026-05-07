@@ -1753,3 +1753,26 @@ Nota Nora Capabilities Direct Answer del 2026-05-07:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Tenant Operating Constitution Schema del 2026-05-07:
+- Step chiuso localmente: `N.tenant.standards.1`.
+- File creato:
+- `supabase/migrations/20260507130000_tenant_operating_constitution.sql`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento/schema nuovo:
+- base Supabase per costituzione operativa del locale: costituzioni, principi, revisioni e conflitti;
+- una sola versione `published` per tenant tramite indice unico parziale;
+- principi per area con severita e eccezioni approvate;
+- revisioni con diff, motivo, approvatore, versione precedente/successiva e origine del cambio;
+- conflitti come coda di revisione owner-facing con status e resolution.
+- Regola prodotto:
+- lo standard approvato non viene sovrascritto dalla memoria vissuta;
+- Nora non risolve mai un conflitto da sola;
+- Nora segnala la tensione e il titolare decide: conferma standard, aggiunge eccezione, aggiorna costituzione o scarta.
+- Vincoli:
+- nessuna UI, onboarding conversazionale, writer automatico, runtime Nora, prompt nuovo, invio automatico, planner write, POS Bridge o Supabase schema hardening generico.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

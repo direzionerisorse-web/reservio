@@ -1453,3 +1453,21 @@ Continuity note Nora Capabilities Direct Answer 2026-05-07:
 - Regola: prima valore, poi una sola domanda su quale area aprire.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Tenant Operating Constitution Schema 2026-05-07:
+- `N.tenant.standards.1` chiuso localmente.
+- Nuova migrazione:
+- `supabase/migrations/20260507130000_tenant_operating_constitution.sql`
+- Scopo: dare a Nora e WePAX una base tenant-safe per standard locali approvati, versionati e auditabili.
+- Tabelle vive:
+- `tenant_operating_constitutions`
+- `tenant_operating_constitution_items`
+- `tenant_operating_constitution_revisions`
+- `tenant_operating_constitution_conflicts`
+- La tabella conflitti e una coda di revisione, non solo storage: ogni tensione tra standard approvato e memoria vissuta resta aperta finche il titolare decide.
+- Uscite conflitto: `confirmed`, `exception_added`, `constitution_updated`, `dismissed`.
+- Regola prodotto: Nora non risolve mai un conflitto da sola; segnala, mette in coda e aspetta decisione del titolare.
+- Una sola costituzione `published` per tenant e garantita da indice unico parziale; draft e archived restano versionabili.
+- RLS usa membership tenant del repo, non `current_setting`.
+- Nessuna UI, onboarding conversazionale, writer automatico, runtime Nora o prompt nuovo in questo step.
+- Controlli lasciati all'utente.
