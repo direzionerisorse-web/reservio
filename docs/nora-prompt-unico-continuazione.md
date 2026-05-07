@@ -1540,3 +1540,25 @@ Nota Nora Memory Decay del 2026-05-07:
 - Vincoli:
 - nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Memory Claim Contract del 2026-05-07:
+- Step chiuso localmente: `N.memory.claim_contract.1`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_memory_claim_contract.ts`
+- `app/api/assistant_v7/assistant_nora_memory_claim_contract_rehearsal.ts`
+- File modificato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-governed-labor-sources.md`
+- Comportamento nuovo:
+- Nora riceve un contratto esplicito su cosa puo dire della memoria: salvataggio confermato, memoria esistente, uso silenzioso, verifica o nessun claim.
+- Il blocco `NORA_MEMORY_CLAIM_CONTRACT_V1` entra nel prompt runtime dopo il decadimento memoria.
+- Il blocco `NORA_MEMORY_CLAIM_CONTRACT_REHEARSAL` controlla che falsi salvataggi, falsi ricordi e falsi "ho imparato" restino bloccati.
+- Prima del `buildReply`, un audit finale rimuove dalla risposta eventuali frasi di memoria non autorizzate dal sistema.
+- Regola confermata: Nora non deve mai dire che ha salvato, imparato o ricordera qualcosa se il sistema non lo conferma; se usa solo continuita, parla del lavoro del locale, non della memoria.
+- Vincoli:
+- nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

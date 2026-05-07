@@ -1301,3 +1301,21 @@ Continuity note Nora Memory Decay 2026-05-07:
 - Regola confermata: esistenza non significa memoria viva; Nora non deve inventare continuita futura da tracce vecchie o deboli.
 - Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
+
+Continuity note Nora Memory Claim Contract 2026-05-07:
+- `N.memory.claim_contract.1` chiuso localmente.
+- Nuovi helper vivi:
+- `app/api/assistant_v7/assistant_nora_memory_claim_contract.ts`
+- `app/api/assistant_v7/assistant_nora_memory_claim_contract_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: decidere quali frasi sulla memoria sono ammesse nella risposta visibile di Nora.
+- Il contratto legge identita, governo memoria, recall policy, decay policy e candidato persistente.
+- Modi runtime: conferma salvataggio reale, richiamo memoria esistente, uso silenzioso, verifica prima del claim, nessun claim memoria.
+- `NORA_MEMORY_CLAIM_CONTRACT_V1` entra nel prompt runtime dopo il decadimento memoria.
+- `NORA_MEMORY_CLAIM_CONTRACT_REHEARSAL` verifica casi base: salvataggio confermato, candidato non scritto, memoria esistente, sessione e memoria da verificare.
+- La risposta finale passa anche da un audit post-write: se contiene un falso salvataggio o falso ricordo non autorizzato, la frase viene tolta prima del reply.
+- Meta/log espongono contract, rehearsal e audit finale con eventuale warning.
+- Regola confermata: Nora puo parlare di memoria salvata solo dopo conferma reale; puo dire o suggerire richiamo memoria solo quando esiste memoria salvata, pertinente e richiamabile.
+- Nessuna UI, DB/schema, provider web, fonte governata, cache DB, planner write, POS Bridge o Supabase hardening.
+- Controlli lasciati all'utente.

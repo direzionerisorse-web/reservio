@@ -1651,3 +1651,26 @@ Step serio aperto in `N.labor.rules.1`:
 - Regola forte: la memoria non resta viva per sempre solo perche esiste; se e vecchia, debole o non pertinente Nora la lascia sullo sfondo.
 - Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-07 - Nora Memory Claim Contract
+- Step Nora chiuso localmente: `N.memory.claim_contract.1`.
+- Obiettivo: governare cosa Nora puo dire della memoria nella risposta visibile, separando salvataggio confermato, memoria gia richiamata, continuita di sessione, tracce da verificare e nessun claim.
+- Nuovi helper dedicati:
+- `app/api/assistant_v7/assistant_nora_memory_claim_contract.ts`
+- `app/api/assistant_v7/assistant_nora_memory_claim_contract_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Il contratto usa identita memoria, governo memoria, recall policy, decay policy e candidato persistente.
+- Modi iniziali:
+- `confirm_saved_now`: solo dopo write reale, verificato e confermabile dal sistema;
+- `recall_existing`: memoria gia esistente e pertinente, senza presentarla come nuovo salvataggio;
+- `use_quietly`: usare continuita o candidato in modo operativo, senza nominare memoria;
+- `verify_before_claim`: verificare prima regolati, fonti, numeri o preferenze;
+- `no_memory_claim`: nessuna promessa di memoria, apprendimento o salvataggio.
+- Il prompt runtime riceve `NORA_MEMORY_CLAIM_CONTRACT_V1` dopo decadimento memoria e prima del candidato persistente.
+- Il prompt runtime riceve anche `NORA_MEMORY_CLAIM_CONTRACT_REHEARSAL`, con casi deterministici su salvataggio confermato, candidato non scritto, memoria esistente, sessione e verifica.
+- Prima del `buildReply`, la risposta finale passa da un audit che rimuove frasi rischiose tipo falso salvataggio o falso ricordo se il sistema non le autorizza.
+- Meta/log espongono contratto, rehearsal e audit finale: modo, reason, claim rischioso rilevato, risposta modificata, permesso di dire salvato/ricordato/tenuto vivo e warning.
+- Regola forte: Nora non dice "ho salvato", "ho imparato", "me lo ricordo" o promesse future se il sistema non lo conferma o non sta richiamando memoria salvata pertinente.
+- Nessuna UI, DB/schema, provider web nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

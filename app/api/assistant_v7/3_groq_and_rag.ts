@@ -58,6 +58,13 @@ import {
   buildNoraMemoryDecayRehearsal,
 } from "./assistant_nora_memory_decay_rehearsal";
 import {
+  applyNoraMemoryClaimContractToFinalAnswer,
+  buildNoraMemoryClaimContract,
+} from "./assistant_nora_memory_claim_contract";
+import {
+  buildNoraMemoryClaimContractRehearsal,
+} from "./assistant_nora_memory_claim_contract_rehearsal";
+import {
   applyNoraMemoryGovernanceToPersistentCandidate,
   buildNoraMemoryGovernance,
 } from "./assistant_nora_memory_governance";
@@ -2549,6 +2556,17 @@ export async function processUserMessageWithGroqBrain(
       candidate: persistentOperationalMemoryCandidateRaw,
       governance: noraMemoryGovernance,
     });
+  const noraMemoryClaimContract = buildNoraMemoryClaimContract({
+    identity: noraMemoryIdentity,
+    governance: noraMemoryGovernance,
+    recallPolicy: noraMemoryRecallPolicy,
+    decayPolicy: noraMemoryDecayPolicy,
+    candidate: persistentOperationalMemoryCandidate,
+  });
+  const noraMemoryClaimContractRehearsal =
+    buildNoraMemoryClaimContractRehearsal({
+      restaurantId,
+    });
 
   const clarificationContinuationBias = buildClarificationContinuationBias({
     consumedClarification: consumedOperationalClarification,
@@ -2716,6 +2734,8 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryRecallPolicyRehearsal.promptBlock,
     noraMemoryDecayPolicy.promptBlock,
     noraMemoryDecayRehearsal.promptBlock,
+    noraMemoryClaimContract.promptBlock,
+    noraMemoryClaimContractRehearsal.promptBlock,
     persistentOperationalMemoryCandidate.promptBlock,
     operationalAnswerGrounding.promptBlock,
     ...rightHemispherePromptPayload.promptRagBlocks,
@@ -3039,6 +3059,27 @@ export async function processUserMessageWithGroqBrain(
         noraMemoryDecayRehearsalVerdict: noraMemoryDecayRehearsal.verdict,
         noraMemoryDecayRehearsalWarnings: noraMemoryDecayRehearsal.warnings,
         noraMemoryDecayRehearsalSummary: noraMemoryDecayRehearsal.summary,
+        noraMemoryClaimContractMode: noraMemoryClaimContract.mode,
+        noraMemoryClaimContractReason: noraMemoryClaimContract.reason,
+        noraMemoryClaimContractCanSaySavedNow:
+          noraMemoryClaimContract.canSaySavedNow,
+        noraMemoryClaimContractCanSayRecallExisting:
+          noraMemoryClaimContract.canSayRecallExisting,
+        noraMemoryClaimContractCanSayKeepAlive:
+          noraMemoryClaimContract.canSayKeepAlive,
+        noraMemoryClaimContractAvoidLearningClaim:
+          noraMemoryClaimContract.mustAvoidLearningClaim,
+        noraMemoryClaimContractAvoidPermanentPromise:
+          noraMemoryClaimContract.mustAvoidPermanentPromise,
+        noraMemoryClaimContractSummary: noraMemoryClaimContract.summary,
+        noraMemoryClaimContractRehearsalUsed:
+          noraMemoryClaimContractRehearsal.shouldUse,
+        noraMemoryClaimContractRehearsalVerdict:
+          noraMemoryClaimContractRehearsal.verdict,
+        noraMemoryClaimContractRehearsalWarnings:
+          noraMemoryClaimContractRehearsal.warnings,
+        noraMemoryClaimContractRehearsalSummary:
+          noraMemoryClaimContractRehearsal.summary,
         noraPersistentOperationalMemoryCandidate:
           persistentOperationalMemoryCandidate.shouldRemember,
         noraPersistentOperationalMemoryCandidateReason:
@@ -3295,6 +3336,27 @@ export async function processUserMessageWithGroqBrain(
           noraMemoryDecayRehearsal.warnings,
         nora_memory_decay_rehearsal_summary:
           noraMemoryDecayRehearsal.summary,
+        nora_memory_claim_contract_mode: noraMemoryClaimContract.mode,
+        nora_memory_claim_contract_reason: noraMemoryClaimContract.reason,
+        nora_memory_claim_contract_can_say_saved_now:
+          noraMemoryClaimContract.canSaySavedNow,
+        nora_memory_claim_contract_can_say_recall_existing:
+          noraMemoryClaimContract.canSayRecallExisting,
+        nora_memory_claim_contract_can_say_keep_alive:
+          noraMemoryClaimContract.canSayKeepAlive,
+        nora_memory_claim_contract_avoid_learning_claim:
+          noraMemoryClaimContract.mustAvoidLearningClaim,
+        nora_memory_claim_contract_avoid_permanent_promise:
+          noraMemoryClaimContract.mustAvoidPermanentPromise,
+        nora_memory_claim_contract_summary: noraMemoryClaimContract.summary,
+        nora_memory_claim_contract_rehearsal_used:
+          noraMemoryClaimContractRehearsal.shouldUse,
+        nora_memory_claim_contract_rehearsal_verdict:
+          noraMemoryClaimContractRehearsal.verdict,
+        nora_memory_claim_contract_rehearsal_warnings:
+          noraMemoryClaimContractRehearsal.warnings,
+        nora_memory_claim_contract_rehearsal_summary:
+          noraMemoryClaimContractRehearsal.summary,
         nora_persistent_operational_memory_candidate:
           persistentOperationalMemoryCandidate.shouldRemember,
         nora_persistent_operational_memory_candidate_reason:
@@ -3982,6 +4044,27 @@ export async function processUserMessageWithGroqBrain(
   meta.noraMemoryDecayRehearsalVerdict = noraMemoryDecayRehearsal.verdict;
   meta.noraMemoryDecayRehearsalWarnings = noraMemoryDecayRehearsal.warnings;
   meta.noraMemoryDecayRehearsalSummary = noraMemoryDecayRehearsal.summary;
+  meta.noraMemoryClaimContractMode = noraMemoryClaimContract.mode;
+  meta.noraMemoryClaimContractReason = noraMemoryClaimContract.reason;
+  meta.noraMemoryClaimContractCanSaySavedNow =
+    noraMemoryClaimContract.canSaySavedNow;
+  meta.noraMemoryClaimContractCanSayRecallExisting =
+    noraMemoryClaimContract.canSayRecallExisting;
+  meta.noraMemoryClaimContractCanSayKeepAlive =
+    noraMemoryClaimContract.canSayKeepAlive;
+  meta.noraMemoryClaimContractAvoidLearningClaim =
+    noraMemoryClaimContract.mustAvoidLearningClaim;
+  meta.noraMemoryClaimContractAvoidPermanentPromise =
+    noraMemoryClaimContract.mustAvoidPermanentPromise;
+  meta.noraMemoryClaimContractSummary = noraMemoryClaimContract.summary;
+  meta.noraMemoryClaimContractRehearsalUsed =
+    noraMemoryClaimContractRehearsal.shouldUse;
+  meta.noraMemoryClaimContractRehearsalVerdict =
+    noraMemoryClaimContractRehearsal.verdict;
+  meta.noraMemoryClaimContractRehearsalWarnings =
+    noraMemoryClaimContractRehearsal.warnings;
+  meta.noraMemoryClaimContractRehearsalSummary =
+    noraMemoryClaimContractRehearsal.summary;
   meta.noraPersistentOperationalMemoryCandidate =
     persistentOperationalMemoryCandidate.shouldRemember;
   meta.noraPersistentOperationalMemoryCandidateReason =
@@ -4097,6 +4180,29 @@ export async function processUserMessageWithGroqBrain(
   ) {
     finalAnswer = `${String(finalAnswer || "").trim()}\n\n${persistentOperationalMemoryConfirmationLine}`;
   }
+
+  const noraMemoryClaimFinalAudit =
+    applyNoraMemoryClaimContractToFinalAnswer({
+      answer: finalAnswer,
+      contract: noraMemoryClaimContract,
+      write: persistentOperationalMemoryWrite,
+      confirmationAudit: persistentOperationalMemoryConfirmationAudit,
+      confirmationLine: persistentOperationalMemoryConfirmationLine,
+    });
+  finalAnswer = noraMemoryClaimFinalAudit.finalAnswer;
+  meta.noraMemoryClaimFinalMode = noraMemoryClaimFinalAudit.mode;
+  meta.noraMemoryClaimFinalReason = noraMemoryClaimFinalAudit.reason;
+  meta.noraMemoryClaimFinalHadRiskyClaim =
+    noraMemoryClaimFinalAudit.originalHadRiskyClaim;
+  meta.noraMemoryClaimFinalChanged = noraMemoryClaimFinalAudit.finalChanged;
+  meta.noraMemoryClaimFinalCanSaySavedNow =
+    noraMemoryClaimFinalAudit.canSaySavedNow;
+  meta.noraMemoryClaimFinalCanSayRecallExisting =
+    noraMemoryClaimFinalAudit.canSayRecallExisting;
+  meta.noraMemoryClaimFinalCanSayKeepAlive =
+    noraMemoryClaimFinalAudit.canSayKeepAlive;
+  meta.noraMemoryClaimFinalWarning = noraMemoryClaimFinalAudit.warning;
+  meta.noraMemoryClaimFinalSummary = noraMemoryClaimFinalAudit.summary;
 
   const reply = buildReply(finalAnswer, finalAction, meta);
 
@@ -4331,6 +4437,27 @@ export async function processUserMessageWithGroqBrain(
       nora_memory_decay_rehearsal_warnings:
         noraMemoryDecayRehearsal.warnings,
       nora_memory_decay_rehearsal_summary: noraMemoryDecayRehearsal.summary,
+      nora_memory_claim_contract_mode: noraMemoryClaimContract.mode,
+      nora_memory_claim_contract_reason: noraMemoryClaimContract.reason,
+      nora_memory_claim_contract_can_say_saved_now:
+        noraMemoryClaimContract.canSaySavedNow,
+      nora_memory_claim_contract_can_say_recall_existing:
+        noraMemoryClaimContract.canSayRecallExisting,
+      nora_memory_claim_contract_can_say_keep_alive:
+        noraMemoryClaimContract.canSayKeepAlive,
+      nora_memory_claim_contract_avoid_learning_claim:
+        noraMemoryClaimContract.mustAvoidLearningClaim,
+      nora_memory_claim_contract_avoid_permanent_promise:
+        noraMemoryClaimContract.mustAvoidPermanentPromise,
+      nora_memory_claim_contract_summary: noraMemoryClaimContract.summary,
+      nora_memory_claim_contract_rehearsal_used:
+        noraMemoryClaimContractRehearsal.shouldUse,
+      nora_memory_claim_contract_rehearsal_verdict:
+        noraMemoryClaimContractRehearsal.verdict,
+      nora_memory_claim_contract_rehearsal_warnings:
+        noraMemoryClaimContractRehearsal.warnings,
+      nora_memory_claim_contract_rehearsal_summary:
+        noraMemoryClaimContractRehearsal.summary,
       nora_persistent_operational_memory_candidate:
         persistentOperationalMemoryCandidate.shouldRemember,
       nora_persistent_operational_memory_candidate_reason:
@@ -4381,6 +4508,19 @@ export async function processUserMessageWithGroqBrain(
         persistentOperationalMemoryConfirmationAudit.recoverableMemory,
       nora_persistent_operational_memory_confirmation_reason:
         persistentOperationalMemoryConfirmationAudit.reason,
+      nora_memory_claim_final_mode: noraMemoryClaimFinalAudit.mode,
+      nora_memory_claim_final_reason: noraMemoryClaimFinalAudit.reason,
+      nora_memory_claim_final_had_risky_claim:
+        noraMemoryClaimFinalAudit.originalHadRiskyClaim,
+      nora_memory_claim_final_changed: noraMemoryClaimFinalAudit.finalChanged,
+      nora_memory_claim_final_can_say_saved_now:
+        noraMemoryClaimFinalAudit.canSaySavedNow,
+      nora_memory_claim_final_can_say_recall_existing:
+        noraMemoryClaimFinalAudit.canSayRecallExisting,
+      nora_memory_claim_final_can_say_keep_alive:
+        noraMemoryClaimFinalAudit.canSayKeepAlive,
+      nora_memory_claim_final_warning: noraMemoryClaimFinalAudit.warning,
+      nora_memory_claim_final_summary: noraMemoryClaimFinalAudit.summary,
       memory_day_risk_grounding_mode:
         operationalAnswerGrounding.memoryDayRiskGroundingMode,
       forced_grounded_operational_answer:
