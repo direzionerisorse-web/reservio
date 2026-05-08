@@ -17,6 +17,44 @@ export type NoraOperationalDirectAnswer = {
 
 type MenuDirectContext = "pizzeria" | "degustazione" | "generic";
 
+type DirectAnswerContext =
+  | "menu"
+  | "haccp_temperature"
+  | "customer_complaint"
+  | "briefing"
+  | "director"
+  | "generic";
+
+type DirectTransformType =
+  | "staff"
+  | "printable"
+  | "whatsapp"
+  | "shorter"
+  | "elegant";
+
+type LastDirectAnswerContext = {
+  context: DirectAnswerContext;
+  createdAt: number;
+};
+
+let lastDirectAnswerContext: LastDirectAnswerContext | null = null;
+
+function setLastDirectAnswerContext(context: DirectAnswerContext): void {
+  lastDirectAnswerContext = { context, createdAt: Date.now() };
+}
+
+function getLastDirectAnswerContext(): LastDirectAnswerContext | null {
+  if (!lastDirectAnswerContext) return null;
+
+  const maxAgeMs = 20 * 60 * 1000;
+  if (Date.now() - lastDirectAnswerContext.createdAt > maxAgeMs) {
+    lastDirectAnswerContext = null;
+    return null;
+  }
+
+  return lastDirectAnswerContext;
+}
+
 function normalizeOperationalDirectText(value: unknown): string {
   return String(value || "")
     .normalize("NFD")
@@ -66,7 +104,7 @@ function buildServiceCrisisAnswer(): string {
   return [
     "Io qui farei cosi, subito:",
     "",
-    "1. Vai tu, o mandi la persona piu calma, al tavolo 8: \"Vi ho visti, ci penso io adesso.\"",
+    '1. Vai tu, o mandi la persona piu calma, al tavolo 8: "Vi ho visti, ci penso io adesso."',
     "",
     "2. Non aspetti il cameriere in ritardo: copri tu il primo passaggio o assegni il tavolo a un altro cameriere libero.",
     "",
@@ -74,7 +112,7 @@ function buildServiceCrisisAnswer(): string {
     "",
     "4. Quando arriva il cameriere, non lo correggi in sala. Due parole fuori vista e un compito chiaro: recuperare tono, tempi e presenza.",
     "",
-    "5. Dopo 5 minuti ripassi al tavolo: \"Adesso va meglio?\"",
+    '5. Dopo 5 minuti ripassi al tavolo: "Adesso va meglio?"',
     "",
     "Adesso l'obiettivo non e spiegare il ritardo: e far sentire il tavolo preso in carico.",
   ].join("\n");
@@ -106,7 +144,7 @@ function buildCustomerTableTensionAnswer(): string {
     "",
     "Gli darei una risposta morbida ma guidata:",
     "",
-    "\"Ti tengo il tavolo migliore possibile, pero oggi ti metto leggermente piu comodo rispetto alla cucina, cosi stai meglio.\"",
+    '"Ti tengo il tavolo migliore possibile, pero oggi ti metto leggermente piu comodo rispetto alla cucina, cosi stai meglio."',
     "",
     "La linea e questa:",
     "",
@@ -114,7 +152,7 @@ function buildCustomerTableTensionAnswer(): string {
     "",
     "2. Proteggi l'esperienza del cliente: se l'ultima volta li vicino si e lamentato, ripetere uguale e rischioso.",
     "",
-    "3. Se insiste, glielo dici con calma: \"L'altra volta li vicino alla cucina non era stato ideale, preferisco sistemarti meglio.\"",
+    '3. Se insiste, glielo dici con calma: "L\'altra volta li vicino alla cucina non era stato ideale, preferisco sistemarti meglio."',
     "",
     "4. Internamente lo segnerei come preferenza condizionata: tavolo richiesto se non peggiora comfort, rumore o servizio.",
     "",
@@ -421,6 +459,288 @@ function buildStaffSimpleMenuVersion(context: MenuDirectContext): string {
   ].join("\n");
 }
 
+function buildHaccpTemperatureAlertAnswer(): string {
+  return [
+    "Frigo fuori temperatura: agisci subito, in questo ordine.",
+    "",
+    "1. Verifica la temperatura reale: usa una sonda, non solo il display.",
+    "",
+    "2. Controlla cosa c'è dentro: i prodotti ad alto rischio vanno spostati subito in un altro frigo a temperatura corretta o in abbattitore.",
+    "",
+    "3. Documenta: annota ora, temperatura rilevata e azione fatta. Serve per il registro HACCP.",
+    "",
+    "4. Identifica la causa: porta lasciata aperta, guasto tecnico, sovraccarico. Non lasciare la questione sospesa.",
+    "",
+    "5. Se il frigo è guasto, chiama subito l'assistenza e avvisa il responsabile HACCP.",
+    "",
+    "6. Fino a quando il problema non è chiuso, quel frigo non si usa.",
+    "",
+    "Regola: il dubbio sulla catena del freddo non si risolve a occhio. Se non sei sicuro sulla tenuta dei prodotti, scarta.",
+  ].join("\n");
+}
+
+function buildCustomerComplaintResponseAnswer(): string {
+  return [
+    "Eccola. Risposta al reclamo per attesa, con tono calmo e soluzione concreta.",
+    "",
+    "Versione al tavolo:",
+    '"Mi dispiace per l\'attesa, non è quello che vogliamo per voi. Verifico subito e mi occupo io personalmente del resto della serata."',
+    "",
+    "Versione WhatsApp dopo la serata:",
+    '"Buonasera, siamo dispiaciuti per l\'attesa di questa sera. Non è il servizio che vogliamo darvi. Se vuole, saremo felici di averla nuovamente ospite: scriviamo noi per la prossima prenotazione."',
+    "",
+    "Regola:",
+    "- scuse brevi, senza giustificazioni lunghe",
+    "- soluzione concreta, anche piccola",
+    "- controllo finale: qualcuno torna al tavolo dopo 5 minuti",
+  ].join("\n");
+}
+
+function buildBriefingPreServiceAnswer(): string {
+  return [
+    "Briefing pre-servizio. Leggilo in 30 secondi, poi vai.",
+    "",
+    "SITUAZIONE",
+    "— Controlla prenotazioni aperte, coperti e fasce più cariche.",
+    "— Segnala tavoli delicati: feste, bambini, clienti abituali, richieste particolari.",
+    "— Verifica aree scoperte o punti critici già noti.",
+    "",
+    "SQUADRA",
+    "— Chi copre sala, cucina, bar, accoglienza.",
+    "— Chi è il riferimento se nasce un problema.",
+    "— Eventuali assenze o sostituzioni last minute.",
+    "",
+    "TONO DEL SERVIZIO",
+    "— Ritmo previsto: tranquillo / medio / carico.",
+    "— Punti di attenzione: tavolo difficile, evento, cliente da gestire con cura.",
+    "— Una sola regola da ricordare oggi: ____________________.",
+    "",
+    "CHIUSURA",
+    "— Domande? Chi non ha capito qualcosa lo dice adesso, non durante il servizio.",
+    "— Pronti. Si parte.",
+  ].join("\n");
+}
+
+function buildBriefingByDepartmentAnswer(): string {
+  return [
+    "Briefing diviso per reparto. Un foglio per area, si legge in 20 secondi.",
+    "",
+    "SALA",
+    "— Coperti previsti e fasce calde.",
+    "— Tavoli da presidiare con attenzione.",
+    "— Tono: ____________________.",
+    "— Riferimento per i problemi: ____________________.",
+    "",
+    "CUCINA",
+    "— Piatti del giorno e varianti.",
+    "— Ingredienti da spingere o da non usare.",
+    "— Tempi di uscita: rispettare l'ordine, niente fughe in avanti.",
+    "— Riferimento: ____________________.",
+    "",
+    "BAR",
+    "— Proposte del giorno e cocktail da spingere.",
+    "— Eventuali mancanze o sostituzioni.",
+    "— Riferimento: ____________________.",
+    "",
+    "REGOLA DEL TURNO",
+    "Una sola cosa da tenere in testa oggi: ____________________.",
+  ].join("\n");
+}
+
+function buildDirectorNoLiveContextAnswer(): string {
+  return [
+    "Senza segnali live non ti invento il quadro del locale.",
+    "",
+    "Io partirei da tre controlli, in questo ordine:",
+    "",
+    "1. Coperti e arrivi della prossima fascia.",
+    "2. Area più carica o più delicata.",
+    "3. Criticità aperte: attese, note cliente, HACCP, staff o cucina.",
+    "",
+    "Se vuoi una lettura vera adesso, il primo punto è capire dove rischi di perdere mano: prenotazioni, squadra, servizio o controlli.",
+  ].join("\n");
+}
+
+function buildTransformationForContext(
+  context: DirectAnswerContext,
+  transformType: DirectTransformType,
+): string | null {
+  if (context === "haccp_temperature") {
+    if (transformType === "staff") {
+      return [
+        "Versione per i ragazzi, breve e diretta.",
+        "",
+        "FRIGO FUORI TEMPERATURA — COSA FARE ADESSO",
+        "",
+        "□ Misura la temperatura reale con la sonda",
+        "□ Sposta i prodotti a rischio in un altro frigo",
+        "□ Segna ora, temperatura e cosa hai fatto",
+        "□ Avvisa il responsabile",
+        "□ Non usare quel frigo finché non è risolto",
+        "",
+        "Se non sei sicuro su un prodotto: scarta. Non si discute.",
+      ].join("\n");
+    }
+
+    if (transformType === "printable") {
+      return [
+        "CHECKLIST STAMPABILE — FRIGO FUORI TEMPERATURA",
+        "",
+        "Data: ____________________  Ora rilevazione: ____________________",
+        "Responsabile: ____________________",
+        "",
+        "□ Temperatura display rilevata: ____ °C",
+        "□ Temperatura sonda rilevata: ____ °C",
+        "□ Prodotti ad alto rischio identificati",
+        "□ Prodotti spostati in frigo alternativo o abbattitore",
+        "□ Causa identificata: □ porta aperta  □ guasto  □ sovraccarico  □ altro: ____",
+        "□ Assistenza tecnica chiamata, se guasto: ____________________",
+        "□ Responsabile HACCP avvisato",
+        "□ Registrazione completata nel registro HACCP",
+        "□ Frigo messo fuori uso fino a risoluzione",
+        "",
+        "Prodotti scartati: ____________________",
+        "Prodotti conservati: ____________________",
+        "Note: ____________________",
+        "",
+        "Firma responsabile: ____________________________",
+      ].join("\n");
+    }
+
+    if (transformType === "whatsapp") {
+      return [
+        "Messaggio per il responsabile:",
+        "",
+        "⚠️ Frigo [nome/numero] fuori temperatura: rilevata __°C alle __:__.",
+        "Prodotti spostati. Causa: [da verificare].",
+        "Frigo fermo fino a risoluzione.",
+        "Attendo istruzioni.",
+      ].join("\n");
+    }
+
+    if (transformType === "shorter") {
+      return [
+        "Frigo fuori temperatura: sonda, sposta prodotti, documenta, avvisa responsabile, frigo fermo.",
+        "Se hai dubbi su un prodotto: scarta.",
+      ].join("\n");
+    }
+  }
+
+  if (context === "customer_complaint") {
+    if (transformType === "whatsapp") {
+      return [
+        "Versione WhatsApp:",
+        "",
+        '"Buonasera, siamo dispiaciuti per l\'attesa di questa sera. Non è il servizio che vogliamo darvi. Se vuole, saremo felici di averla nuovamente ospite: scriviamo noi per la prossima prenotazione."',
+      ].join("\n");
+    }
+
+    if (transformType === "shorter") {
+      return [
+        "Versione breve:",
+        "",
+        '"Mi dispiace per l\'attesa. Verifico subito e mi occupo io del resto della serata."',
+      ].join("\n");
+    }
+
+    if (transformType === "elegant") {
+      return [
+        "Versione più elegante:",
+        "",
+        '"La ringraziamo per la pazienza di questa sera. Siamo dispiaciuti per i tempi di attesa: non rispecchiano lo standard che vogliamo offrire. Sarà nostra cura far sì che la prossima visita sia all\'altezza delle sue aspettative."',
+      ].join("\n");
+    }
+
+    if (transformType === "staff") {
+      return [
+        "Per i ragazzi: sequenza reclamo attesa.",
+        "",
+        "1. Ascolta senza interrompere.",
+        '2. Di\': "Mi dispiace, me ne occupo io adesso."',
+        "3. Porta qualcosa di concreto: acqua, pane o un gesto visibile.",
+        '4. Torna dopo 5 minuti: "Adesso va meglio?"',
+        "5. Non discutere in sala. Mai.",
+      ].join("\n");
+    }
+  }
+
+  if (context === "briefing") {
+    if (transformType === "shorter") {
+      return [
+        "Brevissimo, 30 secondi:",
+        "",
+        "Situazione: coperti, tavoli caldi, punti critici.",
+        "Squadra: chi copre cosa, chi è il riferimento.",
+        "Regola del turno: una sola cosa da tenere in testa.",
+        "Pronti. Si parte.",
+      ].join("\n");
+    }
+
+    if (transformType === "whatsapp") {
+      return [
+        "Versione WhatsApp per i ragazzi:",
+        "",
+        "📋 Briefing pre-servizio",
+        "",
+        "Situazione: controlla prenotazioni e fasce calde.",
+        "Squadra: ogni reparto sa cosa copre.",
+        "Tono: ____________________.",
+        "Regola oggi: ____________________.",
+        "",
+        "Pronti alle ____:____. Chi ha dubbi scrive adesso.",
+      ].join("\n");
+    }
+
+    if (transformType === "staff") {
+      return buildBriefingByDepartmentAnswer();
+    }
+
+    if (transformType === "printable") {
+      return [
+        "BRIEFING STAMPABILE",
+        "",
+        "Data: ____________________  Servizio: □ Pranzo  □ Cena",
+        "Responsabile: ____________________",
+        "",
+        "SITUAZIONE",
+        "Coperti previsti: ____  Fascia più carica: ____",
+        "Tavoli da presidiare: ____________________",
+        "Note: ____________________",
+        "",
+        "SQUADRA",
+        "Sala: ____________________",
+        "Cucina: ____________________",
+        "Bar: ____________________",
+        "Accoglienza: ____________________",
+        "Riferimento problemi: ____________________",
+        "",
+        "TONO E PRIORITÀ",
+        "Ritmo previsto: □ Tranquillo  □ Medio  □ Carico",
+        "Punto di attenzione: ____________________",
+        "Regola del turno: ____________________",
+        "",
+        "Firma responsabile: ____________________________",
+      ].join("\n");
+    }
+  }
+
+  if (context === "director" && transformType === "staff") {
+    return [
+      "Versione per lo staff:",
+      "",
+      "Partiamo dai tre controlli che tengono il servizio in mano:",
+      "",
+      "1. Arrivi e coperti della prossima fascia.",
+      "2. Area più carica o più delicata.",
+      "3. Criticità aperte: attese, note cliente, HACCP, squadra o cucina.",
+      "",
+      "Ognuno controlla il proprio reparto e segnala subito quello che può farci perdere ritmo.",
+    ].join("\n");
+  }
+
+  return null;
+}
+
 export function buildNoraOperationalDirectAnswer(args: {
   userMessage: string;
   previousUserMessage?: string | null;
@@ -429,6 +749,211 @@ export function buildNoraOperationalDirectAnswer(args: {
   const previous = normalizeOperationalDirectText(args.previousUserMessage);
 
   if (!current) return off("empty_message");
+
+  const wantsStaffVersion = hasAny(current, [
+    "per i ragazzi",
+    "per lo staff",
+    "versione staff",
+    "per la sala",
+    "per la cucina",
+    "spiegalo allo staff",
+    "spiegala allo staff",
+    "piu semplice",
+    "più semplice",
+    "semplifica",
+    "semplificata",
+  ]);
+
+  const wantsPrintable =
+    hasAny(current, [
+      "stampabile",
+      "checklist stampabile",
+      "fammi la checklist",
+      "fammi la tabella",
+      "falla stampabile",
+      "preparami la checklist",
+      "tabella stampabile",
+      "preparami la tabella",
+    ]) ||
+    (hasAny(current, ["stampa"]) &&
+      hasAny(current, ["checklist", "tabella", "briefing", "menu", "food cost", "pizzeria", "cucina", "margine"]));
+
+  const wantsWhatsapp = hasAny(current, [
+    "whatsapp",
+    "mandamela",
+    "mandalo",
+    "mandamelo",
+    "mandamela in whatsapp",
+    "mandamelo in whatsapp",
+    "manda ai ragazzi",
+  ]);
+
+  const wantsShorter = hasAny(current, [
+    "piu corta",
+    "più corta",
+    "piu corto",
+    "più corto",
+    "corta",
+    "breve",
+    "brevissima",
+    "30 secondi",
+    "20 secondi",
+  ]);
+
+  const wantsElegant = hasAny(current, [
+    "piu elegante",
+    "più elegante",
+    "elegante",
+    "formale",
+    "piu formale",
+    "più formale",
+  ]);
+
+  const transformType: DirectTransformType | null = wantsStaffVersion
+    ? "staff"
+    : wantsPrintable
+      ? "printable"
+      : wantsWhatsapp
+        ? "whatsapp"
+        : wantsShorter
+          ? "shorter"
+          : wantsElegant
+            ? "elegant"
+            : null;
+
+  const lastContext = getLastDirectAnswerContext();
+
+  if (transformType && lastContext) {
+    const transformed = buildTransformationForContext(
+      lastContext.context,
+      transformType,
+    );
+
+    if (transformed) {
+      return on(
+        "service_crisis",
+        `transformation_${transformType}_on_${lastContext.context}`,
+        transformed,
+        `Trasformazione ${transformType} su contesto ${lastContext.context}.`,
+      );
+    }
+  }
+
+  if (
+    hasAny(current, ["frigo", "frigorifero", "abbattitore", "cella"]) &&
+    hasAny(current, [
+      "fuori temperatura",
+      "temperatura sbagliata",
+      "non raffredda",
+      "troppo caldo",
+      "fuori range",
+      "anomalia temperatura",
+      "cosa faccio",
+      "che faccio",
+      "come mi muovo",
+    ])
+  ) {
+    setLastDirectAnswerContext("haccp_temperature");
+
+    return on(
+      "service_crisis",
+      "haccp_temperature_alert_immediate",
+      buildHaccpTemperatureAlertAnswer(),
+      "Frigo fuori temperatura: azione immediata HACCP.",
+    );
+  }
+
+  if (
+    hasAny(current, ["cliente", "ospite"]) &&
+    hasAny(current, [
+      "lamenta",
+      "lamentato",
+      "si lamenta",
+      "reclamo",
+      "reclama",
+      "aspettato troppo",
+      "attesa troppo",
+      "non e contento",
+      "non è contento",
+      "arrabbiato",
+      "deluso",
+      "insoddisfatto",
+    ]) &&
+    hasAny(current, [
+      "preparami",
+      "prepara",
+      "risposta",
+      "cosa gli dico",
+      "come rispondo",
+      "cosa dico",
+      "aiutami",
+      "dammi",
+    ])
+  ) {
+    setLastDirectAnswerContext("customer_complaint");
+
+    return on(
+      "customer_table_tension",
+      "customer_complaint_response_request",
+      buildCustomerComplaintResponseAnswer(),
+      "Reclamo cliente: risposta pronta al tavolo e WhatsApp.",
+    );
+  }
+
+  if (
+    hasAny(current, ["briefing", "pre servizio", "pre-servizio", "prima del servizio"]) &&
+    hasAny(current, [
+      "preparami",
+      "fammi",
+      "prepara",
+      "fai",
+      "costruisci",
+      "dimmi",
+      "cosa dico",
+      "cosa diciamo",
+    ])
+  ) {
+    const wantsByDepartment = hasAny(current, [
+      "dividi",
+      "diviso",
+      "per reparto",
+      "sala cucina",
+      "cucina bar",
+      "sala bar",
+      "sala cucina bar",
+      "per area",
+    ]);
+
+    setLastDirectAnswerContext("briefing");
+
+    return on(
+      "service_crisis",
+      "briefing_pre_service_request",
+      wantsByDepartment
+        ? buildBriefingByDepartmentAnswer()
+        : buildBriefingPreServiceAnswer(),
+      "Briefing pre-servizio prodotto direttamente.",
+    );
+  }
+
+  if (
+    hasAny(current, [
+      "cosa vedi adesso nel locale",
+      "cosa vedi nel locale",
+      "cosa vedi adesso",
+      "da dove parto",
+      "dove parto",
+    ])
+  ) {
+    setLastDirectAnswerContext("director");
+
+    return on(
+      "service_crisis",
+      "director_no_live_context_question",
+      buildDirectorNoLiveContextAnswer(),
+      "Domanda di regia locale senza contesto live sufficiente.",
+    );
+  }
 
   const hasImmediateTime = hasAny(current, [
     "stasera",
@@ -473,11 +998,13 @@ export function buildNoraOperationalDirectAnswer(args: {
     asksOwnerMove &&
     !hasMoneyOrContract
   ) {
+    setLastDirectAnswerContext("generic");
+
     return on(
       "mixed_service_employment_boundary",
       "immediate_hiring_word_without_payroll_request",
       buildMixedServiceEmploymentBoundaryAnswer(),
-      "Domanda mista tra copertura del servizio e possibile assunzione: mossa prudente ora, contratto dopo.",
+      "Domanda mista tra copertura del servizio e possibile assunzione.",
     );
   }
 
@@ -487,11 +1014,13 @@ export function buildNoraOperationalDirectAnswer(args: {
     hasAny(current, ["cameriere", "staff", "sala", "servizio"]) &&
     (hasImmediateTime || asksOwnerMove)
   ) {
+    setLastDirectAnswerContext("generic");
+
     return on(
       "service_crisis",
       "live_table_staff_delay_owner_move",
       buildServiceCrisisAnswer(),
-      "Crisi viva di sala: tavolo nervoso, ritardo staff, azione immediata.",
+      "Crisi viva di sala: tavolo nervoso, ritardo staff.",
     );
   }
 
@@ -501,11 +1030,13 @@ export function buildNoraOperationalDirectAnswer(args: {
     hasAny(current, ["provo", "nuovo", "metto", "do la responsabilita", "faccio fare"]) &&
     asksOwnerMove
   ) {
+    setLastDirectAnswerContext("generic");
+
     return on(
       "mixed_role_trial",
       "immediate_role_trial_with_structural_weight",
       buildMixedRoleTrialAnswer(),
-      "Prova ruolo durante il servizio: confine operativo/strategico con perimetro stretto.",
+      "Prova ruolo durante il servizio.",
     );
   }
 
@@ -516,11 +1047,13 @@ export function buildNoraOperationalDirectAnswer(args: {
     hasAny(current, ["cucina", "lamentato", "lamenta", "ultima volta", "l ultima volta"]) &&
     (asksOwnerMove || hasAny(current, ["che faccio", "come mi muovo"]))
   ) {
+    setLastDirectAnswerContext("generic");
+
     return on(
       "customer_table_tension",
       "recurring_table_preference_conflicts_with_lived_complaint",
       buildCustomerTableTensionAnswer(),
-      "Preferenza tavolo ricorrente in tensione con comfort cliente gia osservato.",
+      "Preferenza tavolo ricorrente in tensione con comfort cliente.",
     );
   }
 
@@ -531,11 +1064,13 @@ export function buildNoraOperationalDirectAnswer(args: {
     hasAny(current, ["fammi", "preparami", "creami", "costruisci", "voglio"]) &&
     hasAny(current, ["sabato", "sera", "stasera"])
   ) {
+    setLastDirectAnswerContext("menu");
+
     return on(
       "menu_margin_build",
       "owner_asks_real_menu_proposal_with_margin",
       buildMenuMarginAnswer(),
-      "Richiesta reale di menu: produrre una traccia, non chiedere il singolo piatto.",
+      "Richiesta reale di menu con margine.",
     );
   }
 
@@ -574,19 +1109,9 @@ export function buildNoraOperationalDirectAnswer(args: {
       ? "degustazione"
       : "generic";
 
-  const wantsPrintableTable =
-    hasAny(current, [
-      "tabella stampabile",
-      "fammi la tabella",
-      "falla stampabile",
-      "versione stampabile",
-      "stampabile",
-      "preparami la tabella",
-    ]) ||
-    (hasAny(current, ["stampa"]) &&
-      hasAny(current, ["tabella", "menu", "food cost", "pizzeria", "cucina", "margine"]));
+  if (wantsPrintable && previousMenuContext) {
+    setLastDirectAnswerContext("menu");
 
-  if (wantsPrintableTable && previousMenuContext) {
     return on(
       "menu_margin_build",
       "printable_table_followup",
@@ -595,52 +1120,29 @@ export function buildNoraOperationalDirectAnswer(args: {
         : menuDirectContext === "degustazione"
           ? buildPrintableDegustazioneFoodCostTable()
           : buildPrintableGenericFoodCostTable(),
-      "Tabella stampabile prodotta direttamente dal contesto menu precedente.",
+      "Tabella stampabile prodotta dal contesto menu.",
     );
   }
 
-  const wantsCustomerVersion = hasAny(current, [
-    "whatsapp",
-    "mandamela in whatsapp",
-    "mandalo in whatsapp",
-    "mandala in whatsapp",
-    "versione cliente",
-    "per il cliente",
-    "messaggio cliente",
-    "da mandare al cliente",
-    "scrivila per il cliente",
-    "scrivilo per il cliente",
-  ]);
+  if (wantsWhatsapp && previousMenuContext) {
+    setLastDirectAnswerContext("menu");
 
-  if (wantsCustomerVersion && previousMenuContext) {
     return on(
       "menu_margin_build",
       "customer_menu_version_followup",
       buildCustomerMenuMessage(menuDirectContext),
-      "Versione cliente/WhatsApp prodotta direttamente dal contesto menu precedente.",
+      "Versione WhatsApp cliente dal contesto menu.",
     );
   }
 
-  const wantsStaffSimpleVersion = hasAny(current, [
-    "piu semplice",
-    "più semplice",
-    "semplifica",
-    "semplificata",
-    "versione staff",
-    "per lo staff",
-    "per i ragazzi",
-    "per la sala",
-    "per la cucina",
-    "spiegala allo staff",
-    "spiegalo allo staff",
-  ]);
+  if (wantsStaffVersion && previousMenuContext) {
+    setLastDirectAnswerContext("menu");
 
-  if (wantsStaffSimpleVersion && previousMenuContext) {
     return on(
       "menu_margin_build",
       "staff_simple_menu_followup",
       buildStaffSimpleMenuVersion(menuDirectContext),
-      "Versione semplice/staff prodotta direttamente dal contesto menu precedente.",
+      "Versione staff dal contesto menu.",
     );
   }
 
@@ -648,11 +1150,13 @@ export function buildNoraOperationalDirectAnswer(args: {
     previousMenuContext &&
     hasAny(current, ["fammi", "preparami", "ok", "vai", "procedi"])
   ) {
+    setLastDirectAnswerContext("menu");
+
     return on(
       "menu_margin_build",
       "short_followup_to_menu_margin_request",
       buildMenuMarginAnswer(),
-      "Follow-up corto su menu con margine: produrre una traccia.",
+      "Follow-up corto su menu.",
     );
   }
 
