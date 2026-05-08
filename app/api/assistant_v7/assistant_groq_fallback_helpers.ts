@@ -1089,11 +1089,9 @@ function buildHospitalityKnowledgeFallbackAnswer(args: {
   }
 
   return [
-    `Sì, su ${topic} ti posso aiutare in modo pratico.`,
-    "",
     detected.wantsWeb
-      ? "Se il web è disponibile, lo userei come confronto esterno. Intanto ti do una base operativa seria, senza aspettare."
-      : "Ti do una base operativa da ristoratore, non una teoria da manuale.",
+      ? `Su ${topic} partirei da fonti solide come confronto, ma la risposta deve restare applicabile al locale.`
+      : `Su ${topic} ho una linea chiara. Te la do operativa, senza passare dal manuale.`,
     "",
     "Regole da tenere come bussola:",
     "1. Il cliente deve sentirsi visto prima ancora che servito.",
@@ -1122,11 +1120,9 @@ function buildGeneralKnowledgeFallbackAnswer(args: {
   const detected = detectGeneralKnowledgeOrResearchIntent(args);
 
   return [
-    "Ok. Ho capito la richiesta: ti dò una risposta pratica, ed efficae.",
-    "",
     detected.wantsWeb
-      ? "Qui il web può essere utile come confronto, ma la risposta deve restare applicabile al locale."
-      : "Ti do subito una base concreta, poi la rifiniamo se serve.",
+      ? "Il web lo uso come confronto, ma parto già da quello che so applicare al locale."
+      : "Partiamo dal concreto.",
     "",
     "Io la imposterei così:",
     "",
@@ -2068,11 +2064,44 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     ].join("\n");
   }
 
-  return [
-    "Mettiamo ordine: prima capisco il risultato che vuoi ottenere, poi lo trasformo nel formato più utile.",
-    "",
-    "Posso trasformare questa richiesta in una procedura interna, un consiglio operativo, un messaggio cliente, una ricerca fonti o un piano di lavoro.",
-    "",
-    "Dimmi solo il risultato finale che vuoi ottenere.",
-  ].join("\n");
+  function buildNoraConversationalFallback(args: {
+  userMessage: string;
+}): string {
+  const text = normalizeFallbackText(args.userMessage || "");
+
+  // Urgenza di servizio live
+  if (
+    hasAny(text, ["stasera", "adesso", "ora", "subito", "questo momento", "turno"]) &&
+    hasAny(text, ["tavolo", "sala", "squadra", "cliente", "problema", "situazione", "cucina"])
+  ) {
+    return "Dimmi il punto che ti pesa di più adesso e lo stringiamo insieme.";
+  }
+
+  // Domanda strategica o gestionale
+  if (
+    hasAny(text, ["responsabile", "assumo", "capo sala", "ruolo", "gerarchia", "struttura"])
+  ) {
+    return "Prima di darti una linea, dimmi il contesto: stai decidendo adesso o hai tempo per ragionarci bene?";
+  }
+
+  // Domanda su menu o food cost senza reparto
+  if (hasAny(text, ["menu", "carta", "food cost", "margine", "piatto"])) {
+    return "Ok, lavoriamo sul menu. Dimmi il reparto — cucina, pizzeria, bar o banqueting — e ti preparo subito una prima traccia.";
+  }
+
+  // Domanda su staff o turni senza fascia
+  if (hasAny(text, ["turni", "squadra", "staff", "personale", "copertura", "planning"])) {
+    return "Guardiamo la squadra insieme. Dimmi la fascia che ti preoccupa di più o il reparto scoperto.";
+  }
+
+  // Domanda su cliente o comunicazione
+  if (hasAny(text, ["cliente", "clienti", "messaggio", "whatsapp", "rispondo", "reclamo"])) {
+    return "Ti preparo una risposta concreta. Dimmi il caso specifico — reclamo, conferma, annullo o altro — e lo chiudiamo subito.";
+  }
+
+  // Fallback finale pulito
+  return "Dimmi il punto e ci andiamo subito.";
+}
+
+  return buildNoraConversationalFallback({ userMessage });
 }
