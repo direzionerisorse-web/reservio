@@ -89,6 +89,44 @@ type HandleFlowsArgs = {
   operations?: OperatorOperationsMetaLike;
 };
 
+function isCustomerComplaintResponseMessage(message: string): boolean {
+  const text = String(message || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!text) return false;
+
+  const hasComplaint =
+    text.includes("cliente") ||
+    text.includes("ospite") ||
+    text.includes("reclamo") ||
+    text.includes("lamenta") ||
+    text.includes("lamentato") ||
+    text.includes("si lamenta") ||
+    text.includes("arrabbiato") ||
+    text.includes("deluso") ||
+    text.includes("insoddisfatto") ||
+    text.includes("aspettato troppo") ||
+    text.includes("attesa troppo") ||
+    text.includes("atteso troppo");
+
+  const wantsReply =
+    text.includes("preparami") ||
+    text.includes("prepara") ||
+    text.includes("risposta") ||
+    text.includes("messaggio") ||
+    text.includes("whatsapp") ||
+    text.includes("come rispondo") ||
+    text.includes("cosa gli dico") ||
+    text.includes("cosa dico");
+
+  return hasComplaint && wantsReply;
+}
+
 function normalizeUiPath(v?: string | null) {
   return String(v || "").trim().toLowerCase();
 }
@@ -1744,6 +1782,10 @@ async function startReservationCancelFlow(
     );
   }
 
+  if (isCustomerComplaintResponseMessage(args.userMessage)) {
+    return null;
+  }
+
   if (!args.draft) {
     return buildSimpleReply(
       "Dimmi almeno il nome o il telefono della prenotazione da annullare e proseguo.",
@@ -1823,6 +1865,10 @@ async function startReservationModifyFlow(
       "⚠️ Non riesco a modificare la prenotazione perché manca il restaurantId.",
       args.reply,
     );
+  }
+
+    if (isCustomerComplaintResponseMessage(args.userMessage)) {
+    return null;
   }
 
   if (!args.draft) {
