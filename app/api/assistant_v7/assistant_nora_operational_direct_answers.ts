@@ -4,6 +4,9 @@ export type NoraOperationalDirectAnswerKind =
   | "customer_table_tension"
   | "menu_margin_build"
   | "mixed_service_employment_boundary"
+  | "event_birthday_plan"
+  | "department_reorder"
+  | "staff_shortage"
   | "off";
 
 export type NoraOperationalDirectAnswer = {
@@ -22,6 +25,9 @@ type DirectAnswerContext =
   | "haccp_temperature"
   | "customer_complaint"
   | "briefing"
+  | "event_birthday"
+  | "bar_reorder"
+  | "staff_shortage"
   | "director"
   | "generic";
 
@@ -30,7 +36,9 @@ type DirectTransformType =
   | "printable"
   | "whatsapp"
   | "shorter"
-  | "elegant";
+  | "elegant"
+  | "manager"
+  | "priority";
 
 type LastDirectAnswerContext = {
   context: DirectAnswerContext;
@@ -546,7 +554,330 @@ function buildBriefingByDepartmentAnswer(): string {
     "Una sola cosa da tenere in testa oggi: ____________________.",
   ].join("\n");
 }
+function buildBirthdayEventPlanAnswer(): string {
+  return [
+    "Per 25 persone non allargherei troppo: farei una festa semplice, ordinata e facile da servire.",
+    "",
+    "Linea che userei:",
+    "",
+    "1. Formula chiara",
+    "Meglio una proposta unica con 2 o 3 varianti controllate: adulti, bambini, eventuali intolleranze.",
+    "",
+    "2. Menu furbo",
+    "Antipasti condivisi o aperitivo rinforzato, un primo o pizza/portata principale, torta gestita bene, bevande definite prima.",
+    "",
+    "3. Sala",
+    "Un’area dedicata, tavolo torta già previsto, passaggio camerieri semplice e un responsabile unico per il cliente.",
+    "",
+    "4. Cucina",
+    "Preparazioni anticipate, poche uscite, niente piatti che bloccano la linea. Per 25 persone il rischio non è il piatto: è il ritmo.",
+    "",
+    "5. Prezzo",
+    "Io farei prezzo a persona, con cosa è incluso e cosa resta extra. Così eviti discussioni a fine festa.",
+    "",
+    "Prima mossa: bloccherei area, orario, formula menu e torta. Poi preparerei una scheda operativa per sala e cucina.",
+  ].join("\n");
+}
 
+function buildBirthdayEventOpsSheetAnswer(): string {
+  return [
+    "Eccola. Scheda operativa festa, pronta per sala e cucina.",
+    "",
+    "SCHEDA OPERATIVA - COMPLEANNO 25 PERSONE",
+    "",
+    "Data: ____________________  Orario arrivo: ____________________",
+    "Nome cliente: ____________________  Telefono: ____________________",
+    "Persone: 25  Bambini: ____  Adulti: ____",
+    "Area assegnata: ____________________",
+    "Responsabile sala: ____________________",
+    "Responsabile cucina: ____________________",
+    "",
+    "SALA",
+    "□ Area preparata prima dell’arrivo",
+    "□ Tavolo torta previsto",
+    "□ Tavolo regali / appoggio previsto",
+    "□ Sedute bambini controllate",
+    "□ Referente cliente identificato",
+    "□ Timing torta concordato",
+    "□ Bevande extra spiegate prima",
+    "",
+    "CUCINA",
+    "□ Menu confermato",
+    "□ Intolleranze / allergie verificate",
+    "□ Preparazioni anticipate",
+    "□ Uscite principali programmate",
+    "□ Torta gestita con sala",
+    "□ Extra non previsti da confermare prima di uscire",
+    "",
+    "TIMING",
+    "Arrivo ospiti: ____",
+    "Prima uscita: ____",
+    "Portata principale: ____",
+    "Torta: ____",
+    "Chiusura prevista: ____",
+    "",
+    "NOTE CLIENTE",
+    "____________________________________________________________",
+    "____________________________________________________________",
+    "",
+    "Regola: una persona parla col cliente, non cinque. La festa deve sembrare semplice anche quando dietro è organizzata.",
+  ].join("\n");
+}
+
+function buildBirthdayEventCustomerWhatsappAnswer(): string {
+  return [
+    "Eccola in versione WhatsApp cliente.",
+    "",
+    "Ciao! Per il compleanno da 25 persone io imposterei una formula semplice e ordinata, così la festa resta piacevole e il servizio scorre bene.",
+    "",
+    "Ti proporrei:",
+    "• area dedicata o tavoli vicini",
+    "• menu concordato prima",
+    "• gestione torta e momento auguri",
+    "• bevande incluse o extra definite in anticipo",
+    "• attenzione a bambini, allergie o richieste particolari",
+    "",
+    "Per chiuderla bene mi servono solo questi dati:",
+    "1. data e orario",
+    "2. numero adulti e bambini",
+    "3. torta portata da voi o preparata da noi",
+    "4. eventuali allergie o intolleranze",
+    "",
+    "Da lì ti preparo una proposta chiara con cosa è incluso e prezzo a persona.",
+  ].join("\n");
+}
+
+function buildBirthdayEventStaffVersionAnswer(): string {
+  return [
+    "Versione staff, semplice.",
+    "",
+    "COMPLEANNO 25 PERSONE - COSA TENERE IN TESTA",
+    "",
+    "SALA",
+    "1. Un solo referente parla col cliente.",
+    "2. Area pronta prima dell’arrivo.",
+    "3. Torta e auguri non si improvvisano: orario concordato.",
+    "4. Bambini, passeggini e regali vanno gestiti subito.",
+    "",
+    "CUCINA",
+    "1. Menu semplice, poche uscite.",
+    "2. Preparazioni anticipate.",
+    "3. Allergie e intolleranze controllate prima.",
+    "4. Extra solo se confermati dal responsabile.",
+    "",
+    "Regola del servizio:",
+    "la festa deve sembrare fluida. Se qualcosa cambia, sala e cucina si parlano prima, non davanti al cliente.",
+  ].join("\n");
+}
+
+function buildBarWeekendReorderAnswer(): string {
+  return [
+    "Per il bar prima del weekend partirei dalle cose che ti bloccano il servizio, non da una lista infinita.",
+    "",
+    "RIORDINO BAR - PRIMA DEL WEEKEND",
+    "",
+    "Urgente da controllare:",
+    "1. Acqua naturale e frizzante",
+    "2. Bibite principali",
+    "3. Birre più vendute",
+    "4. Vino al calice / bollicine",
+    "5. Caffè, latte, zucchero, bicchieri e tovagliolini",
+    "",
+    "Aperitivo e servizio:",
+    "1. Ghiaccio",
+    "2. Agrumi",
+    "3. Toniche e soda",
+    "4. Bitter, vermouth, gin base",
+    "5. Patatine, olive, snack o accompagnamenti",
+    "",
+    "Da verificare:",
+    "1. Scorte magazzino reale",
+    "2. Prodotti aperti",
+    "3. Scadenze corte",
+    "4. Extra per eventi o tavoli grandi",
+    "",
+    "Io farei così: prima blocchi le mancanze che fermano il servizio, poi sistemi le cose di immagine. Il weekend si perde più spesso per ghiaccio, acqua, birra e bicchieri che per prodotti speciali.",
+  ].join("\n");
+}
+
+function buildBarReorderStaffAnswer(): string {
+  return [
+    "Versione per i ragazzi.",
+    "",
+    "RIORDINO BAR - CONTROLLO VELOCE",
+    "",
+    "□ Acqua naturale",
+    "□ Acqua frizzante",
+    "□ Bibite principali",
+    "□ Birre più vendute",
+    "□ Vino al calice",
+    "□ Bollicine",
+    "□ Ghiaccio",
+    "□ Agrumi",
+    "□ Toniche / soda",
+    "□ Caffè / latte / zucchero",
+    "□ Bicchieri",
+    "□ Tovagliolini",
+    "□ Snack aperitivo",
+    "",
+    "Segnare subito:",
+    "□ cosa manca",
+    "□ cosa è sotto scorta",
+    "□ cosa è aperto ma quasi finito",
+    "",
+    "Regola: prima le cose che bloccano il servizio, poi il resto.",
+  ].join("\n");
+}
+
+function buildBarReorderPrintableChecklistAnswer(): string {
+  return [
+    "CHECKLIST STAMPABILE - RIORDINO BAR WEEKEND",
+    "",
+    "Data: ____________________",
+    "Responsabile: ____________________",
+    "",
+    "BLOCCANTI SERVIZIO",
+    "□ Acqua naturale",
+    "□ Acqua frizzante",
+    "□ Bibite principali",
+    "□ Birre più vendute",
+    "□ Ghiaccio",
+    "□ Bicchieri",
+    "□ Tovagliolini",
+    "",
+    "APERITIVO",
+    "□ Agrumi",
+    "□ Toniche",
+    "□ Soda",
+    "□ Bitter",
+    "□ Vermouth",
+    "□ Gin base",
+    "□ Snack",
+    "□ Olive / patatine / accompagnamenti",
+    "",
+    "CAFFETTERIA",
+    "□ Caffè",
+    "□ Latte",
+    "□ Zucchero",
+    "□ Palette",
+    "□ Tazze / bicchieri asporto",
+    "",
+    "VINI E BOLLICINE",
+    "□ Vino bianco",
+    "□ Vino rosso",
+    "□ Bollicine",
+    "□ Bottiglie aperte controllate",
+    "",
+    "DA CONTROLLARE",
+    "□ Scadenze corte",
+    "□ Prodotti aperti",
+    "□ Sotto scorta",
+    "□ Extra per eventi",
+    "",
+    "Note ordine:",
+    "____________________________________________________________",
+    "____________________________________________________________",
+    "",
+    "Firma responsabile: ____________________________",
+  ].join("\n");
+}
+
+function buildBarReorderPriorityAnswer(): string {
+  return [
+    "Lo dividerei così.",
+    "",
+    "URGENTE",
+    "1. Ghiaccio",
+    "2. Acqua naturale e frizzante",
+    "3. Bibite principali",
+    "4. Birre più vendute",
+    "5. Bicchieri e tovagliolini",
+    "6. Caffè, latte e zucchero",
+    "",
+    "DA CONTROLLARE",
+    "1. Toniche, soda e agrumi",
+    "2. Vino al calice e bollicine",
+    "3. Snack aperitivo",
+    "4. Bottiglie aperte",
+    "5. Scadenze corte",
+    "6. Extra per eventi o tavoli grandi",
+    "",
+    "Regola: urgente è tutto ciò che ferma il servizio. Da controllare è ciò che peggiora l’esperienza ma non blocca subito il bar.",
+  ].join("\n");
+}
+
+function buildStaffShortageFullRoomAnswer(): string {
+  return [
+    "Con sala piena e una persona in meno non allargherei il servizio: lo stringerei.",
+    "",
+    "Mossa pratica:",
+    "",
+    "1. Taglia il superfluo",
+    "Niente passaggi eleganti inutili. Priorità a accoglienza, comande, uscita piatti e tavoli caldi.",
+    "",
+    "2. Dividi la sala in zone più piccole",
+    "Meglio poche zone chiare che tutti che corrono dappertutto.",
+    "",
+    "3. Dai un referente unico",
+    "Una persona controlla ritmo, attese e tavoli delicati. Non deve servire tutto: deve vedere tutto.",
+    "",
+    "4. Proteggi accoglienza e prime comande",
+    "Se perdi l’ingresso o la prima attesa, il servizio si sporca subito.",
+    "",
+    "5. Avvisa cucina e bar",
+    "Devono sapere che la sala è corta: uscite ordinate, niente picchi inutili, comunicazione se qualcosa rallenta.",
+    "",
+    "Regola: stasera non devi fare il servizio più bello. Devi fare un servizio pulito, leggibile e senza tavoli dimenticati.",
+  ].join("\n");
+}
+
+function buildStaffShortageManagerMessageAnswer(): string {
+  return [
+    "Messaggio per il responsabile di sala.",
+    "",
+    "Stasera siamo corti con sala piena. Ti chiedo di tenere il controllo del ritmo, non di coprire tutto tu.",
+    "",
+    "Priorità:",
+    "1. dividere bene le zone",
+    "2. proteggere accoglienza e prime comande",
+    "3. controllare tavoli in attesa",
+    "4. avvisarmi subito se una zona va fuori mano",
+    "5. tenere allineati cucina e bar sui tempi",
+    "",
+    "Tagliamo il superfluo e teniamo il servizio pulito.",
+  ].join("\n");
+}
+
+function buildStaffShortageShortBriefingAnswer(): string {
+  return [
+    "Briefing corto.",
+    "",
+    "Stasera siamo una persona sotto con sala piena.",
+    "Zone chiare, niente corse inutili.",
+    "Priorità: accoglienza, comande, tavoli in attesa, uscita piatti.",
+    "Se una zona si sporca, si segnala subito.",
+    "Meglio servizio semplice e pulito che elegante ma fuori controllo.",
+  ].join("\n");
+}
+
+function buildStaffShortageWhatsappAnswer(): string {
+  return [
+    "Versione WhatsApp per i ragazzi:",
+    "",
+    "Stasera sala piena e siamo una persona sotto.",
+    "",
+    "Regola: zone chiare e servizio pulito.",
+    "",
+    "Priorità:",
+    "• accoglienza veloce",
+    "• prime comande",
+    "• tavoli in attesa",
+    "• uscita piatti ordinata",
+    "• segnalare subito se una zona va fuori ritmo",
+    "",
+    "Niente corse a caso. Ci si parla e si tiene la sala in mano.",
+  ].join("\n");
+}
 function buildDirectorNoLiveContextAnswer(): string {
   return [
     "Senza segnali live non ti invento il quadro del locale.",
@@ -723,7 +1054,99 @@ function buildTransformationForContext(
       ].join("\n");
     }
   }
+  if (context === "event_birthday") {
+    if (transformType === "printable") {
+      return buildBirthdayEventOpsSheetAnswer();
+    }
 
+    if (transformType === "whatsapp") {
+      return buildBirthdayEventCustomerWhatsappAnswer();
+    }
+
+    if (transformType === "staff") {
+      return buildBirthdayEventStaffVersionAnswer();
+    }
+
+    if (transformType === "shorter") {
+      return [
+        "Compleanno 25 persone: formula semplice, area dedicata, menu concordato, torta gestita e prezzo a persona chiaro.",
+        "Prima chiudi data, orario, adulti/bambini, torta e allergie. Poi fai scheda sala/cucina.",
+      ].join("\n");
+    }
+  }
+
+  if (context === "bar_reorder") {
+    if (transformType === "staff") {
+      return buildBarReorderStaffAnswer();
+    }
+
+    if (transformType === "printable") {
+      return buildBarReorderPrintableChecklistAnswer();
+    }
+
+    if (transformType === "priority") {
+      return buildBarReorderPriorityAnswer();
+    }
+
+    if (transformType === "whatsapp") {
+      return [
+        "Versione WhatsApp per i ragazzi:",
+        "",
+        "Controllo bar prima del weekend:",
+        "",
+        "• acqua naturale/frizzante",
+        "• bibite principali",
+        "• birre più vendute",
+        "• ghiaccio",
+        "• agrumi, toniche e soda",
+        "• caffè, latte, zucchero",
+        "• bicchieri e tovagliolini",
+        "• snack aperitivo",
+        "",
+        "Segnate cosa manca, cosa è sotto scorta e cosa è aperto ma quasi finito.",
+      ].join("\n");
+    }
+  }
+
+  if (context === "staff_shortage") {
+    if (transformType === "manager") {
+      return buildStaffShortageManagerMessageAnswer();
+    }
+
+    if (transformType === "shorter") {
+      return buildStaffShortageShortBriefingAnswer();
+    }
+
+    if (transformType === "whatsapp") {
+      return buildStaffShortageWhatsappAnswer();
+    }
+
+    if (transformType === "staff") {
+      return buildStaffShortageShortBriefingAnswer();
+    }
+
+    if (transformType === "printable") {
+      return [
+        "CHECKLIST RAPIDA - SALA PIENA CON PERSONA MANCANTE",
+        "",
+        "Data: ____________________  Servizio: □ Pranzo  □ Cena",
+        "Responsabile: ____________________",
+        "",
+        "□ Zone sala divise",
+        "□ Accoglienza presidiata",
+        "□ Prime comande protette",
+        "□ Tavoli in attesa controllati",
+        "□ Cucina avvisata",
+        "□ Bar avvisato",
+        "□ Tavoli delicati segnati",
+        "□ Superfluo tagliato",
+        "",
+        "Zona più critica: ____________________",
+        "Persona jolly: ____________________",
+        "Note: ____________________",
+      ].join("\n");
+    }
+  }
   if (context === "director" && transformType === "staff") {
     return [
       "Versione per lo staff:",
@@ -774,6 +1197,9 @@ export function buildNoraOperationalDirectAnswer(args: {
       "preparami la checklist",
       "tabella stampabile",
       "preparami la tabella",
+      "scheda operativa",
+      "scheda",
+      "foglio operativo",
     ]) ||
     (hasAny(current, ["stampa"]) &&
       hasAny(current, ["checklist", "tabella", "briefing", "menu", "food cost", "pizzeria", "cucina", "margine"]));
@@ -809,17 +1235,38 @@ export function buildNoraOperationalDirectAnswer(args: {
     "più formale",
   ]);
 
-  const transformType: DirectTransformType | null = wantsStaffVersion
-    ? "staff"
-    : wantsPrintable
-      ? "printable"
-      : wantsWhatsapp
-        ? "whatsapp"
-        : wantsShorter
-          ? "shorter"
-          : wantsElegant
-            ? "elegant"
-            : null;
+  const wantsManagerMessage = hasAny(current, [
+    "responsabile di sala",
+    "al responsabile",
+    "capo sala",
+    "caposala",
+    "manager",
+  ]);
+
+  const wantsPrioritySplit = hasAny(current, [
+    "urgente",
+    "da controllare",
+    "priorita",
+    "priorità",
+    "dividilo",
+    "dividi",
+  ]);
+
+  const transformType: DirectTransformType | null = wantsManagerMessage
+    ? "manager"
+    : wantsPrioritySplit
+      ? "priority"
+      : wantsStaffVersion
+        ? "staff"
+        : wantsPrintable
+          ? "printable"
+          : wantsWhatsapp
+            ? "whatsapp"
+            : wantsShorter
+              ? "shorter"
+              : wantsElegant
+                ? "elegant"
+                : null;
 
   const lastContext = getLastDirectAnswerContext();
 
@@ -956,7 +1403,35 @@ export function buildNoraOperationalDirectAnswer(args: {
       "Domanda di regia locale senza contesto live sufficiente.",
     );
   }
+  if (
+    hasAny(current, ["festa", "compleanno", "evento"]) &&
+    hasAny(current, ["persone", "pax", "25", "venticinque"]) &&
+    hasAny(current, ["consigli", "consiglio", "preparare", "preparami", "devo", "cosa mi consigli"])
+  ) {
+    setLastDirectAnswerContext("event_birthday");
 
+    return on(
+      "event_birthday_plan",
+      "birthday_event_plan_request",
+      buildBirthdayEventPlanAnswer(),
+      "Festa/compleanno: piano operativo diretto.",
+    );
+  }
+
+  if (
+    hasAny(current, ["riordino", "ordine", "scorte", "mancanze"]) &&
+    hasAny(current, ["bar", "banco"]) &&
+    hasAny(current, ["weekend", "fine settimana", "prima del weekend", "sabato", "domenica"])
+  ) {
+    setLastDirectAnswerContext("bar_reorder");
+
+    return on(
+      "department_reorder",
+      "bar_weekend_reorder_request",
+      buildBarWeekendReorderAnswer(),
+      "Riordino bar prima del weekend: lista operativa diretta.",
+    );
+  }
   const hasImmediateTime = hasAny(current, [
     "stasera",
     "questa sera",
@@ -992,6 +1467,29 @@ export function buildNoraOperationalDirectAnswer(args: {
     "30 ore",
     "20 ore",
   ]);
+
+  if (
+    hasAny(current, ["sala piena", "sala carica", "locale pieno", "tutto pieno"]) &&
+    hasAny(current, [
+      "manca una persona",
+      "mi manca una persona",
+      "manca personale",
+      "siamo corti",
+      "sono corto",
+      "copertura",
+      "scoperto",
+    ]) &&
+    (hasImmediateTime || asksOwnerMove || hasAny(current, ["come mi muovo"]))
+  ) {
+    setLastDirectAnswerContext("staff_shortage");
+
+    return on(
+      "staff_shortage",
+      "full_room_staff_shortage_owner_move",
+      buildStaffShortageFullRoomAnswer(),
+      "Sala piena con persona mancante: piano operativo diretto.",
+    );
+  }
 
   if (
     hasImmediateTime &&
