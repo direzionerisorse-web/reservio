@@ -21,6 +21,12 @@ export type NoraWebKnowledgeCandidateDbClient = {
 
 type MethodRecord = Record<string, (...args: unknown[]) => unknown>;
 
+type NoraWebKnowledgeCandidateReviewStatus =
+  | "candidate"
+  | "reviewed"
+  | "rejected"
+  | "superseded";
+
 type NoraWebKnowledgeCandidatePayload = {
   candidate_key: string;
   cache_key: string;
@@ -38,6 +44,13 @@ type NoraWebKnowledgeCandidatePayload = {
   review_status: "candidate";
   updated_at: string;
   last_seen_at: string;
+  seen_count: number;
+};
+
+type ExistingKnowledgeCandidateRow = {
+  candidate_key: string;
+  review_status: NoraWebKnowledgeCandidateReviewStatus | null;
+  seen_count: number | null;
 };
 
 function compactText(value: unknown, max = 500) {
@@ -93,6 +106,56 @@ function readDbError(value: unknown) {
   const record = readRecord(value);
   const error = readRecord(record?.error);
   return error ? compactText(error.message, 180) || "db_write_failed" : null;
+}
+
+function readDbData(value: unknown): unknown {
+  const record = readRecord(value);
+  return record?.data ?? null;
+}
+
+function normalizeReviewStatus(
+  value: unknown,
+): NoraWebKnowledgeCandidateReviewStatus | null {
+  const raw = compactText(value, 40).toLowerCase();
+
+  if (
+    raw === "candidate" ||
+    raw === "reviewed" ||
+    raw === "rejected" ||
+    raw === "superseded"
+  ) {
+    return raw;
+  }
+
+  return null;
+}
+
+function asSafeInteger(value: unknown, fallback = 0) {
+  const numberValue = Number(value);
+  if (!Number.isFinite(numberValue)) return fallback;
+  return Math.max(0, Math.floor(numberValue));
+}
+
+function readExistingKnowledgeCandidateRow(
+  value: unknown,
+): ExistingKnowledgeCandidateRow | null {
+  const record = readRecord(value);
+  if (!record) return null;
+
+  const candidateKey = compactText(record.candidate_key, 120);
+  if (!candidateKey) return null;
+
+  return {
+    candidate_key: candidateKey,
+    review_status: normalizeReviewStatus(record.review_status),
+    seen_count: asSafeInteger(record.seen_count, 0),
+  };
+}
+
+function isHumanReviewedStatus(
+  status: NoraWebKnowledgeCandidateReviewStatus | null,
+) {
+  return status === "reviewed" || status === "rejected" || status === "superseded";
 }
 
 function copySources(sources: NoraWebSourceMeta[]) {
@@ -177,7 +240,106 @@ function buildCandidatePayload(args: {
     review_status: "candidate",
     updated_at: now,
     last_seen_at: now,
+    seen_count: 1,
   };
+}
+
+async function readExistingCandidate(args: {
+  admin: NoraWebKnowledgeCandidateDbClient;
+  candidateKey: string;
+}): Promise<{
+  row: ExistingKnowledgeCandidateRow | null;
+  error: string | null;
+}> {
+  const table = args.admin.from("nora_web_knowledge_candidates");
+  const selected = callMethod(
+    table,
+    "select",
+    "candidate_key,review_status,seen_count",
+  );
+  const filtered = callMethod(selected, "eq", "candidate_key", args.candidateKey);
+  const limited = callMethod(filtered, "limit", 1);
+  const result = await callMethod(limited, "maybeSingle");
+  const error = readDbError(result);
+
+  if (error) {
+    return {
+      row: null,
+      error,
+    };
+  }
+
+  return {
+    row: readExistingKnowledgeCandidateRow(readDbData(result)),
+    error: null,
+  };
+}
+
+async function updateExistingCandidateSeenCount(args: {
+  admin: NoraWebKnowledgeCandidateDbClient;
+  candidateKey: string;
+  seenCount: number;
+}): Promise<string | null> {
+  const now = new Date().toISOString();
+  const table = args.admin.from("nora_web_knowledge_candidates");
+  const updated = callMethod(table, "update", {
+    last_seen_at: now,
+    updated_at: now,
+    seen_count: args.seenCount + 1,
+  });
+  const filtered = callMethod(updated, "eq", "candidate_key", args.candidateKey);
+  const selected = callMethod(filtered, "select", "candidate_key");
+  const result = await callMethod(selected, "maybeSingle");
+
+  return readDbError(result);
+}
+
+async function updateCandidatePayload(args: {
+  admin: NoraWebKnowledgeCandidateDbClient;
+  payload: NoraWebKnowledgeCandidatePayload;
+  seenCount: number;
+}): Promise<string | null> {
+  const table = args.admin.from("nora_web_knowledge_candidates");
+  const updated = callMethod(table, "update", {
+    cache_key: args.payload.cache_key,
+    topic: args.payload.topic,
+    policy_domain: args.payload.policy_domain,
+    policy_lane: args.payload.policy_lane,
+    risk_level: args.payload.risk_level,
+    candidate_kind: args.payload.candidate_kind,
+    title: args.payload.title,
+    summary: args.payload.summary,
+    source_count: args.payload.source_count,
+    source_urls: args.payload.source_urls,
+    source_titles: args.payload.source_titles,
+    source_payload: args.payload.source_payload,
+    review_status: "candidate",
+    updated_at: args.payload.updated_at,
+    last_seen_at: args.payload.last_seen_at,
+    seen_count: args.seenCount + 1,
+  });
+  const filtered = callMethod(
+    updated,
+    "eq",
+    "candidate_key",
+    args.payload.candidate_key,
+  );
+  const selected = callMethod(filtered, "select", "candidate_key");
+  const result = await callMethod(selected, "maybeSingle");
+
+  return readDbError(result);
+}
+
+async function insertCandidatePayload(args: {
+  admin: NoraWebKnowledgeCandidateDbClient;
+  payload: NoraWebKnowledgeCandidatePayload;
+}): Promise<string | null> {
+  const table = args.admin.from("nora_web_knowledge_candidates");
+  const inserted = callMethod(table, "insert", args.payload);
+  const selected = callMethod(inserted, "select", "candidate_key");
+  const result = await callMethod(selected, "maybeSingle");
+
+  return readDbError(result);
 }
 
 export async function writeNoraWebKnowledgeCandidateSoft(args: {
@@ -217,26 +379,80 @@ export async function writeNoraWebKnowledgeCandidateSoft(args: {
   }
 
   try {
-    const table = args.admin.from("nora_web_knowledge_candidates");
-    const upserted = callMethod(table, "upsert", payload, {
-      onConflict: "candidate_key",
+    const existing = await readExistingCandidate({
+      admin: args.admin,
+      candidateKey: payload.candidate_key,
     });
-    const selected = callMethod(upserted, "select", "candidate_key");
-    const result = await callMethod(selected, "maybeSingle");
-    const error = readDbError(result);
 
-    if (error) {
+    if (existing.error) {
       return {
         status: "failed",
         candidateKey: payload.candidate_key,
-        reason: `candidate_write_failed:${error}`,
+        reason: `candidate_lookup_failed:${existing.error}`,
+      };
+    }
+
+    if (existing.row && isHumanReviewedStatus(existing.row.review_status)) {
+      const seenUpdateError = await updateExistingCandidateSeenCount({
+        admin: args.admin,
+        candidateKey: payload.candidate_key,
+        seenCount: existing.row.seen_count ?? 0,
+      });
+
+      if (seenUpdateError) {
+        return {
+          status: "failed",
+          candidateKey: payload.candidate_key,
+          reason: `candidate_seen_update_failed:${seenUpdateError}`,
+        };
+      }
+
+      return {
+        status: "skipped",
+        candidateKey: payload.candidate_key,
+        reason: `candidate_review_locked:${existing.row.review_status}`,
+      };
+    }
+
+    if (existing.row) {
+      const updateError = await updateCandidatePayload({
+        admin: args.admin,
+        payload,
+        seenCount: existing.row.seen_count ?? 0,
+      });
+
+      if (updateError) {
+        return {
+          status: "failed",
+          candidateKey: payload.candidate_key,
+          reason: `candidate_update_failed:${updateError}`,
+        };
+      }
+
+      return {
+        status: "saved",
+        candidateKey: payload.candidate_key,
+        reason: "web_knowledge_candidate_updated",
+      };
+    }
+
+    const insertError = await insertCandidatePayload({
+      admin: args.admin,
+      payload,
+    });
+
+    if (insertError) {
+      return {
+        status: "failed",
+        candidateKey: payload.candidate_key,
+        reason: `candidate_insert_failed:${insertError}`,
       };
     }
 
     return {
       status: "saved",
       candidateKey: payload.candidate_key,
-      reason: "web_knowledge_candidate_saved",
+      reason: "web_knowledge_candidate_inserted",
     };
   } catch {
     return {
