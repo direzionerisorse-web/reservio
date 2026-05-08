@@ -15,6 +15,8 @@ export type NoraOperationalDirectAnswer = {
   summary: string;
 };
 
+type MenuDirectContext = "pizzeria" | "degustazione" | "generic";
+
 function normalizeOperationalDirectText(value: unknown): string {
   return String(value || "")
     .normalize("NFD")
@@ -168,6 +170,257 @@ function buildMixedServiceEmploymentBoundaryAnswer(): string {
   ].join("\n");
 }
 
+function buildPrintablePizzeriaFoodCostTable(): string {
+  return [
+    "Eccola. Tabella operativa pizzeria, pronta da compilare e stampare.",
+    "",
+    "TABELLA FOOD COST PIZZERIA",
+    "Data: ____________________  Servizio: □ Pranzo  □ Cena",
+    "Responsabile: ____________________",
+    "",
+    "| # | Pizza | Costo porzione € | Prezzo vendita € | Food cost % | Margine lordo € | Stato |",
+    "|---|---|---:|---:|---:|---:|---|",
+    "| 1 | Margherita del locale | | | | | □ ok  □ rivedere |",
+    "| 2 | Marinara rinforzata | | | | | □ ok  □ rivedere |",
+    "| 3 | Patate e rosmarino | | | | | □ ok  □ rivedere |",
+    "| 4 | Zucchine e ricotta | | | | | □ ok  □ rivedere |",
+    "| 5 | Salsiccia e cipolla | | | | | □ ok  □ rivedere |",
+    "| 6 | Ortolana di stagione | | | | | □ ok  □ rivedere |",
+    "| 7 | Bianca mortadella dosata | | | | | □ ok  □ rivedere |",
+    "| 8 | Pizza del giorno | | | | | □ ok  □ rivedere |",
+    "",
+    "FORMULA",
+    "Food cost % = Costo porzione ÷ Prezzo vendita × 100",
+    "Target margine pizze base: 22–28%  |  Pizze immagine: fino a 35%",
+    "",
+    "REGOLE DI LINEA",
+    "□ Pesare sempre mozzarella, proteine e topping costosi",
+    "□ Almeno 3 pizze con food cost sotto il 28%",
+    "□ Pizza del giorno: ingredienti da consumare o spingere",
+    "□ Rivedere ogni settimana le voci fuori target",
+    "",
+    "Firma responsabile: ____________________________",
+    "",
+    "Quando inserisci i costi reali, dimmi i numeri e calcolo food cost e margine per ogni pizza.",
+  ].join("\n");
+}
+
+function buildPrintableDegustazioneFoodCostTable(): string {
+  return [
+    "Eccola. Tabella operativa menu degustazione, pronta da compilare.",
+    "",
+    "TABELLA FOOD COST MENU DEGUSTAZIONE",
+    "Data: ____________________  Servizio: □ Pranzo  □ Cena  □ Evento",
+    "Responsabile: ____________________",
+    "Portate: ____  Prezzo menu: € ____",
+    "",
+    "| # | Portata | Piatto | Costo porzione € | Food cost % | Stato |",
+    "|---|---|---|---:|---:|---|",
+    "| 1 | Antipasto | | | | □ ok  □ rivedere |",
+    "| 2 | Primo | | | | □ ok  □ rivedere |",
+    "| 3 | Secondo | | | | □ ok  □ rivedere |",
+    "| 4 | Contorno | | | | □ ok  □ rivedere |",
+    "| 5 | Dolce | | | | □ ok  □ rivedere |",
+    "| — | Totale costo menu | | | | |",
+    "",
+    "FORMULA",
+    "Food cost % portata = Costo porzione ÷ Prezzo menu × 100",
+    "Food cost % totale = Somma costi ÷ Prezzo menu × 100",
+    "Target menu degustazione: 28–33%",
+    "",
+    "REGOLE",
+    "□ Ingredienti costosi solo dove il cliente li vede davvero",
+    "□ Almeno 2 portate con food cost sotto il 25%",
+    "□ Prezzo finale deciso dopo aver visto il totale costi",
+    "□ Porzioni pesate, non a occhio",
+    "",
+    "Firma responsabile: ____________________________",
+    "",
+    "Dimmi i costi reali di ogni portata e chiudo il calcolo.",
+  ].join("\n");
+}
+
+function buildPrintableGenericFoodCostTable(): string {
+  return [
+    "Eccola. Tabella food cost generica, adattabile a qualsiasi reparto.",
+    "",
+    "TABELLA FOOD COST",
+    "Data: ____________________  Reparto: ____________________",
+    "Responsabile: ____________________",
+    "",
+    "| # | Prodotto / Piatto | Ingredienti principali | Costo porzione € | Prezzo vendita € | Food cost % | Margine lordo € | Stato |",
+    "|---|---|---|---:|---:|---:|---:|---|",
+    "| 1 | | | | | | | □ ok  □ rivedere |",
+    "| 2 | | | | | | | □ ok  □ rivedere |",
+    "| 3 | | | | | | | □ ok  □ rivedere |",
+    "| 4 | | | | | | | □ ok  □ rivedere |",
+    "| 5 | | | | | | | □ ok  □ rivedere |",
+    "| 6 | | | | | | | □ ok  □ rivedere |",
+    "",
+    "FORMULA",
+    "Food cost % = Costo porzione ÷ Prezzo vendita × 100",
+    "Margine lordo = Prezzo vendita − Costo porzione",
+    "",
+    "TARGET ORIENTATIVO",
+    "□ Prodotti di margine: 22–28%",
+    "□ Prodotti immagine: fino a 35%",
+    "□ Rivedere ogni settimana le voci fuori target",
+    "",
+    "Firma responsabile: ____________________________",
+    "",
+    "Inserisci prodotti e costi reali, calcolo tutto.",
+  ].join("\n");
+}
+
+function buildCustomerMenuMessage(context: MenuDirectContext): string {
+  if (context === "pizzeria") {
+    return [
+      "Eccola in versione WhatsApp cliente.",
+      "",
+      "🍕 Ciao! Abbiamo preparato una linea pizzeria semplice, curata e pensata per valorizzare ingredienti buoni senza appesantire il menu.",
+      "",
+      "Le proposte principali sono:",
+      "",
+      "• Margherita del locale",
+      "• Marinara rinforzata",
+      "• Patate e rosmarino",
+      "• Zucchine e ricotta",
+      "• Salsiccia e cipolla",
+      "• Ortolana di stagione",
+      "• Bianca con mortadella dosata",
+      "• Pizza del giorno",
+      "",
+      "La Pizza del giorno cambia in base agli ingredienti migliori disponibili e alle preparazioni fresche del servizio.",
+      "",
+      "Quando arrivi, se vuoi, ti consigliamo noi quella più adatta ai tuoi gusti.",
+    ].join("\n");
+  }
+
+  if (context === "degustazione") {
+    return [
+      "Eccola in versione WhatsApp cliente.",
+      "",
+      "🍽️ Ciao! Abbiamo preparato un menu semplice e curato, pensato per valorizzare ingredienti buoni e mantenere una linea pulita dall’inizio alla fine.",
+      "",
+      "Le portate principali sono:",
+      "",
+      "• Antipasto del giorno",
+      "• Primo con base di stagione",
+      "• Secondo con porzione controllata e contorno coerente",
+      "• Dolce al cucchiaio",
+      "",
+      "Il menu può cambiare in base agli ingredienti migliori disponibili e al servizio del giorno.",
+      "",
+      "Quando arrivi, se vuoi, ti consigliamo noi il percorso più adatto ai tuoi gusti.",
+    ].join("\n");
+  }
+
+  return [
+    "Eccola in versione WhatsApp cliente.",
+    "",
+    "🍴 Ciao! Abbiamo preparato una proposta semplice e curata, pensata per valorizzare ingredienti buoni senza complicare il servizio.",
+    "",
+    "L’idea è tenere pochi elementi chiari, ben fatti e facili da raccontare al tavolo.",
+    "",
+    "La proposta può cambiare in base alla stagione, agli ingredienti disponibili e al servizio del giorno.",
+    "",
+    "Quando arrivi, ti consigliamo noi la scelta più adatta ai tuoi gusti.",
+  ].join("\n");
+}
+
+function buildStaffSimpleMenuVersion(context: MenuDirectContext): string {
+  if (context === "pizzeria") {
+    return [
+      "Eccola in versione staff, più semplice.",
+      "",
+      "MENU PIZZERIA - LINEA OPERATIVA",
+      "",
+      "Obiettivo: vendere pizze buone, semplici da produrre e con margine pulito.",
+      "",
+      "1. Margherita del locale",
+      "Pizza base da tenere sempre stabile. Deve uscire veloce e uguale ogni volta.",
+      "",
+      "2. Marinara rinforzata",
+      "Costo basso, buona resa. Non caricare troppo capperi o olive.",
+      "",
+      "3. Patate e rosmarino",
+      "Pizza di volume. Patate sottili, cottura controllata, niente eccessi di olio.",
+      "",
+      "4. Zucchine e ricotta",
+      "Vegetariana semplice. Ricotta a ciuffi, non spalmata senza controllo.",
+      "",
+      "5. Salsiccia e cipolla",
+      "Si vende bene, ma la salsiccia va pesata. Deve dare sapore, non coprire tutto.",
+      "",
+      "6. Ortolana di stagione",
+      "Usare verdure già presenti in linea. Non deve diventare una pizza svuota-frigo disordinata.",
+      "",
+      "7. Bianca mortadella dosata",
+      "Pizza immagine. Mortadella a uscita forno, quantità controllata.",
+      "",
+      "8. Pizza del giorno",
+      "Da decidere prima del servizio. Serve a spingere ingredienti buoni o da consumare.",
+      "",
+      "Regola staff:",
+      "ingredienti costosi sempre dosati, pizze semplici sempre curate, pizza del giorno spiegata bene al cliente.",
+    ].join("\n");
+  }
+
+  if (context === "degustazione") {
+    return [
+      "Eccola in versione staff, più semplice.",
+      "",
+      "MENU CUCINA - LINEA OPERATIVA",
+      "",
+      "Obiettivo: portate buone, semplici da produrre, con margine pulito.",
+      "",
+      "1. Antipasto",
+      "Preparazione anticipata. Deve uscire veloce e uguale ogni servizio.",
+      "",
+      "2. Primo",
+      "Base comune riutilizzata. Non cambiare la ricetta durante il servizio.",
+      "",
+      "3. Secondo",
+      "Grammatura precisa. La proteina va pesata, non data a occhio.",
+      "",
+      "4. Contorno",
+      "Verdura di stagione già in linea. Deve sembrare pensato, non buttato.",
+      "",
+      "5. Dolce",
+      "Porzionatura chiara. Preparazione anticipata, servizio veloce.",
+      "",
+      "Regola staff:",
+      "porzioni pesate, niente varianti non approvate, dolce sempre pronto prima del servizio.",
+    ].join("\n");
+  }
+
+  return [
+    "Eccola in versione staff, più semplice.",
+    "",
+    "LINEA OPERATIVA MENU",
+    "",
+    "Obiettivo: tenere una proposta chiara, vendibile e sostenibile durante il servizio.",
+    "",
+    "1. Poche voci forti",
+    "Meglio pochi piatti fatti bene che troppe proposte difficili da gestire.",
+    "",
+    "2. Ingredienti comuni",
+    "Usare basi che tornano su più piatti, così cucina e magazzino restano più puliti.",
+    "",
+    "3. Costi controllati",
+    "Gli ingredienti cari devono essere visibili al cliente, non nascosti dentro preparazioni confuse.",
+    "",
+    "4. Porzioni precise",
+    "Niente porzioni a occhio sui piatti che pesano sul margine.",
+    "",
+    "5. Racconto semplice",
+    "La sala deve sapere spiegare la proposta in poche parole.",
+    "",
+    "Regola staff:",
+    "se una proposta non si riesce a spiegare bene e produrre bene durante il servizio, va semplificata.",
+  ].join("\n");
+}
+
 export function buildNoraOperationalDirectAnswer(args: {
   userMessage: string;
   previousUserMessage?: string | null;
@@ -286,18 +539,40 @@ export function buildNoraOperationalDirectAnswer(args: {
     );
   }
 
-  if (
-    previous &&
-    hasAny(previous, ["menu", "degustazione", "margine", "pizzeria", "pizza"]) &&
-    hasAny(current, ["fammi", "preparami", "ok", "vai", "procedi"])
-  ) {
-    return on(
-      "menu_margin_build",
-      "short_followup_to_menu_margin_request",
-      buildMenuMarginAnswer(),
-      "Follow-up corto su menu con margine: produrre una traccia.",
-    );
-  }
+  const previousMenuContext = hasAny(previous, [
+    "menu",
+    "degustazione",
+    "margine",
+    "pizzeria",
+    "pizza",
+    "pizze",
+    "food cost",
+    "cucina",
+    "margherita",
+    "marinara",
+  ]);
+
+  const isPizzeriaMenuContext = hasAny(previous, [
+    "pizzeria",
+    "pizza",
+    "pizze",
+    "margherita",
+    "marinara",
+  ]);
+
+  const isDegustazioneMenuContext = hasAny(previous, [
+    "degustazione",
+    "antipasto",
+    "primo",
+    "secondo",
+    "cucina",
+  ]);
+
+  const menuDirectContext: MenuDirectContext = isPizzeriaMenuContext
+    ? "pizzeria"
+    : isDegustazioneMenuContext
+      ? "degustazione"
+      : "generic";
 
   const wantsPrintableTable = hasAny(current, [
     "tabella stampabile",
@@ -309,24 +584,73 @@ export function buildNoraOperationalDirectAnswer(args: {
     "preparami la tabella",
   ]);
 
-  if (
-    wantsPrintableTable &&
-    hasAny(previous, ["menu", "pizzeria", "pizza", "cucina", "food cost", "margine"])
-  ) {
+  if (wantsPrintableTable && previousMenuContext) {
     return on(
       "menu_margin_build",
       "printable_table_followup",
-      [
-        "La tabella stampabile ce l'hai già nella risposta precedente.",
-        "",
-        "Se vuoi, posso prepararti una versione ancora più operativa:",
-        "- con colonne costo reale da compilare",
-        "- con target food cost per ogni pizza",
-        "- con spazio firma responsabile e data servizio",
-        "",
-        "Oppure dimmi il formato che ti serve e lo adatto.",
-      ].join("\n"),
-      "Richiesta tabella stampabile su menu già presentato.",
+      menuDirectContext === "pizzeria"
+        ? buildPrintablePizzeriaFoodCostTable()
+        : menuDirectContext === "degustazione"
+          ? buildPrintableDegustazioneFoodCostTable()
+          : buildPrintableGenericFoodCostTable(),
+      "Tabella stampabile prodotta direttamente dal contesto menu precedente.",
+    );
+  }
+
+  const wantsCustomerVersion = hasAny(current, [
+    "whatsapp",
+    "mandamela in whatsapp",
+    "mandalo in whatsapp",
+    "mandala in whatsapp",
+    "versione cliente",
+    "per il cliente",
+    "messaggio cliente",
+    "da mandare al cliente",
+    "scrivila per il cliente",
+    "scrivilo per il cliente",
+  ]);
+
+  if (wantsCustomerVersion && previousMenuContext) {
+    return on(
+      "menu_margin_build",
+      "customer_menu_version_followup",
+      buildCustomerMenuMessage(menuDirectContext),
+      "Versione cliente/WhatsApp prodotta direttamente dal contesto menu precedente.",
+    );
+  }
+
+  const wantsStaffSimpleVersion = hasAny(current, [
+    "piu semplice",
+    "più semplice",
+    "semplifica",
+    "semplificata",
+    "versione staff",
+    "per lo staff",
+    "per i ragazzi",
+    "per la sala",
+    "per la cucina",
+    "spiegala allo staff",
+    "spiegalo allo staff",
+  ]);
+
+  if (wantsStaffSimpleVersion && previousMenuContext) {
+    return on(
+      "menu_margin_build",
+      "staff_simple_menu_followup",
+      buildStaffSimpleMenuVersion(menuDirectContext),
+      "Versione semplice/staff prodotta direttamente dal contesto menu precedente.",
+    );
+  }
+
+  if (
+    previousMenuContext &&
+    hasAny(current, ["fammi", "preparami", "ok", "vai", "procedi"])
+  ) {
+    return on(
+      "menu_margin_build",
+      "short_followup_to_menu_margin_request",
+      buildMenuMarginAnswer(),
+      "Follow-up corto su menu con margine: produrre una traccia.",
     );
   }
 
