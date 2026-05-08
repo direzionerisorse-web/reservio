@@ -1373,6 +1373,88 @@ function detectMenuEngineeringFoodCostIntent(message: string): boolean {
   );
 }
 
+
+function detectPrintableMenuFoodCostTableIntent(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}): boolean {
+  const current = normalizeFallbackText(args.userMessage || "");
+  const previous = normalizeFallbackText(args.previousUserMessage || "");
+
+  if (!current || !previous) return false;
+
+  const asksTable = hasAny(current, [
+    "tabella",
+    "stampabile",
+    "stampa",
+    "stampare",
+    "scheda",
+    "schema",
+    "preparamela",
+    "preparami la tabella",
+    "fammi la tabella",
+    "falla stampabile",
+    "versione stampabile",
+  ]);
+
+  const previousWasMenuFoodCost =
+    detectMenuEngineeringFoodCostIntent(previous) ||
+    hasAny(previous, ["menu", "pizzeria", "pizza", "food cost", "margine"]);
+
+  return asksTable && previousWasMenuFoodCost;
+}
+
+function buildPrintablePizzeriaFoodCostTableAnswer(): string {
+  return [
+    "Ok. Te la metto già in formato tabella stampabile, così puoi usarla come prima bozza operativa per cucina e pizzeria.",
+    "",
+    "TABELLA STAMPABILE - MENU PIZZERIA A BASSO FOOD COST",
+    "",
+    "Data: ____________________",
+    "Servizio / periodo: ____________________",
+    "Responsabile: ____________________",
+    "",
+    "| # | Pizza | Ingredienti principali | Regola food cost | Ruolo nel menu | Note operative |",
+    "|---|---|---|---|---|---|",
+    "| 1 | Margherita del locale | Pomodoro, mozzarella, basilico, olio buono | Ingredienti base, alta rotazione | Margine | Base da tenere sempre stabile e veloce |",
+    "| 2 | Marinara rinforzata | Pomodoro, aglio, origano, olio, capperi o olive dosate | Costo basso, topping controllato | Margine alto | Buona per dare valore senza appesantire costo |",
+    "| 3 | Patate e rosmarino | Base bianca, patate sottili, rosmarino, olio | Patate economiche, resa alta | Volume | Ottima se l’impasto regge bene la cottura |",
+    "| 4 | Zucchine e ricotta | Base bianca, zucchine, ricotta a ciuffi, pepe o menta | Verdura semplice, ricotta dosata | Elegante economica | Da usare anche come proposta vegetariana |",
+    "| 5 | Salsiccia e cipolla | Pomodoro o bianca, salsiccia pesata, cipolla | Proteina controllata al grammo | Vendita forte | Non abbondare con la salsiccia, deve dare sapore |",
+    "| 6 | Ortolana di stagione | Verdure di stagione già presenti in linea | Recupero intelligente e rotazione | Antispreco | Deve cambiare con la stagione e il magazzino |",
+    "| 7 | Bianca mortadella dosata | Fiordilatte o ricotta, mortadella a uscita forno | Ingrediente immagine dosato | Piatto immagine | Grammatura rigida, non usarla come riempitivo |",
+    "| 8 | Pizza del giorno | Ingredienti da spingere o consumare prima | Riduce sprechi e protegge margine | Flessibile | Da decidere in briefing o prima del servizio |",
+    "",
+    "CONTROLLO FOOD COST",
+    "",
+    "| Pizza | Costo porzione | Prezzo vendita | Food cost % | Margine lordo | Stato |",
+    "|---|---:|---:|---:|---:|---|",
+    "| Margherita del locale | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+    "| Marinara rinforzata | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+    "| Patate e rosmarino | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+    "| Zucchine e ricotta | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+    "| Salsiccia e cipolla | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+    "| Ortolana di stagione | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+    "| Bianca mortadella dosata | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+    "| Pizza del giorno | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+    "",
+    "REGOLE DI LINEA",
+    "",
+    "□ Usare pochi ingredienti comuni su più pizze.",
+    "□ Pesare sempre mozzarella, proteine e topping costosi.",
+    "□ Tenere almeno 3 pizze di margine forte.",
+    "□ Tenere massimo 1 o 2 pizze immagine con costo più alto.",
+    "□ Usare la pizza del giorno per ridurre sprechi e spingere ingredienti da consumare.",
+    "□ Controllare ogni settimana quali pizze vendono, quali pesano troppo e quali rallentano il forno.",
+    "",
+    "TARGET INIZIALE",
+    "Per le pizze di margine partirei con un obiettivo prudente intorno al 22-28% di food cost.",
+    "Le pizze immagine possono stare più alte, ma solo se aiutano vendita, percezione o posizionamento del locale.",
+    "",
+    "Prossimo passo utile: inserire costi reali e prezzi vendita, così Nora può calcolare food cost %, margine lordo e quali pizze conviene spingere.",
+  ].join("\n");
+}
+
 function buildMenuEngineeringFoodCostAnswer(args: {
   userMessage: string;
   previousUserMessage?: string | null;
@@ -1420,8 +1502,34 @@ function buildMenuEngineeringFoodCostAnswer(args: {
       "Regola food cost",
       "Target iniziale prudente: 22-28% sulle pizze di margine, più alto solo sulle pizze immagine. Senza costi reali non dichiarerei percentuali definitive.",
       "",
-      "Cosa farei subito dopo",
-      "Preparerei una tabella con: pizza, ingredienti, grammatura, costo porzione, prezzo vendita, food cost %, margine lordo e ruolo nel menu.",
+      "Tabella stampabile",
+      "",
+      "| # | Pizza | Ingredienti principali | Regola food cost | Ruolo nel menu | Note operative |",
+      "|---|---|---|---|---|---|",
+      "| 1 | Margherita del locale | Pomodoro, mozzarella, basilico, olio buono | Ingredienti base, alta rotazione | Margine | Base da tenere sempre stabile e veloce |",
+      "| 2 | Marinara rinforzata | Pomodoro, aglio, origano, olio, capperi o olive dosate | Costo basso, topping controllato | Margine alto | Buona per dare valore senza appesantire costo |",
+      "| 3 | Patate e rosmarino | Base bianca, patate sottili, rosmarino, olio | Patate economiche, resa alta | Volume | Ottima se l’impasto regge bene la cottura |",
+      "| 4 | Zucchine e ricotta | Base bianca, zucchine, ricotta a ciuffi, pepe o menta | Verdura semplice, ricotta dosata | Elegante economica | Da usare anche come proposta vegetariana |",
+      "| 5 | Salsiccia e cipolla | Pomodoro o bianca, salsiccia pesata, cipolla | Proteina controllata al grammo | Vendita forte | Non abbondare con la salsiccia, deve dare sapore |",
+      "| 6 | Ortolana di stagione | Verdure di stagione già presenti in linea | Recupero intelligente e rotazione | Antispreco | Deve cambiare con la stagione e il magazzino |",
+      "| 7 | Bianca mortadella dosata | Fiordilatte o ricotta, mortadella a uscita forno | Ingrediente immagine dosato | Piatto immagine | Grammatura rigida, non usarla come riempitivo |",
+      "| 8 | Pizza del giorno | Ingredienti da spingere o consumare prima | Riduce sprechi e protegge margine | Flessibile | Da decidere in briefing o prima del servizio |",
+      "",
+      "Controllo food cost",
+      "",
+      "| Pizza | Costo porzione | Prezzo vendita | Food cost % | Margine lordo | Stato |",
+      "|---|---:|---:|---:|---:|---|",
+      "| Margherita del locale | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+      "| Marinara rinforzata | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+      "| Patate e rosmarino | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+      "| Zucchine e ricotta | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+      "| Salsiccia e cipolla | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+      "| Ortolana di stagione | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+      "| Bianca mortadella dosata | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+      "| Pizza del giorno | € ____ | € ____ | ____ % | € ____ | □ ok  □ da rivedere |",
+      "",
+      "Prossimo passo utile",
+      "Inserire costi reali e prezzi vendita, così posso calcolare food cost %, margine lordo e quali pizze conviene spingere.",
     ].join("\n");
   }
 
@@ -1700,6 +1808,15 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     return buildRegulatedSourceFallbackAnswer({
       topic: regulatedSourceFallbackIntent.topic,
     });
+  }
+
+  if (
+    detectPrintableMenuFoodCostTableIntent({
+      userMessage,
+      previousUserMessage,
+    })
+  ) {
+    return buildPrintablePizzeriaFoodCostTableAnswer();
   }
 
   if (menuEngineeringFoodCostIntent) {
