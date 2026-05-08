@@ -579,7 +579,7 @@ function buildHospitalitySourcesFallbackAnswer(args: {
   const topic = args.topic || "accoglienza clienti";
 
   return [
-    `Perfetto. Per ${topic} io cercherei fonti e confronti in 4 direzioni, così non diventa una ricerca generica.`,
+    `Per ${topic} partirei da una ricerca ordinata, non da link buttati lì:  fonti solide e poi regole utili per il locale.`,
     "",
     "1. Standard di ospitalità",
     "Fonti su guest experience, accoglienza, customer care e gestione del primo contatto.",
@@ -1122,7 +1122,7 @@ function buildGeneralKnowledgeFallbackAnswer(args: {
   const detected = detectGeneralKnowledgeOrResearchIntent(args);
 
   return [
-    "Sì, ti seguo.",
+    "Ok. Ho capito la richiesta: ti dò una risposta pratica, ed efficae.",
     "",
     detected.wantsWeb
       ? "Qui il web può essere utile come confronto, ma la risposta deve restare applicabile al locale."
@@ -1677,14 +1677,14 @@ function buildMenuEngineeringFoodCostAnswer(args: {
   }
 
   return [
-    "Perfetto. Qui lavoriamo su menu e food cost, non sulla pagina in cui sei.",
+    "Ok. Qui lavoriamo su menu e food cost, non sulla pagina in cui sei.",
     "",
     "Prima impostazione",
     "",
     "1. Scegliamo il reparto",
     "Pizzeria, cucina, bar, cocktail bar o banqueting.",
     "",
-    "2. Costruiamo pochi prodotti furbi",
+    "2. Costruiamo pochi prodotti strategici",
     "Ingredienti comuni, preparazioni anticipate, grammature chiare.",
     "",
     "3. Separiamo piatti di margine e piatti immagine",
@@ -1911,7 +1911,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (asksFoodCost) {
     return [
-      "Sul food cost ci sto.",
+      "Ottimo, partiamo dalla ricetta, così calcoliamo in maniera efficaceil margine.",
       "",
       "Per farlo bene mi servono dati veri:",
       "1. ricetta e grammature",
@@ -2031,7 +2031,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (onServiceStart) {
     return [
-      "Va bene, partiamo da qui.",
+      "Apriamo il turno con ordine: prima carico, priorità e punti dove rischi di restare scoperto.",
       "",
       "1. Guarda prima come parte il turno.",
       "2. Controlla prenotazioni, priorità e dove rischi di restare scoperto.",
@@ -2041,7 +2041,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (onServiceEnd) {
     return [
-      "Va bene, chiudiamolo bene.",
+      "Chiudiamolo pulito: senza anomalie da portare al turno successivo.",
       "",
       "1. Parti dal riepilogo finale del servizio.",
       "2. Guarda cosa è rimasto aperto o fatto a metà.",
@@ -2051,7 +2051,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
 
   if (onDirector || onCockpit) {
     return [
-      "Va bene.",
+      "Stringiamo il quadro.",
       "",
       "Partiamo dal punto che ti pesa di più adesso: servizio, squadra, prenotazioni, evento, riordini o un cliente delicato.",
       "",
@@ -2069,7 +2069,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
   }
 
   return [
-    "Ti seguo. Prima ti do una direzione utile, poi scegliamo il taglio giusto.",
+    "Mettiamo ordine: prima capisco il risultato che vuoi ottenere, poi lo trasformo nel formato più utile.",
     "",
     "Posso trasformare questa richiesta in una procedura interna, un consiglio operativo, un messaggio cliente, una ricerca fonti o un piano di lavoro.",
     "",
