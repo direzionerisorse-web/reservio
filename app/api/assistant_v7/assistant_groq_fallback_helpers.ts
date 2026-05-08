@@ -242,6 +242,7 @@ function readRecentFallbackAdviceContext(): RecentFallbackAdviceContext | null {
   return recentFallbackAdviceContext;
 }
 
+
 function rememberCustomerComplaintContext(): void {
   recentCustomerComplaintContext = {
     createdAt: Date.now(),
@@ -295,6 +296,7 @@ function detectCustomerComplaintRequest(message: string): boolean {
     "come rispondo",
     "cosa gli dico",
     "cosa dico",
+    "dammi",
   ]);
 
   return hasComplaint && wantsReply;
@@ -537,7 +539,7 @@ function buildHospitalityChecklistPreparationAnswer(args: {
 
   if (previous.includes("accoglienza")) {
     return [
-      "Certo. Te la preparo come checklist breve da usare con lo staff prima del servizio.",
+      "La preparo come checklist breve da usare con lo staff prima del servizio.",
       "",
       "Checklist accoglienza clienti",
       "",
@@ -604,7 +606,7 @@ function buildHospitalityChecklistPreparationAnswer(args: {
   }
 
   return [
-    "Certo. Te la preparo come checklist operativa breve.",
+    "La preparo come checklist operativa breve.",
     "",
     "Checklist servizio cliente",
     "",
@@ -636,7 +638,7 @@ function buildPrintableHospitalityChecklistAnswer(args: {
 
   if (topic.includes("accoglienza")) {
     return [
-      "Certo. Te la preparo in formato stampabile, pensata per essere usata prima del servizio con responsabile, orario e spunte.",
+      "La preparo in formato stampabile, pensata per essere usata prima del servizio con responsabile, orario e spunte.",
       "",
       "CHECKLIST STAMPABILE - ACCOGLIENZA CLIENTI",
       "",
@@ -1193,8 +1195,8 @@ function buildHospitalityKnowledgeFallbackAnswer(args: {
   if (topic === "accoglienza clienti") {
     return [
       detected.wantsWeb
-        ? "Certo. Faccio una ricerca esterna applicata al locale: il web mi serve come confronto, ma la mia risposta sarà pratica per accoglienza e sala."
-        : "Certo. Io lavorerei sull’accoglienza in 5 momenti, perché il cliente non giudica solo il tavolo: giudica come si sente dal primo contatto all’uscita.",
+        ? "Faccio una ricerca esterna applicata al locale: il web mi serve come confronto, ma la risposta deve restare pratica per accoglienza e sala."
+        : "Io lavorerei sull’accoglienza in 5 momenti, perché il cliente non giudica solo il tavolo: giudica come si sente dal primo contatto all’uscita.",
       "",
       detected.wantsWeb
         ? "Cercherei spunti in quattro aree: hospitality e guest experience, ristorazione e customer care, hotel premium, recensioni e ritorno cliente. Da lì tirerei fuori solo ciò che lo staff può usare davvero."
@@ -1224,7 +1226,7 @@ function buildHospitalityKnowledgeFallbackAnswer(args: {
 
   if (topic === "gestione dei clienti delicati") {
     return [
-      "Sì. Qui la cosa importante è non vincere la discussione: bisogna recuperare il cliente e proteggere la sala.",
+      "Qui la cosa importante è non discutere: bisogna recuperare il cliente e proteggere la sala.",
       "",
       "Io userei questa sequenza:",
       "",
@@ -1248,7 +1250,7 @@ function buildHospitalityKnowledgeFallbackAnswer(args: {
   }
 
   if (topic === "recensioni e reputazione") {
-    return [
+    return [      "Le recensioni non vanno gestite solo quando arrivano: vanno preparate durante il servizio.",
       "Sì. Le recensioni non vanno gestite solo quando arrivano: vanno preparate durante il servizio.",
       "",
       "Io lavorerei così:",
@@ -1957,6 +1959,26 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       previousUserMessage: args.previousUserMessage || "",
     });
 
+  const currentCustomerComplaintRequest = detectCustomerComplaintRequest(
+    args.userMessage,
+  );
+
+  if (currentCustomerComplaintRequest) {
+    rememberCustomerComplaintContext();
+  }
+
+  const earlyCustomerComplaintContinuationIntent =
+    detectCustomerComplaintContinuationIntent({
+      userMessage: args.userMessage,
+      previousUserMessage: args.previousUserMessage || "",
+    });
+
+  if (earlyCustomerComplaintContinuationIntent) {
+    return buildCustomerComplaintContinuationAnswer(
+      earlyCustomerComplaintContinuationIntent,
+    );
+  }
+
   const operationalDirectAnswer =
     menuEngineeringFoodCostIntent || menuEngineeringContinuationIntent
       ? { shouldUse: false, answer: "" }
@@ -1966,10 +1988,6 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
         });
 
   if (operationalDirectAnswer.shouldUse && operationalDirectAnswer.answer) {
-    if (detectCustomerComplaintRequest(args.userMessage)) {
-      rememberCustomerComplaintContext();
-    }
-
     return operationalDirectAnswer.answer;
   }
 
@@ -2062,18 +2080,6 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage,
       previousUserMessage,
     });
-
-  const customerComplaintContinuationIntent =
-    detectCustomerComplaintContinuationIntent({
-      userMessage,
-      previousUserMessage,
-    });
-
-  if (customerComplaintContinuationIntent) {
-    return buildCustomerComplaintContinuationAnswer(
-      customerComplaintContinuationIntent,
-    );
-  }
 
   const fallbackContinuationIntent = detectFallbackContinuationIntent(userMessage);
   const recentAdviceContext = readRecentFallbackAdviceContext();
