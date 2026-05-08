@@ -1214,10 +1214,99 @@ function buildLaborCostPreparationAnswer(args: {
   ].join("\n");
 }
 
+type MenuEngineeringScope =
+  | "pizzeria"
+  | "cucina"
+  | "bar"
+  | "cocktail_bar"
+  | "banqueting"
+  | "generic";
+
+function inferMenuEngineeringScope(message: string): MenuEngineeringScope {
+  const text = normalizeFallbackText(message || "");
+
+  if (
+    hasAny(text, [
+      "pizzeria",
+      "pizza",
+      "pizze",
+      "impasto",
+      "margherita",
+      "marinara",
+      "forno",
+    ])
+  ) {
+    return "pizzeria";
+  }
+
+  if (
+    hasAny(text, [
+      "cucina",
+      "antipasti",
+      "antipasto",
+      "primi",
+      "primo",
+      "secondi",
+      "secondo",
+      "contorni",
+      "piatto",
+      "piatti",
+      "degustazione",
+    ])
+  ) {
+    return "cucina";
+  }
+
+  if (
+    hasAny(text, [
+      "cocktail bar",
+      "cocktail",
+      "drink",
+      "miscelazione",
+      "aperitivo",
+      "aperitivi",
+    ])
+  ) {
+    return "cocktail_bar";
+  }
+
+  if (
+    hasAny(text, [
+      "banqueting",
+      "evento",
+      "eventi",
+      "festa",
+      "feste",
+      "buffet",
+      "ricevimento",
+    ])
+  ) {
+    return "banqueting";
+  }
+
+  if (
+    hasAny(text, [
+      "bar",
+      "banco",
+      "caffetteria",
+      "colazione",
+      "panini",
+      "toast",
+      "tramezzini",
+    ])
+  ) {
+    return "bar";
+  }
+
+  return "generic";
+}
+
 function detectMenuEngineeringFoodCostIntent(message: string): boolean {
   const text = normalizeFallbackText(message || "");
 
   if (!text) return false;
+
+  const scope = inferMenuEngineeringScope(text);
 
   const hasMenu = hasAny(text, [
     "menu",
@@ -1226,6 +1315,9 @@ function detectMenuEngineeringFoodCostIntent(message: string): boolean {
     "menu semplice",
     "menu semplici",
     "menu engineering",
+    "degustazione",
+    "linea",
+    "proposta",
   ]);
 
   const hasFoodCost = hasAny(text, [
@@ -1234,16 +1326,30 @@ function detectMenuEngineeringFoodCostIntent(message: string): boolean {
     "margini",
     "costo basso",
     "costi bassi",
+    "basso food cost",
     "costo piatto",
     "prezzo consigliato",
+    "conveniente",
+    "convenienti",
+    "economico",
+    "economici",
   ]);
 
   const asksConstruction = hasAny(text, [
+    "creami",
+    "fammi",
+    "dammi",
     "creare",
+    "crea",
     "costruire",
+    "costruisci",
     "fare",
+    "fai",
     "preparare",
+    "preparami",
     "impostare",
+    "imposta",
+    "lavorare",
     "semplice",
     "semplici",
     "basso",
@@ -1254,35 +1360,173 @@ function detectMenuEngineeringFoodCostIntent(message: string): boolean {
     "convenienti",
   ]);
 
-  return hasMenu && hasFoodCost && asksConstruction;
+  const pageContextOverride =
+    /\b(sono|sto|mi trovo)\s+in\s+\w+\s+ma\s+(voglio|devo|vorrei|mi serve)\b/.test(
+      text,
+    ) &&
+    (hasMenu || hasFoodCost);
+
+  return (
+    pageContextOverride ||
+    (hasMenu && hasFoodCost) ||
+    (scope !== "generic" && hasMenu && (hasFoodCost || asksConstruction))
+  );
 }
 
-function buildMenuEngineeringFoodCostAnswer(): string {
+function buildMenuEngineeringFoodCostAnswer(args: {
+  userMessage: string;
+  previousUserMessage?: string | null;
+}): string {
+  const sourceText = `${args.previousUserMessage || ""} ${args.userMessage || ""}`;
+  const scope = inferMenuEngineeringScope(sourceText);
+  const text = normalizeFallbackText(sourceText);
+  const mentionsDashboard = hasAny(text, ["dashboard", "cockpit", "pagina"]);
+
+  if (scope === "pizzeria") {
+    return [
+      mentionsDashboard
+        ? "Ok, lasciamo stare la pagina in cui sei: qui stiamo lavorando su pizzeria, menu e food cost."
+        : "Ok, pizzeria. Ti preparo una prima linea semplice, furba e con food cost basso.",
+      "",
+      "Obiettivo",
+      "Tenere poche basi comuni, ingredienti che girano su più pizze e topping costosi usati solo come accento, non come riempitivo.",
+      "",
+      "Menu pizzeria a basso food cost",
+      "",
+      "1. Margherita del locale",
+      "Pomodoro, mozzarella, basilico, olio buono. È la base margine: pochi ingredienti, massima rotazione.",
+      "",
+      "2. Marinara rinforzata",
+      "Pomodoro, aglio, origano, olio, capperi o olive dosate. Food cost basso, percezione più alta della marinara classica.",
+      "",
+      "3. Patate e rosmarino",
+      "Base bianca, patate sottili, rosmarino, olio. Costa poco, riempie bene e lavora forte se l’impasto è buono.",
+      "",
+      "4. Zucchine e ricotta",
+      "Base bianca, zucchine, ricotta a ciuffi, pepe o menta. Ingredienti semplici, effetto più elegante.",
+      "",
+      "5. Salsiccia e cipolla",
+      "Pomodoro o bianca, salsiccia dosata, cipolla. La salsiccia dà valore percepito, ma va pesata bene.",
+      "",
+      "6. Ortolana di stagione",
+      "Verdure già presenti in cucina o linea pizzeria. Deve cambiare con la stagione, non diventare un magazzino di ingredienti fermi.",
+      "",
+      "7. Bianca mortadella dosata",
+      "Ricotta o fiordilatte leggero, mortadella a uscita forno, granella solo se sostenibile. Piatto immagine, ma con grammatura rigida.",
+      "",
+      "8. Pizza del giorno",
+      "Una pizza variabile con ingredienti da spingere o da consumare prima. Qui recuperi margine e riduci sprechi.",
+      "",
+      "Regola food cost",
+      "Target iniziale prudente: 22-28% sulle pizze di margine, più alto solo sulle pizze immagine. Senza costi reali non dichiarerei percentuali definitive.",
+      "",
+      "Cosa farei subito dopo",
+      "Preparerei una tabella con: pizza, ingredienti, grammatura, costo porzione, prezzo vendita, food cost %, margine lordo e ruolo nel menu.",
+    ].join("\n");
+  }
+
+  if (scope === "cucina") {
+    return [
+      mentionsDashboard
+        ? "Ok, lasciamo stare la pagina in cui sei: il tema vero è menu cucina e food cost."
+        : "Ok, cucina. Ti preparo una traccia semplice a basso food cost.",
+      "",
+      "Linea consigliata",
+      "",
+      "1. Antipasto furbo",
+      "Focaccia, verdure di stagione, crema o salsa base. Basso costo, buona percezione, produzione anticipabile.",
+      "",
+      "2. Primo di margine",
+      "Pasta con base vegetale, crema, pomodoro lavorato o ragù povero ben fatto. Qui il margine deve essere alto.",
+      "",
+      "3. Secondo controllato",
+      "Proteina semplice con grammatura stretta e contorno economico ma curato. La proteina non deve scappare di peso.",
+      "",
+      "4. Contorno vendibile",
+      "Patate, verdure, insalata rinforzata o legumi. Deve costare poco ma sembrare pensato.",
+      "",
+      "5. Dolce semplice",
+      "Crema, semifreddo, torta della casa o dessert al cucchiaio. Pochi componenti, porzionatura chiara.",
+      "",
+      "Regola",
+      "Poche basi, tante uscite. Ogni preparazione deve servire almeno due piatti, altrimenti pesa troppo sulla linea.",
+      "",
+      "Prossimo passo: ti preparo la tabella food cost piatto per piatto con prezzo consigliato.",
+    ].join("\n");
+  }
+
+  if (scope === "bar") {
+    return [
+      "Ok, bar. Qui il food cost basso si gioca su rotazione, preparazioni semplici e pochi prodotti che lavorano tanto.",
+      "",
+      "Linea base",
+      "1. Toast o focaccia semplice ad alta rotazione",
+      "2. Panino con due varianti massimo",
+      "3. Insalata fredda con base comune",
+      "4. Tagliere piccolo controllato a porzione",
+      "5. Dolce secco o monoporzione con buona conservazione",
+      "",
+      "Regola",
+      "Ogni ingrediente deve comparire in più uscite. Se serve per un solo prodotto, va valutato bene.",
+      "",
+      "Prossimo passo: preparo una mini carta bar con costi stimati e margini obiettivo.",
+    ].join("\n");
+  }
+
+  if (scope === "cocktail_bar") {
+    return [
+      "Ok, cocktail bar. Qui il margine si protegge con ricette corte, garnish semplici e prodotti usati su più drink.",
+      "",
+      "Linea semplice",
+      "1. Spritz signature con variante del locale",
+      "2. Americano o Negroni controllato",
+      "3. Gin tonic con scelta limitata",
+      "4. Sour semplice con sciroppo base comune",
+      "5. Analcolico premium con costo basso e buona percezione",
+      "",
+      "Regola",
+      "La bottigliera non deve esplodere: pochi distillati, garnish comuni, dosi rigide.",
+      "",
+      "Prossimo passo: preparo drink, dose, costo bicchiere, prezzo vendita e margine.",
+    ].join("\n");
+  }
+
+  if (scope === "banqueting") {
+    return [
+      "Ok, banqueting. Qui il food cost basso si fa con menu scalabile, preparazioni anticipate e servizio semplice.",
+      "",
+      "Struttura furba",
+      "1. Benvenuto semplice e scenografico",
+      "2. Antipasto condivisibile o buffet controllato",
+      "3. Primo unico ad alta resa",
+      "4. Secondo con contorno già incluso",
+      "5. Dolce semplice da porzionare",
+      "",
+      "Regola",
+      "Il menu evento deve essere facile da servire, non solo economico. Se sala e cucina si bloccano, il margine sparisce.",
+      "",
+      "Prossimo passo: preparo una proposta evento con costo stimato per persona e prezzo consigliato.",
+    ].join("\n");
+  }
+
   return [
-    "Perfetto. Questo non lo tratterei come singola ricetta: qui parliamo di costruire menu furbi, semplici da produrre e con margine sano.",
+    "Perfetto. Qui lavoriamo su menu e food cost, non sulla pagina in cui sei.",
     "",
-    "Io lavorerei così:",
+    "Prima impostazione",
     "",
-    "1. Poche basi comuni",
-    "Scegliamo ingredienti che tornano in più piatti: una salsa, una base, una verdura, una proteina o un impasto che regge più uscite.",
+    "1. Scegliamo il reparto",
+    "Pizzeria, cucina, bar, cocktail bar o banqueting.",
     "",
-    "2. Piatti semplici da eseguire",
-    "Meglio pochi passaggi, grammature chiare e preparazioni anticipabili. Il food cost basso non basta se poi la cucina si incarta durante il servizio.",
+    "2. Costruiamo pochi prodotti furbi",
+    "Ingredienti comuni, preparazioni anticipate, grammature chiare.",
     "",
-    "3. Ingredienti costosi solo dove servono",
-    "Gli ingredienti più cari devono essere controllati a grammo o usati come elemento di valore percepito, non come riempitivo.",
+    "3. Separiamo piatti di margine e piatti immagine",
+    "Non tutto deve avere lo stesso ruolo: alcuni prodotti vendono, altri fanno percezione, altri fanno margine.",
     "",
-    "4. Piatti di margine e piatti immagine",
-    "Nel menu devono convivere piatti che vendono bene, piatti che fanno margine e qualche piatto più rappresentativo. Non tutto deve avere lo stesso ruolo.",
+    "4. Calcoliamo davvero",
+    "Per ogni voce servono costo porzione, prezzo vendita, food cost %, margine lordo e prezzo consigliato.",
     "",
-    "5. Prezzo vendita ragionato",
-    "Per ogni piatto guardiamo costo porzione, prezzo vendita, food cost %, margine lordo e prezzo consigliato.",
-    "",
-    "6. Riordini collegati",
-    "Le materie prime devono tornare nei riordini: così capiamo subito cosa pesa, cosa manca e cosa conviene tenere in linea.",
-    "",
-    "Per partire bene mi basta una scelta:",
-    "vuoi costruire prima un menu cucina, pizzeria, bar, cocktail bar o banqueting?",
+    "Dimmi il reparto e te lo preparo già in forma di menu.",
   ].join("\n");
 }
 
@@ -1293,10 +1537,16 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
   docsContextText?: string;
   previousUserMessage?: string | null;
 }): string {
-  const operationalDirectAnswer = buildNoraOperationalDirectAnswer({
-    userMessage: args.userMessage,
-    previousUserMessage: args.previousUserMessage,
-  });
+  const menuEngineeringFoodCostIntent = detectMenuEngineeringFoodCostIntent(
+    args.userMessage,
+  );
+
+  const operationalDirectAnswer = menuEngineeringFoodCostIntent
+    ? { shouldUse: false, answer: "" }
+    : buildNoraOperationalDirectAnswer({
+        userMessage: args.userMessage,
+        previousUserMessage: args.previousUserMessage,
+      });
 
   if (operationalDirectAnswer.shouldUse && operationalDirectAnswer.answer) {
     return operationalDirectAnswer.answer;
@@ -1452,6 +1702,13 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     });
   }
 
+  if (menuEngineeringFoodCostIntent) {
+    return buildMenuEngineeringFoodCostAnswer({
+      userMessage,
+      previousUserMessage,
+    });
+  }
+
   if (generalKnowledgeOrResearchIntent.detected && !asksLabor) {
     return buildGeneralKnowledgeFallbackAnswer({
       userMessage,
@@ -1464,10 +1721,6 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage,
       previousUserMessage,
     });
-  }
-
-  if (detectMenuEngineeringFoodCostIntent(userMessage)) {
-    return buildMenuEngineeringFoodCostAnswer();
   }
 
   if (asksFoodCost) {
