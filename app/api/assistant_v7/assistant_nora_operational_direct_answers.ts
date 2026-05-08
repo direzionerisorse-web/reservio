@@ -574,15 +574,17 @@ export function buildNoraOperationalDirectAnswer(args: {
       ? "degustazione"
       : "generic";
 
-  const wantsPrintableTable = hasAny(current, [
-    "tabella stampabile",
-    "fammi la tabella",
-    "falla stampabile",
-    "versione stampabile",
-    "stampabile",
-    "stampa",
-    "preparami la tabella",
-  ]);
+  const wantsPrintableTable =
+    hasAny(current, [
+      "tabella stampabile",
+      "fammi la tabella",
+      "falla stampabile",
+      "versione stampabile",
+      "stampabile",
+      "preparami la tabella",
+    ]) ||
+    (hasAny(current, ["stampa"]) &&
+      hasAny(current, ["tabella", "menu", "food cost", "pizzeria", "cucina", "margine"]));
 
   if (wantsPrintableTable && previousMenuContext) {
     return on(
