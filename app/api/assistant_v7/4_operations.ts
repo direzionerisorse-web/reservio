@@ -459,9 +459,42 @@ function isBlockedReservationContext(uiContext?: AssistantUiContext | null) {
   );
 }
 
+function isCustomerComplaintResponseMessage(message: string): boolean {
+  const text = normalizeUserMessageForOps(message).toLowerCase();
+  if (!text) return false;
+
+  const hasCustomerComplaintSignal =
+    text.includes("cliente") ||
+    text.includes("ospite") ||
+    text.includes("reclamo") ||
+    text.includes("lamenta") ||
+    text.includes("lamentato") ||
+    text.includes("si lamenta") ||
+    text.includes("arrabbiato") ||
+    text.includes("deluso") ||
+    text.includes("insoddisfatto") ||
+    text.includes("aspettato troppo") ||
+    text.includes("attesa troppo");
+
+  const wantsResponse =
+    text.includes("preparami") ||
+    text.includes("prepara") ||
+    text.includes("risposta") ||
+    text.includes("come rispondo") ||
+    text.includes("cosa gli dico") ||
+    text.includes("cosa dico") ||
+    text.includes("messaggio") ||
+    text.includes("whatsapp");
+
+  return hasCustomerComplaintSignal && wantsResponse;
+}
+
 function isReservationLikeUserMessage(message: string) {
   const m = normalizeUserMessageForOps(message).toLowerCase();
   if (!m) return false;
+  if (isCustomerComplaintResponseMessage(message)) {
+    return false;
+  }
 
   const strongHints = [
     "prenot",
@@ -681,6 +714,9 @@ function detectReservationOperationalIntentLocally(args: {
 
   const text = normalizeOperationalCheckText(args.userMessage);
   if (!text) return null;
+    if (isCustomerComplaintResponseMessage(args.userMessage)) {
+    return null;
+  }
 
   if (
     textHasAny(text, [
