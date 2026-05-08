@@ -1346,9 +1346,13 @@ function detectMenuEngineeringFoodCostIntent(message: string): boolean {
     "fare",
     "fai",
     "preparare",
+    "prepara",
+    "prepari",
     "preparami",
+    "prepararmi",
     "impostare",
     "imposta",
+    "imposti",
     "lavorare",
     "semplice",
     "semplici",
@@ -1402,6 +1406,61 @@ function detectPrintableMenuFoodCostTableIntent(args: {
     hasAny(previous, ["menu", "pizzeria", "pizza", "food cost", "margine"]);
 
   return asksTable && previousWasMenuFoodCost;
+}
+
+function detectMenuEngineeringContinuationIntent(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}): boolean {
+  const current = normalizeFallbackText(args.userMessage || "");
+  const previous = normalizeFallbackText(args.previousUserMessage || "");
+
+  if (!current || !previous) return false;
+
+  const previousWasMenuRequest =
+    detectMenuEngineeringFoodCostIntent(previous) ||
+    hasAny(previous, [
+      "menu pizzeria",
+      "menu pizza",
+      "pizzeria",
+      "pizza",
+      "pizze",
+      "menu",
+      "food cost",
+      "margine",
+      "prezzo consigliato",
+    ]);
+
+  if (!previousWasMenuRequest) return false;
+
+  const currentContinuesMenuWork = hasAny(current, [
+    "cercali tu",
+    "cercale tu",
+    "cerca tu",
+    "cerca nel web",
+    "cercali nel web",
+    "cercale nel web",
+    "cerca online",
+    "cercali online",
+    "cercale online",
+    "trovali tu",
+    "trovamele tu",
+    "nel web",
+    "online",
+    "internet",
+    "fonti",
+    "tabella",
+    "stampabile",
+    "stampa",
+    "stampare",
+    "fammi la tabella",
+    "falla stampabile",
+    "versione stampabile",
+    "preparamela",
+    "preparami la tabella",
+  ]);
+
+  return currentContinuesMenuWork;
 }
 
 function buildPrintablePizzeriaFoodCostTableAnswer(): string {
@@ -1648,13 +1707,19 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
   const menuEngineeringFoodCostIntent = detectMenuEngineeringFoodCostIntent(
     args.userMessage,
   );
+  const menuEngineeringContinuationIntent =
+    detectMenuEngineeringContinuationIntent({
+      userMessage: args.userMessage,
+      previousUserMessage: args.previousUserMessage || "",
+    });
 
-  const operationalDirectAnswer = menuEngineeringFoodCostIntent
-    ? { shouldUse: false, answer: "" }
-    : buildNoraOperationalDirectAnswer({
-        userMessage: args.userMessage,
-        previousUserMessage: args.previousUserMessage,
-      });
+  const operationalDirectAnswer =
+    menuEngineeringFoodCostIntent || menuEngineeringContinuationIntent
+      ? { shouldUse: false, answer: "" }
+      : buildNoraOperationalDirectAnswer({
+          userMessage: args.userMessage,
+          previousUserMessage: args.previousUserMessage,
+        });
 
   if (operationalDirectAnswer.shouldUse && operationalDirectAnswer.answer) {
     return operationalDirectAnswer.answer;
@@ -1712,9 +1777,13 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     });
 
   const asksFoodCost =
-    /\b(food cost|menu|piatto|ricetta|margine|prezzo consigliato|costo piatto)\b/i.test(
+    /\b(food cost|ricetta|margine|prezzo consigliato|costo piatto)\b/i.test(
       userMessage,
-    );
+    ) ||
+    (/\b(menu|piatto|pizzeria|pizza|pizze)\b/i.test(userMessage) &&
+      /\b(food cost|margine|costo basso|costi bassi|prezzo consigliato)\b/i.test(
+        userMessage,
+      ));
 
   const asksStaffing =
     /\b(turni|turno|planning|staff|squadra|personale|copertura)\b/i.test(
@@ -1819,7 +1888,7 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
     return buildPrintablePizzeriaFoodCostTableAnswer();
   }
 
-  if (menuEngineeringFoodCostIntent) {
+  if (menuEngineeringFoodCostIntent || menuEngineeringContinuationIntent) {
     return buildMenuEngineeringFoodCostAnswer({
       userMessage,
       previousUserMessage,
