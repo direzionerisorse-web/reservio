@@ -288,7 +288,7 @@ export function buildNoraOperationalDirectAnswer(args: {
 
   if (
     previous &&
-    hasAny(previous, ["menu", "degustazione", "margine"]) &&
+    hasAny(previous, ["menu", "degustazione", "margine", "pizzeria", "pizza"]) &&
     hasAny(current, ["fammi", "preparami", "ok", "vai", "procedi"])
   ) {
     return on(
@@ -296,6 +296,37 @@ export function buildNoraOperationalDirectAnswer(args: {
       "short_followup_to_menu_margin_request",
       buildMenuMarginAnswer(),
       "Follow-up corto su menu con margine: produrre una traccia.",
+    );
+  }
+
+  const wantsPrintableTable = hasAny(current, [
+    "tabella stampabile",
+    "fammi la tabella",
+    "falla stampabile",
+    "versione stampabile",
+    "stampabile",
+    "stampa",
+    "preparami la tabella",
+  ]);
+
+  if (
+    wantsPrintableTable &&
+    hasAny(previous, ["menu", "pizzeria", "pizza", "cucina", "food cost", "margine"])
+  ) {
+    return on(
+      "menu_margin_build",
+      "printable_table_followup",
+      [
+        "La tabella stampabile ce l'hai già nella risposta precedente.",
+        "",
+        "Se vuoi, posso prepararti una versione ancora più operativa:",
+        "- con colonne costo reale da compilare",
+        "- con target food cost per ogni pizza",
+        "- con spazio firma responsabile e data servizio",
+        "",
+        "Oppure dimmi il formato che ti serve e lo adatto.",
+      ].join("\n"),
+      "Richiesta tabella stampabile su menu già presentato.",
     );
   }
 

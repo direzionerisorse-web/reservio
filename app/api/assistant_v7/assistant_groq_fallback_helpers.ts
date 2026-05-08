@@ -1429,22 +1429,23 @@ function detectMenuEngineeringContinuationIntent(args: {
 
   if (!previousWasMenuRequest) return false;
 
-  const currentContinuesMenuWork = hasAny(current, [
+  const wantsWebSearch = hasAny(current, [
     "cercali tu",
     "cercale tu",
     "cerca tu",
     "cerca nel web",
     "cercali nel web",
-    "cercale nel web",
     "cerca online",
     "cercali online",
-    "cercale online",
     "trovali tu",
     "trovamele tu",
     "nel web",
     "online",
     "internet",
     "fonti",
+  ]);
+
+  const wantsPrintable = hasAny(current, [
     "tabella",
     "stampabile",
     "stampa",
@@ -1456,7 +1457,7 @@ function detectMenuEngineeringContinuationIntent(args: {
     "preparami la tabella",
   ]);
 
-  return currentContinuesMenuWork;
+  return wantsWebSearch || wantsPrintable;
 }
 
 function buildPrintablePizzeriaFoodCostTableAnswer(): string {
@@ -1518,6 +1519,44 @@ function buildMenuEngineeringFoodCostAnswer(args: {
   const scope = inferMenuEngineeringScope(sourceText);
   const text = normalizeFallbackText(sourceText);
   const mentionsDashboard = hasAny(text, ["dashboard", "cockpit", "pagina"]);
+  const currentText = normalizeFallbackText(args.userMessage || "");
+
+  const wantsWebCosts = hasAny(currentText, [
+    "cercali tu",
+    "cercale tu",
+    "cerca tu",
+    "cerca nel web",
+    "cercali nel web",
+    "cerca online",
+    "cercali online",
+    "trovali tu",
+    "trovamele tu",
+    "nel web",
+    "online",
+    "internet",
+    "fonti",
+  ]);
+
+  if (wantsWebCosts) {
+    const scopeLabel =
+      scope === "pizzeria" ? "pizzeria"
+      : scope === "cucina" ? "cucina"
+      : scope === "bar" ? "bar"
+      : scope === "cocktail_bar" ? "cocktail bar"
+      : scope === "banqueting" ? "banqueting"
+      : "ristorazione";
+
+    return [
+      `Per i costi reali di ${scopeLabel} il web è utile, ma i numeri veri vengono dai tuoi fornitori, non da un benchmark generico.`,
+      "",
+      "Quello che posso fare:",
+      "1. Cercare prezzi medi di mercato per ingrediente come punto di partenza.",
+      "2. Costruire la tabella con quei valori stimati, già marcati come 'da verificare con fornitore'.",
+      "3. Quando hai i costi reali, li sostituiamo e il food cost diventa preciso.",
+      "",
+      "Vuoi che parta con i prezzi medi di mercato come base di lavoro?",
+    ].join("\n");
+  }
 
   if (scope === "pizzeria") {
     return [
