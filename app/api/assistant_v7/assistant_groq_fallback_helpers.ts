@@ -173,7 +173,7 @@ export function shouldAnswerNoraCapabilitiesQuestion(args: {
 
 export function buildNoraCapabilitiesSelfPresentationAnswer(): string {
   return [
-    "Certo. Ti posso aiutare in modo pratico su queste aree:",
+    "Posso aiutarti dove serve lavoro vero: prenotazioni, sala, menu, staff, HACCP, eventi e direzione del servizio.",
     "",
     "1. Prenotazioni e clienti",
     "Creo, modifico e controllo prenotazioni, cerco doppioni, anomalie, clienti ricorrenti e preparo messaggi WhatsApp o email.",
@@ -534,7 +534,7 @@ function buildPrintableHospitalityChecklistAnswer(args: {
   }
 
   return [
-    "Certo. Te la preparo in formato stampabile.",
+    "La preparo in formato stampabile.",
     "",
     `CHECKLIST STAMPABILE - ${topic.toUpperCase()}`,
     "",
