@@ -830,6 +830,8 @@ export function buildNoraOperationalDirectAnswer(args: {
     );
 
     if (transformed) {
+      setLastDirectAnswerContext(lastContext.context);
+
       return on(
         "service_crisis",
         `transformation_${transformType}_on_${lastContext.context}`,
