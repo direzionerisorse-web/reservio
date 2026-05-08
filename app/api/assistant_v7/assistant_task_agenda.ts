@@ -640,6 +640,90 @@ function isOnTablesModule(uiContext?: AssistantUiContext | null) {
   );
 }
 
+function isReservationCrudRequest(text: string) {
+  return (
+    /\b(prenotazione|prenotazioni|booking)\b/.test(text) &&
+    /\b(modifica|modificare|sposta|spostare|annulla|annullare|cancella|cancellare|aggiorna|aggiornare|crea|creare|aggiungi|inserisci|prenota)\b/.test(
+      text,
+    )
+  );
+}
+
+function isStrongOperationalDomainOverride(text: string) {
+  if (!text) return false;
+
+  if (isReservationCrudRequest(text)) {
+    return false;
+  }
+
+  const birthdayOrEvent =
+    /\b(festa|compleanno|evento|eventi|preventivo|preventivi|banqueting)\b/.test(
+      text,
+    ) &&
+    /\b(persone|pax|cliente|clienti|sala|cucina|scheda|operativa|consigli|consiglio|preparare|preparami|devo|menu)\b/.test(
+      text,
+    );
+
+  const eventFollowUp =
+    /\b(scheda operativa|foglio operativo|sala e cucina|sala cucina|mandamela in whatsapp al cliente|mandamelo in whatsapp al cliente|piu semplice per lo staff|piu semplice per i ragazzi|piu corta|piu elegante)\b/.test(
+      text,
+    );
+
+  const reorder =
+    /\b(riordino|riordina|ordine|scorte|mancanze|sotto scorta)\b/.test(text) &&
+    /\b(bar|banco|cucina|sala|weekend|fine settimana|sabato|domenica)\b/.test(
+      text,
+    );
+
+  const reorderFollowUp =
+    /\b(fammelo per i ragazzi|fammi una checklist stampabile|checklist stampabile|dividilo per urgente|da controllare|urgente e da controllare)\b/.test(
+      text,
+    );
+
+  const staffShortage =
+    /\b(sala piena|sala carica|locale pieno|tutto pieno)\b/.test(text) &&
+    /\b(manca una persona|mi manca una persona|manca personale|siamo corti|sono corto|scoperto|copertura|come mi muovo)\b/.test(
+      text,
+    );
+
+  const staffShortageFollowUp =
+    /\b(spiegalo al responsabile di sala|responsabile di sala|piu corto|da leggere prima del servizio|mandamelo in whatsapp ai ragazzi)\b/.test(
+      text,
+    );
+
+  const haccp =
+    /\b(frigo|frigorifero|abbattitore|cella|haccp)\b/.test(text) &&
+    /\b(fuori temperatura|temperatura|fuori range|anomalia|cosa faccio|come mi muovo)\b/.test(
+      text,
+    );
+
+  const briefing =
+    /\b(briefing|pre servizio|pre-servizio|prima del servizio)\b/.test(text);
+
+  const director =
+    /\b(cosa faccio adesso nel locale|cosa faccio adesso|da dove parto|controllo rapido|checklist di controllo rapido)\b/.test(
+      text,
+    );
+
+  const customerCommunication =
+    /\b(preparami un messaggio|messaggio per confermare|confermare una prenotazione|messaggio cliente|whatsapp cliente)\b/.test(
+      text,
+    );
+
+  return (
+    birthdayOrEvent ||
+    eventFollowUp ||
+    reorder ||
+    reorderFollowUp ||
+    staffShortage ||
+    staffShortageFollowUp ||
+    haccp ||
+    briefing ||
+    director ||
+    customerCommunication
+  );
+}
+
 function isReservationManagementInitial(text: string) {
   const hasReservationSurface =
     /\b(prenotazioni|prenotazione|booking|calendario|agenda|check-?in|clienti|cliente|rubrica clienti)\b/.test(
@@ -1803,6 +1887,16 @@ export function detectTaskAgendaDecision(args: {
   const timeRangeFromMessage = readStaffPlanningTimeRange(text);
   const staffStrategyIntent = detectNoraStaffStrategyIntent(text);
 
+  if (isStrongOperationalDomainOverride(text)) {
+    return {
+      detected: false,
+      agenda: null,
+      answer: null,
+      activeFlowType: null,
+      reason: "strong_operational_domain_overrides_task_agenda",
+    };
+  }
+
   if (staffStrategyIntent.detected) {
     const strategyAgenda: TaskAgenda = {
       kind: "staff_planning",
@@ -2523,6 +2617,7 @@ export function detectTaskAgendaDecision(args: {
     if (
       canExecuteReservations &&
       existingAgenda.step === "ready_to_prepare" &&
+      !isStrongOperationalDomainOverride(text) &&
       (isOnReservationsModule(args.uiContext) || isReservationPageArrivalFollowUp(text))
     ) {
       return {
