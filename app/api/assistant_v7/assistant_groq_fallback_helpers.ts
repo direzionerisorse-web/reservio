@@ -47,6 +47,7 @@ function normalizeFallbackText(value: unknown) {
     .trim();
 }
 
+
 function hasAny(text: string, needles: string[]) {
   return needles.some((needle) => text.includes(needle));
 }
@@ -215,7 +216,12 @@ type RecentFallbackAdviceContext = {
   createdAt: number;
 };
 
+type RecentCustomerComplaintContext = {
+  createdAt: number;
+};
+
 let recentFallbackAdviceContext: RecentFallbackAdviceContext | null = null;
+let recentCustomerComplaintContext: RecentCustomerComplaintContext | null = null;
 
 function rememberFallbackAdviceContext(context: Omit<RecentFallbackAdviceContext, "createdAt">) {
   recentFallbackAdviceContext = {
@@ -234,6 +240,209 @@ function readRecentFallbackAdviceContext(): RecentFallbackAdviceContext | null {
   }
 
   return recentFallbackAdviceContext;
+}
+
+function rememberCustomerComplaintContext(): void {
+  recentCustomerComplaintContext = {
+    createdAt: Date.now(),
+  };
+}
+
+function readRecentCustomerComplaintContext(): RecentCustomerComplaintContext | null {
+  if (!recentCustomerComplaintContext) return null;
+
+  const maxAgeMs = 20 * 60 * 1000;
+  if (Date.now() - recentCustomerComplaintContext.createdAt > maxAgeMs) {
+    recentCustomerComplaintContext = null;
+    return null;
+  }
+
+  return recentCustomerComplaintContext;
+}
+
+type CustomerComplaintTransform =
+  | "shorter"
+  | "whatsapp"
+  | "elegant"
+  | "staff";
+
+function detectCustomerComplaintRequest(message: string): boolean {
+  const text = normalizeFallbackText(message || "");
+  if (!text) return false;
+
+  const hasComplaint =
+    hasAny(text, [
+      "cliente",
+      "ospite",
+      "reclamo",
+      "lamenta",
+      "lamentato",
+      "si lamenta",
+      "arrabbiato",
+      "deluso",
+      "insoddisfatto",
+      "aspettato troppo",
+      "attesa troppo",
+      "atteso troppo",
+    ]);
+
+  const wantsReply = hasAny(text, [
+    "preparami",
+    "prepara",
+    "risposta",
+    "messaggio",
+    "whatsapp",
+    "come rispondo",
+    "cosa gli dico",
+    "cosa dico",
+  ]);
+
+  return hasComplaint && wantsReply;
+}
+
+function detectCustomerComplaintContinuationIntent(args: {
+  userMessage: string;
+  previousUserMessage: string;
+}): CustomerComplaintTransform | null {
+  const current = normalizeFallbackText(args.userMessage || "");
+  const previous = normalizeFallbackText(args.previousUserMessage || "");
+
+  if (!current) return null;
+
+  const recentComplaint = readRecentCustomerComplaintContext();
+
+  const previousWasComplaint =
+    !!previous &&
+    (
+      detectCustomerComplaintRequest(previous) ||
+      (
+        hasAny(previous, [
+          "cliente",
+          "ospite",
+          "reclamo",
+          "lamenta",
+          "lamentato",
+          "si lamenta",
+          "aspettato troppo",
+          "attesa troppo",
+          "atteso troppo",
+          "arrabbiato",
+          "deluso",
+          "insoddisfatto",
+        ]) &&
+        hasAny(previous, [
+          "attesa",
+          "aspettato",
+          "risposta",
+          "whatsapp",
+          "scuse",
+          "servizio",
+        ])
+      )
+    );
+
+  if (!recentComplaint && !previousWasComplaint) {
+    return null;
+  }
+
+  if (
+    hasAny(current, [
+      "piu corta",
+      "piu corto",
+      "piu breve",
+      "più corta",
+      "più corto",
+      "breve",
+      "brevissima",
+      "corta",
+      "30 secondi",
+      "20 secondi",
+    ])
+  ) {
+    return "shorter";
+  }
+
+  if (
+    hasAny(current, [
+      "whatsapp",
+      "mandamela",
+      "mandamelo",
+      "mandala",
+      "mandalo",
+      "mandamela in whatsapp",
+      "mandamelo in whatsapp",
+    ])
+  ) {
+    return "whatsapp";
+  }
+
+  if (
+    hasAny(current, [
+      "piu elegante",
+      "piu formale",
+      "più elegante",
+      "più formale",
+      "elegante",
+      "formale",
+    ])
+  ) {
+    return "elegant";
+  }
+
+  if (
+    hasAny(current, [
+      "per i ragazzi",
+      "per lo staff",
+      "per la sala",
+      "spiegala allo staff",
+      "spiegalo allo staff",
+      "versione staff",
+    ])
+  ) {
+    return "staff";
+  }
+
+  return null;
+}
+
+function buildCustomerComplaintContinuationAnswer(
+  transform: CustomerComplaintTransform,
+): string {
+  rememberCustomerComplaintContext();
+
+  if (transform === "shorter") {
+    return [
+      "Versione breve:",
+      "",
+      "\"Mi dispiace per l'attesa. Verifico subito e mi occupo io del resto della serata.\"",
+    ].join("\n");
+  }
+
+  if (transform === "whatsapp") {
+    return [
+      "Versione WhatsApp:",
+      "",
+      "\"Buonasera, siamo dispiaciuti per l'attesa di questa sera. Non è il servizio che vogliamo darvi. Se vuole, saremo felici di averla nuovamente ospite: scriviamo noi per la prossima prenotazione.\"",
+    ].join("\n");
+  }
+
+  if (transform === "elegant") {
+    return [
+      "Versione più elegante:",
+      "",
+      "\"La ringraziamo per la pazienza di questa sera. Siamo dispiaciuti per i tempi di attesa: non rispecchiano lo standard che vogliamo offrire. Sarà nostra cura far sì che la prossima visita sia all'altezza delle sue aspettative.\"",
+    ].join("\n");
+  }
+
+  return [
+    "Per i ragazzi:",
+    "",
+    "1. Ascolta senza interrompere.",
+    "2. Di': \"Mi dispiace, me ne occupo io adesso.\"",
+    "3. Porta qualcosa di concreto: acqua, pane o un gesto visibile.",
+    "4. Torna dopo 5 minuti: \"Adesso va meglio?\"",
+    "5. Non discutere in sala.",
+  ].join("\n");
 }
 
 function detectFallbackContinuationIntent(message: string) {
@@ -815,7 +1024,7 @@ function detectHospitalityKnowledgeIntent(args: {
   ]);
 
   const isOnlyContinuation =
-    /^(ok|si|va bene|procedi|prepara|preparala|preparalo|fallo|falla|fai|trasformala|trasformalo|trasforma|creala|crealo|fammi|scrivila|scrivilo)(\s+\w+){0,3}$/.test(
+    /^(ok|si|va bene|procedi|prepara|preparala|preparalo|fallo|falla|fai|trasformala|trasformalo|trasforma|creala|crealo|fammi|scrivila|scrivilo|piu corta|piu corto|piu breve|breve|corta|mandamela|mandamelo|mandala|mandalo|whatsapp|piu elegante|piu formale|elegante|formale)(\s+\w+){0,4}$/.test(
       currentText,
     );
 
@@ -1757,6 +1966,10 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
         });
 
   if (operationalDirectAnswer.shouldUse && operationalDirectAnswer.answer) {
+    if (detectCustomerComplaintRequest(args.userMessage)) {
+      rememberCustomerComplaintContext();
+    }
+
     return operationalDirectAnswer.answer;
   }
 
@@ -1849,6 +2062,18 @@ export function buildContextAwareAdvancedMotorFailureAnswer(args: {
       userMessage,
       previousUserMessage,
     });
+
+  const customerComplaintContinuationIntent =
+    detectCustomerComplaintContinuationIntent({
+      userMessage,
+      previousUserMessage,
+    });
+
+  if (customerComplaintContinuationIntent) {
+    return buildCustomerComplaintContinuationAnswer(
+      customerComplaintContinuationIntent,
+    );
+  }
 
   const fallbackContinuationIntent = detectFallbackContinuationIntent(userMessage);
   const recentAdviceContext = readRecentFallbackAdviceContext();
