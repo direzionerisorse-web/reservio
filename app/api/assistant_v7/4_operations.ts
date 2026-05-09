@@ -679,6 +679,161 @@ function buildStaffShortageDirectAnswer(args?: {
   ].join("\n");
 }
 
+function isComplaintReplyContinuationContext(args: {
+  previousUserMessage?: string | null;
+  lastAssistantLead?: string | null;
+  activeFlow: ReturnType<typeof getActiveFlow>;
+}): boolean {
+  const previousText = normalizeOperationalCheckText(args.previousUserMessage || "");
+  const assistantText = normalizeOperationalCheckText(args.lastAssistantLead || "");
+
+  const data =
+    args.activeFlow?.data && typeof args.activeFlow.data === "object"
+      ? (args.activeFlow.data as Record<string, unknown>)
+      : {};
+
+  const activeTopic = String(
+    data.topic || data.operationalTopic || data.lastAnswerKind || "",
+  ).toLowerCase();
+
+  const hasActiveComplaintTopic =
+    activeTopic.includes("customer_complaint") ||
+    activeTopic.includes("complaint") ||
+    activeTopic.includes("reclamo");
+
+  const previousWasComplaint =
+    textHasAny(previousText, [
+      "cliente",
+      "ospite",
+      "reclamo",
+      "lamenta",
+      "lamentato",
+      "si lamenta",
+      "aspettato troppo",
+      "attesa",
+      "risposta",
+    ]) ||
+    textHasAny(assistantText, [
+      "risposta al reclamo",
+      "versione al tavolo",
+      "versione whatsapp",
+      "mi dispiace per l attesa",
+      "dispiaciuti per l attesa",
+      "non e il servizio che vogliamo",
+      "resto della serata",
+    ]);
+
+  return hasActiveComplaintTopic || previousWasComplaint;
+}
+
+function getCustomerComplaintContinuationVariant(args: {
+  message: string;
+  previousUserMessage?: string | null;
+  lastAssistantLead?: string | null;
+  activeFlow: ReturnType<typeof getActiveFlow>;
+}): "whatsapp" | "short" | "elegant" | null {
+  const text = normalizeOperationalCheckText(args.message);
+  if (!text) return null;
+
+  const hasComplaintContext = isComplaintReplyContinuationContext({
+    previousUserMessage: args.previousUserMessage,
+    lastAssistantLead: args.lastAssistantLead,
+    activeFlow: args.activeFlow,
+  });
+
+  if (!hasComplaintContext) return null;
+
+  if (
+    textHasAny(text, [
+      "whatsapp",
+      "mandamela",
+      "mandamelo",
+      "mandala",
+      "mandalo",
+      "manda",
+      "messaggio",
+    ])
+  ) {
+    return "whatsapp";
+  }
+
+  if (
+    textHasAny(text, [
+      "piu corta",
+      "piu breve",
+      "accorciala",
+      "versione breve",
+      "corta",
+      "breve",
+    ])
+  ) {
+    return "short";
+  }
+
+  if (
+    textHasAny(text, [
+      "piu elegante",
+      "elegante",
+      "premium",
+      "meno secca",
+      "piu gentile",
+      "piu delicata",
+    ])
+  ) {
+    return "elegant";
+  }
+
+  return null;
+}
+
+function buildCustomerComplaintDirectAnswer(args: {
+  variant: "base" | "whatsapp" | "short" | "elegant";
+}): string {
+  if (args.variant === "whatsapp") {
+    return [
+      "Buonasera, ci dispiace per l’attesa di questa sera.",
+      "",
+      "Non è il servizio che vogliamo offrire e ci teniamo a recuperare nel modo giusto.",
+      "",
+      "Alla prossima prenotazione ci scriva direttamente: ce ne occupiamo noi con piacere.",
+    ].join("\n");
+  }
+
+  if (args.variant === "short") {
+    return [
+      "Mi dispiace per l’attesa.",
+      "",
+      "Verifico subito e mi occupo io del resto della serata.",
+    ].join("\n");
+  }
+
+  if (args.variant === "elegant") {
+    return [
+      "Mi dispiace davvero per l’attesa.",
+      "",
+      "Non è l’esperienza che vogliamo farvi vivere. Verifico subito la situazione e mi occupo personalmente che il resto della serata proceda nel modo giusto.",
+    ].join("\n");
+  }
+
+  return [
+    "Eccola. Risposta al reclamo per attesa, con tono calmo e soluzione concreta.",
+    "",
+    "Versione al tavolo:",
+    "",
+    "“Mi dispiace per l’attesa, non è quello che vogliamo per voi. Verifico subito e mi occupo io personalmente del resto della serata.”",
+    "",
+    "Versione WhatsApp dopo la serata:",
+    "",
+    "“Buonasera, siamo dispiaciuti per l’attesa di questa sera. Non è il servizio che vogliamo darvi. Se vuole, saremo felici di averla nuovamente ospite: scriviamo noi per la prossima prenotazione.”",
+    "",
+    "Regola:",
+    "",
+    "- scuse brevi, senza giustificazioni lunghe;",
+    "- soluzione concreta, anche piccola;",
+    "- controllo finale: qualcuno torna al tavolo dopo 5 minuti.",
+  ].join("\n");
+}
+
 function isReservationLikeUserMessage(message: string) {
   const m = normalizeUserMessageForOps(message).toLowerCase();
   if (!m) return false;
@@ -1519,6 +1674,54 @@ export async function runAssistantOperatorV7(
     userMessage: normalizedUserMessage,
     parsed: localParsed,
   });
+
+    const complaintContinuationVariant = getCustomerComplaintContinuationVariant({
+    message: normalizedUserMessage,
+    previousUserMessage,
+    lastAssistantLead: clientRecentTurn?.lastAssistantLead || null,
+    activeFlow: currentActiveFlow,
+  });
+
+  if (complaintContinuationVariant) {
+    const answer = buildCustomerComplaintDirectAnswer({
+      variant: complaintContinuationVariant,
+    });
+
+    const reply = buildReply(answer, { type: "none" }, {
+      intent: localParsed,
+      uiContext: effective.uiContext
+        ? {
+            pathname: effective.uiContext.pathname,
+            pageKey: effective.uiContext.pageKey,
+            moduleKey: effective.uiContext.moduleKey,
+            source: effective.uiContext.source,
+            inputMode: effective.uiContext.inputMode,
+            docTitle: effective.uiContext.doc?.title || null,
+            docSection: effective.uiContext.doc?.section || null,
+          }
+        : null,
+      flowSuggested: {
+        type: "generic_operational_support",
+        data: {
+          topic: "customer_complaint",
+          operationalTopic: "customer_complaint",
+          lastAnswerKind: "customer_complaint",
+          variant: complaintContinuationVariant,
+        },
+      },
+    });
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
 
   const staffShortageVariant = (() => {
     const text = normalizeOperationalCheckText(normalizedUserMessage);
