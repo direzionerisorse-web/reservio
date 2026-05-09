@@ -242,12 +242,29 @@ function roleMatchesRecipientKind(role: unknown, recipientKind: WhatsAppRecipien
   return false;
 }
 
+function cleanNamePart(input: unknown, max = 80): string {
+  const value = safeText(input, max);
+  if (!value) return "";
+
+  const normalized = value.trim();
+  if (
+    normalized === "—" ||
+    normalized === "-" ||
+    normalized.toLowerCase() === "null" ||
+    normalized.toLowerCase() === "undefined"
+  ) {
+    return "";
+  }
+
+  return normalized;
+}
+
 function customerLabel(row: any): string {
-  const fullName = safeText(row?.full_name, 120);
+  const fullName = cleanNamePart(row?.full_name, 120);
   if (fullName) return fullName;
 
-  const first = safeText(row?.first_name || row?.name, 80);
-  const last = safeText(row?.last_name || row?.surname, 80);
+  const first = cleanNamePart(row?.first_name || row?.name, 80);
+  const last = cleanNamePart(row?.last_name || row?.surname, 80);
   const merged = [first, last].filter(Boolean).join(" ").trim();
 
   return merged || "Cliente";
