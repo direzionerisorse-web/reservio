@@ -1,8 +1,14 @@
 // app/api/assistant_v7/assistant_operating_context.ts
-// Lettura operativa leggera del ristorante prima della risposta di Nora.
-// V1: menu, staff, prenotazioni, eventi, HACCP.
+// Lettura dati rapida del locale prima della risposta di Nora.
+// Non è un secondo cervello: rispetta Intention Core, planner staff,
+// guard food cost/menu e corsie già vive.
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import {
+  buildNoraIntentionCoreDecision,
+  type NoraIntentionCoreDecision,
+  type NoraIntentionCoreDomain,
+} from "./assistant_nora_intention_core";
 
 export type OperatingContextDomain =
   | "menu"
@@ -24,6 +30,16 @@ export interface AssistantOperatingContext {
   suggestedNextAction: string;
   shouldAskOneQuestion: boolean;
   oneUsefulQuestion: string | null;
+  intention?: {
+    detected: boolean;
+    kind: string;
+    domain: string;
+    goalLabel: string;
+    regulated: boolean;
+    needsSources: boolean;
+    missingSlots: string[];
+    reason: string;
+  };
 }
 
 type SupabaseMaybe = ReturnType<typeof supabaseAdmin>;
@@ -40,6 +56,12 @@ const EMPTY_CONTEXT: AssistantOperatingContext = {
   shouldAskOneQuestion: false,
   oneUsefulQuestion: null,
 };
+
+const LABOR_OR_LEGAL_DOMAINS: NoraIntentionCoreDomain[] = [
+  "labor_ccnl",
+  "privacy_legal",
+  "public_exercise_compliance",
+];
 
 function safeText(input: unknown): string {
   return String(input || "")
@@ -74,6 +96,7 @@ function pickDate(row: AnyRow): string {
     row.booking_date,
     row.day,
     row.service_date,
+    row.shift_date,
     row.created_at,
     row.updated_at,
   ];
@@ -107,6 +130,8 @@ function pickGuestCount(row: AnyRow): number {
     asNumber(row.covers) ||
     asNumber(row.party_size) ||
     asNumber(row.num_people) ||
+    asNumber(row.adults) + asNumber(row.children) ||
+    asNumber(row.guests_adults) + asNumber(row.guests_children) ||
     0
   );
 }
@@ -122,7 +147,40 @@ function pickArea(row: AnyRow): string {
   );
 }
 
-function detectOperatingDomain(message: string): {
+function readIntentionSnapshot(intention: NoraIntentionCoreDecision) {
+  return {
+    detected: intention.detected,
+    kind: intention.kind,
+    domain: intention.domain,
+    goalLabel: intention.goalLabel,
+    regulated: intention.regulated,
+    needsSources: intention.needsSources,
+    missingSlots: intention.missingSlots,
+    reason: intention.reason,
+  };
+}
+
+function mapIntentionDomainToOperatingDomain(
+  domain: NoraIntentionCoreDomain,
+): OperatingContextDomain | null {
+  if (domain === "food_cost_menu") return "menu";
+  if (domain === "staff") return "staff";
+  if (domain === "reservations") return "reservations";
+  if (domain === "customers") return "customers";
+  if (domain === "haccp_food_safety") return "haccp";
+  if (domain === "hospitality_service") return "service";
+  if (domain === "restaurant_operations") return "service";
+  if (domain === "wepax_system") return "generic";
+  if (domain === "general") return null;
+
+  if (LABOR_OR_LEGAL_DOMAINS.includes(domain)) {
+    return "generic";
+  }
+
+  return null;
+}
+
+function detectOperatingDomainFromMessage(message: string): {
   domain: OperatingContextDomain;
   confidence: number;
 } {
@@ -142,6 +200,13 @@ function detectOperatingDomain(message: string): {
       "proposta pranzo",
       "proposta cena",
       "degustazione",
+      "food cost",
+      "margine",
+      "margini",
+      "ricetta",
+      "ricette",
+      "grammatura",
+      "grammature",
       "antipasti",
       "primi",
       "secondi",
@@ -150,7 +215,7 @@ function detectOperatingDomain(message: string): {
       "vini",
     ])
   ) {
-    return { domain: "menu", confidence: 0.88 };
+    return { domain: "menu", confidence: 0.82 };
   }
 
   if (
@@ -159,6 +224,7 @@ function detectOperatingDomain(message: string): {
       "personale",
       "turno",
       "turni",
+      "squadra",
       "cameriere",
       "camerieri",
       "cucina",
@@ -171,7 +237,7 @@ function detectOperatingDomain(message: string): {
       "sottorganico",
     ])
   ) {
-    return { domain: "staff", confidence: 0.84 };
+    return { domain: "staff", confidence: 0.8 };
   }
 
   if (
@@ -182,13 +248,12 @@ function detectOperatingDomain(message: string): {
       "coperti",
       "tavolo",
       "tavoli",
-      "sala",
       "area",
       "check in",
       "cliente prenotato",
     ])
   ) {
-    return { domain: "reservations", confidence: 0.82 };
+    return { domain: "reservations", confidence: 0.78 };
   }
 
   if (
@@ -207,7 +272,7 @@ function detectOperatingDomain(message: string): {
       "richiesta evento",
     ])
   ) {
-    return { domain: "events", confidence: 0.82 };
+    return { domain: "events", confidence: 0.78 };
   }
 
   if (
@@ -217,15 +282,13 @@ function detectOperatingDomain(message: string): {
       "frigorifero",
       "temperatura",
       "temperature",
-      "reparto",
-      "reparti",
       "non conforme",
       "pulizia",
       "sanificazione",
       "controllo haccp",
     ])
   ) {
-    return { domain: "haccp", confidence: 0.84 };
+    return { domain: "haccp", confidence: 0.8 };
   }
 
   if (
@@ -241,7 +304,7 @@ function detectOperatingDomain(message: string): {
       "scorte",
     ])
   ) {
-    return { domain: "reorders", confidence: 0.74 };
+    return { domain: "reorders", confidence: 0.72 };
   }
 
   if (
@@ -251,7 +314,6 @@ function detectOperatingDomain(message: string): {
       "rubrica",
       "telefono cliente",
       "storico cliente",
-      "paola",
     ])
   ) {
     return { domain: "customers", confidence: 0.68 };
@@ -268,10 +330,34 @@ function detectOperatingDomain(message: string): {
       "chiusura",
     ])
   ) {
-    return { domain: "service", confidence: 0.66 };
+    return { domain: "service", confidence: 0.68 };
   }
 
   return { domain: "generic", confidence: 0.25 };
+}
+
+function detectOperatingDomain(args: {
+  message: string;
+  intention: NoraIntentionCoreDecision;
+}): {
+  domain: OperatingContextDomain;
+  confidence: number;
+} {
+  if (args.intention.detected) {
+    const mapped = mapIntentionDomainToOperatingDomain(args.intention.domain);
+
+    if (mapped) {
+      const confidence =
+        args.intention.domain === "general" || mapped === "generic" ? 0.35 : 0.9;
+
+      return {
+        domain: mapped,
+        confidence,
+      };
+    }
+  }
+
+  return detectOperatingDomainFromMessage(args.message);
 }
 
 async function safeSelect(args: {
@@ -367,19 +453,31 @@ function summarizeReservations(rows: AnyRow[]): {
   };
 }
 
-function buildMenuContext(): AssistantOperatingContext {
+function buildMenuContext(args: {
+  intention: NoraIntentionCoreDecision;
+}): AssistantOperatingContext {
+  const missingSlots = args.intention.missingSlots.length
+    ? args.intention.missingSlots
+    : ["menu salvati non presenti nella base operativa attuale"];
+
+  const isFoodCost = args.intention.kind === "food_cost";
+
   return {
     domain: "menu",
-    confidence: 0.88,
+    confidence: 0.9,
     dataSourcesUsed: [],
-    missingData: ["menu salvati non confermati nell'inventario attuale"],
-    contextText:
-      "Non risultano ancora menu salvati nel sistema. Nora può comunque preparare una proposta partendo dal tipo di menu richiesto.",
-    suggestedNextAction:
-      "Chiedere una sola scelta sul tipo di menu da preparare.",
+    missingData: missingSlots,
+    contextText: isFoodCost
+      ? "Non risultano ancora dati menu/ricette salvati su cui calcolare food cost. Nora può preparare struttura e metodo, ma non deve inventare ingredienti, grammature, costi o margini."
+      : "Non risultano ancora menu salvati nel sistema. Nora può comunque preparare una proposta partendo dal tipo di menu richiesto.",
+    suggestedNextAction: isFoodCost
+      ? "Dare una struttura utile e chiedere il dato bloccante per calcolare davvero."
+      : "Chiedere una sola scelta sul tipo di menu da preparare.",
     shouldAskOneQuestion: true,
-    oneUsefulQuestion:
-      "Non trovo ancora menu salvati nel sistema. Lo preparo per carta del ristorante, evento o proposta weekend?",
+    oneUsefulQuestion: isFoodCost
+      ? "Mi dai ingredienti, grammature e costo di acquisto, oppure vuoi prima impostare solo la struttura del menu?"
+      : "Non trovo ancora menu salvati nel sistema. Lo preparo per carta del ristorante, evento o proposta weekend?",
+    intention: readIntentionSnapshot(args.intention),
   };
 }
 
@@ -388,6 +486,7 @@ async function buildStaffContext(args: {
   restaurantId: string;
   today: string;
   confidence: number;
+  intention: NoraIntentionCoreDecision;
 }): Promise<AssistantOperatingContext> {
   const [staffAllocation, reservations, members] = await Promise.all([
     safeSelect({
@@ -427,7 +526,6 @@ async function buildStaffContext(args: {
 
   const staffRowsToday = filterRowsForToday(staffAllocation.rows, args.today);
   const plannedStaff = staffRowsToday.length || staffAllocation.rows.length;
-
   const memberCount = members.rows.length;
 
   const contextParts: string[] = [];
@@ -444,17 +542,17 @@ async function buildStaffContext(args: {
 
   if (plannedStaff > 0) {
     contextParts.push(
-      `Sono presenti ${plannedStaff} righe di copertura staff leggibili.`,
+      `Sono presenti ${plannedStaff} righe di copertura personale leggibili.`,
     );
   }
 
   if (memberCount > 0) {
-    contextParts.push(`In rubrica interna risultano ${memberCount} persone.`);
+    contextParts.push(`Sono leggibili ${memberCount} persone del locale.`);
   }
 
   if (!contextParts.length) {
     contextParts.push(
-      "Non trovo ancora dati sufficienti su copertura staff e carico del giorno.",
+      "Non trovo ancora dati sufficienti su copertura personale e carico del giorno.",
     );
   }
 
@@ -465,14 +563,15 @@ async function buildStaffContext(args: {
     missingData,
     contextText: contextParts.join(" "),
     suggestedNextAction:
-      reservationSummary.count > 0
-        ? "Valutare copertura staff rispetto ai coperti previsti e indicare una priorità operativa."
+      reservationSummary.count > 0 || plannedStaff > 0
+        ? "Usare questi dati solo come lettura rapida: non inventare turni e non promuovere figure non adatte a responsabili."
         : "Chiedere il servizio o il giorno da organizzare, senza inventare turni.",
     shouldAskOneQuestion: reservationSummary.count === 0 && plannedStaff === 0,
     oneUsefulQuestion:
       reservationSummary.count === 0 && plannedStaff === 0
-        ? "Per quale servizio vuoi organizzare lo staff: pranzo, cena o evento?"
+        ? "Per quale servizio vuoi organizzare la squadra: pranzo, cena o evento?"
         : null,
+    intention: readIntentionSnapshot(args.intention),
   };
 }
 
@@ -481,6 +580,7 @@ async function buildReservationsContext(args: {
   restaurantId: string;
   today: string;
   confidence: number;
+  intention: NoraIntentionCoreDecision;
 }): Promise<AssistantOperatingContext> {
   const [reservations, areas] = await Promise.all([
     safeSelect({
@@ -550,6 +650,7 @@ async function buildReservationsContext(args: {
       summary.count === 0
         ? "Vuoi che guardi oggi, domani o una data precisa?"
         : null,
+    intention: readIntentionSnapshot(args.intention),
   };
 }
 
@@ -557,6 +658,7 @@ async function buildEventsContext(args: {
   sb: SupabaseMaybe;
   restaurantId: string;
   confidence: number;
+  intention: NoraIntentionCoreDecision;
 }): Promise<AssistantOperatingContext> {
   const inquiries = await safeSelect({
     sb: args.sb,
@@ -590,13 +692,14 @@ async function buildEventsContext(args: {
     contextText: contextParts.join(" "),
     suggestedNextAction:
       inquiries.rows.length > 0
-        ? "Rispondere collegando menu, proposta o preventivo alle richieste evento esistenti."
+        ? "Collegare menu, proposta o preventivo alle richieste evento esistenti quando pertinenti."
         : "Chiedere che tipo di evento o proposta va preparata.",
     shouldAskOneQuestion: inquiries.rows.length === 0,
     oneUsefulQuestion:
       inquiries.rows.length === 0
         ? "Che tipo di evento vuoi preparare: festa, compleanno, cerimonia o proposta aziendale?"
         : null,
+    intention: readIntentionSnapshot(args.intention),
   };
 }
 
@@ -605,6 +708,7 @@ async function buildHaccpContext(args: {
   restaurantId: string;
   today: string;
   confidence: number;
+  intention: NoraIntentionCoreDecision;
 }): Promise<AssistantOperatingContext> {
   const [deliveries, memory] = await Promise.all([
     safeSelect({
@@ -662,13 +766,45 @@ async function buildHaccpContext(args: {
     contextText: contextParts.join(" "),
     suggestedNextAction:
       todayDeliveries.length > 0 || haccpMemory.length > 0
-        ? "Rispondere partendo da invii e segnali HACCP disponibili."
+        ? "Rispondere partendo da invii e segnali HACCP disponibili, restando prudente sulle regole ufficiali se mancano fonti/procedure."
         : "Chiedere il reparto o il controllo da verificare.",
     shouldAskOneQuestion: todayDeliveries.length === 0 && haccpMemory.length === 0,
     oneUsefulQuestion:
       todayDeliveries.length === 0 && haccpMemory.length === 0
         ? "Vuoi controllare temperature, pulizie o follow-up aperti?"
         : null,
+    intention: readIntentionSnapshot(args.intention),
+  };
+}
+
+function buildGenericContext(args: {
+  domain: OperatingContextDomain;
+  confidence: number;
+  intention: NoraIntentionCoreDecision;
+}): AssistantOperatingContext {
+  if (
+    args.intention.detected &&
+    LABOR_OR_LEGAL_DOMAINS.includes(args.intention.domain)
+  ) {
+    return {
+      domain: "generic",
+      confidence: 0.2,
+      dataSourcesUsed: [],
+      missingData: [],
+      contextText: "",
+      suggestedNextAction:
+        "Lasciare la risposta alle corsie governate e prudenti già esistenti.",
+      shouldAskOneQuestion: false,
+      oneUsefulQuestion: null,
+      intention: readIntentionSnapshot(args.intention),
+    };
+  }
+
+  return {
+    ...EMPTY_CONTEXT,
+    domain: args.domain,
+    confidence: args.confidence,
+    intention: readIntentionSnapshot(args.intention),
   };
 }
 
@@ -676,19 +812,27 @@ export async function buildAssistantOperatingContext(args: {
   message: string;
   restaurantId?: string | null;
 }): Promise<AssistantOperatingContext> {
-  const detected = detectOperatingDomain(args.message);
+  const intention = buildNoraIntentionCoreDecision({
+    userMessage: args.message,
+  });
+
+  const detected = detectOperatingDomain({
+    message: args.message,
+    intention,
+  });
+
   const restaurantId = asString(args.restaurantId);
 
   if (detected.domain === "generic") {
-    return {
-      ...EMPTY_CONTEXT,
+    return buildGenericContext({
       domain: detected.domain,
       confidence: detected.confidence,
-    };
+      intention,
+    });
   }
 
   if (detected.domain === "menu") {
-    return buildMenuContext();
+    return buildMenuContext({ intention });
   }
 
   if (!restaurantId) {
@@ -704,6 +848,7 @@ export async function buildAssistantOperatingContext(args: {
       shouldAskOneQuestion: true,
       oneUsefulQuestion:
         "Dimmi per quale giorno o servizio vuoi preparare il lavoro.",
+      intention: readIntentionSnapshot(intention),
     };
   }
 
@@ -716,6 +861,7 @@ export async function buildAssistantOperatingContext(args: {
       restaurantId,
       today,
       confidence: detected.confidence,
+      intention,
     });
   }
 
@@ -725,6 +871,7 @@ export async function buildAssistantOperatingContext(args: {
       restaurantId,
       today,
       confidence: detected.confidence,
+      intention,
     });
   }
 
@@ -733,6 +880,7 @@ export async function buildAssistantOperatingContext(args: {
       sb,
       restaurantId,
       confidence: detected.confidence,
+      intention,
     });
   }
 
@@ -742,6 +890,7 @@ export async function buildAssistantOperatingContext(args: {
       restaurantId,
       today,
       confidence: detected.confidence,
+      intention,
     });
   }
 
@@ -749,11 +898,12 @@ export async function buildAssistantOperatingContext(args: {
     domain: detected.domain,
     confidence: detected.confidence,
     dataSourcesUsed: [],
-    missingData: ["lettura specifica non ancora attiva in questa versione"],
+    missingData: ["lettura dati rapida non ancora attiva per questo modulo"],
     contextText: "",
     suggestedNextAction: "",
     shouldAskOneQuestion: false,
     oneUsefulQuestion: null,
+    intention: readIntentionSnapshot(intention),
   };
 }
 
@@ -786,16 +936,30 @@ export function buildOperatingContextBrainLead(
   if (!operatingContext.contextText) return "";
 
   const parts = [
-    `Contesto operativo letto prima della risposta: ${operatingContext.contextText}`,
+    "DATI_RAPIDI_LOCALE_PER_NORA",
+    `- Dominio operativo: ${operatingContext.domain}`,
+    `- Lettura dati: ${operatingContext.contextText}`,
   ];
 
+  if (operatingContext.dataSourcesUsed.length > 0) {
+    parts.push(`- Fonti dati lette: ${operatingContext.dataSourcesUsed.join(", ")}`);
+  }
+
+  if (operatingContext.missingData.length > 0) {
+    parts.push(`- Dati mancanti o non leggibili: ${operatingContext.missingData.join(", ")}`);
+  }
+
   if (operatingContext.suggestedNextAction) {
-    parts.push(`Direzione utile: ${operatingContext.suggestedNextAction}`);
+    parts.push(`- Uso corretto: ${operatingContext.suggestedNextAction}`);
   }
 
   if (operatingContext.oneUsefulQuestion) {
-    parts.push(`Domanda utile, se serve: ${operatingContext.oneUsefulQuestion}`);
+    parts.push(`- Domanda unica utile se manca un dato bloccante: ${operatingContext.oneUsefulQuestion}`);
   }
+
+  parts.push(
+    "- Regola: questi dati servono solo a radicare la risposta. Non inventare dati assenti, non promettere salvataggi e non scavalcare corsie già dedicate come planner turni, rubrica WhatsApp o temi regolati.",
+  );
 
   return parts.join("\n");
 }
