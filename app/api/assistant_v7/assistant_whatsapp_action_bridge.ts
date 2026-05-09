@@ -156,6 +156,19 @@ export function readPendingWhatsAppMessage(args: {
   };
 }
 
+export function isWhatsAppRecipientSelectionOpen(args: {
+  activeFlow: ActiveFlowLike;
+}): boolean {
+  const data =
+    args.activeFlow?.data && typeof args.activeFlow.data === "object"
+      ? (args.activeFlow.data as Record<string, unknown>)
+      : {};
+
+  const topic = String(data.topic || "").trim().toLowerCase();
+
+  return topic === "whatsapp_recipient_selection";
+}
+
 // ============================================================
 // RILEVAMENTO DESTINATARIO DAL MESSAGGIO
 // ============================================================
@@ -168,17 +181,27 @@ export function detectWhatsAppRecipientKind(
 
   if (
     hasAny(text, [
+      "responsabile",
       "responsabile di sala",
       "responsabile sala",
       "caposala",
       "maitre",
-      "maître",
+      "maitre",
+      "2",
+      "opzione 2",
+      "numero 2",
     ])
   ) {
     return "manager";
   }
 
-  if (hasAny(text, ["manager", "direttore", "direzione"])) {
+  if (hasAny(text, [
+    "manager", 
+    "direttore", 
+    "direzione","3",
+    "opzione 3",
+    "numero 3"
+])) {
     return "manager";
   }
 
@@ -199,14 +222,20 @@ export function detectWhatsAppRecipientKind(
     return "staff";
   }
 
-  if (
+    if (
     hasAny(text, [
+      "cliente",
       "al cliente",
       "alla cliente",
+      "ospite",
       "all ospite",
-      "all ospite",
+      "tavolo",
       "al tavolo",
+      "prenotazione",
       "alla prenotazione",
+      "1",
+      "opzione 1",
+      "numero 1",
     ])
   ) {
     return "customer";
@@ -215,10 +244,14 @@ export function detectWhatsAppRecipientKind(
   if (
     hasAny(text, [
       "numero manuale",
+      "manuale",
       "a mano",
       "inserisco io",
       "metto il numero",
       "ti do il numero",
+      "4",
+      "opzione 4",
+      "numero 4",
     ])
   ) {
     return "manual";
@@ -235,10 +268,6 @@ export function detectWhatsAppBridgeIntent(args: {
   message: string;
   activeFlow: ActiveFlowLike;
 }): WhatsAppBridgeIntent {
-  if (!isWhatsAppSendIntent(args.message)) {
-    return { kind: "not_whatsapp" };
-  }
-
   const pendingMessage = readPendingWhatsAppMessage({
     activeFlow: args.activeFlow,
   });
@@ -248,6 +277,22 @@ export function detectWhatsAppBridgeIntent(args: {
   }
 
   const recipientKind = detectWhatsAppRecipientKind(args.message);
+  const recipientSelectionOpen = isWhatsAppRecipientSelectionOpen({
+    activeFlow: args.activeFlow,
+  });
+
+  if (recipientSelectionOpen && recipientKind) {
+    return {
+      kind: "recipient_clear",
+      recipientKind,
+      pendingMessage,
+    };
+  }
+
+  if (!isWhatsAppSendIntent(args.message)) {
+    return { kind: "not_whatsapp" };
+  }
+
   if (recipientKind) {
     return {
       kind: "recipient_clear",
