@@ -54,6 +54,11 @@ import {
   detectTaskAgendaDecision,
 } from "./assistant_task_agenda";
 import { buildThreadLockDecision } from "./assistant_thread_lock";
+import {
+  buildAssistantOperatingContext,
+  buildOperatingContextBrainLead,
+  buildOperatingContextLocalReply,
+} from "./assistant_operating_context";
 
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
@@ -1671,11 +1676,46 @@ export async function runAssistantOperatorV7(
   conversationState.lastUserMessage = normalizedUserMessage;
   conversationState.lastUpdated = new Date().toISOString();
 
-  const currentActiveFlow = getActiveFlow(
+    const currentActiveFlow = getActiveFlow(
     effective.restaurantId ?? null,
     effective.sessionId ?? null,
   );
+
   const localParsed = parseUserMessageHeuristics(normalizedUserMessage);
+
+  const operatingContext = await buildAssistantOperatingContext({
+    message: normalizedUserMessage,
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  const operatingContextLocalReply =
+    buildOperatingContextLocalReply(operatingContext);
+
+  if (operatingContextLocalReply) {
+    const reply = buildReply(operatingContextLocalReply, { type: "none" }, {
+      intent: localParsed,
+      operatingContext,
+      flowSuggested: {
+        type: "generic_operational_support",
+        step: 1,
+        data: {
+          topic: operatingContext.domain,
+          operatingContext,
+        },
+      },
+    });
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
   const threadLock = buildThreadLockDecision({
     userMessage: normalizedUserMessage,
     previousUserMessage,
@@ -2518,8 +2558,12 @@ export async function runAssistantOperatorV7(
       };
     }
   }
+  const operatingContextLead = buildOperatingContextBrainLead(operatingContext);
+  const messageForBrain = operatingContextLead
+    ? `${normalizedUserMessage}\n\n${operatingContextLead}`
+    : normalizedUserMessage;
 
-  const brain = await processUserMessageWithGroqBrain(normalizedUserMessage, {
+  const brain = await processUserMessageWithGroqBrain(messageForBrain, {
     restaurantId: effective.restaurantId ?? null,
     sessionId: effective.sessionId ?? null,
     uiContext: effective.uiContext ?? null,
