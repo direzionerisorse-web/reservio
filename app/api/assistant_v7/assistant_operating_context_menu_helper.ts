@@ -10,8 +10,9 @@
  *   degustazione, beverage/vini.
  * - Step gestito dinamicamente da activeFlowData.
  * - Raccolta dettagli evento: tipo evento, pax totali, bambini, adulti.
- * - Fix: se il messaggio ha dettagli evento ma kind è unknown, forza "event".
- * - Fix: menuKind salvato nel flowData viene sempre rispettato come fallback.
+ * - Fix: se il messaggio ha dettagli evento e il flow è evento o neutro, forza "event".
+ * - Fix: una nuova richiesta generica "prepara un menu" resetta davvero il flow precedente.
+ * - Fix: menuKind salvato nel flowData viene rispettato come fallback solo se non c'è reset.
  */
 
 export type OperatingContextMenuContinuationDomain = "menu";
@@ -146,10 +147,12 @@ function detectMenuKind(text: string): MenuKind {
     { kw: string; w: number }[],
   ][]) {
     if (kind === "unknown") continue;
+
     const score = signals.reduce(
       (acc, { kw, w }) => (t.includes(kw) ? acc + w : acc),
       0,
     );
+
     if (score > bestScore) {
       bestScore = score;
       best = kind;
@@ -157,6 +160,45 @@ function detectMenuKind(text: string): MenuKind {
   }
 
   return best;
+}
+
+function isFreshGenericMenuRequest(message: string): boolean {
+  const text = safeText(message);
+
+  const asksMenu =
+    text.includes("prepara un menu") ||
+    text.includes("preparami un menu") ||
+    text.includes("crea un menu") ||
+    text.includes("creami un menu") ||
+    text.includes("fammi un menu") ||
+    text.includes("costruisci un menu") ||
+    text.includes("nuovo menu") ||
+    text.includes("ricomincia") ||
+    text.includes("riparti") ||
+    text.includes("ripartiamo") ||
+    text === "menu";
+
+  if (!asksMenu) return false;
+
+  const alreadySpecificKind = detectMenuKind(text);
+  return alreadySpecificKind === "unknown";
+}
+
+function buildInitialMenuChoiceAnswer(): string {
+  return [
+    "Non trovo ancora menu salvati.",
+    "",
+    "Da dove parti?",
+    "",
+    "- carta del ristorante;",
+    "- menu evento;",
+    "- proposta weekend;",
+    "- menu degustazione;",
+    "- carta vini o beverage;",
+    "- struttura e food cost.",
+    "",
+    "Dammi tu una direzione e lo costruisco.",
+  ].join("\n");
 }
 
 // ─── Estrazione dettagli evento ───────────────────────────────────────────────
@@ -226,8 +268,7 @@ function mergeMenuEventDetails(
 
   const childrenPax =
     next.childrenPax ??
-    (typeof prev.childrenPax === "number" &&
-    Number.isFinite(prev.childrenPax)
+    (typeof prev.childrenPax === "number" && Number.isFinite(prev.childrenPax)
       ? prev.childrenPax
       : null);
 
@@ -247,9 +288,10 @@ function mergeMenuEventDetails(
 
 function missingEventField(details: MenuEventDetails): string | null {
   if (!details.eventType) return "Che tipo di evento è?";
-  if (details.totalPax == null)
+  if (details.totalPax == null) {
     return "Quante persone partecipano in totale?";
-  return null; // bambini è opzionale
+  }
+  return null;
 }
 
 // ─── Build risposte ───────────────────────────────────────────────────────────
@@ -325,12 +367,13 @@ function buildMenuEventoAskMissingAnswer(
   missing: string,
   details: MenuEventDetails,
 ): string {
-  // Ha già qualcosa ma manca ancora un campo: conferma ciò che sa e chiede solo quello che manca
   const known: string[] = [];
+
   if (details.eventType) known.push(details.eventType);
   if (details.totalPax != null) known.push(`${details.totalPax} persone`);
-  if (details.childrenPax != null)
+  if (details.childrenPax != null) {
     known.push(`${details.childrenPax} bambini`);
+  }
 
   const knownLine =
     known.length > 0 ? `Ho capito: ${known.join(", ")}. ` : "";
@@ -560,19 +603,37 @@ export function buildOperatingContextContinuationLocalReply(args: {
   const domain = asString(data.operatingContextDomain);
   if (topic !== "operating_context" || domain !== "menu") return null;
 
+  if (isFreshGenericMenuRequest(args.message)) {
+    return {
+      domain: "menu",
+      answer: buildInitialMenuChoiceAnswer(),
+      flowData: {
+        topic: "operating_context",
+        operatingContextDomain: "menu",
+        operatingContextStep: 1,
+        menuKind: "unknown",
+        menuEventDetails: {
+          eventType: "",
+          totalPax: null,
+          childrenPax: null,
+          adultsPax: null,
+        },
+        menuEventStage: null,
+      },
+    };
+  }
+
   const currentStep =
     typeof data.operatingContextStep === "number"
       ? data.operatingContextStep
       : 1;
 
-  // ── Kind resolution ────────────────────────────────────────────────────────
   const detectedKind = detectMenuKind(args.message);
   const storedKindRaw = asString(data.menuKind);
   const storedKind: MenuKind = isMenuKind(storedKindRaw)
     ? storedKindRaw
     : "unknown";
 
-  // Estrai dettagli evento dal messaggio corrente e mergia con quelli già salvati
   const eventDetails = extractMenuEventDetails(args.message);
   const mergedEventDetails = mergeMenuEventDetails(
     data.menuEventDetails,
@@ -580,9 +641,6 @@ export function buildOperatingContextContinuationLocalReply(args: {
   );
   const hasFreshEventDetails = hasMenuEventDetails(eventDetails);
 
-  // FIX 1: forza "event" solo se arrivano dettagli evento, il detector non ha
-  // riconosciuto un kind, e il contesto salvato è già "event" o ancora "unknown".
-  // Evita che un messaggio tipo "30 persone" forzi event dentro un flow restaurant_card.
   const shouldForceEventFromDetails =
     hasFreshEventDetails &&
     detectedKind === "unknown" &&
@@ -606,12 +664,10 @@ export function buildOperatingContextContinuationLocalReply(args: {
     menuEventDetails: mergedEventDetails,
   };
 
-  // ── Branch evento con dettagli ─────────────────────────────────────────────
   if (resolvedKind === "event") {
     const missing = missingEventField(mergedEventDetails);
 
     if (missing === null) {
-      // Tutti i dati necessari presenti: risposta concreta
       return {
         domain: "menu",
         answer: buildMenuEventoConcreteAnswer(mergedEventDetails),
@@ -623,7 +679,6 @@ export function buildOperatingContextContinuationLocalReply(args: {
     }
 
     if (hasFreshEventDetails || storedKind === "event") {
-      // Ha risposto ma manca ancora qualcosa: chiedi solo il campo mancante
       return {
         domain: "menu",
         answer: buildMenuEventoAskMissingAnswer(missing, mergedEventDetails),
@@ -631,7 +686,6 @@ export function buildOperatingContextContinuationLocalReply(args: {
       };
     }
 
-    // Prima volta che si sceglie "evento": struttura generica + chiedi dettagli
     return {
       domain: "menu",
       answer: buildMenuEventoAnswer(),
@@ -639,7 +693,6 @@ export function buildOperatingContextContinuationLocalReply(args: {
     };
   }
 
-  // ── Altri branch ───────────────────────────────────────────────────────────
   switch (resolvedKind) {
     case "restaurant_card":
       return {
