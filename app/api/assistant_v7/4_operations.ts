@@ -1687,7 +1687,7 @@ export async function runAssistantOperatorV7(
     parsed: localParsed,
   });
 
-  const whatsappActiveFlowData =
+    const whatsappActiveFlowData =
     currentActiveFlow?.data && typeof currentActiveFlow.data === "object"
       ? (currentActiveFlow.data as Record<string, unknown>)
       : {};
@@ -1706,18 +1706,68 @@ export async function runAssistantOperatorV7(
     whatsappActiveFlowData.whatsappRecipientKind || "",
   );
 
-  if (
+  const whatsappStoredRecipientKindIsValid =
+    whatsappStoredRecipientKind === "customer" ||
+    whatsappStoredRecipientKind === "manager" ||
+    whatsappStoredRecipientKind === "owner" ||
+    whatsappStoredRecipientKind === "staff" ||
+    whatsappStoredRecipientKind === "manual";
+
+  const whatsappReplyText = normalizedUserMessage.trim();
+  const whatsappReplyNormalized = normalizeOperationalCheckText(whatsappReplyText);
+  const whatsappReplyWords = whatsappReplyNormalized
+    .split(" ")
+    .map((word) => word.trim())
+    .filter(Boolean);
+
+  const whatsappLooksLikeChoice = /^\d{1,2}$/.test(whatsappReplyText);
+  const whatsappLooksLikePhone =
+    /(?:\+39|0039|39)?[\s.-]*(?:3\d{2}|0\d{1,4})[\s.-]*\d{2,4}[\s.-]*\d{3,4}/.test(
+      whatsappReplyText,
+    );
+
+  const whatsappLooksLikeShortContactName =
+    whatsappReplyWords.length > 0 &&
+    whatsappReplyWords.length <= 4 &&
+    /[a-zA-ZÀ-ÿ]/.test(whatsappReplyText) &&
+    !textHasAny(whatsappReplyNormalized, [
+      "prepara",
+      "preparami",
+      "crea",
+      "scrivi",
+      "fammi",
+      "menu",
+      "preventivo",
+      "evento",
+      "festa",
+      "prenotazione",
+      "prenotazioni",
+      "cliente si lamenta",
+      "si lamenta",
+      "reclamo",
+      "attesa",
+      "aspettato",
+      "staff",
+      "turno",
+      "sala piena",
+      "riordino",
+      "whatsapp",
+      "mandamela",
+      "mandalo",
+      "mandala",
+      "manda",
+      "invia",
+    ]);
+
+  const shouldContinueWhatsappRecipientFlow =
     String(whatsappActiveFlowData.topic || "") === "whatsapp_recipient_selection" &&
     whatsappPendingMessage &&
-    (
-      whatsappPreviousCandidates.length > 0 ||
-      whatsappStoredRecipientKind === "customer" ||
-      whatsappStoredRecipientKind === "manager" ||
-      whatsappStoredRecipientKind === "owner" ||
-      whatsappStoredRecipientKind === "staff" ||
-      whatsappStoredRecipientKind === "manual"
-    )
-  ) {
+    (whatsappPreviousCandidates.length > 0 || whatsappStoredRecipientKindIsValid) &&
+    (whatsappLooksLikeChoice ||
+      whatsappLooksLikePhone ||
+      whatsappLooksLikeShortContactName);
+
+  if (shouldContinueWhatsappRecipientFlow) {
     const rawRecipientKind = whatsappStoredRecipientKind || "manual";
 
     const recipientKind =
