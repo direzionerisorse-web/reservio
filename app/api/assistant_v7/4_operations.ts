@@ -19,6 +19,13 @@ import {
   setActiveFlow,
 } from "./1_core";
 
+import {
+  buildPendingWhatsAppMessagePayload,
+  buildWhatsAppAskRecipientAnswer,
+  buildWhatsAppRecipientClearAnswer,
+  detectWhatsAppBridgeIntent,
+} from "./assistant_whatsapp_action_bridge";
+
 import { ParsedIntent, parseUserMessageHeuristics } from "./2_nlp_and_parsing";
 
 import type { GroqBrainResult } from "./assistant_groq_brain_types";
@@ -1675,7 +1682,80 @@ export async function runAssistantOperatorV7(
     parsed: localParsed,
   });
 
-    const complaintContinuationVariant = getCustomerComplaintContinuationVariant({
+   const whatsappBridge = detectWhatsAppBridgeIntent({
+    message: normalizedUserMessage,
+    activeFlow: currentActiveFlow,
+  });
+
+  if (whatsappBridge.kind === "ask_recipient") {
+    const answer = buildWhatsAppAskRecipientAnswer({
+      pendingMessage: whatsappBridge.pendingMessage,
+    });
+
+    const reply = buildReply(answer, { type: "none" }, {
+      intent: localParsed,
+      flowSuggested: {
+        type: "generic_operational_support",
+        data: {
+          topic: "whatsapp_recipient_selection",
+          pendingMessageToSend: whatsappBridge.pendingMessage,
+        },
+      },
+    });
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  if (whatsappBridge.kind === "recipient_clear") {
+    const { answer, whatsappUrl } = buildWhatsAppRecipientClearAnswer({
+      recipientKind: whatsappBridge.recipientKind,
+      pendingMessage: whatsappBridge.pendingMessage,
+    });
+
+    const reply = buildReply(
+      answer,
+      whatsappUrl
+        ? {
+            type: "open_whatsapp",
+            url: whatsappUrl,
+            target: "_blank",
+          }
+        : { type: "none" },
+      {
+        intent: localParsed,
+        flowSuggested: {
+          type: "generic_operational_support",
+          data: {
+            topic: "whatsapp_recipient_selection",
+            pendingMessageToSend: whatsappBridge.pendingMessage,
+            resolvedRecipient: whatsappBridge.recipientKind,
+          },
+        },
+      },
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const complaintContinuationVariant = getCustomerComplaintContinuationVariant({
     message: normalizedUserMessage,
     previousUserMessage,
     lastAssistantLead: clientRecentTurn?.lastAssistantLead || null,
@@ -1707,6 +1787,11 @@ export async function runAssistantOperatorV7(
           operationalTopic: "customer_complaint",
           lastAnswerKind: "customer_complaint",
           variant: complaintContinuationVariant,
+          pendingMessageToSend: buildPendingWhatsAppMessagePayload({
+            text: answer,
+            source: "customer_complaint",
+            audienceHint: "customer",
+          }),
         },
       },
     });
@@ -1785,6 +1870,14 @@ export async function runAssistantOperatorV7(
           operationalTopic: "staff_shortage",
           lastAnswerKind: "staff_shortage",
           variant: staffShortageVariant,
+          pendingMessageToSend: buildPendingWhatsAppMessagePayload({
+            text: answer,
+            source: "staff_shortage",
+            audienceHint:
+              staffShortageVariant === "whatsapp"
+                ? "staff"
+                : "manager",
+          }),
         },
       },
     });
