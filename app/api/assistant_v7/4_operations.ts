@@ -755,15 +755,41 @@ function getCustomerComplaintContinuationVariant(args: {
 
   if (!hasComplaintContext) return null;
 
+  const wantsToSendOnWhatsApp =
+    textHasAny(text, [
+      "mandamela in whatsapp",
+      "mandamelo in whatsapp",
+      "mandala in whatsapp",
+      "mandalo in whatsapp",
+      "mandamela su whatsapp",
+      "mandamelo su whatsapp",
+      "mandala su whatsapp",
+      "mandalo su whatsapp",
+      "mandamela con whatsapp",
+      "mandamelo con whatsapp",
+      "mandala con whatsapp",
+      "mandalo con whatsapp",
+      "inviamela in whatsapp",
+      "invialo in whatsapp",
+      "inviala in whatsapp",
+      "inviamela su whatsapp",
+      "invialo su whatsapp",
+      "inviala su whatsapp",
+    ]) ||
+    (
+      textHasAny(text, ["mandamela", "mandamelo", "mandala", "mandalo", "manda", "invia", "inviala", "invialo"]) &&
+      text.includes("whatsapp")
+    );
+
+  if (wantsToSendOnWhatsApp) {
+    return null;
+  }
+
   if (
     textHasAny(text, [
       "whatsapp",
-      "mandamela",
-      "mandamelo",
-      "mandala",
-      "mandalo",
-      "manda",
-      "messaggio",
+      "messaggio whatsapp",
+      "versione whatsapp",
     ])
   ) {
     return "whatsapp";
