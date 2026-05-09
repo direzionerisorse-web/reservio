@@ -184,6 +184,56 @@ function isFreshGenericMenuRequest(message: string): boolean {
   return alreadySpecificKind === "unknown";
 }
 
+function isMenuContextCorrection(message: string): boolean {
+  const text = safeText(message);
+
+  const hasCorrection =
+    text.includes("chi ti ha detto") ||
+    text.includes("non era un evento") ||
+    text.includes("non ho detto evento") ||
+    text.includes("ti ho chiesto un menu") ||
+    text.includes("ho chiesto un menu") ||
+    text.includes("riparti dal menu") ||
+    text.includes("stai sbagliando");
+
+  const hasMenuSignal = text.includes("menu") || text.includes("evento");
+
+  return hasCorrection && hasMenuSignal;
+}
+
+function buildMenuCorrectionResetAnswer(): string {
+  return [
+    "Hai ragione, riparto dal menu generale.",
+    "",
+    "Da dove vuoi partire?",
+    "",
+    "- carta del ristorante;",
+    "- menu evento;",
+    "- proposta weekend;",
+    "- menu degustazione;",
+    "- carta vini o beverage;",
+    "- struttura e food cost.",
+    "",
+    "Dimmi la direzione e lo costruisco da lì.",
+  ].join("\n");
+}
+
+function buildCleanMenuFlowData(): Record<string, unknown> {
+  return {
+    topic: "operating_context",
+    operatingContextDomain: "menu",
+    operatingContextStep: 1,
+    menuKind: "unknown",
+    menuEventDetails: {
+      eventType: "",
+      totalPax: null,
+      childrenPax: null,
+      adultsPax: null,
+    },
+    menuEventStage: null,
+  };
+}
+
 function buildInitialMenuChoiceAnswer(): string {
   return [
     "Non trovo ancora menu salvati.",
@@ -208,8 +258,15 @@ function extractPositiveNumber(value: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-function extractMenuEventDetails(message: string): MenuEventDetails {
+function extractMenuEventDetails(
+  message: string,
+  previous?: unknown,
+): MenuEventDetails {
   const text = safeText(message);
+  const prev =
+    previous && typeof previous === "object"
+      ? (previous as Partial<MenuEventDetails>)
+      : {};
 
   const eventType = (() => {
     if (text.includes("compleanno")) return "compleanno";
@@ -223,7 +280,7 @@ function extractMenuEventDetails(message: string): MenuEventDetails {
     return "";
   })();
 
-  const totalPax =
+  const explicitTotalPax =
     extractPositiveNumber(
       text.match(/(\d{1,3})\s*(pax|persone|ospiti|coperti)/)?.[1] ?? "",
     ) ??
@@ -232,22 +289,53 @@ function extractMenuEventDetails(message: string): MenuEventDetails {
     extractPositiveNumber(text.match(/\bper\s+(\d{1,3})\b/)?.[1] ?? "") ??
     null;
 
-  const childrenPax =
+  const explicitAdultsPax =
+    extractPositiveNumber(
+      text.match(/(\d{1,3})\s*(adulti|adulte|grandi)/)?.[1] ?? "",
+    ) ?? null;
+
+  const explicitChildrenPax =
     extractPositiveNumber(
       text.match(/(\d{1,3})\s*(bambini|bimbi|bambine)/)?.[1] ?? "",
     ) ?? null;
 
-  const adultsPax =
-    totalPax != null && childrenPax != null
-      ? Math.max(0, totalPax - childrenPax)
+  const bareNumber =
+    extractPositiveNumber(text.match(/^\s*(\d{1,3})\s*$/)?.[1] ?? "") ?? null;
+
+  const previousHasEventContext = Boolean(
+    asString(prev.eventType) ||
+      typeof prev.childrenPax === "number" ||
+      typeof prev.adultsPax === "number" ||
+      typeof prev.totalPax === "number",
+  );
+
+  const totalFromAdultsAndChildren =
+    explicitAdultsPax != null && explicitChildrenPax != null
+      ? explicitAdultsPax + explicitChildrenPax
       : null;
 
-  return { eventType, totalPax, childrenPax, adultsPax };
+  const totalPax =
+    explicitTotalPax ??
+    totalFromAdultsAndChildren ??
+    (previousHasEventContext ? bareNumber : null);
+
+  const childrenPax = explicitChildrenPax;
+
+  const adultsPax =
+    explicitAdultsPax ??
+    (totalPax != null && childrenPax != null
+      ? Math.max(0, totalPax - childrenPax)
+      : null);
+
+  return {
+    eventType,
+    totalPax,
+    childrenPax,
+    adultsPax,
+  };
 }
 
-function hasMenuEventDetails(details: MenuEventDetails): boolean {
-  return Boolean(details.eventType || details.totalPax || details.childrenPax);
-}
+
 
 function mergeMenuEventDetails(
   previous: unknown,
@@ -299,13 +387,16 @@ function missingEventField(details: MenuEventDetails): string | null {
 function buildMenuEventoConcreteAnswer(details: MenuEventDetails): string {
   const eventLabel = details.eventType || "evento";
 
+  const adults =
+    details.adultsPax ??
+    (details.totalPax != null && details.childrenPax != null
+      ? Math.max(0, details.totalPax - details.childrenPax)
+      : null);
+
   const paxLine =
     details.totalPax != null
       ? details.childrenPax != null && details.childrenPax > 0
-        ? `${details.totalPax} persone, di cui ${details.childrenPax} bambini e ${
-            details.adultsPax ??
-            Math.max(0, details.totalPax - details.childrenPax)
-          } adulti`
+        ? `${details.totalPax} persone: ${adults ?? Math.max(0, details.totalPax - details.childrenPax)} adulti e ${details.childrenPax} bambini`
         : `${details.totalPax} persone`
       : "numero ospiti da confermare";
 
@@ -313,51 +404,52 @@ function buildMenuEventoConcreteAnswer(details: MenuEventDetails): string {
     details.childrenPax != null && details.childrenPax > 0
       ? [
           "",
-          "Bambini",
-          "- menu più semplice e veloce;",
-          "- primo o pizza baby se coerente col locale;",
-          "- secondo facile oppure proposta unica;",
-          "- bibita e dolce/torta gestiti senza complicare il servizio.",
+          "## Bambini",
+          "",
+          "| Momento | Proposta | Nota operativa |",
+          "|---|---|---|",
+          "| Primo | pasta semplice, gnocchetti o pizza baby | veloce e poco rischiosa |",
+          "| Secondo | cotoletta, hamburger semplice o alternativa del locale | porzione controllata |",
+          "| Bevanda | acqua o bibita | da separare dagli adulti |",
+          "| Dolce | torta o gelato semplice | meglio agganciato al taglio torta |",
         ]
       : [];
 
   return [
-    `Perfetto. Per un ${eventLabel} da ${paxLine}, io lo imposterei così:`,
+    `# Scheda menu evento`,
     "",
-    "Formula consigliata",
+    `**Tipo evento:** ${eventLabel}`,
+    `**Coperti:** ${paxLine}`,
+    "",
+    "## Linea consigliata",
+    "",
     "- menu adulti ordinato, facile da servire e non troppo lungo;",
     "- linea bambini separata, più semplice e rapida;",
-    "- torta gestita come momento centrale, non come dettaglio finale.",
+    "- torta trattata come momento centrale del servizio;",
+    "- bevande decise prima, così il preventivo resta chiaro.",
     "",
-    "Menu adulti",
+    "## Menu adulti",
     "",
-    "Aperitivo / benvenuto",
-    "- 2 o 3 assaggi semplici da mandare fuori subito;",
-    "- niente preparazioni che rallentano cucina o pass.",
-    "",
-    "Antipasto",
-    "- una proposta unica, pulita e facile da impiattare;",
-    "- meglio evitare troppe varianti se il gruppo arriva insieme.",
-    "",
-    "Primo",
-    "- un primo forte e vendibile;",
-    "- alternativa solo se c'è una richiesta reale da gestire.",
-    "",
-    "Secondo",
-    "- una proposta unica con contorno incluso;",
-    "- oppure doppia scelta solo se cucina e sala la reggono bene.",
-    "",
-    "Dolce / torta",
-    "- torta come momento principale;",
-    "- caffè dopo torta, non prima, così il ritmo resta ordinato.",
+    "| Momento | Proposta | Nota operativa |",
+    "|---|---|---|",
+    "| Aperitivo / benvenuto | 2 o 3 assaggi semplici | devono uscire subito, senza bloccare cucina e pass |",
+    "| Antipasto | proposta unica, pulita e facile da impiattare | evita troppe varianti se il gruppo arriva insieme |",
+    "| Primo | piatto forte e vendibile | alternativa solo se c'è una richiesta reale |",
+    "| Secondo | proposta unica con contorno incluso | doppia scelta solo se cucina e sala la reggono bene |",
+    "| Dolce / torta | torta come momento principale | caffè dopo torta, non prima |",
     ...childrenBlock,
     "",
-    "Bevande",
+    "## Bevande",
+    "",
     "- acqua e bibite chiare;",
     "- vino adulti separato o incluso, da decidere prima;",
     "- caffè incluso solo se vuoi una formula chiusa.",
     "",
-    "Adesso chiuderei tre scelte: prezzo a persona, bevande incluse o escluse, e se vuoi primo + secondo oppure solo primo più torta.",
+    "## Da chiudere adesso",
+    "",
+    "1. prezzo a persona;",
+    "2. bevande incluse o escluse;",
+    "3. primo + secondo oppure solo primo più torta.",
     "",
     "Vuoi che tenga questa come linea guida per i prossimi menu del locale? Basta dirmi sì.",
   ].join("\n");
@@ -607,19 +699,15 @@ export function buildOperatingContextContinuationLocalReply(args: {
     return {
       domain: "menu",
       answer: buildInitialMenuChoiceAnswer(),
-      flowData: {
-        topic: "operating_context",
-        operatingContextDomain: "menu",
-        operatingContextStep: 1,
-        menuKind: "unknown",
-        menuEventDetails: {
-          eventType: "",
-          totalPax: null,
-          childrenPax: null,
-          adultsPax: null,
-        },
-        menuEventStage: null,
-      },
+      flowData: buildCleanMenuFlowData(),
+    };
+  }
+
+  if (isMenuContextCorrection(args.message)) {
+    return {
+      domain: "menu",
+      answer: buildMenuCorrectionResetAnswer(),
+      flowData: buildCleanMenuFlowData(),
     };
   }
 
@@ -634,12 +722,19 @@ export function buildOperatingContextContinuationLocalReply(args: {
     ? storedKindRaw
     : "unknown";
 
-  const eventDetails = extractMenuEventDetails(args.message);
-  const mergedEventDetails = mergeMenuEventDetails(
-    data.menuEventDetails,
-    eventDetails,
-  );
-  const hasFreshEventDetails = hasMenuEventDetails(eventDetails);
+  const eventDetails = extractMenuEventDetails(
+  args.message,
+  data.menuEventDetails,
+);
+
+const mergedEventDetails = mergeMenuEventDetails(
+  data.menuEventDetails,
+  eventDetails,
+);
+
+const hasFreshEventDetails = Boolean(
+  eventDetails.eventType || eventDetails.totalPax || eventDetails.childrenPax,
+);
 
   const shouldForceEventFromDetails =
     hasFreshEventDetails &&
