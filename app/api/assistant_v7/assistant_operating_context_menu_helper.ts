@@ -9,6 +9,9 @@
  * - Branch completi: carta ristorante, evento, weekend, struttura/food cost,
  *   degustazione, beverage/vini.
  * - Step gestito dinamicamente da activeFlowData.
+ * - Raccolta dettagli evento: tipo evento, pax totali, bambini, adulti.
+ * - Fix: se il messaggio ha dettagli evento ma kind è unknown, forza "event".
+ * - Fix: menuKind salvato nel flowData viene sempre rispettato come fallback.
  */
 
 export type OperatingContextMenuContinuationDomain = "menu";
@@ -18,6 +21,8 @@ export type OperatingContextMenuContinuationLocalReply = {
   domain: OperatingContextMenuContinuationDomain;
   flowData: Record<string, unknown>;
 };
+
+// ─── Utility inline ───────────────────────────────────────────────────────────
 
 function asString(v: unknown): string {
   if (typeof v === "string") return v;
@@ -34,6 +39,8 @@ function safeText(raw: string): string {
     .trim();
 }
 
+// ─── Tipi ─────────────────────────────────────────────────────────────────────
+
 type MenuKind =
   | "restaurant_card"
   | "event"
@@ -42,6 +49,15 @@ type MenuKind =
   | "tasting"
   | "beverage"
   | "unknown";
+
+type MenuEventDetails = {
+  eventType: string;
+  totalPax: number | null;
+  childrenPax: number | null;
+  adultsPax: number | null;
+};
+
+// ─── Signals ──────────────────────────────────────────────────────────────────
 
 const MENU_KIND_SIGNALS: Record<MenuKind, { kw: string; w: number }[]> = {
   restaurant_card: [
@@ -59,7 +75,13 @@ const MENU_KIND_SIGNALS: Record<MenuKind, { kw: string; w: number }[]> = {
     { kw: "banchetto", w: 2 },
     { kw: "preventivo", w: 1 },
     { kw: "cerimonia", w: 2 },
-    { kw: "compleanno", w: 1 },
+    { kw: "compleanno", w: 3 },
+    { kw: "battesimo", w: 3 },
+    { kw: "cresima", w: 3 },
+    { kw: "laurea", w: 3 },
+    { kw: "comunione", w: 3 },
+    { kw: "anniversario", w: 2 },
+    { kw: "aziendale", w: 2 },
   ],
   weekend: [
     { kw: "weekend", w: 3 },
@@ -98,17 +120,21 @@ const MENU_KIND_SIGNALS: Record<MenuKind, { kw: string; w: number }[]> = {
   unknown: [],
 };
 
+// ─── Type guard ───────────────────────────────────────────────────────────────
+
 function isMenuKind(value: string): value is MenuKind {
-  return (
-    value === "restaurant_card" ||
-    value === "event" ||
-    value === "weekend" ||
-    value === "structure" ||
-    value === "tasting" ||
-    value === "beverage" ||
-    value === "unknown"
-  );
+  return [
+    "restaurant_card",
+    "event",
+    "weekend",
+    "structure",
+    "tasting",
+    "beverage",
+    "unknown",
+  ].includes(value);
 }
+
+// ─── Detector kind ───────────────────────────────────────────────────────────
 
 function detectMenuKind(text: string): MenuKind {
   const t = safeText(text);
@@ -120,12 +146,10 @@ function detectMenuKind(text: string): MenuKind {
     { kw: string; w: number }[],
   ][]) {
     if (kind === "unknown") continue;
-
     const score = signals.reduce(
       (acc, { kw, w }) => (t.includes(kw) ? acc + w : acc),
       0,
     );
-
     if (score > bestScore) {
       bestScore = score;
       best = kind;
@@ -133,6 +157,185 @@ function detectMenuKind(text: string): MenuKind {
   }
 
   return best;
+}
+
+// ─── Estrazione dettagli evento ───────────────────────────────────────────────
+
+function extractPositiveNumber(value: string): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function extractMenuEventDetails(message: string): MenuEventDetails {
+  const text = safeText(message);
+
+  const eventType = (() => {
+    if (text.includes("compleanno")) return "compleanno";
+    if (text.includes("battesimo")) return "battesimo";
+    if (text.includes("cresima")) return "cresima";
+    if (text.includes("laurea")) return "laurea";
+    if (text.includes("comunione")) return "comunione";
+    if (text.includes("anniversario")) return "anniversario";
+    if (text.includes("aziendale")) return "evento aziendale";
+    if (text.includes("festa")) return "festa";
+    return "";
+  })();
+
+  const totalPax =
+    extractPositiveNumber(
+      text.match(/(\d{1,3})\s*(pax|persone|ospiti|coperti)/)?.[1] ?? "",
+    ) ??
+    extractPositiveNumber(text.match(/\bsono\s+(\d{1,3})\b/)?.[1] ?? "") ??
+    extractPositiveNumber(text.match(/\bsiamo\s+(\d{1,3})\b/)?.[1] ?? "") ??
+    extractPositiveNumber(text.match(/\bper\s+(\d{1,3})\b/)?.[1] ?? "") ??
+    null;
+
+  const childrenPax =
+    extractPositiveNumber(
+      text.match(/(\d{1,3})\s*(bambini|bimbi|bambine)/)?.[1] ?? "",
+    ) ?? null;
+
+  const adultsPax =
+    totalPax != null && childrenPax != null
+      ? Math.max(0, totalPax - childrenPax)
+      : null;
+
+  return { eventType, totalPax, childrenPax, adultsPax };
+}
+
+function hasMenuEventDetails(details: MenuEventDetails): boolean {
+  return Boolean(details.eventType || details.totalPax || details.childrenPax);
+}
+
+function mergeMenuEventDetails(
+  previous: unknown,
+  next: MenuEventDetails,
+): MenuEventDetails {
+  const prev =
+    previous && typeof previous === "object"
+      ? (previous as Partial<MenuEventDetails>)
+      : {};
+
+  const eventType = next.eventType || asString(prev.eventType);
+
+  const totalPax =
+    next.totalPax ??
+    (typeof prev.totalPax === "number" && Number.isFinite(prev.totalPax)
+      ? prev.totalPax
+      : null);
+
+  const childrenPax =
+    next.childrenPax ??
+    (typeof prev.childrenPax === "number" &&
+    Number.isFinite(prev.childrenPax)
+      ? prev.childrenPax
+      : null);
+
+  const adultsPax =
+    totalPax != null && childrenPax != null
+      ? Math.max(0, totalPax - childrenPax)
+      : next.adultsPax ??
+        (typeof prev.adultsPax === "number" && Number.isFinite(prev.adultsPax)
+          ? prev.adultsPax
+          : null);
+
+  return { eventType, totalPax, childrenPax, adultsPax };
+}
+
+// ─── Controllo completezza evento ────────────────────────────────────────────
+// Ritorna la prima domanda mancante, null se tutto è presente.
+
+function missingEventField(details: MenuEventDetails): string | null {
+  if (!details.eventType) return "Che tipo di evento è?";
+  if (details.totalPax == null)
+    return "Quante persone partecipano in totale?";
+  return null; // bambini è opzionale
+}
+
+// ─── Build risposte ───────────────────────────────────────────────────────────
+
+function buildMenuEventoConcreteAnswer(details: MenuEventDetails): string {
+  const eventLabel = details.eventType || "evento";
+
+  const paxLine =
+    details.totalPax != null
+      ? details.childrenPax != null && details.childrenPax > 0
+        ? `${details.totalPax} persone, di cui ${details.childrenPax} bambini e ${
+            details.adultsPax ??
+            Math.max(0, details.totalPax - details.childrenPax)
+          } adulti`
+        : `${details.totalPax} persone`
+      : "numero ospiti da confermare";
+
+  const childrenBlock =
+    details.childrenPax != null && details.childrenPax > 0
+      ? [
+          "",
+          "Bambini",
+          "- menu più semplice e veloce;",
+          "- primo o pizza baby se coerente col locale;",
+          "- secondo facile oppure proposta unica;",
+          "- bibita e dolce/torta gestiti senza complicare il servizio.",
+        ]
+      : [];
+
+  return [
+    `Perfetto. Per un ${eventLabel} da ${paxLine}, io lo imposterei così:`,
+    "",
+    "Formula consigliata",
+    "- menu adulti ordinato, facile da servire e non troppo lungo;",
+    "- linea bambini separata, più semplice e rapida;",
+    "- torta gestita come momento centrale, non come dettaglio finale.",
+    "",
+    "Menu adulti",
+    "",
+    "Aperitivo / benvenuto",
+    "- 2 o 3 assaggi semplici da mandare fuori subito;",
+    "- niente preparazioni che rallentano cucina o pass.",
+    "",
+    "Antipasto",
+    "- una proposta unica, pulita e facile da impiattare;",
+    "- meglio evitare troppe varianti se il gruppo arriva insieme.",
+    "",
+    "Primo",
+    "- un primo forte e vendibile;",
+    "- alternativa solo se c'è una richiesta reale da gestire.",
+    "",
+    "Secondo",
+    "- una proposta unica con contorno incluso;",
+    "- oppure doppia scelta solo se cucina e sala la reggono bene.",
+    "",
+    "Dolce / torta",
+    "- torta come momento principale;",
+    "- caffè dopo torta, non prima, così il ritmo resta ordinato.",
+    ...childrenBlock,
+    "",
+    "Bevande",
+    "- acqua e bibite chiare;",
+    "- vino adulti separato o incluso, da decidere prima;",
+    "- caffè incluso solo se vuoi una formula chiusa.",
+    "",
+    "Adesso chiuderei tre scelte: prezzo a persona, bevande incluse o escluse, e se vuoi primo + secondo oppure solo primo più torta.",
+    "",
+    "Vuoi che tenga questa come linea guida per i prossimi menu del locale? Basta dirmi sì.",
+  ].join("\n");
+}
+
+function buildMenuEventoAskMissingAnswer(
+  missing: string,
+  details: MenuEventDetails,
+): string {
+  // Ha già qualcosa ma manca ancora un campo: conferma ciò che sa e chiede solo quello che manca
+  const known: string[] = [];
+  if (details.eventType) known.push(details.eventType);
+  if (details.totalPax != null) known.push(`${details.totalPax} persone`);
+  if (details.childrenPax != null)
+    known.push(`${details.childrenPax} bambini`);
+
+  const knownLine =
+    known.length > 0 ? `Ho capito: ${known.join(", ")}. ` : "";
+
+  return `${knownLine}${missing}`;
 }
 
 function buildMenuCartaRistoranteAnswer(): string {
@@ -344,6 +547,8 @@ function buildMenuFallbackAnswer(currentStep: number): string {
   ].join("\n");
 }
 
+// ─── Resolver principale ──────────────────────────────────────────────────────
+
 export function buildOperatingContextContinuationLocalReply(args: {
   message: string;
   activeFlowData?: Record<string, unknown> | null;
@@ -353,7 +558,6 @@ export function buildOperatingContextContinuationLocalReply(args: {
 
   const topic = asString(data.topic);
   const domain = asString(data.operatingContextDomain);
-
   if (topic !== "operating_context" || domain !== "menu") return null;
 
   const currentStep =
@@ -361,36 +565,86 @@ export function buildOperatingContextContinuationLocalReply(args: {
       ? data.operatingContextStep
       : 1;
 
+  // ── Kind resolution ────────────────────────────────────────────────────────
   const detectedKind = detectMenuKind(args.message);
   const storedKindRaw = asString(data.menuKind);
   const storedKind: MenuKind = isMenuKind(storedKindRaw)
     ? storedKindRaw
     : "unknown";
 
+  // Estrai dettagli evento dal messaggio corrente e mergia con quelli già salvati
+  const eventDetails = extractMenuEventDetails(args.message);
+  const mergedEventDetails = mergeMenuEventDetails(
+    data.menuEventDetails,
+    eventDetails,
+  );
+  const hasFreshEventDetails = hasMenuEventDetails(eventDetails);
+
+  // FIX 1: forza "event" solo se arrivano dettagli evento, il detector non ha
+  // riconosciuto un kind, e il contesto salvato è già "event" o ancora "unknown".
+  // Evita che un messaggio tipo "30 persone" forzi event dentro un flow restaurant_card.
+  const shouldForceEventFromDetails =
+    hasFreshEventDetails &&
+    detectedKind === "unknown" &&
+    (storedKind === "event" || storedKind === "unknown");
+
   const resolvedKind: MenuKind =
-    detectedKind !== "unknown" ? detectedKind : storedKind;
+    detectedKind !== "unknown"
+      ? detectedKind
+      : shouldForceEventFromDetails
+        ? "event"
+        : storedKind;
+
+  const shouldAdvanceStep = resolvedKind !== "unknown" || hasFreshEventDetails;
 
   const nextFlowData: Record<string, unknown> = {
     ...data,
     topic: "operating_context",
     operatingContextDomain: "menu",
-    operatingContextStep:
-      resolvedKind === "unknown" ? currentStep : currentStep + 1,
+    operatingContextStep: shouldAdvanceStep ? currentStep + 1 : currentStep,
     menuKind: resolvedKind,
+    menuEventDetails: mergedEventDetails,
   };
 
+  // ── Branch evento con dettagli ─────────────────────────────────────────────
+  if (resolvedKind === "event") {
+    const missing = missingEventField(mergedEventDetails);
+
+    if (missing === null) {
+      // Tutti i dati necessari presenti: risposta concreta
+      return {
+        domain: "menu",
+        answer: buildMenuEventoConcreteAnswer(mergedEventDetails),
+        flowData: {
+          ...nextFlowData,
+          menuEventStage: "event_details_collected",
+        },
+      };
+    }
+
+    if (hasFreshEventDetails || storedKind === "event") {
+      // Ha risposto ma manca ancora qualcosa: chiedi solo il campo mancante
+      return {
+        domain: "menu",
+        answer: buildMenuEventoAskMissingAnswer(missing, mergedEventDetails),
+        flowData: nextFlowData,
+      };
+    }
+
+    // Prima volta che si sceglie "evento": struttura generica + chiedi dettagli
+    return {
+      domain: "menu",
+      answer: buildMenuEventoAnswer(),
+      flowData: nextFlowData,
+    };
+  }
+
+  // ── Altri branch ───────────────────────────────────────────────────────────
   switch (resolvedKind) {
     case "restaurant_card":
       return {
         domain: "menu",
         answer: buildMenuCartaRistoranteAnswer(),
-        flowData: nextFlowData,
-      };
-
-    case "event":
-      return {
-        domain: "menu",
-        answer: buildMenuEventoAnswer(),
         flowData: nextFlowData,
       };
 
@@ -433,6 +687,7 @@ export function buildOperatingContextContinuationLocalReply(args: {
           operatingContextDomain: "menu",
           operatingContextStep: currentStep,
           menuKind: storedKind,
+          menuEventDetails: mergedEventDetails,
         },
       };
   }
