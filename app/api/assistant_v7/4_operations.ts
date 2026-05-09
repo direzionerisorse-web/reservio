@@ -361,6 +361,20 @@ function applyClientContinuityToLocalAnswer(args: {
   if (!lead) return answer;
 
   const normalizedAnswer = answer.toLowerCase();
+
+  const answerIsAlreadyOperational =
+    normalizedAnswer.includes("sala piena") ||
+    normalizedAnswer.includes("una persona in meno") ||
+    normalizedAnswer.includes("frigo fuori temperatura") ||
+    normalizedAnswer.includes("scheda operativa") ||
+    normalizedAnswer.includes("riordino bar") ||
+    normalizedAnswer.includes("compleanno 25 persone") ||
+    normalizedAnswer.includes("versione whatsapp") ||
+    normalizedAnswer.includes("versione staff") ||
+    normalizedAnswer.includes("checklist stampabile") ||
+    normalizedAnswer.includes("risposta al reclamo");
+
+  if (answerIsAlreadyOperational) return answer;
   const normalizedLead = lead.toLowerCase();
   if (
     normalizedAnswer.includes(normalizedLead) ||

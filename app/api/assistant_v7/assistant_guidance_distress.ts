@@ -336,6 +336,25 @@ export function buildGuidanceDistressStarter(args: {
     };
   }
 
+  const normalizedUserMessage = String(args.userMessage || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  const hasStrongOperationalOverride =
+    (
+      /\b(sala piena|sala carica|locale pieno|tutto pieno)\b/.test(normalizedUserMessage) &&
+      /\b(manca una persona|mi manca una persona|manca personale|siamo corti|sono corto|scoperto|copertura|come mi muovo)\b/.test(normalizedUserMessage)
+    ) ||
+    (
+      /\b(festa|compleanno|evento|banqueting|riordino|bar|frigo|frigorifero|haccp|briefing)\b/.test(normalizedUserMessage) &&
+      /\b(cosa faccio|come mi muovo|preparami|fammi|consigli|consiglio|weekend|fuori temperatura|scheda operativa)\b/.test(normalizedUserMessage)
+    );
+
+  if (hasStrongOperationalOverride) {
+    return null;
+  }
+
   if (stickyTopic === "reservations") {
     return {
       answer:
