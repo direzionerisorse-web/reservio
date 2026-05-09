@@ -3400,6 +3400,25 @@ if (
     await sendMessage(input);
   };
 
+  const handleAssistantQuickReply = useCallback(
+    async (text: string) => {
+      const trimmed = String(text || "").trim();
+      if (!trimmed || loadingRef.current) return;
+
+      clearVoiceAutoSendTimer();
+      voiceDraftRef.current = trimmed;
+      inputOriginRef.current = "text";
+      sendInputModeRef.current = "text";
+      setVoiceSessionActive(false);
+      setInput("");
+      inputValueRef.current = "";
+      voiceDraftRef.current = "";
+
+      await sendMessage(trimmed);
+    },
+    [clearVoiceAutoSendTimer, sendMessage],
+  );
+
   const handleComposerInputChange = useCallback(
     (nextValue: string) => {
       clearVoiceAutoSendTimer();
@@ -3957,6 +3976,9 @@ if (
                   deriveSuggestedTargetAction={deriveSuggestedTarget}
                   labelForSuggestedNavAction={labelForSuggestedNav}
                   onNavigateAction={navigate}
+                  onSendQuickReplyAction={(text) => {
+                    void handleAssistantQuickReply(text);
+                  }}
                   onLaborInterviewExportAction={(msg, format) => {
                     void handleLaborInterviewExport(msg, format);
                   }}

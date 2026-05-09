@@ -80,6 +80,7 @@ type Props = {
   deriveSuggestedTargetAction: (msg: ChatMessage) => string | null;
   labelForSuggestedNavAction: (target: string) => string;
   onNavigateAction: (target: string) => void;
+  onSendQuickReplyAction: (text: string) => void;
   onLaborInterviewExportAction: (
     msg: ChatMessage,
     format: LaborInterviewExportFormat,
@@ -819,6 +820,78 @@ function downloadNoraWebVerificationCard(args: {
   });
 }
 
+function getWhatsAppRecipientCandidates(msg: ChatMessage) {
+  const meta = msg.meta as Record<string, unknown> | undefined;
+  const resolution =
+    meta?.whatsappRecipientResolution &&
+    typeof meta.whatsappRecipientResolution === "object"
+      ? (meta.whatsappRecipientResolution as Record<string, unknown>)
+      : null;
+
+  if (!resolution) return [];
+
+  const status = compactText(resolution.status);
+  if (status !== "candidates") return [];
+
+  const candidates = Array.isArray(resolution.candidates)
+    ? resolution.candidates
+    : [];
+
+  return candidates
+    .map((candidate, index) => {
+      if (!candidate || typeof candidate !== "object") return null;
+
+      const row = candidate as Record<string, unknown>;
+      const label = compactText(row.label) || `Contatto ${index + 1}`;
+      const subtitle = compactText(row.subtitle);
+      const confidence = compactText(row.confidence);
+      const phone = compactText(row.phone);
+
+      if (!phone) return null;
+
+      return {
+        index,
+        label,
+        subtitle,
+        confidence,
+      };
+    })
+    .filter(
+      (
+        candidate,
+      ): candidate is {
+        index: number;
+        label: string;
+        subtitle: string;
+        confidence: string;
+      } => Boolean(candidate),
+    )
+    .slice(0, 8);
+}
+
+function buildWhatsAppRecipientCtaActions(args: {
+  msg: ChatMessage;
+  onSendQuickReplyAction: (text: string) => void;
+}) {
+  const candidates = getWhatsAppRecipientCandidates(args.msg);
+
+  return candidates.map((candidate) => {
+    const number = candidate.index + 1;
+    const subtitle = candidate.subtitle ? ` · ${candidate.subtitle}` : "";
+    const confidence =
+      candidate.confidence === "medium" ? " · da confermare" : "";
+
+    return {
+      label: `${number}. ${candidate.label}`,
+      title: `Scegli ${candidate.label}${subtitle}${confidence}`,
+      icon: "document" as const,
+      onClick: () => {
+        args.onSendQuickReplyAction(String(number));
+      },
+    };
+  });
+}
+
 export default function AssistantWidgetChatBody({
   scrollRef,
   messages,
@@ -833,6 +906,7 @@ export default function AssistantWidgetChatBody({
   deriveSuggestedTargetAction,
   labelForSuggestedNavAction,
   onNavigateAction,
+  onSendQuickReplyAction,
   onLaborInterviewExportAction,
   onFeedbackAction,
   onScrollToBottomAction,
@@ -882,6 +956,13 @@ export default function AssistantWidgetChatBody({
             String(meta.noraLaborInterviewBandsLevel).trim().length > 0 &&
             Number(meta?.noraLaborInterviewBandsRowsCount || 0) > 0;
 
+          const whatsappRecipientCtaActions = isAssistantNormal
+            ? buildWhatsAppRecipientCtaActions({
+                msg,
+                onSendQuickReplyAction,
+              })
+            : [];
+
           const showSalaryEstimateCard = shouldShowSalaryEstimateCard(msg);
 
           const previousTs =
@@ -892,6 +973,7 @@ export default function AssistantWidgetChatBody({
           );
 
           const ctaActions = [
+            ...whatsappRecipientCtaActions,
             ...(canExportLaborInterviewBand
               ? [
                   {
