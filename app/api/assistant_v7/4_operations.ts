@@ -1702,14 +1702,23 @@ export async function runAssistantOperatorV7(
     ? (whatsappActiveFlowData.whatsappRecipientCandidates as WhatsAppRecipientCandidate[])
     : [];
 
+  const whatsappStoredRecipientKind = String(
+    whatsappActiveFlowData.whatsappRecipientKind || "",
+  );
+
   if (
     String(whatsappActiveFlowData.topic || "") === "whatsapp_recipient_selection" &&
     whatsappPendingMessage &&
-    whatsappPreviousCandidates.length > 0
+    (
+      whatsappPreviousCandidates.length > 0 ||
+      whatsappStoredRecipientKind === "customer" ||
+      whatsappStoredRecipientKind === "manager" ||
+      whatsappStoredRecipientKind === "owner" ||
+      whatsappStoredRecipientKind === "staff" ||
+      whatsappStoredRecipientKind === "manual"
+    )
   ) {
-    const rawRecipientKind = String(
-      whatsappActiveFlowData.whatsappRecipientKind || "manual",
-    );
+    const rawRecipientKind = whatsappStoredRecipientKind || "manual";
 
     const recipientKind =
       rawRecipientKind === "customer" ||
@@ -1913,6 +1922,20 @@ export async function runAssistantOperatorV7(
       variant: complaintContinuationVariant,
     });
 
+    const pendingMessageToSend = buildPendingWhatsAppMessagePayload({
+      text: answer,
+      source: "customer_complaint",
+      audienceHint: "customer",
+    });
+
+    const flowData = {
+      topic: "customer_complaint",
+      operationalTopic: "customer_complaint",
+      lastAnswerKind: "customer_complaint",
+      variant: complaintContinuationVariant,
+      pendingMessageToSend,
+    };
+
     const reply = buildReply(answer, { type: "none" }, {
       intent: localParsed,
       uiContext: effective.uiContext
@@ -1928,19 +1951,19 @@ export async function runAssistantOperatorV7(
         : null,
       flowSuggested: {
         type: "generic_operational_support",
-        data: {
-          topic: "customer_complaint",
-          operationalTopic: "customer_complaint",
-          lastAnswerKind: "customer_complaint",
-          variant: complaintContinuationVariant,
-          pendingMessageToSend: buildPendingWhatsAppMessagePayload({
-            text: answer,
-            source: "customer_complaint",
-            audienceHint: "customer",
-          }),
-        },
+        data: flowData,
       },
     });
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step: 1,
+        data: flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
 
     return {
       reply,
@@ -1996,6 +2019,23 @@ export async function runAssistantOperatorV7(
       variant: staffShortageVariant,
     });
 
+        const pendingMessageToSend = buildPendingWhatsAppMessagePayload({
+      text: answer,
+      source: "staff_shortage",
+      audienceHint:
+        staffShortageVariant === "whatsapp"
+          ? "staff"
+          : "manager",
+    });
+
+    const flowData = {
+      topic: "staff_shortage",
+      operationalTopic: "staff_shortage",
+      lastAnswerKind: "staff_shortage",
+      variant: staffShortageVariant,
+      pendingMessageToSend,
+    };
+
     const reply = buildReply(answer, { type: "none" }, {
       intent: localParsed,
       uiContext: effective.uiContext
@@ -2011,22 +2051,19 @@ export async function runAssistantOperatorV7(
         : null,
       flowSuggested: {
         type: "generic_operational_support",
-        data: {
-          topic: "staff_shortage",
-          operationalTopic: "staff_shortage",
-          lastAnswerKind: "staff_shortage",
-          variant: staffShortageVariant,
-          pendingMessageToSend: buildPendingWhatsAppMessagePayload({
-            text: answer,
-            source: "staff_shortage",
-            audienceHint:
-              staffShortageVariant === "whatsapp"
-                ? "staff"
-                : "manager",
-          }),
-        },
+        data: flowData,
       },
     });
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step: 1,
+        data: flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
 
     return {
       reply,
