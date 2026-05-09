@@ -503,6 +503,182 @@ function isCustomerComplaintResponseMessage(message: string): boolean {
   return hasCustomerComplaintSignal && wantsResponse;
 }
 
+function isStrongStaffShortageRequest(message: string): boolean {
+  const text = normalizeOperationalCheckText(message);
+  if (!text) return false;
+
+  const hasServicePressure =
+    textHasAny(text, [
+      "stasera",
+      "oggi",
+      "servizio",
+      "sala piena",
+      "sala e piena",
+      "piena",
+      "pieno",
+      "coperti",
+      "locale pieno",
+      "tutto pieno",
+    ]);
+
+  const hasMissingStaff =
+    textHasAny(text, [
+      "mi manca una persona",
+      "manca una persona",
+      "manca uno",
+      "manca una",
+      "manca personale",
+      "manca un cameriere",
+      "manca una cameriera",
+      "persona in meno",
+      "uno in meno",
+      "una in meno",
+      "siamo corti",
+      "sono corto",
+      "sotto personale",
+      "sottorganico",
+      "assente",
+      "assenza",
+    ]);
+
+  const wantsOperationalMove =
+    textHasAny(text, [
+      "come mi muovo",
+      "come ci muoviamo",
+      "cosa faccio",
+      "cosa facciamo",
+      "come faccio",
+      "come gestisco",
+      "come organizzo",
+      "mi muovo",
+      "muovermi",
+      "organizzo",
+      "gestisco",
+    ]);
+
+  return hasServicePressure && hasMissingStaff && wantsOperationalMove;
+}
+
+function isStaffShortageContinuationRequest(args: {
+  message: string;
+  activeFlow: ReturnType<typeof getActiveFlow>;
+  previousUserMessage?: string | null;
+}): boolean {
+  const text = normalizeOperationalCheckText(args.message);
+  if (!text) return false;
+
+  const data =
+    args.activeFlow?.data && typeof args.activeFlow.data === "object"
+      ? (args.activeFlow.data as Record<string, unknown>)
+      : {};
+
+  const activeTopic = String(
+    data.topic || data.operationalTopic || data.lastAnswerKind || "",
+  ).toLowerCase();
+
+  const previous = normalizeOperationalCheckText(args.previousUserMessage || "");
+
+  const hasStaffShortageContext =
+    activeTopic.includes("staff_shortage") ||
+    activeTopic.includes("staff") ||
+    isStrongStaffShortageRequest(previous);
+
+  if (!hasStaffShortageContext) return false;
+
+  return textHasAny(text, [
+    "responsabile",
+    "responsabile di sala",
+    "caposala",
+    "maitre",
+    "sala",
+    "spiegalo",
+    "diglielo",
+    "mandalo",
+    "mandamela",
+    "whatsapp",
+    "messaggio",
+    "piu corta",
+    "piu breve",
+    "versione breve",
+    "versione whatsapp",
+  ]);
+}
+
+function buildStaffShortageDirectAnswer(args?: {
+  variant?: "base" | "manager" | "whatsapp" | "short";
+}): string {
+  const variant = args?.variant || "base";
+
+  if (variant === "manager") {
+    return [
+      "Al responsabile di sala direi così:",
+      "",
+      "Stasera con sala piena e una persona in meno non dobbiamo allargare il servizio, dobbiamo stringerlo.",
+      "",
+      "Ti chiedo di lavorare con una sala più corta e più controllata:",
+      "",
+      "1. togli tutto quello che non serve davvero: passaggi doppi, spiegazioni lunghe, giri inutili;",
+      "2. dividi la sala in zone chiare, senza lasciare tavoli “di tutti”;",
+      "3. proteggi accoglienza, prime comande e tavoli appena seduti;",
+      "4. avvisa cucina e bar che stasera serve ritmo semplice, non piatti o passaggi complicati;",
+      "5. ogni dieci minuti guardiamo solo tre cose: chi aspetta, chi deve ordinare, chi va chiuso.",
+      "",
+      "La serata deve uscire pulita. Meglio meno eleganza e più controllo, che una sala bella sulla carta ma fuori mano.",
+    ].join("\n");
+  }
+
+  if (variant === "whatsapp") {
+    return [
+      "Stasera siamo con sala piena e una persona in meno.",
+      "",
+      "Stringiamo il servizio:",
+      "- zone chiare;",
+      "- niente passaggi inutili;",
+      "- massima attenzione ad accoglienza e prime comande;",
+      "- cucina e bar avvisati per tenere ritmo semplice;",
+      "- ogni 10 minuti controllo su attese, ordini e chiusure.",
+      "",
+      "Obiettivo: servizio pulito e sotto controllo.",
+    ].join("\n");
+  }
+
+  if (variant === "short") {
+    return [
+      "Con sala piena e una persona in meno stringerei il servizio.",
+      "",
+      "Zone chiare, meno passaggi inutili, accoglienza protetta, prime comande rapide, cucina e bar avvisati.",
+      "",
+      "La regola è semplice: servizio pulito, non elegante ma fuori controllo.",
+    ].join("\n");
+  }
+
+  return [
+    "Con sala piena e una persona in meno non allargherei il servizio: lo stringerei.",
+    "",
+    "Io farei così:",
+    "",
+    "1. Taglia il superfluo",
+    "Niente passaggi doppi, spiegazioni lunghe o finezze che rubano tempo. Stasera vince il servizio pulito.",
+    "",
+    "2. Dividi la sala in zone chiare",
+    "Ogni persona deve sapere quali tavoli segue. I tavoli “di tutti” diventano subito tavoli di nessuno.",
+    "",
+    "3. Metti un referente unico",
+    "Una sola persona decide priorità, cambi tavolo, urgenze e piccoli problemi. Gli altri eseguono senza rimpallo.",
+    "",
+    "4. Proteggi accoglienza e prime comande",
+    "Se il cliente viene accolto bene e ordina in tempi giusti, perdona molto di più il resto.",
+    "",
+    "5. Avvisa cucina e bar",
+    "Stasera devono sapere che la sala è corta: meglio ritmo semplice, piatti chiari e niente complicazioni inutili.",
+    "",
+    "6. Controllo ogni 10 minuti",
+    "Guarda solo tre cose: chi aspetta, chi deve ordinare, chi va chiuso. Tutto il resto viene dopo.",
+    "",
+    "La regola finale è questa: servizio pulito, non elegante ma fuori controllo.",
+  ].join("\n");
+}
+
 function isReservationLikeUserMessage(message: string) {
   const m = normalizeUserMessageForOps(message).toLowerCase();
   if (!m) return false;
@@ -728,7 +904,7 @@ function detectReservationOperationalIntentLocally(args: {
 
   const text = normalizeOperationalCheckText(args.userMessage);
   if (!text) return null;
-    if (isCustomerComplaintResponseMessage(args.userMessage)) {
+  if (isCustomerComplaintResponseMessage(args.userMessage)) {
     return null;
   }
 
@@ -1344,6 +1520,84 @@ export async function runAssistantOperatorV7(
     parsed: localParsed,
   });
 
+  const staffShortageVariant = (() => {
+    const text = normalizeOperationalCheckText(normalizedUserMessage);
+
+    if (
+      isStaffShortageContinuationRequest({
+        message: normalizedUserMessage,
+        activeFlow: currentActiveFlow,
+        previousUserMessage,
+      })
+    ) {
+      if (
+        textHasAny(text, [
+          "responsabile",
+          "responsabile di sala",
+          "caposala",
+          "maitre",
+          "spiegalo",
+          "diglielo",
+        ])
+      ) {
+        return "manager" as const;
+      }
+
+      if (textHasAny(text, ["whatsapp", "mandalo", "mandamela", "messaggio"])) {
+        return "whatsapp" as const;
+      }
+
+      if (textHasAny(text, ["piu corta", "piu breve", "versione breve"])) {
+        return "short" as const;
+      }
+    }
+
+    return isStrongStaffShortageRequest(normalizedUserMessage)
+      ? ("base" as const)
+      : null;
+  })();
+
+  if (staffShortageVariant) {
+    const answer = buildStaffShortageDirectAnswer({
+      variant: staffShortageVariant,
+    });
+
+    const reply = buildReply(answer, { type: "none" }, {
+      intent: localParsed,
+      uiContext: effective.uiContext
+        ? {
+            pathname: effective.uiContext.pathname,
+            pageKey: effective.uiContext.pageKey,
+            moduleKey: effective.uiContext.moduleKey,
+            source: effective.uiContext.source,
+            inputMode: effective.uiContext.inputMode,
+            docTitle: effective.uiContext.doc?.title || null,
+            docSection: effective.uiContext.doc?.section || null,
+          }
+        : null,
+      flowSuggested: {
+        type: "generic_operational_support",
+        data: {
+          topic: "staff_shortage",
+          operationalTopic: "staff_shortage",
+          lastAnswerKind: "staff_shortage",
+          variant: staffShortageVariant,
+        },
+      },
+    });
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
   // ==========================================================
   // CORSIA LOCALE PRIORITARIA: duplicate / anomaly check
   // ==========================================================
@@ -1527,11 +1781,26 @@ export async function runAssistantOperatorV7(
     }
   }
 
+  // Guard operativo forte: messaggi con segnale operativo diretto
+  // non devono essere intercettati dal recovery/repair
+  const isStrongOperationalMessage = ((): boolean => {
+    const m = normalizedUserMessage.toLowerCase();
+    const hasStaffShortage =
+      (m.includes("sala piena") || m.includes("sala") && m.includes("piena")) &&
+      (m.includes("manca") || m.includes("mancano") || m.includes("manca una persona") || m.includes("persona in meno")) &&
+      (m.includes("come mi muovo") || m.includes("stasera") || m.includes("cosa faccio") || m.includes("aiuto"));
+    const hasComplaintReply =
+      (m.includes("cliente") || m.includes("ospite") || m.includes("reclamo") || m.includes("lamenta") || m.includes("aspettato troppo")) &&
+      (m.includes("preparami") || m.includes("risposta") || m.includes("messaggio") || m.includes("whatsapp"));
+    return hasStaffShortage || hasComplaintReply;
+  })();
+
   if (
-    responseStrategy.kind === "repair_reply" ||
+    !isStrongOperationalMessage &&
+    (responseStrategy.kind === "repair_reply" ||
     responseStrategy.kind === "local_howto" ||
     responseStrategy.kind === "guided_question" ||
-    responseStrategy.kind === "guided_menu"
+    responseStrategy.kind === "guided_menu")
   ) {
     const answer =
       responseStrategy.kind === "repair_reply"

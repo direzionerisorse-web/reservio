@@ -1867,7 +1867,7 @@ async function startReservationModifyFlow(
     );
   }
 
-    if (isCustomerComplaintResponseMessage(args.userMessage)) {
+  if (isCustomerComplaintResponseMessage(args.userMessage)) {
     return null;
   }
 
@@ -2186,6 +2186,12 @@ export async function handleReservationFlows(
   const flow = args.activeFlow;
   const parsed = args.parsed;
   const userMessage = args.userMessage;
+
+  // Reclamo cliente / risposta da preparare:
+  // non va mai consumato da modifica, annullo o selezione prenotazione già aperta.
+  if (isCustomerComplaintResponseMessage(userMessage)) {
+    return null;
+  }
 
   const duplicateOrAnomalyCheck = await handleReservationDuplicateOrAnomalyCheck(args);
   if (duplicateOrAnomalyCheck) return duplicateOrAnomalyCheck;
