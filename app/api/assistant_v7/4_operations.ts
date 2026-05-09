@@ -59,6 +59,7 @@ import {
   buildOperatingContextBrainLead,
   buildOperatingContextLocalReply,
 } from "./assistant_operating_context";
+import { buildOperatingContextContinuationLocalReply } from "./assistant_operating_context_menu_helper";
 
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
@@ -1683,6 +1684,61 @@ export async function runAssistantOperatorV7(
 
   const localParsed = parseUserMessageHeuristics(normalizedUserMessage);
 
+  const activeOperatingContextData =
+    currentActiveFlow?.data && typeof currentActiveFlow.data === "object"
+      ? (currentActiveFlow.data as Record<string, unknown>)
+      : null;
+
+  const operatingContextContinuationReply =
+    buildOperatingContextContinuationLocalReply({
+      message: normalizedUserMessage,
+      activeFlowData: activeOperatingContextData,
+    });
+
+  if (operatingContextContinuationReply) {
+    const reply = buildReply(
+      operatingContextContinuationReply.answer,
+      { type: "none" },
+      {
+        intent: localParsed,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof operatingContextContinuationReply.flowData
+              .operatingContextStep === "number"
+              ? operatingContextContinuationReply.flowData.operatingContextStep
+              : 2,
+          data: operatingContextContinuationReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof operatingContextContinuationReply.flowData
+            .operatingContextStep === "number"
+            ? operatingContextContinuationReply.flowData.operatingContextStep
+            : 2,
+        data: operatingContextContinuationReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
   const operatingContext = await buildAssistantOperatingContext({
     message: normalizedUserMessage,
     restaurantId: effective.restaurantId ?? null,
@@ -1692,18 +1748,35 @@ export async function runAssistantOperatorV7(
     buildOperatingContextLocalReply(operatingContext);
 
   if (operatingContextLocalReply) {
+    const operatingContextFlowData: Record<string, unknown> = {
+      topic: "operating_context",
+      operatingContextDomain: operatingContext.domain,
+      operatingContextStep: 1,
+      operatingContextQuestion: operatingContext.oneUsefulQuestion,
+      operatingContextGoal: operatingContext.intention?.goalLabel || "",
+      menuKind: "unknown",
+      operatingContext,
+    };
+
     const reply = buildReply(operatingContextLocalReply, { type: "none" }, {
       intent: localParsed,
       operatingContext,
       flowSuggested: {
         type: "generic_operational_support",
         step: 1,
-        data: {
-          topic: operatingContext.domain,
-          operatingContext,
-        },
+        data: operatingContextFlowData,
       },
     });
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step: 1,
+        data: operatingContextFlowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
 
     return {
       reply,

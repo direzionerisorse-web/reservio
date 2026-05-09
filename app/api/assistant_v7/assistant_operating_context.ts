@@ -179,7 +179,69 @@ function mapIntentionDomainToOperatingDomain(
 
   return null;
 }
+function isMixedServiceEmploymentBoundaryMessage(message: string): boolean {
+  const text = safeText(message);
+  if (!text) return false;
 
+  const hasHiringSignal = [
+    "assumo",
+    "assumere",
+    "assunzione",
+    "assumiamo",
+    "prendo",
+    "prendere",
+    "provo",
+    "metto in prova",
+  ].some((word) => text.includes(word));
+
+  const hasRestaurantFigure = [
+    "cameriere",
+    "cameriera",
+    "responsabile",
+    "capo sala",
+    "caposala",
+    "barista",
+    "cuoco",
+    "commis",
+    "runner",
+    "sala",
+  ].some((word) => text.includes(word));
+
+  const hasOperationalMoment = [
+    "stasera",
+    "oggi",
+    "servizio",
+    "cena",
+    "pranzo",
+    "turno",
+    "tu cosa faresti",
+    "cosa faresti",
+  ].some((word) => text.includes(word));
+
+  const hasPayrollOrContractRequest = [
+    "ccnl",
+    "contratto",
+    "livello ccnl",
+    "netto",
+    "lordo",
+    "busta paga",
+    "paga",
+    "quanto gli do",
+    "quanto pago",
+    "costo azienda",
+    "40 ore",
+    "30 ore",
+    "20 ore",
+    "contributi",
+  ].some((word) => text.includes(word));
+
+  return (
+    hasHiringSignal &&
+    hasRestaurantFigure &&
+    hasOperationalMoment &&
+    !hasPayrollOrContractRequest
+  );
+}
 function detectOperatingDomainFromMessage(message: string): {
   domain: OperatingContextDomain;
   confidence: number;
@@ -816,6 +878,17 @@ export async function buildAssistantOperatingContext(args: {
     userMessage: args.message,
   });
 
+  if (isMixedServiceEmploymentBoundaryMessage(args.message)) {
+    return {
+      ...EMPTY_CONTEXT,
+      domain: "generic",
+      confidence: 0.15,
+      suggestedNextAction:
+        "Lasciare la risposta alla corsia operativa diretta già esistente: copertura prudente ora, contratto o costo solo se richiesti.",
+      intention: readIntentionSnapshot(intention),
+    };
+  }
+
   const detected = detectOperatingDomain({
     message: args.message,
     intention,
@@ -916,15 +989,6 @@ export function buildOperatingContextLocalReply(
     operatingContext.oneUsefulQuestion
   ) {
     return operatingContext.oneUsefulQuestion;
-  }
-
-  if (
-    operatingContext.domain === "staff" &&
-    operatingContext.contextText &&
-    operatingContext.shouldAskOneQuestion &&
-    operatingContext.oneUsefulQuestion
-  ) {
-    return `${operatingContext.contextText}\n\n${operatingContext.oneUsefulQuestion}`;
   }
 
   return null;
