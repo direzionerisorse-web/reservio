@@ -46,6 +46,10 @@ export type WhatsAppBridgeIntent =
       recipientKind: WhatsAppRecipientKind;
       pendingMessage: PendingWhatsAppMessage;
     }
+  | {
+      kind: "recipient_candidate_selection";
+      pendingMessage: PendingWhatsAppMessage;
+    }
   | { kind: "not_whatsapp" };
 
 type ActiveFlowLike = ReturnType<typeof getActiveFlow>;
@@ -169,6 +173,19 @@ export function isWhatsAppRecipientSelectionOpen(args: {
   return topic === "whatsapp_recipient_selection";
 }
 
+export function hasWhatsAppRecipientCandidates(args: {
+  activeFlow: ActiveFlowLike;
+}): boolean {
+  const data =
+    args.activeFlow?.data && typeof args.activeFlow.data === "object"
+      ? (args.activeFlow.data as Record<string, unknown>)
+      : {};
+
+  const candidates = data.whatsappRecipientCandidates;
+
+  return Array.isArray(candidates) && candidates.length > 0;
+}
+
 // ============================================================
 // RILEVAMENTO DESTINATARIO DAL MESSAGGIO
 // ============================================================
@@ -280,6 +297,13 @@ export function detectWhatsAppBridgeIntent(args: {
   const recipientSelectionOpen = isWhatsAppRecipientSelectionOpen({
     activeFlow: args.activeFlow,
   });
+
+  if (recipientSelectionOpen && hasWhatsAppRecipientCandidates({ activeFlow: args.activeFlow })) {
+    return {
+      kind: "recipient_candidate_selection",
+      pendingMessage,
+    };
+  }
 
   if (recipientSelectionOpen && recipientKind) {
     return {

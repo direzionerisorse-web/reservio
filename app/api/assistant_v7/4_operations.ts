@@ -22,9 +22,14 @@ import {
 import {
   buildPendingWhatsAppMessagePayload,
   buildWhatsAppAskRecipientAnswer,
-  buildWhatsAppRecipientClearAnswer,
   detectWhatsAppBridgeIntent,
+  readPendingWhatsAppMessage,
 } from "./assistant_whatsapp_action_bridge";
+
+import {
+  resolveWhatsAppRecipientCandidates,
+  type WhatsAppRecipientCandidate,
+} from "./assistant_whatsapp_contacts";
 
 import { ParsedIntent, parseUserMessageHeuristics } from "./2_nlp_and_parsing";
 
@@ -1677,12 +1682,113 @@ export async function runAssistantOperatorV7(
     clientRecentTurn: clientRecentTurn ?? null,
     clientOperationalSnapshot: clientOperationalSnapshot ?? null,
   });
-  const localReservationOpsMode = detectReservationOperationalIntentLocally({
+    const localReservationOpsMode = detectReservationOperationalIntentLocally({
     userMessage: normalizedUserMessage,
     parsed: localParsed,
   });
 
-   const whatsappBridge = detectWhatsAppBridgeIntent({
+  const whatsappActiveFlowData =
+    currentActiveFlow?.data && typeof currentActiveFlow.data === "object"
+      ? (currentActiveFlow.data as Record<string, unknown>)
+      : {};
+
+  const whatsappPendingMessage = readPendingWhatsAppMessage({
+    activeFlow: currentActiveFlow,
+  });
+
+  const whatsappPreviousCandidates = Array.isArray(
+    whatsappActiveFlowData.whatsappRecipientCandidates,
+  )
+    ? (whatsappActiveFlowData.whatsappRecipientCandidates as WhatsAppRecipientCandidate[])
+    : [];
+
+  if (
+    String(whatsappActiveFlowData.topic || "") === "whatsapp_recipient_selection" &&
+    whatsappPendingMessage &&
+    whatsappPreviousCandidates.length > 0
+  ) {
+    const rawRecipientKind = String(
+      whatsappActiveFlowData.whatsappRecipientKind || "manual",
+    );
+
+    const recipientKind =
+      rawRecipientKind === "customer" ||
+      rawRecipientKind === "manager" ||
+      rawRecipientKind === "owner" ||
+      rawRecipientKind === "staff" ||
+      rawRecipientKind === "manual"
+        ? rawRecipientKind
+        : "manual";
+
+    const resolved = await resolveWhatsAppRecipientCandidates({
+      db: getDbClientOrNull(),
+      message: normalizedUserMessage,
+      recipientKind,
+      restaurantId: effective.restaurantId ?? conversationState.restaurant_id ?? null,
+      pendingMessage: whatsappPendingMessage,
+      previousCandidates: whatsappPreviousCandidates,
+    });
+
+    const nextFlowData: Record<string, unknown> = {
+      topic: "whatsapp_recipient_selection",
+      pendingMessageToSend: whatsappPendingMessage,
+      whatsappRecipientKind: recipientKind,
+      whatsappRecipientCandidates:
+        resolved.status === "candidates"
+          ? resolved.candidates
+          : whatsappPreviousCandidates,
+    };
+
+    const reply = buildReply(
+      resolved.answer,
+      resolved.status === "open"
+        ? {
+            type: "open_whatsapp",
+            url: resolved.whatsappUrl,
+            target: "_blank",
+          }
+        : { type: "none" },
+      {
+        intent: localParsed,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: resolved.status === "open" ? 3 : 2,
+          data: nextFlowData,
+        },
+        whatsappRecipientResolution: {
+          status: resolved.status,
+          candidate: resolved.status === "open" ? resolved.candidate : undefined,
+          candidates:
+            resolved.status === "candidates"
+              ? resolved.candidates
+              : whatsappPreviousCandidates,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step: resolved.status === "open" ? 3 : 2,
+        data: nextFlowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const whatsappBridge = detectWhatsAppBridgeIntent({
     message: normalizedUserMessage,
     activeFlow: currentActiveFlow,
   });
@@ -1696,12 +1802,28 @@ export async function runAssistantOperatorV7(
       intent: localParsed,
       flowSuggested: {
         type: "generic_operational_support",
+        step: 1,
         data: {
           topic: "whatsapp_recipient_selection",
           pendingMessageToSend: whatsappBridge.pendingMessage,
+          whatsappRecipientCandidates: [],
         },
       },
     });
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step: 1,
+        data: {
+          topic: "whatsapp_recipient_selection",
+          pendingMessageToSend: whatsappBridge.pendingMessage,
+          whatsappRecipientCandidates: [],
+        },
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
 
     return {
       reply,
@@ -1716,17 +1838,28 @@ export async function runAssistantOperatorV7(
   }
 
   if (whatsappBridge.kind === "recipient_clear") {
-    const { answer, whatsappUrl } = buildWhatsAppRecipientClearAnswer({
+    const resolved = await resolveWhatsAppRecipientCandidates({
+      db: getDbClientOrNull(),
+      message: normalizedUserMessage,
       recipientKind: whatsappBridge.recipientKind,
+      restaurantId: effective.restaurantId ?? conversationState.restaurant_id ?? null,
       pendingMessage: whatsappBridge.pendingMessage,
     });
 
+    const nextFlowData: Record<string, unknown> = {
+      topic: "whatsapp_recipient_selection",
+      pendingMessageToSend: whatsappBridge.pendingMessage,
+      whatsappRecipientKind: whatsappBridge.recipientKind,
+      whatsappRecipientCandidates:
+        resolved.status === "candidates" ? resolved.candidates : [],
+    };
+
     const reply = buildReply(
-      answer,
-      whatsappUrl
+      resolved.answer,
+      resolved.status === "open"
         ? {
             type: "open_whatsapp",
-            url: whatsappUrl,
+            url: resolved.whatsappUrl,
             target: "_blank",
           }
         : { type: "none" },
@@ -1734,13 +1867,26 @@ export async function runAssistantOperatorV7(
         intent: localParsed,
         flowSuggested: {
           type: "generic_operational_support",
-          data: {
-            topic: "whatsapp_recipient_selection",
-            pendingMessageToSend: whatsappBridge.pendingMessage,
-            resolvedRecipient: whatsappBridge.recipientKind,
-          },
+          step: resolved.status === "open" ? 3 : 2,
+          data: nextFlowData,
+        },
+        whatsappRecipientResolution: {
+          status: resolved.status,
+          candidate: resolved.status === "open" ? resolved.candidate : undefined,
+          candidates:
+            resolved.status === "candidates" ? resolved.candidates : undefined,
         },
       },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step: resolved.status === "open" ? 3 : 2,
+        data: nextFlowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
     );
 
     return {
