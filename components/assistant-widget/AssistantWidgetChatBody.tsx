@@ -976,7 +976,8 @@ function NoraEventPaxInlineForm({
 
   if (!shouldShowEventPaxInlineForm(msg)) return null;
 
-  const canSubmit = totals.adults > 0 && children.trim() !== "";
+  const canSubmit =
+  adults.trim() !== "" && children.trim() !== "" && totals.total > 0;
 
   return (
     <div className="ml-10 flex max-w-[76%] flex-wrap items-end gap-2 rounded-[22px] border border-[#e3d2b8]/46 bg-[linear-gradient(180deg,rgba(250,246,238,0.98),rgba(239,246,239,0.96))] px-3.5 py-3 text-slate-900 shadow-[0_12px_26px_rgba(0,0,0,0.14)]">
@@ -984,7 +985,7 @@ function NoraEventPaxInlineForm({
         Adulti
         <input
           type="number"
-          min={1}
+          min={0}
           inputMode="numeric"
           value={adults}
           onChange={(event) => setAdults(event.target.value)}

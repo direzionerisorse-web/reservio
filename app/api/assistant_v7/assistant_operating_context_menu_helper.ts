@@ -314,9 +314,9 @@ function extractMenuEventDetails(
     null;
 
   const explicitAdultsPax =
-    extractPositiveNumber(
-      text.match(/(\d{1,3})\s*(adulti|adulte|grandi)/)?.[1] ?? "",
-    ) ?? null;
+  extractNonNegativeNumber(
+    text.match(/(\d{1,3})\s*(adulti|adulte|grandi)/)?.[1] ?? "",
+  ) ?? null;
 
   const explicitChildrenPax =
   extractNonNegativeNumber(
