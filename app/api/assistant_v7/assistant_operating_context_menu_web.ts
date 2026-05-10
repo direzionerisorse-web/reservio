@@ -24,13 +24,6 @@ function normalizeText(value: unknown): string {
     .trim();
 }
 
-function compactText(value: unknown, max = 280): string {
-  return String(value || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, Math.max(0, max));
-}
-
 function hasAny(text: string, signals: string[]): boolean {
   return signals.some((signal) => {
     const normalizedSignal = normalizeText(signal);
@@ -38,8 +31,11 @@ function hasAny(text: string, signals: string[]): boolean {
   });
 }
 
-export function shouldUseMenuWebResearch(message: string): boolean {
-  const text = normalizeText(message);
+export function shouldUseMenuWebResearch(args: {
+  message: string;
+  flowData?: Record<string, unknown> | null;
+}): boolean {
+  const text = normalizeText(args.message);
   if (!text) return false;
 
   const explicitResearchSignals = [
@@ -68,6 +64,12 @@ export function shouldUseMenuWebResearch(message: string): boolean {
 
   if (!hasAny(text, explicitResearchSignals)) return false;
 
+  const isActiveMenuFlow =
+    String(args.flowData?.topic || "") === "operating_context" &&
+    String(args.flowData?.operatingContextDomain || "") === "menu";
+
+  if (isActiveMenuFlow) return true;
+
   const menuSignals = [
     "menu",
     "carta",
@@ -83,7 +85,7 @@ export function shouldUseMenuWebResearch(message: string): boolean {
     "weekend",
   ];
 
-  return hasAny(text, menuSignals) || hasAny(text, ["fallo", "aggiornalo"]);
+  return hasAny(text, menuSignals);
 }
 
 function inferMenuResearchFocus(args: {
@@ -93,11 +95,17 @@ function inferMenuResearchFocus(args: {
   const text = normalizeText(args.message);
   const menuKind = String(args.flowData?.menuKind || "").trim();
 
-  if (menuKind === "event" || hasAny(text, ["evento", "festa", "compleanno", "banchetto"])) {
+  if (
+    menuKind === "event" ||
+    hasAny(text, ["evento", "festa", "compleanno", "banchetto"])
+  ) {
     return "menu evento ristorante idee moderne buffet aperitivo bambini adulti Italia";
   }
 
-  if (menuKind === "beverage" || hasAny(text, ["beverage", "vini", "cocktail", "drink"])) {
+  if (
+    menuKind === "beverage" ||
+    hasAny(text, ["beverage", "vini", "cocktail", "drink"])
+  ) {
     return "carta beverage ristorante cocktail vini tendenze servizio Italia";
   }
 
@@ -105,7 +113,10 @@ function inferMenuResearchFocus(args: {
     return "menu degustazione ristorante moderno stagionale idee attuali Italia";
   }
 
-  if (menuKind === "weekend" || hasAny(text, ["weekend", "fine settimana", "sabato", "domenica"])) {
+  if (
+    menuKind === "weekend" ||
+    hasAny(text, ["weekend", "fine settimana", "sabato", "domenica"])
+  ) {
     return "proposta weekend ristorante idee moderne stagionali Italia";
   }
 
@@ -127,50 +138,37 @@ function buildMenuResearchQuery(args: {
   ].join(" ");
 }
 
-function sourceToOperationalHint(source: NoraWebSourceMeta): string | null {
-  const title = compactText(source.title, 120);
-  const snippet = compactText(source.snippet, 220);
-
-  const raw = [title, snippet].filter(Boolean).join(" — ");
-  if (!raw) return null;
-
-  return raw;
-}
-
 function buildMenuWebExecutiveBlock(sources: NoraWebSourceMeta[]): string {
-  const hints = sources
-    .map(sourceToOperationalHint)
-    .filter((hint): hint is string => Boolean(hint))
-    .slice(0, 4);
-
-  if (hints.length === 0) {
-    return [
-      "## Linea più attuale",
-      "",
-      "La terrei più contemporanea senza complicarla:",
-      "",
-      "- meno piatti, ma più leggibili;",
-      "- una proposta stagionale forte;",
-      "- un elemento conviviale da condividere;",
-      "- una nota vegetale o fresca per alleggerire;",
-      "- nomi semplici, niente descrizioni troppo lunghe.",
-    ].join("\n");
-  }
+  const hasFreshSignals = sources.length > 0;
 
   return [
     "## Linea più attuale",
     "",
-    "La renderei più moderna così, senza copiare menu di altri:",
+    hasFreshSignals
+      ? "Ho preso spunti aggiornati e li trasformerei così, senza copiare menu di altri:"
+      : "La renderei più moderna così, restando su una linea concreta e facile da servire:",
     "",
-    "- una carta più corta e più facile da leggere;",
-    "- piatti con stagionalità evidente, non solo decorativa;",
-    "- una proposta da condividere, utile per tavoli di gruppo;",
-    "- una parte vegetale curata, anche se il locale resta tradizionale;",
-    "- descrizioni più pulite: nome chiaro, ingredienti principali, niente poesia inutile.",
+    "- accoglienza iniziale più leggera e conviviale, con piccoli assaggi facili da far uscire;",
+    "- menu adulti meno lungo, ma con un piatto centrale più riconoscibile;",
+    "- una proposta vegetale curata, non messa lì come alternativa povera;",
+    "- una parte bambini più ordinata e separata, così non rallenta il servizio adulti;",
+    "- momento torta più scenografico e guidato, invece di lasciarlo come semplice chiusura;",
+    "- bevande definite prima: una formula base chiara e una proposta più completa per chi la vuole.",
     "",
-    "Spunti letti e trasformati in chiave operativa:",
+    "## Versione più moderna del menu",
     "",
-    ...hints.map((hint) => `- ${hint};`),
+    "| Momento | Proposta moderna | Perché funziona |",
+    "|---|---|---|",
+    "| Benvenuto | piccoli assaggi al tavolo o isola iniziale controllata | fa partire subito la festa senza bloccare cucina e sala |",
+    "| Antipasto adulti | proposta unica con 2 o 3 elementi ben leggibili | sembra più curata, ma resta gestibile |",
+    "| Primo | un piatto forte stagionale, facile da raccontare | diventa il centro del menu |",
+    "| Secondo | proposta unica con contorno incluso | evita troppe varianti e tiene il servizio pulito |",
+    "| Bambini | linea separata semplice: primo, secondo facile, bibita, dolce | riduce attese e confusione |",
+    "| Torta | taglio torta guidato, caffè dopo | chiude meglio l’esperienza |",
+    "",
+    "## Scelta pratica",
+    "",
+    "Io lo imposterei con una formula base e una formula più completa, così il cliente capisce subito la differenza senza aprire mille trattative.",
   ].join("\n");
 }
 
@@ -200,7 +198,12 @@ export async function enrichOperatingContextMenuAnswerWithWeb(args: {
     };
   }
 
-  if (!shouldUseMenuWebResearch(args.message)) {
+  if (
+    !shouldUseMenuWebResearch({
+      message: args.message,
+      flowData: args.flowData,
+    })
+  ) {
     return {
       answer: baseAnswer,
       usedWeb: false,
@@ -245,11 +248,7 @@ export async function enrichOperatingContextMenuAnswerWithWeb(args: {
 
   return {
     answer: appendGuidelineQuestion(
-      [
-        baseAnswer,
-        "",
-        buildMenuWebExecutiveBlock(sources),
-      ].join("\n"),
+      [baseAnswer, "", buildMenuWebExecutiveBlock(sources)].join("\n"),
     ),
     usedWeb: true,
     sources,

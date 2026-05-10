@@ -12,6 +12,7 @@
  * - Raccolta dettagli evento: tipo evento, pax totali, bambini, adulti.
  * - Fix: se il messaggio ha dettagli evento e il flow è evento o neutro, forza "event".
  * - Fix: una nuova richiesta generica "prepara un menu" resetta davvero il flow precedente.
+ * - Fix: una nuova richiesta specifica "preparami un menu evento" resetta i dettagli precedenti.
  * - Fix: menuKind salvato nel flowData viene rispettato come fallback solo se non c'è reset.
  */
 
@@ -184,6 +185,24 @@ function isFreshGenericMenuRequest(message: string): boolean {
   return alreadySpecificKind === "unknown";
 }
 
+function isFreshSpecificMenuRequest(message: string): boolean {
+  const text = safeText(message);
+
+  const asksMenu =
+    text.includes("prepara un menu") ||
+    text.includes("preparami un menu") ||
+    text.includes("crea un menu") ||
+    text.includes("creami un menu") ||
+    text.includes("fammi un menu") ||
+    text.includes("costruisci un menu") ||
+    text.includes("nuovo menu");
+
+  if (!asksMenu) return false;
+
+  const detectedKind = detectMenuKind(text);
+  return detectedKind !== "unknown";
+}
+
 function isMenuContextCorrection(message: string): boolean {
   const text = safeText(message);
 
@@ -335,8 +354,6 @@ function extractMenuEventDetails(
   };
 }
 
-
-
 function mergeMenuEventDetails(
   previous: unknown,
   next: MenuEventDetails,
@@ -416,7 +433,7 @@ function buildMenuEventoConcreteAnswer(details: MenuEventDetails): string {
       : [];
 
   return [
-    `# Scheda menu evento`,
+    "# Scheda menu evento",
     "",
     `**Tipo evento:** ${eventLabel}`,
     `**Coperti:** ${paxLine}`,
@@ -659,6 +676,17 @@ function buildMenuBeverageAnswer(): string {
   ].join("\n");
 }
 
+function buildInitialAnswerForMenuKind(kind: MenuKind): string {
+  if (kind === "restaurant_card") return buildMenuCartaRistoranteAnswer();
+  if (kind === "event") return buildMenuEventoAnswer();
+  if (kind === "weekend") return buildMenuWeekendAnswer();
+  if (kind === "structure") return buildMenuStructureAnswer();
+  if (kind === "tasting") return buildMenuDegustazioneAnswer();
+  if (kind === "beverage") return buildMenuBeverageAnswer();
+
+  return buildInitialMenuChoiceAnswer();
+}
+
 function buildMenuFallbackAnswer(currentStep: number): string {
   if (currentStep <= 1) {
     return [
@@ -703,6 +731,27 @@ export function buildOperatingContextContinuationLocalReply(args: {
     };
   }
 
+  if (isFreshSpecificMenuRequest(args.message)) {
+    const freshKind = detectMenuKind(args.message);
+
+    return {
+      domain: "menu",
+      answer: buildInitialAnswerForMenuKind(freshKind),
+      flowData: {
+        ...buildCleanMenuFlowData(),
+        operatingContextStep: 2,
+        menuKind: freshKind,
+        menuEventDetails: {
+          eventType: "",
+          totalPax: null,
+          childrenPax: null,
+          adultsPax: null,
+        },
+        menuEventStage: null,
+      },
+    };
+  }
+
   if (isMenuContextCorrection(args.message)) {
     return {
       domain: "menu",
@@ -723,18 +772,18 @@ export function buildOperatingContextContinuationLocalReply(args: {
     : "unknown";
 
   const eventDetails = extractMenuEventDetails(
-  args.message,
-  data.menuEventDetails,
-);
+    args.message,
+    data.menuEventDetails,
+  );
 
-const mergedEventDetails = mergeMenuEventDetails(
-  data.menuEventDetails,
-  eventDetails,
-);
+  const mergedEventDetails = mergeMenuEventDetails(
+    data.menuEventDetails,
+    eventDetails,
+  );
 
-const hasFreshEventDetails = Boolean(
-  eventDetails.eventType || eventDetails.totalPax || eventDetails.childrenPax,
-);
+  const hasFreshEventDetails = Boolean(
+    eventDetails.eventType || eventDetails.totalPax || eventDetails.childrenPax,
+  );
 
   const shouldForceEventFromDetails =
     hasFreshEventDetails &&
