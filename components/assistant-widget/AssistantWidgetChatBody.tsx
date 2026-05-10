@@ -47,6 +47,11 @@ type EventMenuLibraryMenuMeta = {
   childPrice?: number | string | null;
   sampleAdults?: number | string | null;
   sampleChildren?: number | string | null;
+  useAdults?: number | string | null;
+  useChildren?: number | string | null;
+  useTotal?: number | string | null;
+  useHasGuestSignal?: boolean | null;
+  builderTarget?: string | null;
   notes?: string | null;
   items?: string[] | null;
   source?: string | null;
@@ -958,11 +963,49 @@ function getEventMenuHref(menu: EventMenuLibraryMenuMeta) {
   return `/admin/events/menus${id ? `?menuId=${encodeURIComponent(id)}` : ""}`;
 }
 
+function getEventMenuUseSummary(menu: EventMenuLibraryMenuMeta) {
+  const adults = readSafeInteger(
+    menu.useAdults,
+    readSafeInteger(menu.sampleAdults, 0),
+  );
+  const children = readSafeInteger(
+    menu.useChildren,
+    readSafeInteger(menu.sampleChildren, 0),
+  );
+  const total = readSafeInteger(menu.useTotal, adults + children);
+  const hasGuestSignal = menu.useHasGuestSignal === true || total > 0;
+
+  return {
+    adults,
+    children,
+    total,
+    hasGuestSignal,
+  };
+}
+
 function getEventMenuBuilderHref(menu: EventMenuLibraryMenuMeta) {
+  const explicitTarget = compactText(menu.builderTarget);
+
+  if (explicitTarget.startsWith("/admin/events/menus/builder?")) {
+    return explicitTarget;
+  }
+
   const id = compactText(menu.id);
   const name = compactText(menu.name);
   const notes = compactText(menu.notes);
   const items = Array.isArray(menu.items) ? menu.items.join("\n") : "";
+
+  const useSummary = getEventMenuUseSummary(menu);
+
+  const adults =
+    useSummary.adults > 0
+      ? useSummary.adults
+      : readSafeInteger(menu.sampleAdults, 20);
+
+  const children =
+    useSummary.children > 0
+      ? useSummary.children
+      : readSafeInteger(menu.sampleChildren, 0);
 
   const qp = new URLSearchParams();
 
@@ -970,8 +1013,8 @@ function getEventMenuBuilderHref(menu: EventMenuLibraryMenuMeta) {
   qp.set("mode", "custom");
   qp.set("adultPrice", String(readSafeNumber(menu.adultPrice)));
   qp.set("childPrice", String(readSafeNumber(menu.childPrice)));
-  qp.set("adults", String(readSafeInteger(menu.sampleAdults, 20)));
-  qp.set("children", String(readSafeInteger(menu.sampleChildren, 0)));
+  qp.set("adults", String(adults));
+  qp.set("children", String(children));
   if (name) qp.set("menuName", name);
   if (notes) qp.set("menuNotes", notes);
   if (items) qp.set("items", items);
@@ -1134,6 +1177,8 @@ function getPrimaryEventMenuForCard(msg: ChatMessage) {
 
   if (!id || !name) return null;
 
+  const useSummary = getEventMenuUseSummary(meta.menu);
+
   return {
     id,
     name,
@@ -1141,8 +1186,10 @@ function getPrimaryEventMenuForCard(msg: ChatMessage) {
     target: compactText(meta.menu.target) || "Evento su misura",
     adultPrice: readSafeNumber(meta.menu.adultPrice),
     childPrice: readSafeNumber(meta.menu.childPrice),
-    sampleAdults: readSafeInteger(meta.menu.sampleAdults, 0),
-    sampleChildren: readSafeInteger(meta.menu.sampleChildren, 0),
+    sampleAdults: useSummary.adults,
+    sampleChildren: useSummary.children,
+    useTotal: useSummary.total,
+    useHasGuestSignal: useSummary.hasGuestSignal,
     notes: compactText(meta.menu.notes),
     items: Array.isArray(meta.menu.items)
       ? meta.menu.items.map((item) => compactText(item)).filter(Boolean)
@@ -1161,6 +1208,8 @@ function getEventMenuListForCard(msg: ChatMessage) {
       const name = compactText(menu.name);
       if (!id || !name) return null;
 
+      const useSummary = getEventMenuUseSummary(menu);
+
       return {
         id,
         name,
@@ -1168,8 +1217,10 @@ function getEventMenuListForCard(msg: ChatMessage) {
         target: compactText(menu.target) || "Evento su misura",
         adultPrice: readSafeNumber(menu.adultPrice),
         childPrice: readSafeNumber(menu.childPrice),
-        sampleAdults: readSafeInteger(menu.sampleAdults, 0),
-        sampleChildren: readSafeInteger(menu.sampleChildren, 0),
+        sampleAdults: useSummary.adults,
+        sampleChildren: useSummary.children,
+        useTotal: useSummary.total,
+        useHasGuestSignal: useSummary.hasGuestSignal,
         notes: compactText(menu.notes),
         items: Array.isArray(menu.items)
           ? menu.items.map((item) => compactText(item)).filter(Boolean)
@@ -1189,6 +1240,8 @@ function getEventMenuListForCard(msg: ChatMessage) {
         childPrice: number;
         sampleAdults: number;
         sampleChildren: number;
+        useTotal: number;
+        useHasGuestSignal: boolean;
         notes: string;
         items: string[];
         raw: EventMenuLibraryMenuMeta;
@@ -1230,6 +1283,14 @@ function NoraEventMenuCard({
 
   const sampleTotal =
     menu.sampleAdults * menu.adultPrice + menu.sampleChildren * menu.childPrice;
+
+  const useTotal =
+    "useTotal" in menu && typeof menu.useTotal === "number"
+      ? menu.useTotal
+      : menu.sampleAdults + menu.sampleChildren;
+
+  const hasGuestSignal =
+    "useHasGuestSignal" in menu && menu.useHasGuestSignal === true;
 
   const kindLabel = menu.kind === "custom" ? "Su misura" : "Pronto";
   const visibleItems = menu.items.slice(0, 6);
@@ -1277,11 +1338,20 @@ function NoraEventMenuCard({
 
         <div className="rounded-2xl border border-emerald-600/18 bg-emerald-50 px-3 py-2.5">
           <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
-            Esempio
+            {hasGuestSignal ? "Preventivo" : "Esempio"}
           </div>
           <div className="mt-1 text-[16px] font-black text-emerald-900">
             {sampleTotal > 0 ? formatEuroCompact(sampleTotal) : "Da impostare"}
           </div>
+          {useTotal > 0 ? (
+            <div className="mt-0.5 text-[11px] font-semibold text-emerald-800/80">
+              {menu.sampleAdults} adulti
+              {menu.sampleChildren > 0
+                ? ` · ${menu.sampleChildren} bambini`
+                : ""}{" "}
+              · {useTotal} pax
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -1395,6 +1465,16 @@ function NoraEventMenuListCard({
                   ? ` · Bambino ${formatEuroCompact(menu.childPrice)}`
                   : ""}
               </div>
+
+              {menu.useHasGuestSignal && menu.useTotal > 0 ? (
+                <div className="mt-1 text-[12px] font-bold text-emerald-800">
+                  Preventivo: {menu.sampleAdults} adulti
+                  {menu.sampleChildren > 0
+                    ? ` · ${menu.sampleChildren} bambini`
+                    : ""}{" "}
+                  · {menu.useTotal} pax
+                </div>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap gap-1.5 sm:justify-end">
