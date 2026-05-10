@@ -418,7 +418,7 @@ function findBestMenu(args: {
     .sort((a, b) => b.score - a.score);
 
   const best = scored[0];
-  if (!best || best.score < 10) return null;
+  if (!best || best.score < 7) return null;
 
   return best.menu;
 }

@@ -37,6 +37,18 @@ type NoraWebVerificationCard = {
   suggestedExports?: string[];
 };
 
+type EventMenuLibraryMenuMeta = {
+  id?: string | null;
+  name?: string | null;
+  target?: string | null;
+};
+
+type EventMenuLibraryMeta = {
+  status?: string | null;
+  menus?: EventMenuLibraryMenuMeta[];
+  menu?: EventMenuLibraryMenuMeta | null;
+};
+
 type ChatMessage = {
   id: string;
   role: "assistant" | "user";
@@ -896,6 +908,82 @@ function getWhatsAppRecipientCandidates(msg: ChatMessage) {
     .slice(0, 8);
 }
 
+function getEventMenuLibraryMeta(msg: ChatMessage): EventMenuLibraryMeta | null {
+  const meta = msg.meta as Record<string, unknown> | undefined;
+  const raw =
+    meta?.eventMenuLibrary && typeof meta.eventMenuLibrary === "object"
+      ? (meta.eventMenuLibrary as EventMenuLibraryMeta)
+      : null;
+
+  if (!raw) return null;
+
+  return raw;
+}
+
+function buildEventMenuLibraryCtaActions(args: {
+  msg: ChatMessage;
+  onNavigateAction: (target: string) => void;
+}) {
+  const eventMenuLibrary = getEventMenuLibraryMeta(args.msg);
+  if (!eventMenuLibrary) return [];
+
+  const menus = Array.isArray(eventMenuLibrary.menus)
+    ? eventMenuLibrary.menus
+    : [];
+
+  const listActions = menus
+    .map((menu) => {
+      const id = compactText(menu.id);
+      const name = compactText(menu.name);
+      const target = compactText(menu.target);
+
+      if (!id || !name) return null;
+
+      return {
+        label: `Apri ${name}`,
+        title: target ? `${name} · ${target}` : name,
+        icon: "document" as const,
+        onClick: () => {
+          args.onNavigateAction(
+            `/admin/events/menus?menuId=${encodeURIComponent(id)}`,
+          );
+        },
+      };
+    })
+    .filter(
+      (
+        action,
+      ): action is {
+        label: string;
+        title: string;
+        icon: "document";
+        onClick: () => void;
+      } => Boolean(action),
+    )
+    .slice(0, 8);
+
+  if (listActions.length > 0) return listActions;
+
+  const selected = eventMenuLibrary.menu;
+  const selectedId = compactText(selected?.id);
+  const selectedName = compactText(selected?.name);
+
+  if (!selectedId || !selectedName) return [];
+
+  return [
+    {
+      label: `Apri ${selectedName}`,
+      title: `Apri ${selectedName}`,
+      icon: "document" as const,
+      onClick: () => {
+        args.onNavigateAction(
+          `/admin/events/menus?menuId=${encodeURIComponent(selectedId)}`,
+        );
+      },
+    },
+  ];
+}
+
 function buildWhatsAppRecipientCtaActions(args: {
   msg: ChatMessage;
   onSendQuickReplyAction: (text: string) => void;
@@ -1235,6 +1323,13 @@ export default function AssistantWidgetChatBody({
               })
             : [];
 
+                      const eventMenuLibraryCtaActions = isAssistantNormal
+            ? buildEventMenuLibraryCtaActions({
+                msg,
+                onNavigateAction,
+              })
+            : [];
+
           const menuOperationalCtaActions = isAssistantNormal
             ? buildMenuOperationalCtaActions({
                 msg,
@@ -1252,6 +1347,7 @@ export default function AssistantWidgetChatBody({
           );
 
           const ctaActions = [
+            ...eventMenuLibraryCtaActions,
             ...whatsappRecipientCtaActions,
             ...menuOperationalCtaActions,
             ...(canExportLaborInterviewBand
