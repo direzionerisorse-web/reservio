@@ -1,6 +1,6 @@
 // app/api/assistant_v7/assistant_event_menu_library.ts
 // Lettura controllata della libreria menu eventi del ristorante per Nora.
-// Primo livello: elenco, apertura e riepilogo. Le modifiche automatiche arrivano dopo.
+// Primo livello: elenco, apertura, riepilogo e creazione base menu dalla chat.
 
 import type { AssistantAction } from "./1_core";
 
@@ -44,6 +44,18 @@ type EventMenuLibraryReply = {
   action: AssistantAction;
   flowData: Record<string, unknown>;
   meta: Record<string, unknown>;
+};
+
+type EventMenuCreateDraft = {
+  detected: boolean;
+  name: string;
+  target: string;
+  adultPrice: number;
+  childPrice: number;
+  sampleAdults: number;
+  sampleChildren: number;
+  notes: string;
+  items: string[];
 };
 
 function compactText(value: unknown, max = 500) {
@@ -128,6 +140,194 @@ function normalizeMenu(row: EventMenuLibraryRow): EventMenuLibraryMenu | null {
     sortOrder: safeInteger(row.sort_order, 100),
     updatedAt: row.updated_at,
   };
+}
+
+function detectEventMenuCreateRequest(message: string): EventMenuCreateDraft {
+  const raw = compactText(message, 1200);
+  const text = normalizeText(raw);
+
+  const wantsCreate =
+    hasAny(text, [
+      "crea menu",
+      "creami menu",
+      "creami un menu",
+      "crea un menu",
+      "salva menu",
+      "salva un menu",
+      "salvami un menu",
+      "nuovo menu",
+      "nuova base menu",
+      "aggiungi menu",
+      "aggiungi un menu",
+    ]) &&
+    hasAny(text, [
+      "menu",
+      "menu evento",
+      "menu eventi",
+      "battesimo",
+      "comunione",
+      "cresima",
+      "compleanno",
+      "azienda",
+      "aziendale",
+      "degustazione",
+    ]);
+
+  if (!wantsCreate) {
+    return {
+      detected: false,
+      name: "",
+      target: "",
+      adultPrice: 0,
+      childPrice: 0,
+      sampleAdults: 20,
+      sampleChildren: 0,
+      notes: "",
+      items: [],
+    };
+  }
+
+  const nameMatch =
+    raw.match(/(?:chiamato|nome|titolo)\s+["“]?([^"”]+?)["”]?(?:\s+(?:da|con|per|adulto|adulti|bambino|bambini|prezzo)|$)/i) ||
+    raw.match(/(?:creami|crea|salva|salvami|aggiungi)\s+(?:un\s+)?menu\s+(.+?)(?:\s+(?:da|con|per|adulto|adulti|bambino|bambini|prezzo)|$)/i);
+
+  let name = compactText(nameMatch?.[1], 180);
+
+  if (!name) {
+    if (text.includes("battesimo")) name = "Menu Battesimo";
+    else if (text.includes("comunione")) name = "Menu Comunione";
+    else if (text.includes("cresima")) name = "Menu Cresima";
+    else if (text.includes("compleanno")) name = "Menu Compleanno";
+    else if (text.includes("azienda") || text.includes("aziendale")) {
+      name = "Menu Aziendale";
+    } else if (text.includes("degustazione")) {
+      name = "Menu Degustazione";
+    }
+  }
+
+  name = name
+    .replace(/\b(menu|evento|eventi|nuovo|nuova|base)\b\s*$/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (name && !/^menu\b/i.test(name)) {
+    name = `Menu ${name}`;
+  }
+
+  const adultPriceMatch =
+    raw.match(/(?:adulto|adulti|prezzo adulto|prezzo adulti)\D{0,12}(\d{1,4}(?:[,.]\d{1,2})?)/i) ||
+    raw.match(/(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:euro|€)?\s*(?:adulto|adulti)/i);
+
+  const childPriceMatch =
+    raw.match(/(?:bambino|bambini|prezzo bambino|prezzo bambini)\D{0,12}(\d{1,4}(?:[,.]\d{1,2})?)/i) ||
+    raw.match(/(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:euro|€)?\s*(?:bambino|bambini)/i);
+
+  const adultPrice = adultPriceMatch ? safeNumber(adultPriceMatch[1]) : 0;
+  const childPrice = childPriceMatch ? safeNumber(childPriceMatch[1]) : 0;
+
+  const adultsMatch = raw.match(/(\d{1,3})\s*(?:adulti|adulto)(?!\s*(?:euro|€))/i);
+  const childrenMatch = raw.match(/(\d{1,3})\s*(?:bambini|bambino)(?!\s*(?:euro|€))/i);
+
+  const sampleAdults = adultsMatch ? safeInteger(adultsMatch[1], 20) : 20;
+  const sampleChildren = childrenMatch ? safeInteger(childrenMatch[1], 0) : 0;
+
+  const afterCon = raw.match(/\bcon\s+(.+)$/i)?.[1] || "";
+  const items = afterCon
+    .split(/,|;|\+|\be\b/gi)
+    .map((item) => compactText(item, 180))
+    .filter((item) => {
+      const normalized = normalizeText(item);
+      if (!normalized) return false;
+      return !hasAny(normalized, [
+        "adulto",
+        "adulti",
+        "bambino",
+        "bambini",
+        "euro",
+        "prezzo",
+      ]);
+    })
+    .slice(0, 12);
+
+  const target =
+    text.includes("battesimo") ||
+    text.includes("comunione") ||
+    text.includes("cresima")
+      ? "Eventi di famiglia"
+      : text.includes("compleanno")
+        ? "Compleanni / feste private"
+        : text.includes("azienda") || text.includes("aziendale")
+          ? "Cene aziendali / gruppi business"
+          : text.includes("degustazione") || text.includes("premium")
+            ? "Eventi speciali / clienti alto valore"
+            : "Evento su misura";
+
+  const defaultItems =
+    items.length > 0
+      ? items
+      : [
+          "Antipasto da definire",
+          "Primo da definire",
+          "Secondo da definire",
+          "Dessert / torta da definire",
+        ];
+
+  const notes =
+    adultPrice > 0 || childPrice > 0
+      ? "Base menu creata da Nora, pronta da rivedere e completare."
+      : "Base menu creata da Nora. Prezzi e dettagli da completare prima dell’invio al cliente.";
+
+  return {
+    detected: true,
+    name,
+    target,
+    adultPrice,
+    childPrice,
+    sampleAdults,
+    sampleChildren,
+    notes,
+    items: defaultItems,
+  };
+}
+
+async function createEventMenuFromDraft(args: {
+  db: any | null;
+  restaurantId?: string | null;
+  draft: EventMenuCreateDraft;
+}): Promise<EventMenuLibraryMenu | null> {
+  const restaurantId = compactText(args.restaurantId, 120);
+  if (!args.db || !restaurantId || !args.draft.name) return null;
+
+  const payload = {
+    restaurant_id: restaurantId,
+    name: args.draft.name,
+    kind: "custom",
+    target: args.draft.target || "Evento su misura",
+    adult_price: args.draft.adultPrice,
+    child_price: args.draft.childPrice,
+    sample_adults: args.draft.sampleAdults,
+    sample_children: args.draft.sampleChildren,
+    notes: args.draft.notes,
+    items: args.draft.items,
+    status: "active",
+    source: "nora",
+    sort_order: 500,
+  };
+
+  const { data, error } = await args.db
+    .from("restaurant_event_menus")
+    .insert(payload)
+    .select(
+      "id,restaurant_id,name,kind,target,adult_price,child_price,sample_adults,sample_children,notes,items,status,source,sort_order,created_at,updated_at",
+    )
+    .single();
+
+  if (error) {
+    console.warn("[nora event menu library] create failed", error.message);
+    return null;
+  }
+
+  return normalizeMenu(data as unknown as EventMenuLibraryRow);
 }
 
 function detectEventMenuLibraryRequest(message: string) {
@@ -476,12 +676,20 @@ function buildMenuShortCard(menu: EventMenuLibraryMenu) {
   return lines.join("\n");
 }
 
+function buildMenuCreatedAnswer(menu: EventMenuLibraryMenu) {
+  return [
+    `Ho creato **${menu.name}** nella libreria menu eventi.`,
+    "",
+    "Te lo metto in scheda qui sotto: da lì puoi aprirlo, rivederlo o usarlo per un preventivo.",
+  ].join("\n");
+}
+
 function buildMenuListAnswer(menus: EventMenuLibraryMenu[]) {
   if (!menus.length) {
     return [
       "Non trovo ancora menu eventi salvati nella libreria del locale.",
       "",
-      "Puoi crearne uno dalla pagina Menu per eventi, poi io potrò leggerlo e aiutarti a usarlo per preventivi, eventi e proposte cliente.",
+      "Puoi crearne uno dalla pagina Menu per eventi, oppure chiedermi di creare una nuova base dalla chat.",
     ].join("\n");
   }
 
@@ -533,9 +741,14 @@ export async function handleEventMenuLibraryReply(args: {
   const isPreviousEventMenuFlow =
     String(args.activeFlowData?.topic || "") === "event_menu_library";
 
+  const createDraft = detectEventMenuCreateRequest(args.message);
   const detected = detectEventMenuLibraryRequest(args.message);
 
-  if (!detected.detected && !(isPreviousEventMenuFlow && numericChoice != null)) {
+  if (
+    !createDraft.detected &&
+    !detected.detected &&
+    !(isPreviousEventMenuFlow && numericChoice != null)
+  ) {
     return null;
   }
 
@@ -544,7 +757,7 @@ export async function handleEventMenuLibraryReply(args: {
   if (!restaurantId) {
     return {
       answer:
-        "Per leggere i menu eventi devo prima sapere su quale ristorante stiamo lavorando.",
+        "Per lavorare sui menu eventi devo prima sapere su quale ristorante stiamo lavorando.",
       action: { type: "none" },
       flowData: {
         topic: "event_menu_library",
@@ -554,6 +767,78 @@ export async function handleEventMenuLibraryReply(args: {
         eventMenuLibrary: {
           detected: true,
           status: "missing_restaurant",
+        },
+      },
+    };
+  }
+
+  if (createDraft.detected) {
+    if (!createDraft.name) {
+      return {
+        answer:
+          "Va bene, lo creo. Mi serve solo il nome del menu, così non lo salvo in modo generico.",
+        action: { type: "none" },
+        flowData: {
+          topic: "event_menu_library",
+          eventMenuLibraryStep: 1,
+          pendingCreateMenu: createDraft,
+        },
+        meta: {
+          eventMenuLibrary: {
+            detected: true,
+            status: "create_missing_name",
+          },
+        },
+      };
+    }
+
+    const createdMenu = await createEventMenuFromDraft({
+      db: args.db,
+      restaurantId,
+      draft: createDraft,
+    });
+
+    if (!createdMenu) {
+      return {
+        answer:
+          "Ho capito il menu, ma non riesco a salvarlo in modo sicuro adesso. Meglio non dirti che è stato creato se non posso verificarlo.",
+        action: { type: "none" },
+        flowData: {
+          topic: "event_menu_library",
+          eventMenuLibraryStep: 1,
+          pendingCreateMenu: createDraft,
+        },
+        meta: {
+          eventMenuLibrary: {
+            detected: true,
+            status: "create_failed",
+            requestedMenuName: createDraft.name,
+          },
+        },
+      };
+    }
+
+    return {
+      answer: buildMenuCreatedAnswer(createdMenu),
+      action: {
+        type: "navigate",
+        target: buildMenuPageTarget(createdMenu),
+      },
+      flowData: {
+        topic: "event_menu_library",
+        eventMenuLibraryStep: 2,
+        selectedMenuId: createdMenu.id,
+        selectedMenuName: createdMenu.name,
+        selectedMenuMode: "created",
+        eventMenuCandidates: [createdMenu].map(menuToFlowCandidate),
+      },
+      meta: {
+        eventMenuLibrary: {
+          detected: true,
+          status: "created",
+          mode: "created",
+          menu: menuToMeta(createdMenu),
+          menus: [createdMenu].map(menuToMeta),
         },
       },
     };

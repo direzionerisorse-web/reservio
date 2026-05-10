@@ -986,57 +986,13 @@ function buildEventMenuLibraryCtaActions(args: {
   const eventMenuLibrary = getEventMenuLibraryMeta(args.msg);
   if (!eventMenuLibrary) return [];
 
-  const menus = Array.isArray(eventMenuLibrary.menus)
-    ? eventMenuLibrary.menus
-    : [];
+  const hasRichCard =
+    Boolean(eventMenuLibrary.menu) ||
+    (Array.isArray(eventMenuLibrary.menus) && eventMenuLibrary.menus.length > 0);
 
-  const listActions = menus
-    .map((menu, index) => {
-      const id = compactText(menu.id);
-      const name = compactText(menu.name);
-      const target = compactText(menu.target);
+  if (hasRichCard) return [];
 
-      if (!id || !name) return null;
-
-      return {
-        label: `${index + 1}. ${name}`,
-        title: target ? `${name} · ${target}` : name,
-        icon: "document" as const,
-        onClick: () => {
-          args.onNavigateAction(getEventMenuHref(menu));
-        },
-      };
-    })
-    .filter(
-      (
-        action,
-      ): action is {
-        label: string;
-        title: string;
-        icon: "document";
-        onClick: () => void;
-      } => Boolean(action),
-    )
-    .slice(0, 8);
-
-  if (listActions.length > 0) return listActions;
-
-  const selected = eventMenuLibrary.menu;
-  const selectedId = compactText(selected?.id);
-  const selectedName = compactText(selected?.name);
-
-  if (!selectedId || !selectedName || !selected) return [];
-
-  return [
-    {
-      label: "Apri menu",
-      title: `Apri ${selectedName}`,
-      icon: "document" as const,
-      onClick: () => {
-        args.onNavigateAction(getEventMenuHref(selected));
-      },
-    },
-  ];
+  return [];
 }
 
 function buildWhatsAppRecipientCtaActions(args: {
@@ -1241,6 +1197,25 @@ function getEventMenuListForCard(msg: ChatMessage) {
     .slice(0, 8);
 }
 
+function getEventMenuCompactLead(msg: ChatMessage) {
+  const meta = getEventMenuLibraryMeta(msg);
+  if (!meta) return msg.content;
+
+  if (meta.status === "created") {
+    return "Menu creato. Te lo metto in scheda qui sotto.";
+  }
+
+  if (meta.menu) {
+    return "Ho trovato il menu. Te lo metto in scheda qui sotto.";
+  }
+
+  if (Array.isArray(meta.menus) && meta.menus.length > 0) {
+    return "Ecco la libreria menu eventi del locale.";
+  }
+
+  return msg.content;
+}
+
 function NoraEventMenuCard({
   msg,
   onNavigateAction,
@@ -1260,8 +1235,8 @@ function NoraEventMenuCard({
   const visibleItems = menu.items.slice(0, 6);
 
   return (
-    <div className="ml-10 max-w-[76%] overflow-hidden rounded-[24px] border border-[#e7d6bd]/55 bg-[linear-gradient(180deg,rgba(255,251,244,0.99),rgba(239,247,241,0.98))] text-slate-950 shadow-[0_18px_42px_rgba(0,0,0,0.18)]">
-      <div className="border-b border-[#e2d2bb]/70 bg-[linear-gradient(135deg,rgba(20,83,68,0.09),rgba(188,138,72,0.08))] px-4 py-3">
+    <div className="ml-10 max-w-[76%] overflow-hidden rounded-[26px] border border-[#e7d6bd]/60 bg-[linear-gradient(180deg,rgba(255,252,246,0.99),rgba(238,248,241,0.98))] text-slate-950 shadow-[0_22px_52px_rgba(0,0,0,0.22)]">
+      <div className="border-b border-[#e2d2bb]/70 bg-[linear-gradient(135deg,rgba(20,83,68,0.12),rgba(188,138,72,0.10))] px-4 py-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-emerald-700/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-emerald-800 ring-1 ring-emerald-700/15">
             Menu eventi
@@ -1271,7 +1246,7 @@ function NoraEventMenuCard({
           </span>
         </div>
 
-        <div className="mt-2 text-[17px] font-black tracking-[-0.02em] text-slate-950">
+        <div className="mt-2 text-[18px] font-black tracking-[-0.02em] text-slate-950">
           {menu.name}
         </div>
         <p className="mt-1 text-[12.5px] leading-5 text-slate-600">
@@ -1280,7 +1255,7 @@ function NoraEventMenuCard({
       </div>
 
       <div className="grid gap-2 px-4 py-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[#e2d2bb]/70 bg-white/72 px-3 py-2">
+        <div className="rounded-2xl border border-[#e2d2bb]/70 bg-white/76 px-3 py-2.5">
           <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
             Adulto
           </div>
@@ -1289,16 +1264,18 @@ function NoraEventMenuCard({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#e2d2bb]/70 bg-white/72 px-3 py-2">
+        <div className="rounded-2xl border border-[#e2d2bb]/70 bg-white/76 px-3 py-2.5">
           <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
             Bambino
           </div>
           <div className="mt-1 text-[16px] font-black text-slate-950">
-            {menu.childPrice > 0 ? formatEuroCompact(menu.childPrice) : "Non previsto"}
+            {menu.childPrice > 0
+              ? formatEuroCompact(menu.childPrice)
+              : "Non previsto"}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-emerald-600/18 bg-emerald-50 px-3 py-2">
+        <div className="rounded-2xl border border-emerald-600/18 bg-emerald-50 px-3 py-2.5">
           <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
             Esempio
           </div>
@@ -1310,7 +1287,7 @@ function NoraEventMenuCard({
 
       {visibleItems.length ? (
         <div className="px-4 pb-3">
-          <div className="rounded-2xl border border-[#e2d2bb]/70 bg-white/68 p-3">
+          <div className="rounded-2xl border border-[#e2d2bb]/70 bg-white/70 p-3">
             <div className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-500">
               Portate principali
             </div>
@@ -1333,7 +1310,7 @@ function NoraEventMenuCard({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-2 border-t border-[#e2d2bb]/70 bg-white/45 px-4 py-3">
+      <div className="flex flex-wrap gap-2 border-t border-[#e2d2bb]/70 bg-white/50 px-4 py-3">
         <button
           type="button"
           onClick={() => onNavigateAction(getEventMenuHref(menu.raw))}
@@ -1365,9 +1342,11 @@ function NoraEventMenuCard({
 function NoraEventMenuListCard({
   msg,
   onNavigateAction,
+  onSendQuickReplyAction,
 }: {
   msg: ChatMessage;
   onNavigateAction: (target: string) => void;
+  onSendQuickReplyAction: (text: string) => void;
 }) {
   const menus = getEventMenuListForCard(msg);
   const meta = getEventMenuLibraryMeta(msg);
@@ -1375,12 +1354,12 @@ function NoraEventMenuListCard({
   if (!menus.length || meta?.menu) return null;
 
   return (
-    <div className="ml-10 max-w-[76%] overflow-hidden rounded-[24px] border border-[#e7d6bd]/55 bg-[linear-gradient(180deg,rgba(255,251,244,0.99),rgba(239,247,241,0.98))] text-slate-950 shadow-[0_18px_42px_rgba(0,0,0,0.18)]">
-      <div className="border-b border-[#e2d2bb]/70 bg-[linear-gradient(135deg,rgba(20,83,68,0.09),rgba(188,138,72,0.08))] px-4 py-3">
+    <div className="ml-10 max-w-[76%] overflow-hidden rounded-[26px] border border-[#e7d6bd]/60 bg-[linear-gradient(180deg,rgba(255,252,246,0.99),rgba(238,248,241,0.98))] text-slate-950 shadow-[0_22px_52px_rgba(0,0,0,0.22)]">
+      <div className="border-b border-[#e2d2bb]/70 bg-[linear-gradient(135deg,rgba(20,83,68,0.12),rgba(188,138,72,0.10))] px-4 py-3.5">
         <div className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-emerald-800">
           Libreria menu eventi
         </div>
-        <div className="mt-1 text-[16px] font-black tracking-[-0.01em] text-slate-950">
+        <div className="mt-1 text-[17px] font-black tracking-[-0.01em] text-slate-950">
           Menu disponibili
         </div>
         <p className="mt-1 text-[12.5px] leading-5 text-slate-600">
@@ -1418,13 +1397,31 @@ function NoraEventMenuListCard({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onNavigateAction(getEventMenuHref(menu.raw))}
-              className="rounded-full border border-emerald-700/22 bg-emerald-700 px-3 py-1.5 text-[12px] font-bold text-white shadow-[0_10px_22px_rgba(16,185,129,0.18)] transition hover:bg-emerald-800"
-            >
-              Apri
-            </button>
+            <div className="flex flex-wrap gap-1.5 sm:justify-end">
+              <button
+                type="button"
+                onClick={() => onNavigateAction(getEventMenuHref(menu.raw))}
+                className="rounded-full border border-emerald-700/22 bg-emerald-700 px-3 py-1.5 text-[12px] font-bold text-white shadow-[0_10px_22px_rgba(16,185,129,0.18)] transition hover:bg-emerald-800"
+              >
+                Apri
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSendQuickReplyAction(`rivediamo ${menu.name}`)}
+                className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-bold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50"
+              >
+                Rivedi
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigateAction(getEventMenuBuilderHref(menu.raw))}
+                className="rounded-full border border-amber-700/20 bg-amber-100 px-3 py-1.5 text-[12px] font-bold text-amber-900 transition hover:bg-amber-200"
+              >
+                Usa
+              </button>
+            </div>
           </div>
         ))}
       </div>
@@ -1632,6 +1629,12 @@ export default function AssistantWidgetChatBody({
             String(meta.noraLaborInterviewBandsLevel).trim().length > 0 &&
             Number(meta?.noraLaborInterviewBandsRowsCount || 0) > 0;
 
+          const hasEventMenuRichCard =
+            isAssistantNormal &&
+            (Boolean(getPrimaryEventMenuForCard(msg)) ||
+              (getEventMenuListForCard(msg).length > 0 &&
+                !getEventMenuLibraryMeta(msg)?.menu));
+
           const whatsappRecipientCtaActions = isAssistantNormal
             ? buildWhatsAppRecipientCtaActions({
                 msg,
@@ -1639,12 +1642,13 @@ export default function AssistantWidgetChatBody({
               })
             : [];
 
-          const eventMenuLibraryCtaActions = isAssistantNormal
-            ? buildEventMenuLibraryCtaActions({
-                msg,
-                onNavigateAction,
-              })
-            : [];
+          const eventMenuLibraryCtaActions =
+            isAssistantNormal && !hasEventMenuRichCard
+              ? buildEventMenuLibraryCtaActions({
+                  msg,
+                  onNavigateAction,
+                })
+              : [];
 
           const menuOperationalCtaActions = isAssistantNormal
             ? buildMenuOperationalCtaActions({
@@ -1714,6 +1718,11 @@ export default function AssistantWidgetChatBody({
               : []),
           ];
 
+          const messageBubbleContent =
+            isAssistantNormal && hasEventMenuRichCard
+              ? getEventMenuCompactLead(msg)
+              : msg.content;
+
           return (
             <div key={msg.id} className="min-w-0 max-w-full space-y-2">
               {showDivider && (
@@ -1744,7 +1753,7 @@ export default function AssistantWidgetChatBody({
                       : undefined
                   }
                 >
-                  {msg.content}
+                  {messageBubbleContent}
                 </MessageBubble>
               </div>
 
@@ -1752,6 +1761,7 @@ export default function AssistantWidgetChatBody({
                 <NoraEventMenuListCard
                   msg={msg}
                   onNavigateAction={onNavigateAction}
+                  onSendQuickReplyAction={onSendQuickReplyAction}
                 />
               ) : null}
 
