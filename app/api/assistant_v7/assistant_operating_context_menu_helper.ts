@@ -429,10 +429,11 @@ function mergeMenuEventDetails(
 
 function missingEventField(details: MenuEventDetails): string | null {
   if (!details.eventType) return "Che tipo di evento è?";
-  if (details.adultsPax == null) return "Quanti adulti partecipano?";
-  if (details.childrenPax == null) {
-     return "Quanti bambini partecipano?";
+
+  if (details.adultsPax == null || details.childrenPax == null) {
+    return "Scrivi nel box sotto quanti ospiti sono previsti.";
   }
+
   return null;
 }
 

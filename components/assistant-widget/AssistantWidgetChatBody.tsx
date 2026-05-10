@@ -925,12 +925,16 @@ function shouldShowEventPaxInlineForm(msg: ChatMessage) {
   const text = normalizeForQuickActions(msg.content);
 
   const asksAdults =
-    text.includes("quanti adulti partecipano") ||
-    text.includes("quanti adulti");
+  text.includes("quanti adulti partecipano") ||
+  text.includes("quanti adulti");
 
-  const asksChildren =
-    text.includes("quanti bambini partecipano") ||
-    text.includes("quanti bambini");
+const asksChildren =
+  text.includes("quanti bambini partecipano") ||
+  text.includes("quanti bambini");
+
+const asksInlineGuestBox =
+  text.includes("scrivi nel box sotto quanti ospiti sono previsti") ||
+  text.includes("box sotto quanti ospiti");
 
   const hasEventContext =
     text.includes("ho capito") ||
@@ -941,7 +945,7 @@ function shouldShowEventPaxInlineForm(msg: ChatMessage) {
     text.includes("laurea") ||
     text.includes("evento aziendale");
 
-  return hasEventContext && (asksAdults || asksChildren);
+  return hasEventContext && (asksAdults || asksChildren || asksInlineGuestBox);
 }
 
 function NoraEventPaxInlineForm({
