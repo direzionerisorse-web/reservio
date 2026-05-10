@@ -218,6 +218,8 @@ function detectEventMenuLibraryRequest(message: string) {
     "partiamo da",
     "preventivo con",
     "calcola con",
+    "per persone",
+    "per persona",
   ]);
 
   if (!wantsOpen && !wantsReview && !wantsUse) {
@@ -241,8 +243,14 @@ function detectEventMenuLibraryRequest(message: string) {
       /\b(aggiorniamo|modifica|modifichiamo|sistema|sistemiamo)\b/g,
       " ",
     )
-    .replace(/\b(usa|usiamo|parti|partiamo|da|preventivo|con|calcola)\b/g, " ")
-    .replace(/\b(menu|evento|eventi|base|basi|libreria|salvati|del|locale)\b/g, " ")
+    .replace(
+      /\b(usa|usiamo|parti|partiamo|da|preventivo|con|calcola|per|persone|persona)\b/g,
+      " ",
+    )
+    .replace(
+      /\b(menu|evento|eventi|base|basi|libreria|salvati|del|locale)\b/g,
+      " ",
+    )
     .replace(/\s+/g, " ")
     .trim();
 
@@ -398,6 +406,24 @@ function menuToFlowCandidate(menu: EventMenuLibraryMenu) {
   };
 }
 
+function menuToMeta(menu: EventMenuLibraryMenu) {
+  return {
+    id: menu.id,
+    name: menu.name,
+    kind: menu.kind,
+    target: menu.target,
+    adultPrice: menu.adultPrice,
+    childPrice: menu.childPrice,
+    sampleAdults: menu.sampleAdults,
+    sampleChildren: menu.sampleChildren,
+    notes: menu.notes,
+    items: menu.items,
+    source: menu.source,
+    sortOrder: menu.sortOrder,
+    updatedAt: menu.updatedAt,
+  };
+}
+
 function detectNumericMenuChoice(message: string): number | null {
   const raw = compactText(message, 20);
   if (!/^\d{1,2}$/.test(raw)) return null;
@@ -469,7 +495,7 @@ function buildMenuListAnswer(menus: EventMenuLibraryMenu[]) {
       )}${menu.childPrice > 0 ? ` · bambino ${formatEuro(menu.childPrice)}` : ""}`;
     }),
     "",
-    "Dimmi quale vuoi aprire, rivedere o usare per un preventivo.",
+    "Puoi aprirli dai pulsanti qui sotto, oppure scrivermi quale vuoi rivedere o usare per un preventivo.",
   ].join("\n");
 }
 
@@ -551,6 +577,7 @@ export async function handleEventMenuLibraryReply(args: {
             detected: true,
             status: "invalid_choice",
             choice: numericChoice,
+            menus: previousCandidates.map(menuToMeta),
           },
         },
       };
@@ -579,14 +606,8 @@ export async function handleEventMenuLibraryReply(args: {
           detected: true,
           status: "matched_by_choice",
           choice: numericChoice,
-          menu: {
-            id: chosen.id,
-            name: chosen.name,
-            target: chosen.target,
-            adultPrice: chosen.adultPrice,
-            childPrice: chosen.childPrice,
-            items: chosen.items,
-          },
+          menu: menuToMeta(chosen),
+          menus: previousCandidates.map(menuToMeta),
         },
       },
     };
@@ -612,11 +633,7 @@ export async function handleEventMenuLibraryReply(args: {
           detected: true,
           status: "list",
           menuCount: menus.length,
-          menus: menus.slice(0, 12).map((menu) => ({
-            id: menu.id,
-            name: menu.name,
-            target: menu.target,
-          })),
+          menus: menus.slice(0, 12).map(menuToMeta),
         },
       },
     };
@@ -647,11 +664,7 @@ export async function handleEventMenuLibraryReply(args: {
           status: "not_found",
           requestedMenuName: detected.query,
           menuCount: menus.length,
-          menus: menus.slice(0, 12).map((menu) => ({
-            id: menu.id,
-            name: menu.name,
-            target: menu.target,
-          })),
+          menus: menus.slice(0, 12).map(menuToMeta),
         },
       },
     };
@@ -683,14 +696,8 @@ export async function handleEventMenuLibraryReply(args: {
         detected: true,
         status: "matched",
         mode: detected.mode,
-        menu: {
-          id: bestMenu.id,
-          name: bestMenu.name,
-          target: bestMenu.target,
-          adultPrice: bestMenu.adultPrice,
-          childPrice: bestMenu.childPrice,
-          items: bestMenu.items,
-        },
+        menu: menuToMeta(bestMenu),
+        menus: menus.slice(0, 12).map(menuToMeta),
       },
     },
   };

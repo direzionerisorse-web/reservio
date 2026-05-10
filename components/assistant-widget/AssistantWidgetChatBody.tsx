@@ -1,3 +1,4 @@
+// components/assistant-widget/AssistantWidgetChatBody.tsx
 "use client";
 
 import { useMemo, useState } from "react";
@@ -40,11 +41,23 @@ type NoraWebVerificationCard = {
 type EventMenuLibraryMenuMeta = {
   id?: string | null;
   name?: string | null;
+  kind?: "standard" | "custom" | string | null;
   target?: string | null;
+  adultPrice?: number | string | null;
+  childPrice?: number | string | null;
+  sampleAdults?: number | string | null;
+  sampleChildren?: number | string | null;
+  notes?: string | null;
+  items?: string[] | null;
+  source?: string | null;
+  sortOrder?: number | string | null;
+  updatedAt?: string | null;
 };
 
 type EventMenuLibraryMeta = {
   status?: string | null;
+  mode?: string | null;
+  menuCount?: number | null;
   menus?: EventMenuLibraryMenuMeta[];
   menu?: EventMenuLibraryMenuMeta | null;
 };
@@ -165,6 +178,15 @@ function parseItalianMoney(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function readSafeNumber(value: unknown, fallback = 0) {
+  const parsed = parseItalianMoney(value);
+  return parsed != null && parsed >= 0 ? parsed : fallback;
+}
+
+function readSafeInteger(value: unknown, fallback = 0) {
+  return Math.max(0, Math.round(readSafeNumber(value, fallback)));
+}
+
 function formatEuro(value: number | null | undefined) {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
 
@@ -173,6 +195,17 @@ function formatEuro(value: number | null | undefined) {
     currency: "EUR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+  });
+}
+
+function formatEuroCompact(value: number | null | undefined) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+
+  return value.toLocaleString("it-IT", {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   });
 }
 
@@ -920,6 +953,32 @@ function getEventMenuLibraryMeta(msg: ChatMessage): EventMenuLibraryMeta | null 
   return raw;
 }
 
+function getEventMenuHref(menu: EventMenuLibraryMenuMeta) {
+  const id = compactText(menu.id);
+  return `/admin/events/menus${id ? `?menuId=${encodeURIComponent(id)}` : ""}`;
+}
+
+function getEventMenuBuilderHref(menu: EventMenuLibraryMenuMeta) {
+  const id = compactText(menu.id);
+  const name = compactText(menu.name);
+  const notes = compactText(menu.notes);
+  const items = Array.isArray(menu.items) ? menu.items.join("\n") : "";
+
+  const qp = new URLSearchParams();
+
+  if (id) qp.set("template", id);
+  qp.set("mode", "custom");
+  qp.set("adultPrice", String(readSafeNumber(menu.adultPrice)));
+  qp.set("childPrice", String(readSafeNumber(menu.childPrice)));
+  qp.set("adults", String(readSafeInteger(menu.sampleAdults, 20)));
+  qp.set("children", String(readSafeInteger(menu.sampleChildren, 0)));
+  if (name) qp.set("menuName", name);
+  if (notes) qp.set("menuNotes", notes);
+  if (items) qp.set("items", items);
+
+  return `/admin/events/menus/builder?${qp.toString()}`;
+}
+
 function buildEventMenuLibraryCtaActions(args: {
   msg: ChatMessage;
   onNavigateAction: (target: string) => void;
@@ -932,7 +991,7 @@ function buildEventMenuLibraryCtaActions(args: {
     : [];
 
   const listActions = menus
-    .map((menu) => {
+    .map((menu, index) => {
       const id = compactText(menu.id);
       const name = compactText(menu.name);
       const target = compactText(menu.target);
@@ -940,13 +999,11 @@ function buildEventMenuLibraryCtaActions(args: {
       if (!id || !name) return null;
 
       return {
-        label: `Apri ${name}`,
+        label: `${index + 1}. ${name}`,
         title: target ? `${name} · ${target}` : name,
         icon: "document" as const,
         onClick: () => {
-          args.onNavigateAction(
-            `/admin/events/menus?menuId=${encodeURIComponent(id)}`,
-          );
+          args.onNavigateAction(getEventMenuHref(menu));
         },
       };
     })
@@ -968,17 +1025,15 @@ function buildEventMenuLibraryCtaActions(args: {
   const selectedId = compactText(selected?.id);
   const selectedName = compactText(selected?.name);
 
-  if (!selectedId || !selectedName) return [];
+  if (!selectedId || !selectedName || !selected) return [];
 
   return [
     {
-      label: `Apri ${selectedName}`,
+      label: "Apri menu",
       title: `Apri ${selectedName}`,
       icon: "document" as const,
       onClick: () => {
-        args.onNavigateAction(
-          `/admin/events/menus?menuId=${encodeURIComponent(selectedId)}`,
-        );
+        args.onNavigateAction(getEventMenuHref(selected));
       },
     },
   ];
@@ -1013,16 +1068,15 @@ function shouldShowEventPaxInlineForm(msg: ChatMessage) {
   const text = normalizeForQuickActions(msg.content);
 
   const asksAdults =
-  text.includes("quanti adulti partecipano") ||
-  text.includes("quanti adulti");
+    text.includes("quanti adulti partecipano") || text.includes("quanti adulti");
 
-const asksChildren =
-  text.includes("quanti bambini partecipano") ||
-  text.includes("quanti bambini");
+  const asksChildren =
+    text.includes("quanti bambini partecipano") ||
+    text.includes("quanti bambini");
 
-const asksInlineGuestBox =
-  text.includes("scrivi nel box sotto quanti ospiti sono previsti") ||
-  text.includes("box sotto quanti ospiti");
+  const asksInlineGuestBox =
+    text.includes("scrivi nel box sotto quanti ospiti sono previsti") ||
+    text.includes("box sotto quanti ospiti");
 
   const hasEventContext =
     text.includes("ho capito") ||
@@ -1051,7 +1105,7 @@ function NoraEventPaxInlineForm({
     const childrenValue = Number(children);
 
     const safeAdults =
-      Number.isFinite(adultsValue) && adultsValue > 0 ? adultsValue : 0;
+      Number.isFinite(adultsValue) && adultsValue >= 0 ? adultsValue : 0;
     const safeChildren =
       Number.isFinite(childrenValue) && childrenValue >= 0 ? childrenValue : 0;
 
@@ -1065,7 +1119,7 @@ function NoraEventPaxInlineForm({
   if (!shouldShowEventPaxInlineForm(msg)) return null;
 
   const canSubmit =
-  adults.trim() !== "" && children.trim() !== "" && totals.total > 0;
+    adults.trim() !== "" && children.trim() !== "" && totals.total > 0;
 
   return (
     <div className="ml-10 flex max-w-[76%] flex-wrap items-end gap-2 rounded-[22px] border border-[#e3d2b8]/46 bg-[linear-gradient(180deg,rgba(250,246,238,0.98),rgba(239,246,239,0.96))] px-3.5 py-3 text-slate-900 shadow-[0_12px_26px_rgba(0,0,0,0.14)]">
@@ -1115,6 +1169,269 @@ function NoraEventPaxInlineForm({
   );
 }
 
+function getPrimaryEventMenuForCard(msg: ChatMessage) {
+  const meta = getEventMenuLibraryMeta(msg);
+  if (!meta?.menu) return null;
+
+  const id = compactText(meta.menu.id);
+  const name = compactText(meta.menu.name);
+
+  if (!id || !name) return null;
+
+  return {
+    id,
+    name,
+    kind: meta.menu.kind === "custom" ? "custom" : "standard",
+    target: compactText(meta.menu.target) || "Evento su misura",
+    adultPrice: readSafeNumber(meta.menu.adultPrice),
+    childPrice: readSafeNumber(meta.menu.childPrice),
+    sampleAdults: readSafeInteger(meta.menu.sampleAdults, 0),
+    sampleChildren: readSafeInteger(meta.menu.sampleChildren, 0),
+    notes: compactText(meta.menu.notes),
+    items: Array.isArray(meta.menu.items)
+      ? meta.menu.items.map((item) => compactText(item)).filter(Boolean)
+      : [],
+    raw: meta.menu,
+  };
+}
+
+function getEventMenuListForCard(msg: ChatMessage) {
+  const meta = getEventMenuLibraryMeta(msg);
+  const menus = Array.isArray(meta?.menus) ? meta.menus : [];
+
+  return menus
+    .map((menu) => {
+      const id = compactText(menu.id);
+      const name = compactText(menu.name);
+      if (!id || !name) return null;
+
+      return {
+        id,
+        name,
+        kind: menu.kind === "custom" ? "custom" : "standard",
+        target: compactText(menu.target) || "Evento su misura",
+        adultPrice: readSafeNumber(menu.adultPrice),
+        childPrice: readSafeNumber(menu.childPrice),
+        sampleAdults: readSafeInteger(menu.sampleAdults, 0),
+        sampleChildren: readSafeInteger(menu.sampleChildren, 0),
+        notes: compactText(menu.notes),
+        items: Array.isArray(menu.items)
+          ? menu.items.map((item) => compactText(item)).filter(Boolean)
+          : [],
+        raw: menu,
+      };
+    })
+    .filter(
+      (
+        menu,
+      ): menu is {
+        id: string;
+        name: string;
+        kind: "standard" | "custom";
+        target: string;
+        adultPrice: number;
+        childPrice: number;
+        sampleAdults: number;
+        sampleChildren: number;
+        notes: string;
+        items: string[];
+        raw: EventMenuLibraryMenuMeta;
+      } => Boolean(menu),
+    )
+    .slice(0, 8);
+}
+
+function NoraEventMenuCard({
+  msg,
+  onNavigateAction,
+  onSendQuickReplyAction,
+}: {
+  msg: ChatMessage;
+  onNavigateAction: (target: string) => void;
+  onSendQuickReplyAction: (text: string) => void;
+}) {
+  const menu = getPrimaryEventMenuForCard(msg);
+  if (!menu) return null;
+
+  const sampleTotal =
+    menu.sampleAdults * menu.adultPrice + menu.sampleChildren * menu.childPrice;
+
+  const kindLabel = menu.kind === "custom" ? "Su misura" : "Pronto";
+  const visibleItems = menu.items.slice(0, 6);
+
+  return (
+    <div className="ml-10 max-w-[76%] overflow-hidden rounded-[24px] border border-[#e7d6bd]/55 bg-[linear-gradient(180deg,rgba(255,251,244,0.99),rgba(239,247,241,0.98))] text-slate-950 shadow-[0_18px_42px_rgba(0,0,0,0.18)]">
+      <div className="border-b border-[#e2d2bb]/70 bg-[linear-gradient(135deg,rgba(20,83,68,0.09),rgba(188,138,72,0.08))] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-emerald-700/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-emerald-800 ring-1 ring-emerald-700/15">
+            Menu eventi
+          </span>
+          <span className="rounded-full bg-amber-600/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-amber-800 ring-1 ring-amber-700/15">
+            {kindLabel}
+          </span>
+        </div>
+
+        <div className="mt-2 text-[17px] font-black tracking-[-0.02em] text-slate-950">
+          {menu.name}
+        </div>
+        <p className="mt-1 text-[12.5px] leading-5 text-slate-600">
+          {menu.target}
+        </p>
+      </div>
+
+      <div className="grid gap-2 px-4 py-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-[#e2d2bb]/70 bg-white/72 px-3 py-2">
+          <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
+            Adulto
+          </div>
+          <div className="mt-1 text-[16px] font-black text-slate-950">
+            {formatEuroCompact(menu.adultPrice)}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[#e2d2bb]/70 bg-white/72 px-3 py-2">
+          <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
+            Bambino
+          </div>
+          <div className="mt-1 text-[16px] font-black text-slate-950">
+            {menu.childPrice > 0 ? formatEuroCompact(menu.childPrice) : "Non previsto"}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-600/18 bg-emerald-50 px-3 py-2">
+          <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
+            Esempio
+          </div>
+          <div className="mt-1 text-[16px] font-black text-emerald-900">
+            {sampleTotal > 0 ? formatEuroCompact(sampleTotal) : "Da impostare"}
+          </div>
+        </div>
+      </div>
+
+      {visibleItems.length ? (
+        <div className="px-4 pb-3">
+          <div className="rounded-2xl border border-[#e2d2bb]/70 bg-white/68 p-3">
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-500">
+              Portate principali
+            </div>
+            <ul className="mt-2 space-y-1.5 text-[13px] leading-5 text-slate-700">
+              {visibleItems.map((item, index) => (
+                <li key={`${menu.id}:item:${index}`} className="flex gap-2">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+
+      {menu.notes ? (
+        <div className="border-t border-[#e2d2bb]/70 px-4 py-3 text-[12.5px] leading-5 text-slate-600">
+          <span className="font-bold text-slate-800">Nota operativa: </span>
+          {menu.notes}
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2 border-t border-[#e2d2bb]/70 bg-white/45 px-4 py-3">
+        <button
+          type="button"
+          onClick={() => onNavigateAction(getEventMenuHref(menu.raw))}
+          className="rounded-full border border-emerald-700/22 bg-emerald-700 px-3 py-1.5 text-[12px] font-bold text-white shadow-[0_10px_22px_rgba(16,185,129,0.22)] transition hover:bg-emerald-800"
+        >
+          Apri menu
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSendQuickReplyAction(`rivediamo ${menu.name}`)}
+          className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-bold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50"
+        >
+          Rivedi con Nora
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateAction(getEventMenuBuilderHref(menu.raw))}
+          className="rounded-full border border-amber-700/20 bg-amber-100 px-3 py-1.5 text-[12px] font-bold text-amber-900 transition hover:bg-amber-200"
+        >
+          Usa per preventivo
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function NoraEventMenuListCard({
+  msg,
+  onNavigateAction,
+}: {
+  msg: ChatMessage;
+  onNavigateAction: (target: string) => void;
+}) {
+  const menus = getEventMenuListForCard(msg);
+  const meta = getEventMenuLibraryMeta(msg);
+
+  if (!menus.length || meta?.menu) return null;
+
+  return (
+    <div className="ml-10 max-w-[76%] overflow-hidden rounded-[24px] border border-[#e7d6bd]/55 bg-[linear-gradient(180deg,rgba(255,251,244,0.99),rgba(239,247,241,0.98))] text-slate-950 shadow-[0_18px_42px_rgba(0,0,0,0.18)]">
+      <div className="border-b border-[#e2d2bb]/70 bg-[linear-gradient(135deg,rgba(20,83,68,0.09),rgba(188,138,72,0.08))] px-4 py-3">
+        <div className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-emerald-800">
+          Libreria menu eventi
+        </div>
+        <div className="mt-1 text-[16px] font-black tracking-[-0.01em] text-slate-950">
+          Menu disponibili
+        </div>
+        <p className="mt-1 text-[12.5px] leading-5 text-slate-600">
+          Apri una base, rivedila con Nora oppure usala per costruire il
+          preventivo.
+        </p>
+      </div>
+
+      <div className="divide-y divide-[#e2d2bb]/70">
+        {menus.map((menu, index) => (
+          <div
+            key={menu.id}
+            className="grid gap-3 px-4 py-3 sm:grid-cols-[1fr_auto] sm:items-center"
+          >
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[12px] font-black text-emerald-800">
+                  {index + 1}
+                </span>
+                <span className="truncate text-[14px] font-black text-slate-950">
+                  {menu.name}
+                </span>
+                <span className="rounded-full bg-slate-900/5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-600">
+                  {menu.kind === "custom" ? "Su misura" : "Pronto"}
+                </span>
+              </div>
+              <div className="mt-1 text-[12px] leading-5 text-slate-600">
+                {menu.target}
+              </div>
+              <div className="mt-1 text-[12px] font-semibold text-slate-700">
+                Adulto {formatEuroCompact(menu.adultPrice)}
+                {menu.childPrice > 0
+                  ? ` · Bambino ${formatEuroCompact(menu.childPrice)}`
+                  : ""}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onNavigateAction(getEventMenuHref(menu.raw))}
+              className="rounded-full border border-emerald-700/22 bg-emerald-700 px-3 py-1.5 text-[12px] font-bold text-white shadow-[0_10px_22px_rgba(16,185,129,0.18)] transition hover:bg-emerald-800"
+            >
+              Apri
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function buildMenuOperationalCtaActions(args: {
   msg: ChatMessage;
   onSendQuickReplyAction: (text: string) => void;
@@ -1129,17 +1446,17 @@ function buildMenuOperationalCtaActions(args: {
   };
 
   const action = (
-  label: string,
-  message: string,
-  title?: string,
-  tone: AssistantCtaAction["tone"] = "default",
-) => ({
-  label,
-  title: title || label,
-  icon: "document" as const,
-  tone,
-  onClick: () => send(message),
-});
+    label: string,
+    message: string,
+    title?: string,
+    tone: AssistantCtaAction["tone"] = "default",
+  ) => ({
+    label,
+    title: title || label,
+    icon: "document" as const,
+    tone,
+    onClick: () => send(message),
+  });
 
   const actions: AssistantCtaAction[] = [];
 
@@ -1157,12 +1474,12 @@ function buildMenuOperationalCtaActions(args: {
 
   if (asksInitialMenuChoice) {
     actions.push(
-action("📋 Carta ristorante", "carta del ristorante"),
-action("🎉 Menu evento", "menu evento"),
-action("🌿 Weekend", "proposta weekend"),
-action("🍽️ Degustazione", "menu degustazione"),
-action("🍷 Vini / beverage", "carta vini o beverage"),
-action("🧮 Struttura e costi", "struttura e food cost"),
+      action("📋 Carta ristorante", "carta del ristorante"),
+      action("🎉 Menu evento", "menu evento"),
+      action("🌿 Weekend", "proposta weekend"),
+      action("🍽️ Degustazione", "menu degustazione"),
+      action("🍷 Vini / beverage", "carta vini o beverage"),
+      action("🧮 Struttura e costi", "struttura e food cost"),
     );
   }
 
@@ -1181,7 +1498,6 @@ action("🧮 Struttura e costi", "struttura e food cost"),
     );
   }
 
-  
   const asksMenuStyle =
     textHasAny(text, [
       "tradizionale premium o familiare",
@@ -1203,8 +1519,8 @@ action("🧮 Struttura e costi", "struttura e food cost"),
   if (asksBeverageChoice) {
     actions.push(
       action("🍷 Vini", "partiamo dai vini"),
-action("🍸 Cocktail", "partiamo dai cocktail"),
-action("📖 Carta completa", "facciamo l'intera carta beverage"),
+      action("🍸 Cocktail", "partiamo dai cocktail"),
+      action("📖 Carta completa", "facciamo l'intera carta beverage"),
     );
   }
 
@@ -1227,19 +1543,19 @@ action("📖 Carta completa", "facciamo l'intera carta beverage"),
 
   if (asksGuidelineSave) {
     actions.push(
-  action(
-    "✅ Tieni come linea guida",
-    "sì, tienila come linea guida",
-    "Salva questa linea per i prossimi menu",
-    "positive",
-  ),
-  action(
-    "❌ No, lascia stare",
-    "no, lascia stare",
-    "Non salvare questa linea",
-    "danger",
-  ),
-);
+      action(
+        "✅ Tieni come linea guida",
+        "sì, tienila come linea guida",
+        "Salva questa linea per i prossimi menu",
+        "positive",
+      ),
+      action(
+        "❌ No, lascia stare",
+        "no, lascia stare",
+        "Non salvare questa linea",
+        "danger",
+      ),
+    );
   }
 
   const unique = new Map<string, AssistantCtaAction>();
@@ -1323,7 +1639,7 @@ export default function AssistantWidgetChatBody({
               })
             : [];
 
-                      const eventMenuLibraryCtaActions = isAssistantNormal
+          const eventMenuLibraryCtaActions = isAssistantNormal
             ? buildEventMenuLibraryCtaActions({
                 msg,
                 onNavigateAction,
@@ -1432,12 +1748,27 @@ export default function AssistantWidgetChatBody({
                 </MessageBubble>
               </div>
 
-{isAssistantNormal && shouldShowEventPaxInlineForm(msg) ? (
-  <NoraEventPaxInlineForm
-    msg={msg}
-    onSendQuickReplyAction={onSendQuickReplyAction}
-  />
-) : null}
+              {isAssistantNormal ? (
+                <NoraEventMenuListCard
+                  msg={msg}
+                  onNavigateAction={onNavigateAction}
+                />
+              ) : null}
+
+              {isAssistantNormal ? (
+                <NoraEventMenuCard
+                  msg={msg}
+                  onNavigateAction={onNavigateAction}
+                  onSendQuickReplyAction={onSendQuickReplyAction}
+                />
+              ) : null}
+
+              {isAssistantNormal && shouldShowEventPaxInlineForm(msg) ? (
+                <NoraEventPaxInlineForm
+                  msg={msg}
+                  onSendQuickReplyAction={onSendQuickReplyAction}
+                />
+              ) : null}
 
               {canPrintChecklist ? (
                 <div className="ml-10 flex max-w-[76%] justify-start">
