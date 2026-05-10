@@ -12,13 +12,13 @@ type EventMenuLibraryRow = {
   target: string | null;
   adult_price: number | string | null;
   child_price: number | string | null;
-  sample_adults: number | null;
-  sample_children: number | null;
+  sample_adults: number | string | null;
+  sample_children: number | string | null;
   notes: string | null;
   items: unknown;
   status: string | null;
   source: string | null;
-  sort_order: number | null;
+  sort_order: number | string | null;
   created_at: string | null;
   updated_at: string | null;
 };
@@ -167,7 +167,9 @@ function detectEventMenuLibraryRequest(message: string) {
 
   const wantsList = hasAny(text, [
     "che menu ho",
+    "che menu eventi ho",
     "quali menu ho",
+    "quali menu eventi ho",
     "fammi vedere i menu",
     "mostrami i menu",
     "lista menu",
@@ -227,9 +229,18 @@ function detectEventMenuLibraryRequest(message: string) {
   }
 
   const query = text
-    .replace(/\b(apri|aprimi|portami|vai|al|alla|fammi|vedere|mostrami)\b/g, " ")
-    .replace(/\b(rivediamo|vediamo|controlliamo|riguardiamo|rivedere)\b/g, " ")
-    .replace(/\b(aggiorniamo|modifica|modifichiamo|sistema|sistemiamo)\b/g, " ")
+    .replace(
+      /\b(apri|aprimi|portami|vai|al|alla|fammi|vedere|mostrami)\b/g,
+      " ",
+    )
+    .replace(
+      /\b(rivediamo|vediamo|controlliamo|riguardiamo|rivedere)\b/g,
+      " ",
+    )
+    .replace(
+      /\b(aggiorniamo|modifica|modifichiamo|sistema|sistemiamo)\b/g,
+      " ",
+    )
     .replace(/\b(usa|usiamo|parti|partiamo|da|preventivo|con|calcola)\b/g, " ")
     .replace(/\b(menu|evento|eventi|base|basi|libreria|salvati|del|locale)\b/g, " ")
     .replace(/\s+/g, " ")
@@ -237,7 +248,11 @@ function detectEventMenuLibraryRequest(message: string) {
 
   return {
     detected: true,
-    mode: wantsUse ? ("use" as const) : wantsReview ? ("review" as const) : ("open" as const),
+    mode: wantsUse
+      ? ("use" as const)
+      : wantsReview
+        ? ("review" as const)
+        : ("open" as const),
     query,
   };
 }
@@ -292,13 +307,103 @@ function scoreMenuMatch(menu: EventMenuLibraryMenu, query: string) {
     .map((word) => word.trim())
     .filter((word) => word.length >= 3);
 
+  const haystackWords = haystack
+    .split(" ")
+    .map((word) => word.trim())
+    .filter((word) => word.length >= 3);
+
   for (const word of queryWords) {
     if (menuName.includes(word)) score += 14;
     else if (target.includes(word)) score += 8;
     else if (notes.includes(word)) score += 4;
+
+    const fuzzyHit = haystackWords.some((candidate) => {
+      if (candidate === word) return true;
+      if (candidate.includes(word) || word.includes(candidate)) return true;
+
+      const min = Math.min(candidate.length, word.length);
+      if (min < 5) return false;
+
+      let same = 0;
+      for (let i = 0; i < min; i += 1) {
+        if (candidate[i] === word[i]) same += 1;
+      }
+
+      return same >= min - 1;
+    });
+
+    if (fuzzyHit) score += 7;
   }
 
   return score;
+}
+
+function readEventMenuCandidatesFromFlow(
+  flowData?: Record<string, unknown> | null,
+): EventMenuLibraryMenu[] {
+  const raw = flowData?.eventMenuCandidates;
+
+  if (!Array.isArray(raw)) return [];
+
+  return raw
+    .map((item): EventMenuLibraryMenu | null => {
+      if (!item || typeof item !== "object") return null;
+
+      const row = item as Partial<EventMenuLibraryMenu>;
+      const id = compactText(row.id, 120);
+      const name = compactText(row.name, 180);
+
+      if (!id || !name) return null;
+
+      const kind: EventMenuLibraryMenu["kind"] =
+        row.kind === "standard" ? "standard" : "custom";
+
+      return {
+        id,
+        name,
+        kind,
+        target: compactText(row.target, 220) || "Evento su misura",
+        adultPrice: safeNumber(row.adultPrice),
+        childPrice: safeNumber(row.childPrice),
+        sampleAdults: safeInteger(row.sampleAdults),
+        sampleChildren: safeInteger(row.sampleChildren),
+        notes: compactText(row.notes, 1200),
+        items: Array.isArray(row.items)
+          ? row.items.map((item) => compactText(item, 220)).filter(Boolean)
+          : [],
+        source: compactText(row.source, 80) || "admin",
+        sortOrder: safeInteger(row.sortOrder, 100),
+        updatedAt: row.updatedAt ?? null,
+      };
+    })
+    .filter((menu): menu is EventMenuLibraryMenu => menu !== null)
+    .slice(0, 12);
+}
+
+function menuToFlowCandidate(menu: EventMenuLibraryMenu) {
+  return {
+    id: menu.id,
+    name: menu.name,
+    kind: menu.kind,
+    target: menu.target,
+    adultPrice: menu.adultPrice,
+    childPrice: menu.childPrice,
+    sampleAdults: menu.sampleAdults,
+    sampleChildren: menu.sampleChildren,
+    notes: menu.notes,
+    items: menu.items,
+    source: menu.source,
+    sortOrder: menu.sortOrder,
+    updatedAt: menu.updatedAt,
+  };
+}
+
+function detectNumericMenuChoice(message: string): number | null {
+  const raw = compactText(message, 20);
+  if (!/^\d{1,2}$/.test(raw)) return null;
+
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 1 ? n : null;
 }
 
 function findBestMenu(args: {
@@ -387,19 +492,29 @@ function buildNoMatchAnswer(args: {
     "",
     ...available.map((menu, index) => `${index + 1}. **${menu.name}**`),
     "",
-    "Scrivimi il nome del menu e lo apriamo.",
+    "Puoi scrivermi il nome del menu oppure scegliere il numero.",
   ].join("\n");
 }
 
 export async function handleEventMenuLibraryReply(args: {
   message: string;
+  activeFlowData?: Record<string, unknown> | null;
   db: any | null;
   restaurantId?: string | null;
 }): Promise<EventMenuLibraryReply | null> {
+  const numericChoice = detectNumericMenuChoice(args.message);
+  const previousCandidates = readEventMenuCandidatesFromFlow(args.activeFlowData);
+  const isPreviousEventMenuFlow =
+    String(args.activeFlowData?.topic || "") === "event_menu_library";
+
   const detected = detectEventMenuLibraryRequest(args.message);
-  if (!detected.detected) return null;
+
+  if (!detected.detected && !(isPreviousEventMenuFlow && numericChoice != null)) {
+    return null;
+  }
 
   const restaurantId = compactText(args.restaurantId, 120);
+
   if (!restaurantId) {
     return {
       answer:
@@ -418,6 +533,65 @@ export async function handleEventMenuLibraryReply(args: {
     };
   }
 
+  if (isPreviousEventMenuFlow && numericChoice != null) {
+    const chosen = previousCandidates[numericChoice - 1];
+
+    if (!chosen) {
+      return {
+        answer:
+          "Non trovo quel numero nell’elenco. Scegli uno dei menu mostrati oppure scrivimi il nome.",
+        action: { type: "none" },
+        flowData: {
+          ...(args.activeFlowData || {}),
+          topic: "event_menu_library",
+          eventMenuLibraryStep: 1,
+        },
+        meta: {
+          eventMenuLibrary: {
+            detected: true,
+            status: "invalid_choice",
+            choice: numericChoice,
+          },
+        },
+      };
+    }
+
+    return {
+      answer: [
+        buildMenuShortCard(chosen),
+        "",
+        "Lo apro subito. Da qui possiamo rivederlo o usarlo per un preventivo.",
+      ].join("\n"),
+      action: {
+        type: "navigate",
+        target: buildMenuPageTarget(chosen),
+      },
+      flowData: {
+        topic: "event_menu_library",
+        eventMenuLibraryStep: 2,
+        selectedMenuId: chosen.id,
+        selectedMenuName: chosen.name,
+        selectedMenuMode: "open",
+        eventMenuCandidates: previousCandidates.map(menuToFlowCandidate),
+      },
+      meta: {
+        eventMenuLibrary: {
+          detected: true,
+          status: "matched_by_choice",
+          choice: numericChoice,
+          menu: {
+            id: chosen.id,
+            name: chosen.name,
+            target: chosen.target,
+            adultPrice: chosen.adultPrice,
+            childPrice: chosen.childPrice,
+            items: chosen.items,
+          },
+        },
+      },
+    };
+  }
+
   const menus = await readEventMenuLibrary({
     db: args.db,
     restaurantId,
@@ -431,6 +605,7 @@ export async function handleEventMenuLibraryReply(args: {
         topic: "event_menu_library",
         eventMenuLibraryStep: 1,
         availableMenuCount: menus.length,
+        eventMenuCandidates: menus.slice(0, 12).map(menuToFlowCandidate),
       },
       meta: {
         eventMenuLibrary: {
@@ -464,6 +639,7 @@ export async function handleEventMenuLibraryReply(args: {
         eventMenuLibraryStep: 1,
         requestedMenuName: detected.query,
         availableMenuCount: menus.length,
+        eventMenuCandidates: menus.slice(0, 12).map(menuToFlowCandidate),
       },
       meta: {
         eventMenuLibrary: {
@@ -500,6 +676,7 @@ export async function handleEventMenuLibraryReply(args: {
       selectedMenuId: bestMenu.id,
       selectedMenuName: bestMenu.name,
       selectedMenuMode: detected.mode,
+      eventMenuCandidates: menus.slice(0, 12).map(menuToFlowCandidate),
     },
     meta: {
       eventMenuLibrary: {

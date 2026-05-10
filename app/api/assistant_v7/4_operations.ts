@@ -1694,6 +1694,58 @@ export async function runAssistantOperatorV7(
       ? (currentActiveFlow.data as Record<string, unknown>)
       : null;
 
+  const eventMenuLibraryReply = await handleEventMenuLibraryReply({
+    message: normalizedUserMessage,
+    activeFlowData: activeOperatingContextData,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (eventMenuLibraryReply) {
+    const reply = buildReply(
+      eventMenuLibraryReply.answer,
+      eventMenuLibraryReply.action,
+      {
+        intent: localParsed,
+        ...eventMenuLibraryReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof eventMenuLibraryReply.flowData.eventMenuLibraryStep ===
+            "number"
+              ? eventMenuLibraryReply.flowData.eventMenuLibraryStep
+              : 1,
+          data: eventMenuLibraryReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof eventMenuLibraryReply.flowData.eventMenuLibraryStep ===
+          "number"
+            ? eventMenuLibraryReply.flowData.eventMenuLibraryStep
+            : 1,
+        data: eventMenuLibraryReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
   const menuGuidelineMemoryReply = await handleMenuGuidelineMemoryReply({
     message: normalizedUserMessage,
     activeFlowData: activeOperatingContextData,
@@ -1747,56 +1799,6 @@ export async function runAssistantOperatorV7(
     };
   }
 
-  const eventMenuLibraryReply = await handleEventMenuLibraryReply({
-    message: normalizedUserMessage,
-    db: getDbClientOrNull(),
-    restaurantId: effective.restaurantId ?? null,
-  });
-
-  if (eventMenuLibraryReply) {
-    const reply = buildReply(
-      eventMenuLibraryReply.answer,
-      eventMenuLibraryReply.action,
-      {
-        intent: localParsed,
-        ...eventMenuLibraryReply.meta,
-        flowSuggested: {
-          type: "generic_operational_support",
-          step:
-            typeof eventMenuLibraryReply.flowData.eventMenuLibraryStep ===
-            "number"
-              ? eventMenuLibraryReply.flowData.eventMenuLibraryStep
-              : 1,
-          data: eventMenuLibraryReply.flowData,
-        },
-      },
-    );
-
-    setActiveFlow(
-      {
-        type: "generic_operational_support",
-        step:
-          typeof eventMenuLibraryReply.flowData.eventMenuLibraryStep ===
-          "number"
-            ? eventMenuLibraryReply.flowData.eventMenuLibraryStep
-            : 1,
-        data: eventMenuLibraryReply.flowData,
-      },
-      effective.restaurantId ?? null,
-      effective.sessionId ?? null,
-    );
-
-    return {
-      reply,
-      brain: {
-        reply,
-        parsedIntent: localParsed,
-        usedLLM: false,
-        rawModelResponse: null,
-      },
-      operations,
-    };
-  }
 
   const operatingContextContinuationReply =
     buildOperatingContextContinuationLocalReply({
