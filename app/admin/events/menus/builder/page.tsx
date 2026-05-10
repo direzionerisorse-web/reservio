@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -1996,9 +1997,13 @@ export default function EventMenuBuilderPage() {
 
   const initialAdults =
     initialAdultsParam ||
-    (initialGuestsParam && !initialChildrenParam ? initialGuestsParam : "");
+    (initialGuestBreakdown.adults > 0
+      ? String(initialGuestBreakdown.adults)
+      : "");
 
-  const initialChildren = initialChildrenParam || "0";
+  const initialChildren =
+    initialChildrenParam ||
+    String(initialGuestBreakdown.children);
   const initialAdultPrice = safeValue(sp.get("adultPrice"));
   const initialChildPrice = safeValue(sp.get("childPrice"));
   const initialMenuName = safeValue(sp.get("menuName"));
@@ -2412,17 +2417,13 @@ export default function EventMenuBuilderPage() {
   ]);
 
   function handleLinkExistingInquiry(inquiry: EventInquiryRow) {
-    const guests =
-      typeof inquiry.guests_total === "number" && inquiry.guests_total > 0
-        ? inquiry.guests_total
-        : (inquiry.adults || 0) + (inquiry.children || 0);
-
     const guestBreakdown = inferGuestBreakdown({
       adults: inquiry.adults,
       children: inquiry.children,
-      guestsTotal: guests,
+      guestsTotal: inquiry.guests_total,
     });
 
+    const guests = guestBreakdown.total;
     const adults = guestBreakdown.adults;
     const children = guestBreakdown.children;
 
@@ -2460,7 +2461,7 @@ export default function EventMenuBuilderPage() {
       eventDate: inquiry.preferred_date || "",
       guests: guests > 0 ? String(guests) : "",
       adults: adults > 0 ? String(adults) : "",
-      children: children > 0 ? String(children) : "",
+      children: String(children),
       adultPrice,
       childPrice,
     });
