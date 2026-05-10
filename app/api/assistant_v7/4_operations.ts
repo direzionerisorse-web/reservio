@@ -60,6 +60,7 @@ import {
   buildOperatingContextLocalReply,
 } from "./assistant_operating_context";
 import { buildOperatingContextContinuationLocalReply } from "./assistant_operating_context_menu_helper";
+import { enrichOperatingContextMenuAnswerWithWeb } from "./assistant_operating_context_menu_web";
 
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
@@ -1696,25 +1697,23 @@ export async function runAssistantOperatorV7(
     });
 
   if (operatingContextContinuationReply) {
-    const reply = buildReply(
-      operatingContextContinuationReply.answer,
-      { type: "none" },
-      {
-        intent: localParsed,
-        flowSuggested: {
-          type: "generic_operational_support",
-          step:
-            typeof operatingContextContinuationReply.flowData
-              .operatingContextStep === "number"
-              ? operatingContextContinuationReply.flowData.operatingContextStep
-              : 2,
-          data: operatingContextContinuationReply.flowData,
-        },
-      },
-    );
+  const menuWebEnrichment = await enrichOperatingContextMenuAnswerWithWeb({
+    message: normalizedUserMessage,
+    baseAnswer: operatingContextContinuationReply.answer,
+    flowData: operatingContextContinuationReply.flowData,
+    admin: getDbClientOrNull(),
+  });
 
-    setActiveFlow(
-      {
+  const reply = buildReply(
+    menuWebEnrichment.answer,
+    { type: "none" },
+    {
+      intent: localParsed,
+      menuWebResearch: {
+        used: menuWebEnrichment.usedWeb,
+        sourceCount: menuWebEnrichment.sources.length,
+      },
+      flowSuggested: {
         type: "generic_operational_support",
         step:
           typeof operatingContextContinuationReply.flowData
@@ -1723,21 +1722,34 @@ export async function runAssistantOperatorV7(
             : 2,
         data: operatingContextContinuationReply.flowData,
       },
-      effective.restaurantId ?? null,
-      effective.sessionId ?? null,
-    );
+    },
+  );
 
-    return {
+  setActiveFlow(
+    {
+      type: "generic_operational_support",
+      step:
+        typeof operatingContextContinuationReply.flowData
+          .operatingContextStep === "number"
+          ? operatingContextContinuationReply.flowData.operatingContextStep
+          : 2,
+      data: operatingContextContinuationReply.flowData,
+    },
+    effective.restaurantId ?? null,
+    effective.sessionId ?? null,
+  );
+
+  return {
+    reply,
+    brain: {
       reply,
-      brain: {
-        reply,
-        parsedIntent: localParsed,
-        usedLLM: false,
-        rawModelResponse: null,
-      },
-      operations,
-    };
-  }
+      parsedIntent: localParsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    },
+    operations,
+  };
+}
 
   const operatingContext = await buildAssistantOperatingContext({
     message: normalizedUserMessage,
