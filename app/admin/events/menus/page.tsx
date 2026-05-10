@@ -30,6 +30,10 @@ type MenuTemplate = {
   sampleChildren: number;
   notes: string;
   items: string[];
+  source?: string;
+  sortOrder?: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 };
 
 type RestaurantProfile = {
@@ -49,8 +53,16 @@ type RestaurantProfileResponse = {
   error?: string;
 };
 
+type EventMenusApiResponse = {
+  ok?: boolean;
+  menus?: MenuTemplate[];
+  menu?: MenuTemplate | null;
+  error?: string;
+};
+
 type MenuDraft = {
   id: string;
+  kind: "standard" | "custom";
   name: string;
   target: string;
   adultPrice: string;
@@ -80,6 +92,8 @@ const MENU_TEMPLATES: MenuTemplate[] = [
       "Dessert",
       "Acqua, vino e caffè",
     ],
+    source: "system_seed",
+    sortOrder: 10,
   },
   {
     id: "menu-battesimo",
@@ -99,6 +113,8 @@ const MENU_TEMPLATES: MenuTemplate[] = [
       "Secondo principale",
       "Torta / dessert finale",
     ],
+    source: "system_seed",
+    sortOrder: 20,
   },
   {
     id: "menu-azienda",
@@ -117,6 +133,8 @@ const MENU_TEMPLATES: MenuTemplate[] = [
       "Dessert compatto",
       "Bevande concordate",
     ],
+    source: "system_seed",
+    sortOrder: 30,
   },
   {
     id: "menu-degustazione-premium",
@@ -136,6 +154,8 @@ const MENU_TEMPLATES: MenuTemplate[] = [
       "Dessert dedicato",
       "Abbinamento vini opzionale",
     ],
+    source: "system_seed",
+    sortOrder: 40,
   },
 ];
 
@@ -173,6 +193,7 @@ function makeMenuDraft(menu?: MenuTemplate): MenuDraft {
   if (!menu) {
     return {
       id: "",
+      kind: "custom",
       name: "",
       target: "",
       adultPrice: "0",
@@ -186,6 +207,7 @@ function makeMenuDraft(menu?: MenuTemplate): MenuDraft {
 
   return {
     id: menu.id,
+    kind: menu.kind,
     name: menu.name,
     target: menu.target,
     adultPrice: String(menu.adultPrice),
@@ -199,11 +221,7 @@ function makeMenuDraft(menu?: MenuTemplate): MenuDraft {
 
 function menuFromDraft(draft: MenuDraft): MenuTemplate {
   const name = safeText(draft.name) || "Menu senza nome";
-  const id =
-    safeText(draft.id) ||
-    `menu-personale-${Date.now().toString(36)}-${Math.random()
-      .toString(36)
-      .slice(2, 7)}`;
+  const id = safeText(draft.id);
   const items = draft.itemsText
     .split(/\r?\n/)
     .map((item) => safeText(item))
@@ -212,7 +230,7 @@ function menuFromDraft(draft: MenuDraft): MenuTemplate {
   return {
     id,
     name,
-    kind: "custom",
+    kind: draft.kind || "custom",
     target: safeText(draft.target) || "Evento su misura",
     adultPrice: safeNumber(draft.adultPrice),
     childPrice: safeNumber(draft.childPrice),
@@ -223,17 +241,21 @@ function menuFromDraft(draft: MenuDraft): MenuTemplate {
   };
 }
 
-function normalizeStoredMenu(value: unknown): MenuTemplate | null {
+function normalizeApiMenu(value: unknown): MenuTemplate | null {
   if (!value || typeof value !== "object") return null;
+
   const row = value as Partial<MenuTemplate>;
   const id = safeText(row.id);
   const name = safeText(row.name);
+
   if (!id || !name) return null;
+
+  const kind = row.kind === "standard" ? "standard" : "custom";
 
   return {
     id,
     name,
-    kind: "custom",
+    kind,
     target: safeText(row.target) || "Evento su misura",
     adultPrice: safeNumber(row.adultPrice),
     childPrice: safeNumber(row.childPrice),
@@ -243,6 +265,10 @@ function normalizeStoredMenu(value: unknown): MenuTemplate | null {
     items: Array.isArray(row.items)
       ? row.items.map((item) => safeText(item)).filter(Boolean)
       : ["Voce menu da completare"],
+    source: safeText(row.source) || "admin",
+    sortOrder: Math.max(0, Math.round(safeNumber(row.sortOrder, 100))),
+    createdAt: row.createdAt ?? null,
+    updatedAt: row.updatedAt ?? null,
   };
 }
 
@@ -267,6 +293,23 @@ function resolveRestaurantDisplayName(profile: RestaurantProfile | null) {
     safeText(profile?.name) ||
     "Il tuo ristorante"
   );
+}
+
+function buildMenuPayload(menu: MenuTemplate) {
+  return {
+    name: menu.name,
+    kind: menu.kind,
+    target: menu.target,
+    adultPrice: menu.adultPrice,
+    childPrice: menu.childPrice,
+    sampleAdults: menu.sampleAdults,
+    sampleChildren: menu.sampleChildren,
+    notes: menu.notes,
+    items: menu.items,
+    source: menu.source || "admin",
+    sortOrder: menu.sortOrder || 100,
+    status: "active",
+  };
 }
 
 function MenuListButton({
@@ -312,7 +355,9 @@ function MenuListButton({
 
       <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3 text-xs">
         <span className="text-slate-500">Esempio</span>
-        <span className="font-semibold text-slate-100">{formatEuro(sampleTotal)}</span>
+        <span className="font-semibold text-slate-100">
+          {formatEuro(sampleTotal)}
+        </span>
       </div>
     </button>
   );
@@ -342,10 +387,12 @@ function MenuDetail({
   menu,
   onEdit,
   onDelete,
+  actionBusy,
 }: {
   menu: MenuTemplate;
   onEdit: () => void;
   onDelete: () => void;
+  actionBusy: boolean;
 }) {
   const sampleTotal = getSampleTotal(menu);
 
@@ -369,7 +416,8 @@ function MenuDetail({
           <button
             type="button"
             onClick={onEdit}
-            className="inline-flex items-center gap-2 rounded-lg bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-100 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09]"
+            disabled={actionBusy}
+            className="inline-flex items-center gap-2 rounded-lg bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-100 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-55"
           >
             <PenSquare className="h-4 w-4" />
             Modifica base
@@ -377,7 +425,8 @@ function MenuDetail({
           <button
             type="button"
             onClick={onDelete}
-            className="inline-flex items-center gap-2 rounded-lg bg-rose-300/10 px-4 py-2 text-sm font-semibold text-rose-100 ring-1 ring-rose-300/18 transition hover:bg-rose-300/15"
+            disabled={actionBusy}
+            className="inline-flex items-center gap-2 rounded-lg bg-rose-300/10 px-4 py-2 text-sm font-semibold text-rose-100 ring-1 ring-rose-300/18 transition hover:bg-rose-300/15 disabled:cursor-not-allowed disabled:opacity-55"
           >
             <Trash2 className="h-4 w-4" />
             Elimina
@@ -472,11 +521,13 @@ function MenuEditor({
   onChange,
   onCancel,
   onSave,
+  actionBusy,
 }: {
   draft: MenuDraft;
   onChange: (draft: MenuDraft) => void;
   onCancel: () => void;
   onSave: () => void;
+  actionBusy: boolean;
 }) {
   function setField<K extends keyof MenuDraft>(key: K, value: MenuDraft[K]) {
     onChange({ ...draft, [key]: value });
@@ -498,16 +549,18 @@ function MenuEditor({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-100 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09]"
+            disabled={actionBusy}
+            className="rounded-lg bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-100 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-55"
           >
             Annulla
           </button>
           <button
             type="button"
             onClick={onSave}
-            className="rounded-lg bg-cyan-300/12 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/18"
+            disabled={actionBusy}
+            className="rounded-lg bg-cyan-300/12 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/18 disabled:cursor-not-allowed disabled:opacity-55"
           >
-            Salva menu
+            {actionBusy ? "Salvataggio..." : "Salva menu"}
           </button>
         </div>
       </div>
@@ -615,36 +668,20 @@ export default function EventsMenusPage() {
   const [restaurantProfile, setRestaurantProfile] =
     useState<RestaurantProfile | null>(null);
   const [restaurantLoading, setRestaurantLoading] = useState(false);
-  const [customMenus, setCustomMenus] = useState<MenuTemplate[]>([]);
-  const [hiddenStandardIds, setHiddenStandardIds] = useState<string[]>([]);
+  const [menuLibrary, setMenuLibrary] = useState<MenuTemplate[]>([]);
+  const [menusLoading, setMenusLoading] = useState(false);
+  const [menusError, setMenusError] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
   const [editingDraft, setEditingDraft] = useState<MenuDraft | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
-
-  const systemMenus = useMemo(
-    () => MENU_TEMPLATES.filter((x) => x.kind === "standard"),
-    [],
-  );
-  const standardIds = useMemo(
-    () => new Set(systemMenus.map((menu) => menu.id)),
-    [systemMenus],
-  );
-  const standardMenus = useMemo(() => {
-    const customById = new Map(customMenus.map((menu) => [menu.id, menu]));
-    const visibleSystemMenus = systemMenus
-      .filter((menu) => !hiddenStandardIds.includes(menu.id))
-      .map((menu) => customById.get(menu.id) || menu);
-    const newCustomMenus = customMenus.filter((menu) => !standardIds.has(menu.id));
-    return [...visibleSystemMenus, ...newCustomMenus];
-  }, [customMenus, hiddenStandardIds, standardIds, systemMenus]);
-  const [selectedMenuId, setSelectedMenuId] = useState(
-    systemMenus[0]?.id || "",
-  );
+  const [selectedMenuId, setSelectedMenuId] = useState("");
 
   const selectedMenu = useMemo(
     () =>
-      standardMenus.find((menu) => menu.id === selectedMenuId) ||
-      standardMenus[0],
-    [selectedMenuId, standardMenus],
+      menuLibrary.find((menu) => menu.id === selectedMenuId) ||
+      menuLibrary[0] ||
+      null,
+    [selectedMenuId, menuLibrary],
   );
 
   const restaurantName = useMemo(
@@ -656,60 +693,117 @@ export default function EventsMenusPage() {
     () => safeText(restaurantProfile?.logo_url),
     [restaurantProfile],
   );
-  const menuStorageKey = useMemo(
-    () => `wepax:event-menu-bases:${rid || "default"}`,
-    [rid],
-  );
 
   useEffect(() => {
     setLogoFailed(false);
   }, [restaurantLogoUrl]);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(menuStorageKey);
-      const parsed = raw ? JSON.parse(raw) : null;
-      const nextCustom = Array.isArray(parsed?.customMenus)
-        ? parsed.customMenus
-            .map((item: unknown) => normalizeStoredMenu(item))
-            .filter((item: MenuTemplate | null): item is MenuTemplate => item !== null)
-        : [];
-      const nextHidden = Array.isArray(parsed?.hiddenStandardIds)
-        ? parsed.hiddenStandardIds.map((id: unknown) => safeText(id)).filter(Boolean)
-        : [];
-
-      setCustomMenus(nextCustom);
-      setHiddenStandardIds(nextHidden);
-    } catch {
-      setCustomMenus([]);
-      setHiddenStandardIds([]);
-    }
-  }, [menuStorageKey]);
-
-  useEffect(() => {
-    if (!standardMenus.length) {
+    if (!menuLibrary.length) {
       setSelectedMenuId("");
       return;
     }
 
-    if (!standardMenus.some((menu) => menu.id === selectedMenuId)) {
-      setSelectedMenuId(standardMenus[0].id);
+    if (!menuLibrary.some((menu) => menu.id === selectedMenuId)) {
+      setSelectedMenuId(menuLibrary[0].id);
     }
-  }, [selectedMenuId, standardMenus]);
+  }, [selectedMenuId, menuLibrary]);
 
-  function persistMenuLibrary(
-    nextCustomMenus: MenuTemplate[],
-    nextHiddenStandardIds: string[],
-  ) {
-    setCustomMenus(nextCustomMenus);
-    setHiddenStandardIds(nextHiddenStandardIds);
-    window.localStorage.setItem(
-      menuStorageKey,
-      JSON.stringify({
-        customMenus: nextCustomMenus,
-        hiddenStandardIds: nextHiddenStandardIds,
-      }),
-    );
+  async function requestMenusApi(path: string, init?: RequestInit) {
+    const res = await fetch(path, {
+      ...init,
+      cache: "no-store",
+      headers: {
+        "content-type": "application/json",
+        "x-restaurant-id": rid,
+        ...(init?.headers || {}),
+      },
+    });
+
+    const payload = (await res.json().catch(() => null)) as
+      | EventMenusApiResponse
+      | null;
+
+    if (!res.ok || payload?.ok === false) {
+      throw new Error(
+        safeText(payload?.error) || "Operazione menu non riuscita.",
+      );
+    }
+
+    return payload || {};
+  }
+
+  async function loadMenusFromApi(args?: { seedIfEmpty?: boolean }) {
+    if (!rid) {
+      setMenuLibrary([]);
+      setMenusError("");
+      return;
+    }
+
+    setMenusLoading(true);
+    setMenusError("");
+
+    try {
+      const qp = new URLSearchParams();
+      qp.set("restaurantId", rid);
+
+      const payload = await requestMenusApi(
+        `/api/admin/events/menus?${qp.toString()}`,
+      );
+
+      const menus = Array.isArray(payload.menus)
+        ? payload.menus
+            .map((item) => normalizeApiMenu(item))
+            .filter((item: MenuTemplate | null): item is MenuTemplate => item !== null)
+        : [];
+
+      if (!menus.length && args?.seedIfEmpty !== false) {
+        const seededMenus: MenuTemplate[] = [];
+
+        for (const menu of MENU_TEMPLATES) {
+          try {
+            const created = await requestMenusApi(
+              `/api/admin/events/menus?${qp.toString()}`,
+              {
+                method: "POST",
+                body: JSON.stringify(buildMenuPayload(menu)),
+              },
+            );
+
+            const normalized = normalizeApiMenu(created.menu);
+            if (normalized) seededMenus.push(normalized);
+          } catch {
+            // Se un seed non entra, la pagina continua con quelli riusciti.
+          }
+        }
+
+        if (seededMenus.length) {
+          setMenuLibrary(seededMenus);
+          setSelectedMenuId(seededMenus[0].id);
+          return;
+        }
+
+        setMenuLibrary(MENU_TEMPLATES);
+        setMenusError(
+          "Sto usando le basi iniziali solo in lettura. Il salvataggio dei menu non è ancora disponibile.",
+        );
+        return;
+      }
+
+      setMenuLibrary(menus);
+      if (menus.length) setSelectedMenuId((current) => current || menus[0].id);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Menu eventi non disponibili.";
+
+      setMenusError(message);
+      setMenuLibrary(MENU_TEMPLATES);
+      setSelectedMenuId((current) => current || MENU_TEMPLATES[0]?.id || "");
+    } finally {
+      setMenusLoading(false);
+    }
   }
 
   function openNewMenuEditor() {
@@ -720,27 +814,85 @@ export default function EventsMenusPage() {
     setEditingDraft(makeMenuDraft(menu));
   }
 
-  function saveMenuDraft() {
-    if (!editingDraft) return;
+  async function saveMenuDraft() {
+    if (!editingDraft || !rid || actionBusy) return;
+
     const nextMenu = menuFromDraft(editingDraft);
-    const nextCustomMenus = [
-      ...customMenus.filter((menu) => menu.id !== nextMenu.id),
-      nextMenu,
-    ];
-    const nextHidden = hiddenStandardIds.filter((id) => id !== nextMenu.id);
-    persistMenuLibrary(nextCustomMenus, nextHidden);
-    setSelectedMenuId(nextMenu.id);
-    setEditingDraft(null);
+    setActionBusy(true);
+    setMenusError("");
+
+    try {
+      const qp = new URLSearchParams();
+      qp.set("restaurantId", rid);
+
+      const isUpdate = Boolean(nextMenu.id);
+
+      const payload = await requestMenusApi(
+        isUpdate
+          ? `/api/admin/events/menus/${encodeURIComponent(nextMenu.id)}?${qp.toString()}`
+          : `/api/admin/events/menus?${qp.toString()}`,
+        {
+          method: isUpdate ? "PATCH" : "POST",
+          body: JSON.stringify(buildMenuPayload(nextMenu)),
+        },
+      );
+
+      const saved = normalizeApiMenu(payload.menu);
+      if (!saved) throw new Error("Menu salvato ma non riletto correttamente.");
+
+      setMenuLibrary((current) => {
+        const withoutOld = current.filter((menu) => menu.id !== saved.id);
+        return [...withoutOld, saved].sort((a, b) => {
+          const aSort = a.sortOrder ?? 100;
+          const bSort = b.sortOrder ?? 100;
+          if (aSort !== bSort) return aSort - bSort;
+          return a.name.localeCompare(b.name);
+        });
+      });
+
+      setSelectedMenuId(saved.id);
+      setEditingDraft(null);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Menu non salvato.";
+      setMenusError(message);
+    } finally {
+      setActionBusy(false);
+    }
   }
 
-  function deleteMenu(menu: MenuTemplate) {
-    const isSystemMenu = standardIds.has(menu.id);
-    const nextCustomMenus = customMenus.filter((item) => item.id !== menu.id);
-    const nextHidden = isSystemMenu
-      ? Array.from(new Set([...hiddenStandardIds, menu.id]))
-      : hiddenStandardIds;
-    persistMenuLibrary(nextCustomMenus, nextHidden);
-    setEditingDraft(null);
+  async function deleteMenu(menu: MenuTemplate) {
+    if (!rid || !menu.id || actionBusy) return;
+
+    const confirmed = window.confirm(
+      `Vuoi eliminare "${menu.name}" dalla libreria menu?`,
+    );
+
+    if (!confirmed) return;
+
+    setActionBusy(true);
+    setMenusError("");
+
+    try {
+      const qp = new URLSearchParams();
+      qp.set("restaurantId", rid);
+
+      await requestMenusApi(
+        `/api/admin/events/menus/${encodeURIComponent(menu.id)}?${qp.toString()}`,
+        {
+          method: "DELETE",
+        },
+      );
+
+      setMenuLibrary((current) => current.filter((item) => item.id !== menu.id));
+      setEditingDraft(null);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Menu non eliminato.";
+      setMenusError(message);
+    } finally {
+      setActionBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -795,6 +947,22 @@ export default function EventsMenusPage() {
     };
   }, [rid]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function run() {
+      if (cancelled) return;
+      await loadMenusFromApi();
+    }
+
+    void run();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rid]);
+
   return (
     <div className="mx-auto max-w-7xl">
       <header className="mb-6 py-2">
@@ -846,7 +1014,8 @@ export default function EventsMenusPage() {
             <button
               type="button"
               onClick={openNewMenuEditor}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-300/10 px-4 py-3 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/16"
+              disabled={!rid || actionBusy}
+              className="inline-flex items-center gap-2 rounded-lg bg-cyan-300/10 px-4 py-3 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/16 disabled:cursor-not-allowed disabled:opacity-55"
             >
               <Plus className="h-4 w-4" />
               Nuovo menu
@@ -867,6 +1036,12 @@ export default function EventsMenusPage() {
             Per lavorare sui menu, seleziona prima il ristorante.
           </div>
         ) : null}
+
+        {menusError ? (
+          <div className="mt-5 rounded-lg bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100 ring-1 ring-amber-300/20">
+            {menusError}
+          </div>
+        ) : null}
       </header>
 
       <section className="grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
@@ -883,31 +1058,22 @@ export default function EventsMenusPage() {
 
             <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.055] px-3 py-1.5 text-xs font-semibold text-slate-300 ring-1 ring-white/[0.08]">
               <Wine className="h-3.5 w-3.5" />
-              {standardMenus.length}
+              {menusLoading ? "..." : menuLibrary.length}
             </div>
           </div>
 
           <button
             type="button"
             onClick={openNewMenuEditor}
-            className="mb-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-300/10 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/20 transition hover:bg-cyan-300/15"
+            disabled={!rid || actionBusy}
+            className="mb-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-300/10 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/20 transition hover:bg-cyan-300/15 disabled:cursor-not-allowed disabled:opacity-55"
           >
             <Plus className="h-4 w-4" />
             Crea nuova base
           </button>
 
-          {hiddenStandardIds.length ? (
-            <button
-              type="button"
-              onClick={() => persistMenuLibrary(customMenus, [])}
-              className="mb-3 inline-flex w-full items-center justify-center rounded-lg bg-white/[0.045] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08]"
-            >
-              Ripristina basi iniziali
-            </button>
-          ) : null}
-
           <div className="space-y-2">
-            {standardMenus.map((menu) => (
+            {menuLibrary.map((menu) => (
               <MenuListButton
                 key={menu.id}
                 menu={menu}
@@ -915,9 +1081,12 @@ export default function EventsMenusPage() {
                 onClick={() => setSelectedMenuId(menu.id)}
               />
             ))}
-            {!standardMenus.length ? (
+
+            {!menuLibrary.length ? (
               <div className="rounded-lg border border-dashed border-white/10 bg-black/10 p-4 text-sm leading-5 text-slate-400">
-                Non hai basi menu attive. Crea una nuova base per partire.
+                {menusLoading
+                  ? "Sto caricando le basi menu."
+                  : "Non hai basi menu attive. Crea una nuova base per partire."}
               </div>
             ) : null}
           </div>
@@ -925,11 +1094,11 @@ export default function EventsMenusPage() {
           <div className="mt-4 rounded-lg border border-cyan-300/14 bg-cyan-300/[0.045] p-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-cyan-100">
               <ClipboardList className="h-4 w-4" />
-              Giro semplice
+              Libreria del locale
             </div>
             <p className="mt-2 text-sm leading-5 text-slate-400">
-              Scegli una base e aprila: da lì modifichi menu, prezzi,
-              proposta, stampa e invio al cliente.
+              Queste basi ora sono salvate nel ristorante: Nora potrà leggerle,
+              aprirle e usarle per preparare preventivi più velocemente.
             </p>
           </div>
         </aside>
@@ -940,6 +1109,7 @@ export default function EventsMenusPage() {
               menu={selectedMenu}
               onEdit={() => openEditMenuEditor(selectedMenu)}
               onDelete={() => deleteMenu(selectedMenu)}
+              actionBusy={actionBusy}
             />
           ) : null}
 
@@ -949,6 +1119,7 @@ export default function EventsMenusPage() {
               onChange={setEditingDraft}
               onCancel={() => setEditingDraft(null)}
               onSave={saveMenuDraft}
+              actionBusy={actionBusy}
             />
           ) : null}
 
