@@ -63,6 +63,13 @@ type SalaryEstimateRow = {
   companyCostValues: number[];
 };
 
+type AssistantCtaAction = {
+  label: string;
+  title?: string;
+  icon?: "spreadsheet" | "document" | "print";
+  onClick: () => void;
+};
+
 type Props = {
   scrollRef: React.RefObject<HTMLDivElement>;
   messages: ChatMessage[];
@@ -96,6 +103,24 @@ function compactText(value: unknown) {
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function normalizeForQuickActions(value: unknown) {
+  return compactText(value)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function textHasAll(text: string, tokens: string[]) {
+  return tokens.every((token) => text.includes(normalizeForQuickActions(token)));
+}
+
+function textHasAny(text: string, tokens: string[]) {
+  return tokens.some((token) => text.includes(normalizeForQuickActions(token)));
 }
 
 function sanitizeFilename(value: unknown) {
@@ -378,9 +403,9 @@ function buildPrintableChecklistHtml(args: {
   <title>${title}</title>
   <style>
     @page {
-  size: A4;
-  margin: 8mm;
-}
+      size: A4;
+      margin: 8mm;
+    }
 
     * {
       box-sizing: border-box;
@@ -388,13 +413,13 @@ function buildPrintableChecklistHtml(args: {
 
     html,
     body {
-  margin: 0;
-  color: #172033;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 10px;
-  line-height: 1.18;
-  background: #ffffff;
-}
+      margin: 0;
+      color: #172033;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10px;
+      line-height: 1.18;
+      background: #ffffff;
+    }
 
     .sheet {
       width: 100%;
@@ -427,16 +452,16 @@ function buildPrintableChecklistHtml(args: {
     }
 
     h1 {
-  margin: 8px 0 10px;
-  font-size: 17px;
+      margin: 8px 0 10px;
+      font-size: 17px;
       letter-spacing: 0.02em;
       color: #111827;
       text-transform: uppercase;
     }
 
     h2 {
-  margin: 10px 0 5px;
-  padding: 4px 6px;
+      margin: 10px 0 5px;
+      padding: 4px 6px;
       border-left: 4px solid #b99767;
       background: #f7f1e8;
       color: #172033;
@@ -445,31 +470,31 @@ function buildPrintableChecklistHtml(args: {
     }
 
     p {
-  margin: 3px 0;
-  font-size: 10px;
-}
+      margin: 3px 0;
+      font-size: 10px;
+    }
 
     .section-title {
-  margin: 8px 0 4px;
-  font-weight: 700;
-  font-size: 10px;
+      margin: 8px 0 4px;
+      font-weight: 700;
+      font-size: 10px;
       text-transform: uppercase;
       color: #2f3a4a;
     }
 
     .check-row {
-  min-height: 15px;
-  margin: 1px 0;
-  padding: 2px 5px;
+      min-height: 15px;
+      margin: 1px 0;
+      padding: 2px 5px;
       border-bottom: 1px solid #ece2d2;
       font-size: 12.5px;
     }
 
     .write-line {
-  margin: 3px 0;
-  color: #98a2b3;
-  letter-spacing: 0.02em;
-  font-size: 9.5px;
+      margin: 3px 0;
+      color: #98a2b3;
+      letter-spacing: 0.02em;
+      font-size: 9.5px;
       white-space: nowrap;
       overflow: hidden;
     }
@@ -872,7 +897,7 @@ function getWhatsAppRecipientCandidates(msg: ChatMessage) {
 function buildWhatsAppRecipientCtaActions(args: {
   msg: ChatMessage;
   onSendQuickReplyAction: (text: string) => void;
-}) {
+}): AssistantCtaAction[] {
   const candidates = getWhatsAppRecipientCandidates(args.msg);
 
   return candidates.map((candidate) => {
@@ -890,6 +915,148 @@ function buildWhatsAppRecipientCtaActions(args: {
       },
     };
   });
+}
+
+function buildMenuOperationalCtaActions(args: {
+  msg: ChatMessage;
+  onSendQuickReplyAction: (text: string) => void;
+}): AssistantCtaAction[] {
+  if (args.msg.role !== "assistant" || args.msg.kind !== "normal") return [];
+
+  const text = normalizeForQuickActions(args.msg.content);
+  if (!text) return [];
+
+  const send = (message: string) => {
+    args.onSendQuickReplyAction(message);
+  };
+
+  const action = (label: string, message: string, title?: string) => ({
+    label,
+    title: title || label,
+    icon: "document" as const,
+    onClick: () => send(message),
+  });
+
+  const actions: AssistantCtaAction[] = [];
+
+  const asksInitialMenuChoice =
+    textHasAny(text, ["da dove parti", "da dove vuoi partire"]) &&
+    textHasAny(text, [
+      "carta del ristorante",
+      "menu evento",
+      "proposta weekend",
+      "menu degustazione",
+      "carta vini",
+      "beverage",
+      "food cost",
+    ]);
+
+  if (asksInitialMenuChoice) {
+    actions.push(
+      action("Carta ristorante", "carta del ristorante"),
+      action("Menu evento", "menu evento"),
+      action("Weekend", "proposta weekend"),
+      action("Degustazione", "menu degustazione"),
+      action("Vini / beverage", "carta vini o beverage"),
+      action("Struttura e costi", "struttura e food cost"),
+    );
+  }
+
+  const asksEventType =
+    textHasAny(text, ["che tipo di evento", "tipo di evento"]) ||
+    textHasAll(text, ["quante persone", "che tipo di evento"]);
+
+  if (asksEventType) {
+    actions.push(
+      action("Compleanno", "compleanno"),
+      action("Battesimo", "battesimo"),
+      action("Comunione", "comunione"),
+      action("Cresima", "cresima"),
+      action("Laurea", "laurea"),
+      action("Aziendale", "evento aziendale"),
+    );
+  }
+
+  const asksPeopleCount =
+    textHasAny(text, ["quante persone partecipano", "quante persone"]) &&
+    !asksInitialMenuChoice;
+
+  if (asksPeopleCount) {
+    actions.push(
+      action("20 persone", "20 persone"),
+      action("30 persone", "30 persone"),
+      action("50 persone", "50 persone"),
+      action("80 persone", "80 persone"),
+      action("30 adulti 20 bambini", "30 adulti e 20 bambini"),
+    );
+  }
+
+  const asksMenuStyle =
+    textHasAny(text, [
+      "tradizionale premium o familiare",
+      "piu tradizionale piu premium o piu adatta a famiglie",
+      "tradizionale",
+    ]) && textHasAny(text, ["premium", "familiare", "famiglie"]);
+
+  if (asksMenuStyle) {
+    actions.push(
+      action("Tradizionale", "tradizionale"),
+      action("Premium", "premium"),
+      action("Famiglie", "familiare"),
+    );
+  }
+
+  const asksBeverageChoice =
+    textHasAny(text, ["vuoi partire dai vini", "dai cocktail", "intera carta"]);
+
+  if (asksBeverageChoice) {
+    actions.push(
+      action("Vini", "partiamo dai vini"),
+      action("Cocktail", "partiamo dai cocktail"),
+      action("Carta completa", "facciamo l'intera carta beverage"),
+    );
+  }
+
+  const asksFoodCostChoice =
+    textHasAny(text, ["costruire solo la carta", "carta tabella food cost"]) ||
+    textHasAll(text, ["solo la carta", "food cost"]);
+
+  if (asksFoodCostChoice) {
+    actions.push(
+      action("Solo carta", "costruiamo solo la carta"),
+      action("Carta + costi", "costruiamo carta e tabella food cost"),
+    );
+  }
+
+  const asksGuidelineSave =
+    textHasAny(text, [
+      "vuoi che tenga questa come linea guida",
+      "linea guida per i prossimi menu",
+    ]);
+
+  if (asksGuidelineSave) {
+    actions.push(
+      action(
+        "Tieni come linea guida",
+        "sì, tienila come linea guida",
+        "Salva questa linea per i prossimi menu",
+      ),
+      action(
+        "No, lascia stare",
+        "no, lascia stare",
+        "Non salvare questa linea",
+      ),
+    );
+  }
+
+  const unique = new Map<string, AssistantCtaAction>();
+
+  for (const item of actions) {
+    const key = `${item.label}|${item.title || ""}`;
+    if (!unique.has(key)) unique.set(key, item);
+  }
+
+  return Array.from(unique.values()).slice(0, 10);
 }
 
 export default function AssistantWidgetChatBody({
@@ -963,6 +1130,13 @@ export default function AssistantWidgetChatBody({
               })
             : [];
 
+          const menuOperationalCtaActions = isAssistantNormal
+            ? buildMenuOperationalCtaActions({
+                msg,
+                onSendQuickReplyAction,
+              })
+            : [];
+
           const showSalaryEstimateCard = shouldShowSalaryEstimateCard(msg);
 
           const previousTs =
@@ -974,6 +1148,7 @@ export default function AssistantWidgetChatBody({
 
           const ctaActions = [
             ...whatsappRecipientCtaActions,
+            ...menuOperationalCtaActions,
             ...(canExportLaborInterviewBand
               ? [
                   {
