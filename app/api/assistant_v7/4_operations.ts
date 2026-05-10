@@ -1815,17 +1815,17 @@ export async function runAssistantOperatorV7(
       effective.sessionId ?? null,
     );
 
-  return {
-    reply,
-    brain: {
+    return {
       reply,
-      parsedIntent: localParsed,
-      usedLLM: false,
-      rawModelResponse: null,
-    },
-    operations,
-  };
-}
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
 
   const operatingContext = await buildAssistantOperatingContext({
     message: normalizedUserMessage,
