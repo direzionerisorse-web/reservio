@@ -61,7 +61,10 @@ import {
 } from "./assistant_operating_context";
 import { buildOperatingContextContinuationLocalReply } from "./assistant_operating_context_menu_helper";
 import { enrichOperatingContextMenuAnswerWithWeb } from "./assistant_operating_context_menu_web";
-
+import {
+  buildPendingMenuGuidelineFromMenuAnswer,
+  handleMenuGuidelineMemoryReply,
+} from "./assistant_menu_guideline_memory";
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
 import {
@@ -1690,6 +1693,59 @@ export async function runAssistantOperatorV7(
       ? (currentActiveFlow.data as Record<string, unknown>)
       : null;
 
+  const menuGuidelineMemoryReply = await handleMenuGuidelineMemoryReply({
+    message: normalizedUserMessage,
+    activeFlowData: activeOperatingContextData,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+    sessionId: effective.sessionId ?? null,
+  });
+
+  if (menuGuidelineMemoryReply) {
+    const reply = buildReply(
+      menuGuidelineMemoryReply.answer,
+      { type: "none" },
+      {
+        intent: localParsed,
+        ...menuGuidelineMemoryReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof menuGuidelineMemoryReply.flowData.operatingContextStep ===
+            "number"
+              ? menuGuidelineMemoryReply.flowData.operatingContextStep
+              : 2,
+          data: menuGuidelineMemoryReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof menuGuidelineMemoryReply.flowData.operatingContextStep ===
+          "number"
+            ? menuGuidelineMemoryReply.flowData.operatingContextStep
+            : 2,
+        data: menuGuidelineMemoryReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
   const operatingContextContinuationReply =
     buildOperatingContextContinuationLocalReply({
       message: normalizedUserMessage,
@@ -1697,47 +1753,67 @@ export async function runAssistantOperatorV7(
     });
 
   if (operatingContextContinuationReply) {
-  const menuWebEnrichment = await enrichOperatingContextMenuAnswerWithWeb({
-    message: normalizedUserMessage,
-    baseAnswer: operatingContextContinuationReply.answer,
-    flowData: operatingContextContinuationReply.flowData,
-    admin: getDbClientOrNull(),
-  });
+    const menuWebEnrichment = await enrichOperatingContextMenuAnswerWithWeb({
+      message: normalizedUserMessage,
+      baseAnswer: operatingContextContinuationReply.answer,
+      flowData: operatingContextContinuationReply.flowData,
+      admin: getDbClientOrNull(),
+    });
 
-  const reply = buildReply(
-    menuWebEnrichment.answer,
-    { type: "none" },
-    {
-      intent: localParsed,
-      menuWebResearch: {
-        used: menuWebEnrichment.usedWeb,
-        sourceCount: menuWebEnrichment.sources.length,
+    const pendingMenuGuideline = buildPendingMenuGuidelineFromMenuAnswer({
+      answer: menuWebEnrichment.answer,
+      flowData: operatingContextContinuationReply.flowData,
+      usedWeb: menuWebEnrichment.usedWeb,
+    });
+
+    const operatingContextMenuFlowData: Record<string, unknown> =
+      pendingMenuGuideline
+        ? {
+            ...operatingContextContinuationReply.flowData,
+            pendingMenuGuideline,
+          }
+        : operatingContextContinuationReply.flowData;
+
+    const reply = buildReply(
+      menuWebEnrichment.answer,
+      { type: "none" },
+      {
+        intent: localParsed,
+        menuWebResearch: {
+          used: menuWebEnrichment.usedWeb,
+          sourceCount: menuWebEnrichment.sources.length,
+        },
+        menuGuidelineChoice: pendingMenuGuideline
+          ? {
+              enabled: true,
+              kind: "menu_guideline",
+              scope: "restaurant",
+            }
+          : undefined,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof operatingContextMenuFlowData.operatingContextStep ===
+            "number"
+              ? operatingContextMenuFlowData.operatingContextStep
+              : 2,
+          data: operatingContextMenuFlowData,
+        },
       },
-      flowSuggested: {
+    );
+
+    setActiveFlow(
+      {
         type: "generic_operational_support",
         step:
-          typeof operatingContextContinuationReply.flowData
-            .operatingContextStep === "number"
-            ? operatingContextContinuationReply.flowData.operatingContextStep
+          typeof operatingContextMenuFlowData.operatingContextStep === "number"
+            ? operatingContextMenuFlowData.operatingContextStep
             : 2,
-        data: operatingContextContinuationReply.flowData,
+        data: operatingContextMenuFlowData,
       },
-    },
-  );
-
-  setActiveFlow(
-    {
-      type: "generic_operational_support",
-      step:
-        typeof operatingContextContinuationReply.flowData
-          .operatingContextStep === "number"
-          ? operatingContextContinuationReply.flowData.operatingContextStep
-          : 2,
-      data: operatingContextContinuationReply.flowData,
-    },
-    effective.restaurantId ?? null,
-    effective.sessionId ?? null,
-  );
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
 
   return {
     reply,
