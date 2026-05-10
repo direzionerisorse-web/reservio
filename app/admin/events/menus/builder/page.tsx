@@ -1973,6 +1973,7 @@ function SummaryBox({
 
 export default function EventMenuBuilderPage() {
   const sp = useSearchParams();
+  const searchParamsSignature = sp.toString();
 
   const templateId = safeValue(sp.get("template"));
   const mode = safeValue(sp.get("mode")) || "custom";
@@ -2147,7 +2148,8 @@ export default function EventMenuBuilderPage() {
       setExistingMenuId("");
       setLoadError("");
     }
-  }, [
+    }, [
+    searchParamsSignature,
     initialAdultPrice,
     initialAdults,
     initialChildPrice,
