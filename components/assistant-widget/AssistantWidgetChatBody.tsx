@@ -977,20 +977,7 @@ function buildMenuOperationalCtaActions(args: {
     );
   }
 
-  const asksPeopleCount =
-    textHasAny(text, ["quante persone partecipano", "quante persone"]) &&
-    !asksInitialMenuChoice;
-
-  if (asksPeopleCount) {
-    actions.push(
-      action("20 persone", "20 persone"),
-      action("30 persone", "30 persone"),
-      action("50 persone", "50 persone"),
-      action("80 persone", "80 persone"),
-      action("30 adulti 20 bambini", "30 adulti e 20 bambini"),
-    );
-  }
-
+  
   const asksMenuStyle =
     textHasAny(text, [
       "tradizionale premium o familiare",

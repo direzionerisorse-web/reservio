@@ -277,6 +277,11 @@ function extractPositiveNumber(value: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+function extractNonNegativeNumber(value: string): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 function extractMenuEventDetails(
   message: string,
   previous?: unknown,
@@ -314,9 +319,15 @@ function extractMenuEventDetails(
     ) ?? null;
 
   const explicitChildrenPax =
-    extractPositiveNumber(
-      text.match(/(\d{1,3})\s*(bambini|bimbi|bambine)/)?.[1] ?? "",
-    ) ?? null;
+  extractNonNegativeNumber(
+    text.match(/(\d{1,3})\s*(bambini|bimbi|bambine)/)?.[1] ?? "",
+  ) ??
+  (text.includes("senza bambini") ||
+  text.includes("nessun bambino") ||
+  text.includes("niente bambini") ||
+  text.includes("solo adulti")
+    ? 0
+    : null);
 
   const bareNumber =
     extractPositiveNumber(text.match(/^\s*(\d{1,3})\s*$/)?.[1] ?? "") ?? null;
@@ -365,12 +376,6 @@ function mergeMenuEventDetails(
 
   const eventType = next.eventType || asString(prev.eventType);
 
-  const totalPax =
-    next.totalPax ??
-    (typeof prev.totalPax === "number" && Number.isFinite(prev.totalPax)
-      ? prev.totalPax
-      : null);
-
   const childrenPax =
     next.childrenPax ??
     (typeof prev.childrenPax === "number" && Number.isFinite(prev.childrenPax)
@@ -378,12 +383,20 @@ function mergeMenuEventDetails(
       : null);
 
   const adultsPax =
-    totalPax != null && childrenPax != null
-      ? Math.max(0, totalPax - childrenPax)
-      : next.adultsPax ??
-        (typeof prev.adultsPax === "number" && Number.isFinite(prev.adultsPax)
-          ? prev.adultsPax
-          : null);
+    next.adultsPax ??
+    (typeof prev.adultsPax === "number" && Number.isFinite(prev.adultsPax)
+      ? prev.adultsPax
+      : null);
+
+  const totalFromAdultsAndChildren =
+    adultsPax != null && childrenPax != null ? adultsPax + childrenPax : null;
+
+  const totalPax =
+    next.totalPax ??
+    totalFromAdultsAndChildren ??
+    (typeof prev.totalPax === "number" && Number.isFinite(prev.totalPax)
+      ? prev.totalPax
+      : null);
 
   return { eventType, totalPax, childrenPax, adultsPax };
 }
@@ -393,8 +406,9 @@ function mergeMenuEventDetails(
 
 function missingEventField(details: MenuEventDetails): string | null {
   if (!details.eventType) return "Che tipo di evento è?";
-  if (details.totalPax == null) {
-    return "Quante persone partecipano in totale?";
+  if (details.adultsPax == null) return "Quanti adulti partecipano?";
+  if (details.childrenPax == null) {
+    return "Quanti bambini partecipano? Se non ci sono, scrivi 0 bambini.";
   }
   return null;
 }
@@ -479,9 +493,12 @@ function buildMenuEventoAskMissingAnswer(
   const known: string[] = [];
 
   if (details.eventType) known.push(details.eventType);
-  if (details.totalPax != null) known.push(`${details.totalPax} persone`);
+  if (details.adultsPax != null) known.push(`${details.adultsPax} adulti`);
   if (details.childrenPax != null) {
     known.push(`${details.childrenPax} bambini`);
+  }
+  if (details.totalPax != null) {
+    known.push(`totale ${details.totalPax} persone`);
   }
 
   const knownLine =
