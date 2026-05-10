@@ -374,6 +374,21 @@ function mergeMenuEventDetails(
       ? (previous as Partial<MenuEventDetails>)
       : {};
 
+  const isFreshEventTypeOnly =
+    Boolean(next.eventType) &&
+    next.totalPax == null &&
+    next.adultsPax == null &&
+    next.childrenPax == null;
+
+  if (isFreshEventTypeOnly) {
+    return {
+      eventType: next.eventType,
+      totalPax: null,
+      adultsPax: null,
+      childrenPax: null,
+    };
+  }
+
   const eventType = next.eventType || asString(prev.eventType);
 
   const childrenPax =
@@ -492,7 +507,7 @@ function buildMenuEventoAskMissingAnswer(
 ): string {
   const known: string[] = [];
 
-  if (details.eventType) known.push(details.eventType);
+  if (details.eventType) known.push(`**${details.eventType}**`);
   if (details.adultsPax != null) known.push(`${details.adultsPax} adulti`);
   if (details.childrenPax != null) {
     known.push(`${details.childrenPax} bambini`);
@@ -502,9 +517,9 @@ function buildMenuEventoAskMissingAnswer(
   }
 
   const knownLine =
-    known.length > 0 ? `Ho capito: ${known.join(", ")}. ` : "";
+    known.length > 0 ? `Ho capito: ${known.join(", ")}.` : "Ho capito.";
 
-  return `${knownLine}${missing}`;
+  return [knownLine, "", missing].join("\n");
 }
 
 function buildMenuCartaRistoranteAnswer(): string {

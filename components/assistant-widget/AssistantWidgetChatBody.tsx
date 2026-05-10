@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { ChevronDown, Printer } from "lucide-react";
 import {
   MessageBubble,
@@ -918,6 +919,109 @@ function buildWhatsAppRecipientCtaActions(args: {
   });
 }
 
+function shouldShowEventPaxInlineForm(msg: ChatMessage) {
+  if (msg.role !== "assistant" || msg.kind !== "normal") return false;
+
+  const text = normalizeForQuickActions(msg.content);
+
+  const asksAdults =
+    text.includes("quanti adulti partecipano") ||
+    text.includes("quanti adulti");
+
+  const asksChildren =
+    text.includes("quanti bambini partecipano") ||
+    text.includes("quanti bambini");
+
+  const hasEventContext =
+    text.includes("ho capito") ||
+    text.includes("battesimo") ||
+    text.includes("compleanno") ||
+    text.includes("comunione") ||
+    text.includes("cresima") ||
+    text.includes("laurea") ||
+    text.includes("evento aziendale");
+
+  return hasEventContext && (asksAdults || asksChildren);
+}
+
+function NoraEventPaxInlineForm({
+  msg,
+  onSendQuickReplyAction,
+}: {
+  msg: ChatMessage;
+  onSendQuickReplyAction: (text: string) => void;
+}) {
+  const [adults, setAdults] = useState("");
+  const [children, setChildren] = useState("");
+
+  const totals = useMemo(() => {
+    const adultsValue = Number(adults);
+    const childrenValue = Number(children);
+
+    const safeAdults =
+      Number.isFinite(adultsValue) && adultsValue > 0 ? adultsValue : 0;
+    const safeChildren =
+      Number.isFinite(childrenValue) && childrenValue >= 0 ? childrenValue : 0;
+
+    return {
+      adults: safeAdults,
+      children: safeChildren,
+      total: safeAdults + safeChildren,
+    };
+  }, [adults, children]);
+
+  if (!shouldShowEventPaxInlineForm(msg)) return null;
+
+  const canSubmit = totals.adults > 0 && children.trim() !== "";
+
+  return (
+    <div className="ml-10 flex max-w-[76%] flex-wrap items-end gap-2 rounded-[22px] border border-[#e3d2b8]/46 bg-[linear-gradient(180deg,rgba(250,246,238,0.98),rgba(239,246,239,0.96))] px-3.5 py-3 text-slate-900 shadow-[0_12px_26px_rgba(0,0,0,0.14)]">
+      <label className="flex min-w-[92px] flex-col gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+        Adulti
+        <input
+          type="number"
+          min={1}
+          inputMode="numeric"
+          value={adults}
+          onChange={(event) => setAdults(event.target.value)}
+          className="h-9 rounded-xl border border-[#d6c5ad]/70 bg-white px-3 text-[14px] font-semibold text-slate-950 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+          placeholder="0"
+        />
+      </label>
+
+      <label className="flex min-w-[92px] flex-col gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+        Bambini
+        <input
+          type="number"
+          min={0}
+          inputMode="numeric"
+          value={children}
+          onChange={(event) => setChildren(event.target.value)}
+          className="h-9 rounded-xl border border-[#d6c5ad]/70 bg-white px-3 text-[14px] font-semibold text-slate-950 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+          placeholder="0"
+        />
+      </label>
+
+      <div className="flex h-9 items-center rounded-xl border border-emerald-500/25 bg-emerald-50 px-3 text-[13px] font-bold text-emerald-800">
+        TOTALE: {totals.total}
+      </div>
+
+      <button
+        type="button"
+        disabled={!canSubmit}
+        onClick={() => {
+          onSendQuickReplyAction(
+            `${totals.adults} adulti e ${totals.children} bambini`,
+          );
+        }}
+        className="h-9 rounded-xl border border-emerald-500/40 bg-emerald-600 px-3 text-[12px] font-bold text-white shadow-[0_10px_20px_rgba(16,185,129,0.22)] transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
+      >
+        Conferma persone
+      </button>
+    </div>
+  );
+}
+
 function buildMenuOperationalCtaActions(args: {
   msg: ChatMessage;
   onSendQuickReplyAction: (text: string) => void;
@@ -1226,6 +1330,13 @@ export default function AssistantWidgetChatBody({
                   {msg.content}
                 </MessageBubble>
               </div>
+
+{isAssistantNormal && shouldShowEventPaxInlineForm(msg) ? (
+  <NoraEventPaxInlineForm
+    msg={msg}
+    onSendQuickReplyAction={onSendQuickReplyAction}
+  />
+) : null}
 
               {canPrintChecklist ? (
                 <div className="ml-10 flex max-w-[76%] justify-start">
