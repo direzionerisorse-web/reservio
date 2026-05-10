@@ -39,6 +39,13 @@ type EventMenuLibraryMenu = {
   updatedAt: string | null;
 };
 
+type EventMenuLibraryUseIntent = {
+  adults: number | null;
+  children: number | null;
+  total: number | null;
+  hasGuestSignal: boolean;
+};
+
 type EventMenuLibraryReply = {
   answer: string;
   action: AssistantAction;
@@ -142,6 +149,113 @@ function normalizeMenu(row: EventMenuLibraryRow): EventMenuLibraryMenu | null {
   };
 }
 
+function readGuestUseIntent(message: string): EventMenuLibraryUseIntent {
+  const raw = compactText(message, 1000);
+  const text = normalizeText(raw);
+
+  const adultsMatch =
+    raw.match(/(\d{1,4})\s*(?:adulti|adulto)\b/i) ||
+    raw.match(/\b(?:adulti|adulto)\D{0,12}(\d{1,4})\b/i);
+
+  const childrenMatch =
+    raw.match(/(\d{1,4})\s*(?:bambini|bambino|bimbi|bimbo)\b/i) ||
+    raw.match(/\b(?:bambini|bambino|bimbi|bimbo)\D{0,12}(\d{1,4})\b/i);
+
+  const explicitTotalMatch =
+    raw.match(/(\d{1,4})\s*(?:persone|persona|pax|ospiti|coperti)\b/i) ||
+    raw.match(/\b(?:persone|persona|pax|ospiti|coperti)\D{0,12}(\d{1,4})\b/i);
+
+  const adults = adultsMatch ? safeInteger(adultsMatch[1], 0) : null;
+  const children = childrenMatch ? safeInteger(childrenMatch[1], 0) : null;
+
+  const totalFromAdultsChildren =
+    adults != null || children != null ? (adults || 0) + (children || 0) : null;
+
+  const explicitTotal = explicitTotalMatch
+    ? safeInteger(explicitTotalMatch[1], 0)
+    : null;
+
+  const total =
+    totalFromAdultsChildren != null && totalFromAdultsChildren > 0
+      ? totalFromAdultsChildren
+      : explicitTotal != null && explicitTotal > 0
+        ? explicitTotal
+        : null;
+
+  const hasGuestSignal =
+    total != null ||
+    adults != null ||
+    children != null ||
+    hasAny(text, ["persone", "persona", "pax", "ospiti", "coperti", "adulti", "bambini"]);
+
+  if (adults != null || children != null) {
+    return {
+      adults: adults || 0,
+      children: children || 0,
+      total,
+      hasGuestSignal,
+    };
+  }
+
+  if (explicitTotal != null && explicitTotal > 0) {
+    return {
+      adults: explicitTotal,
+      children: 0,
+      total: explicitTotal,
+      hasGuestSignal,
+    };
+  }
+
+  return {
+    adults: null,
+    children: null,
+    total: null,
+    hasGuestSignal,
+  };
+}
+
+function buildMenuBuilderTarget(args: {
+  menu: EventMenuLibraryMenu;
+  useIntent?: EventMenuLibraryUseIntent | null;
+}) {
+  const qp = new URLSearchParams();
+  const adults =
+    args.useIntent?.adults != null
+      ? args.useIntent.adults
+      : args.menu.sampleAdults;
+  const children =
+    args.useIntent?.children != null
+      ? args.useIntent.children
+      : args.menu.sampleChildren;
+
+  qp.set("template", args.menu.id);
+  qp.set("mode", "custom");
+  qp.set("adultPrice", String(args.menu.adultPrice));
+  qp.set("childPrice", String(args.menu.childPrice));
+  qp.set("adults", String(Math.max(0, adults)));
+  qp.set("children", String(Math.max(0, children)));
+  qp.set("menuName", args.menu.name);
+  qp.set("menuNotes", args.menu.notes);
+  qp.set("items", args.menu.items.join("\n"));
+
+  return `/admin/events/menus/builder?${qp.toString()}`;
+}
+
+function buildMenuTargetForMode(args: {
+  menu: EventMenuLibraryMenu;
+  mode: "open" | "review" | "use" | "created";
+  useIntent?: EventMenuLibraryUseIntent | null;
+}) {
+  if (args.mode === "use") {
+    return buildMenuBuilderTarget({
+      menu: args.menu,
+      useIntent: args.useIntent ?? null,
+    });
+  }
+
+  return buildMenuPageTarget(args.menu);
+}
+
 function detectEventMenuCreateRequest(message: string): EventMenuCreateDraft {
   const raw = compactText(message, 1200);
   const text = normalizeText(raw);
@@ -225,11 +339,9 @@ function detectEventMenuCreateRequest(message: string): EventMenuCreateDraft {
   const adultPrice = adultPriceMatch ? safeNumber(adultPriceMatch[1]) : 0;
   const childPrice = childPriceMatch ? safeNumber(childPriceMatch[1]) : 0;
 
-  const adultsMatch = raw.match(/(\d{1,3})\s*(?:adulti|adulto)(?!\s*(?:euro|€))/i);
-  const childrenMatch = raw.match(/(\d{1,3})\s*(?:bambini|bambino)(?!\s*(?:euro|€))/i);
-
-  const sampleAdults = adultsMatch ? safeInteger(adultsMatch[1], 20) : 20;
-  const sampleChildren = childrenMatch ? safeInteger(childrenMatch[1], 0) : 0;
+  const guestIntent = readGuestUseIntent(raw);
+  const sampleAdults = guestIntent.adults ?? 20;
+  const sampleChildren = guestIntent.children ?? 0;
 
   const afterCon = raw.match(/\bcon\s+(.+)$/i)?.[1] || "";
   const items = afterCon
@@ -337,6 +449,7 @@ function detectEventMenuLibraryRequest(message: string) {
       detected: false,
       mode: "none" as const,
       query: "",
+      useIntent: readGuestUseIntent(message),
     };
   }
 
@@ -362,6 +475,7 @@ function detectEventMenuLibraryRequest(message: string) {
       detected: false,
       mode: "none" as const,
       query: "",
+      useIntent: readGuestUseIntent(message),
     };
   }
 
@@ -385,6 +499,7 @@ function detectEventMenuLibraryRequest(message: string) {
       detected: true,
       mode: "list" as const,
       query: "",
+      useIntent: readGuestUseIntent(message),
     };
   }
 
@@ -420,6 +535,9 @@ function detectEventMenuLibraryRequest(message: string) {
     "calcola con",
     "per persone",
     "per persona",
+    "per pax",
+    "per ospiti",
+    "per coperti",
   ]);
 
   if (!wantsOpen && !wantsReview && !wantsUse) {
@@ -427,6 +545,7 @@ function detectEventMenuLibraryRequest(message: string) {
       detected: false,
       mode: "none" as const,
       query: "",
+      useIntent: readGuestUseIntent(message),
     };
   }
 
@@ -444,9 +563,10 @@ function detectEventMenuLibraryRequest(message: string) {
       " ",
     )
     .replace(
-      /\b(usa|usiamo|parti|partiamo|da|preventivo|con|calcola|per|persone|persona)\b/g,
+      /\b(usa|usiamo|parti|partiamo|da|preventivo|con|calcola|per|persone|persona|pax|ospiti|coperti|adulti|adulto|bambini|bambino|bimbi|bimbo)\b/g,
       " ",
     )
+    .replace(/\b\d{1,4}\b/g, " ")
     .replace(
       /\b(menu|evento|eventi|base|basi|libreria|salvati|del|locale)\b/g,
       " ",
@@ -462,6 +582,7 @@ function detectEventMenuLibraryRequest(message: string) {
         ? ("review" as const)
         : ("open" as const),
     query,
+    useIntent: readGuestUseIntent(message),
   };
 }
 
@@ -606,7 +727,17 @@ function menuToFlowCandidate(menu: EventMenuLibraryMenu) {
   };
 }
 
-function menuToMeta(menu: EventMenuLibraryMenu) {
+function menuToMeta(
+  menu: EventMenuLibraryMenu,
+  useIntent?: EventMenuLibraryUseIntent | null,
+) {
+  const adults =
+    useIntent?.adults != null ? useIntent.adults : menu.sampleAdults;
+  const children =
+    useIntent?.children != null ? useIntent.children : menu.sampleChildren;
+  const total =
+    useIntent?.total != null ? useIntent.total : adults + children;
+
   return {
     id: menu.id,
     name: menu.name,
@@ -621,6 +752,14 @@ function menuToMeta(menu: EventMenuLibraryMenu) {
     source: menu.source,
     sortOrder: menu.sortOrder,
     updatedAt: menu.updatedAt,
+    useAdults: adults,
+    useChildren: children,
+    useTotal: total,
+    useHasGuestSignal: useIntent?.hasGuestSignal === true,
+    builderTarget: buildMenuBuilderTarget({
+      menu,
+      useIntent: useIntent ?? null,
+    }),
   };
 }
 
@@ -674,6 +813,31 @@ function buildMenuShortCard(menu: EventMenuLibraryMenu) {
   }
 
   return lines.join("\n");
+}
+
+function buildMenuUseAnswer(args: {
+  menu: EventMenuLibraryMenu;
+  useIntent: EventMenuLibraryUseIntent;
+}) {
+  const adults = args.useIntent.adults ?? args.menu.sampleAdults;
+  const children = args.useIntent.children ?? args.menu.sampleChildren;
+  const total = args.useIntent.total ?? adults + children;
+
+  const guestLine = args.useIntent.hasGuestSignal
+    ? [
+        `Lo preparo per **${total} persone**.`,
+        "",
+        children > 0
+          ? `Ho impostato **${adults} adulti** e **${children} bambini**.`
+          : `Non mi hai diviso adulti e bambini, quindi parto da **${adults} adulti** e **0 bambini**: puoi correggere subito nel preventivo.`,
+      ]
+    : [
+        "Lo preparo nel builder preventivo con i valori di esempio del menu.",
+        "",
+        "Puoi correggere adulti, bambini e prezzi appena si apre la scheda.",
+      ];
+
+  return [buildMenuShortCard(args.menu), "", ...guestLine].join("\n");
 }
 
 function buildMenuCreatedAnswer(menu: EventMenuLibraryMenu) {
@@ -838,7 +1002,7 @@ export async function handleEventMenuLibraryReply(args: {
           status: "created",
           mode: "created",
           menu: menuToMeta(createdMenu),
-          menus: [createdMenu].map(menuToMeta),
+          menus: [createdMenu].map((menu) => menuToMeta(menu)),
         },
       },
     };
@@ -862,28 +1026,44 @@ export async function handleEventMenuLibraryReply(args: {
             detected: true,
             status: "invalid_choice",
             choice: numericChoice,
-            menus: previousCandidates.map(menuToMeta),
+            menus: previousCandidates.map((menu) => menuToMeta(menu)),
           },
         },
       };
     }
 
+    const previousMode = compactText(args.activeFlowData?.selectedMenuMode, 40);
+    const mode: "open" | "review" | "use" =
+      previousMode === "use" || previousMode === "review"
+        ? previousMode
+        : "open";
+    const useIntent = readGuestUseIntent(args.message);
+    const target = buildMenuTargetForMode({
+      menu: chosen,
+      mode,
+      useIntent,
+    });
+
     return {
-      answer: [
-        buildMenuShortCard(chosen),
-        "",
-        "Lo apro subito. Da qui possiamo rivederlo o usarlo per un preventivo.",
-      ].join("\n"),
+      answer:
+        mode === "use"
+          ? buildMenuUseAnswer({ menu: chosen, useIntent })
+          : [
+              buildMenuShortCard(chosen),
+              "",
+              "Lo apro subito. Da qui possiamo rivederlo o usarlo per un preventivo.",
+            ].join("\n"),
       action: {
         type: "navigate",
-        target: buildMenuPageTarget(chosen),
+        target,
       },
       flowData: {
         topic: "event_menu_library",
         eventMenuLibraryStep: 2,
         selectedMenuId: chosen.id,
         selectedMenuName: chosen.name,
-        selectedMenuMode: "open",
+        selectedMenuMode: mode,
+        selectedMenuUseIntent: useIntent,
         eventMenuCandidates: previousCandidates.map(menuToFlowCandidate),
       },
       meta: {
@@ -891,8 +1071,9 @@ export async function handleEventMenuLibraryReply(args: {
           detected: true,
           status: "matched_by_choice",
           choice: numericChoice,
-          menu: menuToMeta(chosen),
-          menus: previousCandidates.map(menuToMeta),
+          mode,
+          menu: menuToMeta(chosen, mode === "use" ? useIntent : null),
+          menus: previousCandidates.map((menu) => menuToMeta(menu)),
         },
       },
     };
@@ -918,7 +1099,7 @@ export async function handleEventMenuLibraryReply(args: {
           detected: true,
           status: "list",
           menuCount: menus.length,
-          menus: menus.slice(0, 12).map(menuToMeta),
+          menus: menus.slice(0, 12).map((menu) => menuToMeta(menu)),
         },
       },
     };
@@ -941,6 +1122,7 @@ export async function handleEventMenuLibraryReply(args: {
         eventMenuLibraryStep: 1,
         requestedMenuName: detected.query,
         availableMenuCount: menus.length,
+        selectedMenuMode: detected.mode,
         eventMenuCandidates: menus.slice(0, 12).map(menuToFlowCandidate),
       },
       meta: {
@@ -949,40 +1131,61 @@ export async function handleEventMenuLibraryReply(args: {
           status: "not_found",
           requestedMenuName: detected.query,
           menuCount: menus.length,
-          menus: menus.slice(0, 12).map(menuToMeta),
+          menus: menus.slice(0, 12).map((menu) => menuToMeta(menu)),
         },
       },
     };
   }
 
+  const selectedMode: "open" | "review" | "use" =
+    detected.mode === "use" || detected.mode === "review"
+      ? detected.mode
+      : "open";
+
+  const target = buildMenuTargetForMode({
+    menu: bestMenu,
+    mode: selectedMode,
+    useIntent: detected.useIntent,
+  });
+
   const nextActionLabel =
     detected.mode === "use"
-      ? "Lo apro: da lì possiamo usarlo per il preventivo."
+      ? "Lo apro nel preventivo."
       : detected.mode === "review"
         ? "Lo apro: lo rivediamo e lo aggiorniamo da lì."
         : "Lo apro subito.";
 
   return {
-    answer: [buildMenuShortCard(bestMenu), "", nextActionLabel].join("\n"),
+    answer:
+      selectedMode === "use"
+        ? buildMenuUseAnswer({
+            menu: bestMenu,
+            useIntent: detected.useIntent,
+          })
+        : [buildMenuShortCard(bestMenu), "", nextActionLabel].join("\n"),
     action: {
       type: "navigate",
-      target: buildMenuPageTarget(bestMenu),
+      target,
     },
     flowData: {
       topic: "event_menu_library",
       eventMenuLibraryStep: 2,
       selectedMenuId: bestMenu.id,
       selectedMenuName: bestMenu.name,
-      selectedMenuMode: detected.mode,
+      selectedMenuMode: selectedMode,
+      selectedMenuUseIntent: detected.useIntent,
       eventMenuCandidates: menus.slice(0, 12).map(menuToFlowCandidate),
     },
     meta: {
       eventMenuLibrary: {
         detected: true,
         status: "matched",
-        mode: detected.mode,
-        menu: menuToMeta(bestMenu),
-        menus: menus.slice(0, 12).map(menuToMeta),
+        mode: selectedMode,
+        menu: menuToMeta(
+          bestMenu,
+          selectedMode === "use" ? detected.useIntent : null,
+        ),
+        menus: menus.slice(0, 12).map((menu) => menuToMeta(menu)),
       },
     },
   };
