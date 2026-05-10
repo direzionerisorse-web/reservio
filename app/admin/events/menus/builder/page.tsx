@@ -290,6 +290,45 @@ function normalizeInquiryFromList(value: unknown): EventInquiryRow | null {
   };
 }
 
+function inferGuestBreakdown(input: {
+  adults?: number | string | null;
+  children?: number | string | null;
+  guestsTotal?: number | string | null;
+}) {
+  const adultValue = safeNullableNumber(input.adults);
+  const childValue = safeNullableNumber(input.children);
+  const totalValue = safeNullableNumber(input.guestsTotal);
+
+  const hasAdults = adultValue !== null && adultValue >= 0;
+  const hasChildren = childValue !== null && childValue >= 0;
+  const hasTotal = totalValue !== null && totalValue > 0;
+
+  const adults = hasAdults
+    ? adultValue
+    : hasTotal && hasChildren
+      ? Math.max(0, totalValue - childValue)
+      : hasTotal
+        ? totalValue
+        : 0;
+
+  const children = hasChildren
+    ? childValue
+    : hasTotal && hasAdults
+      ? Math.max(0, totalValue - adultValue)
+      : 0;
+
+  const total = Math.max(
+    0,
+    hasTotal ? totalValue : adults + children,
+  );
+
+  return {
+    adults: Math.max(0, Math.round(adults)),
+    children: Math.max(0, Math.round(children)),
+    total: Math.max(0, Math.round(total)),
+  };
+}
+
 function sortInquiryOptions(a: EventInquiryRow, b: EventInquiryRow) {
   const dateA = safeOneLine(a.preferred_date) || "9999-12-31";
   const dateB = safeOneLine(b.preferred_date) || "9999-12-31";
@@ -302,11 +341,6 @@ function sortInquiryOptions(a: EventInquiryRow, b: EventInquiryRow) {
   if (timeA !== timeB) return timeA.localeCompare(timeB);
 
   return safeOneLine(a.full_name).localeCompare(safeOneLine(b.full_name));
-}
-
-function parsePositiveInt(value: string) {
-  const n = Number.parseInt(String(value || "").trim(), 10);
-  return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
 function parseNonNegativeInt(value: string) {
@@ -1944,9 +1978,27 @@ export default function EventMenuBuilderPage() {
   const initialEventSheetId = safeValue(sp.get("eventSheetId"));
   const initialClientName = safeValue(sp.get("clientName"));
   const initialEventDate = safeValue(sp.get("eventDate"));
-  const initialGuests = safeValue(sp.get("guests"));
-  const initialAdults = safeValue(sp.get("adults")) || initialGuests;
-  const initialChildren = safeValue(sp.get("children"));
+  const initialGuestsParam = safeValue(sp.get("guests"));
+  const initialAdultsParam = safeValue(sp.get("adults"));
+  const initialChildrenParam = safeValue(sp.get("children"));
+
+  const initialGuestBreakdown = inferGuestBreakdown({
+    adults: initialAdultsParam,
+    children: initialChildrenParam,
+    guestsTotal: initialGuestsParam,
+  });
+
+  const initialGuests =
+    initialGuestsParam ||
+    (initialGuestBreakdown.total > 0
+      ? String(initialGuestBreakdown.total)
+      : "");
+
+  const initialAdults =
+    initialAdultsParam ||
+    (initialGuestsParam && !initialChildrenParam ? initialGuestsParam : "");
+
+  const initialChildren = initialChildrenParam || "0";
   const initialAdultPrice = safeValue(sp.get("adultPrice"));
   const initialChildPrice = safeValue(sp.get("childPrice"));
   const initialMenuName = safeValue(sp.get("menuName"));
@@ -2054,7 +2106,7 @@ export default function EventMenuBuilderPage() {
     restaurantProfileLogoUrl || restaurantLogoUrlFromStore || "";
 
   const quickAdultsCount = useMemo(
-    () => parsePositiveInt(quickAdults),
+    () => parseNonNegativeInt(quickAdults),
     [quickAdults],
   );
 
@@ -2296,15 +2348,18 @@ export default function EventMenuBuilderPage() {
         setDisplayEventDate(inquiry.preferred_date);
       }
 
-      if (
-        typeof inquiry.guests_total === "number" &&
-        inquiry.guests_total > 0 &&
-        !displayGuests
-      ) {
-        setDisplayGuests(String(inquiry.guests_total));
+      const linkedGuestBreakdown = inferGuestBreakdown({
+        adults: inquiry.adults,
+        children: inquiry.children,
+        guestsTotal: inquiry.guests_total,
+      });
+
+      if (linkedGuestBreakdown.total > 0 && !displayGuests) {
+        setDisplayGuests(String(linkedGuestBreakdown.total));
 
         if (!quickAdults && !quickChildren) {
-          setQuickAdults(String(inquiry.guests_total));
+          setQuickAdults(String(linkedGuestBreakdown.adults));
+          setQuickChildren(String(linkedGuestBreakdown.children));
         }
       }
 
@@ -2362,17 +2417,14 @@ export default function EventMenuBuilderPage() {
         ? inquiry.guests_total
         : (inquiry.adults || 0) + (inquiry.children || 0);
 
-    const adults =
-      typeof inquiry.adults === "number" && inquiry.adults > 0
-        ? inquiry.adults
-        : guests > 0
-          ? guests
-          : 0;
+    const guestBreakdown = inferGuestBreakdown({
+      adults: inquiry.adults,
+      children: inquiry.children,
+      guestsTotal: guests,
+    });
 
-    const children =
-      typeof inquiry.children === "number" && inquiry.children >= 0
-        ? inquiry.children
-        : 0;
+    const adults = guestBreakdown.adults;
+    const children = guestBreakdown.children;
 
     setLinkedEventSheetId(inquiry.id);
     setRestaurantId(inquiry.restaurant_id);
@@ -2435,8 +2487,8 @@ export default function EventMenuBuilderPage() {
       return;
     }
 
-    if (quickAdultsCount <= 0) {
-      setQuickCreateError("Inserisci almeno il numero degli adulti.");
+    if (quickGuestsTotal <= 0) {
+      setQuickCreateError("Inserisci almeno un ospite tra adulti e bambini.");
       setQuickCreateSuccess("");
       return;
     }
