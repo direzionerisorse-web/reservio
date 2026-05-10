@@ -24,12 +24,13 @@ export interface MessageBubbleProps {
   onFeedback?: (rating: FeedbackRating) => void;
   ctaLabel?: string;
   onCtaClick?: () => void;
-  ctaActions?: Array<{
-    label: string;
-    title?: string;
-    icon?: "spreadsheet" | "document" | "print";
-    onClick: () => void;
-  }>;
+ ctaActions?: Array<{
+  label: string;
+  title?: string;
+  icon?: "spreadsheet" | "document" | "print";
+  tone?: "default" | "positive" | "danger";
+  onClick: () => void;
+}>;
   timestamp?: number;
   restaurantName?: string;
   cleanAssistantTextForDisplay?: (input: string) => string;
@@ -331,26 +332,33 @@ export function MessageBubble({
                   ) : null}
 
                   {visibleCtaActions.map((action) => {
-                    const Icon =
-                      action.icon === "print"
-                        ? Printer
-                        : action.icon === "document"
-                          ? FileText
-                          : FileSpreadsheet;
+  const Icon =
+    action.icon === "print"
+      ? Printer
+      : action.icon === "document"
+        ? FileText
+        : FileSpreadsheet;
 
-                    return (
-                      <button
-                        key={action.label}
-                        type="button"
-                        onClick={action.onClick}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#d1bfa6]/60 bg-white/48 px-2.5 py-1 text-[10.5px] font-semibold text-slate-700 transition-all hover:bg-white/75 hover:text-slate-950"
-                        title={action.title || action.label}
-                      >
-                        <Icon className="h-3 w-3" />
-                        <span>{action.label}</span>
-                      </button>
-                    );
-                  })}
+  const toneClass =
+    action.tone === "positive"
+      ? "border-emerald-500/45 bg-emerald-50/90 text-emerald-800 hover:border-emerald-600/70 hover:bg-emerald-100 hover:text-emerald-950"
+      : action.tone === "danger"
+        ? "border-rose-400/45 bg-rose-50/90 text-rose-700 hover:border-rose-500/70 hover:bg-rose-100 hover:text-rose-900"
+        : "border-[#d1bfa6]/60 bg-white/48 text-slate-700 hover:bg-white/75 hover:text-slate-950";
+
+  return (
+    <button
+      key={action.label}
+      type="button"
+      onClick={action.onClick}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition-all ${toneClass}`}
+      title={action.title || action.label}
+    >
+      <Icon className="h-3 w-3" />
+      <span>{action.label}</span>
+    </button>
+  );
+})}
                 </div>
               ) : (
                 <span />

@@ -67,6 +67,7 @@ type AssistantCtaAction = {
   label: string;
   title?: string;
   icon?: "spreadsheet" | "document" | "print";
+  tone?: "default" | "positive" | "danger";
   onClick: () => void;
 };
 
@@ -930,12 +931,18 @@ function buildMenuOperationalCtaActions(args: {
     args.onSendQuickReplyAction(message);
   };
 
-  const action = (label: string, message: string, title?: string) => ({
-    label,
-    title: title || label,
-    icon: "document" as const,
-    onClick: () => send(message),
-  });
+  const action = (
+  label: string,
+  message: string,
+  title?: string,
+  tone: AssistantCtaAction["tone"] = "default",
+) => ({
+  label,
+  title: title || label,
+  icon: "document" as const,
+  tone,
+  onClick: () => send(message),
+});
 
   const actions: AssistantCtaAction[] = [];
 
@@ -953,12 +960,12 @@ function buildMenuOperationalCtaActions(args: {
 
   if (asksInitialMenuChoice) {
     actions.push(
-      action("Carta ristorante", "carta del ristorante"),
-      action("Menu evento", "menu evento"),
-      action("Weekend", "proposta weekend"),
-      action("Degustazione", "menu degustazione"),
-      action("Vini / beverage", "carta vini o beverage"),
-      action("Struttura e costi", "struttura e food cost"),
+action("📋 Carta ristorante", "carta del ristorante"),
+action("🎉 Menu evento", "menu evento"),
+action("🌿 Weekend", "proposta weekend"),
+action("🍽️ Degustazione", "menu degustazione"),
+action("🍷 Vini / beverage", "carta vini o beverage"),
+action("🧮 Struttura e costi", "struttura e food cost"),
     );
   }
 
@@ -968,12 +975,12 @@ function buildMenuOperationalCtaActions(args: {
 
   if (asksEventType) {
     actions.push(
-      action("Compleanno", "compleanno"),
-      action("Battesimo", "battesimo"),
-      action("Comunione", "comunione"),
-      action("Cresima", "cresima"),
-      action("Laurea", "laurea"),
-      action("Aziendale", "evento aziendale"),
+      action("🎂 Compleanno", "compleanno"),
+      action("👶 Battesimo", "battesimo"),
+      action("🕊️ Comunione", "comunione"),
+      action("✨ Cresima", "cresima"),
+      action("🎓 Laurea", "laurea"),
+      action("💼 Aziendale", "evento aziendale"),
     );
   }
 
@@ -987,9 +994,9 @@ function buildMenuOperationalCtaActions(args: {
 
   if (asksMenuStyle) {
     actions.push(
-      action("Tradizionale", "tradizionale"),
-      action("Premium", "premium"),
-      action("Famiglie", "familiare"),
+      action("🍝 Tradizionale", "tradizionale"),
+      action("✨ Premium", "premium"),
+      action("👨‍👩‍👧 Famiglie", "familiare"),
     );
   }
 
@@ -998,9 +1005,9 @@ function buildMenuOperationalCtaActions(args: {
 
   if (asksBeverageChoice) {
     actions.push(
-      action("Vini", "partiamo dai vini"),
-      action("Cocktail", "partiamo dai cocktail"),
-      action("Carta completa", "facciamo l'intera carta beverage"),
+      action("🍷 Vini", "partiamo dai vini"),
+action("🍸 Cocktail", "partiamo dai cocktail"),
+action("📖 Carta completa", "facciamo l'intera carta beverage"),
     );
   }
 
@@ -1010,8 +1017,8 @@ function buildMenuOperationalCtaActions(args: {
 
   if (asksFoodCostChoice) {
     actions.push(
-      action("Solo carta", "costruiamo solo la carta"),
-      action("Carta + costi", "costruiamo carta e tabella food cost"),
+      action("📋 Solo carta", "costruiamo solo la carta"),
+      action("🧮 Carta + costi", "costruiamo carta e tabella food cost"),
     );
   }
 
@@ -1023,17 +1030,19 @@ function buildMenuOperationalCtaActions(args: {
 
   if (asksGuidelineSave) {
     actions.push(
-      action(
-        "Tieni come linea guida",
-        "sì, tienila come linea guida",
-        "Salva questa linea per i prossimi menu",
-      ),
-      action(
-        "No, lascia stare",
-        "no, lascia stare",
-        "Non salvare questa linea",
-      ),
-    );
+  action(
+    "✅ Tieni come linea guida",
+    "sì, tienila come linea guida",
+    "Salva questa linea per i prossimi menu",
+    "positive",
+  ),
+  action(
+    "❌ No, lascia stare",
+    "no, lascia stare",
+    "Non salvare questa linea",
+    "danger",
+  ),
+);
   }
 
   const unique = new Map<string, AssistantCtaAction>();
