@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -655,6 +656,7 @@ function MenuEditor({
 }
 
 export default function EventsMenusPage() {
+  const searchParams = useSearchParams();
   const restaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId ||
       s?.restaurant_id ||
@@ -699,15 +701,25 @@ export default function EventsMenusPage() {
   }, [restaurantLogoUrl]);
 
   useEffect(() => {
+    const requestedMenuId = safeText(searchParams.get("menuId"));
+
     if (!menuLibrary.length) {
       setSelectedMenuId("");
+      return;
+    }
+
+    if (
+      requestedMenuId &&
+      menuLibrary.some((menu) => menu.id === requestedMenuId)
+    ) {
+      setSelectedMenuId(requestedMenuId);
       return;
     }
 
     if (!menuLibrary.some((menu) => menu.id === selectedMenuId)) {
       setSelectedMenuId(menuLibrary[0].id);
     }
-  }, [selectedMenuId, menuLibrary]);
+  }, [selectedMenuId, menuLibrary, searchParams]);
 
   async function requestMenusApi(path: string, init?: RequestInit) {
     const res = await fetch(path, {

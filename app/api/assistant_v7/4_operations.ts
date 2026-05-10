@@ -65,6 +65,7 @@ import {
   buildPendingMenuGuidelineFromMenuAnswer,
   handleMenuGuidelineMemoryReply,
 } from "./assistant_menu_guideline_memory";
+import { handleEventMenuLibraryReply } from "./assistant_event_menu_library";
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
 import {
@@ -1729,6 +1730,57 @@ export async function runAssistantOperatorV7(
             ? menuGuidelineMemoryReply.flowData.operatingContextStep
             : 2,
         data: menuGuidelineMemoryReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const eventMenuLibraryReply = await handleEventMenuLibraryReply({
+    message: normalizedUserMessage,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (eventMenuLibraryReply) {
+    const reply = buildReply(
+      eventMenuLibraryReply.answer,
+      eventMenuLibraryReply.action,
+      {
+        intent: localParsed,
+        ...eventMenuLibraryReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof eventMenuLibraryReply.flowData.eventMenuLibraryStep ===
+            "number"
+              ? eventMenuLibraryReply.flowData.eventMenuLibraryStep
+              : 1,
+          data: eventMenuLibraryReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof eventMenuLibraryReply.flowData.eventMenuLibraryStep ===
+          "number"
+            ? eventMenuLibraryReply.flowData.eventMenuLibraryStep
+            : 1,
+        data: eventMenuLibraryReply.flowData,
       },
       effective.restaurantId ?? null,
       effective.sessionId ?? null,
