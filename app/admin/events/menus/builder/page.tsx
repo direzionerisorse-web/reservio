@@ -2008,10 +2008,15 @@ export default function EventMenuBuilderPage() {
   const initialChildPrice = safeValue(sp.get("childPrice"));
   const initialMenuName = safeValue(sp.get("menuName"));
   const initialMenuNotes = safeValue(sp.get("menuNotes"));
-  const initialItems = safeValue(sp.get("items"))
-    .split(/\r?\n/)
-    .map((item) => item.trim())
-    .filter(Boolean);
+  const initialItemsRaw = safeValue(sp.get("items"));
+  const initialItems = useMemo(
+    () =>
+      initialItemsRaw
+        .split(/\r?\n/)
+        .map((item) => item.trim())
+        .filter(Boolean),
+    [initialItemsRaw],
+  );
 
   const activeRestaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId || s?.restaurant_id || s?.selectedRestaurantId || "")
@@ -2103,6 +2108,60 @@ export default function EventMenuBuilderPage() {
   const [adultPrice, setAdultPrice] = useState(initialAdultPrice);
   const [childPrice, setChildPrice] = useState(initialChildPrice);
   const [depositAmount, setDepositAmount] = useState("");
+  useEffect(() => {
+    const nextMenuName =
+      initialMenuName ||
+      (initialClientName
+        ? `Menu evento • ${initialClientName}`
+        : template?.name
+          ? `${template.name} • Personalizzato`
+          : "Nuovo menu evento");
+
+    const nextMenuNotes = initialMenuNotes || template?.notes || "";
+    const nextMenuItems =
+      initialItems.length > 0 ? initialItems : template?.items || [];
+
+    setLinkedEventSheetId(initialEventSheetId);
+    setDisplayClientName(initialClientName);
+    setDisplayEventDate(initialEventDate);
+    setDisplayGuests(initialGuests);
+
+    setQuickFullName(initialClientName);
+    setQuickEventDate(initialEventDate);
+    setQuickAdults(initialAdults);
+    setQuickChildren(initialChildren);
+
+    setAdultPrice(initialAdultPrice);
+    setChildPrice(initialChildPrice);
+
+    setMenuName(nextMenuName);
+    setMenuNotes(nextMenuNotes);
+    setMenuCategoryDraft(menuCategoryDraftFromItems(nextMenuItems));
+
+    setSaveError("");
+    setSaveSuccess("");
+    setDocxError("");
+    setPdfError("");
+
+    if (!initialEventSheetId) {
+      setExistingMenuId("");
+      setLoadError("");
+    }
+  }, [
+    initialAdultPrice,
+    initialAdults,
+    initialChildPrice,
+    initialChildren,
+    initialClientName,
+    initialEventDate,
+    initialEventSheetId,
+    initialGuests,
+    initialItems,
+    initialMenuName,
+    initialMenuNotes,
+    template,
+  ]);
+
 
   const resolvedRestaurantName =
     restaurantProfileName || restaurantDisplayNameFromStore || "Ristorante";
