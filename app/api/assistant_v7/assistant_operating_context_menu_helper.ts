@@ -374,11 +374,16 @@ function mergeMenuEventDetails(
       ? (previous as Partial<MenuEventDetails>)
       : {};
 
+  const nextHasEventType = Boolean(next.eventType);
+  const nextHasAdults =
+    typeof next.adultsPax === "number" && Number.isFinite(next.adultsPax);
+  const nextHasChildren =
+    typeof next.childrenPax === "number" && Number.isFinite(next.childrenPax);
+  const nextHasTotal =
+    typeof next.totalPax === "number" && Number.isFinite(next.totalPax);
+
   const isFreshEventTypeOnly =
-    Boolean(next.eventType) &&
-    next.totalPax == null &&
-    next.adultsPax == null &&
-    next.childrenPax == null;
+    nextHasEventType && !nextHasAdults && !nextHasChildren && !nextHasTotal;
 
   if (isFreshEventTypeOnly) {
     return {
@@ -391,27 +396,30 @@ function mergeMenuEventDetails(
 
   const eventType = next.eventType || asString(prev.eventType);
 
-  const childrenPax =
-    next.childrenPax ??
-    (typeof prev.childrenPax === "number" && Number.isFinite(prev.childrenPax)
-      ? prev.childrenPax
-      : null);
-
   const adultsPax =
-    next.adultsPax ??
-    (typeof prev.adultsPax === "number" && Number.isFinite(prev.adultsPax)
-      ? prev.adultsPax
-      : null);
+    nextHasAdults
+      ? next.adultsPax
+      : typeof prev.adultsPax === "number" && Number.isFinite(prev.adultsPax)
+        ? prev.adultsPax
+        : null;
+
+  const childrenPax =
+    nextHasChildren
+      ? next.childrenPax
+      : typeof prev.childrenPax === "number" && Number.isFinite(prev.childrenPax)
+        ? prev.childrenPax
+        : null;
 
   const totalFromAdultsAndChildren =
     adultsPax != null && childrenPax != null ? adultsPax + childrenPax : null;
 
   const totalPax =
-    next.totalPax ??
-    totalFromAdultsAndChildren ??
-    (typeof prev.totalPax === "number" && Number.isFinite(prev.totalPax)
-      ? prev.totalPax
-      : null);
+    nextHasTotal
+      ? next.totalPax
+      : totalFromAdultsAndChildren ??
+        (typeof prev.totalPax === "number" && Number.isFinite(prev.totalPax)
+          ? prev.totalPax
+          : null);
 
   return { eventType, totalPax, childrenPax, adultsPax };
 }
@@ -423,7 +431,7 @@ function missingEventField(details: MenuEventDetails): string | null {
   if (!details.eventType) return "Che tipo di evento è?";
   if (details.adultsPax == null) return "Quanti adulti partecipano?";
   if (details.childrenPax == null) {
-    return "Quanti bambini partecipano? Se non ci sono, scrivi 0 bambini.";
+     return "Quanti bambini partecipano?";
   }
   return null;
 }
@@ -507,12 +515,34 @@ function buildMenuEventoAskMissingAnswer(
 ): string {
   const known: string[] = [];
 
-  if (details.eventType) known.push(`**${details.eventType}**`);
-  if (details.adultsPax != null) known.push(`${details.adultsPax} adulti`);
-  if (details.childrenPax != null) {
+  const missingText = safeText(missing);
+  const isAskingAdults = missingText.includes("adulti");
+  const isAskingChildren = missingText.includes("bambini");
+
+  if (details.eventType) {
+    known.push(`**${details.eventType}**`);
+  }
+
+  if (!isAskingAdults && details.adultsPax != null) {
+    known.push(`${details.adultsPax} adulti`);
+  }
+
+  if (
+    !isAskingAdults &&
+    !isAskingChildren &&
+    details.childrenPax != null &&
+    details.adultsPax != null
+  ) {
     known.push(`${details.childrenPax} bambini`);
   }
-  if (details.totalPax != null) {
+
+  if (
+    !isAskingAdults &&
+    !isAskingChildren &&
+    details.totalPax != null &&
+    details.adultsPax != null &&
+    details.childrenPax != null
+  ) {
     known.push(`totale ${details.totalPax} persone`);
   }
 
