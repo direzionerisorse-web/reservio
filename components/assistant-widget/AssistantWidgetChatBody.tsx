@@ -1075,10 +1075,23 @@ function NoraChoiceListCard({
     subtitle?: string;
     badge?: string;
     actionLabel?: string;
+    tone?: "default" | "positive" | "danger";
   }>;
   onChooseAction: (key: string) => void;
 }) {
   if (!options.length) return null;
+
+  function buttonClassForTone(tone: "default" | "positive" | "danger" = "default") {
+    if (tone === "danger") {
+      return "border-rose-700/22 bg-rose-700 text-white shadow-[0_10px_22px_rgba(244,63,94,0.18)] hover:bg-rose-800";
+    }
+
+    if (tone === "positive") {
+      return "border-emerald-700/22 bg-emerald-700 text-white shadow-[0_10px_22px_rgba(16,185,129,0.18)] hover:bg-emerald-800";
+    }
+
+    return "border-emerald-700/22 bg-emerald-700 text-white shadow-[0_10px_22px_rgba(16,185,129,0.18)] hover:bg-emerald-800";
+  }
 
   return (
     <div className="ml-10 max-w-[76%] overflow-hidden rounded-[26px] border border-[#e7d6bd]/60 bg-[linear-gradient(180deg,rgba(255,252,246,0.99),rgba(238,248,241,0.98))] text-slate-950 shadow-[0_22px_52px_rgba(0,0,0,0.22)]">
@@ -1132,7 +1145,7 @@ function NoraChoiceListCard({
               <button
                 type="button"
                 onClick={() => onChooseAction(option.key)}
-                className="rounded-full border border-emerald-700/22 bg-emerald-700 px-3 py-1.5 text-[12px] font-bold text-white shadow-[0_10px_22px_rgba(16,185,129,0.18)] transition hover:bg-emerald-800"
+                className={`rounded-full border px-3 py-1.5 text-[12px] font-bold transition ${buttonClassForTone(option.tone)}`}
               >
                 {option.actionLabel || "Scegli"}
               </button>
@@ -1173,6 +1186,158 @@ function NoraWhatsAppRecipientChoiceCard({
         };
       })}
       onChooseAction={onSendQuickReplyAction}
+    />
+  );
+}
+
+function NoraQuickActionChoiceCard({
+  title,
+  subtitle,
+  actions,
+}: {
+  title: string;
+  subtitle?: string;
+  actions: AssistantCtaAction[];
+}) {
+  if (actions.length < 2) return null;
+
+  return (
+    <NoraChoiceListCard
+      title={title}
+      subtitle={subtitle}
+      options={actions.map((action, index) => ({
+        key: String(index),
+        label: action.label,
+        subtitle: action.title && action.title !== action.label ? action.title : undefined,
+        actionLabel: "Apri",
+        tone: action.tone,
+      }))}
+      onChooseAction={(key) => {
+        const index = Number(key);
+        const action = actions[index];
+
+        if (!action) return;
+
+        action.onClick();
+      }}
+    />
+  );
+}
+
+function getGenericAssistantChoiceCard(msg: ChatMessage) {
+  const meta = msg.meta as Record<string, unknown> | undefined;
+
+  const raw =
+    meta?.assistantChoiceCard && typeof meta.assistantChoiceCard === "object"
+      ? (meta.assistantChoiceCard as Record<string, unknown>)
+      : meta?.noraChoiceCard && typeof meta.noraChoiceCard === "object"
+        ? (meta.noraChoiceCard as Record<string, unknown>)
+        : meta?.actionChoiceCard && typeof meta.actionChoiceCard === "object"
+          ? (meta.actionChoiceCard as Record<string, unknown>)
+          : null;
+
+  if (!raw) return null;
+
+  const rawOptions = Array.isArray(raw.options) ? raw.options : [];
+
+  const options = rawOptions
+    .map((item, index) => {
+      if (!item || typeof item !== "object") return null;
+
+      const row = item as Record<string, unknown>;
+      const label = compactText(row.label || row.name || row.title);
+      const target = compactText(row.target || row.href || row.url);
+      const quickReply = compactText(row.quickReply || row.reply || row.message);
+      const key = target || quickReply || compactText(row.key) || String(index + 1);
+
+      if (!label || !key) return null;
+
+      const toneRaw = compactText(row.tone);
+      const tone =
+        toneRaw === "positive" || toneRaw === "danger"
+          ? toneRaw
+          : "default";
+
+      return {
+        key,
+        label,
+        subtitle: compactText(row.subtitle || row.description || row.detail),
+        badge: compactText(row.badge || row.type || row.kind),
+        actionLabel: compactText(row.actionLabel) || (target ? "Apri" : "Scegli"),
+        tone,
+        target,
+        quickReply,
+      };
+    })
+    .filter(
+      (
+        item,
+      ): item is {
+        key: string;
+        label: string;
+        subtitle: string;
+        badge: string;
+        actionLabel: string;
+        tone: "default" | "positive" | "danger";
+        target: string;
+        quickReply: string;
+      } => Boolean(item),
+    )
+    .slice(0, 10);
+
+  if (!options.length) return null;
+
+  return {
+    title: compactText(raw.title) || "Scegli cosa aprire",
+    subtitle:
+      compactText(raw.subtitle) ||
+      "Nora ha trovato più opzioni: scegli quella giusta e continuo da lì.",
+    options,
+  };
+}
+
+function NoraGenericAssistantChoiceCard({
+  msg,
+  onNavigateAction,
+  onSendQuickReplyAction,
+}: {
+  msg: ChatMessage;
+  onNavigateAction: (target: string) => void;
+  onSendQuickReplyAction: (text: string) => void;
+}) {
+  const card = getGenericAssistantChoiceCard(msg);
+
+  if (!card) return null;
+
+  return (
+    <NoraChoiceListCard
+      title={card.title}
+      subtitle={card.subtitle}
+      options={card.options.map((option) => ({
+        key: option.key,
+        label: option.label,
+        subtitle: option.subtitle,
+        badge: option.badge,
+        actionLabel: option.actionLabel,
+        tone: option.tone,
+      }))}
+      onChooseAction={(key) => {
+        const option = card.options.find((item) => item.key === key);
+
+        if (!option) return;
+
+        if (option.target) {
+          onNavigateAction(option.target);
+          return;
+        }
+
+        if (option.quickReply) {
+          onSendQuickReplyAction(option.quickReply);
+          return;
+        }
+
+        onSendQuickReplyAction(key);
+      }}
     />
   );
 }
@@ -1857,6 +2022,12 @@ export default function AssistantWidgetChatBody({
               })
             : [];
 
+          const hasMenuOperationalRichCard = menuOperationalCtaActions.length >= 2;
+
+          const bubbleMenuOperationalCtaActions = hasMenuOperationalRichCard
+            ? []
+            : menuOperationalCtaActions;
+
           const showSalaryEstimateCard = shouldShowSalaryEstimateCard(msg);
 
           const previousTs =
@@ -1869,7 +2040,7 @@ export default function AssistantWidgetChatBody({
           const ctaActions = [
             ...eventMenuLibraryCtaActions,
             ...whatsappRecipientCtaActions,
-            ...menuOperationalCtaActions,
+            ...bubbleMenuOperationalCtaActions,
             ...(canExportLaborInterviewBand
               ? [
                   {
@@ -1977,6 +2148,22 @@ export default function AssistantWidgetChatBody({
                 <NoraWhatsAppRecipientChoiceCard
                   msg={msg}
                   onSendQuickReplyAction={onSendQuickReplyAction}
+                />
+              ) : null}
+
+              {isAssistantNormal ? (
+                <NoraGenericAssistantChoiceCard
+                  msg={msg}
+                  onNavigateAction={onNavigateAction}
+                  onSendQuickReplyAction={onSendQuickReplyAction}
+                />
+              ) : null}
+
+              {isAssistantNormal && hasMenuOperationalRichCard ? (
+                <NoraQuickActionChoiceCard
+                  title="Come vuoi proseguire?"
+                  subtitle="Scegli una strada e Nora continua da lì."
+                  actions={menuOperationalCtaActions}
                 />
               ) : null}
 
