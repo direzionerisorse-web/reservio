@@ -1246,8 +1246,14 @@ export default function AdvancedFloorPlanPage() {
 
     setTenantId(t);
 
+    const areaId = p.get("areaId");
     const tableId = p.get("tableId");
     const tableNumber = p.get("tableNumber");
+
+    if (areaId) {
+      setSelectedArea(areaId);
+      setSettings((prev) => ({ ...prev, viewAll: false }));
+    }
 
     if (tableId) setSelectedTableId(tableId);
 

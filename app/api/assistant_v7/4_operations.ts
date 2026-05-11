@@ -1680,6 +1680,7 @@ type NoraTableChoiceRow = {
   id: string;
   label: string;
   tableKey: string;
+  areaId: string;
   area: string;
   status: string;
   pax: number | null;
@@ -1740,6 +1741,8 @@ function normalizeTableRow(row: Record<string, unknown>): NoraTableChoiceRow | n
   const tableKey = normalizeTableChoiceText(rawNumber).replace(/^tavolo\s+/, "");
   const label = /^tav/i.test(rawNumber) ? rawNumber : `Tavolo ${rawNumber}`;
 
+  const areaId = readTableChoiceString(row, ["area_id", "areaId"]);
+
   const area =
     readTableChoiceString(row, [
       "area_name",
@@ -1785,6 +1788,7 @@ function normalizeTableRow(row: Record<string, unknown>): NoraTableChoiceRow | n
     id,
     label,
     tableKey,
+    areaId,
     area,
     status,
     pax,
@@ -1988,6 +1992,19 @@ function buildTableSelectionChoiceCard(tables: NoraTableChoiceRow[]) {
   });
 }
 
+function buildTableMapTarget(table: NoraTableChoiceRow) {
+  const params = new URLSearchParams();
+
+  if (table.areaId) params.set("areaId", table.areaId);
+  if (table.id) params.set("tableId", table.id);
+
+  const query = params.toString();
+
+  return query
+    ? `/admin/tables/advanced-page?${query}`
+    : "/admin/tables/advanced-page";
+}
+
 function buildSingleTableActionChoiceCard(table: NoraTableChoiceRow) {
   const tableRef = table.label;
   const hasReservation = Boolean(table.reservationId);
@@ -2004,11 +2021,11 @@ function buildSingleTableActionChoiceCard(table: NoraTableChoiceRow) {
       .join(" · "),
     options: [
       {
-        label: "Apri sala tavoli",
-        subtitle: "Vai alla vista operativa dei tavoli.",
-        badge: "Tavoli",
-        target: "/admin/cockpit-live",
-        quickReply: `apri sala tavoli per ${tableRef}`,
+        label: "Vai al tavolo",
+        subtitle: "Apre la mappa tavoli direttamente su questo tavolo.",
+        badge: "Mappa",
+        target: buildTableMapTarget(table),
+        quickReply: `vai al tavolo ${tableRef}`,
         actionLabel: "Apri",
         tone: "positive",
       },
@@ -2120,19 +2137,23 @@ async function handleSelectedTableActionFlow(args: {
   const text = normalizeTableChoiceText(args.message);
 
   const wantsOpenTables = textHasAny(text, [
+    "vai al tavolo",
+    "apri tavolo",
+    "apri il tavolo",
     "apri sala tavoli",
     "sala tavoli",
     "apri tavoli",
     "vista tavoli",
+    "mappa tavoli",
     "cockpit",
   ]);
 
   if (wantsOpenTables) {
     return buildReply(
-      `Ti apro la sala tavoli su ${table.label}.`,
+      `Ti apro la mappa tavoli direttamente su ${table.label}.`,
       {
         type: "navigate",
-        target: "/admin/cockpit-live",
+        target: buildTableMapTarget(table),
       },
       {
         intent: args.parsed,
@@ -2235,10 +2256,10 @@ async function handleSelectedTableActionFlow(args: {
 
     if (!reservation) {
       return buildReply(
-        `Vedo un collegamento prenotazione su ${table.label}, ma non riesco a leggerla in modo affidabile. Meglio aprire la sala tavoli e controllarla prima di modificarla.`,
+        `Vedo un collegamento prenotazione su ${table.label}, ma non riesco a leggerla in modo affidabile. Ti apro la mappa tavoli su quel tavolo, così lo controlli prima di modificarlo.`,
         {
           type: "navigate",
-          target: "/admin/cockpit-live",
+          target: buildTableMapTarget(table),
         },
         {
           intent: args.parsed,
@@ -2280,10 +2301,10 @@ async function handleSelectedTableActionFlow(args: {
 
   if (wantsFreeTable) {
     return buildReply(
-      `Per ${table.label} ti porto alla sala tavoli. Non faccio ancora checkout automatico da Nora finché non agganciamo l’azione reale già verificata: meglio non liberare un tavolo sbagliato.`,
+      `Per ${table.label} ti apro la mappa tavoli. Non faccio ancora checkout automatico da Nora finché non agganciamo l’azione reale già verificata: meglio non liberare un tavolo sbagliato.`,
       {
         type: "navigate",
-        target: "/admin/cockpit-live",
+        target: buildTableMapTarget(table),
       },
       {
         intent: args.parsed,
