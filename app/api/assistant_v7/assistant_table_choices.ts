@@ -120,6 +120,21 @@ function extractTableNumber(message: string): string {
   return "";
 }
 
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isGenericAreaName(area: string) {
+  const normalized = normalizeText(area);
+
+  return (
+    normalized === "sala" ||
+    normalized === "bar" ||
+    normalized === "ristorante" ||
+    normalized === "locale"
+  );
+}
+
 function messageMentionsTableArea(args: {
   message: string;
   area?: string | null;
@@ -129,7 +144,24 @@ function messageMentionsTableArea(args: {
 
   if (!text || !area) return false;
 
-  return text.includes(area);
+  if (!isGenericAreaName(area)) {
+    return text.includes(area);
+  }
+
+  const escapedArea = escapeRegExp(area);
+
+  const explicitPatterns = [
+    new RegExp(`\\barea\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\bzona\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\bsettore\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\breparto\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\bin\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\bnel\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\bnella\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\ball?\\s+${escapedArea}\\b`, "i"),
+  ];
+
+  return explicitPatterns.some((pattern) => pattern.test(text));
 }
 
 function messageLooksAreaScoped(message: string) {
@@ -138,7 +170,12 @@ function messageLooksAreaScoped(message: string) {
   return (
     text.includes("area ") ||
     text.includes("zona ") ||
-    text.includes("settore ")
+    text.includes("settore ") ||
+    text.includes("reparto ") ||
+    text.includes(" in ") ||
+    text.includes(" nel ") ||
+    text.includes(" nella ") ||
+    text.includes(" all ")
   );
 }
 
@@ -536,6 +573,31 @@ export async function resolveAssistantTableChoices(
       candidates: previousCandidates || [selectedFromPrevious],
       selectedTable: selectedFromPrevious,
       assistantChoiceCard: buildSingleTableActionCard(selectedFromPrevious),
+    };
+  }
+
+  const hasPreviousCandidates =
+    Array.isArray(previousCandidates) && previousCandidates.length > 0;
+
+  const normalizedMessage = normalizeText(message);
+  const asksForSelectedTableAction =
+    hasPreviousCandidates &&
+    (
+      normalizedMessage.includes("tavolo selezionato") ||
+      normalizedMessage.includes("quello selezionato") ||
+      normalizedMessage.includes("quel tavolo") ||
+      normalizedMessage.includes("scrivi al cliente") ||
+      normalizedMessage.includes("modifica prenotazione") ||
+      normalizedMessage.includes("libera tavolo")
+    );
+
+  if (asksForSelectedTableAction) {
+    return {
+      status: "candidates",
+      answer:
+        "Prima scegli il tavolo giusto dalla lista, poi preparo l’azione su quel tavolo.",
+      candidates: previousCandidates.slice(0, 8),
+      assistantChoiceCard: buildTableCandidateCard(previousCandidates),
     };
   }
 
