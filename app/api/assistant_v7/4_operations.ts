@@ -27,6 +27,7 @@ import {
 } from "./assistant_whatsapp_action_bridge";
 import {
   buildOperationalChoiceCard,
+  buildTableChoiceCard,
   buildWhatsAppRecipientChoiceCard,
 } from "./assistant_choice_card";
 
@@ -1336,6 +1337,495 @@ function buildCreatedReservationLite(args: {
   } as ReservationRowLite;
 }
 
+type NoraTableChoiceRow = {
+  id: string;
+  label: string;
+  area: string;
+  status: string;
+  pax: number | null;
+  reservationId: string | null;
+  customerName: string;
+};
+
+function normalizeTableChoiceText(value: unknown) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, " ")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function readTableChoiceString(row: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = String(row[key] || "").trim();
+    if (value) return value;
+  }
+
+  return "";
+}
+
+function readTableChoiceNumber(row: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = row[key];
+
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return value;
+    }
+
+    const parsed = Number(String(value || "").trim());
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+
+  return null;
+}
+
+function normalizeTableRow(row: Record<string, unknown>): NoraTableChoiceRow | null {
+  const id = String(row.id || "").trim();
+  if (!id) return null;
+
+  const rawNumber =
+    readTableChoiceString(row, [
+      "table_number",
+      "number",
+      "table_no",
+      "table",
+      "name",
+      "label",
+    ]) || id.slice(0, 6);
+
+  const label = /^tav/i.test(rawNumber) ? rawNumber : `Tavolo ${rawNumber}`;
+
+  const area =
+    readTableChoiceString(row, [
+      "area_name",
+      "area",
+      "room",
+      "section",
+      "department",
+    ]) || "Area non indicata";
+
+  const status =
+    readTableChoiceString(row, [
+      "status",
+      "table_status",
+      "current_status",
+      "state",
+    ]) || "stato non indicato";
+
+  const pax = readTableChoiceNumber(row, [
+    "pax",
+    "guests",
+    "guest_count",
+    "current_pax",
+    "capacity",
+    "seats",
+  ]);
+
+  const reservationId =
+    readTableChoiceString(row, [
+      "current_reservation_id",
+      "reservation_id",
+      "active_reservation_id",
+    ]) || null;
+
+  const customerName =
+    readTableChoiceString(row, [
+      "customer_name",
+      "guest_name",
+      "reservation_name",
+      "name",
+    ]) || "";
+
+  return {
+    id,
+    label,
+    area,
+    status,
+    pax,
+    reservationId,
+    customerName,
+  };
+}
+
+function isTableOperationalRequest(message: string) {
+  const text = normalizeTableChoiceText(message);
+  if (!text) return false;
+
+  const hasTableSignal =
+    text.includes("tavolo") ||
+    text.includes("tavoli") ||
+    text.includes("table") ||
+    /\btav\s*\d{1,3}\b/.test(text);
+
+  if (!hasTableSignal) return false;
+
+  return textHasAny(text, [
+    "apri",
+    "fammi vedere",
+    "vedere",
+    "mostra",
+    "controlla",
+    "controllami",
+    "libero",
+    "liberi",
+    "disponibile",
+    "disponibili",
+    "occupato",
+    "occupati",
+    "prenotazione",
+    "cliente",
+    "scrivi",
+    "whatsapp",
+    "modifica",
+    "libera",
+    "checkout",
+    "check out",
+  ]);
+}
+
+function extractTableLabelHint(message: string) {
+  const text = normalizeTableChoiceText(message);
+
+  const explicit =
+    text.match(/\btavolo\s+([a-z0-9]{1,8})\b/i) ||
+    text.match(/\btav\s+([a-z0-9]{1,8})\b/i);
+
+  if (explicit?.[1]) {
+    return explicit[1];
+  }
+
+  return "";
+}
+
+function tableLooksFree(table: NoraTableChoiceRow) {
+  const status = normalizeTableChoiceText(table.status);
+
+  return (
+    !table.reservationId &&
+    (status.includes("free") ||
+      status.includes("libero") ||
+      status.includes("disponibile") ||
+      status.includes("available") ||
+      status === "stato non indicato")
+  );
+}
+
+function tableLooksOccupied(table: NoraTableChoiceRow) {
+  const status = normalizeTableChoiceText(table.status);
+
+  return (
+    Boolean(table.reservationId) ||
+    status.includes("occup") ||
+    status.includes("busy") ||
+    status.includes("seated") ||
+    status.includes("sedut")
+  );
+}
+
+function filterTablesForMessage(args: {
+  message: string;
+  tables: NoraTableChoiceRow[];
+}) {
+  const text = normalizeTableChoiceText(args.message);
+  const labelHint = extractTableLabelHint(args.message);
+
+  let next = args.tables;
+
+  if (labelHint) {
+    next = next.filter((table) =>
+      normalizeTableChoiceText(table.label).includes(labelHint),
+    );
+  }
+
+  if (textHasAny(text, ["libero", "liberi", "disponibile", "disponibili"])) {
+    next = next.filter(tableLooksFree);
+  }
+
+  if (textHasAny(text, ["occupato", "occupati", "seduto", "seduti"])) {
+    next = next.filter(tableLooksOccupied);
+  }
+
+  const areaHints = [
+    "ristorante",
+    "fronte bar",
+    "area bimbi",
+    "piazzetta",
+    "chiosco",
+    "bouvette",
+    "bar",
+    "sala",
+  ];
+
+  const matchedArea = areaHints.find((area) => text.includes(area));
+  if (matchedArea) {
+    next = next.filter((table) =>
+      normalizeTableChoiceText(table.area).includes(matchedArea),
+    );
+  }
+
+  return next.slice(0, 8);
+}
+
+async function fetchTableChoices(args: {
+  restaurantId?: string | null;
+}): Promise<NoraTableChoiceRow[]> {
+  const restaurantId = String(args.restaurantId || "").trim();
+  if (!restaurantId) return [];
+
+  const db = getDbClientOrNull();
+  if (!db) return [];
+
+  const { data, error } = await db
+    .from("table_occupancy")
+    .select("*")
+    .eq("restaurant_id", restaurantId)
+    .limit(80);
+
+  if (error || !Array.isArray(data)) {
+    return [];
+  }
+
+  return data
+    .map((row: Record<string, unknown>) => normalizeTableRow(row))
+    .filter((table: NoraTableChoiceRow | null): table is NoraTableChoiceRow =>
+      Boolean(table),
+    );
+}
+
+function buildTableSelectionChoiceCard(tables: NoraTableChoiceRow[]) {
+  return buildTableChoiceCard({
+    title: "Quale tavolo vuoi aprire?",
+    subtitle: "Ne ho trovati più di uno. Scegli quello giusto e continuo da lì.",
+    tables: tables.map((table, index) => ({
+      tableName: table.label,
+      area: table.area,
+      status: table.status,
+      pax: table.pax,
+      badge: `Scelta ${index + 1}`,
+      quickReply: String(index + 1),
+      actionLabel: "Scegli",
+      tone: tableLooksFree(table) ? "positive" : "default",
+    })),
+  });
+}
+
+function buildSingleTableActionChoiceCard(table: NoraTableChoiceRow) {
+  const tableRef = table.label;
+  const hasReservation = Boolean(table.reservationId);
+
+  return buildOperationalChoiceCard({
+    title: `Cosa vuoi fare su ${tableRef}?`,
+    subtitle: [
+      table.area,
+      table.status,
+      table.pax ? `${table.pax} pax` : "",
+      table.customerName,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    options: [
+      {
+        label: "Apri sala tavoli",
+        subtitle: "Vai alla vista operativa dei tavoli.",
+        badge: "Tavoli",
+        target: "/admin/cockpit-live",
+        actionLabel: "Apri",
+        tone: "positive",
+      },
+      {
+        label: "Scrivi al cliente",
+        subtitle: hasReservation
+          ? "Prepara un messaggio collegato al tavolo."
+          : "Se non c’è prenotazione collegata, Nora ti chiederà il contatto.",
+        badge: "WhatsApp",
+        quickReply: `scrivi al cliente del ${tableRef}`,
+        actionLabel: "Scrivi",
+      },
+      {
+        label: "Modifica prenotazione",
+        subtitle: hasReservation
+          ? "Continua sul cambio dati della prenotazione collegata."
+          : "Cerca la prenotazione associata prima di modificare.",
+        badge: "Modifica",
+        quickReply: `modifica la prenotazione del ${tableRef}`,
+        actionLabel: "Modifica",
+      },
+      {
+        label: "Libera tavolo",
+        subtitle: "Prepara il passaggio operativo di checkout/liberazione.",
+        badge: "Fine",
+        quickReply: `libera ${tableRef}`,
+        actionLabel: "Libera",
+        tone: "danger",
+      },
+    ],
+  });
+}
+
+function readTableSelectionCandidatesFromFlow(
+  activeFlow: ReturnType<typeof getActiveFlow>,
+): NoraTableChoiceRow[] {
+  const data =
+    activeFlow?.data && typeof activeFlow.data === "object"
+      ? (activeFlow.data as Record<string, unknown>)
+      : {};
+
+  const rawCandidates = Array.isArray(data.tableCandidates)
+    ? data.tableCandidates
+    : [];
+
+  return rawCandidates
+    .map((item) =>
+      item && typeof item === "object"
+        ? normalizeTableRow(item as Record<string, unknown>)
+        : null,
+    )
+    .filter((table: NoraTableChoiceRow | null): table is NoraTableChoiceRow =>
+      Boolean(table),
+    );
+}
+
+function pickTableFromSelectionMessage(args: {
+  message: string;
+  candidates: NoraTableChoiceRow[];
+}) {
+  const raw = String(args.message || "").trim();
+  const numeric = raw.match(/^(\d{1,2})$/);
+
+  if (numeric) {
+    const index = Number(numeric[1]) - 1;
+    return args.candidates[index] || null;
+  }
+
+  const normalized = normalizeTableChoiceText(raw);
+  if (!normalized) return null;
+
+  return (
+    args.candidates.find((table) =>
+      normalizeTableChoiceText(table.label).includes(normalized),
+    ) || null
+  );
+}
+
+async function handleTableOperationalChoice(args: {
+  message: string;
+  parsed: ParsedIntent;
+  activeFlow: ReturnType<typeof getActiveFlow>;
+  restaurantId?: string | null;
+}): Promise<AssistantReply | null> {
+  const activeFlowData =
+    args.activeFlow?.data && typeof args.activeFlow.data === "object"
+      ? (args.activeFlow.data as Record<string, unknown>)
+      : {};
+
+  const isTableSelectionFlow =
+    String(activeFlowData.topic || "") === "table_selection";
+
+  if (isTableSelectionFlow) {
+    const previousCandidates = readTableSelectionCandidatesFromFlow(
+      args.activeFlow,
+    );
+
+    const selected = pickTableFromSelectionMessage({
+      message: args.message,
+      candidates: previousCandidates,
+    });
+
+    if (selected) {
+      return buildReply(
+        `Ho selezionato ${selected.label}. Scegli cosa vuoi fare.`,
+        { type: "none" },
+        {
+          intent: args.parsed,
+          assistantChoiceCard: buildSingleTableActionChoiceCard(selected),
+          flowSuggested: {
+            type: "generic_operational_support",
+            step: 2,
+            data: {
+              topic: "table_action",
+              selectedTable: selected,
+            },
+          },
+        },
+      );
+    }
+  }
+
+  if (!isTableOperationalRequest(args.message)) return null;
+
+  const restaurantId = String(args.restaurantId || "").trim();
+  if (!restaurantId) {
+    return buildReply(
+      "Non riesco a leggere i tavoli perché manca il ristorante attivo.",
+      { type: "none" },
+      {
+        intent: args.parsed,
+        tableChoiceError: "missing_restaurant_id",
+      },
+    );
+  }
+
+  const allTables = await fetchTableChoices({ restaurantId });
+  const tables = filterTablesForMessage({
+    message: args.message,
+    tables: allTables,
+  });
+
+  if (!tables.length) {
+    return buildReply(
+      "Non trovo un tavolo compatibile con questa richiesta. Dimmi numero tavolo, area o se vuoi vedere quelli liberi.",
+      { type: "none" },
+      {
+        intent: args.parsed,
+        tableChoiceEmpty: true,
+      },
+    );
+  }
+
+  if (tables.length === 1) {
+    const table = tables[0];
+
+    return buildReply(
+      `Ho trovato ${table.label}. Scegli cosa vuoi fare.`,
+      { type: "none" },
+      {
+        intent: args.parsed,
+        assistantChoiceCard: buildSingleTableActionChoiceCard(table),
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: 2,
+          data: {
+            topic: "table_action",
+            selectedTable: table,
+          },
+        },
+      },
+    );
+  }
+
+  return buildReply(
+    "Ho trovato più tavoli compatibili. Scegli quello giusto.",
+    { type: "none" },
+    {
+      intent: args.parsed,
+      assistantChoiceCard: buildTableSelectionChoiceCard(tables),
+      tableChoicesFound: tables.length,
+      flowSuggested: {
+        type: "generic_operational_support",
+        step: 1,
+        data: {
+          topic: "table_selection",
+          tableCandidates: tables,
+        },
+      },
+    },
+  );
+}
+
 // ============================================================
 // REPORT "SITUAZIONE OGGI" - DATI REALI DA SUPABASE
 // ============================================================
@@ -1775,6 +2265,48 @@ export async function runAssistantOperatorV7(
     currentActiveFlow?.data && typeof currentActiveFlow.data === "object"
       ? (currentActiveFlow.data as Record<string, unknown>)
       : null;
+
+  const tableOperationalReply = await handleTableOperationalChoice({
+    message: normalizedUserMessage,
+    parsed: localParsed,
+    activeFlow: currentActiveFlow,
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (tableOperationalReply) {
+    setActiveFlow(
+      tableOperationalReply.meta?.flowSuggested &&
+        typeof tableOperationalReply.meta.flowSuggested === "object" &&
+        tableOperationalReply.meta.flowSuggested.type &&
+        tableOperationalReply.meta.flowSuggested.type !== "none"
+        ? {
+            type: String(tableOperationalReply.meta.flowSuggested.type),
+            step:
+              typeof tableOperationalReply.meta.flowSuggested.step === "number"
+                ? tableOperationalReply.meta.flowSuggested.step
+                : 1,
+            data:
+              tableOperationalReply.meta.flowSuggested.data &&
+              typeof tableOperationalReply.meta.flowSuggested.data === "object"
+                ? tableOperationalReply.meta.flowSuggested.data
+                : {},
+          }
+        : null,
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply: tableOperationalReply,
+      brain: {
+        reply: tableOperationalReply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
 
   const eventMenuLibraryReply = await handleEventMenuLibraryReply({
     message: normalizedUserMessage,
