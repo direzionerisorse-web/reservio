@@ -26,6 +26,7 @@ import {
   readPendingWhatsAppMessage,
 } from "./assistant_whatsapp_action_bridge";
 import {
+  buildCustomerChoiceCard,
   buildOperationalChoiceCard,
   buildTableChoiceCard,
   buildWhatsAppRecipientChoiceCard,
@@ -1337,9 +1338,348 @@ function buildCreatedReservationLite(args: {
   } as ReservationRowLite;
 }
 
+type NoraCustomerChoiceRow = {
+  id: string;
+  label: string;
+  phone: string;
+  email: string;
+  target: string;
+};
+
+function normalizeCustomerDirectoryText(value: unknown) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, " ")
+    .replace(/[^\p{L}\p{N}\s+@._-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isCustomerDirectoryRequest(message: string) {
+  const text = normalizeCustomerDirectoryText(message);
+  if (!text) return false;
+  if (isCustomerComplaintResponseMessage(message)) return false;
+
+  const hasDirectoryScope =
+    text.includes("rubrica") ||
+    text.includes("clienti") ||
+    text.includes("cliente") ||
+    text.includes("customer") ||
+    text.includes("contatti") ||
+    text.includes("contatto");
+
+  if (!hasDirectoryScope) return false;
+
+  return textHasAny(text, [
+    "quanti",
+    "conteggio",
+    "conta",
+    "numero",
+    "cerca",
+    "cerchi",
+    "trovami",
+    "trova",
+    "fammi vedere",
+    "mostra",
+    "apri",
+    "vedere",
+  ]);
+}
+
+function isCustomerDirectoryCountRequest(message: string) {
+  const text = normalizeCustomerDirectoryText(message);
+  if (!text) return false;
+
+  return (
+    isCustomerDirectoryRequest(message) &&
+    textHasAny(text, ["quanti", "conteggio", "conta", "numero"]) &&
+    !extractCustomerDirectorySearchHint(message)
+  );
+}
+
+function extractCustomerDirectorySearchHint(message: string) {
+  let text = normalizeCustomerDirectoryText(message);
+
+  const wordsToRemove = [
+    "mi",
+    "cerchi",
+    "cerca",
+    "cercami",
+    "trovami",
+    "trova",
+    "fammi",
+    "vedere",
+    "mostra",
+    "apri",
+    "il",
+    "lo",
+    "la",
+    "i",
+    "gli",
+    "le",
+    "un",
+    "una",
+    "cliente",
+    "clienti",
+    "rubrica",
+    "contatto",
+    "contatti",
+    "in",
+    "nella",
+    "nel",
+    "dalla",
+    "dai",
+    "quanti",
+    "quante",
+    "abbiamo",
+    "sono",
+    "totale",
+    "numero",
+    "conteggio",
+  ];
+
+  for (const word of wordsToRemove) {
+    text = text.replace(new RegExp(`\\b${word}\\b`, "g"), " ");
+  }
+
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function normalizeCustomerDirectoryRow(row: Record<string, unknown>): NoraCustomerChoiceRow | null {
+  const id = String(row.id || "").trim();
+  if (!id) return null;
+
+  const firstName = String(row.first_name || row.name || "").trim();
+  const lastName = String(row.last_name || row.surname || "").trim();
+  const fullName = String(row.full_name || "").trim();
+  const phone = String(row.phone || "").trim();
+  const email = String(row.email || "").trim();
+
+  const label =
+    fullName ||
+    [firstName, lastName].filter(Boolean).join(" ").trim() ||
+    phone ||
+    email ||
+    "Cliente";
+
+  return {
+    id,
+    label,
+    phone,
+    email,
+    target: `/admin/customers?customerId=${encodeURIComponent(id)}`,
+  };
+}
+
+async function countCustomersDirectory(args: {
+  restaurantId?: string | null;
+}): Promise<number | null> {
+  const restaurantId = String(args.restaurantId || "").trim();
+  if (!restaurantId) return null;
+
+  const db = getDbClientOrNull();
+  if (!db) return null;
+
+  const { count, error } = await db
+    .from("customers")
+    .select("id", { count: "exact", head: true })
+    .eq("restaurant_id", restaurantId);
+
+  if (error || typeof count !== "number") return null;
+
+  return count;
+}
+
+async function searchCustomersDirectory(args: {
+  restaurantId?: string | null;
+  hint: string;
+}): Promise<NoraCustomerChoiceRow[]> {
+  const restaurantId = String(args.restaurantId || "").trim();
+  const hint = normalizeCustomerDirectoryText(args.hint);
+
+  if (!restaurantId || hint.length < 2) return [];
+
+  const db = getDbClientOrNull();
+  if (!db) return [];
+
+  const selectColumns = [
+    "id",
+    "restaurant_id",
+    "phone",
+    "email",
+    "name",
+    "surname",
+    "first_name",
+    "last_name",
+    "full_name",
+  ].join(",");
+
+  const filters = [
+    ["full_name", hint],
+    ["name", hint],
+    ["surname", hint],
+    ["first_name", hint],
+    ["last_name", hint],
+    ["phone", hint],
+    ["email", hint],
+  ] as const;
+
+  const results: NoraCustomerChoiceRow[] = [];
+  const seen = new Set<string>();
+
+  for (const [column, value] of filters) {
+    const { data, error } = await db
+      .from("customers")
+      .select(selectColumns)
+      .eq("restaurant_id", restaurantId)
+      .ilike(column, `%${value}%`)
+      .limit(10);
+
+    if (error || !Array.isArray(data)) continue;
+
+    for (const row of data) {
+      const normalized = normalizeCustomerDirectoryRow(row);
+      if (!normalized) continue;
+
+      const key = normalized.id;
+      if (seen.has(key)) continue;
+
+      seen.add(key);
+      results.push(normalized);
+    }
+
+    if (results.length >= 10) break;
+  }
+
+  return results.slice(0, 10);
+}
+
+function buildCustomerDirectoryChoiceCard(customers: NoraCustomerChoiceRow[]) {
+  return buildCustomerChoiceCard({
+    title: "Quale cliente vuoi aprire?",
+    subtitle: "Ho trovato più clienti possibili. Scegli quello giusto.",
+    customers: customers.map((customer, index) => ({
+      name: customer.label,
+      phone: customer.phone,
+      email: customer.email,
+      target: customer.target,
+      quickReply: String(index + 1),
+      badge: `Cliente ${index + 1}`,
+    })),
+  });
+}
+
+async function handleCustomerDirectoryChoice(args: {
+  message: string;
+  parsed: ParsedIntent;
+  restaurantId?: string | null;
+}): Promise<AssistantReply | null> {
+  if (!isCustomerDirectoryRequest(args.message)) return null;
+
+  const restaurantId = String(args.restaurantId || "").trim();
+
+  if (!restaurantId) {
+    return buildReply(
+      "Non riesco a leggere la rubrica perché manca il ristorante attivo.",
+      { type: "none" },
+      {
+        intent: args.parsed,
+        customerDirectoryError: "missing_restaurant_id",
+      },
+    );
+  }
+
+  if (isCustomerDirectoryCountRequest(args.message)) {
+    const count = await countCustomersDirectory({ restaurantId });
+
+    if (typeof count !== "number") {
+      return buildReply(
+        "Non riesco a contare i clienti in rubrica in modo affidabile adesso.",
+        { type: "none" },
+        {
+          intent: args.parsed,
+          customerDirectoryError: "count_failed",
+        },
+      );
+    }
+
+    return buildReply(
+      count === 1
+        ? "In rubrica abbiamo 1 cliente."
+        : `In rubrica abbiamo ${count} clienti.`,
+      { type: "none" },
+      {
+        intent: args.parsed,
+        customerDirectoryCount: count,
+      },
+    );
+  }
+
+  const hint = extractCustomerDirectorySearchHint(args.message);
+
+  if (!hint) {
+    return buildReply(
+      "Dimmi il nome, telefono o email del cliente da cercare in rubrica.",
+      { type: "none" },
+      {
+        intent: args.parsed,
+        customerDirectoryNeedsHint: true,
+      },
+    );
+  }
+
+  const customers = await searchCustomersDirectory({
+    restaurantId,
+    hint,
+  });
+
+  if (!customers.length) {
+    return buildReply(
+      `Non trovo clienti in rubrica compatibili con “${hint}”. Prova con nome completo, telefono o email.`,
+      { type: "none" },
+      {
+        intent: args.parsed,
+        customerDirectorySearchEmpty: true,
+        customerDirectorySearchHint: hint,
+      },
+    );
+  }
+
+  if (customers.length === 1) {
+    const customer = customers[0];
+
+    return buildReply(
+      `Ho trovato ${customer.label}.`,
+      {
+        type: "navigate",
+        target: customer.target,
+      },
+      {
+        intent: args.parsed,
+        customerDirectorySearchHint: hint,
+        customerDirectoryResult: customer,
+        assistantChoiceCard: buildCustomerDirectoryChoiceCard(customers),
+      },
+    );
+  }
+
+  return buildReply(
+    "Ho trovato più clienti compatibili. Scegli quello giusto.",
+    { type: "none" },
+    {
+      intent: args.parsed,
+      customerDirectorySearchHint: hint,
+      customerDirectoryResults: customers,
+      assistantChoiceCard: buildCustomerDirectoryChoiceCard(customers),
+    },
+  );
+}
+
 type NoraTableChoiceRow = {
   id: string;
   label: string;
+  tableKey: string;
   area: string;
   status: string;
   pax: number | null;
@@ -1397,6 +1737,7 @@ function normalizeTableRow(row: Record<string, unknown>): NoraTableChoiceRow | n
       "label",
     ]) || id.slice(0, 6);
 
+  const tableKey = normalizeTableChoiceText(rawNumber).replace(/^tavolo\s+/, "");
   const label = /^tav/i.test(rawNumber) ? rawNumber : `Tavolo ${rawNumber}`;
 
   const area =
@@ -1443,6 +1784,7 @@ function normalizeTableRow(row: Record<string, unknown>): NoraTableChoiceRow | n
   return {
     id,
     label,
+    tableKey,
     area,
     status,
     pax,
@@ -1464,6 +1806,9 @@ function isTableOperationalRequest(message: string) {
   if (!hasTableSignal) return false;
 
   return textHasAny(text, [
+    "quanti",
+    "conteggio",
+    "situazione",
     "apri",
     "fammi vedere",
     "vedere",
@@ -1487,6 +1832,26 @@ function isTableOperationalRequest(message: string) {
   ]);
 }
 
+function isTableCountRequest(message: string) {
+  const text = normalizeTableChoiceText(message);
+  if (!text) return false;
+
+  const hasCountSignal = textHasAny(text, [
+    "quanti",
+    "quante",
+    "conteggio",
+    "numero",
+    "situazione tavoli",
+  ]);
+
+  const hasTableSignal =
+    text.includes("tavolo") ||
+    text.includes("tavoli") ||
+    text.includes("table");
+
+  return hasTableSignal && hasCountSignal;
+}
+
 function extractTableLabelHint(message: string) {
   const text = normalizeTableChoiceText(message);
 
@@ -1495,7 +1860,7 @@ function extractTableLabelHint(message: string) {
     text.match(/\btav\s+([a-z0-9]{1,8})\b/i);
 
   if (explicit?.[1]) {
-    return explicit[1];
+    return normalizeTableChoiceText(explicit[1]);
   }
 
   return "";
@@ -1526,6 +1891,18 @@ function tableLooksOccupied(table: NoraTableChoiceRow) {
   );
 }
 
+function tableMatchesExactHint(table: NoraTableChoiceRow, labelHint: string) {
+  const hint = normalizeTableChoiceText(labelHint);
+  if (!hint) return true;
+
+  const tableKey = normalizeTableChoiceText(table.tableKey);
+  const label = normalizeTableChoiceText(table.label)
+    .replace(/^tavolo\s+/, "")
+    .replace(/^tav\s+/, "");
+
+  return tableKey === hint || label === hint;
+}
+
 function filterTablesForMessage(args: {
   message: string;
   tables: NoraTableChoiceRow[];
@@ -1536,9 +1913,7 @@ function filterTablesForMessage(args: {
   let next = args.tables;
 
   if (labelHint) {
-    next = next.filter((table) =>
-      normalizeTableChoiceText(table.label).includes(labelHint),
-    );
+    next = next.filter((table) => tableMatchesExactHint(table, labelHint));
   }
 
   if (textHasAny(text, ["libero", "liberi", "disponibile", "disponibili"])) {
@@ -2044,6 +2419,69 @@ async function handleTableOperationalChoice(args: {
   }
 
   const allTables = await fetchTableChoices({ restaurantId });
+
+  if (isTableCountRequest(args.message)) {
+    const text = normalizeTableChoiceText(args.message);
+    const freeTables = allTables.filter(tableLooksFree);
+    const occupiedTables = allTables.filter(tableLooksOccupied);
+
+    if (textHasAny(text, ["occupato", "occupati", "seduto", "seduti"])) {
+      return buildReply(
+        `Al momento vedo ${occupiedTables.length} tavoli occupati su ${allTables.length}.`,
+        { type: "none" },
+        {
+          intent: args.parsed,
+          tableCountMode: "occupied",
+          tableCountTotal: allTables.length,
+          tableCountOccupied: occupiedTables.length,
+          tableCountFree: freeTables.length,
+          assistantChoiceCard:
+            occupiedTables.length > 0
+              ? buildTableSelectionChoiceCard(occupiedTables.slice(0, 8))
+              : undefined,
+          flowSuggested:
+            occupiedTables.length > 0
+              ? {
+                  type: "generic_operational_support",
+                  step: 1,
+                  data: {
+                    topic: "table_selection",
+                    tableCandidates: occupiedTables.slice(0, 8),
+                  },
+                }
+              : undefined,
+        },
+      );
+    }
+
+    return buildReply(
+      `Al momento vedo ${freeTables.length} tavoli liberi su ${allTables.length}.`,
+      { type: "none" },
+      {
+        intent: args.parsed,
+        tableCountMode: "free",
+        tableCountTotal: allTables.length,
+        tableCountOccupied: occupiedTables.length,
+        tableCountFree: freeTables.length,
+        assistantChoiceCard:
+          freeTables.length > 0
+            ? buildTableSelectionChoiceCard(freeTables.slice(0, 8))
+            : undefined,
+        flowSuggested:
+          freeTables.length > 0
+            ? {
+                type: "generic_operational_support",
+                step: 1,
+                data: {
+                  topic: "table_selection",
+                  tableCandidates: freeTables.slice(0, 8),
+                },
+              }
+            : undefined,
+      },
+    );
+  }
+
   const tables = filterTablesForMessage({
     message: args.message,
     tables: allTables,
@@ -2539,6 +2977,25 @@ export async function runAssistantOperatorV7(
     currentActiveFlow?.data && typeof currentActiveFlow.data === "object"
       ? (currentActiveFlow.data as Record<string, unknown>)
       : null;
+
+  const customerDirectoryReply = await handleCustomerDirectoryChoice({
+    message: normalizedUserMessage,
+    parsed: localParsed,
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (customerDirectoryReply) {
+    return {
+      reply: customerDirectoryReply,
+      brain: {
+        reply: customerDirectoryReply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
 
   const tableOperationalReply = await handleTableOperationalChoice({
     message: normalizedUserMessage,
