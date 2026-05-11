@@ -2052,6 +2052,17 @@ type NoraTableChoiceRow = {
   customerName: string;
 };
 
+type NoraUnassignedReservationRow = {
+  id: string;
+  name: string;
+  phone: string;
+  date: string;
+  time: string;
+  pax: number | null;
+  area: string;
+  status: string;
+};
+
 function normalizeTableChoiceText(value: unknown) {
   return String(value || "")
     .toLowerCase()
@@ -2966,6 +2977,335 @@ async function handleTableOperationalChoice(args: {
   );
 }
 
+function isUnassignedReservationRequest(message: string) {
+  const text = normalizeOperationalCheckText(message);
+  if (!text) return false;
+
+  const hasReservationScope = textHasAny(text, [
+    "prenotazione",
+    "prenotazioni",
+    "prenotati",
+    "ospiti",
+    "clienti",
+  ]);
+
+  const hasUnassignedSignal = textHasAny(text, [
+    "senza tavolo",
+    "senza tavoli",
+    "non assegnate",
+    "non assegnati",
+    "da assegnare",
+    "da piazzare",
+    "da sistemare",
+    "ancora da assegnare",
+    "ancora da piazzare",
+    "chi devo assegnare",
+    "chi devo ancora assegnare",
+    "chi manca da assegnare",
+    "rimaste da assegnare",
+    "rimasti da assegnare",
+    "prenotazioni rimaste",
+  ]);
+
+  const hasTableAssignmentScope = textHasAny(text, [
+    "tavolo",
+    "tavoli",
+    "sala",
+    "assegna",
+    "assegnare",
+    "piazzare",
+    "sistemare",
+  ]);
+
+  return hasReservationScope && hasUnassignedSignal && hasTableAssignmentScope;
+}
+
+function normalizeUnassignedReservationRow(
+  row: Record<string, unknown>,
+): NoraUnassignedReservationRow | null {
+  const id = String(row.id || "").trim();
+  if (!id) return null;
+
+  const name = String(row.name || row.customer_name || "").trim() || "Ospite";
+  const phone = normPhone(row.phone);
+  const date = normalizeDraftDateValue(row.date);
+  const time = normalizeDraftTimeValue(row.time);
+  const area = String(row.area || "").trim();
+  const status = String(row.status || "").trim();
+
+  const rawPax = row.pax;
+  const pax =
+    typeof rawPax === "number" && Number.isFinite(rawPax)
+      ? rawPax
+      : Number.isFinite(Number(rawPax))
+        ? Number(rawPax)
+        : null;
+
+  return {
+    id,
+    name,
+    phone,
+    date,
+    time,
+    pax,
+    area,
+    status,
+  };
+}
+
+function buildReservationFloorPlanTarget(reservationId: string) {
+  const id = String(reservationId || "").trim();
+  if (!id) return "/admin/tables/advanced-page";
+
+  const params = new URLSearchParams();
+  params.set("reservationId", id);
+
+  return `/admin/tables/advanced-page?${params.toString()}`;
+}
+
+function buildUnassignedReservationChoiceCard(
+  reservations: NoraUnassignedReservationRow[],
+) {
+  return buildOperationalChoiceCard({
+    title: "Quale prenotazione vuoi sistemare?",
+    subtitle: "Apro la sala con la prenotazione pronta nel dock.",
+    options: reservations.slice(0, 8).map((reservation, index) => ({
+      label: reservation.name || `Prenotazione ${index + 1}`,
+      subtitle: [
+        reservation.time || "Orario non indicato",
+        reservation.pax != null ? `${reservation.pax} pax` : "",
+        reservation.area || "Area non indicata",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      badge: `Da assegnare ${index + 1}`,
+      target: buildReservationFloorPlanTarget(reservation.id),
+      quickReply: String(index + 1),
+      actionLabel: "Apri in sala",
+      tone: index === 0 ? "positive" : "default",
+    })),
+  });
+}
+
+function buildUnassignedReservationAnswer(
+  reservations: NoraUnassignedReservationRow[],
+) {
+  if (!reservations.length) {
+    return "Non vedo prenotazioni di oggi ancora senza tavolo.";
+  }
+
+  const intro =
+    reservations.length === 1
+      ? "Vedo 1 prenotazione di oggi ancora senza tavolo."
+      : `Vedo ${reservations.length} prenotazioni di oggi ancora senza tavolo.`;
+
+  const lines = reservations.slice(0, 8).map((reservation, index) => {
+    const bits = [
+      reservation.time || "—",
+      reservation.pax != null ? `${reservation.pax} pax` : "",
+      reservation.area || "area non indicata",
+    ].filter(Boolean);
+
+    return `${index + 1}. ${reservation.name || "Ospite"} · ${bits.join(" · ")}`;
+  });
+
+  const tail =
+    reservations.length > 8
+      ? `\n\nTi mostro le prime 8. Se vuoi restringiamo per area o orario.`
+      : "";
+
+  return [
+    intro,
+    "",
+    ...lines,
+    "",
+    "Clicca una card per aprire la sala con quella prenotazione pronta da assegnare.",
+    tail,
+  ]
+    .join("\n")
+    .trim();
+}
+
+async function fetchTodayUnassignedReservations(args: {
+  restaurantId?: string | null;
+}): Promise<NoraUnassignedReservationRow[]> {
+  const restaurantId = String(args.restaurantId || "").trim();
+  if (!restaurantId) return [];
+
+  const db = getDbClientOrNull();
+  if (!db) return [];
+
+  const today = getLocalISODate();
+
+  const { data, error } = await db
+    .from("reservations")
+    .select("id, restaurant_id, name, phone, date, time, pax, area, table_number, status")
+    .eq("restaurant_id", restaurantId)
+    .eq("date", today)
+    .is("table_number", null)
+    .order("time", { ascending: true })
+    .limit(30);
+
+  if (error || !Array.isArray(data)) return [];
+
+  return data
+    .filter((row: Record<string, unknown>) => {
+      const status = normalizeOperationalCheckText(String(row.status || ""));
+      return (
+        status !== "cancelled" &&
+        status !== "canceled" &&
+        status !== "annullata" &&
+        status !== "annullato" &&
+        status !== "no show" &&
+        status !== "no_show"
+      );
+    })
+    .map((row: Record<string, unknown>) =>
+      normalizeUnassignedReservationRow(row),
+    )
+    .filter(
+      (
+        reservation: NoraUnassignedReservationRow | null,
+      ): reservation is NoraUnassignedReservationRow => Boolean(reservation),
+    );
+}
+
+function readUnassignedReservationCandidatesFromFlow(
+  activeFlow: ReturnType<typeof getActiveFlow>,
+): NoraUnassignedReservationRow[] {
+  const data =
+    activeFlow?.data && typeof activeFlow.data === "object"
+      ? (activeFlow.data as Record<string, unknown>)
+      : {};
+
+  const raw = Array.isArray(data.unassignedReservationCandidates)
+    ? data.unassignedReservationCandidates
+    : [];
+
+  return raw
+    .map((item) =>
+      item && typeof item === "object"
+        ? normalizeUnassignedReservationRow(item as Record<string, unknown>)
+        : null,
+    )
+    .filter(
+      (
+        reservation: NoraUnassignedReservationRow | null,
+      ): reservation is NoraUnassignedReservationRow => Boolean(reservation),
+    );
+}
+
+function pickUnassignedReservationFromMessage(args: {
+  message: string;
+  candidates: NoraUnassignedReservationRow[];
+}) {
+  const index = readHumanChoiceIndex(args.message);
+
+  if (index != null) {
+    return args.candidates[index] || null;
+  }
+
+  const normalized = normalizeOperationalCheckText(args.message);
+  if (!normalized) return null;
+
+  return (
+    args.candidates.find((reservation) => {
+      const haystack = normalizeOperationalCheckText(
+        `${reservation.name} ${reservation.phone} ${reservation.time} ${reservation.area}`,
+      );
+      return haystack.includes(normalized);
+    }) || null
+  );
+}
+
+async function handleUnassignedReservationChoice(args: {
+  message: string;
+  parsed: ParsedIntent;
+  activeFlow: ReturnType<typeof getActiveFlow>;
+  restaurantId?: string | null;
+}): Promise<AssistantReply | null> {
+  const activeFlowData =
+    args.activeFlow?.data && typeof args.activeFlow.data === "object"
+      ? (args.activeFlow.data as Record<string, unknown>)
+      : {};
+
+  const isSelectionFlow =
+    String(activeFlowData.topic || "") === "unassigned_reservation_selection";
+
+  if (isSelectionFlow) {
+    const previousCandidates = readUnassignedReservationCandidatesFromFlow(
+      args.activeFlow,
+    );
+
+    const selected = pickUnassignedReservationFromMessage({
+      message: args.message,
+      candidates: previousCandidates,
+    });
+
+    if (selected) {
+      return buildReply(
+        `Ti apro la sala con ${selected.name || "questa prenotazione"} pronta da assegnare.`,
+        {
+          type: "navigate",
+          target: buildReservationFloorPlanTarget(selected.id),
+        },
+        {
+          intent: args.parsed,
+          unassignedReservationPicked: selected,
+          flowSuggested: {
+            type: "generic_operational_support",
+            step: 2,
+            data: {
+              topic: "unassigned_reservation_selection",
+              selectedUnassignedReservation: selected,
+              unassignedReservationCandidates: previousCandidates,
+            },
+          },
+        },
+      );
+    }
+  }
+
+  if (!isUnassignedReservationRequest(args.message)) return null;
+
+  const restaurantId = String(args.restaurantId || "").trim();
+
+  if (!restaurantId) {
+    return buildReply(
+      "Non riesco a leggere le prenotazioni da assegnare perché manca il ristorante attivo.",
+      { type: "none" },
+      {
+        intent: args.parsed,
+        unassignedReservationError: "missing_restaurant_id",
+      },
+    );
+  }
+
+  const reservations = await fetchTodayUnassignedReservations({ restaurantId });
+
+  return buildReply(
+    buildUnassignedReservationAnswer(reservations),
+    { type: "none" },
+    {
+      intent: args.parsed,
+      unassignedReservationCount: reservations.length,
+      assistantChoiceCard: reservations.length
+        ? buildUnassignedReservationChoiceCard(reservations)
+        : undefined,
+      flowSuggested: reservations.length
+        ? {
+            type: "generic_operational_support",
+            step: 1,
+            data: {
+              topic: "unassigned_reservation_selection",
+              unassignedReservationCandidates: reservations.slice(0, 8),
+            },
+          }
+        : undefined,
+    },
+  );
+}
+
 // ============================================================
 // REPORT "SITUAZIONE OGGI" - DATI REALI DA SUPABASE
 // ============================================================
@@ -3441,6 +3781,48 @@ export async function runAssistantOperatorV7(
       reply: customerDirectoryReply,
       brain: {
         reply: customerDirectoryReply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const unassignedReservationReply = await handleUnassignedReservationChoice({
+    message: normalizedUserMessage,
+    parsed: localParsed,
+    activeFlow: currentActiveFlow,
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (unassignedReservationReply) {
+    setActiveFlow(
+      unassignedReservationReply.meta?.flowSuggested &&
+        typeof unassignedReservationReply.meta.flowSuggested === "object" &&
+        unassignedReservationReply.meta.flowSuggested.type &&
+        unassignedReservationReply.meta.flowSuggested.type !== "none"
+        ? {
+            type: String(unassignedReservationReply.meta.flowSuggested.type),
+            step:
+              typeof unassignedReservationReply.meta.flowSuggested.step === "number"
+                ? unassignedReservationReply.meta.flowSuggested.step
+                : 1,
+            data:
+              unassignedReservationReply.meta.flowSuggested.data &&
+              typeof unassignedReservationReply.meta.flowSuggested.data === "object"
+                ? unassignedReservationReply.meta.flowSuggested.data
+                : {},
+          }
+        : null,
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply: unassignedReservationReply,
+      brain: {
+        reply: unassignedReservationReply,
         parsedIntent: localParsed,
         usedLLM: false,
         rawModelResponse: null,
