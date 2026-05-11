@@ -10,6 +10,7 @@ import {
   useCallback,
 } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { useSearchParams } from "next/navigation";
 
 import {
   Download,
@@ -542,6 +543,7 @@ export default function AdvancedFloorPlanPage() {
   // Tavoli più grandi e leggibili
   const MIN_TABLE_PX = 76;
   const gridUid = useId();
+  const searchParams = useSearchParams();
 
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [areas, setAreas] = useState<Area[]>([]);
@@ -857,6 +859,7 @@ export default function AdvancedFloorPlanPage() {
 
   const pendingSelectRef = useRef<{ tableNumber: number } | null>(null);
   const incomingReservationDeepLinkHandledRef = useRef(false);
+  const incomingTableDeepLinkSignatureRef = useRef("");
 
   /**
    * ============================================================
@@ -1520,6 +1523,77 @@ export default function AdvancedFloorPlanPage() {
     setDrawerOpen(true);
     pendingSelectRef.current = null;
   };
+
+    useEffect(() => {
+    const urlAreaId = searchParams.get("areaId");
+    const urlTableId = searchParams.get("tableId");
+    const urlTableNumber = searchParams.get("tableNumber");
+    const urlReservationId = searchParams.get("reservationId");
+
+    const hasTableDeepLink = Boolean(urlAreaId || urlTableId || urlTableNumber);
+    const hasReservationDeepLink = Boolean(urlReservationId);
+
+    if (!hasTableDeepLink && !hasReservationDeepLink) return;
+
+    const signature = searchParams.toString();
+    if (incomingTableDeepLinkSignatureRef.current === signature) return;
+
+    if (urlReservationId) {
+      setQuickAssignResId(urlReservationId);
+      setDockOpen(true);
+    } else {
+      setQuickAssignResId(null);
+    }
+
+    if (!tables.length && hasTableDeepLink) return;
+
+    let found: Table | null = null;
+
+    if (urlTableId) {
+      found = tables.find((table) => table.id === urlTableId) || null;
+    }
+
+    if (!found && urlTableNumber) {
+      const tableNumber = safeNum(urlTableNumber, NaN);
+
+      if (Number.isFinite(tableNumber)) {
+        const candidates = tables.filter(
+          (table) => table.table_number === tableNumber,
+        );
+
+        found =
+          (urlAreaId
+            ? candidates.find((table) => table.area_id === urlAreaId)
+            : null) ||
+          candidates[0] ||
+          null;
+      }
+    }
+
+    if (hasTableDeepLink && !found) return;
+
+    incomingTableDeepLinkSignatureRef.current = signature;
+
+    if (found) {
+      setMode("operator");
+      setOperatorMode(true);
+      setContextMenu(null);
+      setAssignPanel(null);
+      setHoverCard(null);
+
+      setSelectedArea(urlAreaId || found.area_id);
+      setSettings((prev) => ({ ...prev, viewAll: false }));
+      setSelectedTableId(found.id);
+      setActiveTableId(found.id);
+      setDrawerOpen(true);
+      pendingSelectRef.current = null;
+
+      window.setTimeout(() => {
+        fitToTables([found], { padding: 240, force: true });
+      }, 80);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, tables]);
 
   const getRenderBoxForTable = useCallback(
     (t: Table) => {
