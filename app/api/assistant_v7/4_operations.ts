@@ -3042,22 +3042,8 @@ function extractUnassignedReservationFilters(
 
   const timeHint = hour ? (minute ? `${hour}:${minute}` : hour) : "";
 
-  const knownAreaHints = [
-    "area bimbi",
-    "fronte bar",
-    "ristorante",
-    "piazzetta",
-    "chiosco",
-    "bouvette",
-    "bar",
-    "sala",
-  ];
-
-  const areaHint =
-    knownAreaHints.find((area) => text.includes(area)) || "";
-
   return {
-    areaHint,
+    areaHint: "",
     timeHint,
   };
 }
@@ -3220,6 +3206,47 @@ function buildUnassignedReservationAnswer(args: {
     .trim();
 }
 
+async function fetchTenantAreaNames(args: {
+  restaurantId?: string | null;
+}): Promise<string[]> {
+  const restaurantId = String(args.restaurantId || "").trim();
+  if (!restaurantId) return [];
+
+  const db = getDbClientOrNull();
+  if (!db) return [];
+
+  const { data, error } = await db
+    .from("restaurant_areas")
+    .select("name")
+    .eq("restaurant_id", restaurantId)
+    .order("name", { ascending: true });
+
+  if (error || !Array.isArray(data)) return [];
+
+  return data
+    .map((row: Record<string, unknown>) => String(row.name || "").trim())
+    .filter(Boolean);
+}
+
+function matchTenantAreaHint(args: {
+  message: string;
+  areaNames: string[];
+}) {
+  const text = normalizeOperationalCheckText(args.message);
+
+  return (
+    args.areaNames.find((areaName) => {
+      const normalizedArea = normalizeOperationalCheckText(areaName);
+      if (!normalizedArea) return false;
+
+      return (
+        text.includes(normalizedArea) ||
+        normalizedArea.includes(text)
+      );
+    }) || ""
+  );
+}
+
 async function fetchTodayUnassignedReservations(args: {
   restaurantId?: string | null;
 }): Promise<NoraUnassignedReservationRow[]> {
@@ -3375,7 +3402,15 @@ async function handleUnassignedReservationChoice(args: {
     );
   }
 
-  const filters = extractUnassignedReservationFilters(args.message);
+  const areaNames = await fetchTenantAreaNames({ restaurantId });
+  const filters = {
+    ...extractUnassignedReservationFilters(args.message),
+    areaHint: matchTenantAreaHint({
+      message: args.message,
+      areaNames,
+    }),
+  };
+
   const allReservations = await fetchTodayUnassignedReservations({ restaurantId });
   const reservations = allReservations.filter((reservation) =>
     reservationMatchesUnassignedFilters({
