@@ -427,27 +427,11 @@ function sortTables(a: AssistantTableCandidate, b: AssistantTableCandidate) {
 }
 
 function buildTableSelectionAnswer(candidates: AssistantTableCandidate[]) {
-  const lines = [
-    "Ho trovato più tavoli compatibili.",
-    "",
-    "Scegli quello giusto:",
-    "",
-    ...candidates.map((table, index) => {
-      const bits = [
-        table.area,
-        table.reservationTime,
-        table.pax ? `${table.pax} pax` : "",
-        table.reservationName,
-        table.status,
-      ].filter(Boolean);
+  const count = candidates.length;
 
-      return `${index + 1}. ${table.tableName}${bits.length ? ` · ${bits.join(" · ")}` : ""}`;
-    }),
-    "",
-    "Puoi cliccare il tavolo oppure rispondere con il numero.",
-  ];
-
-  return lines.join("\n");
+  return count === 1
+    ? "Ho trovato 1 tavolo. Scegli cosa aprire dalla scheda."
+    : `Ho trovato ${count} tavoli. Scegli quello da aprire.`;
 }
 
 function buildSingleTableAnswer(table: AssistantTableCandidate) {
@@ -473,14 +457,14 @@ function buildNotFoundAnswer(message: string) {
   const numberHint = extractTableNumber(message);
 
   if (numberHint) {
-    return `Non trovo un tavolo ${numberHint} sicuro. Prova con area e numero del tavolo.`;
+    return `Non trovo un tavolo ${numberHint} compatibile con area e numero del tavolo.`;
   }
 
   if (messageLooksAreaScoped(message)) {
     return "Non trovo tavoli compatibili in quell’area. Posso controllare tutta la sala oppure un numero tavolo preciso.";
   }
 
-  return "Non trovo un tavolo sicuro con questi dati. Dimmi numero tavolo, area oppure se vuoi vedere i tavoli liberi.";
+  return "Non trovo un tavolo compatibile con questi dati. Dimmi numero tavolo, area oppure se vuoi vedere i tavoli liberi.";
 }
 
 function buildTableMapTarget(table: AssistantTableCandidate) {
@@ -503,7 +487,7 @@ function buildTableCandidateCard(candidates: AssistantTableCandidate[]) {
   return buildTableChoiceCard({
     title: "Quale tavolo apriamo?",
     subtitle:
-      "Ho trovato più tavoli compatibili. Scegli quello giusto e continuo da lì.",
+      "Ho trovato più tavoli compatibili. Scegli quello di tuo interesse",
     tables: candidates.map((table, index) => ({
       tableId: table.id,
       tableNumber: table.tableNumber,
