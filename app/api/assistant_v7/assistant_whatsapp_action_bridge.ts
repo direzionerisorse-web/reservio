@@ -16,6 +16,7 @@ export type WhatsAppMessageSource =
   | "reorder"
   | "event"
   | "briefing"
+  | "table_customer_message"
   | "generic";
 
 export type WhatsAppAudienceHint =

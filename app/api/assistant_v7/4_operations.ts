@@ -1633,13 +1633,14 @@ function buildSingleTableActionChoiceCard(table: NoraTableChoiceRow) {
         subtitle: "Vai alla vista operativa dei tavoli.",
         badge: "Tavoli",
         target: "/admin/cockpit-live",
+        quickReply: `apri sala tavoli per ${tableRef}`,
         actionLabel: "Apri",
         tone: "positive",
       },
       {
         label: "Scrivi al cliente",
         subtitle: hasReservation
-          ? "Prepara un messaggio collegato al tavolo."
+          ? "Prepara WhatsApp partendo dal tavolo selezionato."
           : "Se non c’è prenotazione collegata, Nora ti chiederà il contatto.",
         badge: "WhatsApp",
         quickReply: `scrivi al cliente del ${tableRef}`,
@@ -1648,15 +1649,15 @@ function buildSingleTableActionChoiceCard(table: NoraTableChoiceRow) {
       {
         label: "Modifica prenotazione",
         subtitle: hasReservation
-          ? "Continua sul cambio dati della prenotazione collegata."
-          : "Cerca la prenotazione associata prima di modificare.",
+          ? "Aggancia la prenotazione collegata e chiede cosa cambiare."
+          : "Prima serve individuare la prenotazione collegata.",
         badge: "Modifica",
         quickReply: `modifica la prenotazione del ${tableRef}`,
         actionLabel: "Modifica",
       },
       {
         label: "Libera tavolo",
-        subtitle: "Prepara il passaggio operativo di checkout/liberazione.",
+        subtitle: "Ti porta alla sala tavoli senza fare checkout automatici non verificati.",
         badge: "Fine",
         quickReply: `libera ${tableRef}`,
         actionLabel: "Libera",
@@ -1664,6 +1665,268 @@ function buildSingleTableActionChoiceCard(table: NoraTableChoiceRow) {
       },
     ],
   });
+}
+
+async function fetchReservationLiteById(args: {
+  restaurantId?: string | null;
+  reservationId?: string | null;
+}): Promise<ReservationRowLite | null> {
+  const restaurantId = String(args.restaurantId || "").trim();
+  const reservationId = String(args.reservationId || "").trim();
+
+  if (!restaurantId || !reservationId) return null;
+
+  const db = getDbClientOrNull();
+  if (!db) return null;
+
+  const { data, error } = await db
+    .from("reservations")
+    .select("id,name,phone,date,time,pax,area,notes,status")
+    .eq("restaurant_id", restaurantId)
+    .eq("id", reservationId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+
+  return {
+    id: String(data.id || reservationId),
+    name: String(data.name || ""),
+    phone: normPhone(data.phone),
+    date: normalizeDraftDateValue(data.date),
+    time: normalizeDraftTimeValue(data.time),
+    pax:
+      typeof data.pax === "number" && Number.isFinite(data.pax)
+        ? data.pax
+        : 1,
+    area: String(data.area || ""),
+    notes: String(data.notes || ""),
+    status: String(data.status || ""),
+  } as ReservationRowLite;
+}
+
+function buildTableCustomerWhatsAppText(table: NoraTableChoiceRow) {
+  const name = String(table.customerName || "").trim();
+  const greeting = name ? `Buonasera ${name},` : "Buonasera,";
+
+  return [
+    greeting,
+    "",
+    `la contattiamo dal ristorante per la prenotazione collegata a ${table.label}.`,
+    "",
+    "Ci scriva pure qui se ha bisogno di aggiornarci su orario, persone o altre necessità.",
+  ].join("\n");
+}
+
+function readSelectedTableFromActionFlow(
+  activeFlow: ReturnType<typeof getActiveFlow>,
+): NoraTableChoiceRow | null {
+  const data =
+    activeFlow?.data && typeof activeFlow.data === "object"
+      ? (activeFlow.data as Record<string, unknown>)
+      : {};
+
+  if (String(data.topic || "") !== "table_action") return null;
+
+  const raw = data.selectedTable;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+
+  return normalizeTableRow(raw as Record<string, unknown>);
+}
+
+async function handleSelectedTableActionFlow(args: {
+  message: string;
+  parsed: ParsedIntent;
+  activeFlow: ReturnType<typeof getActiveFlow>;
+  restaurantId?: string | null;
+}): Promise<AssistantReply | null> {
+  const table = readSelectedTableFromActionFlow(args.activeFlow);
+  if (!table) return null;
+
+  const text = normalizeTableChoiceText(args.message);
+
+  const wantsOpenTables = textHasAny(text, [
+    "apri sala tavoli",
+    "sala tavoli",
+    "apri tavoli",
+    "vista tavoli",
+    "cockpit",
+  ]);
+
+  if (wantsOpenTables) {
+    return buildReply(
+      `Ti apro la sala tavoli su ${table.label}.`,
+      {
+        type: "navigate",
+        target: "/admin/cockpit-live",
+      },
+      {
+        intent: args.parsed,
+        tableActionHandled: "open_tables",
+        selectedTable: table,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: 2,
+          data: {
+            topic: "table_action",
+            selectedTable: table,
+          },
+        },
+      },
+    );
+  }
+
+  const wantsCustomerMessage =
+    textHasAny(text, [
+      "scrivi",
+      "messaggio",
+      "whatsapp",
+      "cliente",
+      "ospite",
+      "manda",
+      "mandala",
+      "mandalo",
+      "invia",
+    ]) && !textHasAny(text, ["modifica", "libera", "checkout", "check out"]);
+
+  if (wantsCustomerMessage) {
+    const pendingMessageToSend = buildPendingWhatsAppMessagePayload({
+      text: buildTableCustomerWhatsAppText(table),
+      source: "table_customer_message",
+      audienceHint: "customer",
+    });
+
+    return buildReply(
+      table.reservationId
+        ? `Preparo WhatsApp per il cliente collegato a ${table.label}. Scegli il destinatario giusto.`
+        : `Preparo WhatsApp per ${table.label}. Non vedo una prenotazione collegata sicura, quindi scegli o indicami il contatto.`,
+      { type: "none" },
+      {
+        intent: args.parsed,
+        assistantChoiceCard: buildWhatsAppRecipientChoiceCard({
+          audienceHint: "customer",
+        }),
+        tableActionHandled: "write_customer",
+        selectedTable: table,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: 1,
+          data: {
+            topic: "whatsapp_recipient_selection",
+            pendingMessageToSend,
+            whatsappRecipientKind: "customer",
+            whatsappRecipientCandidates: [],
+            sourceTable: table,
+          },
+        },
+      },
+    );
+  }
+
+  const wantsModifyReservation = textHasAny(text, [
+    "modifica",
+    "modificare",
+    "aggiorna",
+    "aggiornare",
+    "cambia",
+    "sposta",
+    "prenotazione",
+  ]);
+
+  if (wantsModifyReservation) {
+    if (!table.reservationId) {
+      return buildReply(
+        `Su ${table.label} non vedo una prenotazione collegata in modo sicuro. Dimmi nome cliente, telefono o orario e la recupero prima di modificarla.`,
+        { type: "none" },
+        {
+          intent: args.parsed,
+          tableActionHandled: "modify_missing_reservation",
+          selectedTable: table,
+          flowSuggested: {
+            type: "generic_operational_support",
+            step: 2,
+            data: {
+              topic: "table_action",
+              selectedTable: table,
+            },
+          },
+        },
+      );
+    }
+
+    const reservation = await fetchReservationLiteById({
+      restaurantId: args.restaurantId ?? null,
+      reservationId: table.reservationId,
+    });
+
+    if (!reservation) {
+      return buildReply(
+        `Vedo un collegamento prenotazione su ${table.label}, ma non riesco a leggerla in modo affidabile. Meglio aprire la sala tavoli e controllarla prima di modificarla.`,
+        {
+          type: "navigate",
+          target: "/admin/cockpit-live",
+        },
+        {
+          intent: args.parsed,
+          tableActionHandled: "modify_reservation_not_readable",
+          selectedTable: table,
+        },
+      );
+    }
+
+    return buildReply(
+      `Ho agganciato la prenotazione di ${reservation.name || table.customerName || table.label}.\n\nDimmi solo cosa vuoi cambiare: persone, orario, area, nome o note. Prima di salvare ti chiedo conferma.`,
+      { type: "none" },
+      {
+        intent: args.parsed,
+        tableActionHandled: "modify_reservation_ready",
+        selectedTable: table,
+        reservationId: reservation.id,
+        flowSuggested: {
+          type: "confirm_reservation_update",
+          step: 1,
+          data: buildPendingUpdateFlowFromReservation({
+            reservation,
+            restaurantId: String(args.restaurantId || ""),
+            draft: {},
+          }),
+        },
+      },
+    );
+  }
+
+  const wantsFreeTable = textHasAny(text, [
+    "libera",
+    "liberare",
+    "checkout",
+    "check out",
+    "chiudi tavolo",
+    "fine tavolo",
+  ]);
+
+  if (wantsFreeTable) {
+    return buildReply(
+      `Per ${table.label} ti porto alla sala tavoli. Non faccio ancora checkout automatico da Nora finché non agganciamo l’azione reale già verificata: meglio non liberare un tavolo sbagliato.`,
+      {
+        type: "navigate",
+        target: "/admin/cockpit-live",
+      },
+      {
+        intent: args.parsed,
+        tableActionHandled: "free_table_guarded",
+        selectedTable: table,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: 2,
+          data: {
+            topic: "table_action",
+            selectedTable: table,
+          },
+        },
+      },
+    );
+  }
+
+  return null;
 }
 
 function readTableSelectionCandidatesFromFlow(
@@ -1721,6 +1984,17 @@ async function handleTableOperationalChoice(args: {
     args.activeFlow?.data && typeof args.activeFlow.data === "object"
       ? (args.activeFlow.data as Record<string, unknown>)
       : {};
+
+  const selectedTableActionReply = await handleSelectedTableActionFlow({
+    message: args.message,
+    parsed: args.parsed,
+    activeFlow: args.activeFlow,
+    restaurantId: args.restaurantId ?? null,
+  });
+
+  if (selectedTableActionReply) {
+    return selectedTableActionReply;
+  }
 
   const isTableSelectionFlow =
     String(activeFlowData.topic || "") === "table_selection";
