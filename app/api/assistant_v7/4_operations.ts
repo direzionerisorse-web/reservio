@@ -3003,21 +3003,8 @@ async function handleTableOperationalChoice(args: {
           tableCountTotal: allTables.length,
           tableCountOccupied: occupiedTables.length,
           tableCountFree: freeTables.length,
-          assistantChoiceCard:
-            occupiedTables.length > 0
-              ? buildTableSelectionChoiceCard(occupiedTables.slice(0, 8))
-              : undefined,
-          flowSuggested:
-            occupiedTables.length > 0
-              ? {
-                  type: "generic_operational_support",
-                  step: 1,
-                  data: {
-                    topic: "table_selection",
-                    tableCandidates: occupiedTables.slice(0, 8),
-                  },
-                }
-              : undefined,
+          assistantChoiceCard: undefined,
+          flowSuggested: undefined,
         },
       );
     }
@@ -3031,21 +3018,8 @@ async function handleTableOperationalChoice(args: {
         tableCountTotal: allTables.length,
         tableCountOccupied: occupiedTables.length,
         tableCountFree: freeTables.length,
-        assistantChoiceCard:
-          freeTables.length > 0
-            ? buildTableSelectionChoiceCard(freeTables.slice(0, 8))
-            : undefined,
-        flowSuggested:
-          freeTables.length > 0
-            ? {
-                type: "generic_operational_support",
-                step: 1,
-                data: {
-                  topic: "table_selection",
-                  tableCandidates: freeTables.slice(0, 8),
-                },
-              }
-            : undefined,
+        assistantChoiceCard: undefined,
+        flowSuggested: undefined,
       },
     );
   }

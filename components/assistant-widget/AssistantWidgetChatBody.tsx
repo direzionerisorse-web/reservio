@@ -1348,8 +1348,7 @@ function getGenericAssistantChoiceCard(msg: ChatMessage) {
         quickReply: quickReply || undefined,
       };
     })
-    .filter(isNormalizedAssistantChoiceOption)
-    .slice(0, 10);
+    .filter(isNormalizedAssistantChoiceOption);
 
   if (!options.length) return null;
 
