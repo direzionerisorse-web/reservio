@@ -38,6 +38,35 @@ type NoraWebVerificationCard = {
   suggestedExports?: string[];
 };
 
+type AssistantChoiceCardTone = "default" | "positive" | "danger";
+
+type AssistantChoiceCardOptionMeta = {
+  label?: string | null;
+  name?: string | null;
+  title?: string | null;
+  subtitle?: string | null;
+  description?: string | null;
+  detail?: string | null;
+  badge?: string | null;
+  type?: string | null;
+  kind?: string | null;
+  target?: string | null;
+  href?: string | null;
+  url?: string | null;
+  quickReply?: string | null;
+  reply?: string | null;
+  message?: string | null;
+  actionLabel?: string | null;
+  tone?: AssistantChoiceCardTone | string | null;
+  key?: string | null;
+};
+
+type AssistantChoiceCardMeta = {
+  title?: string | null;
+  subtitle?: string | null;
+  options?: AssistantChoiceCardOptionMeta[] | null;
+};
+
 type EventMenuLibraryMenuMeta = {
   id?: string | null;
   name?: string | null;
@@ -82,6 +111,9 @@ type ChatMessage = {
     confidence?: number;
     latencyMs?: number;
     noraWebVerificationCard?: NoraWebVerificationCard;
+    assistantChoiceCard?: AssistantChoiceCardMeta;
+    noraChoiceCard?: AssistantChoiceCardMeta;
+    actionChoiceCard?: AssistantChoiceCardMeta;
   };
 };
 
@@ -135,6 +167,10 @@ function compactText(value: unknown) {
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function compactTextMax(value: unknown, max = 220) {
+  return compactText(value).slice(0, Math.max(0, max));
 }
 
 function normalizeForQuickActions(value: unknown) {
@@ -1081,7 +1117,9 @@ function NoraChoiceListCard({
 }) {
   if (!options.length) return null;
 
-  function buttonClassForTone(tone: "default" | "positive" | "danger" = "default") {
+  function buttonClassForTone(
+    tone: "default" | "positive" | "danger" = "default",
+  ) {
     if (tone === "danger") {
       return "border-rose-700/22 bg-rose-700 text-white shadow-[0_10px_22px_rgba(244,63,94,0.18)] hover:bg-rose-800";
     }
@@ -1208,7 +1246,10 @@ function NoraQuickActionChoiceCard({
       options={actions.map((action, index) => ({
         key: String(index),
         label: action.label,
-        subtitle: action.title && action.title !== action.label ? action.title : undefined,
+        subtitle:
+          action.title && action.title !== action.label
+            ? action.title
+            : undefined,
         actionLabel: "Apri",
         tone: action.tone,
       }))}
@@ -1224,74 +1265,99 @@ function NoraQuickActionChoiceCard({
   );
 }
 
-function getGenericAssistantChoiceCard(msg: ChatMessage) {
+function normalizeChoiceTone(value: unknown): AssistantChoiceCardTone {
+  const raw = compactText(value);
+
+  if (raw === "positive" || raw === "danger") return raw;
+
+  return "default";
+}
+
+function getChoiceCardRaw(msg: ChatMessage) {
   const meta = msg.meta as Record<string, unknown> | undefined;
 
-  const raw =
-    meta?.assistantChoiceCard && typeof meta.assistantChoiceCard === "object"
-      ? (meta.assistantChoiceCard as Record<string, unknown>)
-      : meta?.noraChoiceCard && typeof meta.noraChoiceCard === "object"
-        ? (meta.noraChoiceCard as Record<string, unknown>)
-        : meta?.actionChoiceCard && typeof meta.actionChoiceCard === "object"
-          ? (meta.actionChoiceCard as Record<string, unknown>)
-          : null;
+  if (meta?.assistantChoiceCard && typeof meta.assistantChoiceCard === "object") {
+    return meta.assistantChoiceCard as AssistantChoiceCardMeta;
+  }
 
-  if (!raw) return null;
+  if (meta?.noraChoiceCard && typeof meta.noraChoiceCard === "object") {
+    return meta.noraChoiceCard as AssistantChoiceCardMeta;
+  }
+
+  if (meta?.actionChoiceCard && typeof meta.actionChoiceCard === "object") {
+    return meta.actionChoiceCard as AssistantChoiceCardMeta;
+  }
+
+  return null;
+}
+
+type NormalizedAssistantChoiceOption = {
+  key: string;
+  label: string;
+  subtitle?: string;
+  badge?: string;
+  actionLabel: string;
+  tone: AssistantChoiceCardTone;
+  target?: string;
+  quickReply?: string;
+};
+
+function isNormalizedAssistantChoiceOption(
+  value: NormalizedAssistantChoiceOption | null,
+): value is NormalizedAssistantChoiceOption {
+  return value !== null;
+}
+
+function getGenericAssistantChoiceCard(msg: ChatMessage) {
+  const raw = getChoiceCardRaw(msg);
+
+  if (!raw || typeof raw !== "object") return null;
 
   const rawOptions = Array.isArray(raw.options) ? raw.options : [];
 
   const options = rawOptions
-    .map((item, index) => {
+    .map((item, index): NormalizedAssistantChoiceOption | null => {
       if (!item || typeof item !== "object") return null;
 
-      const row = item as Record<string, unknown>;
-      const label = compactText(row.label || row.name || row.title);
-      const target = compactText(row.target || row.href || row.url);
-      const quickReply = compactText(row.quickReply || row.reply || row.message);
-      const key = target || quickReply || compactText(row.key) || String(index + 1);
+      const row = item as AssistantChoiceCardOptionMeta;
+      const label = compactTextMax(row.label || row.name || row.title, 120);
+      const target = compactTextMax(row.target || row.href || row.url, 260);
+      const quickReply = compactTextMax(
+        row.quickReply || row.reply || row.message,
+        220,
+      );
 
-      if (!label || !key) return null;
+      if (!label || (!target && !quickReply)) return null;
 
-      const toneRaw = compactText(row.tone);
-      const tone =
-        toneRaw === "positive" || toneRaw === "danger"
-          ? toneRaw
-          : "default";
+      const fallbackKey = compactTextMax(row.key, 120);
+      const keySeed = target || quickReply || fallbackKey || label;
+      const key = `${index}:${keySeed}`;
 
       return {
         key,
         label,
-        subtitle: compactText(row.subtitle || row.description || row.detail),
-        badge: compactText(row.badge || row.type || row.kind),
-        actionLabel: compactText(row.actionLabel) || (target ? "Apri" : "Scegli"),
-        tone,
-        target,
-        quickReply,
+        subtitle:
+          compactTextMax(row.subtitle || row.description || row.detail, 180) ||
+          undefined,
+        badge:
+          compactTextMax(row.badge || row.type || row.kind, 60) || undefined,
+        actionLabel:
+          compactTextMax(row.actionLabel, 40) || (target ? "Apri" : "Scegli"),
+        tone: normalizeChoiceTone(row.tone),
+        target: target || undefined,
+        quickReply: quickReply || undefined,
       };
     })
-    .filter(
-      (
-        item,
-      ): item is {
-        key: string;
-        label: string;
-        subtitle: string;
-        badge: string;
-        actionLabel: string;
-        tone: "default" | "positive" | "danger";
-        target: string;
-        quickReply: string;
-      } => Boolean(item),
-    )
+    .filter(isNormalizedAssistantChoiceOption)
     .slice(0, 10);
 
   if (!options.length) return null;
 
   return {
-    title: compactText(raw.title) || "Scegli cosa aprire",
+    title: compactTextMax(raw.title, 120) || "Scegli cosa aprire",
     subtitle:
-      compactText(raw.subtitle) ||
-      "Nora ha trovato più opzioni: scegli quella giusta e continuo da lì.",
+      compactTextMax(raw.subtitle, 220) ||
+      "Ho trovato più opzioni. Scegli quella giusta e continuo da lì.",
     options,
   };
 }
@@ -1333,10 +1399,7 @@ function NoraGenericAssistantChoiceCard({
 
         if (option.quickReply) {
           onSendQuickReplyAction(option.quickReply);
-          return;
         }
-
-        onSendQuickReplyAction(key);
       }}
     />
   );
@@ -1999,8 +2062,13 @@ export default function AssistantWidgetChatBody({
           const hasWhatsAppRecipientRichCard =
             isAssistantNormal && getWhatsAppRecipientCandidates(msg).length > 0;
 
+          const hasGenericAssistantChoiceCard =
+            isAssistantNormal && Boolean(getGenericAssistantChoiceCard(msg));
+
           const whatsappRecipientCtaActions =
-            isAssistantNormal && !hasWhatsAppRecipientRichCard
+            isAssistantNormal &&
+            !hasWhatsAppRecipientRichCard &&
+            !hasGenericAssistantChoiceCard
               ? buildWhatsAppRecipientCtaActions({
                   msg,
                   onSendQuickReplyAction,
@@ -2015,12 +2083,13 @@ export default function AssistantWidgetChatBody({
                 })
               : [];
 
-          const menuOperationalCtaActions = isAssistantNormal
-            ? buildMenuOperationalCtaActions({
-                msg,
-                onSendQuickReplyAction,
-              })
-            : [];
+          const menuOperationalCtaActions =
+            isAssistantNormal && !hasGenericAssistantChoiceCard
+              ? buildMenuOperationalCtaActions({
+                  msg,
+                  onSendQuickReplyAction,
+                })
+              : [];
 
           const hasMenuOperationalRichCard = menuOperationalCtaActions.length >= 2;
 

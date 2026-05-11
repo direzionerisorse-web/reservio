@@ -25,7 +25,10 @@ import {
   detectWhatsAppBridgeIntent,
   readPendingWhatsAppMessage,
 } from "./assistant_whatsapp_action_bridge";
-import { buildWhatsAppRecipientChoiceCard } from "./assistant_choice_card";
+import {
+  buildOperationalChoiceCard,
+  buildWhatsAppRecipientChoiceCard,
+} from "./assistant_choice_card";
 
 import {
   resolveWhatsAppRecipientCandidates,
@@ -703,6 +706,45 @@ function buildStaffShortageDirectAnswer(args?: {
   ].join("\n");
 }
 
+function buildStaffShortageOperationalChoiceCard() {
+  return buildOperationalChoiceCard({
+    title: "Come vuoi proseguire?",
+    subtitle: "Posso trasformarla subito nella versione più utile per il servizio.",
+    options: [
+      {
+        label: "Spiegalo al responsabile",
+        subtitle: "Versione chiara da dare a chi coordina la sala.",
+        badge: "Sala",
+        quickReply: "spiegalo al responsabile di sala",
+        actionLabel: "Prepara",
+        tone: "positive",
+      },
+      {
+        label: "Versione WhatsApp",
+        subtitle: "Testo breve da mandare alla squadra.",
+        badge: "Staff",
+        quickReply: "versione WhatsApp",
+        actionLabel: "Prepara",
+      },
+      {
+        label: "Più breve",
+        subtitle: "Sintesi secca per decidere subito.",
+        badge: "Breve",
+        quickReply: "più breve",
+        actionLabel: "Accorcia",
+      },
+      {
+        label: "Mandala su WhatsApp",
+        subtitle: "Scelgo il destinatario e preparo WhatsApp.",
+        badge: "Invio",
+        quickReply: "mandala su WhatsApp",
+        actionLabel: "Invia",
+        tone: "positive",
+      },
+    ],
+  });
+}
+
 function isComplaintReplyContinuationContext(args: {
   previousUserMessage?: string | null;
   lastAssistantLead?: string | null;
@@ -882,6 +924,45 @@ function buildCustomerComplaintDirectAnswer(args: {
     "- soluzione concreta, anche piccola;",
     "- controllo finale: qualcuno torna al tavolo dopo 5 minuti.",
   ].join("\n");
+}
+
+function buildCustomerComplaintOperationalChoiceCard() {
+  return buildOperationalChoiceCard({
+    title: "Come vuoi usarla?",
+    subtitle: "Scegli la versione giusta e Nora continua da lì.",
+    options: [
+      {
+        label: "Versione WhatsApp",
+        subtitle: "Testo pronto da mandare al cliente dopo la serata.",
+        badge: "Cliente",
+        quickReply: "versione WhatsApp",
+        actionLabel: "Prepara",
+        tone: "positive",
+      },
+      {
+        label: "Più breve",
+        subtitle: "Risposta corta, utile se vuoi chiuderla al volo.",
+        badge: "Breve",
+        quickReply: "più breve",
+        actionLabel: "Accorcia",
+      },
+      {
+        label: "Più elegante",
+        subtitle: "Tono più delicato e premium.",
+        badge: "Premium",
+        quickReply: "più elegante",
+        actionLabel: "Rifinisci",
+      },
+      {
+        label: "Mandala su WhatsApp",
+        subtitle: "Scelgo il destinatario e preparo l’apertura di WhatsApp.",
+        badge: "Invio",
+        quickReply: "mandala su WhatsApp",
+        actionLabel: "Invia",
+        tone: "positive",
+      },
+    ],
+  });
 }
 
 function isReservationLikeUserMessage(message: string) {
@@ -2097,11 +2178,11 @@ export async function runAssistantOperatorV7(
           data: nextFlowData,
         },
         assistantChoiceCard:
-  resolved.status === "candidates"
-    ? buildWhatsAppRecipientChoiceCard({
-        audienceHint: recipientKind === "manual" ? null : recipientKind,
-      })
-    : undefined,
+          resolved.status === "candidates"
+            ? buildWhatsAppRecipientChoiceCard({
+                audienceHint: recipientKind === "manual" ? null : recipientKind,
+              })
+            : undefined,
         whatsappRecipientResolution: {
           status: resolved.status,
           candidate: resolved.status === "open" ? resolved.candidate : undefined,
@@ -2264,6 +2345,70 @@ export async function runAssistantOperatorV7(
     };
   }
 
+    if (isCustomerComplaintResponseMessage(normalizedUserMessage)) {
+    const answer = buildCustomerComplaintDirectAnswer({
+      variant: "base",
+    });
+
+    const pendingMessageToSend = buildPendingWhatsAppMessagePayload({
+      text: buildCustomerComplaintDirectAnswer({
+        variant: "whatsapp",
+      }),
+      source: "customer_complaint",
+      audienceHint: "customer",
+    });
+
+    const flowData = {
+      topic: "customer_complaint",
+      operationalTopic: "customer_complaint",
+      lastAnswerKind: "customer_complaint",
+      variant: "base",
+      pendingMessageToSend,
+    };
+
+    const reply = buildReply(answer, { type: "none" }, {
+      intent: localParsed,
+      assistantChoiceCard: buildCustomerComplaintOperationalChoiceCard(),
+      uiContext: effective.uiContext
+        ? {
+            pathname: effective.uiContext.pathname,
+            pageKey: effective.uiContext.pageKey,
+            moduleKey: effective.uiContext.moduleKey,
+            source: effective.uiContext.source,
+            inputMode: effective.uiContext.inputMode,
+            docTitle: effective.uiContext.doc?.title || null,
+            docSection: effective.uiContext.doc?.section || null,
+          }
+        : null,
+      flowSuggested: {
+        type: "generic_operational_support",
+        step: 1,
+        data: flowData,
+      },
+    });
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step: 1,
+        data: flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
   const complaintContinuationVariant = getCustomerComplaintContinuationVariant({
     message: normalizedUserMessage,
     previousUserMessage,
@@ -2289,9 +2434,9 @@ export async function runAssistantOperatorV7(
       variant: complaintContinuationVariant,
       pendingMessageToSend,
     };
-
     const reply = buildReply(answer, { type: "none" }, {
       intent: localParsed,
+      assistantChoiceCard: buildCustomerComplaintOperationalChoiceCard(),
       uiContext: effective.uiContext
         ? {
             pathname: effective.uiContext.pathname,
@@ -2305,6 +2450,7 @@ export async function runAssistantOperatorV7(
         : null,
       flowSuggested: {
         type: "generic_operational_support",
+        step: 1,
         data: flowData,
       },
     });
@@ -2392,6 +2538,7 @@ export async function runAssistantOperatorV7(
 
     const reply = buildReply(answer, { type: "none" }, {
       intent: localParsed,
+      assistantChoiceCard: buildStaffShortageOperationalChoiceCard(),
       uiContext: effective.uiContext
         ? {
             pathname: effective.uiContext.pathname,
@@ -2405,6 +2552,7 @@ export async function runAssistantOperatorV7(
         : null,
       flowSuggested: {
         type: "generic_operational_support",
+        step: 1,
         data: flowData,
       },
     });

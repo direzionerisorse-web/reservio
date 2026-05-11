@@ -1,3 +1,4 @@
+// components/assistant-widget/AssistantMessageBubble.tsx
 "use client";
 
 import type { ReactNode } from "react";
@@ -15,22 +16,24 @@ import { formatMessageTime } from "./ui-helpers";
 
 export type FeedbackRating = -1 | 0 | 1;
 
-export interface MessageBubbleProps {
-  role: "user" | "assistant";
-  isSystem?: boolean;
-  children: any;
-  showFeedback?: boolean;
-  feedbackValue?: FeedbackRating;
-  onFeedback?: (rating: FeedbackRating) => void;
-  ctaLabel?: string;
-  onCtaClick?: () => void;
- ctaActions?: Array<{
+export type MessageBubbleCtaAction = {
   label: string;
   title?: string;
   icon?: "spreadsheet" | "document" | "print";
   tone?: "default" | "positive" | "danger";
   onClick: () => void;
-}>;
+};
+
+export interface MessageBubbleProps {
+  role: "user" | "assistant";
+  isSystem?: boolean;
+  children: ReactNode;
+  showFeedback?: boolean;
+  feedbackValue?: FeedbackRating;
+  onFeedback?: (rating: FeedbackRating) => void;
+  ctaLabel?: string;
+  onCtaClick?: () => void;
+  ctaActions?: MessageBubbleCtaAction[];
   timestamp?: number;
   restaurantName?: string;
   cleanAssistantTextForDisplay?: (input: string) => string;
@@ -70,6 +73,7 @@ function cleanReadableText(value: string) {
 function trimTrailingUrlPunctuation(url: string) {
   const trimmed = String(url || "").trim();
   const match = trimmed.match(/^(.+?)([.,;:!?)]*)$/);
+
   return {
     url: match?.[1] || trimmed,
     trailing: match?.[2] || "",
@@ -107,7 +111,9 @@ function renderInlineAssistantText(text: string) {
 
   while ((match = markdownLinkPattern.exec(raw)) !== null) {
     if (match.index > lastIndex) {
-      parts.push(...renderPlainTextWithBareUrls(raw.slice(lastIndex, match.index)));
+      parts.push(
+        ...renderPlainTextWithBareUrls(raw.slice(lastIndex, match.index)),
+      );
     }
 
     const label = String(match[1] || "").replace(/\*\*/g, "").trim();
@@ -225,6 +231,25 @@ function AssistantReadableText({ value }: { value: string }) {
   );
 }
 
+function getCtaActionIcon(action: MessageBubbleCtaAction) {
+  if (action.icon === "print") return Printer;
+  if (action.icon === "document") return FileText;
+
+  return FileSpreadsheet;
+}
+
+function getCtaActionToneClass(action: MessageBubbleCtaAction) {
+  if (action.tone === "positive") {
+    return "border-emerald-500/45 bg-emerald-50/90 text-emerald-800 hover:border-emerald-600/70 hover:bg-emerald-100 hover:text-emerald-950";
+  }
+
+  if (action.tone === "danger") {
+    return "border-rose-400/45 bg-rose-50/90 text-rose-700 hover:border-rose-500/70 hover:bg-rose-100 hover:text-rose-900";
+  }
+
+  return "border-[#d1bfa6]/60 bg-white/48 text-slate-700 hover:bg-white/75 hover:text-slate-950";
+}
+
 export function MessageBubble({
   role,
   isSystem = false,
@@ -331,34 +356,23 @@ export function MessageBubble({
                     </button>
                   ) : null}
 
-                  {visibleCtaActions.map((action) => {
-  const Icon =
-    action.icon === "print"
-      ? Printer
-      : action.icon === "document"
-        ? FileText
-        : FileSpreadsheet;
+                  {visibleCtaActions.map((action, index) => {
+                    const Icon = getCtaActionIcon(action);
+                    const toneClass = getCtaActionToneClass(action);
 
-  const toneClass =
-    action.tone === "positive"
-      ? "border-emerald-500/45 bg-emerald-50/90 text-emerald-800 hover:border-emerald-600/70 hover:bg-emerald-100 hover:text-emerald-950"
-      : action.tone === "danger"
-        ? "border-rose-400/45 bg-rose-50/90 text-rose-700 hover:border-rose-500/70 hover:bg-rose-100 hover:text-rose-900"
-        : "border-[#d1bfa6]/60 bg-white/48 text-slate-700 hover:bg-white/75 hover:text-slate-950";
-
-  return (
-    <button
-      key={action.label}
-      type="button"
-      onClick={action.onClick}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition-all ${toneClass}`}
-      title={action.title || action.label}
-    >
-      <Icon className="h-3 w-3" />
-      <span>{action.label}</span>
-    </button>
-  );
-})}
+                    return (
+                      <button
+                        key={`${action.label}-${index}`}
+                        type="button"
+                        onClick={action.onClick}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition-all ${toneClass}`}
+                        title={action.title || action.label}
+                      >
+                        <Icon className="h-3 w-3" />
+                        <span>{action.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <span />
