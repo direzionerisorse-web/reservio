@@ -25,6 +25,7 @@ import {
   detectWhatsAppBridgeIntent,
   readPendingWhatsAppMessage,
 } from "./assistant_whatsapp_action_bridge";
+import { buildWhatsAppRecipientChoiceCard } from "./assistant_choice_card";
 
 import {
   resolveWhatsAppRecipientCandidates,
@@ -2095,6 +2096,12 @@ export async function runAssistantOperatorV7(
           step: resolved.status === "open" ? 3 : 2,
           data: nextFlowData,
         },
+        assistantChoiceCard:
+  resolved.status === "candidates"
+    ? buildWhatsAppRecipientChoiceCard({
+        audienceHint: recipientKind === "manual" ? null : recipientKind,
+      })
+    : undefined,
         whatsappRecipientResolution: {
           status: resolved.status,
           candidate: resolved.status === "open" ? resolved.candidate : undefined,
@@ -2128,7 +2135,7 @@ export async function runAssistantOperatorV7(
     };
   }
 
-  const whatsappBridge = detectWhatsAppBridgeIntent({
+    const whatsappBridge = detectWhatsAppBridgeIntent({
     message: normalizedUserMessage,
     activeFlow: currentActiveFlow,
   });
@@ -2138,18 +2145,25 @@ export async function runAssistantOperatorV7(
       pendingMessage: whatsappBridge.pendingMessage,
     });
 
-    const reply = buildReply(answer, { type: "none" }, {
-      intent: localParsed,
-      flowSuggested: {
-        type: "generic_operational_support",
-        step: 1,
-        data: {
-          topic: "whatsapp_recipient_selection",
-          pendingMessageToSend: whatsappBridge.pendingMessage,
-          whatsappRecipientCandidates: [],
+    const reply = buildReply(
+      answer,
+      { type: "none" },
+      {
+        intent: localParsed,
+        assistantChoiceCard: buildWhatsAppRecipientChoiceCard({
+          audienceHint: whatsappBridge.pendingMessage.audienceHint,
+        }),
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: 1,
+          data: {
+            topic: "whatsapp_recipient_selection",
+            pendingMessageToSend: whatsappBridge.pendingMessage,
+            whatsappRecipientCandidates: [],
+          },
         },
       },
-    });
+    );
 
     setActiveFlow(
       {
@@ -2210,6 +2224,15 @@ export async function runAssistantOperatorV7(
           step: resolved.status === "open" ? 3 : 2,
           data: nextFlowData,
         },
+        assistantChoiceCard:
+  resolved.status === "candidates"
+    ? buildWhatsAppRecipientChoiceCard({
+        audienceHint:
+          whatsappBridge.recipientKind === "manual"
+            ? null
+            : whatsappBridge.recipientKind,
+      })
+    : undefined,
         whatsappRecipientResolution: {
           status: resolved.status,
           candidate: resolved.status === "open" ? resolved.candidate : undefined,
