@@ -102,11 +102,21 @@ function normalizeChoiceOption(
   };
 }
 
-function buildCockpitTableTarget(tableId?: string | null) {
-  const id = compactText(tableId, 120);
-  if (!id) return "";
+function buildFloorPlanTableTarget(args: {
+  tableId?: string | null;
+  reservationId?: string | null;
+}) {
+  const tableId = compactText(args.tableId, 120);
+  const reservationId = compactText(args.reservationId, 120);
 
-  return `/admin/cockpit-live?tableId=${encodeURIComponent(id)}`;
+  if (!tableId && !reservationId) return "";
+
+  const params = new URLSearchParams();
+
+  if (tableId) params.set("tableId", tableId);
+  if (reservationId) params.set("reservationId", reservationId);
+
+  return `/admin/tables/advanced-page?${params.toString()}`;
 }
 
 function buildReservationTarget(reservationId?: string | null) {
@@ -392,7 +402,11 @@ export function buildTableChoiceCard(args: {
       const phone = compactText(table.phone, 40);
       const reservationId = compactText(table.reservationId, 120);
       const target =
-        compactText(table.target, 260) || buildCockpitTableTarget(tableId);
+        compactText(table.target, 260) ||
+        buildFloorPlanTableTarget({
+          tableId,
+          reservationId: table.reservationId,
+        });
 
       const subtitle = [
         area,
@@ -424,7 +438,7 @@ export function buildTableChoiceCard(args: {
             .join(" "),
         actionLabel:
           compactText(table.actionLabel, 40) ||
-          (target ? "Apri tavolo" : "Scegli"),
+          (target ? "Apri in sala" : "Scegli"),
         tone: normalizeTone(table.tone),
       };
     }),
@@ -465,7 +479,10 @@ export function buildTableActionChoiceCard(args: {
   const reservationId = compactText(args.table.reservationId, 120);
   const customerId = compactText(args.table.customerId, 120);
 
-  const tableTarget = buildCockpitTableTarget(tableId);
+  const tableTarget = buildFloorPlanTableTarget({
+    tableId,
+    reservationId,
+  });
   const reservationTarget = buildReservationTarget(reservationId);
   const customerTarget = buildCustomerTarget(customerId);
 
@@ -489,7 +506,7 @@ export function buildTableActionChoiceCard(args: {
         : [tableNumber ? `tavolo ${tableNumber}` : tableName, area]
             .filter(Boolean)
             .join(" "),
-      actionLabel: "Apri tavolo",
+      actionLabel: "Apri in sala",
       tone: "positive",
     },
   ];
