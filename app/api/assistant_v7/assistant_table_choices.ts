@@ -120,21 +120,26 @@ function extractTableNumber(message: string): string {
   return "";
 }
 
-function extractAreaHint(message: string): string {
+function messageMentionsTableArea(args: {
+  message: string;
+  area?: string | null;
+}) {
+  const text = normalizeText(args.message);
+  const area = normalizeText(args.area);
+
+  if (!text || !area) return false;
+
+  return text.includes(area);
+}
+
+function messageLooksAreaScoped(message: string) {
   const text = normalizeText(message);
 
-  const knownAreas = [
-    "area bimbi",
-    "ristorante",
-    "fronte bar",
-    "piazzetta",
-    "chiosco",
-    "bouvette",
-    "sala",
-    "bar",
-  ];
-
-  return knownAreas.find((area) => text.includes(area)) || "";
+  return (
+    text.includes("area ") ||
+    text.includes("zona ") ||
+    text.includes("settore ")
+  );
 }
 
 function wantsFreeTables(message: string) {
@@ -264,25 +269,32 @@ function candidateMatchesMessage(
 ) {
   const text = normalizeText(message);
   const tableNumber = compactText(table.tableNumber, 40);
-  const area = normalizeText(table.area);
   const tableName = normalizeText(table.tableName);
   const reservationName = normalizeText(table.reservationName);
 
   if (!text) return true;
 
   const wantedNumber = extractTableNumber(message);
-  if (wantedNumber && tableNumber && wantedNumber === tableNumber) return true;
+  if (wantedNumber) {
+    return Boolean(tableNumber && wantedNumber === tableNumber);
+  }
 
-  const areaHint = extractAreaHint(message);
-  if (areaHint && area.includes(areaHint)) return true;
+  const areaScoped = messageLooksAreaScoped(message);
+  const areaMatched = messageMentionsTableArea({
+    message,
+    area: table.area,
+  });
+
+  if (areaScoped && !areaMatched) return false;
+
+  if (wantsFreeTables(message)) return isFreeStatus(table.status);
+  if (wantsOccupiedTables(message)) return !isFreeStatus(table.status);
 
   if (reservationName && text.includes(reservationName)) return true;
   if (tableName && text.includes(tableName)) return true;
+  if (areaMatched) return true;
 
-  if (wantsFreeTables(message) && isFreeStatus(table.status)) return true;
-  if (wantsOccupiedTables(message) && !isFreeStatus(table.status)) return true;
-
-  return !wantedNumber && !areaHint && !wantsFreeTables(message) && !wantsOccupiedTables(message);
+  return !areaScoped;
 }
 
 function sortTables(a: AssistantTableCandidate, b: AssistantTableCandidate) {
@@ -341,15 +353,14 @@ function buildSingleTableAnswer(table: AssistantTableCandidate) {
 }
 
 function buildNotFoundAnswer(message: string) {
-  const areaHint = extractAreaHint(message);
   const numberHint = extractTableNumber(message);
 
   if (numberHint) {
-    return `Non trovo un tavolo ${numberHint} sicuro. Prova con area e numero, per esempio: tavolo ${numberHint} ristorante.`;
+    return `Non trovo un tavolo ${numberHint} sicuro. Prova con area e numero del tavolo.`;
   }
 
-  if (areaHint) {
-    return `Non trovo tavoli compatibili in ${areaHint}. Posso controllare tutta la sala oppure un numero tavolo preciso.`;
+  if (messageLooksAreaScoped(message)) {
+    return "Non trovo tavoli compatibili in quell’area. Posso controllare tutta la sala oppure un numero tavolo preciso.";
   }
 
   return "Non trovo un tavolo sicuro con questi dati. Dimmi numero tavolo, area oppure se vuoi vedere i tavoli liberi.";

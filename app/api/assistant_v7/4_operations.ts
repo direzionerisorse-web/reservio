@@ -2308,21 +2308,21 @@ function filterTablesForMessage(args: {
     next = next.filter(tableLooksOccupied);
   }
 
-  const areaHints = [
-    "ristorante",
-    "fronte bar",
-    "area bimbi",
-    "piazzetta",
-    "chiosco",
-    "bouvette",
-    "bar",
-    "sala",
-  ];
+  const tenantAreaHint =
+    Array.from(
+      new Set(args.tables.map((table) => table.area).filter(Boolean)),
+    ).find((areaName) =>
+      tenantAreaNameMatchesMessage({
+        message: args.message,
+        areaName,
+      }),
+    ) || "";
 
-  const matchedArea = areaHints.find((area) => text.includes(area));
-  if (matchedArea) {
+  if (tenantAreaHint) {
+    const normalizedTenantAreaHint = normalizeTableChoiceText(tenantAreaHint);
+
     next = next.filter((table) =>
-      normalizeTableChoiceText(table.area).includes(matchedArea),
+      normalizeTableChoiceText(table.area).includes(normalizedTenantAreaHint),
     );
   }
 
@@ -3228,24 +3228,65 @@ async function fetchTenantAreaNames(args: {
     .filter(Boolean);
 }
 
+function escapeTenantAreaRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isGenericTenantAreaName(areaName: string) {
+  const normalized = normalizeOperationalCheckText(areaName);
+
+  return (
+    normalized === "sala" ||
+    normalized === "bar" ||
+    normalized === "ristorante" ||
+    normalized === "locale"
+  );
+}
+
+function tenantAreaNameMatchesMessage(args: {
+  message: string;
+  areaName: string;
+}) {
+  const text = normalizeOperationalCheckText(args.message);
+  const area = normalizeOperationalCheckText(args.areaName);
+
+  if (!text || !area) return false;
+
+  if (!isGenericTenantAreaName(area)) {
+    return text.includes(area);
+  }
+
+  const escapedArea = escapeTenantAreaRegExp(area);
+
+  const explicitAreaPatterns = [
+    new RegExp(`\\barea\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\bzona\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\bsettore\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\breparto\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\bin\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\bnel\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\bnella\\s+${escapedArea}\\b`, "i"),
+    new RegExp(`\\ball?\\s+${escapedArea}\\b`, "i"),
+  ];
+
+  return explicitAreaPatterns.some((pattern) => pattern.test(text));
+}
+
 function matchTenantAreaHint(args: {
   message: string;
   areaNames: string[];
 }) {
-  const text = normalizeOperationalCheckText(args.message);
-
   return (
-    args.areaNames.find((areaName) => {
-      const normalizedArea = normalizeOperationalCheckText(areaName);
-      if (!normalizedArea) return false;
-
-      return (
-        text.includes(normalizedArea) ||
-        normalizedArea.includes(text)
-      );
-    }) || ""
+    args.areaNames.find((areaName) =>
+      tenantAreaNameMatchesMessage({
+        message: args.message,
+        areaName,
+      }),
+    ) || ""
   );
 }
+
+
 
 async function fetchTodayUnassignedReservations(args: {
   restaurantId?: string | null;
