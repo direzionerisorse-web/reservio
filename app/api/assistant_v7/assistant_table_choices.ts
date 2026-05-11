@@ -403,6 +403,22 @@ function buildNotFoundAnswer(message: string) {
   return "Non trovo un tavolo sicuro con questi dati. Dimmi numero tavolo, area oppure se vuoi vedere i tavoli liberi.";
 }
 
+function buildTableMapTarget(table: AssistantTableCandidate) {
+  const params = new URLSearchParams();
+
+  if (table.areaId) params.set("areaId", String(table.areaId));
+  if (table.id) params.set("tableId", String(table.id));
+  if (table.reservationId) {
+    params.set("reservationId", String(table.reservationId));
+  }
+
+  const query = params.toString();
+
+  return query
+    ? `/admin/tables/advanced-page?${query}`
+    : "/admin/tables/advanced-page";
+}
+
 function buildTableCandidateCard(candidates: AssistantTableCandidate[]) {
   return buildTableChoiceCard({
     title: "Quale tavolo apriamo?",
@@ -413,12 +429,14 @@ function buildTableCandidateCard(candidates: AssistantTableCandidate[]) {
       tableNumber: table.tableNumber,
       tableName: table.tableName,
       area: table.area,
+      areaId: table.areaId,
       status: table.status,
       pax: table.pax,
       time: table.reservationTime,
       customerName: table.reservationName,
       phone: table.reservationPhone,
       reservationId: table.reservationId,
+      target: buildTableMapTarget(table),
       quickReply: String(index + 1),
       actionLabel: "Apri tavolo",
       tone: index === 0 ? "positive" : "default",
@@ -442,7 +460,9 @@ function buildSingleTableActionCard(table: AssistantTableCandidate) {
     },
     includeCheckout: !isFreeStatus(table.status),
     includeReservation: Boolean(table.reservationId),
-    includeCustomer: Boolean(table.customerId || table.reservationName || table.reservationPhone),
+    includeCustomer: Boolean(
+      table.customerId || table.reservationName || table.reservationPhone,
+    ),
     includeWhatsApp: Boolean(table.reservationPhone),
   });
 }
