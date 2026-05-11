@@ -1373,17 +1373,89 @@ function isCustomerDirectoryRequest(message: string) {
 
   return textHasAny(text, [
     "quanti",
+    "quante",
     "conteggio",
     "conta",
     "numero",
     "cerca",
     "cerchi",
+    "cercami",
     "trovami",
     "trova",
     "fammi vedere",
     "mostra",
+    "mostrami",
     "apri",
     "vedere",
+    "elenco",
+    "lista",
+    "elenchi",
+    "elencami",
+    "dammi",
+    "dai",
+  ]);
+}
+
+function isCustomerDirectoryListRequest(message: string) {
+  const text = normalizeCustomerDirectoryText(message);
+  if (!text) return false;
+
+  return (
+    isCustomerDirectoryRequest(message) &&
+    textHasAny(text, [
+      "elenco",
+      "lista",
+      "elenchi",
+      "elencami",
+      "fammi vedere",
+      "mostra",
+      "mostrami",
+      "vedere",
+      "dammi",
+      "dai",
+    ])
+  );
+}
+
+function isCustomerDirectoryActiveFlow(
+  activeFlow: ReturnType<typeof getActiveFlow>,
+) {
+  const data =
+    activeFlow?.data && typeof activeFlow.data === "object"
+      ? (activeFlow.data as Record<string, unknown>)
+      : {};
+
+  return String(data.topic || "") === "customer_directory";
+}
+
+function isCustomerDirectoryListFollowup(args: {
+  message: string;
+  activeFlow: ReturnType<typeof getActiveFlow>;
+  previousUserMessage?: string | null;
+}) {
+  const text = normalizeCustomerDirectoryText(args.message);
+  if (!text) return false;
+
+  const activeDirectory = isCustomerDirectoryActiveFlow(args.activeFlow);
+  const previousDirectory = isCustomerDirectoryRequest(
+    args.previousUserMessage || "",
+  );
+
+  if (!activeDirectory && !previousDirectory) return false;
+
+  return textHasAny(text, [
+    "me li elenchi",
+    "li elenchi",
+    "elencali",
+    "elencameli",
+    "fammi la lista",
+    "fammi vedere",
+    "vediamoli",
+    "mostrameli",
+    "lista",
+    "elenco",
+    "sì",
+    "si",
   ]);
 }
 
@@ -1491,6 +1563,46 @@ async function countCustomersDirectory(args: {
   return count;
 }
 
+async function listCustomersDirectory(args: {
+  restaurantId?: string | null;
+  limit?: number;
+}): Promise<NoraCustomerChoiceRow[]> {
+  const restaurantId = String(args.restaurantId || "").trim();
+  const limit = Math.max(1, Math.min(args.limit ?? 20, 30));
+
+  if (!restaurantId) return [];
+
+  const db = getDbClientOrNull();
+  if (!db) return [];
+
+  const selectColumns = [
+    "id",
+    "restaurant_id",
+    "phone",
+    "email",
+    "name",
+    "surname",
+    "first_name",
+    "last_name",
+    "full_name",
+  ].join(",");
+
+  const { data, error } = await db
+    .from("customers")
+    .select(selectColumns)
+    .eq("restaurant_id", restaurantId)
+    .limit(limit);
+
+  if (error || !Array.isArray(data)) return [];
+
+  return data
+    .map((row: Record<string, unknown>) => normalizeCustomerDirectoryRow(row))
+    .filter(
+      (customer: NoraCustomerChoiceRow | null): customer is NoraCustomerChoiceRow =>
+        Boolean(customer),
+    );
+}
+
 async function searchCustomersDirectory(args: {
   restaurantId?: string | null;
   hint: string;
@@ -1555,6 +1667,38 @@ async function searchCustomersDirectory(args: {
   return results.slice(0, 10);
 }
 
+function buildCustomerDirectoryListAnswer(args: {
+  customers: NoraCustomerChoiceRow[];
+  totalCount?: number | null;
+}) {
+  const customers = args.customers.slice(0, 20);
+  const total =
+    typeof args.totalCount === "number" && Number.isFinite(args.totalCount)
+      ? args.totalCount
+      : customers.length;
+
+  if (!customers.length) {
+    return "In rubrica non vedo clienti da elencare in questo momento.";
+  }
+
+  const intro =
+    total === 1
+      ? "In rubrica ho trovato 1 cliente."
+      : `In rubrica ho trovato ${total} clienti.`;
+
+  const lines = customers.map((customer, index) => {
+    const contacts = [customer.phone, customer.email].filter(Boolean).join(" · ");
+    return `${index + 1}. ${customer.label}${contacts ? ` — ${contacts}` : ""}`;
+  });
+
+  const tail =
+    total > customers.length
+      ? `\n\nTi mostro i primi ${customers.length}. Dimmi nome, telefono o email e lo apro subito.`
+      : "";
+
+  return [intro, "", ...lines, tail].join("\n").trim();
+}
+
 function buildCustomerDirectoryChoiceCard(customers: NoraCustomerChoiceRow[]) {
   return buildCustomerChoiceCard({
     title: "Quale cliente vuoi aprire?",
@@ -1574,8 +1718,17 @@ async function handleCustomerDirectoryChoice(args: {
   message: string;
   parsed: ParsedIntent;
   restaurantId?: string | null;
+  activeFlow: ReturnType<typeof getActiveFlow>;
+  previousUserMessage?: string | null;
 }): Promise<AssistantReply | null> {
-  if (!isCustomerDirectoryRequest(args.message)) return null;
+  const isDirectDirectoryRequest = isCustomerDirectoryRequest(args.message);
+  const isListFollowup = isCustomerDirectoryListFollowup({
+    message: args.message,
+    activeFlow: args.activeFlow,
+    previousUserMessage: args.previousUserMessage,
+  });
+
+  if (!isDirectDirectoryRequest && !isListFollowup) return null;
 
   const restaurantId = String(args.restaurantId || "").trim();
 
@@ -1590,7 +1743,10 @@ async function handleCustomerDirectoryChoice(args: {
     );
   }
 
-  if (isCustomerDirectoryCountRequest(args.message)) {
+  const shouldListCustomers =
+    isCustomerDirectoryListRequest(args.message) || isListFollowup;
+
+  if (isCustomerDirectoryCountRequest(args.message) && !shouldListCustomers) {
     const count = await countCustomersDirectory({ restaurantId });
 
     if (typeof count !== "number") {
@@ -1612,6 +1768,52 @@ async function handleCustomerDirectoryChoice(args: {
       {
         intent: args.parsed,
         customerDirectoryCount: count,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: 1,
+          data: {
+            topic: "customer_directory",
+            lastCustomerDirectoryAction: "count",
+            canListCustomers: true,
+            customerDirectoryCount: count,
+          },
+        },
+      },
+    );
+  }
+
+  if (shouldListCustomers) {
+    const [customers, count] = await Promise.all([
+      listCustomersDirectory({
+        restaurantId,
+        limit: 20,
+      }),
+      countCustomersDirectory({ restaurantId }),
+    ]);
+
+    return buildReply(
+      buildCustomerDirectoryListAnswer({
+        customers,
+        totalCount: count,
+      }),
+      { type: "none" },
+      {
+        intent: args.parsed,
+        customerDirectoryList: customers,
+        customerDirectoryCount: count,
+        assistantChoiceCard: customers.length
+          ? buildCustomerDirectoryChoiceCard(customers)
+          : undefined,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: 2,
+          data: {
+            topic: "customer_directory",
+            lastCustomerDirectoryAction: "list",
+            customerDirectoryCount: count,
+            customerDirectoryList: customers,
+          },
+        },
       },
     );
   }
@@ -1625,6 +1827,14 @@ async function handleCustomerDirectoryChoice(args: {
       {
         intent: args.parsed,
         customerDirectoryNeedsHint: true,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: 1,
+          data: {
+            topic: "customer_directory",
+            lastCustomerDirectoryAction: "search_hint_missing",
+          },
+        },
       },
     );
   }
@@ -1642,6 +1852,15 @@ async function handleCustomerDirectoryChoice(args: {
         intent: args.parsed,
         customerDirectorySearchEmpty: true,
         customerDirectorySearchHint: hint,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: 1,
+          data: {
+            topic: "customer_directory",
+            lastCustomerDirectoryAction: "search_empty",
+            customerDirectorySearchHint: hint,
+          },
+        },
       },
     );
   }
@@ -1660,6 +1879,16 @@ async function handleCustomerDirectoryChoice(args: {
         customerDirectorySearchHint: hint,
         customerDirectoryResult: customer,
         assistantChoiceCard: buildCustomerDirectoryChoiceCard(customers),
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: 2,
+          data: {
+            topic: "customer_directory",
+            lastCustomerDirectoryAction: "search",
+            customerDirectorySearchHint: hint,
+            customerDirectoryResults: customers,
+          },
+        },
       },
     );
   }
@@ -1672,6 +1901,16 @@ async function handleCustomerDirectoryChoice(args: {
       customerDirectorySearchHint: hint,
       customerDirectoryResults: customers,
       assistantChoiceCard: buildCustomerDirectoryChoiceCard(customers),
+      flowSuggested: {
+        type: "generic_operational_support",
+        step: 2,
+        data: {
+          topic: "customer_directory",
+          lastCustomerDirectoryAction: "search",
+          customerDirectorySearchHint: hint,
+          customerDirectoryResults: customers,
+        },
+      },
     },
   );
 }
@@ -3003,9 +3242,33 @@ export async function runAssistantOperatorV7(
     message: normalizedUserMessage,
     parsed: localParsed,
     restaurantId: effective.restaurantId ?? null,
+    activeFlow: currentActiveFlow,
+    previousUserMessage,
   });
 
   if (customerDirectoryReply) {
+    setActiveFlow(
+      customerDirectoryReply.meta?.flowSuggested &&
+        typeof customerDirectoryReply.meta.flowSuggested === "object" &&
+        customerDirectoryReply.meta.flowSuggested.type &&
+        customerDirectoryReply.meta.flowSuggested.type !== "none"
+        ? {
+            type: String(customerDirectoryReply.meta.flowSuggested.type),
+            step:
+              typeof customerDirectoryReply.meta.flowSuggested.step === "number"
+                ? customerDirectoryReply.meta.flowSuggested.step
+                : 1,
+            data:
+              customerDirectoryReply.meta.flowSuggested.data &&
+              typeof customerDirectoryReply.meta.flowSuggested.data === "object"
+                ? customerDirectoryReply.meta.flowSuggested.data
+                : {},
+          }
+        : null,
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
     return {
       reply: customerDirectoryReply,
       brain: {
