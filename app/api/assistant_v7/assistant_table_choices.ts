@@ -201,6 +201,68 @@ function wantsOccupiedTables(message: string) {
   );
 }
 
+function isTableCountMessage(message: string) {
+  const text = normalizeText(message);
+
+  if (!text) return false;
+
+  const hasCountSignal =
+    text.includes("quanti") ||
+    text.includes("quante") ||
+    text.includes("conteggio") ||
+    text.includes("conta") ||
+    text.includes("numero") ||
+    text.includes("totale");
+
+  const hasTableSignal =
+    text.includes("tavolo") ||
+    text.includes("tavoli") ||
+    text.includes("table");
+
+  return hasCountSignal && hasTableSignal;
+}
+
+function buildTableCountAnswer(args: {
+  candidates: AssistantTableCandidate[];
+  message: string;
+}) {
+  const total = args.candidates.length;
+  const free = args.candidates.filter((table) => isFreeStatus(table.status)).length;
+  const occupied = total - free;
+
+  const areaNames = Array.from(
+    new Set(
+      args.candidates
+        .map((table) => compactText(table.area, 80))
+        .filter(Boolean),
+    ),
+  );
+
+  const areaLabel =
+    areaNames.length === 1 ? ` in ${areaNames[0]}` : "";
+
+  if (wantsFreeTables(args.message)) {
+    return total === 1
+      ? `Vedo 1 tavolo libero${areaLabel}.`
+      : `Vedo ${total} tavoli liberi${areaLabel}.`;
+  }
+
+  if (wantsOccupiedTables(args.message)) {
+    return total === 1
+      ? `Vedo 1 tavolo occupato${areaLabel}.`
+      : `Vedo ${total} tavoli occupati${areaLabel}.`;
+  }
+
+  return [
+    total === 1
+      ? `Vedo 1 tavolo${areaLabel}.`
+      : `Vedo ${total} tavoli${areaLabel}.`,
+    "",
+    `Liberi: ${free}`,
+    `Occupati/prenotati/in servizio: ${occupied}`,
+  ].join("\n");
+}
+
 function normalizeStatusLabel(status?: string | null) {
   const value = normalizeText(status);
 
@@ -352,7 +414,7 @@ function buildTableSelectionAnswer(candidates: AssistantTableCandidate[]) {
     "",
     "Scegli quello giusto:",
     "",
-    ...candidates.slice(0, 8).map((table, index) => {
+    ...candidates.map((table, index) => {
       const bits = [
         table.area,
         table.reservationTime,
@@ -424,7 +486,7 @@ function buildTableCandidateCard(candidates: AssistantTableCandidate[]) {
     title: "Quale tavolo apriamo?",
     subtitle:
       "Ho trovato più tavoli compatibili. Scegli quello giusto e continuo da lì.",
-    tables: candidates.slice(0, 8).map((table, index) => ({
+    tables: candidates.map((table, index) => ({
       tableId: table.id,
       tableNumber: table.tableNumber,
       tableName: table.tableName,
@@ -652,10 +714,9 @@ export async function resolveAssistantTableChoices(
     tables: normalizedTables,
   });
 
-  const matches = enrichedTables
-    .filter((table) => candidateMatchesMessage(table, message))
-    .sort(sortTables)
-    .slice(0, 8);
+ const matches = enrichedTables
+  .filter((table) => candidateMatchesMessage(table, message))
+  .sort(sortTables);
 
   if (!matches.length) {
     return {
@@ -665,6 +726,20 @@ export async function resolveAssistantTableChoices(
       assistantChoiceCard: null,
     };
   }
+
+  if (isTableCountMessage(message)) {
+  return {
+    status: "candidates",
+    answer: buildTableCountAnswer({
+      candidates: matches,
+      message,
+    }),
+    candidates: matches,
+    assistantChoiceCard: matches.length
+      ? buildTableCandidateCard(matches)
+      : null,
+  };
+}
 
   if (matches.length === 1) {
     const table = matches[0];
