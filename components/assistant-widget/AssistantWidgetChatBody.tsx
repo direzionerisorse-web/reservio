@@ -1061,6 +1061,122 @@ function buildWhatsAppRecipientCtaActions(args: {
   });
 }
 
+function NoraChoiceListCard({
+  title,
+  subtitle,
+  options,
+  onChooseAction,
+}: {
+  title: string;
+  subtitle?: string;
+  options: Array<{
+    key: string;
+    label: string;
+    subtitle?: string;
+    badge?: string;
+    actionLabel?: string;
+  }>;
+  onChooseAction: (key: string) => void;
+}) {
+  if (!options.length) return null;
+
+  return (
+    <div className="ml-10 max-w-[76%] overflow-hidden rounded-[26px] border border-[#e7d6bd]/60 bg-[linear-gradient(180deg,rgba(255,252,246,0.99),rgba(238,248,241,0.98))] text-slate-950 shadow-[0_22px_52px_rgba(0,0,0,0.22)]">
+      <div className="border-b border-[#e2d2bb]/70 bg-[linear-gradient(135deg,rgba(20,83,68,0.12),rgba(188,138,72,0.10))] px-4 py-3.5">
+        <div className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-emerald-800">
+          Scelta rapida
+        </div>
+
+        <div className="mt-1 text-[17px] font-black tracking-[-0.01em] text-slate-950">
+          {title}
+        </div>
+
+        {subtitle ? (
+          <p className="mt-1 text-[12.5px] leading-5 text-slate-600">
+            {subtitle}
+          </p>
+        ) : null}
+      </div>
+
+      <div className="divide-y divide-[#e2d2bb]/70">
+        {options.map((option, index) => (
+          <div
+            key={option.key}
+            className="grid gap-3 px-4 py-3 sm:grid-cols-[1fr_auto] sm:items-center"
+          >
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[12px] font-black text-emerald-800">
+                  {index + 1}
+                </span>
+
+                <span className="truncate text-[14px] font-black text-slate-950">
+                  {option.label}
+                </span>
+
+                {option.badge ? (
+                  <span className="rounded-full bg-slate-900/5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-600">
+                    {option.badge}
+                  </span>
+                ) : null}
+              </div>
+
+              {option.subtitle ? (
+                <div className="mt-1 text-[12px] leading-5 text-slate-600">
+                  {option.subtitle}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 sm:justify-end">
+              <button
+                type="button"
+                onClick={() => onChooseAction(option.key)}
+                className="rounded-full border border-emerald-700/22 bg-emerald-700 px-3 py-1.5 text-[12px] font-bold text-white shadow-[0_10px_22px_rgba(16,185,129,0.18)] transition hover:bg-emerald-800"
+              >
+                {option.actionLabel || "Scegli"}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function NoraWhatsAppRecipientChoiceCard({
+  msg,
+  onSendQuickReplyAction,
+}: {
+  msg: ChatMessage;
+  onSendQuickReplyAction: (text: string) => void;
+}) {
+  const candidates = getWhatsAppRecipientCandidates(msg);
+
+  if (!candidates.length) return null;
+
+  return (
+    <NoraChoiceListCard
+      title="A chi mando il messaggio?"
+      subtitle="Scegli il contatto giusto e continuo da lì."
+      options={candidates.map((candidate) => {
+        const number = candidate.index + 1;
+        const confidence =
+          candidate.confidence === "medium" ? "Da confermare" : "";
+
+        return {
+          key: String(number),
+          label: candidate.label,
+          subtitle: candidate.subtitle,
+          badge: confidence,
+          actionLabel: "Usa questo",
+        };
+      })}
+      onChooseAction={onSendQuickReplyAction}
+    />
+  );
+}
+
 function shouldShowEventPaxInlineForm(msg: ChatMessage) {
   if (msg.role !== "assistant" || msg.kind !== "normal") return false;
 
@@ -1715,12 +1831,16 @@ export default function AssistantWidgetChatBody({
               (getEventMenuListForCard(msg).length > 0 &&
                 !getEventMenuLibraryMeta(msg)?.menu));
 
-          const whatsappRecipientCtaActions = isAssistantNormal
-            ? buildWhatsAppRecipientCtaActions({
-                msg,
-                onSendQuickReplyAction,
-              })
-            : [];
+          const hasWhatsAppRecipientRichCard =
+            isAssistantNormal && getWhatsAppRecipientCandidates(msg).length > 0;
+
+          const whatsappRecipientCtaActions =
+            isAssistantNormal && !hasWhatsAppRecipientRichCard
+              ? buildWhatsAppRecipientCtaActions({
+                  msg,
+                  onSendQuickReplyAction,
+                })
+              : [];
 
           const eventMenuLibraryCtaActions =
             isAssistantNormal && !hasEventMenuRichCard
@@ -1849,6 +1969,13 @@ export default function AssistantWidgetChatBody({
                 <NoraEventMenuCard
                   msg={msg}
                   onNavigateAction={onNavigateAction}
+                  onSendQuickReplyAction={onSendQuickReplyAction}
+                />
+              ) : null}
+
+              {isAssistantNormal ? (
+                <NoraWhatsAppRecipientChoiceCard
+                  msg={msg}
                   onSendQuickReplyAction={onSendQuickReplyAction}
                 />
               ) : null}
