@@ -103,16 +103,19 @@ function normalizeChoiceOption(
 }
 
 function buildFloorPlanTableTarget(args: {
+  areaId?: string | null;
   tableId?: string | null;
   reservationId?: string | null;
 }) {
+  const areaId = compactText(args.areaId, 120);
   const tableId = compactText(args.tableId, 120);
   const reservationId = compactText(args.reservationId, 120);
 
-  if (!tableId && !reservationId) return "";
+  if (!areaId && !tableId && !reservationId) return "";
 
   const params = new URLSearchParams();
 
+  if (areaId) params.set("areaId", areaId);
   if (tableId) params.set("tableId", tableId);
   if (reservationId) params.set("reservationId", reservationId);
 
@@ -218,8 +221,7 @@ export function buildAssistantChoiceCard(args: {
     .map((option): AssistantChoiceCardOption | null =>
       normalizeChoiceOption(option),
     )
-    .filter((option): option is AssistantChoiceCardOption => option !== null)
-    .slice(0, 10);
+    .filter((option): option is AssistantChoiceCardOption => option !== null);
 
   if (!options.length) return null;
 
@@ -253,8 +255,7 @@ export function buildAssistantEntityChoiceCard(args: {
         entity.kind,
       ),
     )
-    .filter((option): option is AssistantChoiceCardOption => option !== null)
-    .slice(0, 10);
+    .filter((option): option is AssistantChoiceCardOption => option !== null);
 
   if (!options.length) return null;
 
@@ -370,6 +371,7 @@ export function buildTableChoiceCard(args: {
     tableNumber?: string | number | null;
     tableName?: string | null;
     area?: string | null;
+    areaId?: string | null;
     status?: string | null;
     pax?: string | number | null;
     time?: string | null;
@@ -395,6 +397,7 @@ export function buildTableChoiceCard(args: {
         tableNumber: table.tableNumber,
       });
       const area = compactText(table.area, 80);
+      const areaId = compactText(table.areaId, 120);
       const status = normalizeTableStatusLabel(table.status);
       const pax = compactText(table.pax, 20);
       const time = compactText(table.time, 20);
@@ -404,8 +407,9 @@ export function buildTableChoiceCard(args: {
       const target =
         compactText(table.target, 260) ||
         buildFloorPlanTableTarget({
+          areaId,
           tableId,
-          reservationId: table.reservationId,
+          reservationId,
         });
 
       const subtitle = [
@@ -453,6 +457,7 @@ export function buildTableActionChoiceCard(args: {
     tableNumber?: string | number | null;
     tableName?: string | null;
     area?: string | null;
+    areaId?: string | null;
     status?: string | null;
     pax?: string | number | null;
     customerName?: string | null;
@@ -472,6 +477,7 @@ export function buildTableActionChoiceCard(args: {
     tableNumber: args.table.tableNumber,
   });
   const area = compactText(args.table.area, 80);
+  const areaId = compactText(args.table.areaId, 120);
   const status = normalizeTableStatusLabel(args.table.status);
   const pax = compactText(args.table.pax, 20);
   const customerName = compactText(args.table.customerName, 120);
@@ -480,6 +486,7 @@ export function buildTableActionChoiceCard(args: {
   const customerId = compactText(args.table.customerId, 120);
 
   const tableTarget = buildFloorPlanTableTarget({
+    areaId,
     tableId,
     reservationId,
   });

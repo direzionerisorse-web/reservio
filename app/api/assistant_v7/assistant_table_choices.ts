@@ -238,8 +238,7 @@ function buildTableCountAnswer(args: {
     ),
   );
 
-  const areaLabel =
-    areaNames.length === 1 ? ` in ${areaNames[0]}` : "";
+  const areaLabel = areaNames.length === 1 ? ` in ${areaNames[0]}` : "";
 
   if (wantsFreeTables(args.message)) {
     return total === 1
@@ -261,6 +260,22 @@ function buildTableCountAnswer(args: {
     `Liberi: ${free}`,
     `Occupati/prenotati/in servizio: ${occupied}`,
   ].join("\n");
+}
+
+function buildNoMatchingStatusAnswer(message: string) {
+  if (wantsOccupiedTables(message)) {
+    return messageLooksAreaScoped(message)
+      ? "Non vedo tavoli occupati in quell’area."
+      : "Non vedo tavoli occupati in questo momento.";
+  }
+
+  if (wantsFreeTables(message)) {
+    return messageLooksAreaScoped(message)
+      ? "Non vedo tavoli liberi in quell’area."
+      : "Non vedo tavoli liberi in questo momento.";
+  }
+
+  return buildNotFoundAnswer(message);
 }
 
 function normalizeStatusLabel(status?: string | null) {
@@ -340,7 +355,10 @@ function mergeReservationData(
   const adults = readSafeNumber(reservation?.adults);
   const children = readSafeNumber(reservation?.children);
   const computedPax =
-    pax ?? ((adults ?? 0) + (children ?? 0) > 0 ? (adults ?? 0) + (children ?? 0) : null);
+    pax ??
+    ((adults ?? 0) + (children ?? 0) > 0
+      ? (adults ?? 0) + (children ?? 0)
+      : null);
 
   return {
     ...table,
@@ -513,6 +531,7 @@ function buildSingleTableActionCard(table: AssistantTableCandidate) {
       tableNumber: table.tableNumber,
       tableName: table.tableName,
       area: table.area,
+      areaId: table.areaId,
       status: table.status,
       pax: table.pax,
       customerName: table.reservationName,
@@ -664,21 +683,19 @@ export async function resolveAssistantTableChoices(
   const normalizedMessage = normalizeText(message);
   const asksForSelectedTableAction =
     hasPreviousCandidates &&
-    (
-      normalizedMessage.includes("tavolo selezionato") ||
+    (normalizedMessage.includes("tavolo selezionato") ||
       normalizedMessage.includes("quello selezionato") ||
       normalizedMessage.includes("quel tavolo") ||
       normalizedMessage.includes("scrivi al cliente") ||
       normalizedMessage.includes("modifica prenotazione") ||
-      normalizedMessage.includes("libera tavolo")
-    );
+      normalizedMessage.includes("libera tavolo"));
 
   if (asksForSelectedTableAction) {
     return {
       status: "candidates",
       answer:
         "Prima scegli il tavolo giusto dalla lista, poi preparo l’azione su quel tavolo.",
-      candidates: previousCandidates.slice(0, 8),
+      candidates: previousCandidates,
       assistantChoiceCard: buildTableCandidateCard(previousCandidates),
     };
   }
@@ -714,32 +731,30 @@ export async function resolveAssistantTableChoices(
     tables: normalizedTables,
   });
 
- const matches = enrichedTables
-  .filter((table) => candidateMatchesMessage(table, message))
-  .sort(sortTables);
+  const matches = enrichedTables
+    .filter((table) => candidateMatchesMessage(table, message))
+    .sort(sortTables);
 
-  if (!matches.length) {
+  if (isTableCountMessage(message)) {
     return {
-      status: "not_found",
-      answer: buildNotFoundAnswer(message),
-      candidates: [],
+      status: "candidates",
+      answer: buildTableCountAnswer({
+        candidates: matches,
+        message,
+      }),
+      candidates: matches,
       assistantChoiceCard: null,
     };
   }
 
-  if (isTableCountMessage(message)) {
-  return {
-    status: "candidates",
-    answer: buildTableCountAnswer({
-      candidates: matches,
-      message,
-    }),
-    candidates: matches,
-    assistantChoiceCard: matches.length
-      ? buildTableCandidateCard(matches)
-      : null,
-  };
-}
+  if (!matches.length) {
+    return {
+      status: "not_found",
+      answer: buildNoMatchingStatusAnswer(message),
+      candidates: [],
+      assistantChoiceCard: null,
+    };
+  }
 
   if (matches.length === 1) {
     const table = matches[0];
