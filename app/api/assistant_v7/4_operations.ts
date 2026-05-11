@@ -2742,6 +2742,38 @@ async function handleSelectedTableActionFlow(args: {
   return null;
 }
 
+function assistantTableCandidateToNoraTableRow(
+  candidate?: AssistantTableCandidate | null,
+): NoraTableChoiceRow | null {
+  if (!candidate) return null;
+
+  const id = String(candidate.id || "").trim();
+  const tableName = String(candidate.tableName || "").trim();
+  if (!id || !tableName) return null;
+
+  const tableNumber = String(candidate.tableNumber || "").trim();
+  const tableKey =
+    normalizeTableChoiceText(tableNumber || tableName).replace(
+      /^tavolo\s+/,
+      "",
+    ) || id.slice(0, 6);
+
+  return {
+    id,
+    label: tableName,
+    tableKey,
+    areaId: String(candidate.areaId || "").trim(),
+    area: String(candidate.area || "").trim() || "Area non indicata",
+    status: String(candidate.status || "").trim() || "stato non indicato",
+    pax:
+      typeof candidate.pax === "number" && Number.isFinite(candidate.pax)
+        ? candidate.pax
+        : null,
+    reservationId: String(candidate.reservationId || "").trim() || null,
+    customerName: String(candidate.reservationName || "").trim(),
+  };
+}
+
 function readAssistantTableCandidatesFromFlow(
   activeFlow: ReturnType<typeof getActiveFlow>,
 ): AssistantTableCandidate[] {
@@ -2844,7 +2876,7 @@ async function handleTableOperationalChoice(args: {
       ? (args.activeFlow.data as Record<string, unknown>)
       : {};
 
-      const assistantTableChoices = await resolveAssistantTableChoices({
+  const assistantTableChoices = await resolveAssistantTableChoices({
     db: getDbClientOrNull(),
     message: args.message,
     restaurantId: args.restaurantId ?? null,
@@ -2852,17 +2884,26 @@ async function handleTableOperationalChoice(args: {
   });
 
   if (assistantTableChoices.status !== "none") {
+    const selectedLegacyTable =
+      assistantTableChoices.status === "single"
+        ? assistantTableCandidateToNoraTableRow(
+            assistantTableChoices.selectedTable,
+          )
+        : null;
+
     return buildReply(
       assistantTableChoices.answer,
       { type: "none" },
       {
         intent: args.parsed,
-        assistantChoiceCard: assistantTableChoices.assistantChoiceCard || undefined,
+        assistantChoiceCard:
+          assistantTableChoices.assistantChoiceCard || undefined,
         tableChoicesFound: assistantTableChoices.candidates.length,
-        selectedTable:
+        selectedAssistantTable:
           assistantTableChoices.status === "single"
             ? assistantTableChoices.selectedTable
             : undefined,
+        selectedTable: selectedLegacyTable || undefined,
         flowSuggested:
           assistantTableChoices.status === "single" ||
           assistantTableChoices.status === "candidates"
@@ -2872,13 +2913,14 @@ async function handleTableOperationalChoice(args: {
                 data: {
                   topic:
                     assistantTableChoices.status === "single"
-                      ? "assistant_table_action"
+                      ? "table_action"
                       : "assistant_table_selection",
                   assistantTableCandidates: assistantTableChoices.candidates,
                   selectedAssistantTable:
                     assistantTableChoices.status === "single"
                       ? assistantTableChoices.selectedTable
                       : null,
+                  selectedTable: selectedLegacyTable,
                 },
               }
             : undefined,
