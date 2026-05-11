@@ -2063,6 +2063,11 @@ type NoraUnassignedReservationRow = {
   status: string;
 };
 
+type NoraUnassignedReservationFilters = {
+  areaHint: string;
+  timeHint: string;
+};
+
 function normalizeTableChoiceText(value: unknown) {
   return String(value || "")
     .toLowerCase()
@@ -3020,6 +3025,83 @@ function isUnassignedReservationRequest(message: string) {
   return hasReservationScope && hasUnassignedSignal && hasTableAssignmentScope;
 }
 
+function extractUnassignedReservationFilters(
+  message: string,
+): NoraUnassignedReservationFilters {
+  const text = normalizeOperationalCheckText(message);
+
+  const timeMatch =
+    text.match(/\b([01]?\d|2[0-3])[:. ]([0-5]\d)\b/) ||
+    text.match(/\balle\s+([01]?\d|2[0-3])[:. ]?([0-5]\d)?\b/);
+
+  const hour = timeMatch?.[1] ? String(timeMatch[1]).padStart(2, "0") : "";
+  const minute =
+    timeMatch?.[2] && /^\d{2}$/.test(timeMatch[2])
+      ? timeMatch[2]
+      : "";
+
+  const timeHint = hour ? (minute ? `${hour}:${minute}` : hour) : "";
+
+  const knownAreaHints = [
+    "area bimbi",
+    "fronte bar",
+    "ristorante",
+    "piazzetta",
+    "chiosco",
+    "bouvette",
+    "bar",
+    "sala",
+  ];
+
+  const areaHint =
+    knownAreaHints.find((area) => text.includes(area)) || "";
+
+  return {
+    areaHint,
+    timeHint,
+  };
+}
+
+function reservationMatchesUnassignedFilters(args: {
+  reservation: NoraUnassignedReservationRow;
+  filters: NoraUnassignedReservationFilters;
+}) {
+  const reservationArea = normalizeOperationalCheckText(args.reservation.area);
+  const reservationTime = String(args.reservation.time || "").trim();
+
+  const areaHint = normalizeOperationalCheckText(args.filters.areaHint);
+  const timeHint = String(args.filters.timeHint || "").trim();
+
+  if (areaHint && !reservationArea.includes(areaHint)) {
+    return false;
+  }
+
+  if (timeHint) {
+    if (timeHint.includes(":")) {
+      return reservationTime === timeHint;
+    }
+
+    return reservationTime.startsWith(`${timeHint}:`);
+  }
+
+  return true;
+}
+
+function buildUnassignedReservationFilterLabel(
+  filters: NoraUnassignedReservationFilters,
+) {
+  const bits = [
+    filters.areaHint ? `area ${filters.areaHint}` : "",
+    filters.timeHint
+      ? filters.timeHint.includes(":")
+        ? `ore ${filters.timeHint}`
+        : `fascia ${filters.timeHint}:00`
+      : "",
+  ].filter(Boolean);
+
+  return bits.join(" · ");
+}
+
 function normalizeUnassignedReservationRow(
   row: Record<string, unknown>,
 ): NoraUnassignedReservationRow | null {
@@ -3087,17 +3169,29 @@ function buildUnassignedReservationChoiceCard(
   });
 }
 
-function buildUnassignedReservationAnswer(
-  reservations: NoraUnassignedReservationRow[],
-) {
+function buildUnassignedReservationAnswer(args: {
+  reservations: NoraUnassignedReservationRow[];
+  filters?: NoraUnassignedReservationFilters;
+}) {
+  const reservations = args.reservations;
+  const filterLabel = args.filters
+    ? buildUnassignedReservationFilterLabel(args.filters)
+    : "";
+
   if (!reservations.length) {
-    return "Non vedo prenotazioni di oggi ancora senza tavolo.";
+    return filterLabel
+      ? `Non vedo prenotazioni di oggi ancora senza tavolo per ${filterLabel}.`
+      : "Non vedo prenotazioni di oggi ancora senza tavolo.";
   }
 
   const intro =
     reservations.length === 1
-      ? "Vedo 1 prenotazione di oggi ancora senza tavolo."
-      : `Vedo ${reservations.length} prenotazioni di oggi ancora senza tavolo.`;
+      ? filterLabel
+        ? `Vedo 1 prenotazione di oggi ancora senza tavolo per ${filterLabel}.`
+        : "Vedo 1 prenotazione di oggi ancora senza tavolo."
+      : filterLabel
+        ? `Vedo ${reservations.length} prenotazioni di oggi ancora senza tavolo per ${filterLabel}.`
+        : `Vedo ${reservations.length} prenotazioni di oggi ancora senza tavolo.`;
 
   const lines = reservations.slice(0, 8).map((reservation, index) => {
     const bits = [
@@ -3281,14 +3375,25 @@ async function handleUnassignedReservationChoice(args: {
     );
   }
 
-  const reservations = await fetchTodayUnassignedReservations({ restaurantId });
+  const filters = extractUnassignedReservationFilters(args.message);
+  const allReservations = await fetchTodayUnassignedReservations({ restaurantId });
+  const reservations = allReservations.filter((reservation) =>
+    reservationMatchesUnassignedFilters({
+      reservation,
+      filters,
+    }),
+  );
 
   return buildReply(
-    buildUnassignedReservationAnswer(reservations),
+    buildUnassignedReservationAnswer({
+      reservations,
+      filters,
+    }),
     { type: "none" },
     {
       intent: args.parsed,
       unassignedReservationCount: reservations.length,
+      unassignedReservationFilters: filters,
       assistantChoiceCard: reservations.length
         ? buildUnassignedReservationChoiceCard(reservations)
         : undefined,
