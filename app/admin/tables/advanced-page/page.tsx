@@ -1255,7 +1255,11 @@ export default function AdvancedFloorPlanPage() {
       setSettings((prev) => ({ ...prev, viewAll: false }));
     }
 
-    if (tableId) setSelectedTableId(tableId);
+    if (tableId) {
+      setSelectedTableId(tableId);
+      setActiveTableId(tableId);
+      setDrawerOpen(true);
+    }
 
     if (!tableId && tableNumber) {
       const tn = safeNum(tableNumber, NaN);
@@ -1432,6 +1436,45 @@ export default function AdvancedFloorPlanPage() {
     };
   };
 
+  const applyIncomingTableDeepLink = (enrichedTables: Table[]) => {
+    if (typeof window === "undefined") return;
+
+    const p = new URLSearchParams(window.location.search);
+    const urlAreaId = p.get("areaId");
+    const urlTableId = p.get("tableId");
+    const urlTableNumber = p.get("tableNumber");
+
+    let found: Table | null = null;
+
+    if (urlTableId) {
+      found = enrichedTables.find((x) => x.id === urlTableId) || null;
+    }
+
+    if (!found && urlTableNumber) {
+      const tn = safeNum(urlTableNumber, NaN);
+
+      if (Number.isFinite(tn)) {
+        const candidates = enrichedTables.filter((x) => x.table_number === tn);
+
+        found =
+          (urlAreaId
+            ? candidates.find((x) => x.area_id === urlAreaId)
+            : null) ||
+          candidates[0] ||
+          null;
+      }
+    }
+
+    if (!found) return;
+
+    setSelectedArea(urlAreaId || found.area_id);
+    setSettings((prev) => ({ ...prev, viewAll: false }));
+    setSelectedTableId(found.id);
+    setActiveTableId(found.id);
+    setDrawerOpen(true);
+    pendingSelectRef.current = null;
+  };
+
   const getRenderBoxForTable = useCallback(
     (t: Table) => {
       const baseW = Math.max(
@@ -1604,10 +1647,18 @@ export default function AdvancedFloorPlanPage() {
       );
       setTables(enriched);
 
+      applyIncomingTableDeepLink(enriched);
+
       if (pendingSelectRef.current?.tableNumber) {
         const tn = pendingSelectRef.current.tableNumber;
         const found = enriched.find((x) => x.table_number === tn);
-        if (found) setSelectedTableId(found.id);
+        if (found) {
+          setSelectedTableId(found.id);
+          setActiveTableId(found.id);
+          setDrawerOpen(true);
+          setSelectedArea(found.area_id);
+          setSettings((prev) => ({ ...prev, viewAll: false }));
+        }
         pendingSelectRef.current = null;
       }
     }
@@ -2071,7 +2122,6 @@ export default function AdvancedFloorPlanPage() {
         table_number: Number(t.table_number),
         ...(mustUpdateArea ? { area: targetAreaName } : {}),
       };
-      assignReservationToTableRef.current = assignReservationToTable;
 
       const expectedPrev =
         r.table_number == null ? null : Number(r.table_number);
@@ -2141,6 +2191,8 @@ export default function AdvancedFloorPlanPage() {
     }
   };
 
+  assignReservationToTableRef.current = assignReservationToTable;
+
   /**
    * ============================================================
    * FETCH DATA on mount
@@ -2190,10 +2242,18 @@ export default function AdvancedFloorPlanPage() {
           );
           setTables(enriched);
 
+          applyIncomingTableDeepLink(enriched);
+
           if (pendingSelectRef.current?.tableNumber) {
             const tn = pendingSelectRef.current.tableNumber;
             const found = enriched.find((x) => x.table_number === tn);
-            if (found) setSelectedTableId(found.id);
+            if (found) {
+              setSelectedTableId(found.id);
+              setActiveTableId(found.id);
+              setDrawerOpen(true);
+              setSelectedArea(found.area_id);
+              setSettings((prev) => ({ ...prev, viewAll: false }));
+            }
             pendingSelectRef.current = null;
           }
         }
