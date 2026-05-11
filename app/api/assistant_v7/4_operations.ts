@@ -2179,7 +2179,8 @@ export async function runAssistantOperatorV7(
         },
         assistantChoiceCard:
           resolved.status === "candidates"
-            ? buildWhatsAppRecipientChoiceCard({
+            ? resolved.assistantChoiceCard ||
+              buildWhatsAppRecipientChoiceCard({
                 audienceHint: recipientKind === "manual" ? null : recipientKind,
               })
             : undefined,
@@ -2306,14 +2307,15 @@ export async function runAssistantOperatorV7(
           data: nextFlowData,
         },
         assistantChoiceCard:
-  resolved.status === "candidates"
-    ? buildWhatsAppRecipientChoiceCard({
-        audienceHint:
-          whatsappBridge.recipientKind === "manual"
-            ? null
-            : whatsappBridge.recipientKind,
-      })
-    : undefined,
+          resolved.status === "candidates"
+            ? resolved.assistantChoiceCard ||
+              buildWhatsAppRecipientChoiceCard({
+                audienceHint:
+                  whatsappBridge.recipientKind === "manual"
+                    ? null
+                    : whatsappBridge.recipientKind,
+              })
+            : undefined,
         whatsappRecipientResolution: {
           status: resolved.status,
           candidate: resolved.status === "open" ? resolved.candidate : undefined,

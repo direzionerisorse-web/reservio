@@ -1,6 +1,10 @@
 // app/api/assistant_v7/assistant_whatsapp_contacts.ts
 // Risoluzione sicura dei destinatari WhatsApp per Nora.
 
+import {
+  buildAssistantChoiceCard,
+  type AssistantChoiceCard,
+} from "./assistant_choice_card";
 import type {
   PendingWhatsAppMessage,
   WhatsAppRecipientKind,
@@ -34,16 +38,19 @@ export type ResolveWhatsAppRecipientCandidatesResult =
       candidate: WhatsAppRecipientCandidate;
       whatsappUrl: string;
       candidates?: WhatsAppRecipientCandidate[];
+      assistantChoiceCard?: AssistantChoiceCard | null;
     }
   | {
       status: "candidates";
       answer: string;
       candidates: WhatsAppRecipientCandidate[];
+      assistantChoiceCard?: AssistantChoiceCard | null;
     }
   | {
       status: "not_found";
       answer: string;
       candidates?: WhatsAppRecipientCandidate[];
+      assistantChoiceCard?: AssistantChoiceCard | null;
     };
 
 function normalizeSearchText(input: unknown): string {
@@ -134,7 +141,10 @@ export function detectManualPhoneFromMessage(message: string): string | null {
   return null;
 }
 
-function extractRecipientHint(message: string, recipientKind: WhatsAppRecipientKind): string {
+function extractRecipientHint(
+  message: string,
+  recipientKind: WhatsAppRecipientKind,
+): string {
   const normalized = normalizeSearchText(message);
 
   const wordsToRemove = [
@@ -186,12 +196,17 @@ function extractRecipientHint(message: string, recipientKind: WhatsAppRecipientK
   return hint;
 }
 
-function candidateMatchesHint(candidate: WhatsAppRecipientCandidate, hint: string): boolean {
+function candidateMatchesHint(
+  candidate: WhatsAppRecipientCandidate,
+  hint: string,
+): boolean {
   const normalizedHint = normalizeSearchText(hint);
   if (!normalizedHint) return true;
 
   const haystack = normalizeSearchText(
-    [candidate.label, candidate.subtitle, candidate.kind, candidate.source].filter(Boolean).join(" "),
+    [candidate.label, candidate.subtitle, candidate.kind, candidate.source]
+      .filter(Boolean)
+      .join(" "),
   );
 
   return normalizedHint
@@ -200,7 +215,10 @@ function candidateMatchesHint(candidate: WhatsAppRecipientCandidate, hint: strin
     .every((part) => haystack.includes(part));
 }
 
-function roleMatchesRecipientKind(role: unknown, recipientKind: WhatsAppRecipientKind): boolean {
+function roleMatchesRecipientKind(
+  role: unknown,
+  recipientKind: WhatsAppRecipientKind,
+): boolean {
   const value = normalizeSearchText(role);
 
   if (recipientKind === "owner") {
@@ -272,6 +290,73 @@ function customerLabel(row: any): string {
 
 function teamLabel(row: any): string {
   return safeText(row?.full_name || row?.name || row?.email || "Contatto team", 120);
+}
+
+function candidateKindBadge(candidate: WhatsAppRecipientCandidate): string {
+  if (candidate.kind === "customer") return "Cliente";
+  if (candidate.kind === "manager") return "Sala";
+  if (candidate.kind === "owner") return "Direzione";
+  if (candidate.kind === "staff" || candidate.kind === "team") return "Staff";
+  if (candidate.kind === "table") return "Tavolo";
+  if (candidate.kind === "manual") return "Manuale";
+
+  return "Contatto";
+}
+
+function candidateActionLabel(candidate: WhatsAppRecipientCandidate): string {
+  if (candidate.kind === "customer") return "Scrivi";
+  if (candidate.kind === "manager") return "Scrivi";
+  if (candidate.kind === "owner") return "Scrivi";
+  if (candidate.kind === "staff" || candidate.kind === "team") return "Scrivi";
+
+  return "Usa";
+}
+
+function maskedPhoneForDisplay(phone: unknown): string {
+  const clean = String(phone || "").replace(/\D/g, "");
+  if (!clean) return "";
+
+  const withoutPrefix =
+    clean.startsWith("39") && clean.length > 10 ? clean.slice(2) : clean;
+
+  if (withoutPrefix.length <= 5) return withoutPrefix;
+
+  return `${withoutPrefix.slice(0, 3)}…${withoutPrefix.slice(-3)}`;
+}
+
+function contactSubtitle(candidate: WhatsAppRecipientCandidate): string {
+  const parts = [
+    safeText(candidate.subtitle, 90),
+    maskedPhoneForDisplay(candidate.phone),
+  ].filter(Boolean);
+
+  return parts.join(" · ");
+}
+
+export function buildWhatsAppContactCandidateChoiceCard(
+  candidates: WhatsAppRecipientCandidate[],
+): AssistantChoiceCard | null {
+  const safeCandidates = Array.isArray(candidates)
+    ? candidates
+        .filter((candidate) => candidate && candidate.phone && candidate.label)
+        .slice(0, 8)
+    : [];
+
+  if (!safeCandidates.length) return null;
+
+  return buildAssistantChoiceCard({
+    title: "Quale contatto uso?",
+    subtitle:
+      "Ho trovato più contatti compatibili. Scegli quello giusto e preparo WhatsApp.",
+    options: safeCandidates.map((candidate, index) => ({
+      label: candidate.label || `Contatto ${index + 1}`,
+      subtitle: contactSubtitle(candidate),
+      badge: candidateKindBadge(candidate),
+      quickReply: String(index + 1),
+      actionLabel: candidateActionLabel(candidate),
+      tone: index === 0 && candidate.confidence === "high" ? "positive" : "default",
+    })),
+  });
 }
 
 async function searchCustomers(args: {
@@ -350,7 +435,15 @@ async function searchTeamMembers(args: {
   const { db, restaurantId, hint, recipientKind } = args;
   if (!db || !restaurantId) return [];
 
-  const selectColumns = ["id", "restaurant_id", "full_name", "name", "email", "phone", "role"].join(",");
+  const selectColumns = [
+    "id",
+    "restaurant_id",
+    "full_name",
+    "name",
+    "email",
+    "phone",
+    "role",
+  ].join(",");
 
   const { data, error } = await db
     .from("restaurant_members")
@@ -386,9 +479,15 @@ async function searchTeamMembers(args: {
     };
 
     const matchesRole = roleMatchesRecipientKind(role, recipientKind);
-    const matchesName = normalizedHint ? candidateMatchesHint(candidate, normalizedHint) : true;
+    const matchesName = normalizedHint
+      ? candidateMatchesHint(candidate, normalizedHint)
+      : true;
 
-    if (recipientKind === "manager" || recipientKind === "owner" || recipientKind === "staff") {
+    if (
+      recipientKind === "manager" ||
+      recipientKind === "owner" ||
+      recipientKind === "staff"
+    ) {
       if (matchesRole || matchesName) return [candidate];
       return [];
     }
@@ -558,6 +657,7 @@ export async function resolveWhatsAppRecipientCandidates(
       status: "candidates",
       answer: buildWhatsAppCandidateSelectionAnswer(candidates),
       candidates,
+      assistantChoiceCard: buildWhatsAppContactCandidateChoiceCard(candidates),
     };
   }
 
