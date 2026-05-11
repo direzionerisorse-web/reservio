@@ -856,6 +856,7 @@ export default function AdvancedFloorPlanPage() {
   }, []);
 
   const pendingSelectRef = useRef<{ tableNumber: number } | null>(null);
+  const incomingReservationDeepLinkHandledRef = useRef(false);
 
   /**
    * ============================================================
@@ -1249,6 +1250,7 @@ export default function AdvancedFloorPlanPage() {
     const areaId = p.get("areaId");
     const tableId = p.get("tableId");
     const tableNumber = p.get("tableNumber");
+    const reservationId = p.get("reservationId");
 
     if (areaId) {
       setSelectedArea(areaId);
@@ -1259,6 +1261,11 @@ export default function AdvancedFloorPlanPage() {
       setSelectedTableId(tableId);
       setActiveTableId(tableId);
       setDrawerOpen(true);
+    }
+
+    if (reservationId) {
+      setQuickAssignResId(reservationId);
+      setDockOpen(true);
     }
 
     if (!tableId && tableNumber) {
@@ -1352,6 +1359,39 @@ export default function AdvancedFloorPlanPage() {
       setReservationsById(byId);
       setReservationsByKey(byKey);
       setTodayReservations(list);
+
+      if (
+        typeof window !== "undefined" &&
+        !incomingReservationDeepLinkHandledRef.current
+      ) {
+        const incomingReservationId = new URLSearchParams(
+          window.location.search,
+        ).get("reservationId");
+
+        if (incomingReservationId) {
+          incomingReservationDeepLinkHandledRef.current = true;
+
+          const incomingReservation = byId[incomingReservationId] || null;
+
+          if (incomingReservation) {
+            setQuickAssignResId(incomingReservationId);
+            setDockOpen(true);
+
+            flashQuickMsg(
+              "info",
+              `Pronta: ${incomingReservation.time || "—"} · ${
+                incomingReservation.name || "Ospite"
+              }. Tocca il tavolo giusto per assegnarla.`,
+            );
+          } else {
+            setQuickAssignResId(null);
+            flashQuickMsg(
+              "err",
+              "Prenotazione non trovata tra quelle di oggi.",
+            );
+          }
+        }
+      }
     } catch (e) {
       console.error("Errore loadTodayReservations:", e);
     }
@@ -1443,6 +1483,12 @@ export default function AdvancedFloorPlanPage() {
     const urlAreaId = p.get("areaId");
     const urlTableId = p.get("tableId");
     const urlTableNumber = p.get("tableNumber");
+    const urlReservationId = p.get("reservationId");
+
+    if (urlReservationId) {
+      setQuickAssignResId(urlReservationId);
+      setDockOpen(true);
+    }
 
     let found: Table | null = null;
 

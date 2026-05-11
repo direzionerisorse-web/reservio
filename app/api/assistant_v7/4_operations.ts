@@ -1183,6 +1183,46 @@ function textHasAny(text: string, needles: string[]) {
   return needles.some((needle) => text.includes(needle));
 }
 
+function readHumanChoiceIndex(message: string): number | null {
+  const text = normalizeOperationalCheckText(message);
+  if (!text) return null;
+
+  const numeric = text.match(/\b(\d{1,2})\b/);
+  if (numeric?.[1]) {
+    const n = Number(numeric[1]);
+    if (Number.isFinite(n) && n > 0) return n - 1;
+  }
+
+  const ordinalMap: Record<string, number> = {
+    primo: 0,
+    prima: 0,
+    secondo: 1,
+    seconda: 1,
+    terzo: 2,
+    terza: 2,
+    quarto: 3,
+    quarta: 3,
+    quinto: 4,
+    quinta: 4,
+    sesto: 5,
+    sesta: 5,
+    settimo: 6,
+    settima: 6,
+    ottavo: 7,
+    ottava: 7,
+    nono: 8,
+    nona: 8,
+    decimo: 9,
+    decima: 9,
+  };
+
+  for (const [word, index] of Object.entries(ordinalMap)) {
+    if (text.includes(word)) return index;
+  }
+
+  return null;
+}
+
 function detectReservationOperationalIntentLocally(args: {
   userMessage: string;
   parsed: ParsedIntent;
@@ -1699,6 +1739,55 @@ function buildCustomerDirectoryListAnswer(args: {
   return [intro, "", ...lines, tail].join("\n").trim();
 }
 
+function readCustomerDirectoryCandidatesFromFlow(
+  activeFlow: ReturnType<typeof getActiveFlow>,
+): NoraCustomerChoiceRow[] {
+  const data =
+    activeFlow?.data && typeof activeFlow.data === "object"
+      ? (activeFlow.data as Record<string, unknown>)
+      : {};
+
+  const raw =
+    Array.isArray(data.customerDirectoryList)
+      ? data.customerDirectoryList
+      : Array.isArray(data.customerDirectoryResults)
+        ? data.customerDirectoryResults
+        : [];
+
+  return raw
+    .map((item) =>
+      item && typeof item === "object"
+        ? normalizeCustomerDirectoryRow(item as Record<string, unknown>)
+        : null,
+    )
+    .filter(
+      (customer: NoraCustomerChoiceRow | null): customer is NoraCustomerChoiceRow =>
+        Boolean(customer),
+    );
+}
+
+function pickCustomerFromSelectionMessage(args: {
+  message: string;
+  candidates: NoraCustomerChoiceRow[];
+}) {
+  const index = readHumanChoiceIndex(args.message);
+  if (index != null) {
+    return args.candidates[index] || null;
+  }
+
+  const normalized = normalizeCustomerDirectoryText(args.message);
+  if (!normalized) return null;
+
+  return (
+    args.candidates.find((customer) => {
+      const haystack = normalizeCustomerDirectoryText(
+        `${customer.label} ${customer.phone} ${customer.email}`,
+      );
+      return haystack.includes(normalized);
+    }) || null
+  );
+}
+
 function buildCustomerDirectoryChoiceCard(customers: NoraCustomerChoiceRow[]) {
   return buildCustomerChoiceCard({
     title: "Quale cliente vuoi aprire?",
@@ -1727,6 +1816,42 @@ async function handleCustomerDirectoryChoice(args: {
     activeFlow: args.activeFlow,
     previousUserMessage: args.previousUserMessage,
   });
+
+  const customerCandidates = readCustomerDirectoryCandidatesFromFlow(
+    args.activeFlow,
+  );
+
+  const pickedCustomer =
+    customerCandidates.length > 0
+      ? pickCustomerFromSelectionMessage({
+          message: args.message,
+          candidates: customerCandidates,
+        })
+      : null;
+
+  if (pickedCustomer) {
+    return buildReply(
+      `Ti apro ${pickedCustomer.label}.`,
+      {
+        type: "navigate",
+        target: pickedCustomer.target,
+      },
+      {
+        intent: args.parsed,
+        customerDirectoryPicked: pickedCustomer,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step: 3,
+          data: {
+            topic: "customer_directory",
+            lastCustomerDirectoryAction: "open",
+            selectedCustomer: pickedCustomer,
+            customerDirectoryList: customerCandidates,
+          },
+        },
+      },
+    );
+  }
 
   if (!isDirectDirectoryRequest && !isListFollowup) return null;
 
@@ -2197,18 +2322,44 @@ async function fetchTableChoices(args: {
   const db = getDbClientOrNull();
   if (!db) return [];
 
-  const { data, error } = await db
-    .from("table_occupancy")
-    .select("*")
-    .eq("restaurant_id", restaurantId)
-    .limit(80);
+  const [{ data: tablesData, error: tablesError }, { data: areasData }] =
+    await Promise.all([
+      db
+        .from("table_occupancy")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .order("table_number", { ascending: true })
+        .limit(120),
+      db
+        .from("restaurant_areas")
+        .select("id,name")
+        .eq("restaurant_id", restaurantId),
+    ]);
 
-  if (error || !Array.isArray(data)) {
+  if (tablesError || !Array.isArray(tablesData)) {
     return [];
   }
 
-  return data
-    .map((row: Record<string, unknown>) => normalizeTableRow(row))
+  const areaNameById = new Map<string, string>();
+
+  if (Array.isArray(areasData)) {
+    for (const area of areasData) {
+      const id = String(area?.id || "").trim();
+      const name = String(area?.name || "").trim();
+      if (id && name) areaNameById.set(id, name);
+    }
+  }
+
+  return tablesData
+    .map((row: Record<string, unknown>) => {
+      const areaId = String(row.area_id || "").trim();
+      const areaName = areaNameById.get(areaId);
+
+      return normalizeTableRow({
+        ...row,
+        area_name: areaName || row.area_name || row.area || "",
+      });
+    })
     .filter((table: NoraTableChoiceRow | null): table is NoraTableChoiceRow =>
       Boolean(table),
     );
@@ -2219,13 +2370,18 @@ function buildTableSelectionChoiceCard(tables: NoraTableChoiceRow[]) {
     title: "Quale tavolo vuoi aprire?",
     subtitle: "Ne ho trovati più di uno. Scegli quello giusto e continuo da lì.",
     tables: tables.map((table, index) => ({
+      tableId: table.id,
+      tableNumber: table.tableKey,
       tableName: table.label,
       area: table.area,
       status: table.status,
       pax: table.pax,
+      customerName: table.customerName,
+      reservationId: table.reservationId,
+      target: buildTableMapTarget(table),
       badge: `Scelta ${index + 1}`,
       quickReply: String(index + 1),
-      actionLabel: "Scegli",
+      actionLabel: "Apri in sala",
       tone: tableLooksFree(table) ? "positive" : "default",
     })),
   });
@@ -2236,6 +2392,7 @@ function buildTableMapTarget(table: NoraTableChoiceRow) {
 
   if (table.areaId) params.set("areaId", table.areaId);
   if (table.id) params.set("tableId", table.id);
+  if (table.reservationId) params.set("reservationId", table.reservationId);
 
   const query = params.toString();
 
@@ -2260,11 +2417,11 @@ function buildSingleTableActionChoiceCard(table: NoraTableChoiceRow) {
       .join(" · "),
     options: [
       {
-        label: "Vai al tavolo",
-        subtitle: "Apre la mappa tavoli direttamente su questo tavolo.",
-        badge: "Mappa",
+        label: "Apri in sala",
+        subtitle: "Apre la sala direttamente su questo tavolo.",
+        badge: "Sala",
         target: buildTableMapTarget(table),
-        quickReply: `vai al tavolo ${tableRef}`,
+        quickReply: `apri in sala ${tableRef}`,
         actionLabel: "Apri",
         tone: "positive",
       },
@@ -2591,21 +2748,32 @@ function pickTableFromSelectionMessage(args: {
   message: string;
   candidates: NoraTableChoiceRow[];
 }) {
-  const raw = String(args.message || "").trim();
-  const numeric = raw.match(/^(\d{1,2})$/);
+  const index = readHumanChoiceIndex(args.message);
 
-  if (numeric) {
-    const index = Number(numeric[1]) - 1;
+  if (index != null) {
     return args.candidates[index] || null;
   }
 
-  const normalized = normalizeTableChoiceText(raw);
+  const normalized = normalizeTableChoiceText(args.message);
   if (!normalized) return null;
 
+  const labelHint = extractTableLabelHint(args.message);
+
+  if (labelHint) {
+    return (
+      args.candidates.find((table) =>
+        tableMatchesExactHint(table, labelHint),
+      ) || null
+    );
+  }
+
   return (
-    args.candidates.find((table) =>
-      normalizeTableChoiceText(table.label).includes(normalized),
-    ) || null
+    args.candidates.find((table) => {
+      const haystack = normalizeTableChoiceText(
+        `${table.label} ${table.tableKey} ${table.area} ${table.status}`,
+      );
+      return haystack.includes(normalized);
+    }) || null
   );
 }
 
