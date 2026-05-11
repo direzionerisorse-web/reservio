@@ -33,6 +33,11 @@ import {
 } from "./assistant_choice_card";
 
 import {
+  resolveAssistantTableChoices,
+  type AssistantTableCandidate,
+} from "./assistant_table_choices";
+
+import {
   resolveWhatsAppRecipientCandidates,
   type WhatsAppRecipientCandidate,
 } from "./assistant_whatsapp_contacts";
@@ -2737,6 +2742,41 @@ async function handleSelectedTableActionFlow(args: {
   return null;
 }
 
+function readAssistantTableCandidatesFromFlow(
+  activeFlow: ReturnType<typeof getActiveFlow>,
+): AssistantTableCandidate[] {
+  const data =
+    activeFlow?.data && typeof activeFlow.data === "object"
+      ? (activeFlow.data as Record<string, unknown>)
+      : {};
+
+  const rawCandidates = Array.isArray(data.assistantTableCandidates)
+    ? data.assistantTableCandidates
+    : [];
+
+  return rawCandidates
+    .map((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+
+      const candidate = item as AssistantTableCandidate;
+      const id = String(candidate.id || "").trim();
+      const tableName = String(candidate.tableName || "").trim();
+
+      if (!id || !tableName) return null;
+
+      return {
+        ...candidate,
+        id,
+        tableName,
+      };
+    })
+    .filter(
+      (
+        candidate: AssistantTableCandidate | null,
+      ): candidate is AssistantTableCandidate => Boolean(candidate),
+    );
+}
+
 function readTableSelectionCandidatesFromFlow(
   activeFlow: ReturnType<typeof getActiveFlow>,
 ): NoraTableChoiceRow[] {
@@ -2803,6 +2843,48 @@ async function handleTableOperationalChoice(args: {
     args.activeFlow?.data && typeof args.activeFlow.data === "object"
       ? (args.activeFlow.data as Record<string, unknown>)
       : {};
+
+      const assistantTableChoices = await resolveAssistantTableChoices({
+    db: getDbClientOrNull(),
+    message: args.message,
+    restaurantId: args.restaurantId ?? null,
+    previousCandidates: readAssistantTableCandidatesFromFlow(args.activeFlow),
+  });
+
+  if (assistantTableChoices.status !== "none") {
+    return buildReply(
+      assistantTableChoices.answer,
+      { type: "none" },
+      {
+        intent: args.parsed,
+        assistantChoiceCard: assistantTableChoices.assistantChoiceCard || undefined,
+        tableChoicesFound: assistantTableChoices.candidates.length,
+        selectedTable:
+          assistantTableChoices.status === "single"
+            ? assistantTableChoices.selectedTable
+            : undefined,
+        flowSuggested:
+          assistantTableChoices.status === "single" ||
+          assistantTableChoices.status === "candidates"
+            ? {
+                type: "generic_operational_support",
+                step: assistantTableChoices.status === "single" ? 2 : 1,
+                data: {
+                  topic:
+                    assistantTableChoices.status === "single"
+                      ? "assistant_table_action"
+                      : "assistant_table_selection",
+                  assistantTableCandidates: assistantTableChoices.candidates,
+                  selectedAssistantTable:
+                    assistantTableChoices.status === "single"
+                      ? assistantTableChoices.selectedTable
+                      : null,
+                },
+              }
+            : undefined,
+      },
+    );
+  }
 
   const selectedTableActionReply = await handleSelectedTableActionFlow({
     message: args.message,
