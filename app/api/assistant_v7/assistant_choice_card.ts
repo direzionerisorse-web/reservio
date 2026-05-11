@@ -102,6 +102,100 @@ function normalizeChoiceOption(
   };
 }
 
+function buildCockpitTableTarget(tableId?: string | null) {
+  const id = compactText(tableId, 120);
+  if (!id) return "";
+
+  return `/admin/cockpit-live?tableId=${encodeURIComponent(id)}`;
+}
+
+function buildReservationTarget(reservationId?: string | null) {
+  const id = compactText(reservationId, 120);
+  if (!id) return "";
+
+  return `/admin/reservations/manage?reservationId=${encodeURIComponent(id)}`;
+}
+
+function buildCustomerTarget(customerId?: string | null) {
+  const id = compactText(customerId, 120);
+  if (!id) return "";
+
+  return `/admin/customers?customerId=${encodeURIComponent(id)}`;
+}
+
+function normalizeTableLabel(args: {
+  tableName?: string | null;
+  tableNumber?: string | number | null;
+}) {
+  const tableName = compactText(args.tableName, 80);
+  if (tableName) return tableName;
+
+  const tableNumber = compactText(args.tableNumber, 40);
+  if (tableNumber) return `Tavolo ${tableNumber}`;
+
+  return "Tavolo";
+}
+
+function normalizeTableStatusLabel(status?: string | null) {
+  const raw = compactText(status, 80);
+  const value = raw.toLowerCase();
+
+  if (!value) return "";
+
+  if (
+    value === "available" ||
+    value === "free" ||
+    value === "libero" ||
+    value === "libera"
+  ) {
+    return "Libero";
+  }
+
+  if (
+    value === "occupied" ||
+    value === "busy" ||
+    value === "occupato" ||
+    value === "occupata"
+  ) {
+    return "Occupato";
+  }
+
+  if (
+    value === "reserved" ||
+    value === "prenotato" ||
+    value === "prenotata"
+  ) {
+    return "Prenotato";
+  }
+
+  if (
+    value === "arriving" ||
+    value === "in_arrivo" ||
+    value === "arrivo"
+  ) {
+    return "In arrivo";
+  }
+
+  if (
+    value === "extended_stay" ||
+    value === "extended" ||
+    value === "sosta lunga"
+  ) {
+    return "Sosta lunga";
+  }
+
+  if (
+    value === "fully_seated" ||
+    value === "fully-seated" ||
+    value === "seduto" ||
+    value === "seduti"
+  ) {
+    return "Seduto";
+  }
+
+  return raw;
+}
+
 export function buildAssistantChoiceCard(args: {
   title: string;
   subtitle?: string;
@@ -165,12 +259,14 @@ export function buildCustomerChoiceCard(args: {
   title?: string;
   subtitle?: string;
   customers: Array<{
+    id?: string | null;
     name?: string | null;
     phone?: string | null;
     email?: string | null;
     target?: string | null;
     quickReply?: string | null;
     badge?: string | null;
+    actionLabel?: string | null;
   }>;
 }) {
   return buildAssistantEntityChoiceCard({
@@ -179,18 +275,22 @@ export function buildCustomerChoiceCard(args: {
       args.subtitle ||
       "Ho trovato più clienti possibili. Scegli quello giusto.",
     entities: args.customers.map((customer): AssistantChoiceEntity => {
+      const id = compactText(customer.id, 120);
       const name = compactText(customer.name, 120);
       const phone = compactText(customer.phone, 40);
       const email = compactText(customer.email, 90);
+      const target =
+        compactText(customer.target, 260) || buildCustomerTarget(id);
 
       return {
         kind: "customer",
         label: name || phone || email || "Cliente",
         subtitle: [phone, email].filter(Boolean).join(" · ") || undefined,
         badge: compactText(customer.badge, 60) || "Cliente",
-        target: compactText(customer.target, 260) || undefined,
+        target: target || undefined,
         quickReply:
           compactText(customer.quickReply, 220) || name || phone || email,
+        actionLabel: compactText(customer.actionLabel, 40) || undefined,
         tone: "positive",
       };
     }),
@@ -201,6 +301,7 @@ export function buildReservationChoiceCard(args: {
   title?: string;
   subtitle?: string;
   reservations: Array<{
+    id?: string | null;
     guestName?: string | null;
     date?: string | null;
     time?: string | null;
@@ -209,6 +310,7 @@ export function buildReservationChoiceCard(args: {
     target?: string | null;
     quickReply?: string | null;
     badge?: string | null;
+    actionLabel?: string | null;
   }>;
 }) {
   return buildAssistantEntityChoiceCard({
@@ -217,11 +319,14 @@ export function buildReservationChoiceCard(args: {
       args.subtitle ||
       "Ho trovato più prenotazioni possibili. Scegli quella corretta.",
     entities: args.reservations.map((reservation): AssistantChoiceEntity => {
+      const id = compactText(reservation.id, 120);
       const guestName = compactText(reservation.guestName, 120);
       const date = compactText(reservation.date, 40);
       const time = compactText(reservation.time, 20);
       const pax = compactText(reservation.pax, 20);
       const area = compactText(reservation.area, 80);
+      const target =
+        compactText(reservation.target, 260) || buildReservationTarget(id);
 
       const subtitle = [
         [date, time].filter(Boolean).join(" "),
@@ -236,10 +341,11 @@ export function buildReservationChoiceCard(args: {
         label: guestName || "Prenotazione",
         subtitle: subtitle || undefined,
         badge: compactText(reservation.badge, 60) || "Prenotazione",
-        target: compactText(reservation.target, 260) || undefined,
+        target: target || undefined,
         quickReply:
           compactText(reservation.quickReply, 220) ||
           [guestName, date, time].filter(Boolean).join(" "),
+        actionLabel: compactText(reservation.actionLabel, 40) || undefined,
         tone: "positive",
       };
     }),
@@ -250,13 +356,20 @@ export function buildTableChoiceCard(args: {
   title?: string;
   subtitle?: string;
   tables: Array<{
+    tableId?: string | null;
+    tableNumber?: string | number | null;
     tableName?: string | null;
     area?: string | null;
     status?: string | null;
     pax?: string | number | null;
+    time?: string | null;
+    customerName?: string | null;
+    phone?: string | null;
+    reservationId?: string | null;
     target?: string | null;
     quickReply?: string | null;
     badge?: string | null;
+    actionLabel?: string | null;
     tone?: AssistantChoiceCardTone | null;
   }>;
 }) {
@@ -265,27 +378,177 @@ export function buildTableChoiceCard(args: {
     subtitle:
       args.subtitle || "Ho trovato più tavoli possibili. Scegli quello giusto.",
     entities: args.tables.map((table): AssistantChoiceEntity => {
-      const tableName = compactText(table.tableName, 80);
+      const tableId = compactText(table.tableId, 120);
+      const tableNumber = compactText(table.tableNumber, 40);
+      const tableName = normalizeTableLabel({
+        tableName: table.tableName,
+        tableNumber: table.tableNumber,
+      });
       const area = compactText(table.area, 80);
-      const status = compactText(table.status, 80);
+      const status = normalizeTableStatusLabel(table.status);
       const pax = compactText(table.pax, 20);
+      const time = compactText(table.time, 20);
+      const customerName = compactText(table.customerName, 120);
+      const phone = compactText(table.phone, 40);
+      const reservationId = compactText(table.reservationId, 120);
+      const target =
+        compactText(table.target, 260) || buildCockpitTableTarget(tableId);
 
-      const subtitle = [area, pax ? `${pax} pax` : "", status]
+      const subtitle = [
+        area,
+        time,
+        pax ? `${pax} pax` : "",
+        customerName,
+        phone,
+        status,
+      ]
         .filter(Boolean)
         .join(" · ");
 
       return {
         kind: "table",
-        label: tableName || "Tavolo",
+        label: tableName,
         subtitle: subtitle || undefined,
-        badge: compactText(table.badge, 60) || area || "Tavolo",
-        target: compactText(table.target, 260) || undefined,
+        badge:
+          compactText(table.badge, 60) ||
+          (reservationId ? "Con prenotazione" : area || "Tavolo"),
+        target: target || undefined,
         quickReply:
           compactText(table.quickReply, 220) ||
-          [tableName, area].filter(Boolean).join(" "),
+          [
+            tableNumber ? `tavolo ${tableNumber}` : tableName,
+            area,
+            customerName,
+          ]
+            .filter(Boolean)
+            .join(" "),
+        actionLabel:
+          compactText(table.actionLabel, 40) ||
+          (target ? "Apri tavolo" : "Scegli"),
         tone: normalizeTone(table.tone),
       };
     }),
+  });
+}
+
+export function buildTableActionChoiceCard(args: {
+  title?: string;
+  subtitle?: string;
+  table: {
+    tableId?: string | null;
+    tableNumber?: string | number | null;
+    tableName?: string | null;
+    area?: string | null;
+    status?: string | null;
+    pax?: string | number | null;
+    customerName?: string | null;
+    phone?: string | null;
+    reservationId?: string | null;
+    customerId?: string | null;
+  };
+  includeCheckout?: boolean;
+  includeReservation?: boolean;
+  includeCustomer?: boolean;
+  includeWhatsApp?: boolean;
+}) {
+  const tableId = compactText(args.table.tableId, 120);
+  const tableNumber = compactText(args.table.tableNumber, 40);
+  const tableName = normalizeTableLabel({
+    tableName: args.table.tableName,
+    tableNumber: args.table.tableNumber,
+  });
+  const area = compactText(args.table.area, 80);
+  const status = normalizeTableStatusLabel(args.table.status);
+  const pax = compactText(args.table.pax, 20);
+  const customerName = compactText(args.table.customerName, 120);
+  const phone = compactText(args.table.phone, 40);
+  const reservationId = compactText(args.table.reservationId, 120);
+  const customerId = compactText(args.table.customerId, 120);
+
+  const tableTarget = buildCockpitTableTarget(tableId);
+  const reservationTarget = buildReservationTarget(reservationId);
+  const customerTarget = buildCustomerTarget(customerId);
+
+  const subtitle = [
+    area,
+    pax ? `${pax} pax` : "",
+    customerName,
+    status,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const options: AssistantChoiceCardOption[] = [
+    {
+      label: tableName,
+      subtitle: subtitle || "Apri la gestione del tavolo.",
+      badge: area || "Tavolo",
+      target: tableTarget || undefined,
+      quickReply: tableTarget
+        ? undefined
+        : [tableNumber ? `tavolo ${tableNumber}` : tableName, area]
+            .filter(Boolean)
+            .join(" "),
+      actionLabel: "Apri tavolo",
+      tone: "positive",
+    },
+  ];
+
+  if (args.includeReservation !== false && reservationId) {
+    options.push({
+      label: customerName || "Prenotazione collegata",
+      subtitle: [area, pax ? `${pax} pax` : "", status]
+        .filter(Boolean)
+        .join(" · "),
+      badge: "Prenotazione",
+      target: reservationTarget || undefined,
+      quickReply: reservationTarget ? undefined : `apri prenotazione ${reservationId}`,
+      actionLabel: "Apri prenotazione",
+      tone: "positive",
+    });
+  }
+
+  if (args.includeCustomer !== false && (customerId || customerName || phone)) {
+    options.push({
+      label: customerName || phone || "Cliente",
+      subtitle: phone || "Scheda cliente",
+      badge: "Cliente",
+      target: customerTarget || undefined,
+      quickReply:
+        customerTarget || !customerName
+          ? undefined
+          : `apri cliente ${customerName}`,
+      actionLabel: customerTarget ? "Apri cliente" : "Scegli",
+      tone: "default",
+    });
+  }
+
+  if (args.includeWhatsApp !== false && phone) {
+    options.push({
+      label: customerName ? `Scrivi a ${customerName}` : "Scrivi al cliente",
+      subtitle: phone,
+      badge: "WhatsApp",
+      quickReply: `scrivi su WhatsApp a ${customerName || phone}`,
+      actionLabel: "Scrivi",
+      tone: "positive",
+    });
+  }
+
+  if (args.includeCheckout) {
+    options.push({
+      label: "Libera tavolo",
+      subtitle: "Chiude il tavolo quando il servizio è terminato.",
+      badge: "Sala",
+      quickReply: `libera ${tableNumber ? `tavolo ${tableNumber}` : tableName}`,
+      actionLabel: "Libera",
+      tone: "danger",
+    });
+  }
+
+  return buildAssistantChoiceCard({
+    title: args.title || "Cosa facciamo con questo tavolo?",
+    subtitle: args.subtitle || subtitle || "Scegli l’azione giusta.",
+    options,
   });
 }
 
