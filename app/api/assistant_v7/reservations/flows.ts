@@ -60,7 +60,7 @@ import {
   buildOperationalDuplicateAssessment,
   type ReservationOperationalAssessment,
 } from "./operational-assessment";
-
+import { buildReservationChoiceCard } from "../assistant_choice_card";
 type AssistantReplyLike = AssistantReply;
 
 type OperatorExecutionOptionsLike = {
@@ -743,6 +743,44 @@ function hasMeaningfulDraftDelta(args: {
     }
 
     return a !== b;
+  });
+}
+
+function looksLikeReservationUuid(value: string | null | undefined) {
+  const text = String(value || "").trim().toLowerCase();
+
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+    text,
+  );
+}
+
+function safeReservationAreaChoiceLabel(value: string | null | undefined) {
+  const text = String(value || "").trim();
+  if (!text || looksLikeReservationUuid(text)) return "";
+
+  return text;
+}
+
+function buildReservationCandidateSelectionChoiceCard(args: {
+  title: string;
+  subtitle: string;
+  candidates: ReservationRowLite[];
+  actionLabel?: string;
+}) {
+  return buildReservationChoiceCard({
+    title: args.title,
+    subtitle: args.subtitle,
+    reservations: args.candidates.slice(0, 5).map((reservation, index) => ({
+      guestName: reservation.name || `Prenotazione ${index + 1}`,
+      date: reservation.date || null,
+      time: reservation.time || null,
+      pax: reservation.pax || null,
+      area: safeReservationAreaChoiceLabel(reservation.area) || null,
+      phone: reservation.phone || null,
+      badge: `Scelta ${index + 1}`,
+      quickReply: String(index + 1),
+      actionLabel: args.actionLabel || "Scegli",
+    })),
   });
 }
 
@@ -1566,6 +1604,13 @@ async function handleSelectReservationToModifyFlow(
       args.reply,
       {
         reservationModifyAmbiguous: true,
+        assistantChoiceCard: buildReservationCandidateSelectionChoiceCard({
+          title: "Quale prenotazione vuoi aggiornare?",
+          subtitle:
+            "Scegli quella giusta. Non modifico nulla finché non è chiara.",
+          candidates: pending.candidates,
+          actionLabel: "Aggiorna",
+        }),
         flowSuggested: {
           type: "select_reservation_to_modify",
           data: {
@@ -1582,6 +1627,13 @@ async function handleSelectReservationToModifyFlow(
     args.reply,
     {
       reservationModifyAmbiguous: true,
+      assistantChoiceCard: buildReservationCandidateSelectionChoiceCard({
+        title: "Quale prenotazione vuoi aggiornare?",
+        subtitle:
+          "Ne ho trovate più di una. Scegli quella corretta e continuo da lì.",
+        candidates: pending.candidates,
+        actionLabel: "Aggiorna",
+      }),
       reservationModifyCandidates: pending.candidates.slice(0, 5).map((r) => ({
         id: r.id,
         name: r.name,
@@ -1683,7 +1735,6 @@ async function handleConfirmReservationCancelFlow(
     },
   );
 }
-
 async function handleSelectReservationToCancelFlow(
   args: HandleFlowsArgs,
 ): Promise<AssistantReplyLike | null> {
@@ -1741,6 +1792,13 @@ async function handleSelectReservationToCancelFlow(
       args.reply,
       {
         reservationCancelAmbiguous: true,
+        assistantChoiceCard: buildReservationCandidateSelectionChoiceCard({
+          title: "Quale prenotazione vuoi annullare?",
+          subtitle:
+            "Scegli quella giusta. Non annullo nulla finché non è chiara.",
+          candidates: pending.candidates,
+          actionLabel: "Annulla",
+        }),
         flowSuggested: {
           type: "select_reservation_to_cancel",
           data: pending,
@@ -1754,6 +1812,13 @@ async function handleSelectReservationToCancelFlow(
     args.reply,
     {
       reservationCancelAmbiguous: true,
+      assistantChoiceCard: buildReservationCandidateSelectionChoiceCard({
+        title: "Quale prenotazione vuoi annullare?",
+        subtitle:
+          "Ne ho trovate più di una. Scegli quella corretta e poi ti chiedo conferma.",
+        candidates: pending.candidates,
+        actionLabel: "Annulla",
+      }),
       reservationCancelCandidates: pending.candidates.slice(0, 5).map((r) => ({
         id: r.id,
         name: r.name,
@@ -1770,7 +1835,6 @@ async function handleSelectReservationToCancelFlow(
     },
   );
 }
-
 async function startReservationCancelFlow(
   args: HandleFlowsArgs,
 ): Promise<AssistantReplyLike | null> {
@@ -1813,6 +1877,13 @@ async function startReservationCancelFlow(
       args.reply,
       {
         reservationCancelAmbiguous: true,
+        assistantChoiceCard: buildReservationCandidateSelectionChoiceCard({
+          title: "Quale prenotazione vuoi annullare?",
+          subtitle:
+            "Ho trovato più prenotazioni compatibili. Scegli quella giusta.",
+          candidates,
+          actionLabel: "Annulla",
+        }),
         reservationCancelCandidates: candidates.slice(0, 5).map((r) => ({
           id: r.id,
           name: r.name,
@@ -1898,6 +1969,13 @@ async function startReservationModifyFlow(
       args.reply,
       {
         reservationModifyAmbiguous: true,
+        assistantChoiceCard: buildReservationCandidateSelectionChoiceCard({
+          title: "Quale prenotazione vuoi aggiornare?",
+          subtitle:
+            "Ho trovato più prenotazioni compatibili. Scegli quella giusta.",
+          candidates,
+          actionLabel: "Aggiorna",
+        }),
         reservationModifyCandidates: candidates.slice(0, 5).map((r) => ({
           id: r.id,
           name: r.name,
@@ -1957,7 +2035,6 @@ async function startReservationModifyFlow(
     },
   );
 }
-
 async function maybeHandleReservationCreate(
   args: HandleFlowsArgs,
 ): Promise<AssistantReplyLike | null> {
