@@ -11,6 +11,9 @@ export type AssistantChoiceCardOption = {
   target?: string;
   quickReply?: string;
   actionLabel?: string;
+  secondaryTarget?: string;
+  secondaryQuickReply?: string;
+  secondaryActionLabel?: string;
   tone?: AssistantChoiceCardTone;
 };
 
@@ -38,6 +41,9 @@ export type AssistantChoiceEntity = {
   target?: string;
   quickReply?: string;
   actionLabel?: string;
+  secondaryTarget?: string;
+  secondaryQuickReply?: string;
+  secondaryActionLabel?: string;
   tone?: AssistantChoiceCardTone;
 };
 
@@ -82,8 +88,15 @@ function normalizeChoiceOption(
   const label = compactText(option.label, 120);
   const target = compactText(option.target, 260);
   const quickReply = compactText(option.quickReply, 220);
+  const secondaryTarget = compactText(option.secondaryTarget, 260);
+  const secondaryQuickReply = compactText(option.secondaryQuickReply, 220);
 
-  if (!label || (!target && !quickReply)) return null;
+  if (
+    !label ||
+    (!target && !quickReply && !secondaryTarget && !secondaryQuickReply)
+  ) {
+    return null;
+  }
 
   return {
     label,
@@ -98,6 +111,10 @@ function normalizeChoiceOption(
         quickReply,
         kind,
       }),
+    secondaryTarget: secondaryTarget || undefined,
+    secondaryQuickReply: secondaryQuickReply || undefined,
+    secondaryActionLabel:
+      compactText(option.secondaryActionLabel, 40) || undefined,
     tone: normalizeTone(option.tone),
   };
 }
@@ -120,6 +137,26 @@ function buildFloorPlanTableTarget(args: {
   if (reservationId) params.set("reservationId", reservationId);
 
   return `/admin/tables/advanced-page?${params.toString()}`;
+}
+
+function buildCockpitLiveTableTarget(args: {
+  areaId?: string | null;
+  tableId?: string | null;
+  reservationId?: string | null;
+}) {
+  const areaId = compactText(args.areaId, 120);
+  const tableId = compactText(args.tableId, 120);
+  const reservationId = compactText(args.reservationId, 120);
+
+  const params = new URLSearchParams();
+
+  if (areaId) params.set("areaId", areaId);
+  if (tableId) params.set("tableId", tableId);
+  if (reservationId) params.set("reservationId", reservationId);
+
+  const query = params.toString();
+
+  return query ? `/admin/cockpit-live?${query}` : "/admin/cockpit-live";
 }
 
 function buildReservationTarget(reservationId?: string | null) {
@@ -250,6 +287,9 @@ export function buildAssistantEntityChoiceCard(args: {
           target: entity.target,
           quickReply: entity.quickReply,
           actionLabel: entity.actionLabel,
+          secondaryTarget: entity.secondaryTarget,
+          secondaryQuickReply: entity.secondaryQuickReply,
+          secondaryActionLabel: entity.secondaryActionLabel,
           tone: entity.tone,
         },
         entity.kind,
@@ -412,6 +452,12 @@ export function buildTableChoiceCard(args: {
           reservationId,
         });
 
+      const cockpitTarget = buildCockpitLiveTableTarget({
+        areaId,
+        tableId,
+        reservationId,
+      });
+
       const subtitle = [
         area,
         time,
@@ -442,7 +488,9 @@ export function buildTableChoiceCard(args: {
             .join(" "),
         actionLabel:
           compactText(table.actionLabel, 40) ||
-          (target ? "Apri in sala" : "Scegli"),
+          (target ? "Apri plan sala" : "Scegli"),
+        secondaryTarget: cockpitTarget,
+        secondaryActionLabel: "Apri controllo live",
         tone: normalizeTone(table.tone),
       };
     }),
@@ -490,6 +538,13 @@ export function buildTableActionChoiceCard(args: {
     tableId,
     reservationId,
   });
+
+  const cockpitTarget = buildCockpitLiveTableTarget({
+    areaId,
+    tableId,
+    reservationId,
+  });
+
   const reservationTarget = buildReservationTarget(reservationId);
   const customerTarget = buildCustomerTarget(customerId);
 
@@ -513,7 +568,9 @@ export function buildTableActionChoiceCard(args: {
         : [tableNumber ? `tavolo ${tableNumber}` : tableName, area]
             .filter(Boolean)
             .join(" "),
-      actionLabel: "Apri in sala",
+      actionLabel: "Apri plan sala",
+      secondaryTarget: cockpitTarget,
+      secondaryActionLabel: "Apri controllo live",
       tone: "positive",
     },
   ];
@@ -526,7 +583,9 @@ export function buildTableActionChoiceCard(args: {
         .join(" · "),
       badge: "Prenotazione",
       target: reservationTarget || undefined,
-      quickReply: reservationTarget ? undefined : `apri prenotazione ${reservationId}`,
+      quickReply: reservationTarget
+        ? undefined
+        : `apri prenotazione ${reservationId}`,
       actionLabel: "Apri prenotazione",
       tone: "positive",
     });

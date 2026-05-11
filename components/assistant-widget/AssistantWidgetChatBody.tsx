@@ -57,6 +57,13 @@ type AssistantChoiceCardOptionMeta = {
   reply?: string | null;
   message?: string | null;
   actionLabel?: string | null;
+  secondaryTarget?: string | null;
+  secondaryHref?: string | null;
+  secondaryUrl?: string | null;
+  secondaryQuickReply?: string | null;
+  secondaryReply?: string | null;
+  secondaryMessage?: string | null;
+  secondaryActionLabel?: string | null;
   tone?: AssistantChoiceCardTone | string | null;
   key?: string | null;
 };
@@ -1102,6 +1109,7 @@ function NoraChoiceListCard({
   subtitle,
   options,
   onChooseAction,
+  onSecondaryChooseAction,
 }: {
   title: string;
   subtitle?: string;
@@ -1111,9 +1119,12 @@ function NoraChoiceListCard({
     subtitle?: string;
     badge?: string;
     actionLabel?: string;
+    secondaryActionLabel?: string;
+    hasSecondaryAction?: boolean;
     tone?: "default" | "positive" | "danger";
   }>;
   onChooseAction: (key: string) => void;
+  onSecondaryChooseAction?: (key: string) => void;
 }) {
   if (!options.length) return null;
 
@@ -1187,6 +1198,16 @@ function NoraChoiceListCard({
               >
                 {option.actionLabel || "Scegli"}
               </button>
+
+              {option.hasSecondaryAction && onSecondaryChooseAction ? (
+                <button
+                  type="button"
+                  onClick={() => onSecondaryChooseAction(option.key)}
+                  className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-bold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50"
+                >
+                  {option.secondaryActionLabel || "Apri controllo live"}
+                </button>
+              ) : null}
             </div>
           </div>
         ))}
@@ -1297,9 +1318,12 @@ type NormalizedAssistantChoiceOption = {
   subtitle?: string;
   badge?: string;
   actionLabel: string;
+  secondaryActionLabel?: string;
   tone: AssistantChoiceCardTone;
   target?: string;
   quickReply?: string;
+  secondaryTarget?: string;
+  secondaryQuickReply?: string;
 };
 
 function isNormalizedAssistantChoiceOption(
@@ -1326,8 +1350,18 @@ function getGenericAssistantChoiceCard(msg: ChatMessage) {
         row.quickReply || row.reply || row.message,
         220,
       );
+      const secondaryTarget = compactTextMax(
+        row.secondaryTarget || row.secondaryHref || row.secondaryUrl,
+        260,
+      );
+      const secondaryQuickReply = compactTextMax(
+        row.secondaryQuickReply || row.secondaryReply || row.secondaryMessage,
+        220,
+      );
 
-      if (!label || (!target && !quickReply)) return null;
+      if (!label || (!target && !quickReply && !secondaryTarget && !secondaryQuickReply)) {
+        return null;
+      }
 
       const fallbackKey = compactTextMax(row.key, 120);
       const keySeed = target || quickReply || fallbackKey || label;
@@ -1343,9 +1377,13 @@ function getGenericAssistantChoiceCard(msg: ChatMessage) {
           compactTextMax(row.badge || row.type || row.kind, 60) || undefined,
         actionLabel:
           compactTextMax(row.actionLabel, 40) || (target ? "Apri" : "Scegli"),
+        secondaryActionLabel:
+          compactTextMax(row.secondaryActionLabel, 40) || undefined,
         tone: normalizeChoiceTone(row.tone),
         target: target || undefined,
         quickReply: quickReply || undefined,
+        secondaryTarget: secondaryTarget || undefined,
+        secondaryQuickReply: secondaryQuickReply || undefined,
       };
     })
     .filter(isNormalizedAssistantChoiceOption);
@@ -1384,6 +1422,10 @@ function NoraGenericAssistantChoiceCard({
         subtitle: option.subtitle,
         badge: option.badge,
         actionLabel: option.actionLabel,
+        secondaryActionLabel: option.secondaryActionLabel,
+        hasSecondaryAction: Boolean(
+          option.secondaryTarget || option.secondaryQuickReply,
+        ),
         tone: option.tone,
       }))}
       onChooseAction={(key) => {
@@ -1398,6 +1440,20 @@ function NoraGenericAssistantChoiceCard({
 
         if (option.quickReply) {
           onSendQuickReplyAction(option.quickReply);
+        }
+      }}
+      onSecondaryChooseAction={(key) => {
+        const option = card.options.find((item) => item.key === key);
+
+        if (!option) return;
+
+        if (option.secondaryTarget) {
+          onNavigateAction(option.secondaryTarget);
+          return;
+        }
+
+        if (option.secondaryQuickReply) {
+          onSendQuickReplyAction(option.secondaryQuickReply);
         }
       }}
     />

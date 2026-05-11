@@ -502,7 +502,7 @@ function buildTableCandidateCard(candidates: AssistantTableCandidate[]) {
       reservationId: table.reservationId,
       target: buildTableMapTarget(table),
       quickReply: String(index + 1),
-      actionLabel: "Apri tavolo",
+      actionLabel: "Apri plan sala",
       tone: index === 0 ? "positive" : "default",
     })),
   });
