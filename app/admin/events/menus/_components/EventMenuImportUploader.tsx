@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FileText,
   Loader2,
+  Save,
   UploadCloud,
 } from "lucide-react";
 
@@ -26,6 +27,19 @@ type EventMenuImportClassification = {
   confidence?: "high" | "medium" | "low";
   reason?: string;
   suggestedUse?: string;
+};
+
+type EventMenuImportSourceFile = {
+  id?: string;
+  restaurantId?: string;
+  storageBucket?: string;
+  storagePath?: string;
+  originalFileName?: string;
+  mimeType?: string | null;
+  sizeBytes?: number;
+  purpose?: string;
+  status?: string;
+  expiresAt?: string | null;
 };
 
 type EventMenuImportDraft = {
@@ -50,6 +64,7 @@ type EventMenuImportApiResponse = {
   saved?: boolean;
   message?: string;
   error?: string;
+sourceFile?: EventMenuImportSourceFile | null;
   parsed?: {
     fileName?: string;
     mimeType?: string;
@@ -138,15 +153,140 @@ function confidenceLabel(value: unknown) {
   return "da verificare";
 }
 
-function ImportResultCard({ result }: { result: EventMenuImportApiResponse }) {
+function ImportResultCard({
+  result,
+  restaurantId,
+  onSaved,
+}: {
+  result: EventMenuImportApiResponse;
+  restaurantId: string;
+  onSaved: () => void;
+}) {
   const review = result.review ?? {};
   const draft = result.draft ?? null;
   const classification = result.classification ?? {};
+  const sourceFile = result.sourceFile ?? null;
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveNotice, setSaveNotice] = useState("");
   const warnings = [
     ...(result.parsed?.warnings ?? []),
     ...(review.warnings ?? []),
     ...(draft?.warnings ?? []),
   ].filter(Boolean);
+
+    async function attachSourceFileToMenu(menuId: string) {
+    const fileId = safeText(sourceFile?.id);
+
+    if (!fileId || !menuId) return;
+
+    const attachRes = await fetch("/api/admin/restaurant-files/attach", {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "content-type": "application/json",
+        "x-restaurant-id": restaurantId,
+      },
+      body: JSON.stringify({
+        fileId,
+        linkedType: "event_menu",
+        linkedId: menuId,
+      }),
+    });
+
+    const attachPayload = (await attachRes.json().catch(() => null)) as
+      | { ok?: boolean; error?: string }
+      | null;
+
+    if (!attachRes.ok || attachPayload?.ok === false) {
+      throw new Error(
+        safeText(attachPayload?.error) ||
+          "Menu salvato, ma non sono riuscito a collegare il file originale.",
+      );
+    }
+  }
+
+  async function saveDraftToLibrary() {
+    if (saveBusy) return;
+
+    if (!restaurantId) {
+      setSaveNotice("Seleziona prima il ristorante.");
+      return;
+    }
+
+    if (!draft) {
+      setSaveNotice("Non c’è una bozza menu da salvare.");
+      return;
+    }
+
+    const items = Array.isArray(draft.items)
+      ? draft.items.map((item) => safeText(item)).filter(Boolean)
+      : [];
+
+    if (!items.length) {
+      setSaveNotice("Prima di salvare serve almeno una portata chiara.");
+      return;
+    }
+
+    setSaveBusy(true);
+    setSaveNotice("");
+
+    try {
+      const qp = new URLSearchParams();
+      qp.set("restaurantId", restaurantId);
+
+      const res = await fetch(`/api/admin/events/menus?${qp.toString()}`, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "content-type": "application/json",
+          "x-restaurant-id": restaurantId,
+        },
+        body: JSON.stringify({
+          name: safeText(draft.name) || "Menu importato da file",
+          kind: "custom",
+          target: safeText(draft.target) || "Evento su misura",
+          adultPrice: Number(draft.adultPrice ?? 0) || 0,
+          childPrice: Number(draft.childPrice ?? 0) || 0,
+          sampleAdults: 20,
+          sampleChildren: Number(draft.childPrice ?? 0) > 0 ? 5 : 0,
+          notes:
+            safeText(review.operationalAdvice) ||
+            "Menu importato da file e rivisto dal ristorante.",
+          items,
+          source: "nora_import",
+          sortOrder: 500,
+          status: "active",
+        }),
+      });
+
+      const payload = (await res.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; menu?: { id?: string } | null }
+        | null;
+
+      if (!res.ok || payload?.ok === false) {
+        throw new Error(
+          safeText(payload?.error) || "Non sono riuscito a salvare il menu.",
+        );
+      }
+
+      const savedMenuId = safeText(payload?.menu?.id);
+
+      if (savedMenuId) {
+        await attachSourceFileToMenu(savedMenuId);
+      }
+
+      setSaveNotice("Menu salvato nella libreria eventi.");
+      onSaved();
+    } catch (error) {
+      setSaveNotice(
+        error instanceof Error
+          ? error.message
+          : "Non sono riuscito a salvare il menu.",
+      );
+    } finally {
+      setSaveBusy(false);
+    }
+  }
 
   return (
     <div className="mt-4 rounded-xl border border-white/[0.08] bg-black/15 p-4">
@@ -260,6 +400,41 @@ function ImportResultCard({ result }: { result: EventMenuImportApiResponse }) {
         <div className="mt-4 rounded-lg border border-cyan-300/14 bg-cyan-300/[0.045] p-3 text-sm leading-6 text-cyan-50">
           <span className="font-semibold">Consiglio: </span>
           {review.operationalAdvice}
+        </div>
+      ) : null}
+            {draft ? (
+        <div className="mt-4 flex flex-col gap-3 rounded-lg border border-emerald-300/16 bg-emerald-300/[0.055] p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="text-sm font-semibold text-emerald-100">
+              Vuoi salvarlo nella libreria eventi?
+            </div>
+            <p className="mt-1 text-xs leading-5 text-slate-400">
+              Lo salvi come menu riutilizzabile per preventivi e prossimi eventi.
+              Il file originale viene collegato al menu salvato.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              void saveDraftToLibrary();
+            }}
+            disabled={saveBusy}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-300/12 px-4 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-300/22 transition hover:bg-emerald-300/18 disabled:cursor-not-allowed disabled:opacity-55"
+          >
+            {saveBusy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            {saveBusy ? "Salvataggio..." : "Salva nella libreria eventi"}
+          </button>
+        </div>
+      ) : null}
+
+      {saveNotice ? (
+        <div className="mt-3 rounded-lg border border-white/[0.07] bg-white/[0.025] p-3 text-sm text-slate-300">
+          {saveNotice}
         </div>
       ) : null}
     </div>
@@ -431,7 +606,17 @@ export function EventMenuImportUploader({
         </div>
       ) : null}
 
-      {result ? <ImportResultCard result={result} /> : null}
+      {result ? (
+        <ImportResultCard
+          result={result}
+          restaurantId={restaurantId}
+          onSaved={() => {
+            setSelectedFile(null);
+            setResult(null);
+            if (inputRef.current) inputRef.current.value = "";
+          }}
+        />
+      ) : null}
     </section>
   );
 }
