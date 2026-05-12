@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
@@ -80,6 +82,138 @@ function readRestaurantId(req: NextRequest) {
       req.headers.get("x-tenant-id") ||
       "",
     120,
+  );
+}
+
+async function resolveRestaurantId(req: NextRequest) {
+  const fromRequest = readRestaurantId(req);
+  if (fromRequest) return fromRequest;
+
+  const cookieStore = await cookies();
+
+  return safeText(
+    cookieStore.get("restaurant_id")?.value ||
+      cookieStore.get("wepax_restaurant_id")?.value ||
+      "",
+    120,
+  );
+}
+
+function createSupabaseServer() {
+  const cookieStorePromise = cookies();
+
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL || "",
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
+    {
+      cookies: {
+        get: async (name: string) => {
+          const cookieStore = await cookieStorePromise;
+          return cookieStore.get(name)?.value;
+        },
+        set: async (name: string, value: string, options: CookieOptions) => {
+          const cookieStore = await cookieStorePromise;
+          try {
+            cookieStore.set({ name, value, ...options });
+          } catch {
+            // Route handler safe no-op.
+          }
+        },
+        remove: async (name: string, options: CookieOptions) => {
+          const cookieStore = await cookieStorePromise;
+          try {
+            cookieStore.set({ name, value: "", ...options, maxAge: 0 });
+          } catch {
+            // Route handler safe no-op.
+          }
+        },
+      },
+    },
+  );
+}
+
+type MenuAccessMode = "read" | "write";
+
+type MenuAccess = {
+  restaurantId: string;
+  userId: string;
+  role: string;
+};
+
+class MenuAccessError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "MenuAccessError";
+    this.status = status;
+  }
+}
+
+function canManageEventMenus(role: string) {
+  return role === "owner" || role === "admin" || role === "manager";
+}
+
+async function assertMenuAccess(
+  req: NextRequest,
+  mode: MenuAccessMode,
+): Promise<MenuAccess> {
+  const restaurantId = await resolveRestaurantId(req);
+
+  if (!restaurantId) {
+    throw new MenuAccessError(400, "Ristorante non selezionato.");
+  }
+
+  const supabase = createSupabaseServer();
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user?.id) {
+    throw new MenuAccessError(401, "Sessione non valida.");
+  }
+
+  const { data, error } = await supabase
+    .from("restaurant_members")
+    .select("id,role,auth_user_id,user_id")
+    .eq("restaurant_id", restaurantId)
+    .or(`auth_user_id.eq.${user.id},user_id.eq.${user.id}`)
+    .maybeSingle();
+
+  if (error || !data) {
+    throw new MenuAccessError(403, "Non hai accesso a questo ristorante.");
+  }
+
+  const role = safeText(data.role, 40);
+
+  if (mode === "write" && !canManageEventMenus(role)) {
+    throw new MenuAccessError(403, "Non puoi modificare i menu eventi.");
+  }
+
+  return {
+    restaurantId,
+    userId: user.id,
+    role,
+  };
+}
+
+function menuErrorResponse(
+  error: unknown,
+  fallback: string,
+  extra: Record<string, unknown>,
+) {
+  const isAccessError = error instanceof MenuAccessError;
+  const message = error instanceof Error ? error.message : fallback;
+
+  return NextResponse.json(
+    {
+      ok: false,
+      error: message,
+      ...extra,
+    },
+    { status: isAccessError ? error.status : 500 },
   );
 }
 
@@ -208,24 +342,88 @@ async function getRouteParams(context: RouteContext) {
   };
 }
 
-export async function PATCH(req: NextRequest, context: RouteContext) {
-  const restaurantId = readRestaurantId(req);
-  const { id } = await getRouteParams(context);
+export async function GET(req: NextRequest, context: RouteContext) {
+  try {
+    const { restaurantId } = await assertMenuAccess(req, "read");
+    const { id } = await getRouteParams(context);
 
-  if (!restaurantId || !id) {
+    if (!id) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Menu non selezionato.",
+          menu: null,
+        },
+        { status: 400 },
+      );
+    }
+
+    const supabase = makeSupabaseAdmin();
+
+    const { data, error } = await supabase
+      .from("restaurant_event_menus")
+      .select(
+        "id,restaurant_id,name,kind,target,adult_price,child_price,sample_adults,sample_children,notes,items,status,source,sort_order,created_at,updated_at",
+      )
+      .eq("id", id)
+      .eq("restaurant_id", restaurantId)
+      .maybeSingle();
+
+    if (error) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: error.message || "Menu non leggibile.",
+          menu: null,
+        },
+        { status: 500 },
+      );
+    }
+
+    if (!data) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Menu non trovato.",
+          menu: null,
+        },
+        { status: 404 },
+      );
+    }
+
     return NextResponse.json(
       {
-        ok: false,
-        error: !restaurantId
-          ? "Ristorante non selezionato."
-          : "Menu non selezionato.",
-        menu: null,
+        ok: true,
+        menu: normalizeMenu(data as unknown as EventMenuRow),
       },
-      { status: 400 },
+      {
+        headers: {
+          "cache-control": "no-store",
+        },
+      },
     );
+  } catch (error) {
+    return menuErrorResponse(error, "Menu non disponibile.", {
+      menu: null,
+    });
   }
+}
 
+export async function PATCH(req: NextRequest, context: RouteContext) {
   try {
+    const { restaurantId } = await assertMenuAccess(req, "write");
+    const { id } = await getRouteParams(context);
+
+    if (!id) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Menu non selezionato.",
+          menu: null,
+        },
+        { status: 400 },
+      );
+    }
     const body = (await req.json().catch(() => null)) as
       | Record<string, unknown>
       | null;
@@ -314,38 +512,55 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       menu: normalizeMenu(data as unknown as EventMenuRow),
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Menu non aggiornato.";
-
-    return NextResponse.json(
-      {
-        ok: false,
-        error: message,
-        menu: null,
-      },
-      { status: 500 },
-    );
+    return menuErrorResponse(error, "Menu non aggiornato.", {
+      menu: null,
+    });
   }
 }
 
 export async function DELETE(req: NextRequest, context: RouteContext) {
-  const restaurantId = readRestaurantId(req);
-  const { id } = await getRouteParams(context);
-
-  if (!restaurantId || !id) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: !restaurantId
-          ? "Ristorante non selezionato."
-          : "Menu non selezionato.",
-      },
-      { status: 400 },
-    );
-  }
-
   try {
+    const { restaurantId } = await assertMenuAccess(req, "write");
+    const { id } = await getRouteParams(context);
+
+    if (!id) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Menu non selezionato.",
+        },
+        { status: 400 },
+      );
+    }
+
     const supabase = makeSupabaseAdmin();
+
+    const existingResult = await supabase
+      .from("restaurant_event_menus")
+      .select("id,restaurant_id,status")
+      .eq("id", id)
+      .eq("restaurant_id", restaurantId)
+      .maybeSingle();
+
+    if (existingResult.error) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: existingResult.error.message || "Menu non leggibile.",
+        },
+        { status: 500 },
+      );
+    }
+
+    if (!existingResult.data) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Menu non trovato.",
+        },
+        { status: 404 },
+      );
+    }
 
     const { error } = await supabase
       .from("restaurant_event_menus")
@@ -369,15 +584,6 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
       ok: true,
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Menu non eliminato.";
-
-    return NextResponse.json(
-      {
-        ok: false,
-        error: message,
-      },
-      { status: 500 },
-    );
+    return menuErrorResponse(error, "Menu non eliminato.", {});
   }
 }
