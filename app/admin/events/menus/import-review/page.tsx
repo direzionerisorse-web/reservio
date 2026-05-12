@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useRestaurantStore } from "@/lib/store";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -84,8 +85,7 @@ const DEMO_PAYLOAD: ReviewPayload = {
     "cancel",
   ],
   warnings: [
-    "Questa è una schermata pronta per la revisione grande: il collegamento reale dall’import file arriverà nello step successivo.",
-    "Prima del salvataggio definitivo andranno controllati prezzi, bevande, torta e condizioni.",
+    "Controlla sempre prezzi, bevande, torta e condizioni prima del salvataggio definitivo.",
   ],
   candidates: [
     {
@@ -224,6 +224,40 @@ function actionIcon(action: ReviewAction) {
   }
 }
 
+function buildMenuPayloadFromCandidate(candidate: ReviewCandidate) {
+  const items = candidate.previewItems
+    .map((item) => safeText(item, 220))
+    .filter(Boolean);
+
+  const notes = [
+    "Importato dal file tramite revisione menu eventi.",
+    `Origine: foglio "${candidate.sourceSheetName}", gruppo "${candidate.sourceGroupLabel}".`,
+    candidate.missingFields.length
+      ? `Da completare: ${candidate.missingFields.join(", ")}.`
+      : "",
+    candidate.warnings.length
+      ? `Attenzioni: ${candidate.warnings.join(" ")}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return {
+    name: candidate.title,
+    kind: candidate.confidence === "high" ? "standard" : "custom",
+    target: candidate.target || "Evento su misura",
+    adultPrice: candidate.adultPrice,
+    childPrice: candidate.childPrice,
+    sampleAdults: 20,
+    sampleChildren: candidate.childPrice > 0 ? 5 : 0,
+    notes: notes || "Menu importato da file e rivisto dal ristorante.",
+    items: items.length ? items : ["Voce menu da completare"],
+    source: "nora_import",
+    sortOrder: 500,
+    status: "active",
+  };
+}
+
 function normalizePayload(value: unknown): ReviewPayload | null {
   if (!value || typeof value !== "object") return null;
 
@@ -281,7 +315,9 @@ function normalizePayload(value: unknown): ReviewPayload | null {
     fileName: safeText(raw.fileName, 180) || "File importato",
     strategy: raw.strategy || "manual_review",
     primaryAction: raw.primaryAction || "choose_which_to_save",
-    actions: Array.isArray(raw.actions) ? raw.actions : ["choose_which_to_save"],
+    actions: Array.isArray(raw.actions)
+      ? raw.actions
+      : ["choose_which_to_save"],
     warnings: Array.isArray(raw.warnings)
       ? raw.warnings.map((warning) => safeText(warning, 220)).filter(Boolean)
       : [],
@@ -450,12 +486,14 @@ function CandidateCard({
 
             {candidate.previewItems.length ? (
               <ul className="space-y-2 text-sm leading-5 text-slate-300">
-                {candidate.previewItems.slice(0, expanded ? 16 : 6).map((item) => (
-                  <li key={`${candidate.id}:${item}`} className="flex gap-2">
-                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-200/80" />
-                    <span>{item}</span>
-                  </li>
-                ))}
+                {candidate.previewItems
+                  .slice(0, expanded ? 16 : 6)
+                  .map((item) => (
+                    <li key={`${candidate.id}:${item}`} className="flex gap-2">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-200/80" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
               </ul>
             ) : (
               <p className="text-sm text-slate-500">
@@ -475,7 +513,10 @@ function CandidateCard({
                 {[...candidate.missingFields, ...candidate.warnings]
                   .slice(0, expanded ? 14 : 6)
                   .map((item) => (
-                    <li key={`${candidate.id}:warn:${item}`} className="flex gap-2">
+                    <li
+                      key={`${candidate.id}:warn:${item}`}
+                      className="flex gap-2"
+                    >
                       <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-200/80" />
                       <span>{item}</span>
                     </li>
@@ -494,9 +535,20 @@ function CandidateCard({
 }
 
 export default function EventMenuImportReviewPage() {
+  const restaurantId = useRestaurantStore((s: any) => {
+    return (s?.restaurantId ||
+      s?.restaurant_id ||
+      s?.selectedRestaurantId ||
+      s?.selectedRestaurant?.id ||
+      null) as string | null;
+  });
+
+  const rid = useMemo(() => safeText(restaurantId, 120), [restaurantId]);
+
   const [payload, setPayload] = useState<ReviewPayload>(DEMO_PAYLOAD);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState("");
+  const [saveBusy, setSaveBusy] = useState(false);
 
   useEffect(() => {
     setPayload(readReviewPayload());
@@ -576,34 +628,97 @@ export default function EventMenuImportReviewPage() {
     setNotice("Selezione svuotata.");
   }
 
-  function handleAction(action: ReviewAction) {
+  async function saveSelectedMenus() {
+    if (saveBusy) return;
+
+    if (!rid) {
+      setNotice("Seleziona prima il ristorante.");
+      return;
+    }
+
+    if (!selectedCandidates.length) {
+      setNotice("Seleziona almeno una bozza prima di salvare.");
+      return;
+    }
+
+    setSaveBusy(true);
+    setNotice("");
+
+    try {
+      const qp = new URLSearchParams();
+      qp.set("restaurantId", rid);
+
+      let savedCount = 0;
+
+      for (const candidate of selectedCandidates) {
+        const res = await fetch(`/api/admin/events/menus?${qp.toString()}`, {
+          method: "POST",
+          cache: "no-store",
+          headers: {
+            "content-type": "application/json",
+            "x-restaurant-id": rid,
+          },
+          body: JSON.stringify(buildMenuPayloadFromCandidate(candidate)),
+        });
+
+        const response = (await res.json().catch(() => null)) as
+          | { ok?: boolean; error?: string }
+          | null;
+
+        if (!res.ok || response?.ok === false) {
+          throw new Error(
+            safeText(response?.error) ||
+              `Non sono riuscito a salvare "${candidate.title}".`,
+          );
+        }
+
+        savedCount += 1;
+      }
+
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem(STORAGE_KEY);
+      }
+
+      setNotice(
+        savedCount === 1
+          ? "Menu salvato nella libreria eventi."
+          : `${savedCount} menu salvati nella libreria eventi.`,
+      );
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Non sono riuscito a salvare i menu selezionati.",
+      );
+    } finally {
+      setSaveBusy(false);
+    }
+  }
+
+  async function handleAction(action: ReviewAction) {
     switch (action) {
       case "choose_which_to_save":
       case "create_separate_menus":
-        setNotice(
-          selectedCandidates.length
-            ? `Pronte ${selectedCandidates.length} bozza/e selezionate. Nel prossimo step colleghiamo il salvataggio reale.`
-            : "Seleziona almeno una bozza prima di salvare.",
-        );
+        await saveSelectedMenus();
         return;
       case "merge_into_one_menu":
         setNotice(
-          "Unione in un solo menu pronta come azione: la colleghiamo nello step successivo.",
+          "Per unirli in un solo menu conviene prima controllare portate e prezzi: questa azione resta in revisione manuale.",
         );
         return;
       case "keep_as_price_list":
         setNotice(
-          "Listino mantenuto come materiale di lavoro. Il salvataggio dedicato arriverà nel passo successivo.",
+          "Lo tengo come materiale prezzi da rivedere. Non viene salvato come menu eventi.",
         );
         return;
       case "review_manually":
         setNotice(
-          "Revisione manuale pronta: useremo questa vista per correggere le bozze una alla volta.",
+          "Rivedi le bozze selezionando solo quelle pulite. Quando sono pronte, salvale nella libreria eventi.",
         );
         return;
       case "cancel":
         clearSelection();
-        setNotice("Import annullato in questa revisione. Non è stato salvato nulla.");
+        setNotice("Import annullato. Non è stato salvato nulla.");
         return;
     }
   }
@@ -624,7 +739,8 @@ export default function EventMenuImportReviewPage() {
             <button
               type="button"
               onClick={selectRecommended}
-              className="inline-flex items-center gap-2 rounded-xl bg-cyan-300/12 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/18"
+              disabled={saveBusy}
+              className="inline-flex items-center gap-2 rounded-xl bg-cyan-300/12 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/18 disabled:cursor-not-allowed disabled:opacity-55"
             >
               <Sparkles className="h-4 w-4" />
               Seleziona consigliati
@@ -633,7 +749,8 @@ export default function EventMenuImportReviewPage() {
             <button
               type="button"
               onClick={selectAll}
-              className="inline-flex items-center gap-2 rounded-xl bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09]"
+              disabled={saveBusy}
+              className="inline-flex items-center gap-2 rounded-xl bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-55"
             >
               <ListChecks className="h-4 w-4" />
               Seleziona tutto
@@ -642,7 +759,8 @@ export default function EventMenuImportReviewPage() {
             <button
               type="button"
               onClick={clearSelection}
-              className="inline-flex items-center gap-2 rounded-xl bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09]"
+              disabled={saveBusy}
+              className="inline-flex items-center gap-2 rounded-xl bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-55"
             >
               <Trash2 className="h-4 w-4" />
               Svuota
@@ -692,7 +810,8 @@ export default function EventMenuImportReviewPage() {
                   {selectedCandidates.length}
                 </div>
                 <p className="mt-1 text-xs text-slate-400">
-                  Nessun salvataggio viene fatto da questa schermata finché non colleghiamo l’azione reale.
+                  I menu selezionati verranno salvati nella libreria eventi solo
+                  quando confermi.
                 </p>
               </div>
 
@@ -705,7 +824,8 @@ export default function EventMenuImportReviewPage() {
                   Revisione grande pronta
                 </div>
                 <p className="mt-1 text-xs text-slate-400">
-                  Questa pagina è pensata per file con molti pacchetti, non per schiacciare tutto nella chat.
+                  Questa pagina è pensata per file con molti pacchetti, non per
+                  schiacciare tutto nella chat.
                 </p>
               </div>
             </div>
@@ -760,7 +880,8 @@ export default function EventMenuImportReviewPage() {
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-slate-400">
-              Scegli l’azione. Per ora la pagina prepara la revisione: nello step successivo colleghiamo salvataggio, modifica e ritorno a Nora.
+              Scegli cosa salvare. I menu selezionati entrano nella libreria
+              eventi e potrai riusarli nei prossimi preventivi.
             </p>
 
             <div className="mt-5 space-y-2">
@@ -768,9 +889,12 @@ export default function EventMenuImportReviewPage() {
                 <button
                   key={action}
                   type="button"
-                  onClick={() => handleAction(action)}
+                  onClick={() => {
+                    void handleAction(action);
+                  }}
+                  disabled={saveBusy}
                   className={[
-                    "flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-semibold ring-1 transition",
+                    "flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-semibold ring-1 transition disabled:cursor-not-allowed disabled:opacity-55",
                     action === "cancel"
                       ? "bg-rose-300/10 text-rose-100 ring-rose-300/20 hover:bg-rose-300/15"
                       : action === payload.primaryAction
@@ -780,7 +904,11 @@ export default function EventMenuImportReviewPage() {
                 >
                   <span className="inline-flex items-center gap-2">
                     {actionIcon(action)}
-                    {actionLabel(action)}
+                    {saveBusy &&
+                    (action === "choose_which_to_save" ||
+                      action === "create_separate_menus")
+                      ? "Salvataggio..."
+                      : actionLabel(action)}
                   </span>
 
                   {action === payload.primaryAction ? (
