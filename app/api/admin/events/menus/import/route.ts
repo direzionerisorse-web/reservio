@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 import { buildEventMenuImportReview } from "@/lib/restaurant-files/build-event-menu-import-review.server";
 import { buildEventMenuReviewPagePayload } from "@/lib/restaurant-files/build-event-menu-review-page-payload.server";
@@ -34,6 +35,33 @@ class MenuImportAccessError extends Error {
 }
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const BUCKET = "restaurant-files";
+
+type StoredImportFile = {
+  id: string;
+  restaurantId: string;
+  storageBucket: string;
+  storagePath: string;
+  originalFileName: string;
+  mimeType: string | null;
+  sizeBytes: number;
+  purpose: string;
+  status: string;
+  expiresAt: string | null;
+};
+
+type RestaurantFileRow = {
+  id: string;
+  restaurant_id: string;
+  storage_bucket: string;
+  storage_path: string;
+  original_file_name: string;
+  mime_type: string | null;
+  size_bytes: number | string | null;
+  purpose: string;
+  status: string;
+  expires_at: string | null;
+};
 
 function safeText(value: unknown, max = 500) {
   return String(value ?? "")
@@ -233,6 +261,117 @@ function shouldBuildLargeReviewPage(args: {
   return false;
 }
 
+function safeFileName(value: unknown) {
+  const raw = safeText(value, 180) || "file";
+
+  return (
+    raw
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 160) || "file"
+  );
+}
+
+function extensionOf(fileName: string) {
+  const dot = fileName.lastIndexOf(".");
+  if (dot < 0) return "";
+  return fileName.slice(dot + 1).toLowerCase().trim();
+}
+
+function buildImportStoragePath(args: {
+  restaurantId: string;
+  fileId: string;
+  fileName: string;
+}) {
+  const cleanName = safeFileName(args.fileName);
+  const ext = extensionOf(cleanName);
+  const finalName = ext ? cleanName : `${cleanName}.bin`;
+
+  return `${args.restaurantId}/event_menu_import/${args.fileId}/${finalName}`;
+}
+
+function normalizeStoredImportFile(row: RestaurantFileRow): StoredImportFile {
+  return {
+    id: safeText(row.id, 120),
+    restaurantId: safeText(row.restaurant_id, 120),
+    storageBucket: safeText(row.storage_bucket, 80),
+    storagePath: safeText(row.storage_path, 600),
+    originalFileName: safeText(row.original_file_name, 240),
+    mimeType: safeText(row.mime_type, 160) || null,
+    sizeBytes: Number(row.size_bytes ?? 0) || 0,
+    purpose: safeText(row.purpose, 80),
+    status: safeText(row.status, 80),
+    expiresAt: row.expires_at,
+  };
+}
+
+async function storeTemporaryImportFile(args: {
+  access: MenuImportAccess;
+  file: File;
+  buffer: Buffer;
+}): Promise<StoredImportFile | null> {
+  const supabase = supabaseAdmin();
+
+  if (!supabase) {
+    throw new Error("Archivio file non disponibile.");
+  }
+
+  const fileId = crypto.randomUUID();
+  const storagePath = buildImportStoragePath({
+    restaurantId: args.access.restaurantId,
+    fileId,
+    fileName: args.file.name,
+  });
+
+  const mimeType = safeText(args.file.type, 160) || "application/octet-stream";
+
+  const { error: uploadError } = await supabase.storage
+    .from(BUCKET)
+    .upload(storagePath, args.buffer, {
+      contentType: mimeType,
+      upsert: false,
+    });
+
+  if (uploadError) {
+    throw new Error(uploadError.message || "File non archiviato.");
+  }
+
+  const { data, error: insertError } = await supabase
+    .from("restaurant_files")
+    .insert({
+      id: fileId,
+      restaurant_id: args.access.restaurantId,
+      storage_bucket: BUCKET,
+      storage_path: storagePath,
+      original_file_name: safeText(args.file.name, 240) || "file",
+      mime_type: mimeType,
+      size_bytes: args.file.size,
+      purpose: "event_menu_import",
+      status: "temporary",
+      source: "nora_import",
+      notes: "File caricato per import menu eventi.",
+      uploaded_by: args.access.userId,
+      meta: {
+        role: args.access.role,
+        uploadedFrom: "admin_event_menu_import",
+      },
+    })
+    .select(
+      "id,restaurant_id,storage_bucket,storage_path,original_file_name,mime_type,size_bytes,purpose,status,expires_at",
+    )
+    .single();
+
+  if (insertError || !data) {
+    await supabase.storage.from(BUCKET).remove([storagePath]);
+    throw new Error(insertError?.message || "File archiviato ma non registrato.");
+  }
+
+  return normalizeStoredImportFile(data as unknown as RestaurantFileRow);
+}
+
 function normalizeTone(value: unknown): "balanced" | "premium" | "practical" {
   const tone = safeText(value, 40);
 
@@ -293,9 +432,15 @@ export async function POST(req: NextRequest) {
     const tone = normalizeTone(formData.get("tone"));
     const inquiryId = safeText(formData.get("inquiryId"), 120) || null;
 
-    const buffer = Buffer.from(await file.arrayBuffer());
+   const buffer = Buffer.from(await file.arrayBuffer());
 
-    const parsedFile = await parseRestaurantFile({
+const storedFile = await storeTemporaryImportFile({
+  access,
+  file,
+  buffer,
+});
+
+const parsedFile = await parseRestaurantFile({
       buffer,
       fileName: file.name,
       mimeType: file.type,
@@ -343,14 +488,21 @@ export async function POST(req: NextRequest) {
       splitResult,
     });
 
-    const reviewPagePayload =
-      shouldOpenLargeReview && splitResult
-        ? buildEventMenuReviewPagePayload({
-            splitResult,
-            fileName: parsedFile.fileName,
-            preselect: "recommended",
-          })
-        : null;
+    const reviewPagePayloadBase =
+  shouldOpenLargeReview && splitResult
+    ? buildEventMenuReviewPagePayload({
+        splitResult,
+        fileName: parsedFile.fileName,
+        preselect: "recommended",
+      })
+    : null;
+
+const reviewPagePayload = reviewPagePayloadBase
+  ? {
+      ...reviewPagePayloadBase,
+      sourceFile: storedFile,
+    }
+  : null;
 
     const reviewPageChoice = reviewPagePayload
       ? buildEventMenuReviewPageChoiceMeta({
@@ -374,7 +526,8 @@ export async function POST(req: NextRequest) {
           userId: access.userId,
           role: access.role,
         },
-        parsed: summarizeParsedFile(parsedFile),
+        sourceFile: storedFile,
+parsed: summarizeParsedFile(parsedFile),
         excel: summarizeExcelResult(excelResult),
         classification,
         draft: draftResult.draft,

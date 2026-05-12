@@ -51,10 +51,24 @@ type ReviewCandidate = {
   selected: boolean;
 };
 
+type ReviewSourceFile = {
+  id: string;
+  restaurantId: string;
+  storageBucket: string;
+  storagePath: string;
+  originalFileName: string;
+  mimeType: string | null;
+  sizeBytes: number;
+  purpose: string;
+  status: string;
+  expiresAt: string | null;
+};
+
 type ReviewPayload = {
   title: string;
   subtitle: string;
   fileName: string;
+  sourceFile?: ReviewSourceFile | null;
   strategy:
     | "separate_menus"
     | "choose_menus"
@@ -258,6 +272,28 @@ function buildMenuPayloadFromCandidate(candidate: ReviewCandidate) {
   };
 }
 
+function normalizeSourceFile(value: unknown): ReviewSourceFile | null {
+  if (!value || typeof value !== "object") return null;
+
+  const row = value as Partial<ReviewSourceFile>;
+  const id = safeText(row.id, 120);
+
+  if (!id) return null;
+
+  return {
+    id,
+    restaurantId: safeText(row.restaurantId, 120),
+    storageBucket: safeText(row.storageBucket, 80),
+    storagePath: safeText(row.storagePath, 600),
+    originalFileName: safeText(row.originalFileName, 240),
+    mimeType: safeText(row.mimeType, 160) || null,
+    sizeBytes: Math.max(0, Number(row.sizeBytes ?? 0)),
+    purpose: safeText(row.purpose, 80),
+    status: safeText(row.status, 80),
+    expiresAt: safeText(row.expiresAt, 80) || null,
+  };
+}
+
 function normalizePayload(value: unknown): ReviewPayload | null {
   if (!value || typeof value !== "object") return null;
 
@@ -313,6 +349,9 @@ function normalizePayload(value: unknown): ReviewPayload | null {
       safeText(raw.subtitle, 260) ||
       "Controlla le bozze trovate prima di salvarle.",
     fileName: safeText(raw.fileName, 180) || "File importato",
+    sourceFile: normalizeSourceFile(
+  (raw as Partial<ReviewPayload> & { sourceFile?: unknown }).sourceFile,
+),
     strategy: raw.strategy || "manual_review",
     primaryAction: raw.primaryAction || "choose_which_to_save",
     actions: Array.isArray(raw.actions)
@@ -662,8 +701,8 @@ export default function EventMenuImportReviewPage() {
         });
 
         const response = (await res.json().catch(() => null)) as
-          | { ok?: boolean; error?: string }
-          | null;
+  | { ok?: boolean; error?: string; menu?: { id?: string } | null }
+  | null;
 
         if (!res.ok || response?.ok === false) {
           throw new Error(
@@ -671,6 +710,35 @@ export default function EventMenuImportReviewPage() {
               `Non sono riuscito a salvare "${candidate.title}".`,
           );
         }
+
+        const savedMenuId = safeText(response?.menu?.id, 120);
+
+if (payload.sourceFile?.id && savedMenuId) {
+  const attachRes = await fetch("/api/admin/restaurant-files/attach", {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      "x-restaurant-id": rid,
+    },
+    body: JSON.stringify({
+      fileId: payload.sourceFile.id,
+      linkedType: "event_menu",
+      linkedId: savedMenuId,
+    }),
+  });
+
+  const attachResponse = (await attachRes.json().catch(() => null)) as
+    | { ok?: boolean; error?: string }
+    | null;
+
+  if (!attachRes.ok || attachResponse?.ok === false) {
+    throw new Error(
+      safeText(attachResponse?.error) ||
+        `Menu salvato, ma non sono riuscito a collegare il file originale.`,
+    );
+  }
+}
 
         savedCount += 1;
       }
@@ -786,8 +854,14 @@ export default function EventMenuImportReviewPage() {
 
               <div className="mt-5 flex flex-wrap gap-2 text-xs text-slate-400">
                 <span className="rounded-full bg-black/20 px-3 py-1 ring-1 ring-white/[0.06]">
-                  File: {payload.fileName}
-                </span>
+  File: {payload.fileName}
+</span>
+
+{payload.sourceFile?.id ? (
+  <span className="rounded-full bg-emerald-300/10 px-3 py-1 text-emerald-100 ring-1 ring-emerald-300/18">
+    Allegato tracciato
+  </span>
+) : null}
                 <span className="rounded-full bg-black/20 px-3 py-1 ring-1 ring-white/[0.06]">
                   Bozze: {payload.candidates.length}
                 </span>
