@@ -1,0 +1,421 @@
+import { cookies } from "next/headers";
+import { NextRequest, NextResponse } from "next/server";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+
+import { buildEventMenuImportReview } from "@/lib/restaurant-files/build-event-menu-import-review.server";
+import { buildEventMenuReviewPagePayload } from "@/lib/restaurant-files/build-event-menu-review-page-payload.server";
+import { classifyRestaurantDocument } from "@/lib/restaurant-files/classify-restaurant-document.server";
+import { extractEventMenuDraft } from "@/lib/restaurant-files/extract-event-menu-draft.server";
+import { normalizeRestaurantExcel } from "@/lib/restaurant-files/normalize-restaurant-excel.server";
+import { parseRestaurantFile } from "@/lib/restaurant-files/parse-restaurant-file.server";
+import { splitExcelEventMenus } from "@/lib/restaurant-files/split-excel-event-menus.server";
+
+import { buildEventMenuImportMeta } from "@/app/api/assistant_v7/assistant_event_menu_import_choice_cards";
+import { buildEventMenuReviewPageChoiceMeta } from "@/app/api/assistant_v7/assistant_event_menu_review_page_choice_card";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+type MenuImportAccess = {
+  restaurantId: string;
+  userId: string;
+  role: string;
+};
+
+class MenuImportAccessError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "MenuImportAccessError";
+    this.status = status;
+  }
+}
+
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+
+function safeText(value: unknown, max = 500) {
+  return String(value ?? "")
+    .split(String.fromCharCode(0))
+    .join("")
+    .trim()
+    .slice(0, Math.max(0, max));
+}
+
+function readRestaurantId(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+
+  return safeText(
+    searchParams.get("restaurantId") ||
+      searchParams.get("restaurant_id") ||
+      req.headers.get("x-restaurant-id") ||
+      req.headers.get("x-tenant-id") ||
+      "",
+    120,
+  );
+}
+
+async function resolveRestaurantId(req: NextRequest) {
+  const fromRequest = readRestaurantId(req);
+  if (fromRequest) return fromRequest;
+
+  const cookieStore = await cookies();
+
+  return safeText(
+    cookieStore.get("restaurant_id")?.value ||
+      cookieStore.get("wepax_restaurant_id")?.value ||
+      "",
+    120,
+  );
+}
+
+function createSupabaseServer() {
+  const cookieStorePromise = cookies();
+
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL || "",
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
+    {
+      cookies: {
+        get: async (name: string) => {
+          const cookieStore = await cookieStorePromise;
+          return cookieStore.get(name)?.value;
+        },
+        set: async (name: string, value: string, options: CookieOptions) => {
+          const cookieStore = await cookieStorePromise;
+
+          try {
+            cookieStore.set({ name, value, ...options });
+          } catch {
+            // Route handler safe no-op.
+          }
+        },
+        remove: async (name: string, options: CookieOptions) => {
+          const cookieStore = await cookieStorePromise;
+
+          try {
+            cookieStore.set({ name, value: "", ...options, maxAge: 0 });
+          } catch {
+            // Route handler safe no-op.
+          }
+        },
+      },
+    },
+  );
+}
+
+function canImportEventMenus(role: string) {
+  return role === "owner" || role === "admin" || role === "manager";
+}
+
+async function assertMenuImportAccess(req: NextRequest): Promise<MenuImportAccess> {
+  const restaurantId = await resolveRestaurantId(req);
+
+  if (!restaurantId) {
+    throw new MenuImportAccessError(400, "Ristorante non selezionato.");
+  }
+
+  const supabase = createSupabaseServer();
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user?.id) {
+    throw new MenuImportAccessError(401, "Sessione non valida.");
+  }
+
+  const { data, error } = await supabase
+    .from("restaurant_members")
+    .select("id,role,auth_user_id,user_id")
+    .eq("restaurant_id", restaurantId)
+    .or(`auth_user_id.eq.${user.id},user_id.eq.${user.id}`)
+    .maybeSingle();
+
+  if (error || !data) {
+    throw new MenuImportAccessError(403, "Non hai accesso a questo ristorante.");
+  }
+
+  const role = safeText(data.role, 40);
+
+  if (!canImportEventMenus(role)) {
+    throw new MenuImportAccessError(403, "Non puoi importare menu eventi.");
+  }
+
+  return {
+    restaurantId,
+    userId: user.id,
+    role,
+  };
+}
+
+function isUploadFile(value: FormDataEntryValue | null): value is File {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as File).arrayBuffer === "function" &&
+    typeof (value as File).name === "string"
+  );
+}
+
+function importErrorResponse(
+  error: unknown,
+  fallback: string,
+  extra: Record<string, unknown> = {},
+) {
+  const isAccessError = error instanceof MenuImportAccessError;
+  const message = error instanceof Error ? error.message : fallback;
+
+  return NextResponse.json(
+    {
+      ok: false,
+      error: message,
+      ...extra,
+    },
+    { status: isAccessError ? error.status : 500 },
+  );
+}
+
+function summarizeParsedFile(parsedFile: Awaited<ReturnType<typeof parseRestaurantFile>>) {
+  return {
+    ok: parsedFile.ok,
+    fileName: parsedFile.fileName,
+    mimeType: parsedFile.mimeType,
+    textLength: parsedFile.text.length,
+    pages: parsedFile.pages ?? null,
+    sheets:
+      parsedFile.sheets?.map((sheet) => ({
+        name: sheet.name,
+        rows: sheet.rows.length,
+        textLength: sheet.text.length,
+      })) ?? [],
+    warnings: parsedFile.warnings,
+    error: parsedFile.error ?? null,
+  };
+}
+
+function summarizeExcelResult(
+  excelResult: ReturnType<typeof normalizeRestaurantExcel> | null,
+) {
+  if (!excelResult) return null;
+
+  return {
+    ok: excelResult.ok,
+    fileName: excelResult.fileName,
+    candidates: excelResult.candidates.map((candidate) => ({
+      sheetName: candidate.sheetName,
+      probableKind: candidate.probableKind,
+      confidence: candidate.confidence,
+      rows: candidate.rows.length,
+      headers: candidate.headers,
+      warnings: candidate.warnings,
+      signals: candidate.signals,
+    })),
+    warnings: excelResult.warnings,
+    error: excelResult.error ?? null,
+  };
+}
+
+function shouldBuildLargeReviewPage(args: {
+  isExcel: boolean;
+  splitResult: ReturnType<typeof splitExcelEventMenus> | null;
+}) {
+  if (!args.isExcel || !args.splitResult) return false;
+
+  if (args.splitResult.candidates.length > 1) return true;
+  if (args.splitResult.ui.groupsCount > 1) return true;
+  if (args.splitResult.ui.recommendedCount > 1) return true;
+  if (args.splitResult.strategy === "separate_menus") return true;
+  if (args.splitResult.strategy === "choose_menus") return true;
+
+  return false;
+}
+
+function normalizeTone(value: unknown): "balanced" | "premium" | "practical" {
+  const tone = safeText(value, 40);
+
+  if (tone === "premium" || tone === "practical") return tone;
+
+  return "balanced";
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const access = await assertMenuImportAccess(req);
+
+    const formData = await req.formData().catch(() => null);
+
+    if (!formData) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Caricamento non leggibile.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const file = formData.get("file");
+
+    if (!isUploadFile(file)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Carica un file menu, listino o preventivo.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (!file.size) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Il file è vuoto.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Il file è troppo grande. Carica un file più leggero.",
+          warnings: ["Per questa lettura iniziale il limite è 8 MB."],
+        },
+        { status: 413 },
+      );
+    }
+
+    const tone = normalizeTone(formData.get("tone"));
+    const inquiryId = safeText(formData.get("inquiryId"), 120) || null;
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+
+    const parsedFile = await parseRestaurantFile({
+      buffer,
+      fileName: file.name,
+      mimeType: file.type,
+    });
+
+    const isExcel = Boolean(parsedFile.sheets?.length);
+
+    const excelResult = isExcel ? normalizeRestaurantExcel(parsedFile) : null;
+
+    const classification = classifyRestaurantDocument({
+      parsedFile,
+      excelResult,
+    });
+
+    const draftResult = extractEventMenuDraft({
+      parsedFile,
+      classification,
+      excelResult,
+    });
+
+    const review = buildEventMenuImportReview({
+      parsedFile,
+      classification,
+      draftResult,
+      excelResult,
+      tone,
+    });
+
+    const importChoice = buildEventMenuImportMeta({
+      review,
+      draft: draftResult.draft,
+      inquiryId,
+    });
+
+    const splitResult =
+      isExcel && excelResult
+        ? splitExcelEventMenus({
+            excelResult,
+            fileName: parsedFile.fileName,
+          })
+        : null;
+
+    const shouldOpenLargeReview = shouldBuildLargeReviewPage({
+      isExcel,
+      splitResult,
+    });
+
+    const reviewPagePayload =
+      shouldOpenLargeReview && splitResult
+        ? buildEventMenuReviewPagePayload({
+            splitResult,
+            fileName: parsedFile.fileName,
+            preselect: "recommended",
+          })
+        : null;
+
+    const reviewPageChoice = reviewPagePayload
+      ? buildEventMenuReviewPageChoiceMeta({
+          payload: reviewPagePayload,
+          splitResult,
+        })
+      : null;
+
+    const status = parsedFile.ok ? 200 : 422;
+
+    return NextResponse.json(
+      {
+        ok: parsedFile.ok,
+        importReady: review.ok,
+        saved: false,
+        message: parsedFile.ok
+          ? "File letto. Controlla la bozza prima di salvare."
+          : review.error || parsedFile.error || "File non leggibile.",
+        access: {
+          restaurantId: access.restaurantId,
+          userId: access.userId,
+          role: access.role,
+        },
+        parsed: summarizeParsedFile(parsedFile),
+        excel: summarizeExcelResult(excelResult),
+        classification,
+        draft: draftResult.draft,
+        draftResult: {
+          ok: draftResult.ok,
+          warnings: draftResult.warnings,
+          error: draftResult.error ?? null,
+        },
+        review,
+        choiceCard: importChoice.assistantChoiceCard,
+        choiceMeta: importChoice.eventMenuImport,
+        split: splitResult
+          ? {
+              ok: splitResult.ok,
+              strategy: splitResult.strategy,
+              title: splitResult.title,
+              subtitle: splitResult.subtitle,
+              candidatesCount: splitResult.candidates.length,
+              actions: splitResult.actions,
+              warnings: splitResult.warnings,
+              answer: splitResult.answer,
+              error: splitResult.error ?? null,
+              ui: splitResult.ui,
+            }
+          : null,
+        reviewPage: reviewPagePayload
+          ? {
+              payload: reviewPagePayload,
+              instruction: reviewPageChoice?.eventMenuReviewPage ?? null,
+              choiceCard: reviewPageChoice?.assistantChoiceCard ?? null,
+            }
+          : null,
+      },
+      {
+        status,
+        headers: {
+          "cache-control": "no-store",
+        },
+      },
+    );
+  } catch (error) {
+    return importErrorResponse(error, "Import menu eventi non disponibile.");
+  }
+}
