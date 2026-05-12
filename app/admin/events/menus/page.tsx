@@ -19,6 +19,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
+import { EventMenuImportUploader } from "./_components/EventMenuImportUploader";
 
 type MenuTemplate = {
   id: string;
@@ -1124,6 +1125,8 @@ export default function EventsMenusPage() {
               actionBusy={actionBusy}
             />
           ) : null}
+          
+        <EventMenuImportUploader restaurantId={rid} />
 
           {editingDraft ? (
             <MenuEditor
