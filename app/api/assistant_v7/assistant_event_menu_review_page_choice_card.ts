@@ -59,6 +59,10 @@ function buildSubtitle(args: {
   payload: EventMenuReviewPagePayload;
   splitResult?: ExcelEventMenuSplitResult | null;
 }) {
+  if (args.payload.destination === "restaurant_menu") {
+    return "Sembra una carta del locale. Aprila nel Menu del Locale per controllare voci, prezzi e tipo carta.";
+  }
+
   const candidates = args.payload.candidates.length;
   const recommended =
     args.splitResult?.ui.recommendedCount ??
@@ -79,6 +83,10 @@ function buildReviewQuickReply(payload: EventMenuReviewPagePayload) {
   const candidates = payload.candidates.length;
   const fileName = compactText(payload.fileName, 120);
 
+  if (payload.destination === "restaurant_menu") {
+    return `apri revisione menu del locale per ${fileName}`;
+  }
+
   if (candidates > 1) {
     return `apri revisione grande per ${candidates} bozze da ${fileName}`;
   }
@@ -90,7 +98,8 @@ export function buildEventMenuReviewPageChoiceCard(
   input: BuildEventMenuReviewPageChoiceCardInput,
 ): EventMenuReviewPageChoiceCardResult {
   const instruction = buildEventMenuReviewPageOpenInstruction(input.payload);
-  const href = buildEventMenuReviewPageHref();
+  const href = buildEventMenuReviewPageHref(input.payload);
+  const isRestaurantMenu = input.payload.destination === "restaurant_menu";
 
   const recommendedCount = input.payload.candidates.filter(
     (candidate) => candidate.recommended,
@@ -105,19 +114,22 @@ export function buildEventMenuReviewPageChoiceCard(
   });
 
   const card = buildAssistantChoiceCard({
-    title: preferLargeReview
-      ? "Apriamo la revisione grande?"
-      : "Vuoi controllarlo in una schermata ampia?",
+    title: isRestaurantMenu
+      ? "Apriamo il Menu del Locale?"
+      : preferLargeReview
+        ? "Apriamo la revisione grande?"
+        : "Vuoi controllarlo in una schermata ampia?",
     subtitle: buildSubtitle({
       payload: input.payload,
       splitResult: input.splitResult ?? null,
     }),
     options: [
       {
-        label: "Apri revisione grande",
-        subtitle:
-          "Vedi bozze, prezzi, portate e punti mancanti in una schermata ampia.",
-        badge: "Excel",
+        label: isRestaurantMenu ? "Apri Menu del Locale" : "Apri revisione grande",
+        subtitle: isRestaurantMenu
+          ? "Controlla sezioni, voci e prezzi senza salvarli nei menu eventi."
+          : "Vedi bozze, prezzi, portate e punti mancanti in una schermata ampia.",
+        badge: isRestaurantMenu ? "Menu" : "Excel",
         target: href,
         quickReply: buildReviewQuickReply(input.payload),
         actionLabel: "Apri",

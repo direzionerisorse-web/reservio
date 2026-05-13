@@ -555,6 +555,7 @@ parsed: summarizeParsedFile(parsedFile),
           : null,
         reviewPage: reviewPagePayload
           ? {
+              href: reviewPageChoice?.eventMenuReviewPage?.href ?? null,
               payload: reviewPagePayload,
               instruction: reviewPageChoice?.eventMenuReviewPage ?? null,
               choiceCard: reviewPageChoice?.assistantChoiceCard ?? null,

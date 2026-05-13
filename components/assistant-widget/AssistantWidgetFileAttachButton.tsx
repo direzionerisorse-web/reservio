@@ -58,7 +58,7 @@ type ImportResponse = {
   reviewPage?: {
     href?: string | null;
     url?: string | null;
-    instruction?: string | null;
+    instruction?: { href?: string | null } | string | null;
     payload?: unknown;
   } | null;
   sourceFile?: {
@@ -113,6 +113,7 @@ const ACCEPTED_FILE_TYPES = [
 const ACCEPTED_FILE_EXTENSIONS = ".pdf,.docx,.xls,.xlsx,.csv,.txt,.md";
 const REVIEW_STORAGE_KEY = "wepax:event-menu-import-review:v1";
 const REVIEW_PAGE_HREF = "/admin/events/menus/import-review";
+const MENU_REVIEW_PAGE_HREF = "/admin/menu/import-review";
 
 function safeText(value: unknown, max = 500) {
   return String(value ?? "")
@@ -280,7 +281,14 @@ function getDraftTitle(payload: ImportResponse, fileName: string) {
 }
 
 function getReviewHref(payload: ImportResponse) {
-  return safeText(payload.reviewPage?.href || payload.reviewPage?.url, 260);
+  const instruction = payload.reviewPage?.instruction;
+  const instructionHref =
+    instruction && typeof instruction === "object" ? instruction.href : "";
+
+  return safeText(
+    payload.reviewPage?.href || payload.reviewPage?.url || instructionHref,
+    260,
+  );
 }
 
 function getSourceFile(payload: ImportResponse) {
@@ -371,6 +379,7 @@ function buildSingleDraftReviewPayload(payload: ImportResponse, fileName: string
     fileName,
     sourceFile: getSourceFile(payload),
     strategy: "single_menu",
+    destination: isLocalMenu ? "restaurant_menu" : "event_menus",
     primaryAction: isLocalMenu ? "keep_as_price_list" : "choose_which_to_save",
     actions: isLocalMenu
       ? ["keep_as_price_list", "review_manually", "cancel"]
@@ -397,6 +406,9 @@ function persistReviewPayload(payload: ImportResponse, fileName: string) {
   if (typeof window === "undefined") return "";
 
   const existingHref = getReviewHref(payload);
+  const fallbackHref = isLocalMenuImport(payload)
+    ? MENU_REVIEW_PAGE_HREF
+    : REVIEW_PAGE_HREF;
 
   if (payload.reviewPage?.payload) {
     window.localStorage.setItem(
@@ -404,13 +416,13 @@ function persistReviewPayload(payload: ImportResponse, fileName: string) {
       JSON.stringify(payload.reviewPage.payload),
     );
 
-    return existingHref || REVIEW_PAGE_HREF;
+    return existingHref || fallbackHref;
   }
 
   const reviewPayload = buildSingleDraftReviewPayload(payload, fileName);
   window.localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(reviewPayload));
 
-  return REVIEW_PAGE_HREF;
+  return fallbackHref;
 }
 
 function buildSuccessMessage(payload: ImportResponse, fileName: string) {

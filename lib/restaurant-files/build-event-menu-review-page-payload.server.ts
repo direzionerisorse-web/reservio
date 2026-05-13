@@ -36,6 +36,7 @@ export type EventMenuReviewPagePayload = {
   subtitle: string;
   fileName: string;
   strategy: ExcelEventMenuSplitStrategy;
+  destination: "event_menus" | "restaurant_menu";
   candidates: EventMenuReviewPageCandidate[];
   warnings: string[];
   actions: EventMenuReviewPageAction[];
@@ -349,6 +350,7 @@ export function buildEventMenuReviewPagePayload(
         "Controlla le bozze trovate prima di salvarle.",
     fileName: safeText(input.fileName, 220) || "File importato",
     strategy: input.splitResult.strategy,
+    destination: mostlyServiceMenu ? "restaurant_menu" : "event_menus",
     candidates,
     warnings: normalizeWarnings(input.splitResult),
     actions,
@@ -358,7 +360,13 @@ export function buildEventMenuReviewPagePayload(
   };
 }
 
-export function buildEventMenuReviewPageHref(): string {
+export function buildEventMenuReviewPageHref(
+  payload?: Pick<EventMenuReviewPagePayload, "destination"> | null,
+): string {
+  if (payload?.destination === "restaurant_menu") {
+    return "/admin/menu/import-review";
+  }
+
   return "/admin/events/menus/import-review";
 }
 
@@ -370,7 +378,7 @@ export function buildEventMenuReviewPageOpenInstruction(
   localStorageValue: string;
 } {
   return {
-    href: buildEventMenuReviewPageHref(),
+    href: buildEventMenuReviewPageHref(payload),
     localStorageKey: "wepax:event-menu-import-review:v1",
     localStorageValue: JSON.stringify(payload),
   };
