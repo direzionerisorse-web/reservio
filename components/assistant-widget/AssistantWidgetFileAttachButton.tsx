@@ -2,7 +2,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FileUp, Loader2, X } from "lucide-react";
+import { Loader2, Plus, X } from "lucide-react";
 
 import { useRestaurantStore } from "@/lib/store";
 
@@ -270,18 +270,24 @@ export function AssistantWidgetFileAttachButton() {
         onClick={openPicker}
         disabled={uploading}
         className={[
-          "inline-flex h-[46px] w-[46px] items-center justify-center rounded-full border transition-all",
+          "inline-flex h-[46px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition-all",
           uploading
             ? "cursor-wait border-[#d9c2a4]/22 bg-[#d9c2a4]/[0.12] text-[#fff2df]"
             : "border-[#f0dfc5]/12 bg-white/[0.04] text-[#f4e9d8]/78 hover:border-[#f0dfc5]/22 hover:bg-white/[0.06] hover:text-white",
         ].join(" ")}
-        aria-label="Allega file"
-        title="Allega menu, preventivo o listino"
+        aria-label="Aggiungi file"
+        title="Aggiungi file"
       >
         {uploading ? (
-          <Loader2 className="h-[17px] w-[17px] animate-spin" />
+          <>
+            <Loader2 className="h-[15px] w-[15px] animate-spin" />
+            <span>Leggo</span>
+          </>
         ) : (
-          <FileUp className="h-[17px] w-[17px]" />
+          <>
+            <Plus className="h-[16px] w-[16px]" />
+            <span>File</span>
+          </>
         )}
       </button>
 
