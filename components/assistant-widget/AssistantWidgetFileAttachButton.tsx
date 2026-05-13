@@ -46,6 +46,10 @@ type ImportResponse = {
     target?: string | null;
     notes?: string | null;
     items?: string[] | null;
+    sections?: Array<{
+      title?: string | null;
+      items?: string[] | null;
+    }> | null;
     courses?: unknown[] | null;
     adultPrice?: number | string | null;
     childPrice?: number | string | null;
@@ -202,11 +206,27 @@ function localMenuMissingFields(values: unknown) {
 }
 
 function readDraftItems(payload: ImportResponse) {
+  const sections = Array.isArray(payload.draft?.sections)
+    ? payload.draft.sections
+    : [];
+  const sectionItems = sections.flatMap((section) => {
+    const title = safeText(section?.title, 120);
+    const items = Array.isArray(section?.items)
+      ? section.items.map((item) => safeText(item, 220)).filter(Boolean)
+      : [];
+
+    if (!items.length) return [];
+
+    return [title.toUpperCase(), ...items].filter(Boolean);
+  });
+
+  if (sectionItems.length) return sectionItems.slice(0, 160);
+
   const items = Array.isArray(payload.draft?.items)
     ? payload.draft.items.map((item) => safeText(item, 180)).filter(Boolean)
     : [];
 
-  if (items.length) return items.slice(0, 18);
+  if (items.length) return items.slice(0, 120);
 
   const courses = Array.isArray(payload.draft?.courses)
     ? payload.draft.courses
@@ -230,7 +250,7 @@ function readDraftItems(payload: ImportResponse) {
     })
     .filter(Boolean);
 
-  if (courseItems.length) return courseItems.slice(0, 18);
+  if (courseItems.length) return courseItems.slice(0, 120);
 
   return ["Voce menu da controllare"];
 }

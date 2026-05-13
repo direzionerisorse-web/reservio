@@ -114,6 +114,8 @@ function safeText(value: unknown, max = 800): string {
 
 function repairCompactMenuText(value: unknown): string {
   return String(value ?? "")
+    .replace(/\b(\d)\s+(\d)\s*,\s*(\d{2})\b/gu, "$1$2,$3")
+    .replace(/\b(\d)\s+(\d)\b(?=\s*(?:$|[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]))/gu, "$1$2")
     .replace(/\bA\s+ntipasti\b/giu, "Antipasti")
     .replace(/\bV\s+ini\b/giu, "Vini")
     .replace(/\bKar\s+mis\b/giu, "Karmis")

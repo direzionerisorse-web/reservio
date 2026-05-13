@@ -204,7 +204,7 @@ export default function RestaurantMenuImportReviewPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#05070d] px-4 py-6 text-slate-100 md:px-8">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(20,184,166,0.24),transparent_30%),radial-gradient(circle_at_top_right,rgba(245,158,11,0.14),transparent_26%),#06110f] px-4 py-6 text-slate-100 md:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link
@@ -235,7 +235,7 @@ export default function RestaurantMenuImportReviewPage() {
           </div>
         </div>
 
-        <section className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[radial-gradient(circle_at_top_left,rgba(45,212,191,0.16),transparent_34%),linear-gradient(135deg,rgba(15,23,42,0.98),rgba(2,6,23,0.96))] p-6 shadow-[0_30px_120px_rgba(0,0,0,0.35)] md:p-8 print:border-0 print:bg-white print:p-0 print:text-slate-950 print:shadow-none">
+        <section className="overflow-hidden rounded-3xl border border-teal-200/20 bg-[linear-gradient(135deg,rgba(8,47,73,0.95),rgba(20,83,45,0.88),rgba(69,26,3,0.75))] p-6 shadow-[0_30px_120px_rgba(0,0,0,0.35)] md:p-8 print:border-0 print:bg-white print:p-0 print:text-slate-950 print:shadow-none">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-100 ring-1 ring-cyan-300/18 print:hidden">
@@ -272,7 +272,7 @@ export default function RestaurantMenuImportReviewPage() {
 
         <section className="mt-6 space-y-4 print:block">
           <section className="print:hidden">
-            <div className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5">
+            <div className="rounded-3xl border border-teal-200/15 bg-teal-50/[0.055] p-5">
               <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
                 <PenLine className="h-3.5 w-3.5" />
                 Dati carta
@@ -318,8 +318,8 @@ export default function RestaurantMenuImportReviewPage() {
                         className={[
                           "inline-flex items-center gap-2 rounded-2xl px-3 py-3 text-left text-xs font-semibold ring-1 transition",
                           active
-                            ? "bg-cyan-300/14 text-cyan-100 ring-cyan-300/25"
-                            : "bg-white/[0.045] text-slate-300 ring-white/[0.08] hover:bg-white/[0.08]",
+                            ? "bg-amber-300/18 text-amber-50 ring-amber-200/35"
+                            : "bg-white/[0.055] text-slate-200 ring-white/[0.09] hover:bg-teal-300/10",
                         ].join(" ")}
                       >
                         <Icon className="h-4 w-4" />
@@ -341,14 +341,14 @@ export default function RestaurantMenuImportReviewPage() {
               </label>
             </div>
 
-            <div className="mt-4 rounded-2xl border border-cyan-300/15 bg-cyan-300/[0.07] p-4 text-sm leading-6 text-cyan-50">
+            <div className="mt-4 rounded-2xl border border-amber-200/20 bg-amber-300/[0.10] p-4 text-sm leading-6 text-amber-50">
               <Send className="mb-3 h-4 w-4" />
               Ora puoi correggere la carta e stamparla. Il salvataggio nel
               database del locale arriva nello step dedicato.
             </div>
           </section>
 
-          <section className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5 print:border-0 print:bg-white print:p-0">
+          <section className="rounded-3xl border border-teal-200/15 bg-slate-950/70 p-5 shadow-[0_20px_80px_rgba(0,0,0,0.28)] print:border-0 print:bg-white print:p-0">
             <div className="flex items-center justify-between gap-3 print:hidden">
               <div>
                 <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
@@ -376,7 +376,7 @@ export default function RestaurantMenuImportReviewPage() {
               onChange={(event) => updateRows(event.target.value)}
               rows={24}
               placeholder={"Antipasti\nInsalata di polpo 14,00 €\nSauté di cozze 12,00 €"}
-              className="mt-4 w-full resize-y rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-3 text-base leading-8 text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-300/35 print:hidden"
+              className="mt-4 w-full resize-y rounded-2xl border border-teal-200/15 bg-[#07130f] px-4 py-3 text-base leading-8 text-teal-50 outline-none transition placeholder:text-slate-500 focus:border-amber-200/50 print:hidden"
             />
 
             <div className="hidden print:block">

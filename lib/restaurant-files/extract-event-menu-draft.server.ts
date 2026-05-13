@@ -878,6 +878,15 @@ function cleanMenuItemLine(value: unknown): string {
     .trim();
 }
 
+function allergenIconsFromRawLine(value: unknown): string {
+  const icons = Array.from(
+    String(value ?? "").matchAll(/[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]/gu),
+    (match) => match[0],
+  );
+
+  return uniqueStrings(icons, 12).join("");
+}
+
 function normalizeMenuLineForSplit(value: unknown): string {
   return safeText(value, 1200)
     .replace(/[ \t]+/g, " ")
@@ -1268,7 +1277,8 @@ function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
     }
 
     if (section.items.length < MAX_SECTION_ITEMS) {
-      const item = cleanMenuItemLine(
+      const allergenIcons = allergenIconsFromRawLine(menuLine.raw);
+      const baseItem = cleanMenuItemLine(
         [
           menuLine.name,
           menuLine.price != null ? `${menuLine.price.toFixed(2).replace(".", ",")} €` : "",
@@ -1276,6 +1286,7 @@ function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
           .filter(Boolean)
           .join(" "),
       );
+      const item = [baseItem, allergenIcons].filter(Boolean).join(" ");
       if (item) section.items.push(item);
     }
   }
