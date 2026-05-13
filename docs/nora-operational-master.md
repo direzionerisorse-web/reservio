@@ -53,6 +53,90 @@
 - I controlli finali vanno passati all'utente come comandi pronti da eseguire
 - Il push si fa solo dopo conferma esplicita utente con esito verde
 - Basta micro-step cosmetici o troppo sottili: da qui in poi priorita a step seri, anche grandi, ma con perimetro chiaro e chiusura end-to-end
+- Regola File Intelligence: non upload passivo. Lettura, comprensione, proposta, conferma, azione, allegato tracciato
+- Non tutto cio che contiene menu deve finire nei menu eventi: un menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria o listino del locale deve andare verso il futuro modulo Menu del Locale, non essere forzato in `restaurant_event_menus`
+- Niente `Vai a Eventi` automatico quando il messaggio Nora riguarda import file
+
+## WePAX AI Guardians
+- Questi guardiani sono lenti obbligatorie di revisione per ogni patch, refactor o nuova funzione WePAX. Non sono slogan: devono guidare il comportamento operativo di Codex.
+- Nora Voice Guardian: Nora parla naturale, diretta, da ristoratore. Niente frasi da chatbot, niente aperture generiche tipo "Certo", "Ti seguo", "Posso aiutarti"; apertura sul merito, tono operativo umano e deciso, lessico da ristorante, spiegazioni brevi sotto pressione, piu guida pratica e meno teoria, una sola domanda mirata quando serve, nessuna invenzione.
+- Esempio buono Nora: "Non gli darei tutta la sala stasera. Lo terrei in una zona controllata e gli affiancherei una persona esperta."
+- Esempio da evitare Nora: "Certo, posso aiutarti a valutare la situazione del personale."
+- Tenant Safety Guardian: controllare sempre `restaurant_id`, assenza di cross-tenant leak, RLS, `service_role` solo lato server dopo guard sessione/membership, fail-closed se manca tenant/sessione/permesso/contesto, niente query globali non filtrate, nessun dato sensibile o allegato esposto senza controllo membership.
+- Ogni API, pagina admin, public route, storage route o funzione Supabase va controllata con Tenant Safety Guardian.
+- Refactor Architect: patch minima, niente refactor distruttivi, non spostare logica delicata senza test mirati, preferire file nuovi per alleggerire file enormi, import/export puliti, evitare duplicazioni, non cambiare comportamento runtime se lo step e solo estrazione. Sotto circa 1000 righe un file puo restare; sopra circa 1000 righe valutare estrazione. `app/api/assistant_v7/3_groq_and_rag.ts` va toccato solo se strettamente necessario e sempre a blocchi controllati.
+- UI Noise Reducer: togliere rumore visivo, testi tecnici, card inutili e parole da sviluppo. Nella UI WePAX non devono comparire `runtime`, `payload`, `parser`, `debug`, `canonici`, `builder V1`, `Enterprise 2030`, `step successivo`, UUID visibili, spiegazioni interne, termini da sviluppo, card ridondanti, shortcut sbagliate o testi che confondono l'utente operativo. La UI deve parlare da ristoratore: chiara, sobria, elegante, concreta, con priorita visibili e azioni semplici.
+- Runtime Truth Checker: cercare falsi successi, dati inventati e fallback bugiardi. Non dire "salvato" se il DB non ha salvato davvero; non dire "inviato" se WhatsApp/email/Telegram non sono stati inviati davvero; distinguere "messaggio pronto" da "messaggio inviato"; nessun dato inventato; nessun fallback che finge una funzione esistente; nessun "tutto ok" se mancano tabelle, permessi o dati; se qualcosa e manuale, dirlo chiaramente; se manca un pezzo reale, segnalarlo; se salvataggio parziale riesce ma attach/download/notifica fallisce, non mentire.
+- Esempio corretto Runtime Truth Checker: "Messaggio WhatsApp pronto da inviare."
+- Esempio sbagliato Runtime Truth Checker: "Messaggio WhatsApp inviato" se in realta si apre solo `wa.me`.
+- Test Commander: prima controlli mirati sui file toccati, poi `npm run typecheck`, poi `npm run build` quando il blocco e stabile. Non lanciare subito controlli pesanti se basta un controllo mirato. Ogni patch deve indicare comandi di verifica e, dopo verde, comandi commit/push. Per TypeScript/React: `npm run lint -- --file <file>`, `npm run typecheck`, `npm run build`. Se viene creato un nuovo file, indicare anche `New-Item -ItemType File -Force .\percorso\file.ts`.
+
+## Nora File Intelligence per Menu Eventi, Menu del Locale, Preventivi, Allegati e Documenti Operativi
+- Stato aggiornato al 2026-05-13. Repo `MasterPro-73/reservio`, branch `main`, tenant test reale `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`, timezone `Europe/Rome`.
+- La File Intelligence ha ora un primo runtime reale completo per import da pagina Menu Eventi e da Nora widget, storage allegati privato, tabella `public.restaurant_files`, libreria allegati, signed download sicuro, cleanup API per temporanei scaduti, review page, salvataggio manuale e attach del file originale al menu salvato.
+- La pipeline legge PDF, DOCX, XLSX, XLS, CSV, TXT e MD; normalizza Excel; classifica il documento; estrae una bozza menu; apre revisione da Nora; rende disponibile `localStorage` review anche per file semplici; pulisce warning tecnici DOCX; ha un estrattore menu allargato per SaaS multi-tenant; ha un primo splitter righe DOCX compatte ancora da rifinire.
+- Formula canonica: "Non upload passivo. Lettura, comprensione, proposta, conferma, azione, allegato tracciato."
+- Non dichiarare che il parsing DOCX complesso sia definitivo.
+- Non dichiarare che Nora distingua perfettamente tutti i tipi di menu.
+- Non dichiarare che il Menu del Locale sia gia runtime completo.
+- Regola fondamentale: non tutto cio che contiene menu deve finire nei menu eventi. Un menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria o listino del locale deve andare verso un futuro modulo Menu del Locale, non essere forzato in `restaurant_event_menus`.
+- Percorso pagina Menu Eventi: file caricato da `/admin/events/menus` -> `POST /api/admin/events/menus/import` -> guard sessione/membership/role -> Storage + `restaurant_files` temporary -> parse/normalize/classify/extract/review -> bozza diretta o `/admin/events/menus/import-review` -> conferma utente -> `POST /api/admin/events/menus` -> `restaurant_event_menus` -> `POST /api/admin/restaurant-files/attach` -> file `attached` con `linked_type=event_menu`.
+- Percorso Nora widget: `+` allega file -> `components/assistant-widget/AssistantWidgetFileAttachButton.tsx` -> `POST /api/admin/events/menus/import` -> Storage + `restaurant_files` temporary -> messaggio Nora in chat -> card import file -> `localStorage` `wepax:event-menu-import-review:v1` -> `/admin/events/menus/import-review` -> utente decide se salvare.
+- Percorso allegati: `/admin/events/files` -> `GET /api/admin/restaurant-files` -> lista allegati ristorante -> `Apri file` -> `GET /api/admin/restaurant-files/download` -> signed URL breve Supabase Storage.
+
+## File Intelligence - Step Chiusi Verdi
+- Hardening API menu eventi: `app/api/admin/events/menus/route.ts`, `app/api/admin/events/menus/[id]/route.ts`.
+- Parser file PDF/DOCX/XLSX/XLS/CSV/TXT/MD: `lib/restaurant-files/parse-restaurant-file.server.ts`.
+- Normalizer Excel: `lib/restaurant-files/normalize-restaurant-excel.server.ts`.
+- Classifier documento: `lib/restaurant-files/classify-restaurant-document.server.ts`.
+- Extractor bozza menu: `lib/restaurant-files/extract-event-menu-draft.server.ts`.
+- Review builder: `lib/restaurant-files/build-event-menu-import-review.server.ts`.
+- Choice card import menu: `app/api/assistant_v7/assistant_event_menu_import_choice_cards.ts`.
+- Save helper libreria menu eventi: `lib/restaurant-files/save-event-menu-draft.server.ts`.
+- Edit flow bozza: `lib/restaurant-files/edit-event-menu-draft.server.ts`.
+- Splitter Excel multi-menu: `lib/restaurant-files/split-excel-event-menus.server.ts`.
+- Pagina `/admin/events/menus/import-review` e bridge payload review page.
+- API runtime import: `app/api/admin/events/menus/import/route.ts`.
+- Uploader pagina Menu Eventi: `app/admin/events/menus/_components/EventMenuImportUploader.tsx`.
+- Salvataggio reale da review grande e salvataggio bozza singola.
+- Migration `restaurant_files` + bucket privato `restaurant-files`: `supabase/migrations/20260512_restaurant_files_v1.sql`.
+- API upload allegati: `app/api/admin/restaurant-files/upload/route.ts`.
+- API attach allegati: `app/api/admin/restaurant-files/attach/route.ts`.
+- API cleanup file temporanei: `app/api/admin/restaurant-files/cleanup/route.ts`.
+- API libreria allegati: `app/api/admin/restaurant-files/route.ts`.
+- Pagina `/admin/events/files`: `app/admin/events/files/page.tsx`.
+- API signed download: `app/api/admin/restaurant-files/download/route.ts`.
+- Pulsante `Apri file` nella libreria allegati.
+- Pulsante allega file nel composer Nora: `components/assistant-widget/AssistantWidgetFileAttachButton.tsx`.
+- Messaggio Nora + card import file, con review apribile.
+- `localStorage` review sempre disponibile da Nora anche per file semplici.
+- Pulizia warning tecnici DOCX.
+- Estrattore menu allargato per SaaS multi-tenant.
+- Primo splitter DOCX compatto, verde ma ancora da rifinire.
+
+## File Intelligence - Priorita Aperte
+- Priorita 1 `N.nora.files.remove_wrong_event_shortcut.1`: quando `message.meta?.noraFileImport` esiste, il widget non deve generare fallback o navigazione automatica `Vai a Eventi`; lasciare solo la card specifica import file, come `Apri revisione` o `Controlla bozza`. File probabili: `components/AssistantWidget.tsx`, `components/assistant-widget/AssistantMessageBubble.tsx`, `components/assistant-widget/AssistantWidgetChatBody.tsx`.
+- Priorita 2 `N.nora.files.docx_menu_line_splitter.2`: migliorare il DOCX `MENU SETTEMBRE 2025.docx`, perche alcune voci restano unite. File principale: `lib/restaurant-files/extract-event-menu-draft.server.ts`. Helper consigliato: `lib/restaurant-files/extract-restaurant-menu-lines.server.ts`, da creare con `New-Item -ItemType File -Force .\lib\restaurant-files\extract-restaurant-menu-lines.server.ts`.
+- Lo splitter deve riconoscere titoli/sezioni, spezzare dopo ogni prezzo, mantenere allergeni collegati alla voce, trattare vini con prezzo senza euro (`Sastreria 18`, `Costamolino 18`, `Karmis 25`), ignorare legenda allergeni come voce menu, ignorare coperto come voce menu ma conservarlo in note, non forzare prezzo adulto/bambino per menu a la carte.
+- Priorita 3 `N.menu.local.roadmap.1`: progettare il modulo Menu del Locale senza migration immediata se non necessaria. Percorsi candidati: `/admin/menu` o `/admin/restaurant-menu`.
+- Priorita 4 `N.events.menus.import_review_context_polish.1`: rifinire `app/admin/events/menus/import-review/page.tsx` con testi diversi per file singolo, Excel multi-menu, menu a la carte/listino e menu eventi; niente "Revisione grande pronta" per file singolo; niente prezzo adulto/bambino per menu a la carte; linguaggio da ristoratore; nessun termine tecnico.
+- Priorita 5 `N.events.files.cleanup_job.1`: creare job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, con `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`; batch piccolo, solo temporary scaduti, non tocca attached/archived, report finale.
+- Priorita 6 `N.events.files.cleanup_ui.1`: aggiungere UI dryRun/pulizia temporanei scaduti su `/admin/events/files`, solo owner/admin/manager.
+- Priorita 7 `N.events.menus.import.use_for_quote.1`: usare menu importato per preventivo cliente/event inquiry.
+- Priorita 8 `N.events.menus.import.rewrite.1`: riscrittura cliente/email/WhatsApp/interna/stampabile.
+- Priorita 9 `N.events.menus.import.memory.1`: memoria operativa tenant-safe per `event_menu_imported`, `event_menu_saved`, `event_menu_used_for_quote`, `event_menu_missing_fields`, `event_menu_rewrite_preference`, `event_menu_excel_imported`, `event_file_attached`, `event_file_cleanup_done`, `restaurant_menu_imported`, `restaurant_menu_saved`.
+
+## Menu del Locale - Pipeline Futura Stabile
+- Guida dedicata: `docs/restaurant-menu-local-roadmap-v1.md`.
+- Stato roadmap `N.menu.local.roadmap.1`: definita come sviluppo futuro stabile, senza migration immediata e senza runtime completo dichiarato.
+- WePAX deve poter gestire il menu reale del locale separato dai menu eventi.
+- Tipologie da supportare: menu a la carte, carta vini, carta cocktail, aperitivi, buffet, tapas, taglieri, stuzzichini, finger food, caffetteria, dessert, gelateria, pizzeria, sushi, burger/street food, fine dining, degustazioni, menu bambini, listini stagionali, menu pranzo, menu cena, delivery/asporto.
+- Flusso futuro: Nora legge file -> classifica come menu del locale/carta vini/cocktail/eventi/preventivo -> se menu del locale apre `/admin/menu/import-review` e salva in `restaurant_menus` + `restaurant_menu_items` -> se menu eventi apre `/admin/events/menus/import-review` e salva in `restaurant_event_menus` -> se preventivo apre builder preventivo/event inquiry.
+- Nora deve poter dire: "Questo non sembra un menu eventi: sembra la carta del locale. Ti propongo di salvarla nel Menu del Locale."
+- Card future: `Salva nel menu del locale`, `Apri revisione menu`, `Tieni come listino`, `Usa per preventivo evento`, `Annulla`.
+- Il modulo deve separare menu del locale, menu eventi, menu personalizzati, preventivi, listini e allegati.
+- Tabelle future possibili: `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`. V1 semplice alternativa: `restaurant_menus`, `restaurant_menu_items`.
+- Primo step implementativo futuro consigliato: `N.menu.local.schema.1`, solo dopo scelta consapevole tra V1 semplice e modello completo.
 
 ## Backlog Strategico Fonti Ufficiali
 - Da fare dopo il completamento degli step Nora proprietaria AI e Nora Brain/Director

@@ -74,6 +74,31 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Push solo dopo verde scritto dall'utente
 - Non scegliere piu micro-step di poco peso solo per avanzare a piccoli tick
 - Preferire step seri anche grandi, con confine chiaro, verifica reale e chiusura completa
+- Usare sempre i WePAX AI Guardians come lenti di revisione: Nora Voice Guardian, Tenant Safety Guardian, Refactor Architect, UI Noise Reducer, Runtime Truth Checker, Test Commander
+- File Intelligence: non upload passivo. Lettura, comprensione, proposta, conferma, azione, allegato tracciato
+- Non tutto cio che contiene menu deve finire nei menu eventi; menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria e listini del locale vanno verso il futuro Menu del Locale, non forzati in `restaurant_event_menus`
+- Niente `Vai a Eventi` automatico quando `message.meta?.noraFileImport` esiste
+
+### Canonico 2026-05-13 - Nora File Intelligence
+- Fonte aggiornata: `C:\Users\Pc2\Downloads\wepax_nora_file_intelligence_pipeline_2026-05-13_AGGIORNATA.md`
+- Repo: `MasterPro-73/reservio`; branch: `main`; tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`; timezone: `Europe/Rome`
+- Sezione canonica da mantenere: "Nora File Intelligence per Menu Eventi, Menu del Locale, Preventivi, Allegati e Documenti Operativi"
+- Stato reale: import file da pagina Menu Eventi, import file da Nora widget, Storage allegati privato, `public.restaurant_files`, libreria allegati, signed download sicuro, cleanup API temporanei scaduti, review page, salvataggio manuale, attach del file originale al menu salvato
+- Parsing supportato: PDF, DOCX, XLSX, XLS, CSV, TXT, MD; normalizzazione Excel; classificazione documento; estrazione bozza menu; revisione apribile da Nora; `localStorage` review anche per file semplici; warning DOCX tecnici puliti; estrattore menu allargato per SaaS multi-tenant; primo splitter DOCX compatto ancora da rifinire
+- Non dire che il parsing DOCX complesso e definitivo; non dire che Nora distingue perfettamente ogni tipo menu; non dire che Menu del Locale e gia runtime completo
+- Runtime pagina Menu Eventi: `/admin/events/menus` -> `POST /api/admin/events/menus/import` -> Storage + `restaurant_files` temporary -> parse/normalize/classify/extract/review -> bozza diretta o `/admin/events/menus/import-review` -> conferma -> `restaurant_event_menus` -> attach file originale
+- Runtime Nora widget: allega file -> `POST /api/admin/events/menus/import` -> messaggio Nora + card import -> `localStorage` `wepax:event-menu-import-review:v1` -> `/admin/events/menus/import-review` -> salvataggio solo su conferma utente
+- Runtime allegati: `/admin/events/files` -> `GET /api/admin/restaurant-files` -> `Apri file` -> `GET /api/admin/restaurant-files/download` -> signed URL breve
+- Step chiusi verdi: hardening API menu eventi, parser PDF/DOCX/XLSX/XLS/CSV/TXT/MD, normalizer Excel, classifier, extractor, review builder, choice card import, save helper eventi, edit flow bozza, splitter Excel multi-menu, pagina review, API import, uploader Menu Eventi, salvataggio review grande/singolo, migration `restaurant_files` + bucket, API upload/attach/cleanup/library/download, pagina allegati, pulsante `Apri file`, pulsante allega Nora, messaggio Nora + card import, localStorage review da Nora, warning DOCX puliti, estrattore SaaS multi-tenant, primo splitter DOCX compatto
+- Priorita 1: `N.nora.files.remove_wrong_event_shortcut.1`, rimuovere `Vai a Eventi` dai messaggi Nora con `meta.noraFileImport`
+- Priorita 2: `N.nora.files.docx_menu_line_splitter.2`, migliorare splitter righe DOCX in `lib/restaurant-files/extract-event-menu-draft.server.ts`, con possibile helper `lib/restaurant-files/extract-restaurant-menu-lines.server.ts` creato con `New-Item -ItemType File -Force .\lib\restaurant-files\extract-restaurant-menu-lines.server.ts`
+- Priorita 3: `N.menu.local.roadmap.1`, progettare Menu del Locale senza migration immediata se non necessaria
+- Roadmap Menu del Locale definita in `docs/restaurant-menu-local-roadmap-v1.md`; non e runtime completo e non va dichiarata come gia implementata
+- Priorita 4: `N.events.menus.import_review_context_polish.1`, rifinire testi `/admin/events/menus/import-review`
+- Priorita 5: `N.events.files.cleanup_job.1`, job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, comando `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`
+- Priorita 6-9: cleanup UI, uso menu importato per preventivo, riscritture cliente/email/WhatsApp/interna/stampabile, memoria operativa tenant-safe per import/salvataggi/attach/cleanup/Menu del Locale
+- Menu del Locale futuro: `/admin/menu` o `/admin/restaurant-menu`, con tipi menu a la carte, carta vini, cocktail, aperitivi, buffet, tapas, taglieri, finger food, caffetteria, dessert, gelateria, pizzeria, sushi, burger/street food, fine dining, degustazioni, menu bambini, listini stagionali, pranzo, cena, delivery/asporto; tabelle future possibili `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`, oppure V1 `restaurant_menus` + `restaurant_menu_items`
+- Frase Nora futura consentita: "Questo non sembra un menu eventi: sembra la carta del locale. Ti propongo di salvarla nel Menu del Locale."
 
 ### Stato Nora gia chiuso
 - continuita breve allargata con intento, priorita, micro-obiettivo e ultima direzione
@@ -165,52 +190,13 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `docs/nora-brain-ai-continuity.md`
 
 ### Prossimo focus consigliato
-- tenere fermo per ora `N.arch.1`
-- rinforzare Nora come AI proprietaria WePAX senza allargare pesantemente il runtime
-- far evolvere Nora da sola continuita di blocco a scelta piu intenzionale della manovra di sblocco quando il task resta fermo
-- spingere memoria/continuita piu persistente oltre snapshot breve e task-state locale
-- separare meglio continuita locale conversazione e memoria operativa del giorno
-- dopo `N.memory.6`, il prossimo passo utile e testare casi vivi Nora/Director e poi spingere priorita persistenti piu proprietarie del singolo locale senza riaprire l'alleggerimento architetturale
-- dopo `N.brain.2`, il passo successivo utile e collegare meglio priorita persistenti e futuro operativo: eventi, staff, riordini, consegne e memoria del turno dopo
-- dopo `N.brain.3`, il passo successivo naturale e `N.memory.7`: rendere piu persistente cio che deve restare vivo oltre gli item del giorno gia caricati
-- dopo `N.memory.7`, il passo successivo naturale e testare casi vivi e poi valutare salvataggio esplicito delle decisioni Nora che devono restare vive
-- dopo `N.brain.4`, il passo successivo naturale e testare la policy decisionale e poi valutare `N.memory.8`
-- dopo `N.memory.8`, il passo successivo naturale e testare i candidati e valutare una scrittura DB reale con dedupe
-- dopo `N.memory.8.check`, il passo successivo naturale e `N.memory.9` con scrittura DB reale solo per candidati ad alta/media confidenza
-- dopo `N.memory.9`, il passo successivo naturale e testare casi vivi e poi valutare `N.memory.10`: conferma/visibilita all'utente e recupero della memoria salvata nel turno dopo
-- dopo `N.memory.10`, il passo successivo naturale e testare recupero reale e poi valutare `N.memory.11`: conferma esplicita all'utente solo dopo salvataggio confermato
-- dopo `N.memory.11`, il passo successivo naturale e test end-to-end di salvataggio, conferma, dedupe e recupero turno dopo
-- dopo `N.memory.12`, il passo successivo naturale e verificare su tenant test i contract memoria e poi valutare `N.memory.13`
-- dopo `N.memory.13`, il passo successivo naturale e testare casi vivi e poi valutare `N.memory.14`: probe tenant-safe per confrontare meta/log, righe DB, dedupe e recupero turno dopo
-- dopo il completamento della memoria Nora e della fase proprietaria AI, tenere accodato `N.voice.phone_receptionist.1`: centralino AI Nora con prenotazioni semplici, feste/preventivi come lead, modifiche prudenti, consenso registrazione/trascrizione e audit collegato alle pagine WePAX
-- dopo `N.conversation.1`, il passo successivo naturale e `N.conversation.2`: esempi/few-shot conversazionali per far parlare Nora come interlocutrice WePAX su ristorazione, tenant e decisioni operative
-- dopo `N.conversation.2`, il passo successivo naturale e `N.restaurant.1`: ampliare sapere pratico di ristorazione oltre hospitality/sala verso cucina, margini, turni, eventi, reclami e gestione del locale
-- dopo `N.restaurant.1`, il passo successivo naturale e `N.restaurant.2` o `N.tenant.1`: fonti controllate e convergenza sul singolo ristorante, con menu, standard, abitudini, memoria e procedure locali
-- dopo `N.tenant.1`, il passo successivo naturale e `N.restaurant.2`: fonti controllate per sapere ristorativo aggiornabile e procedure tenant
-- dopo `N.restaurant.2`, il passo successivo naturale e `N.restaurant.3`: ingestion controllata di contenuti ristorativi e procedure tenant con provenance piu ricca
-- dopo `N.restaurant.3`, il passo successivo naturale e testare casi vivi: HACCP/allergeni senza fonte, procedura tenant presente, richiesta strategica su menu/scorte/staff basata solo su mestiere stabile
-- dopo `N.restaurant.3.check`, il passo successivo naturale e testare sul tenant reale i meta/log audit prima di ampliare le fonti
-- dopo `N.arch.guard.1`, ogni nuovo segnale dell'emisfero destro va aggiunto nei helper dedicati e non direttamente dentro `3_groq_and_rag.ts`
-- dopo `N.restaurant.4`, il passo successivo naturale e testare sul tenant reale tre casi: regolato senza fonte regolata citabile, procedura tenant presente, mestiere stabile non citabile
-- dopo `N.restaurant.4.check`, il passo successivo naturale e usare i meta/log audit per testare quei tre casi sul tenant reale
-- dopo `N.restaurant.5`, il passo successivo naturale e testare topic regolati realistici: allergene/intolleranza, tracciabilita/scadenze, temperature frigo/freezer
-- dopo `N.restaurant.6`, il passo successivo naturale e testare se Nora indica correttamente figura responsabile, presidio immediato ed evidenze su HACCP, allergeni, tracciabilita, CCNL, privacy e controlli ufficiali senza inventare fonti
-- dopo `N.restaurant.6.check`, il passo successivo naturale e usare i meta/log audit per testare tenant reale su celiaco/glutine, frigo, lotto, CCNL, privacy e NAS/ASL senza fonte regolata citabile
-- dopo `N.restaurant.7`, il passo successivo naturale e testare se la risposta su temi regolati resta viva e utile: presidio, verifica, figure, evidenze e prossima mossa, senza tono burocratico o fonti inventate
-- dopo `N.restaurant.7.check`, il passo successivo naturale e confrontare audit routing, audit playbook e risposta finale su tenant reale prima di ampliare le fonti
-- dopo il completamento degli step Nora proprietaria AI e Nora Brain/Director, aprire `N.sources.official.1`: sistema fonti ufficiali aggiornabili per CCNL, NAS/ASL, HACCP, privacy/GDPR, consulenti e procedure tenant
-- migliorare il riaggancio tra:
-- setup
-- staff
-- prenotazioni
-- director
-- evitare che il pathname o il modulo aperto schiaccino una continuita operativa piu utile
-- riaprire `N.arch.1` solo dopo un altro passo reale lato intelligenza Nora
-- prima estrazione gia fatta: recovery snapshot, prompt blocks client e bias locali spostati in `assistant_client_operational_continuity.ts`
-- seconda estrazione gia fatta: prompt/context helpers e meta blocks spostati in `assistant_groq_context_blocks.ts`
-- terza estrazione gia fatta: hardening prenotazioni spostato in `assistant_groq_reservation_hardening.ts`
-- quarta estrazione gia fatta: fallback helper spostati in `assistant_groq_fallback_helpers.ts`
-- dopo questo alleggerimento il focus consigliato torna sull'intelligenza Nora, non su altri tagli immediati
+- prossimo step operativo confermato: `N.nora.files.remove_wrong_event_shortcut.1`
+- obiettivo: rimuovere il pulsante automatico `Vai a Eventi` dai messaggi Nora con `meta.noraFileImport`
+- metodo: cercare dove viene generata l'action automatica, verificare `components/AssistantWidget.tsx`, `components/assistant-widget/AssistantMessageBubble.tsx`, `components/assistant-widget/AssistantWidgetChatBody.tsx`, aggiungere guardia `if message.meta?.noraFileImport exists: do not add generic navigation action`, lasciare solo card import file `Apri revisione` / `Controlla bozza`
+- dopo: controlli mirati sui file toccati, poi `npm run typecheck`, poi `npm run build`, poi commit/push solo con verde e conferma
+- poi: `N.nora.files.docx_menu_line_splitter.2`
+- poi: `N.menu.local.roadmap.1`
+- non riaprire sezioni gia chiuse se non c'e un bug reale
 
 ### Istruzione operativa per il prossimo terminale
 - rileggi prima i tre canonici aggiornati:
@@ -221,13 +207,12 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - verifica cosa esiste gia davvero
 - scegli uno step serio utile e chiudilo end-to-end
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
-- non riaprire `N.arch.1` adesso: focus su intelligenza Nora, memoria viva e futuro operativo proprietario
+- non riaprire `N.arch.1` adesso: il prossimo passo reale e la rimozione del `Vai a Eventi` automatico dai messaggi import file Nora
 - prossimo focus consigliato:
-- continuare la bonifica del linguaggio Nora nei punti ancora troppo "da sistema", soprattutto ingressi generici, capability answers, fallback pagina e messaggi meta
-- testare dal tenant reale `N.data.1`, `N.human.2`, `N.human.1`, `N.restaurant.10`, `N.restaurant.9.check`, `N.restaurant.9`, live probe, chain probe, audit routing/playbook e risposta finale
-- usare casi allergeni/intolleranze, tracciabilita/lotti, freddo/scadenze, privacy/GDPR, CCNL/costo assunzione, food cost e NAS/ASL senza fonte regolata citabile
-- verificare nei meta/log human response rehearsal, human response move, modo finale, no greenlight, owner/evidenze, citazioni bloccate, procedure tenant non normative e voce da ristoratore
-- non ampliare davvero le fonti ufficiali prima di questa evidenza end-to-end
+- `N.nora.files.remove_wrong_event_shortcut.1`
+- cercare e correggere solo la generazione dell'action automatica `Vai a Eventi` quando `message.meta?.noraFileImport` esiste
+- lasciare intatta la card import file specifica
+- non ampliare davvero le fonti ufficiali prima di una fase dedicata
 - mantenere fail-closed, tenant-safe, deterministic-first
 - non toccare home marketing, routing host-aware, login, middleware o admin salvo richiesta esplicita
 - aggiorna sempre:
@@ -259,6 +244,11 @@ Direzione viva:
 - Nora deve ragionare su breve termine, presente del turno e futuro utile
 
 Stato reale da assumere come base:
+- aggiornamento dominante 2026-05-13: File Intelligence reale per Menu Eventi, allegati e Nora widget; questo supera i vecchi focus come prossimo step operativo
+- se ci sono indicazioni storiche successive su memoria/voce/restaurant, tenerle come storico gia chiuso o backlog, non come prossimo step
+- prossimo step reale: `N.nora.files.remove_wrong_event_shortcut.1`
+- subito dopo: `N.nora.files.docx_menu_line_splitter.2`, poi `N.menu.local.roadmap.1`
+- la pipeline File Intelligence e reale ma non definitiva: DOCX complessi ancora da rifinire, classificazione menu non perfetta, Menu del Locale non ancora runtime completo
 - `N.arch.1` resta fermo volutamente
 - `N.memory.5` ha promosso rischi forti del day context nel grounding operativo
 - `N.memory.6` ha distinto `reinforcement` e `turn_regia`

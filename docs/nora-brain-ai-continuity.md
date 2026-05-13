@@ -61,6 +61,21 @@
 - Backlog post-Nora comunicazione proprietaria: `W.communication.1` / `Director.ops.inbox.1`, una Ops Inbox WePAX tenant-safe per messaggi interni, card azionabili, avvisi, criticita, riordini, presa in carico e link sicuri fornitori
 - Scopo: evitare API WhatsApp/SMS a pagamento per la comunicazione interna; usare canali esterni solo quando destinatari fuori WePAX devono essere raggiunti davvero
 
+## Aggiornamento 2026-05-13 - File Intelligence e Guardians
+- Fonte aggiornata: `C:\Users\Pc2\Downloads\wepax_nora_file_intelligence_pipeline_2026-05-13_AGGIORNATA.md`.
+- Repo `MasterPro-73/reservio`, branch `main`, tenant test reale `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`, timezone `Europe/Rome`.
+- Sezione canonica nuova: "Nora File Intelligence per Menu Eventi, Menu del Locale, Preventivi, Allegati e Documenti Operativi".
+- Stato reale: primo runtime completo per import file da pagina Menu Eventi e da Nora widget, Storage allegati privato, `public.restaurant_files`, libreria allegati, signed download sicuro, cleanup API temporanei scaduti, review page, salvataggio manuale, attach del file originale al menu salvato.
+- La pipeline legge PDF/DOCX/XLSX/XLS/CSV/TXT/MD, normalizza Excel, classifica documento, estrae bozza menu, apre revisione da Nora, usa `localStorage` review anche per file semplici, pulisce warning tecnici DOCX, ha estrattore menu allargato per SaaS multi-tenant e primo splitter DOCX compatto ancora da rifinire.
+- Formula canonica: "Non upload passivo. Lettura, comprensione, proposta, conferma, azione, allegato tracciato."
+- Non dichiarare parsing DOCX complesso definitivo, non dichiarare che Nora distingue perfettamente tutti i tipi di menu, non dichiarare che il Menu del Locale sia runtime completo.
+- Regola fondamentale: non tutto cio che contiene menu deve finire nei menu eventi. Menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria e listini del locale vanno verso il futuro modulo Menu del Locale, non forzati in `restaurant_event_menus`.
+- Step chiusi verdi: hardening API menu eventi, parser file, normalizer Excel, classifier documento, extractor bozza menu, review builder, choice card import, save helper libreria eventi, edit flow bozza, splitter Excel multi-menu, pagina `/admin/events/menus/import-review`, API import, uploader Menu Eventi, salvataggio review grande/singolo, migration `restaurant_files` + bucket `restaurant-files`, API upload/attach/cleanup/library/download, pagina `/admin/events/files`, pulsante `Apri file`, pulsante allega file Nora, messaggio Nora + card import, `localStorage` review da Nora, warning DOCX puliti, estrattore SaaS multi-tenant, primo splitter DOCX compatto.
+- Priorita aperta immediata: `N.nora.files.remove_wrong_event_shortcut.1`, rimuovere `Vai a Eventi` dai messaggi Nora con `meta.noraFileImport` e lasciare solo la card import file.
+- Priorita successive: `N.nora.files.docx_menu_line_splitter.2`, `N.menu.local.roadmap.1`, `N.events.menus.import_review_context_polish.1`, `N.events.files.cleanup_job.1`, `N.events.files.cleanup_ui.1`, `N.events.menus.import.use_for_quote.1`, `N.events.menus.import.rewrite.1`, `N.events.menus.import.memory.1`.
+- WePAX AI Guardians ora canonici: Nora Voice Guardian, Tenant Safety Guardian, Refactor Architect, UI Noise Reducer, Runtime Truth Checker, Test Commander.
+- Menu del Locale e sviluppo futuro stabile: percorsi candidati `/admin/menu` o `/admin/restaurant-menu`; separare menu del locale, menu eventi, menu personalizzati, preventivi, listini e allegati; tabelle future possibili `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`, oppure V1 `restaurant_menus` + `restaurant_menu_items`.
+
 ## Mappa Operativa
 - Obiettivo del blocco: far perdere meno spesso il filo operativo a Nora tra uno scambio e il successivo
 - Continuita breve ora rinforzata su:
