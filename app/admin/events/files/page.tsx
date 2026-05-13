@@ -1,6 +1,7 @@
 // app/admin/events/files/page.tsx
 "use client";
 
+import type { FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -10,6 +11,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock3,
+  ExternalLink,
   FileArchive,
   FileImage,
   FileSpreadsheet,
@@ -31,6 +33,19 @@ type RestaurantFilesApiResponse = {
   ok?: boolean;
   files?: RestaurantFile[];
   count?: number;
+  error?: string;
+};
+
+type RestaurantFileDownloadResponse = {
+  ok?: boolean;
+  url?: string | null;
+  expiresIn?: number;
+  file?: {
+    id?: string;
+    originalFileName?: string;
+    mimeType?: string | null;
+    status?: string;
+  } | null;
   error?: string;
 };
 
@@ -300,6 +315,10 @@ function buildLinkedLabel(file: RestaurantFile) {
   return type;
 }
 
+function canOpenFile(file: RestaurantFile) {
+  return file.status !== "deleted" && !file.deletedAt;
+}
+
 function StatCard({
   label,
   value,
@@ -307,7 +326,7 @@ function StatCard({
 }: {
   label: string;
   value: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
 }) {
   return (
     <div className="rounded-2xl border border-white/[0.075] bg-white/[0.035] p-4">
@@ -346,10 +365,19 @@ function EmptyState({
   );
 }
 
-function FileCard({ file }: { file: RestaurantFile }) {
+function FileCard({
+  file,
+  opening,
+  onOpenFile,
+}: {
+  file: RestaurantFile;
+  opening: boolean;
+  onOpenFile: (file: RestaurantFile) => void;
+}) {
   const expired = isExpired(file);
   const expiringSoon = isExpiringSoon(file);
   const linkedLabel = buildLinkedLabel(file);
+  const openAllowed = canOpenFile(file);
 
   return (
     <article className="rounded-2xl border border-white/[0.075] bg-white/[0.03] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.22)] transition hover:border-white/15 hover:bg-white/[0.045]">
@@ -384,6 +412,34 @@ function FileCard({ file }: { file: RestaurantFile }) {
                 {file.notes}
               </p>
             ) : null}
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => onOpenFile(file)}
+                disabled={!openAllowed || opening}
+                className={[
+                  "inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold ring-1 transition",
+                  openAllowed
+                    ? "bg-cyan-300/12 text-cyan-100 ring-cyan-300/24 hover:bg-cyan-300/18"
+                    : "cursor-not-allowed bg-white/[0.035] text-slate-500 ring-white/[0.06]",
+                  opening ? "cursor-wait opacity-75" : "",
+                ].join(" ")}
+              >
+                {opening ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ExternalLink className="h-4 w-4" />
+                )}
+                {opening ? "Apro file..." : "Apri file"}
+              </button>
+
+              {!openAllowed ? (
+                <span className="inline-flex items-center rounded-2xl bg-rose-300/10 px-3 py-2 text-xs font-medium text-rose-100 ring-1 ring-rose-300/18">
+                  File non più disponibile
+                </span>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -462,6 +518,7 @@ export default function EventFilesPage() {
   const [statusFilter, setStatusFilter] = useState<FileStatusFilter>("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const [openingFileId, setOpeningFileId] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -548,12 +605,63 @@ export default function EventFilesPage() {
     }
   }
 
+  async function openFile(file: RestaurantFile) {
+    if (!rid || openingFileId) return;
+
+    if (!canOpenFile(file)) {
+      setError("Questo file non è più disponibile.");
+      setNotice("");
+      return;
+    }
+
+    setOpeningFileId(file.id);
+    setError("");
+    setNotice("");
+
+    try {
+      const qp = new URLSearchParams();
+      qp.set("restaurantId", rid);
+      qp.set("fileId", file.id);
+
+      const res = await fetch(
+        `/api/admin/restaurant-files/download?${qp.toString()}`,
+        {
+          method: "GET",
+          cache: "no-store",
+          headers: {
+            "x-restaurant-id": rid,
+          },
+        },
+      );
+
+      const payload = (await res.json().catch(() => null)) as
+        | RestaurantFileDownloadResponse
+        | null;
+
+      if (!res.ok || payload?.ok === false || !payload?.url) {
+        throw new Error(
+          safeText(payload?.error) || "Non riesco ad aprire questo file.",
+        );
+      }
+
+      window.open(payload.url, "_blank", "noopener,noreferrer");
+      setNotice("File aperto in una nuova scheda.");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Apertura file non riuscita.",
+      );
+      setNotice("");
+    } finally {
+      setOpeningFileId("");
+    }
+  }
+
   useEffect(() => {
     void loadFiles();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rid, statusFilter]);
 
-  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void loadFiles();
   }
@@ -583,8 +691,8 @@ export default function EventFilesPage() {
 
               <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-400">
                 Qui trovi i file caricati per menu eventi, preventivi, listini e
-                documenti operativi. In questo passaggio li leggiamo come
-                archivio ordinato: il download arriva nello step successivo.
+                documenti operativi. Puoi aprire il file originale con accesso
+                sicuro, senza rendere pubblico l’archivio.
               </p>
             </div>
 
@@ -734,7 +842,7 @@ export default function EventFilesPage() {
             <div className="flex items-start gap-3">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
-                <div className="font-semibold">Allegati non disponibili</div>
+                <div className="font-semibold">Operazione non riuscita</div>
                 <div className="mt-1 text-rose-100/80">{error}</div>
               </div>
             </div>
@@ -765,7 +873,12 @@ export default function EventFilesPage() {
         {visibleFiles.length ? (
           <section className="space-y-3">
             {visibleFiles.map((file) => (
-              <FileCard key={file.id} file={file} />
+              <FileCard
+                key={file.id}
+                file={file}
+                opening={openingFileId === file.id}
+                onOpenFile={openFile}
+              />
             ))}
           </section>
         ) : null}
@@ -775,15 +888,15 @@ export default function EventFilesPage() {
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-cyan-100 ring-1 ring-cyan-300/20">
                 <Archive className="h-3.5 w-3.5" />
-                Prossimo passaggio
+                Archivio protetto
               </div>
               <h2 className="mt-3 text-xl font-semibold text-slate-50">
-                Apertura sicura dei file
+                File originali sempre tracciati
               </h2>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-                La libreria ora mostra il registro degli allegati. Il prossimo
-                step può aggiungere l’apertura sicura del file originale, senza
-                rendere pubblico l’archivio.
+                Ogni apertura passa da un collegamento sicuro e temporaneo. Il
+                file resta nell’archivio privato del ristorante e non diventa un
+                documento pubblico.
               </p>
             </div>
 
