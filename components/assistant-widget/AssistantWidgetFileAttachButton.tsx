@@ -103,6 +103,35 @@ function getRestaurantIdFromStore(state: RestaurantStoreShape) {
   );
 }
 
+function readList(values: unknown, maxItems = 3) {
+  if (!Array.isArray(values)) return [];
+
+  return values
+    .map((item) => safeText(item, 160))
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
+function buildControlAdvice(payload: ImportResponse) {
+  const missingFields = readList(payload.review?.missingFields, 4);
+  const warnings = readList(payload.review?.warnings, 3);
+  const advice = safeText(payload.review?.advice, 180);
+
+  if (missingFields.length) {
+    return `Prima di salvare controlla questi punti: ${missingFields.join(", ")}.`;
+  }
+
+  if (warnings.length) {
+    return `Prima di salvare controlla: ${warnings.join("; ")}.`;
+  }
+
+  if (advice) {
+    return advice;
+  }
+
+  return "Prima di salvare controlla portate, prezzi, nome menu e note.";
+}
+
 function buildSuccessMessage(payload: ImportResponse, fileName: string) {
   const importedName =
     safeText(payload.draft?.name, 140) ||
@@ -114,37 +143,21 @@ function buildSuccessMessage(payload: ImportResponse, fileName: string) {
     safeText(payload.classification?.label, 120) ||
     safeText(payload.classification?.type, 120);
 
-  const warnings = Array.isArray(payload.review?.warnings)
-    ? payload.review.warnings.map((item) => safeText(item, 180)).filter(Boolean)
-    : [];
-
-  const missingFields = Array.isArray(payload.review?.missingFields)
-    ? payload.review.missingFields
-        .map((item) => safeText(item, 120))
-        .filter(Boolean)
-    : [];
-
   const hasReviewPage = Boolean(
     safeText(payload.reviewPage?.href || payload.reviewPage?.url, 260),
   );
 
+  const controlAdvice = buildControlAdvice(payload);
+
   if (hasReviewPage) {
-    return `Ho letto “${fileName}”. Sembra un file più strutturato: ti ho preparato una revisione grande prima di salvare.`;
-  }
-
-  if (missingFields.length) {
-    return `Ho letto “${fileName}”. La bozza è pronta, ma prima di salvarla mancano alcuni dettagli: ${missingFields.join(", ")}.`;
-  }
-
-  if (warnings.length) {
-    return `Ho letto “${fileName}”. Ho preparato una bozza, ma c’è qualcosa da controllare prima del salvataggio.`;
+    return `Ho letto “${fileName}”. È un file strutturato, quindi ho preparato una revisione grande. ${controlAdvice}`;
   }
 
   if (classification) {
-    return `Ho letto “${fileName}”. L’ho riconosciuto come ${classification} e ho preparato una bozza: ${importedName}.`;
+    return `Ho letto “${fileName}”. L’ho riconosciuto come ${classification} e ho preparato una bozza: ${importedName}. ${controlAdvice}`;
   }
 
-  return `Ho letto “${fileName}” e ho preparato una bozza da controllare prima di salvarla.`;
+  return `Ho letto “${fileName}” e ho preparato una bozza. ${controlAdvice}`;
 }
 
 function getReviewHref(payload: ImportResponse) {
@@ -320,24 +333,18 @@ export function AssistantWidgetFileAttachButton({
         onClick={openPicker}
         disabled={uploading}
         className={[
-          "inline-flex h-[46px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition-all",
+          "inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border transition-all",
           uploading
             ? "cursor-wait border-[#d9c2a4]/22 bg-[#d9c2a4]/[0.12] text-[#fff2df]"
-            : "border-[#f0dfc5]/12 bg-white/[0.04] text-[#f4e9d8]/78 hover:border-[#f0dfc5]/22 hover:bg-white/[0.06] hover:text-white",
+            : "border-[#f0dfc5]/16 bg-white/[0.055] text-[#fff2df] hover:border-[#f0dfc5]/30 hover:bg-white/[0.08] hover:text-white",
         ].join(" ")}
         aria-label="Aggiungi file"
         title="Aggiungi file"
       >
         {uploading ? (
-          <>
-            <Loader2 className="h-[15px] w-[15px] animate-spin" />
-            <span>Leggo</span>
-          </>
+          <Loader2 className="h-[17px] w-[17px] animate-spin" />
         ) : (
-          <>
-            <Plus className="h-[16px] w-[16px]" />
-            <span>File</span>
-          </>
+          <Plus className="h-[24px] w-[24px] stroke-[2.8]" />
         )}
       </button>
 
