@@ -381,6 +381,13 @@ function cleanedCheckItems(candidate: ReviewCandidate) {
   return output;
 }
 
+function readablePreviewItem(value: unknown) {
+  const text = safeText(value, 220);
+  if (text.length <= 140) return text;
+
+  return `${text.slice(0, 137).trim()}...`;
+}
+
 function confidenceLabel(confidence: Confidence) {
   if (confidence === "high") return "Buona lettura";
   if (confidence === "medium") return "Da rivedere";
@@ -734,7 +741,7 @@ function CandidateCard({
                   .map((item) => (
                     <li key={`${candidate.id}:${item}`} className="flex gap-2">
                       <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-200/80" />
-                      <span>{item}</span>
+                      <span>{readablePreviewItem(item)}</span>
                     </li>
                   ))}
               </ul>

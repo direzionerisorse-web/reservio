@@ -32,6 +32,12 @@ type PdfReaderItem = {
   y?: number;
 };
 
+type PdfTextFragment = {
+  text: string;
+  x: number;
+  y: number;
+};
+
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_TEXT_CHARS = 80_000;
 const MAX_EXCEL_SHEETS = 12;
@@ -183,6 +189,58 @@ function failResult(args: {
   };
 }
 
+function buildPdfPageText(fragments: PdfTextFragment[]): string {
+  const usefulFragments = fragments
+    .filter((fragment) => compactLine(fragment.text, 120))
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+
+  const rows: PdfTextFragment[][] = [];
+
+  for (const fragment of usefulFragments) {
+    const previousRow = rows[rows.length - 1];
+    const previousY = previousRow?.[0]?.y;
+
+    if (
+      !previousRow ||
+      previousY == null ||
+      Math.abs(fragment.y - previousY) > 0.18
+    ) {
+      rows.push([fragment]);
+      continue;
+    }
+
+    previousRow.push(fragment);
+  }
+
+  return rows
+    .map((row) => {
+      const line = row
+        .sort((a, b) => a.x - b.x)
+        .map((fragment) => fragment.text)
+        .join(" ")
+        .replace(/\s+([,.;:/])/g, "$1")
+        .replace(/(\d)\s+(?=\d(?:[,.;]|$))/g, "$1")
+        .replace(/(\d)\s*,\s*(\d{2})/g, "$1,$2")
+        .replace(/([€])\s+/g, "$1")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+
+      return repairPdfMenuLine(line);
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
+function repairPdfMenuLine(value: string): string {
+  return value
+    .replace(/\bA\s+ntipasti\b/gi, "Antipasti")
+    .replace(/\bV\s+ini\b/gi, "Vini")
+    .replace(/\bKar\s+mis\b/gi, "Karmis")
+    .replace(/\bCosta\s+molino\b/gi, "Costamolino")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 async function parseTextFile(args: {
   buffer: Buffer;
   fileName: string;
@@ -261,7 +319,7 @@ function parsePdfFile(args: {
   const warnings: string[] = [];
 
   return new Promise((resolve) => {
-    const pages = new Map<number, string[]>();
+    const pages = new Map<number, PdfTextFragment[]>();
     let currentPage = 1;
     let finished = false;
 
@@ -296,7 +354,7 @@ function parsePdfFile(args: {
 
             const text = limitText(
               orderedPages
-                .map(([, lines]) => lines.join(" "))
+                .map(([, fragments]) => buildPdfPageText(fragments))
                 .join("\n\n")
                 .replace(/[ \t]{2,}/g, " ")
                 .trim(),
@@ -337,7 +395,11 @@ function parsePdfFile(args: {
           if (!text) return;
 
           if (!pages.has(currentPage)) pages.set(currentPage, []);
-          pages.get(currentPage)?.push(text);
+          pages.get(currentPage)?.push({
+            text,
+            x: typeof item.x === "number" && Number.isFinite(item.x) ? item.x : 0,
+            y: typeof item.y === "number" && Number.isFinite(item.y) ? item.y : 0,
+          });
         },
       );
     } catch {
