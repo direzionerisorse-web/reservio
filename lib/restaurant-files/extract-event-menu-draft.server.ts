@@ -42,40 +42,436 @@ type PriceCandidate = {
 };
 
 const MAX_TEXT_CHARS = 80_000;
-const MAX_ITEMS = 120;
-const MAX_SECTION_ITEMS = 60;
+const MAX_ITEMS = 180;
+const MAX_SECTION_ITEMS = 80;
 
 const SECTION_ALIASES: Array<{
   title: string;
   hints: string[];
 }> = [
   {
+    title: "Cucina di Mare",
+    hints: [
+      "cucina di mare",
+      "la nostra cucina di mare",
+      "mare",
+      "pesce",
+      "crudité di mare",
+      "crudite di mare",
+      "crudi di mare",
+      "seafood",
+    ],
+  },
+  {
+    title: "Cucina di Terra",
+    hints: [
+      "cucina di terra",
+      "la nostra cucina di terra",
+      "terra",
+      "carne",
+      "griglia",
+      "brace",
+      "meat",
+    ],
+  },
+  {
     title: "Antipasti",
-    hints: ["antipasto", "antipasti", "entrée", "starter", "starters"],
+    hints: [
+      "antipasto",
+      "antipasti",
+      "antipasti di mare",
+      "antipasti di terra",
+      "entrée",
+      "entree",
+      "starter",
+      "starters",
+      "appetizer",
+      "appetizers",
+      "aperitivo",
+      "aperitivi",
+      "apetizier",
+      "appetizier",
+      "stuzzichini",
+      "sfizi",
+      "sfiziosità",
+      "sfiziosita",
+      "finger food",
+      "amuse bouche",
+      "amuse-bouche",
+      "benvenuto dello chef",
+      "welcome food",
+    ],
+  },
+  {
+    title: "Taglieri e Condivisione",
+    hints: [
+      "tagliere",
+      "taglieri",
+      "salumi",
+      "formaggi",
+      "selezione formaggi",
+      "board",
+      "sharing",
+      "sharing plate",
+      "da condividere",
+      "condivisione",
+      "plateau",
+      "gran plateau",
+      "platter",
+    ],
+  },
+  {
+    title: "Buffet",
+    hints: [
+      "buffet",
+      "buffet freddo",
+      "buffet caldo",
+      "isole buffet",
+      "isola buffet",
+      "angolo buffet",
+      "standing buffet",
+      "apericena",
+      "aperitivo rinforzato",
+      "coffee break",
+      "break",
+      "welcome buffet",
+    ],
+  },
+  {
+    title: "Tapas e Assaggi",
+    hints: [
+      "tapas",
+      "pinchos",
+      "pintxos",
+      "assaggi",
+      "assaggini",
+      "degustazione",
+      "degustazioni",
+      "piccoli assaggi",
+      "mini porzioni",
+      "mini burger",
+      "mini bun",
+      "cicchetti",
+      "bocconi",
+      "bites",
+    ],
   },
   {
     title: "Primi",
-    hints: ["primo", "primi", "pasta", "risotto"],
+    hints: [
+      "primo",
+      "primi",
+      "primi piatti",
+      "pasta",
+      "paste",
+      "risotto",
+      "risotti",
+      "fregola",
+      "gnocchi",
+      "ravioli",
+      "culurgiones",
+      "lasagna",
+      "lasagne",
+      "spaghetti",
+      "linguine",
+      "trofie",
+      "tagliatelle",
+      "paccheri",
+      "orecchiette",
+      "riso",
+      "noodles",
+    ],
   },
   {
     title: "Secondi",
-    hints: ["secondo", "secondi", "carne", "pesce"],
+    hints: [
+      "secondo",
+      "secondi",
+      "secondi piatti",
+      "carne",
+      "pesce",
+      "pollo",
+      "manzo",
+      "maiale",
+      "agnello",
+      "vitello",
+      "cavallo",
+      "tonno",
+      "salmone",
+      "branzino",
+      "orata",
+      "frittura",
+      "grigliata",
+      "arrosto",
+      "main course",
+      "main courses",
+    ],
+  },
+  {
+    title: "Pizzeria",
+    hints: [
+      "pizza",
+      "pizze",
+      "pizzeria",
+      "focaccia",
+      "focacce",
+      "calzone",
+      "calzoni",
+      "pins",
+      "pinsa",
+      "pinse",
+      "schiacciata",
+      "impasto",
+      "margherita",
+      "capricciosa",
+      "napoletana",
+      "bufala",
+    ],
+  },
+  {
+    title: "Burger e Street Food",
+    hints: [
+      "burger",
+      "hamburger",
+      "panino",
+      "panini",
+      "sandwich",
+      "club sandwich",
+      "wrap",
+      "piadina",
+      "kebab",
+      "taco",
+      "tacos",
+      "street food",
+      "hot dog",
+      "fritti",
+      "fritto",
+      "crocchette",
+      "nuggets",
+    ],
+  },
+  {
+    title: "Sushi e Crudi",
+    hints: [
+      "sushi",
+      "sashimi",
+      "nigiri",
+      "uramaki",
+      "hosomaki",
+      "temaki",
+      "poke",
+      "pokè",
+      "tartare",
+      "ceviche",
+      "carpaccio",
+      "crudo",
+      "crudi",
+      "raw bar",
+    ],
+  },
+  {
+    title: "Vegetariano e Vegano",
+    hints: [
+      "vegetariano",
+      "vegetariana",
+      "vegetariani",
+      "vegano",
+      "vegana",
+      "vegan",
+      "plant based",
+      "plant-based",
+      "senza carne",
+      "verdure",
+      "legumi",
+    ],
   },
   {
     title: "Contorni",
-    hints: ["contorno", "contorni", "verdure", "patate"],
+    hints: [
+      "contorno",
+      "contorni",
+      "verdure",
+      "patate",
+      "chips",
+      "insalata",
+      "insalate",
+      "side dish",
+      "side dishes",
+      "grill",
+      "grigliate",
+      "forno",
+    ],
+  },
+  {
+    title: "Menu Bambini",
+    hints: [
+      "menu bambini",
+      "menù bambini",
+      "bambini",
+      "bimbi",
+      "kids",
+      "baby menu",
+      "baby",
+      "children",
+      "junior",
+    ],
   },
   {
     title: "Dessert",
-    hints: ["dessert", "dolce", "dolci", "torta", "frutta"],
+    hints: [
+      "dessert",
+      "dolce",
+      "dolci",
+      "torta",
+      "torte",
+      "frutta",
+      "gelato",
+      "gelati",
+      "sorbetto",
+      "sorbetti",
+      "tiramisù",
+      "tiramisu",
+      "cheesecake",
+      "panna cotta",
+      "semifreddo",
+      "mousse",
+      "crema catalana",
+      "pasticceria",
+      "piccola pasticceria",
+      "petit four",
+      "desserts",
+    ],
+  },
+  {
+    title: "Colazione e Brunch",
+    hints: [
+      "colazione",
+      "breakfast",
+      "brunch",
+      "uova",
+      "omelette",
+      "pancake",
+      "croissant",
+      "cornetto",
+      "cornetti",
+      "yogurt",
+      "granola",
+      "toast",
+      "avocado toast",
+    ],
+  },
+  {
+    title: "Vini",
+    hints: [
+      "vini",
+      "vino",
+      "carta vini",
+      "vini bianchi",
+      "vini rossi",
+      "vini rosati",
+      "bollicine",
+      "spumanti",
+      "champagne",
+      "prosecco",
+      "bianchi",
+      "rossi",
+      "rosati",
+      "cantina",
+      "calice",
+      "bottiglia",
+      "wine",
+      "wines",
+    ],
+  },
+  {
+    title: "Cocktail e Aperitivi",
+    hints: [
+      "cocktail",
+      "cocktails",
+      "drink",
+      "drinks",
+      "aperitivo",
+      "aperitivi",
+      "spritz",
+      "negroni",
+      "americano",
+      "gin tonic",
+      "mojito",
+      "margarita",
+      "martini",
+      "long drink",
+      "mocktail",
+      "analcolico",
+      "analcolici",
+      "mixology",
+    ],
   },
   {
     title: "Bevande",
-    hints: ["bevanda", "bevande", "acqua", "vino", "vini", "bibite", "birra"],
+    hints: [
+      "bevanda",
+      "bevande",
+      "acqua",
+      "bibita",
+      "bibite",
+      "soft drink",
+      "soft drinks",
+      "succhi",
+      "spremute",
+      "birra",
+      "birre",
+      "caffè",
+      "caffe",
+      "caffetteria",
+      "amaro",
+      "amari",
+      "liquore",
+      "liquori",
+      "distillati",
+      "bevande calde",
+      "bevande fredde",
+    ],
+  },
+  {
+    title: "Fine Dining e Degustazioni",
+    hints: [
+      "fine dining",
+      "gourmet",
+      "signature",
+      "chef",
+      "menu degustazione",
+      "menù degustazione",
+      "percorso degustazione",
+      "percorso",
+      "wine pairing",
+      "abbinamento vini",
+      "esperienza",
+      "experience",
+      "tasting menu",
+    ],
   },
   {
     title: "Condizioni",
-    hints: ["condizioni", "acconto", "caparra", "saldo", "validità", "validita"],
+    hints: [
+      "condizioni",
+      "acconto",
+      "caparra",
+      "saldo",
+      "validità",
+      "validita",
+      "no show",
+      "cancellazione",
+      "cancellation",
+      "policy",
+      "servizio",
+      "coperto",
+      "allergeni",
+      "intolleranze",
+      "surgelati",
+      "congelati",
+      "iva",
+      "pagamento",
+    ],
   },
 ];
 
@@ -83,6 +479,52 @@ const TARGET_HINTS: Array<{
   target: string;
   hints: string[];
 }> = [
+  {
+    target: "Menu à la carte / servizio ristorante",
+    hints: [
+      "à la carte",
+      "a la carte",
+      "alla carta",
+      "coperto",
+      "servizio e coperto",
+      "la nostra cucina",
+      "cucina di mare",
+      "cucina di terra",
+      "antipasti di mare",
+      "antipasti di terra",
+      "primi di mare",
+      "primi di terra",
+      "secondi di mare",
+      "secondi di terra",
+    ],
+  },
+  {
+    target: "Aperitivo / cocktail / pre-serata",
+    hints: [
+      "aperitivo",
+      "apericena",
+      "cocktail",
+      "drink",
+      "stuzzichini",
+      "finger food",
+      "tapas",
+      "sfizi",
+      "taglieri",
+      "spritz",
+      "mocktail",
+    ],
+  },
+  {
+    target: "Buffet / evento in piedi",
+    hints: [
+      "buffet",
+      "standing",
+      "coffee break",
+      "aperitivo rinforzato",
+      "isole buffet",
+      "welcome buffet",
+    ],
+  },
   {
     target: "Eventi di famiglia",
     hints: ["battesimo", "comunione", "cresima", "famiglia", "cerimonia"],
@@ -97,11 +539,31 @@ const TARGET_HINTS: Array<{
   },
   {
     target: "Eventi speciali / clienti alto valore",
-    hints: ["premium", "degustazione", "gourmet", "chef", "esperienza"],
+    hints: [
+      "premium",
+      "degustazione",
+      "gourmet",
+      "chef",
+      "esperienza",
+      "fine dining",
+      "signature",
+    ],
   },
   {
     target: "Banchetti e cerimonie",
-    hints: ["banchetto", "banchetti", "ricevimento", "matrimonio"],
+    hints: ["banchetto", "banchetti", "ricevimento", "matrimonio", "wedding"],
+  },
+  {
+    target: "Carta vini / bevande",
+    hints: [
+      "carta vini",
+      "vini bianchi",
+      "vini rossi",
+      "cocktail list",
+      "drink list",
+      "bevande",
+      "birre",
+    ],
   },
 ];
 
@@ -122,25 +584,177 @@ const ITEM_NOISE_HINTS = [
   "telefono",
   "email",
   "preventivo",
+  "iban",
+  "p.iva",
+  "partita iva",
+  "codice fiscale",
+  "privacy",
+  "cookie",
+  "www.",
+  "http",
 ];
 
-const PRICE_LINE_HINTS = [
-  "prezzo",
-  "quota",
-  "tariffa",
-  "costo",
-  "importo",
-  "adulto",
-  "adulti",
-  "bambino",
-  "bambini",
-  "bimbi",
-  "pax",
-  "persona",
-  "persone",
-  "€",
-  "euro",
-  "eur",
+const MENU_ITEM_SIGNAL_HINTS = [
+  "insalata",
+  "vellutata",
+  "vellutina",
+  "zuppa",
+  "minestra",
+  "polpo",
+  "cozze",
+  "vongole",
+  "arselle",
+  "ostriche",
+  "gamberi",
+  "gambero",
+  "scampi",
+  "astice",
+  "aragosta",
+  "calamari",
+  "seppia",
+  "seppie",
+  "totano",
+  "tonno",
+  "salmone",
+  "branzino",
+  "orata",
+  "spigola",
+  "dentice",
+  "fritto",
+  "frittura",
+  "grigliata",
+  "mare",
+  "pesce",
+  "tartare",
+  "carpaccio",
+  "ceviche",
+  "crudite",
+  "crudité",
+  "sauté",
+  "saute",
+  "crostini",
+  "pane",
+  "focaccia",
+  "schiacciata",
+  "carasau",
+  "tagliere",
+  "salumi",
+  "prosciutto",
+  "mortadella",
+  "speck",
+  "bresaola",
+  "formaggi",
+  "pecorino",
+  "caprino",
+  "miele",
+  "noci",
+  "fregola",
+  "fregula",
+  "pasta",
+  "spaghetti",
+  "linguine",
+  "trofie",
+  "tagliatelle",
+  "gnocchi",
+  "ravioli",
+  "culurgiones",
+  "paccheri",
+  "lasagna",
+  "risotto",
+  "riso",
+  "ragù",
+  "ragu",
+  "bottarga",
+  "pesto",
+  "pomodoro",
+  "basilico",
+  "carne",
+  "manzo",
+  "tagliata",
+  "costata",
+  "filetto",
+  "entrecote",
+  "controfiletto",
+  "pollo",
+  "maiale",
+  "agnello",
+  "vitello",
+  "cavallo",
+  "rucola",
+  "grana",
+  "patate",
+  "chips",
+  "verdure",
+  "melanzane",
+  "zucchine",
+  "peperoni",
+  "insalate",
+  "pizza",
+  "pizze",
+  "margherita",
+  "bufala",
+  "calzone",
+  "pinsa",
+  "burger",
+  "hamburger",
+  "panino",
+  "panini",
+  "sandwich",
+  "wrap",
+  "taco",
+  "tacos",
+  "sushi",
+  "sashimi",
+  "nigiri",
+  "uramaki",
+  "poke",
+  "pokè",
+  "tapas",
+  "cicchetti",
+  "stuzzichini",
+  "finger food",
+  "buffet",
+  "dessert",
+  "dolce",
+  "dolci",
+  "torta",
+  "tiramisù",
+  "tiramisu",
+  "cheesecake",
+  "panna cotta",
+  "crema catalana",
+  "gelato",
+  "sorbetto",
+  "frutta",
+  "anguria",
+  "vino",
+  "vini",
+  "vermentino",
+  "cannonau",
+  "nepente",
+  "costamolino",
+  "sastreria",
+  "karmis",
+  "birra",
+  "cocktail",
+  "spritz",
+  "negroni",
+  "mojito",
+  "gin tonic",
+  "caffè",
+  "caffe",
+  "amaro",
+];
+
+const TECHNICAL_WARNING_HINTS = [
+  "image of type",
+  "unlikely to display in web browsers",
+  "could not be converted",
+  "unsupported image",
+  "unrecognised image",
+  "unrecognized image",
+  "emf",
+  "wmf",
 ];
 
 function safeText(value: unknown, max = 500): string {
@@ -197,17 +811,20 @@ function splitUsefulLines(text: string): string[] {
     .split("\n")
     .map((line) => safeText(line, 500))
     .filter(Boolean)
-    .slice(0, 1_500);
+    .slice(0, 1_800);
 }
 
 function parsePriceValue(value: unknown): number | null {
-  const raw = safeText(value, 120);
+  const raw = safeText(value, 180);
   if (!raw) return null;
 
   const priceMatch =
     raw.match(/€\s*(\d{1,5}(?:[,.]\d{1,2})?)/) ||
     raw.match(/\b(\d{1,5}(?:[,.]\d{1,2})?)\s*(?:€|euro|eur)\b/i) ||
-    raw.match(/\b(?:prezzo|quota|tariffa|costo|importo)\D{0,20}(\d{1,5}(?:[,.]\d{1,2})?)\b/i);
+    raw.match(
+      /\b(?:prezzo|quota|tariffa|costo|importo|cad\.?|cadauno|cadauna)\D{0,30}(\d{1,5}(?:[,.]\d{1,2})?)\b/i,
+    ) ||
+    raw.match(/\s(\d{1,4}(?:[,.]\d{1,2})?)\s*$/);
 
   const numericRaw = priceMatch?.[1];
   if (!numericRaw) return null;
@@ -216,6 +833,45 @@ function parsePriceValue(value: unknown): number | null {
   if (!Number.isFinite(valueNumber) || valueNumber <= 0) return null;
 
   return Math.round(valueNumber * 100) / 100;
+}
+
+function stripTrailingPrice(value: unknown): string {
+  return safeText(value, 300)
+    .replace(/\s+[€]?\s*\d{1,5}(?:[,.]\d{1,2})?\s*(?:€|euro|eur)?\s*$/i, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function hasMenuItemSignal(value: unknown): boolean {
+  const text = normalizeForSearch(value);
+  if (!text) return false;
+
+  return hasAny(text, MENU_ITEM_SIGNAL_HINTS);
+}
+
+function hasLetter(value: unknown): boolean {
+  return /\p{L}/u.test(String(value ?? ""));
+}
+
+function cleanMenuItemLine(value: unknown): string {
+  const withoutPrice = stripTrailingPrice(value);
+
+  return withoutPrice
+    .replace(/\s+\*+$/g, "")
+    .replace(/^[•\-–—·]+\s*/g, "")
+    .replace(/\s*[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]+/gu, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function isTechnicalWarning(value: unknown): boolean {
+  return hasAny(value, TECHNICAL_WARNING_HINTS);
+}
+
+function cleanWarning(value: unknown): string {
+  const warning = safeText(value, 240);
+  if (!warning || isTechnicalWarning(warning)) return "";
+  return warning;
 }
 
 function collectTextPriceCandidates(text: string): PriceCandidate[] {
@@ -232,6 +888,9 @@ function collectTextPriceCandidates(text: string): PriceCandidate[] {
       normalized.includes("bambino") ||
       normalized.includes("bambini") ||
       normalized.includes("bimbi") ||
+      normalized.includes("baby") ||
+      normalized.includes("junior") ||
+      normalized.includes("kids") ||
       normalized.includes("child") ||
       normalized.includes("children")
     ) {
@@ -241,6 +900,7 @@ function collectTextPriceCandidates(text: string): PriceCandidate[] {
       normalized.includes("adulti") ||
       normalized.includes("adult") ||
       normalized.includes("persona") ||
+      normalized.includes("persone") ||
       normalized.includes("pax")
     ) {
       label = "adult";
@@ -253,15 +913,41 @@ function collectTextPriceCandidates(text: string): PriceCandidate[] {
     });
   }
 
-  return candidates.slice(0, 30);
+  return candidates.slice(0, 60);
+}
+
+function looksLikeEventPackagePrice(source: string): boolean {
+  const normalized = normalizeForSearch(source);
+
+  return hasAny(normalized, [
+    "menu",
+    "menù",
+    "pacchetto",
+    "formula",
+    "quota",
+    "persona",
+    "persone",
+    "pax",
+    "adulto",
+    "adulti",
+    "degustazione",
+    "banchetto",
+    "buffet",
+    "aperitivo rinforzato",
+    "apericena",
+  ]);
 }
 
 function inferAdultPrice(candidates: PriceCandidate[]): number {
   const adult = candidates.find((candidate) => candidate.label === "adult");
   if (adult) return adult.value;
 
-  const generic = candidates.find((candidate) => candidate.label === "generic");
-  return generic?.value ?? 0;
+  const genericPackagePrice = candidates.find(
+    (candidate) =>
+      candidate.label === "generic" && looksLikeEventPackagePrice(candidate.source),
+  );
+
+  return genericPackagePrice?.value ?? 0;
 }
 
 function inferChildPrice(candidates: PriceCandidate[]): number {
@@ -274,7 +960,7 @@ function detectTarget(text: string): string {
     if (hasAny(text, option.hints)) return option.target;
   }
 
-  return "Evento su misura";
+  return "Menu / proposta ristorante";
 }
 
 function titleCaseMenuName(value: string): string {
@@ -284,9 +970,9 @@ function titleCaseMenuName(value: string): string {
     .replace(/\s+/g, " ")
     .trim();
 
-  if (!cleaned) return "Menu eventi da file";
+  if (!cleaned) return "Menu da file";
 
-  if (/^menu\b/i.test(cleaned)) return cleaned;
+  if (/^(menu|menù|carta|listino)\b/i.test(cleaned)) return cleaned;
 
   return `Menu ${cleaned}`;
 }
@@ -296,14 +982,17 @@ function inferName(args: {
   text: string;
   classification: RestaurantDocumentClassification;
 }): string {
-  const lines = splitUsefulLines(args.text).slice(0, 20);
+  const lines = splitUsefulLines(args.text).slice(0, 28);
 
   const explicitLine = lines.find((line) => {
     const normalized = normalizeForSearch(line);
     return (
       normalized.includes("menu ") ||
       normalized.startsWith("menu") ||
+      normalized.includes("menu") ||
       normalized.includes("menù") ||
+      normalized.includes("carta vini") ||
+      normalized.includes("listino") ||
       normalized.includes("proposta") ||
       normalized.includes("pacchetto")
     );
@@ -324,19 +1013,19 @@ function inferName(args: {
   }
 
   if (args.classification.kind === "wine_list") {
-    return "Carta vini eventi";
+    return "Carta vini";
   }
 
   if (args.classification.kind === "beverage_list") {
-    return "Listino bevande eventi";
+    return "Listino bevande";
   }
 
   if (args.classification.kind === "price_list") {
-    return "Listino prezzi eventi";
+    return "Listino prezzi";
   }
 
   if (args.classification.kind === "excel_price_grid") {
-    return "Griglia prezzi eventi";
+    return "Griglia prezzi";
   }
 
   return titleCaseMenuName(args.fileName);
@@ -352,7 +1041,7 @@ function detectSectionTitle(line: string): string | null {
 
     if (
       section.hints.some((hint) => normalized.startsWith(normalizeForSearch(hint))) &&
-      normalized.length <= 40
+      normalized.length <= 55
     ) {
       return section.title;
     }
@@ -366,16 +1055,17 @@ function looksLikeUsefulMenuItem(line: string): boolean {
   const normalized = normalizeForSearch(text);
 
   if (!text || text.length < 3) return false;
+  if (!hasLetter(text)) return false;
   if (hasAny(normalized, ITEM_NOISE_HINTS)) return false;
-
-  if (hasAny(normalized, PRICE_LINE_HINTS) && parsePriceValue(text) != null) {
-    return false;
-  }
-
   if (/^[\d\s.,€%-]+$/.test(text)) return false;
 
+  const price = parsePriceValue(text);
+  if (price != null) {
+    return hasMenuItemSignal(text) || stripTrailingPrice(text).split(" ").length >= 1;
+  }
+
   const words = normalized.split(" ").filter(Boolean);
-  if (words.length > 20) return false;
+  if (words.length > 30) return false;
 
   return (
     words.length >= 2 ||
@@ -387,8 +1077,42 @@ function looksLikeUsefulMenuItem(line: string): boolean {
       "torta",
       "bevande",
       "vino",
+      "cocktail",
+      "buffet",
+      "tapas",
+      "tagliere",
+      "pizza",
+      "sushi",
     ])
   );
+}
+
+function looksLikeUsefulItemInSection(line: string, sectionTitle: string): boolean {
+  const text = safeText(line, 300);
+  const normalized = normalizeForSearch(text);
+
+  if (!text || text.length < 2) return false;
+  if (!hasLetter(text)) return false;
+  if (hasAny(normalized, ITEM_NOISE_HINTS)) return false;
+  if (detectSectionTitle(text)) return false;
+
+  const clean = cleanMenuItemLine(text);
+  if (!clean || clean.length < 2) return false;
+
+  const words = normalizeForSearch(clean).split(" ").filter(Boolean);
+  if (words.length > 26) return false;
+
+  if (parsePriceValue(text) != null) return true;
+  if (hasMenuItemSignal(text)) return true;
+
+  return [
+    "Vini",
+    "Bevande",
+    "Cocktail e Aperitivi",
+    "Dessert",
+    "Contorni",
+    "Taglieri e Condivisione",
+  ].includes(sectionTitle);
 }
 
 function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
@@ -411,7 +1135,12 @@ function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
       continue;
     }
 
-    if (!looksLikeUsefulMenuItem(line)) continue;
+    const lineLooksUseful =
+      currentSection != null
+        ? looksLikeUsefulItemInSection(line, currentSection.title)
+        : looksLikeUsefulMenuItem(line);
+
+    if (!lineLooksUseful) continue;
 
     if (!currentSection) {
       const autoSection = SECTION_ALIASES.find((section) =>
@@ -431,7 +1160,8 @@ function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
     }
 
     if (currentSection.items.length < MAX_SECTION_ITEMS) {
-      currentSection.items.push(line);
+      const item = cleanMenuItemLine(line);
+      if (item) currentSection.items.push(item);
     }
   }
 
@@ -441,7 +1171,7 @@ function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
       items: uniqueStrings(section.items, MAX_SECTION_ITEMS),
     }))
     .filter((section) => section.items.length > 0)
-    .slice(0, 12);
+    .slice(0, 18);
 }
 
 function rowValue(row: NormalizedExcelRow, headers: string[]): string {
@@ -476,8 +1206,11 @@ function extractSectionsFromExcelCandidate(
   const packageHeaders = candidate.signals.packageColumns;
 
   for (const row of candidate.rows.slice(0, MAX_ITEMS)) {
-    const item = rowValue(row, descriptionHeaders);
-    if (!looksLikeUsefulMenuItem(item)) continue;
+    const rawItem = rowValue(row, descriptionHeaders);
+    if (!looksLikeUsefulMenuItem(rawItem)) continue;
+
+    const item = cleanMenuItemLine(rawItem);
+    if (!item) continue;
 
     const sectionFromColumn = rowValue(row, sectionHeaders);
     const packageFromColumn = rowValue(row, packageHeaders);
@@ -499,7 +1232,7 @@ function extractSectionsFromExcelCandidate(
       items: uniqueStrings(items, MAX_SECTION_ITEMS),
     }))
     .filter((section) => section.items.length > 0)
-    .slice(0, 12);
+    .slice(0, 18);
 }
 
 function extractExcelPriceCandidates(
@@ -540,7 +1273,7 @@ function extractExcelPriceCandidates(
     }
   }
 
-  return prices.slice(0, 40);
+  return prices.slice(0, 60);
 }
 
 function mergeSections(
@@ -562,7 +1295,7 @@ function mergeSections(
       items: uniqueStrings(items, MAX_SECTION_ITEMS),
     }))
     .filter((section) => section.items.length > 0)
-    .slice(0, 12);
+    .slice(0, 18);
 }
 
 function flattenSectionItems(sections: ExtractedEventMenuSection[]): string[] {
@@ -572,11 +1305,42 @@ function flattenSectionItems(sections: ExtractedEventMenuSection[]): string[] {
   );
 }
 
+function isAlaCarteOrServiceMenu(args: {
+  text: string;
+  classification: RestaurantDocumentClassification;
+}): boolean {
+  if (
+    args.classification.kind === "wine_list" ||
+    args.classification.kind === "beverage_list" ||
+    args.classification.kind === "price_list"
+  ) {
+    return true;
+  }
+
+  return hasAny(args.text, [
+    "alla carta",
+    "a la carte",
+    "à la carte",
+    "servizio e coperto",
+    "coperto",
+    "allergeni",
+    "antipasti di mare",
+    "antipasti di terra",
+    "primi di mare",
+    "secondi di mare",
+    "cucina di mare",
+    "cucina di terra",
+    "vini bianchi",
+    "vini rossi",
+  ]);
+}
+
 function buildNotes(args: {
   classification: RestaurantDocumentClassification;
   text: string;
   adultPrice: number;
   childPrice: number;
+  sections: ExtractedEventMenuSection[];
 }): string {
   const notes: string[] = [];
 
@@ -594,24 +1358,49 @@ function buildNotes(args: {
       "condizioni",
       "allergeni",
       "intolleranze",
+      "surgelati",
+      "congelati",
+      "coperto",
+      "servizio",
+      "iva",
+      "no show",
+      "cancellazione",
     ]),
   );
 
   if (conditionLines.length) {
-    notes.push(
-      `Dal file: ${uniqueStrings(conditionLines, 8).join(" · ")}`,
-    );
+    notes.push(`Dal file: ${uniqueStrings(conditionLines, 10).join(" · ")}`);
   }
 
-  if (args.adultPrice <= 0) {
-    notes.push("Prezzo adulto da confermare.");
+  const sectionNames = args.sections.map((section) => section.title);
+  if (sectionNames.length) {
+    notes.push(`Sezioni lette: ${uniqueStrings(sectionNames, 12).join(", ")}.`);
   }
 
-  if (args.childPrice <= 0) {
+  const isServiceMenu = isAlaCarteOrServiceMenu({
+    text: args.text,
+    classification: args.classification,
+  });
+
+  if (!isServiceMenu && args.adultPrice <= 0) {
+    notes.push("Prezzo adulto da confermare se il file è una proposta evento.");
+  }
+
+  if (!isServiceMenu && args.childPrice <= 0) {
     notes.push("Prezzo bambino da confermare se previsto.");
   }
 
-  return notes.join("\n").slice(0, 1_500).trim();
+  if (isServiceMenu) {
+    notes.push(
+      "Sembra un menu o listino di servizio: i prezzi sono sulle singole voci, non come quota unica evento.",
+    );
+  }
+
+  return notes.join("\n").slice(0, 1_800).trim();
+}
+
+function hasAnyPrice(text: string): boolean {
+  return splitUsefulLines(text).some((line) => parsePriceValue(line) != null);
 }
 
 function buildMissingFields(args: {
@@ -619,17 +1408,34 @@ function buildMissingFields(args: {
   childPrice: number;
   text: string;
   sections: ExtractedEventMenuSection[];
+  classification: RestaurantDocumentClassification;
 }): string[] {
   const missing: string[] = [];
+  const isServiceMenu = isAlaCarteOrServiceMenu({
+    text: args.text,
+    classification: args.classification,
+  });
+
+  if (isServiceMenu) {
+    if (!hasAnyPrice(args.text)) {
+      missing.push("prezzi delle voci");
+    }
+
+    if (!args.sections.length || flattenSectionItems(args.sections).length < 2) {
+      missing.push("voci del menu");
+    }
+
+    return uniqueStrings(missing, 20);
+  }
 
   if (args.adultPrice <= 0) missing.push("prezzo adulto");
   if (args.childPrice <= 0) missing.push("prezzo bambino");
 
-  if (!hasAny(args.text, ["bevande", "acqua", "vino", "bibite"])) {
+  if (!hasAny(args.text, ["bevande", "acqua", "vino", "bibite", "drink"])) {
     missing.push("bevande incluse o escluse");
   }
 
-  if (!hasAny(args.text, ["torta", "dessert", "dolce"])) {
+  if (!hasAny(args.text, ["torta", "dessert", "dolce", "frutta"])) {
     missing.push("torta o dessert");
   }
 
@@ -653,18 +1459,27 @@ function buildWarnings(args: {
   excelResult?: NormalizeRestaurantExcelResult | null;
   classification: RestaurantDocumentClassification;
   sections: ExtractedEventMenuSection[];
+  text: string;
 }): string[] {
-  const warnings = [
+  const rawWarnings = [
     ...args.parsedFile.warnings,
     ...(args.excelResult?.warnings ?? []),
     ...args.classification.warnings,
   ];
 
+  const warnings = rawWarnings.map(cleanWarning).filter(Boolean);
+
+  const isServiceMenu = isAlaCarteOrServiceMenu({
+    text: args.text,
+    classification: args.classification,
+  });
+
   if (
-    args.classification.kind === "wine_list" ||
-    args.classification.kind === "beverage_list" ||
-    args.classification.kind === "price_list" ||
-    args.classification.kind === "excel_price_grid"
+    !isServiceMenu &&
+    (args.classification.kind === "wine_list" ||
+      args.classification.kind === "beverage_list" ||
+      args.classification.kind === "price_list" ||
+      args.classification.kind === "excel_price_grid")
   ) {
     warnings.push(
       "Il file sembra più un listino o una base prezzi che un menu completo pronto per il cliente.",
@@ -673,14 +1488,12 @@ function buildWarnings(args: {
 
   if (args.classification.confidence === "low") {
     warnings.push(
-      "La classificazione non è sicura: meglio rivedere la bozza prima di usarla.",
+      "La lettura non è sicura: meglio rivedere la bozza prima di usarla.",
     );
   }
 
   if (!args.sections.length) {
-    warnings.push(
-      "Non ho trovato portate ordinate in modo chiaro.",
-    );
+    warnings.push("Non ho trovato voci ordinate in modo chiaro.");
   }
 
   return uniqueStrings(warnings, 20);
@@ -693,7 +1506,8 @@ function canExtractDraft(classification: RestaurantDocumentClassification): bool
     classification.kind === "wine_list" ||
     classification.kind === "beverage_list" ||
     classification.kind === "price_list" ||
-    classification.kind === "excel_price_grid"
+    classification.kind === "excel_price_grid" ||
+    classification.kind === "generic_restaurant_doc"
   );
 }
 
@@ -708,7 +1522,10 @@ export function extractEventMenuDraft(args: {
     return {
       ok: false,
       draft: null,
-      warnings: [...parsedFile.warnings, ...classification.warnings],
+      warnings: [
+        ...parsedFile.warnings.map(cleanWarning).filter(Boolean),
+        ...classification.warnings.map(cleanWarning).filter(Boolean),
+      ],
       error:
         parsedFile.error ||
         "Non riesco a leggere abbastanza contenuto per preparare una bozza.",
@@ -719,9 +1536,12 @@ export function extractEventMenuDraft(args: {
     return {
       ok: false,
       draft: null,
-      warnings: [...parsedFile.warnings, ...classification.warnings],
+      warnings: [
+        ...parsedFile.warnings.map(cleanWarning).filter(Boolean),
+        ...classification.warnings.map(cleanWarning).filter(Boolean),
+      ],
       error:
-        "Questo documento non sembra un menu, un listino o un preventivo eventi da trasformare in bozza.",
+        "Questo documento non sembra un menu, un listino o un preventivo da trasformare in bozza.",
     };
   }
 
@@ -755,30 +1575,37 @@ export function extractEventMenuDraft(args: {
     childPrice,
     sampleAdults: 20,
     sampleChildren: childPrice > 0 ? 5 : 0,
-    notes: buildNotes({
-      classification,
-      text,
-      adultPrice,
-      childPrice,
-    }),
+    notes: "",
     items,
     sections,
-    missingFields: buildMissingFields({
-      adultPrice,
-      childPrice,
-      text,
-      sections,
-    }),
+    missingFields: [],
     warnings: [],
     sourceFileName: safeText(parsedFile.fileName, 240) || "file",
     sourceKind: classification.kind,
   };
+
+  draft.notes = buildNotes({
+    classification,
+    text,
+    adultPrice,
+    childPrice,
+    sections,
+  });
+
+  draft.missingFields = buildMissingFields({
+    adultPrice,
+    childPrice,
+    text,
+    sections,
+    classification,
+  });
 
   const warnings = buildWarnings({
     parsedFile,
     excelResult,
     classification,
     sections,
+    text,
   });
 
   draft.warnings = warnings;
@@ -794,12 +1621,26 @@ export function summarizeEventMenuDraft(draft: ExtractedEventMenuDraft): string 
   const lines = [
     `Nome: ${draft.name}`,
     `Adatto per: ${draft.target}`,
-    `Prezzo adulto: ${draft.adultPrice > 0 ? `${draft.adultPrice} €` : "da confermare"}`,
-    `Prezzo bambino: ${draft.childPrice > 0 ? `${draft.childPrice} €` : "da confermare"}`,
+    `Prezzo adulto: ${
+      draft.adultPrice > 0 ? `${draft.adultPrice} €` : "da confermare"
+    }`,
+    `Prezzo bambino: ${
+      draft.childPrice > 0 ? `${draft.childPrice} €` : "da confermare"
+    }`,
     "",
-    "Portate principali:",
-    ...draft.items.slice(0, 12).map((item) => `- ${item}`),
+    "Voci principali:",
+    ...draft.items.slice(0, 18).map((item) => `- ${item}`),
   ];
+
+  if (draft.sections.length) {
+    lines.push(
+      "",
+      "Sezioni trovate:",
+      ...draft.sections
+        .slice(0, 12)
+        .map((section) => `- ${section.title}: ${section.items.length} voci`),
+    );
+  }
 
   if (draft.missingFields.length) {
     lines.push(
