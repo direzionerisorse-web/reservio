@@ -121,6 +121,7 @@ type ChatMessage = {
     assistantChoiceCard?: AssistantChoiceCardMeta;
     noraChoiceCard?: AssistantChoiceCardMeta;
     actionChoiceCard?: AssistantChoiceCardMeta;
+    noraFileImport?: unknown;
   };
 };
 
@@ -1312,6 +1313,11 @@ function getChoiceCardRaw(msg: ChatMessage) {
   return null;
 }
 
+function hasNoraFileImportMeta(msg: ChatMessage) {
+  const meta = msg.meta as Record<string, unknown> | undefined;
+  return Boolean(meta?.noraFileImport);
+}
+
 type NormalizedAssistantChoiceOption = {
   key: string;
   label: string;
@@ -2085,7 +2091,7 @@ export default function AssistantWidgetChatBody({
             isAssistantNormal && msg.id !== "welcome" && msg.id !== "help";
           const fbVal: FeedbackRating = feedbackByMsgId[msg.id] ?? 0;
 
-          const suggested = isAssistantNormal
+          const suggested = isAssistantNormal && !hasNoraFileImportMeta(msg)
             ? deriveSuggestedTargetAction(msg)
             : null;
           const ctaLabel = suggested

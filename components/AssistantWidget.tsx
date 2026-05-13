@@ -1353,13 +1353,6 @@ const generateId = () =>
   `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 
 function buildNoraFileImportChatMessage(result: NoraFileImportResult): ChatMessage {
-  const action = result.reviewHref
-    ? {
-        type: "navigate" as const,
-        target: result.reviewHref,
-      }
-    : undefined;
-
   const meta = result.reviewHref
     ? {
         assistantChoiceCard: {
@@ -1399,8 +1392,8 @@ function buildNoraFileImportChatMessage(result: NoraFileImportResult): ChatMessa
     kind: "normal",
     content: result.message,
     timestamp: Date.now(),
-    action,
-    navigateTo: result.reviewHref || null,
+    action: { type: "none" },
+    navigateTo: null,
     meta,
   };
 }
