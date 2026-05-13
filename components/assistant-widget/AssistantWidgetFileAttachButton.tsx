@@ -144,6 +144,13 @@ function readList(values: unknown, maxItems = 3) {
   return values
     .map((item) => safeText(item, 160))
     .filter(Boolean)
+    .filter((item) => {
+      const lower = item.toLowerCase();
+      return (
+        !lower.includes("image of type") &&
+        !lower.includes("unlikely to display")
+      );
+    })
     .slice(0, maxItems);
 }
 
@@ -187,18 +194,18 @@ function buildControlAdvice(payload: ImportResponse) {
   const advice = safeText(payload.review?.advice, 180);
 
   if (missingFields.length) {
-    return `Prima di salvarla controlla questi punti: ${missingFields.join(", ")}.`;
+    return `Da controllare: ${missingFields.join(", ")}.`;
   }
 
   if (warnings.length) {
-    return `Prima di salvarla controlla: ${warnings.join("; ")}.`;
+    return `Da controllare: ${warnings.join("; ")}.`;
   }
 
   if (advice) {
     return advice;
   }
 
-  return "Prima di salvarla controlla portate, prezzi, nome menu e note.";
+  return "Controlla portate, prezzi, nome menu e note.";
 }
 
 function getDraftTitle(payload: ImportResponse, fileName: string) {
@@ -323,24 +330,10 @@ function persistReviewPayload(payload: ImportResponse, fileName: string) {
 }
 
 function buildSuccessMessage(payload: ImportResponse, fileName: string) {
-  const classification =
-    safeText(payload.classification?.label, 120) ||
-    safeText(payload.classification?.type, 120);
   const title = getDraftTitle(payload, fileName);
-  const controlAdvice = buildControlAdvice(payload);
-  const hasReviewPage = Boolean(
-    safeText(payload.reviewPage?.href || payload.reviewPage?.url, 260),
-  );
+  const advice = buildControlAdvice(payload);
 
-  if (hasReviewPage) {
-    return `Ho letto “${fileName}”. È un file strutturato: ti ho preparato una revisione grande. Aprila e controlla cosa salvare.`;
-  }
-
-  if (classification) {
-    return `Ho letto “${fileName}”. L’ho riconosciuto come ${classification} e ho preparato una bozza: ${title}. ${controlAdvice} Apri “Controlla bozza” per rivederla prima del salvataggio.`;
-  }
-
-  return `Ho letto “${fileName}” e ho preparato una bozza: ${title}. ${controlAdvice} Apri “Controlla bozza” per rivederla prima del salvataggio.`;
+  return `Ho letto “${fileName}” e ho preparato una bozza: ${title}. ${advice}`;
 }
 
 export function AssistantWidgetFileAttachButton({
@@ -354,6 +347,8 @@ export function AssistantWidgetFileAttachButton({
     status: "idle",
     message: "",
   });
+
+  const hasChatBridge = typeof onImportResultAction === "function";
 
   function resetFileInput() {
     if (inputRef.current) {
@@ -378,13 +373,19 @@ export function AssistantWidgetFileAttachButton({
     onImportResultAction?.(result);
   }
 
+  function setInlineState(nextState: AttachState) {
+    if (!hasChatBridge) {
+      setState(nextState);
+    }
+  }
+
   async function handleFile(file: File) {
     const rid = safeText(restaurantId, 120);
 
     if (!rid) {
       const message = "Seleziona un ristorante prima di allegare un file.";
 
-      setState({
+      setInlineState({
         status: "error",
         message,
       });
@@ -400,7 +401,7 @@ export function AssistantWidgetFileAttachButton({
     if (!file || !file.size) {
       const message = "Il file è vuoto. Carica un documento valido.";
 
-      setState({
+      setInlineState({
         status: "error",
         message,
       });
@@ -452,7 +453,7 @@ export function AssistantWidgetFileAttachButton({
       const sourceFileId = safeText(cleanPayload.sourceFile?.id, 120);
       const status: NoraFileImportResult["status"] = "warning";
 
-      setState({
+      setInlineState({
         status,
         message,
         actionHref: reviewHref || undefined,
@@ -472,7 +473,7 @@ export function AssistantWidgetFileAttachButton({
           ? error.message
           : "Non sono riuscita a leggere il file.";
 
-      setState({
+      setInlineState({
         status: "error",
         message,
       });
