@@ -5,6 +5,7 @@ import type {
   NormalizeRestaurantExcelResult,
 } from "./normalize-restaurant-excel.server";
 import type { ParsedRestaurantFile } from "./parse-restaurant-file.server";
+import { extractRestaurantMenuLinesFromText } from "./extract-restaurant-menu-lines.server";
 
 export type ExtractedEventMenuSection = {
   title: string;
@@ -1239,6 +1240,24 @@ function looksLikeUsefulItemInSection(line: string, sectionTitle: string): boole
 function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
   const sections: ExtractedEventMenuSection[] = [];
   let currentSection: ExtractedEventMenuSection | null = null;
+
+  for (const menuLine of extractRestaurantMenuLinesFromText(text)) {
+    const title = safeText(menuLine.sectionTitle, 80) || "Portate";
+    const section =
+      sections.find((item) => item.title === title) ?? {
+        title,
+        items: [],
+      };
+
+    if (!sections.includes(section)) {
+      sections.push(section);
+    }
+
+    if (section.items.length < MAX_SECTION_ITEMS) {
+      const item = cleanMenuItemLine(menuLine.name);
+      if (item) section.items.push(item);
+    }
+  }
 
   for (const rawLine of splitUsefulLines(text)) {
     const expandedLines = expandPotentialMenuLines(rawLine);
