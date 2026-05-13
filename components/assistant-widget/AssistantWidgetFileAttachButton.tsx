@@ -6,6 +6,18 @@ import { Loader2, Plus, X } from "lucide-react";
 
 import { useRestaurantStore } from "@/lib/store";
 
+export type NoraFileImportResult = {
+  fileName: string;
+  message: string;
+  status: "success" | "warning" | "error";
+  reviewHref?: string;
+  sourceFileId?: string;
+};
+
+type Props = {
+  onImportResultAction?: (result: NoraFileImportResult) => void;
+};
+
 type RestaurantStoreShape = {
   restaurantId?: string | null;
   restaurant_id?: string | null;
@@ -139,7 +151,9 @@ function getReviewHref(payload: ImportResponse) {
   return safeText(payload.reviewPage?.href || payload.reviewPage?.url, 260);
 }
 
-export function AssistantWidgetFileAttachButton() {
+export function AssistantWidgetFileAttachButton({
+  onImportResultAction,
+}: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const restaurantId = useRestaurantStore(getRestaurantIdFromStore);
 
@@ -168,22 +182,40 @@ export function AssistantWidgetFileAttachButton() {
     inputRef.current?.click();
   }
 
+  function publishResult(result: NoraFileImportResult) {
+    onImportResultAction?.(result);
+  }
+
   async function handleFile(file: File) {
     const rid = safeText(restaurantId, 120);
 
     if (!rid) {
+      const message = "Seleziona un ristorante prima di allegare un file.";
+
       setState({
         status: "error",
-        message: "Seleziona un ristorante prima di allegare un file.",
+        message,
+      });
+      publishResult({
+        fileName: file?.name || "File",
+        message,
+        status: "error",
       });
       resetFileInput();
       return;
     }
 
     if (!file || !file.size) {
+      const message = "Il file è vuoto. Carica un documento valido.";
+
       setState({
         status: "error",
-        message: "Il file è vuoto. Carica un documento valido.",
+        message,
+      });
+      publishResult({
+        fileName: file?.name || "File",
+        message,
+        status: "error",
       });
       resetFileInput();
       return;
@@ -224,20 +256,38 @@ export function AssistantWidgetFileAttachButton() {
 
       const reviewHref = payload ? getReviewHref(payload) : "";
       const message = buildSuccessMessage(payload || {}, file.name);
+      const status = reviewHref ? "warning" : "success";
+      const sourceFileId = safeText(payload?.sourceFile?.id, 120);
 
       setState({
-        status: reviewHref ? "warning" : "success",
+        status,
         message,
         actionHref: reviewHref || undefined,
         actionLabel: reviewHref ? "Apri revisione" : undefined,
       });
+
+      publishResult({
+        fileName: file.name,
+        message,
+        status,
+        reviewHref: reviewHref || undefined,
+        sourceFileId: sourceFileId || undefined,
+      });
     } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Non sono riuscita a leggere il file.";
+
       setState({
         status: "error",
-        message:
-          error instanceof Error
-            ? error.message
-            : "Non sono riuscita a leggere il file.",
+        message,
+      });
+
+      publishResult({
+        fileName: file.name,
+        message,
+        status: "error",
       });
     } finally {
       setUploading(false);

@@ -40,6 +40,7 @@ import AssistantWidgetHeader, {
   type AssistantHeaderButton,
 } from "./assistant-widget/AssistantWidgetHeader";
 import AssistantWidgetComposer from "./assistant-widget/AssistantWidgetComposer";
+import type { NoraFileImportResult } from "./assistant-widget/AssistantWidgetFileAttachButton";
 import {
   QUICK_ACTIONS,
   QUICK_COMMANDS,
@@ -1350,6 +1351,59 @@ const HELP_MESSAGE: ChatMessage = {
 
 const generateId = () =>
   `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+
+function buildNoraFileImportChatMessage(result: NoraFileImportResult): ChatMessage {
+  const action = result.reviewHref
+    ? {
+        type: "navigate" as const,
+        target: result.reviewHref,
+      }
+    : undefined;
+
+  const meta = result.reviewHref
+    ? {
+        assistantChoiceCard: {
+          title: "File letto",
+          subtitle: "Prima di salvare, controlla la revisione preparata da Nora.",
+          options: [
+            {
+              label: "Apri revisione",
+              description: "Controlla il file letto e scegli cosa salvare.",
+              target: result.reviewHref,
+              actionLabel: "Apri",
+              tone: result.status === "error" ? "danger" : "positive",
+            },
+          ],
+        },
+        noraFileImport: {
+          fileName: result.fileName,
+          reviewHref: result.reviewHref,
+          sourceFileId: result.sourceFileId || null,
+          status: result.status,
+        },
+      }
+    : {
+        noraFileImport: {
+          fileName: result.fileName,
+          reviewHref: null,
+          sourceFileId: result.sourceFileId || null,
+          status: result.status,
+        },
+      };
+
+  return {
+    id: `nora-file-import-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 8)}`,
+    role: "assistant",
+    kind: "normal",
+    content: result.message,
+    timestamp: Date.now(),
+    action,
+    navigateTo: result.reviewHref || null,
+    meta,
+  };
+}
 
 export default function AssistantWidget() {
   const pathname = usePathname();
@@ -3441,6 +3495,22 @@ if (
     }
   };
 
+    const handleFileImportResult = useCallback(
+    (result: NoraFileImportResult) => {
+      const message = buildNoraFileImportChatMessage(result);
+
+      setMessages((current) => [...current, message]);
+
+      window.setTimeout(() => {
+        scrollRef.current?.scrollTo({
+          top: scrollRef.current.scrollHeight,
+          behavior: "smooth",
+        });
+      }, 120);
+    },
+    [scrollRef],
+  );
+
   const hardResetVoiceState = useCallback(() => {
     void stopVoice();
     clearVoiceAutoSendTimer();
@@ -3991,6 +4061,7 @@ if (
                 <AssistantWidgetComposer
                   showUtilityBar={showUtilityBar}
                   quickCommands={QUICK_COMMANDS}
+                  onFileImportResultAction={handleFileImportResult}
                   lastQuickCommandCmd={lastQuickCommandCmd}
                   onQuickCommandAction={handleQuickCommandClick}
                   onToggleListenAction={() => {

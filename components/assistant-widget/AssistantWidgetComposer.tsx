@@ -2,7 +2,10 @@
 
 import type { KeyboardEventHandler, RefObject } from "react";
 import { Mic, MicOff, SendHorizonal } from "lucide-react";
-import { AssistantWidgetFileAttachButton } from "./AssistantWidgetFileAttachButton";
+import {
+  AssistantWidgetFileAttachButton,
+  type NoraFileImportResult,
+} from "./AssistantWidgetFileAttachButton";
 import type { QuickCommand } from "./config";
 import type { VoiceRuntimeConfig } from "@/lib/voice/localVoiceRuntime";
 
@@ -24,6 +27,7 @@ type Props = {
   onInputChangeAction: (value: string) => void;
   onKeyDownAction: KeyboardEventHandler<HTMLTextAreaElement>;
   onSendAction: () => void | Promise<void>;
+  onFileImportResultAction?: (result: NoraFileImportResult) => void;
 };
 
 export default function AssistantWidgetComposer({
@@ -40,6 +44,7 @@ export default function AssistantWidgetComposer({
   onInputChangeAction,
   onKeyDownAction,
   onSendAction,
+  onFileImportResultAction,
 }: Props) {
   const canSend = !loading && !!input.trim();
 
@@ -79,7 +84,9 @@ export default function AssistantWidgetComposer({
 
       <div className="rounded-[30px] border border-[#f0dfc5]/14 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.02))] px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_12px_28px_rgba(0,0,0,0.14)]">
         <div className="flex items-end gap-2.5">
-                    <AssistantWidgetFileAttachButton />
+                    <AssistantWidgetFileAttachButton
+            onImportResultAction={onFileImportResultAction}
+          />
           <button
             type="button"
             onClick={onToggleListenAction}
