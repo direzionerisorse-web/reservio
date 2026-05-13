@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -57,6 +57,7 @@ type MenuItem = {
   vintage: string;
   region: string;
   tags: string[];
+  image: string;
 };
 
 type MenuSection = {
@@ -126,6 +127,7 @@ const EMPTY_ITEM: Omit<MenuItem, "id"> = {
   vintage: "",
   region: "",
   tags: [],
+  image: "",
 };
 
 function safeText(value: unknown, max = 500) {
@@ -163,6 +165,46 @@ function inferMenuKind(value: unknown): MenuKind {
 
 function uid(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function sectionLabelForKind(kind: MenuKind) {
+  if (kind === "wine") return "Tipologia vini";
+  if (kind === "cocktail") return "Famiglia cocktail";
+  if (kind === "beverage") return "Famiglia bevande";
+  if (kind === "tasting") return "Portata degustazione";
+  if (kind === "dessert") return "Categoria dolci";
+  if (kind === "price_list") return "Categoria listino";
+  return "Categoria";
+}
+
+function defaultSectionTitle(kind: MenuKind) {
+  if (kind === "wine") return "Vini bianchi";
+  if (kind === "cocktail") return "Cocktail signature";
+  if (kind === "beverage") return "Bevande analcoliche";
+  if (kind === "tasting") return "Portata 1";
+  if (kind === "daily") return "Proposte del giorno";
+  if (kind === "dessert") return "Dolci";
+  if (kind === "price_list") return "Listino";
+  return "Antipasti";
+}
+
+function itemLabelForKind(kind: MenuKind) {
+  if (kind === "wine") return "vino";
+  if (kind === "cocktail") return "cocktail";
+  if (kind === "beverage") return "bevanda";
+  if (kind === "dessert") return "dolce";
+  if (kind === "tasting") return "portata";
+  if (kind === "price_list") return "voce listino";
+  return "voce";
+}
+
+function itemPlaceholderForKind(kind: MenuKind) {
+  if (kind === "wine") return "Es. Vermentino di Gallura";
+  if (kind === "cocktail") return "Es. Negroni della casa";
+  if (kind === "beverage") return "Es. Tonica mediterranea";
+  if (kind === "dessert") return "Es. Seadas al miele";
+  if (kind === "tasting") return "Es. Amuse-bouche";
+  return "Es. Fregola allo scoglio";
 }
 
 function isSectionTitle(value: string) {
@@ -223,10 +265,11 @@ function parseMenuLine(value: string): MenuItem {
     vintage: "",
     region: "",
     tags: [],
+    image: "",
   };
 }
 
-function buildSectionsFromRows(rows: string[]): MenuSection[] {
+function buildSectionsFromRows(rows: string[], kind: MenuKind = "food"): MenuSection[] {
   const sections: MenuSection[] = [];
   let current: MenuSection | null = null;
 
@@ -242,7 +285,7 @@ function buildSectionsFromRows(rows: string[]): MenuSection[] {
     }
 
     if (!current) {
-      current = { id: uid("section"), title: "Portate", items: [] };
+      current = { id: uid("section"), title: defaultSectionTitle(kind), items: [] };
       sections.push(current);
     }
 
@@ -251,7 +294,13 @@ function buildSectionsFromRows(rows: string[]): MenuSection[] {
 
   return sections.length
     ? sections
-    : [{ id: uid("section"), title: "Portate", items: [parseMenuLine("Nuova voce")] }];
+    : [
+        {
+          id: uid("section"),
+          title: defaultSectionTitle(kind),
+          items: [parseMenuLine(`Nuovo ${itemLabelForKind(kind)}`)],
+        },
+      ];
 }
 
 function readImportPayload(): ImportReviewPayload | null {
@@ -268,13 +317,14 @@ function readImportPayload(): ImportReviewPayload | null {
 function normalizeDraft(value: unknown): MenuDraft | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Partial<MenuDraft> & { items?: string[] };
+  const kind = KIND_OPTIONS.some((item) => item.value === raw.kind) ? raw.kind! : "food";
   const sections = Array.isArray(raw.sections)
     ? raw.sections
-    : buildSectionsFromRows(Array.isArray(raw.items) ? raw.items : []);
+    : buildSectionsFromRows(Array.isArray(raw.items) ? raw.items : [], kind);
 
   return {
     name: safeText(raw.name, 140) || "Nuova carta",
-    kind: KIND_OPTIONS.some((item) => item.value === raw.kind) ? raw.kind! : "food",
+    kind,
     logoText: safeText(raw.logoText, 160),
     logoImage: safeText(raw.logoImage, 500_000),
     season: safeText(raw.season, 120),
@@ -310,17 +360,19 @@ function buildDraftFromPayload(payload: ImportReviewPayload | null): MenuDraft {
     .map((item) => safeText(item, 260))
     .filter(Boolean);
 
+  const kind = inferMenuKind(sourceText);
+
   return {
     name:
       safeText(candidate?.title, 120) ||
       safeText(payload?.fileName, 120).replace(/\.[^.]+$/, "") ||
       "Nuova carta",
-    kind: inferMenuKind(sourceText),
+    kind,
     logoText: "",
     logoImage: "",
     season: "",
     note: "Controlla voci, prezzi e allergeni prima di usare questa carta.",
-    sections: buildSectionsFromRows(rows),
+    sections: buildSectionsFromRows(rows, kind),
     sourceFileName: safeText(payload?.fileName, 180),
     savedAt: null,
   };
@@ -357,17 +409,21 @@ function extraFieldsForKind(kind: MenuKind) {
 }
 
 const FIELD_CLASS =
-  "rounded-lg border border-stone-300 bg-stone-50 px-3 py-2 text-sm text-stone-950 placeholder:text-stone-500 outline-none shadow-inner focus:border-stone-500";
+  "rounded-lg border border-stone-600 bg-[#2b2a27] px-3 py-2 text-sm text-stone-50 placeholder:text-stone-400 outline-none shadow-inner focus:border-stone-300";
 const FIELD_STRONG_CLASS =
-  "rounded-lg border border-stone-300 bg-stone-50 px-3 py-2 text-sm font-semibold text-stone-950 placeholder:text-stone-500 outline-none shadow-inner focus:border-stone-500";
+  "rounded-lg border border-stone-600 bg-[#2b2a27] px-3 py-2 text-sm font-semibold text-stone-50 placeholder:text-stone-400 outline-none shadow-inner focus:border-stone-300";
 
 export default function RestaurantMenuImportReviewPage() {
   const [draft, setDraft] = useState<MenuDraft>(() => buildDraftFromPayload(null));
   const [notice, setNotice] = useState("");
-  const [, setManualMode] = useState(false);
   const [view, setView] = useState<"editor" | "preview">("editor");
   const [addSectionId, setAddSectionId] = useState<string | null>(null);
+  const [editingItem, setEditingItem] = useState<{ sectionId: string; itemId: string } | null>(
+    null,
+  );
   const [newItem, setNewItem] = useState<Omit<MenuItem, "id">>(EMPTY_ITEM);
+  const [showSectionForm, setShowSectionForm] = useState(false);
+  const [newSectionTitle, setNewSectionTitle] = useState("");
 
   useEffect(() => {
     const search = new URLSearchParams(window.location.search);
@@ -375,7 +431,6 @@ export default function RestaurantMenuImportReviewPage() {
     const importPayload = readImportPayload();
     const nextManualMode = search.get("mode") === "manual";
 
-    setManualMode(nextManualMode);
     setDraft(
       savedDraft && !importPayload
         ? savedDraft
@@ -383,11 +438,12 @@ export default function RestaurantMenuImportReviewPage() {
     );
   }, []);
 
-  const itemCount = useMemo(
-    () => draft.sections.reduce((total, section) => total + section.items.length, 0),
-    [draft.sections],
-  );
   const extraFields = extraFieldsForKind(draft.kind);
+  const itemLabel = itemLabelForKind(draft.kind);
+  const sectionLabel = sectionLabelForKind(draft.kind);
+  const coverLine = ["Carta in bozza", kindLabel(draft.kind), draft.season]
+    .filter(Boolean)
+    .join(" · ");
 
   function updateDraft(patch: Partial<MenuDraft>) {
     setDraft((current) => ({ ...current, ...patch }));
@@ -408,6 +464,36 @@ export default function RestaurantMenuImportReviewPage() {
     reader.readAsDataURL(file);
   }
 
+  function uploadItemImage(file: File | null) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setNotice("Carica una foto del piatto o della voce.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      setNewItem((current) => ({ ...current, image: result }));
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function changeKind(kind: MenuKind) {
+    updateDraft({
+      kind,
+      sections: draft.sections.map((section) => {
+        const normalizedTitle = normalizeForSearch(section.title);
+        const isGenericTitle =
+          normalizedTitle === "portate" ||
+          normalizedTitle === "nuova sezione" ||
+          normalizedTitle === "antipasti";
+
+        return isGenericTitle ? { ...section, title: defaultSectionTitle(kind) } : section;
+      }),
+    });
+  }
+
   function updateSection(sectionId: string, title: string) {
     updateDraft({
       sections: draft.sections.map((section) =>
@@ -417,12 +503,15 @@ export default function RestaurantMenuImportReviewPage() {
   }
 
   function addSection() {
+    const title = safeText(newSectionTitle, 120) || defaultSectionTitle(draft.kind);
     updateDraft({
       sections: [
         ...draft.sections,
-        { id: uid("section"), title: "Nuova sezione", items: [] },
+        { id: uid("section"), title, items: [] },
       ],
     });
+    setNewSectionTitle("");
+    setShowSectionForm(false);
   }
 
   function removeSection(sectionId: string) {
@@ -446,25 +535,6 @@ export default function RestaurantMenuImportReviewPage() {
     });
   }
 
-  function updateItemExtraField(
-    sectionId: string,
-    itemId: string,
-    key: ExtraFieldKey,
-    value: string,
-  ) {
-    if (key === "producer") {
-      updateItem(sectionId, itemId, { producer: value });
-      return;
-    }
-
-    if (key === "vintage") {
-      updateItem(sectionId, itemId, { vintage: value });
-      return;
-    }
-
-    updateItem(sectionId, itemId, { region: value });
-  }
-
   function updateNewItemExtraField(key: ExtraFieldKey, value: string) {
     setNewItem((current) => {
       if (key === "producer") return { ...current, producer: value };
@@ -475,11 +545,29 @@ export default function RestaurantMenuImportReviewPage() {
 
   function openAddItem(sectionId: string) {
     setAddSectionId(sectionId);
+    setEditingItem(null);
     setNewItem(EMPTY_ITEM);
+  }
+
+  function openEditItem(sectionId: string, item: MenuItem) {
+    setAddSectionId(sectionId);
+    setEditingItem({ sectionId, itemId: item.id });
+    setNewItem({
+      name: item.name,
+      price: item.price,
+      allergens: item.allergens,
+      note: item.note,
+      producer: item.producer,
+      vintage: item.vintage,
+      region: item.region,
+      tags: item.tags,
+      image: item.image ?? "",
+    });
   }
 
   function closeAddItem() {
     setAddSectionId(null);
+    setEditingItem(null);
     setNewItem(EMPTY_ITEM);
   }
 
@@ -492,29 +580,32 @@ export default function RestaurantMenuImportReviewPage() {
       return;
     }
 
-    updateDraft({
-      sections: draft.sections.map((section) =>
-        section.id === addSectionId
-          ? {
-              ...section,
-              items: [
-                ...section.items,
-                {
-                  ...newItem,
-                  id: uid("item"),
-                  name: cleanName,
-                  price: safeText(newItem.price, 40),
-                  note: safeText(newItem.note, 260),
-                  producer: safeText(newItem.producer, 120),
-                  vintage: safeText(newItem.vintage, 40),
-                  region: safeText(newItem.region, 120),
-                  tags: newItem.tags.map((tag) => safeText(tag, 40)).filter(Boolean),
-                },
-              ],
-            }
-          : section,
-      ),
-    });
+    const cleanedItem: Omit<MenuItem, "id"> = {
+      ...newItem,
+      name: cleanName,
+      price: safeText(newItem.price, 40),
+      note: safeText(newItem.note, 260),
+      producer: safeText(newItem.producer, 120),
+      vintage: safeText(newItem.vintage, 40),
+      region: safeText(newItem.region, 120),
+      tags: newItem.tags.map((tag) => safeText(tag, 40)).filter(Boolean),
+      image: safeText(newItem.image, 500_000),
+    };
+
+    if (editingItem) {
+      updateItem(editingItem.sectionId, editingItem.itemId, cleanedItem);
+    } else {
+      updateDraft({
+        sections: draft.sections.map((section) =>
+          section.id === addSectionId
+            ? {
+                ...section,
+                items: [...section.items, { ...cleanedItem, id: uid("item") }],
+              }
+            : section,
+        ),
+      });
+    }
     closeAddItem();
   }
 
@@ -528,11 +619,20 @@ export default function RestaurantMenuImportReviewPage() {
     });
   }
 
-  function toggleAllergen(sectionId: string, item: MenuItem, icon: string) {
-    const next = item.allergens.includes(icon)
-      ? item.allergens.filter((value) => value !== icon)
-      : [...item.allergens, icon];
-    updateItem(sectionId, item.id, { allergens: next });
+  function toggleNewItemAllergen(icon: string) {
+    const label = allergenLabel(icon);
+    setNewItem((current) => {
+      const active = current.allergens.includes(icon);
+      return {
+        ...current,
+        allergens: active
+          ? current.allergens.filter((value) => value !== icon)
+          : [...current.allergens, icon],
+        tags: active
+          ? current.tags.filter((tag) => normalizeForSearch(tag) !== normalizeForSearch(label))
+          : Array.from(new Set([...current.tags, label])),
+      };
+    });
   }
 
   function saveLocalDraft() {
@@ -564,22 +664,22 @@ export default function RestaurantMenuImportReviewPage() {
   const mailBody = whatsappText;
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.24),transparent_28%),linear-gradient(135deg,#cfc8bd,#9f978a)] px-4 py-6 text-stone-950 md:px-8 print:bg-white">
+    <main className="min-h-screen bg-[#11110f] px-4 py-6 text-stone-100 md:px-8 print:bg-white print:text-slate-950">
       <div className="mx-auto max-w-7xl">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link
             href="/admin/menu"
-            className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-800 ring-1 ring-stone-300 transition hover:bg-white"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Torna al menu
+            Menu
           </Link>
 
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setView(view === "editor" ? "preview" : "editor")}
-              className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-800 ring-1 ring-stone-300 transition hover:bg-white"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
             >
               <Eye className="h-4 w-4" />
               {view === "editor" ? "Anteprima" : "Modifica"}
@@ -587,7 +687,7 @@ export default function RestaurantMenuImportReviewPage() {
             <button
               type="button"
               onClick={saveLocalDraft}
-              className="inline-flex items-center gap-2 rounded-lg bg-stone-800 px-4 py-2 text-sm font-semibold text-stone-50 transition hover:bg-stone-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#5b4cf0] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#6b5cff]"
             >
               <Save className="h-4 w-4" />
               Salva bozza
@@ -595,7 +695,7 @@ export default function RestaurantMenuImportReviewPage() {
             <button
               type="button"
               onClick={cancelDraft}
-              className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-rose-200 ring-1 ring-rose-900/60 transition hover:bg-[#3a2b2e]"
             >
               <Trash2 className="h-4 w-4" />
               Annulla
@@ -603,7 +703,7 @@ export default function RestaurantMenuImportReviewPage() {
             <button
               type="button"
               onClick={printDraft}
-              className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-800 ring-1 ring-stone-300 transition hover:bg-white"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
             >
               <Printer className="h-4 w-4" />
               Stampa
@@ -619,7 +719,7 @@ export default function RestaurantMenuImportReviewPage() {
             </a>
             <a
               href={`mailto:?subject=${mailSubject}&body=${mailBody}`}
-              className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-800 ring-1 ring-stone-300 transition hover:bg-white"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
             >
               <Mail className="h-4 w-4" />
               Email
@@ -627,7 +727,7 @@ export default function RestaurantMenuImportReviewPage() {
           </div>
         </div>
 
-        <section className="rounded-2xl bg-[linear-gradient(135deg,#11100e,#3d3933,#8b8173)] p-7 text-stone-50 shadow-sm ring-1 ring-stone-300/30 print:bg-white print:p-0 print:text-slate-950 print:shadow-none">
+        <section className="rounded-2xl bg-[#19182a] p-7 text-stone-50 shadow-sm ring-1 ring-[#343149] print:bg-white print:p-0 print:text-slate-950 print:shadow-none">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-white/12 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-200">
@@ -638,25 +738,21 @@ export default function RestaurantMenuImportReviewPage() {
                 {draft.name}
               </h1>
               <p className="mt-3 text-sm leading-6 text-white/78">
-                {itemCount} {itemCount === 1 ? "voce" : "voci"} nella carta.
+                {coverLine}
               </p>
             </div>
-            <div className="rounded-2xl bg-stone-50/10 px-5 py-4 text-right ring-1 ring-stone-100/20 print:bg-white print:ring-slate-200">
-              {draft.logoImage ? (
+            {draft.logoImage ? (
+              <div className="rounded-2xl bg-stone-50/10 px-5 py-4 text-right ring-1 ring-stone-100/20 print:bg-white print:ring-slate-200">
                 <Image
                   src={draft.logoImage}
                   alt={draft.logoText || "Logo locale"}
                   width={160}
                   height={64}
                   unoptimized
-                  className="ml-auto mt-2 max-h-16 max-w-40 rounded-lg object-contain"
+                  className="ml-auto max-h-16 max-w-40 rounded-lg object-contain"
                 />
-              ) : (
-                <div className="mt-1 text-xl font-semibold">
-                  {draft.logoText || "Logo / nome locale"}
-                </div>
-              )}
-            </div>
+              </div>
+            ) : null}
           </div>
         </section>
 
@@ -667,10 +763,10 @@ export default function RestaurantMenuImportReviewPage() {
         ) : null}
 
         {view === "editor" ? (
-          <section className="mt-5 grid gap-5 lg:grid-cols-[260px_1fr] print:hidden">
-            <aside className="h-fit rounded-2xl bg-[#e8e4dc] p-4 shadow-sm ring-1 ring-stone-300">
-              <div className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-500">
-                Carta
+          <section className="mt-5 grid gap-5 lg:grid-cols-[320px_1fr] print:hidden">
+            <aside className="h-fit rounded-2xl bg-[#2d2d2a] p-4 shadow-sm ring-1 ring-stone-700">
+              <div className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-400">
+                Tipo carta
               </div>
               <div className="mt-3 space-y-2">
                 {KIND_OPTIONS.map((option) => {
@@ -681,12 +777,12 @@ export default function RestaurantMenuImportReviewPage() {
                     <button
                       key={option.value}
                       type="button"
-                      onClick={() => updateDraft({ kind: option.value })}
+                      onClick={() => changeKind(option.value)}
                       className={[
                         "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition",
                         active
                           ? `bg-gradient-to-r ${option.tone} text-white`
-                          : "bg-stone-100/80 text-stone-800 hover:bg-stone-200",
+                          : "bg-[#242421] text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]",
                       ].join(" ")}
                     >
                       <Icon className="h-4 w-4" />
@@ -696,20 +792,46 @@ export default function RestaurantMenuImportReviewPage() {
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={addSection}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50 px-3 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
-              >
-                <Plus className="h-4 w-4" />
-                Aggiungi sezione
-              </button>
+              <div className="mt-8 text-xs font-semibold uppercase tracking-[0.12em] text-stone-400">
+                Sezioni
+              </div>
+              <div className="mt-3 space-y-2">
+                {draft.sections.map((section) => (
+                  <button
+                    key={`nav:${section.id}`}
+                    type="button"
+                    onClick={() =>
+                      document.getElementById(`menu-section-${section.id}`)?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                      })
+                    }
+                    className="flex w-full items-center justify-between gap-3 rounded-xl bg-[#242421] px-3 py-2.5 text-left text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+                  >
+                    <span className="truncate">{section.title}</span>
+                    <span className="text-xs text-stone-400">{section.items.length}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowSectionForm(true)}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#191917] px-3 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#252420]"
+                >
+                  <Plus className="h-4 w-4" />
+                  Aggiungi sezione
+                </button>
+              </div>
             </aside>
 
             <div className="space-y-4">
-              <section className="rounded-2xl bg-[#e8e4dc] p-5 shadow-sm ring-1 ring-stone-300">
+              <section className="overflow-hidden rounded-2xl bg-[#2d2d2a] shadow-sm ring-1 ring-stone-700">
+                <div className="flex items-center gap-3 border-b border-stone-700 px-5 py-4">
+                  <FileText className="h-4 w-4 text-stone-300" />
+                  <h2 className="text-base font-semibold text-stone-50">Dati carta</h2>
+                </div>
+                <div className="p-5">
                 <div className="grid gap-4 md:grid-cols-3">
-                  <label className="text-sm font-semibold text-stone-700">
+                  <label className="text-sm font-semibold text-stone-300">
                     Nome carta
                     <input
                       value={draft.name}
@@ -717,7 +839,7 @@ export default function RestaurantMenuImportReviewPage() {
                       className={`mt-2 w-full ${FIELD_CLASS}`}
                     />
                   </label>
-                  <label className="text-sm font-semibold text-stone-700">
+                  <label className="text-sm font-semibold text-stone-300">
                     Nome locale
                     <input
                       value={draft.logoText}
@@ -725,7 +847,7 @@ export default function RestaurantMenuImportReviewPage() {
                       className={`mt-2 w-full ${FIELD_CLASS}`}
                     />
                   </label>
-                  <label className="text-sm font-semibold text-stone-700">
+                  <label className="text-sm font-semibold text-stone-300">
                     Stagione
                     <input
                       value={draft.season}
@@ -735,7 +857,7 @@ export default function RestaurantMenuImportReviewPage() {
                     />
                   </label>
                 </div>
-                <label className="mt-4 block text-sm font-semibold text-stone-700">
+                <label className="mt-4 block text-sm font-semibold text-stone-300">
                   Nota in carta
                   <input
                     value={draft.note}
@@ -743,17 +865,17 @@ export default function RestaurantMenuImportReviewPage() {
                     className={`mt-2 w-full ${FIELD_CLASS}`}
                   />
                 </label>
-                <div className="mt-4 rounded-xl border border-stone-300 bg-stone-100/70 p-3">
+                <div className="mt-4 rounded-xl border border-stone-700 bg-[#242421] p-3">
                   <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
-                      <div className="text-sm font-semibold text-stone-800">
+                      <div className="text-sm font-semibold text-stone-100">
                         Logo
                       </div>
-                      <div className="mt-1 text-xs text-stone-500">
+                      <div className="mt-1 text-xs text-stone-400">
                         Carica il logo del locale per anteprima e stampa.
                       </div>
                     </div>
-                    <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-stone-800 px-4 py-2 text-sm font-semibold text-stone-50 hover:bg-stone-700">
+                    <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 hover:bg-white">
                       Scegli immagine
                       <input
                         type="file"
@@ -764,7 +886,7 @@ export default function RestaurantMenuImportReviewPage() {
                     </label>
                   </div>
                   {draft.logoImage ? (
-                    <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-[#f4f1ec] p-3 ring-1 ring-stone-300">
+                    <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-[#1f1f1d] p-3 ring-1 ring-stone-700">
                       <Image
                         src={draft.logoImage}
                         alt={draft.logoText || "Logo locale"}
@@ -776,141 +898,145 @@ export default function RestaurantMenuImportReviewPage() {
                       <button
                         type="button"
                         onClick={() => updateDraft({ logoImage: "" })}
-                        className="rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-200"
+                        className="rounded-lg bg-[#2d2d2a] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#393833]"
                       >
                         Rimuovi
                       </button>
                     </div>
                   ) : null}
                 </div>
+                </div>
               </section>
 
-              {draft.sections.map((section) => (
+              {draft.sections.map((section, sectionIndex) => (
                 <section
                   key={section.id}
-                  className="rounded-2xl bg-[#e8e4dc] p-5 shadow-sm ring-1 ring-stone-300"
+                  id={`menu-section-${section.id}`}
+                  className="overflow-hidden rounded-2xl bg-[#2d2d2a] shadow-sm ring-1 ring-stone-700 scroll-mt-6"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-700 px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#6657f1] text-sm font-semibold text-white">
+                        {sectionIndex + 1}
+                      </div>
                     <input
                       value={section.title}
                       onChange={(event) => updateSection(section.id, event.target.value)}
                       className={`min-w-[220px] flex-1 text-base ${FIELD_STRONG_CLASS}`}
+                      aria-label={sectionLabel}
                     />
+                    </div>
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => openAddItem(section.id)}
-                        className="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
                       >
                         <Plus className="h-4 w-4" />
-                        Voce
+                        {itemLabel}
                       </button>
                       <button
                         type="button"
                         onClick={() => removeSection(section.id)}
-                        className="inline-flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100"
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#3a2b2e] px-3 py-2 text-sm font-semibold text-rose-200 ring-1 ring-rose-900/60 hover:bg-[#4a3035]"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
 
-                  <div className="mt-4 space-y-3">
+                  <div className="space-y-3 p-5">
                     {section.items.map((item) => (
                       <div
                         key={item.id}
-                        className="rounded-xl border border-stone-300 bg-stone-100/70 p-3"
+                        className="flex items-center gap-3 rounded-xl border border-stone-700 bg-[#30302d] p-4"
                       >
-                        <div className="grid gap-3 md:grid-cols-[1fr_100px_auto]">
-                          <input
-                            value={item.name}
-                            onChange={(event) =>
-                              updateItem(section.id, item.id, { name: event.target.value })
-                            }
-                            className={FIELD_STRONG_CLASS}
+                        {item.image ? (
+                          <Image
+                            src={item.image}
+                            alt={item.name}
+                            width={48}
+                            height={48}
+                            unoptimized
+                            className="h-12 w-12 rounded-lg object-cover"
                           />
-                          <input
-                            value={item.price}
-                            onChange={(event) =>
-                              updateItem(section.id, item.id, { price: event.target.value })
-                            }
-                            placeholder="€"
-                            className={FIELD_STRONG_CLASS}
-                          />
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => openEditItem(section.id, item)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <span className="block truncate text-sm font-semibold text-stone-50">
+                            {item.name}
+                          </span>
+                          {item.tags.length ? (
+                            <span className="mt-1 block truncate text-xs text-stone-400">
+                              {item.tags.slice(0, 5).join(" · ")}
+                            </span>
+                          ) : null}
+                        </button>
+                        <div className="whitespace-nowrap text-sm font-semibold text-[#7d6cff]">
+                          {item.price ? `${item.price} €` : "Prezzo"}
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditItem(section.id, item)}
+                            className="rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+                          >
+                            Dettaglio
+                          </button>
                           <button
                             type="button"
                             onClick={() => removeItem(section.id, item.id)}
-                            className="rounded-lg bg-stone-100 px-3 py-2 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
+                            className="rounded-lg bg-[#3a2b2e] px-3 py-2 text-rose-200 ring-1 ring-rose-900/60 hover:bg-[#4a3035]"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
-                        </div>
-                        <input
-                          value={item.note}
-                          onChange={(event) =>
-                            updateItem(section.id, item.id, { note: event.target.value })
-                          }
-                          placeholder="Descrizione o nota"
-                          className={`mt-2 w-full ${FIELD_CLASS}`}
-                        />
-                        <div
-                          className={[
-                            "mt-2 grid gap-2",
-                            extraFields.length ? "md:grid-cols-4" : "md:grid-cols-1",
-                          ].join(" ")}
-                        >
-                          {extraFields.map(([key, label]) => (
-                            <input
-                              key={`${item.id}:${key}`}
-                              value={item[key]}
-                              onChange={(event) =>
-                                updateItemExtraField(section.id, item.id, key, event.target.value)
-                              }
-                              placeholder={label}
-                              className={FIELD_CLASS}
-                            />
-                          ))}
-                          <input
-                            value={item.tags.join(", ")}
-                            onChange={(event) =>
-                              updateItem(section.id, item.id, {
-                                tags: event.target.value
-                                  .split(",")
-                                  .map((tag) => safeText(tag, 40))
-                                  .filter(Boolean),
-                              })
-                            }
-                            placeholder="Caratteristiche: vegano, piccante, senza glutine..."
-                            className={FIELD_CLASS}
-                          />
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {ALLERGENS.map((allergen) => {
-                            const active = item.allergens.includes(allergen.icon);
-
-                            return (
-                              <button
-                                key={`${item.id}:${allergen.icon}`}
-                                type="button"
-                                title={allergen.label}
-                                onClick={() => toggleAllergen(section.id, item, allergen.icon)}
-                                className={[
-                                  "rounded-full px-2.5 py-1 text-sm ring-1 transition",
-                                  active
-                                    ? "bg-amber-100 text-amber-900 ring-amber-300"
-                                    : "bg-stone-50 text-stone-500 ring-stone-300 hover:bg-stone-100",
-                                ].join(" ")}
-                              >
-                                {allergen.icon}
-                              </button>
-                            );
-                          })}
                         </div>
                       </div>
                     ))}
                   </div>
                 </section>
               ))}
+              <section className="rounded-2xl bg-[#151512] p-5 shadow-sm ring-1 ring-stone-700">
+                {showSectionForm ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      value={newSectionTitle}
+                      onChange={(event) => setNewSectionTitle(event.target.value)}
+                      placeholder={`${sectionLabel}: ${defaultSectionTitle(draft.kind)}`}
+                      className={`min-w-[260px] flex-1 ${FIELD_STRONG_CLASS}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={addSection}
+                      className="rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 hover:bg-white"
+                    >
+                      Aggiungi
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSectionForm(false);
+                        setNewSectionTitle("");
+                      }}
+                      className="rounded-lg bg-[#242421] px-4 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+                    >
+                      Annulla
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowSectionForm(true)}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-stone-600 bg-[#151512] px-3 py-4 text-sm font-semibold text-stone-100 transition hover:bg-[#242421]"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Aggiungi {sectionLabel.toLowerCase()}
+                  </button>
+                )}
+              </section>
             </div>
           </section>
         ) : (
@@ -941,11 +1067,26 @@ export default function RestaurantMenuImportReviewPage() {
                     {section.title}
                   </h3>
                   <div className="mt-2 divide-y divide-slate-100">
-                    {section.items.map((item) => (
+                    {section.items.map((item, itemIndex) => (
                       <div
                         key={`preview:${item.id}`}
                         className="flex gap-4 py-3"
                       >
+                        {draft.kind === "tasting" ? (
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-900 text-sm font-semibold text-stone-50">
+                            {itemIndex + 1}
+                          </div>
+                        ) : null}
+                        {item.image ? (
+                          <Image
+                            src={item.image}
+                            alt={item.name}
+                            width={64}
+                            height={64}
+                            unoptimized
+                            className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                          />
+                        ) : null}
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold text-slate-950">{item.name}</div>
                           {item.note ? (
@@ -1004,10 +1145,10 @@ export default function RestaurantMenuImportReviewPage() {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-semibold text-stone-950">
-                    Nuova voce
+                    {editingItem ? "Dettaglio voce" : `Nuovo ${itemLabel}`}
                   </h2>
                   <p className="mt-1 text-sm text-stone-600">
-                    Aggiungi piatti, vini, cocktail o una voce personalizzata.
+                    Modifica nome, prezzo, note e allergeni senza appesantire la lista.
                   </p>
                 </div>
                 <button
@@ -1030,7 +1171,7 @@ export default function RestaurantMenuImportReviewPage() {
                         name: event.target.value,
                       }))
                     }
-                    placeholder="Es. Fregola allo scoglio"
+                    placeholder={itemPlaceholderForKind(draft.kind)}
                     className={`mt-2 w-full ${FIELD_CLASS}`}
                   />
                 </label>
@@ -1065,6 +1206,47 @@ export default function RestaurantMenuImportReviewPage() {
                   className={`mt-2 w-full resize-none ${FIELD_CLASS}`}
                 />
               </label>
+
+              <div className="mt-4 rounded-xl border border-stone-300 bg-stone-100/70 p-3">
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <div className="text-sm font-semibold text-stone-800">
+                      Foto
+                    </div>
+                    <div className="mt-1 text-xs text-stone-500">
+                      Facoltativa, utile per stampa e invio al cliente.
+                    </div>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-stone-800 px-4 py-2 text-sm font-semibold text-stone-50 hover:bg-stone-700">
+                    Scegli foto
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(event) => uploadItemImage(event.target.files?.[0] ?? null)}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+                {newItem.image ? (
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-[#f4f1ec] p-3 ring-1 ring-stone-300">
+                    <Image
+                      src={newItem.image}
+                      alt={newItem.name || itemLabel}
+                      width={96}
+                      height={72}
+                      unoptimized
+                      className="h-[72px] w-24 rounded-md object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setNewItem((current) => ({ ...current, image: "" }))}
+                      className="rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-200"
+                    >
+                      Rimuovi
+                    </button>
+                  </div>
+                ) : null}
+              </div>
 
               {extraFields.length ? (
                 <div className="mt-4 grid gap-3 md:grid-cols-3">
@@ -1109,14 +1291,8 @@ export default function RestaurantMenuImportReviewPage() {
                       key={`modal:${allergen.icon}`}
                       type="button"
                       title={allergen.label}
-                      onClick={() =>
-                        setNewItem((current) => ({
-                          ...current,
-                          allergens: active
-                            ? current.allergens.filter((icon) => icon !== allergen.icon)
-                            : [...current.allergens, allergen.icon],
-                        }))
-                      }
+                      aria-label={allergen.label}
+                      onClick={() => toggleNewItemAllergen(allergen.icon)}
                       className={[
                         "rounded-full px-2.5 py-1 text-sm ring-1 transition",
                         active
@@ -1143,7 +1319,7 @@ export default function RestaurantMenuImportReviewPage() {
                   onClick={addItemFromModal}
                   className="rounded-lg bg-stone-800 px-4 py-2 text-sm font-semibold text-stone-50 hover:bg-stone-700"
                 >
-                  Aggiungi
+                  {editingItem ? "Salva modifiche" : "Aggiungi"}
                 </button>
               </div>
             </div>
