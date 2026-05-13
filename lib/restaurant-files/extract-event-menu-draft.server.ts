@@ -868,9 +868,7 @@ function hasLetter(value: unknown): boolean {
 }
 
 function cleanMenuItemLine(value: unknown): string {
-  const withoutPrice = stripTrailingPrice(value);
-
-  return withoutPrice
+  return safeText(value, 300)
     .replace(/\s+\*+$/g, "")
     .replace(/^[•\-–—·]+\s*/g, "")
     .replace(/\s*(?:[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]\s*)+$/gu, "")
@@ -1278,15 +1276,13 @@ function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
 
     if (section.items.length < MAX_SECTION_ITEMS) {
       const allergenIcons = allergenIconsFromRawLine(menuLine.raw);
-      const baseItem = cleanMenuItemLine(
-        [
-          menuLine.name,
-          menuLine.price != null ? `${menuLine.price.toFixed(2).replace(".", ",")} €` : "",
-        ]
-          .filter(Boolean)
-          .join(" "),
-      );
-      const item = [baseItem, allergenIcons].filter(Boolean).join(" ");
+      const price =
+        menuLine.price != null
+          ? `${menuLine.price.toFixed(2).replace(".", ",")} €`
+          : "";
+      const item = [cleanMenuItemLine(menuLine.name), price, allergenIcons]
+        .filter(Boolean)
+        .join(" ");
       if (item) section.items.push(item);
     }
   }
