@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import {
   ClipboardList,
   FileText,
@@ -11,22 +12,49 @@ import {
   UtensilsCrossed,
   Wine,
 } from "lucide-react";
+import { useRestaurantStore } from "@/lib/store";
+import { EventMenuImportUploader } from "../events/menus/_components/EventMenuImportUploader";
+
+const IMPORT_STORAGE_KEY = "wepax:event-menu-import-review:v1";
+const DRAFT_STORAGE_KEY = "wepax:restaurant-menu-draft:v1";
+
+type LocalMenuDraft = {
+  name?: string;
+  kind?: string;
+  season?: string;
+  sourceFileName?: string;
+  savedAt?: string | null;
+  sections?: Array<{ title?: string; items?: unknown[] }>;
+};
+
+type ImportPayload = {
+  fileName?: string;
+  destination?: string;
+  candidates?: Array<{ title?: string; previewItems?: unknown[] }>;
+  sourceFile?: {
+    originalFileName?: string;
+    status?: string;
+  } | null;
+};
 
 const MENU_TYPES = [
   {
     title: "Carta del locale",
     body: "Piatti, sezioni, prezzi e note da usare nel servizio ordinario.",
     icon: UtensilsCrossed,
+    href: "/admin/menu/import-review?mode=manual&kind=food",
   },
   {
     title: "Carta vini",
     body: "Bottiglie, calici, cantine, annate e prezzi separati dal menu eventi.",
     icon: Wine,
+    href: "/admin/menu/import-review?mode=manual&kind=wine",
   },
   {
     title: "Cocktail e bevande",
     body: "Drink, aperitivi, caffetteria, analcolici e listini bar.",
     icon: GlassWater,
+    href: "/admin/menu/import-review?mode=manual&kind=cocktail",
   },
 ];
 
@@ -34,7 +62,7 @@ const QUICK_ACTIONS = [
   {
     title: "Importa una carta",
     body: "Apri la revisione per un file letto da Nora o caricato dal locale.",
-    href: "/admin/menu/import-review",
+    href: "#importa-file",
     icon: FileText,
   },
   {
@@ -52,6 +80,41 @@ const QUICK_ACTIONS = [
 ];
 
 export default function AdminMenuPage() {
+  const restaurantId = useRestaurantStore((s: any) => {
+    return String(
+      s?.restaurantId ||
+        s?.restaurant_id ||
+        s?.selectedRestaurantId ||
+        s?.selectedRestaurant?.id ||
+        "",
+    ).trim();
+  });
+  const [savedDraft, setSavedDraft] = useState<LocalMenuDraft | null>(null);
+  const [lastImport, setLastImport] = useState<ImportPayload | null>(null);
+
+  useEffect(() => {
+    try {
+      const rawDraft = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+      const rawImport = window.localStorage.getItem(IMPORT_STORAGE_KEY);
+      setSavedDraft(rawDraft ? (JSON.parse(rawDraft) as LocalMenuDraft) : null);
+      setLastImport(rawImport ? (JSON.parse(rawImport) as ImportPayload) : null);
+    } catch {
+      setSavedDraft(null);
+      setLastImport(null);
+    }
+  }, []);
+
+  const draftItemsCount =
+    savedDraft?.sections?.reduce(
+      (total, section) => total + (Array.isArray(section.items) ? section.items.length : 0),
+      0,
+    ) ?? 0;
+  const importTitle =
+    lastImport?.fileName ||
+    lastImport?.sourceFile?.originalFileName ||
+    lastImport?.candidates?.[0]?.title ||
+    "";
+
   return (
     <main className="min-h-screen bg-[#05070d] px-4 py-6 text-slate-100 md:px-8">
       <div className="mx-auto max-w-7xl">
@@ -86,9 +149,10 @@ export default function AdminMenuPage() {
             const Icon = item.icon;
 
             return (
-              <article
+              <Link
                 key={item.title}
-                className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5"
+                href={item.href}
+                className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5 transition hover:border-cyan-300/25 hover:bg-white/[0.07]"
               >
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-300/10 text-cyan-100 ring-1 ring-cyan-300/18">
                   <Icon className="h-5 w-5" />
@@ -99,25 +163,77 @@ export default function AdminMenuPage() {
                 <p className="mt-2 text-sm leading-6 text-slate-400">
                   {item.body}
                 </p>
-              </article>
+              </Link>
             );
           })}
+        </section>
+
+        <section id="importa-file" className="mt-6 scroll-mt-6">
+          {restaurantId ? (
+            <EventMenuImportUploader restaurantId={restaurantId} />
+          ) : (
+            <div className="rounded-3xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-amber-50">
+              Seleziona il ristorante prima di caricare una carta o un listino.
+            </div>
+          )}
         </section>
 
         <section className="mt-6 grid gap-4 lg:grid-cols-[1fr_360px]">
           <div className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5">
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
               <ClipboardList className="h-3.5 w-3.5" />
-              Bozze menu
+              Libreria carte
             </div>
-            <h2 className="mt-3 text-2xl font-semibold text-white">
-              Nessuna carta salvata nel database
-            </h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-              La revisione puo gia preparare una carta stampabile e conservarla
-              come bozza nel browser. Il salvataggio definitivo arrivera con le
-              tabelle dedicate al Menu del Locale.
-            </p>
+            {savedDraft ? (
+              <div className="mt-4 rounded-2xl border border-white/[0.08] bg-white/[0.045] p-4">
+                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <h2 className="text-2xl font-semibold text-white">
+                      {savedDraft.name || "Carta in bozza"}
+                    </h2>
+                    <p className="mt-2 text-sm leading-6 text-slate-400">
+                      {savedDraft.season ? `${savedDraft.season} · ` : ""}
+                      {draftItemsCount} {draftItemsCount === 1 ? "voce" : "voci"}
+                      {savedDraft.sourceFileName ? ` · da ${savedDraft.sourceFileName}` : ""}
+                    </p>
+                  </div>
+                  <Link
+                    href="/admin/menu/import-review"
+                    className="inline-flex w-fit items-center gap-2 rounded-2xl bg-cyan-300 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200"
+                  >
+                    Apri bozza
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <>
+                <h2 className="mt-3 text-2xl font-semibold text-white">
+                  Nessuna carta salvata nel database
+                </h2>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
+                  Le carte importate da Nora o caricate qui restano disponibili
+                  come bozze di revisione. Il salvataggio definitivo arrivera con
+                  le tabelle dedicate al Menu del Locale.
+                </p>
+              </>
+            )}
+
+            {importTitle ? (
+              <div className="mt-4 rounded-2xl border border-cyan-300/15 bg-cyan-300/[0.07] p-4">
+                <div className="text-sm font-semibold text-cyan-50">
+                  Ultimo file letto
+                </div>
+                <p className="mt-1 text-sm leading-6 text-cyan-100/80">
+                  {importTitle}
+                </p>
+                <Link
+                  href="/admin/menu/import-review"
+                  className="mt-3 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-200"
+                >
+                  Apri revisione
+                </Link>
+              </div>
+            ) : null}
           </div>
 
           <aside className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5">

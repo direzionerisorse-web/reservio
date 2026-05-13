@@ -163,6 +163,11 @@ function inferMenuKind(value: unknown): MenuKind {
   return "food";
 }
 
+function menuKindFromParam(value: unknown): MenuKind | null {
+  const raw = safeText(value, 40);
+  return KIND_OPTIONS.some((item) => item.value === raw) ? (raw as MenuKind) : null;
+}
+
 function uid(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -409,9 +414,9 @@ function extraFieldsForKind(kind: MenuKind) {
 }
 
 const FIELD_CLASS =
-  "rounded-lg border border-stone-600 bg-[#2b2a27] px-3 py-2 text-sm text-stone-50 placeholder:text-stone-400 outline-none shadow-inner focus:border-stone-300";
+  "min-w-0 rounded-lg border border-stone-600 bg-[#2b2a27] px-3 py-2 text-sm text-stone-50 placeholder:text-stone-400 outline-none shadow-inner focus:border-stone-300";
 const FIELD_STRONG_CLASS =
-  "rounded-lg border border-stone-600 bg-[#2b2a27] px-3 py-2 text-sm font-semibold text-stone-50 placeholder:text-stone-400 outline-none shadow-inner focus:border-stone-300";
+  "min-w-0 rounded-lg border border-stone-600 bg-[#2b2a27] px-3 py-2 text-sm font-semibold text-stone-50 placeholder:text-stone-400 outline-none shadow-inner focus:border-stone-300";
 
 export default function RestaurantMenuImportReviewPage() {
   const [draft, setDraft] = useState<MenuDraft>(() => buildDraftFromPayload(null));
@@ -430,12 +435,26 @@ export default function RestaurantMenuImportReviewPage() {
     const savedDraft = readSavedDraft();
     const importPayload = readImportPayload();
     const nextManualMode = search.get("mode") === "manual";
+    const requestedKind = menuKindFromParam(search.get("kind"));
 
-    setDraft(
+    const nextDraft =
       savedDraft && !importPayload
         ? savedDraft
-        : buildDraftFromPayload(nextManualMode ? null : importPayload),
-    );
+        : buildDraftFromPayload(nextManualMode ? null : importPayload);
+
+    if (requestedKind) {
+      setDraft({
+        ...nextDraft,
+        kind: requestedKind,
+        sections: nextDraft.sections.map((section) => ({
+          ...section,
+          title: defaultSectionTitle(requestedKind),
+        })),
+      });
+      return;
+    }
+
+    setDraft(nextDraft);
   }, []);
 
   const extraFields = extraFieldsForKind(draft.kind);
@@ -664,9 +683,9 @@ export default function RestaurantMenuImportReviewPage() {
   const mailBody = whatsappText;
 
   return (
-    <main className="min-h-screen bg-[#11110f] px-4 py-6 text-stone-100 md:px-8 print:bg-white print:text-slate-950">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <main className="min-h-screen overflow-x-hidden bg-[#11110f] px-3 py-5 text-stone-100 sm:px-4 md:px-6 print:bg-white print:text-slate-950">
+      <div className="mx-auto w-full max-w-[1440px]">
+        <div className="mb-5 flex flex-col gap-3 print:hidden lg:flex-row lg:items-center lg:justify-between">
           <Link
             href="/admin/menu"
             className="inline-flex items-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
@@ -675,7 +694,7 @@ export default function RestaurantMenuImportReviewPage() {
             Menu
           </Link>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 lg:justify-end">
             <button
               type="button"
               onClick={() => setView(view === "editor" ? "preview" : "editor")}
@@ -727,14 +746,14 @@ export default function RestaurantMenuImportReviewPage() {
           </div>
         </div>
 
-        <section className="rounded-2xl bg-[#19182a] p-7 text-stone-50 shadow-sm ring-1 ring-[#343149] print:bg-white print:p-0 print:text-slate-950 print:shadow-none">
+        <section className="w-full rounded-2xl bg-[#19182a] p-5 text-stone-50 shadow-sm ring-1 ring-[#343149] md:p-7 print:bg-white print:p-0 print:text-slate-950 print:shadow-none">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-            <div>
+            <div className="min-w-0">
               <div className="inline-flex items-center gap-2 rounded-full bg-white/12 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-200">
                 <UtensilsCrossed className="h-3.5 w-3.5" />
                 {kindLabel(draft.kind)}
               </div>
-              <h1 className="mt-4 text-3xl font-semibold tracking-tight md:text-5xl">
+              <h1 className="mt-4 break-words text-3xl font-semibold tracking-tight md:text-5xl">
                 {draft.name}
               </h1>
               <p className="mt-3 text-sm leading-6 text-white/78">
@@ -763,8 +782,8 @@ export default function RestaurantMenuImportReviewPage() {
         ) : null}
 
         {view === "editor" ? (
-          <section className="mt-5 grid gap-5 lg:grid-cols-[320px_1fr] print:hidden">
-            <aside className="h-fit rounded-2xl bg-[#2d2d2a] p-4 shadow-sm ring-1 ring-stone-700">
+          <section className="mt-5 grid min-w-0 gap-5 xl:grid-cols-[280px_minmax(0,1fr)] print:hidden">
+            <aside className="min-w-0 rounded-2xl bg-[#2d2d2a] p-4 shadow-sm ring-1 ring-stone-700 xl:sticky xl:top-4 xl:h-fit">
               <div className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-400">
                 Tipo carta
               </div>
@@ -823,88 +842,93 @@ export default function RestaurantMenuImportReviewPage() {
               </div>
             </aside>
 
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               <section className="overflow-hidden rounded-2xl bg-[#2d2d2a] shadow-sm ring-1 ring-stone-700">
                 <div className="flex items-center gap-3 border-b border-stone-700 px-5 py-4">
                   <FileText className="h-4 w-4 text-stone-300" />
                   <h2 className="text-base font-semibold text-stone-50">Dati carta</h2>
                 </div>
-                <div className="p-5">
-                <div className="grid gap-4 md:grid-cols-3">
-                  <label className="text-sm font-semibold text-stone-300">
-                    Nome carta
-                    <input
-                      value={draft.name}
-                      onChange={(event) => updateDraft({ name: event.target.value })}
-                      className={`mt-2 w-full ${FIELD_CLASS}`}
-                    />
-                  </label>
-                  <label className="text-sm font-semibold text-stone-300">
-                    Nome locale
-                    <input
-                      value={draft.logoText}
-                      onChange={(event) => updateDraft({ logoText: event.target.value })}
-                      className={`mt-2 w-full ${FIELD_CLASS}`}
-                    />
-                  </label>
-                  <label className="text-sm font-semibold text-stone-300">
-                    Stagione
-                    <input
-                      value={draft.season}
-                      onChange={(event) => updateDraft({ season: event.target.value })}
-                      placeholder="Settembre 2025"
-                      className={`mt-2 w-full ${FIELD_CLASS}`}
-                    />
-                  </label>
-                </div>
-                <label className="mt-4 block text-sm font-semibold text-stone-300">
-                  Nota in carta
-                  <input
-                    value={draft.note}
-                    onChange={(event) => updateDraft({ note: event.target.value })}
-                    className={`mt-2 w-full ${FIELD_CLASS}`}
-                  />
-                </label>
-                <div className="mt-4 rounded-xl border border-stone-700 bg-[#242421] p-3">
-                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <div>
-                      <div className="text-sm font-semibold text-stone-100">
-                        Logo
-                      </div>
-                      <div className="mt-1 text-xs text-stone-400">
-                        Carica il logo del locale per anteprima e stampa.
-                      </div>
-                    </div>
-                    <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 hover:bg-white">
-                      Scegli immagine
+                <div className="p-4 md:p-5">
+                  <div className="grid min-w-0 gap-4 md:grid-cols-3">
+                    <label className="min-w-0 text-sm font-semibold text-stone-300">
+                      Nome carta
                       <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(event) => uploadLogo(event.target.files?.[0] ?? null)}
-                        className="sr-only"
+                        value={draft.name}
+                        onChange={(event) => updateDraft({ name: event.target.value })}
+                        className={`mt-2 w-full ${FIELD_CLASS}`}
+                      />
+                    </label>
+                    <label className="min-w-0 text-sm font-semibold text-stone-300">
+                      Nome locale
+                      <input
+                        value={draft.logoText}
+                        onChange={(event) => updateDraft({ logoText: event.target.value })}
+                        className={`mt-2 w-full ${FIELD_CLASS}`}
+                      />
+                    </label>
+                    <label className="min-w-0 text-sm font-semibold text-stone-300">
+                      Stagione
+                      <input
+                        value={draft.season}
+                        onChange={(event) => updateDraft({ season: event.target.value })}
+                        placeholder="Settembre 2025"
+                        className={`mt-2 w-full ${FIELD_CLASS}`}
                       />
                     </label>
                   </div>
-                  {draft.logoImage ? (
-                    <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-[#1f1f1d] p-3 ring-1 ring-stone-700">
-                      <Image
-                        src={draft.logoImage}
-                        alt={draft.logoText || "Logo locale"}
-                        width={144}
-                        height={56}
-                        unoptimized
-                        className="max-h-14 max-w-36 rounded-md object-contain"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => updateDraft({ logoImage: "" })}
-                        className="rounded-lg bg-[#2d2d2a] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#393833]"
-                      >
-                        Rimuovi
-                      </button>
+                  <label className="mt-4 block text-sm font-semibold text-stone-300">
+                    Nota in carta
+                    <input
+                      value={draft.note}
+                      onChange={(event) => updateDraft({ note: event.target.value })}
+                      className={`mt-2 w-full ${FIELD_CLASS}`}
+                    />
+                  </label>
+                  <div className="mt-4 rounded-xl border border-stone-700 bg-[#242421] p-3">
+                    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                      <div>
+                        <div className="text-sm font-semibold text-stone-100">
+                          Logo
+                        </div>
+                        <div className="mt-1 text-xs text-stone-400">
+                          Carica il logo del locale per anteprima e stampa.
+                        </div>
+                      </div>
+                      <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 hover:bg-white">
+                        Scegli immagine
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(event) => uploadLogo(event.target.files?.[0] ?? null)}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+                    {draft.logoImage ? (
+                      <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-[#1f1f1d] p-3 ring-1 ring-stone-700">
+                        <Image
+                          src={draft.logoImage}
+                          alt={draft.logoText || "Logo locale"}
+                          width={144}
+                          height={56}
+                          unoptimized
+                          className="max-h-14 max-w-36 rounded-md object-contain"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateDraft({ logoImage: "" })}
+                          className="rounded-lg bg-[#2d2d2a] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#393833]"
+                        >
+                          Rimuovi
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                  {draft.sourceFileName ? (
+                    <div className="mt-4 rounded-xl border border-cyan-300/20 bg-cyan-300/[0.06] p-3 text-sm leading-6 text-cyan-50">
+                      File letto: {draft.sourceFileName}
                     </div>
                   ) : null}
-                </div>
                 </div>
               </section>
 
@@ -914,17 +938,17 @@ export default function RestaurantMenuImportReviewPage() {
                   id={`menu-section-${section.id}`}
                   className="overflow-hidden rounded-2xl bg-[#2d2d2a] shadow-sm ring-1 ring-stone-700 scroll-mt-6"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-700 px-5 py-4">
-                    <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-700 px-4 py-4 md:px-5">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#6657f1] text-sm font-semibold text-white">
                         {sectionIndex + 1}
                       </div>
-                    <input
-                      value={section.title}
-                      onChange={(event) => updateSection(section.id, event.target.value)}
-                      className={`min-w-[220px] flex-1 text-base ${FIELD_STRONG_CLASS}`}
-                      aria-label={sectionLabel}
-                    />
+                      <input
+                        value={section.title}
+                        onChange={(event) => updateSection(section.id, event.target.value)}
+                        className={`min-w-0 flex-1 text-base ${FIELD_STRONG_CLASS}`}
+                        aria-label={sectionLabel}
+                      />
                     </div>
                     <div className="flex gap-2">
                       <button
@@ -945,11 +969,11 @@ export default function RestaurantMenuImportReviewPage() {
                     </div>
                   </div>
 
-                  <div className="space-y-3 p-5">
+                  <div className="space-y-3 p-4 md:p-5">
                     {section.items.map((item) => (
                       <div
                         key={item.id}
-                        className="flex items-center gap-3 rounded-xl border border-stone-700 bg-[#30302d] p-4"
+                        className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-stone-700 bg-[#30302d] p-4 md:flex-nowrap"
                       >
                         {item.image ? (
                           <Image
@@ -978,7 +1002,7 @@ export default function RestaurantMenuImportReviewPage() {
                         <div className="whitespace-nowrap text-sm font-semibold text-[#7d6cff]">
                           {item.price ? `${item.price} €` : "Prezzo"}
                         </div>
-                        <div className="flex gap-2">
+                        <div className="ml-auto flex shrink-0 gap-2">
                           <button
                             type="button"
                             onClick={() => openEditItem(section.id, item)}
@@ -996,6 +1020,14 @@ export default function RestaurantMenuImportReviewPage() {
                         </div>
                       </div>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => openAddItem(section.id)}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-stone-700 bg-[#242421] px-3 py-4 text-sm font-semibold text-stone-100 transition hover:bg-[#34332f]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Aggiungi {itemLabel}
+                    </button>
                   </div>
                 </section>
               ))}
@@ -1006,7 +1038,7 @@ export default function RestaurantMenuImportReviewPage() {
                       value={newSectionTitle}
                       onChange={(event) => setNewSectionTitle(event.target.value)}
                       placeholder={`${sectionLabel}: ${defaultSectionTitle(draft.kind)}`}
-                      className={`min-w-[260px] flex-1 ${FIELD_STRONG_CLASS}`}
+                      className={`min-w-0 flex-1 ${FIELD_STRONG_CLASS}`}
                     />
                     <button
                       type="button"
