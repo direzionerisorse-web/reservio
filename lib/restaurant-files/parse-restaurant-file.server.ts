@@ -51,6 +51,48 @@ function compactLine(value: unknown, max = 500): string {
   return safeText(value, max).replace(/\s+/g, " ").trim();
 }
 
+function isTechnicalDocxWarning(value: unknown): boolean {
+  const text = compactLine(value, 500).toLowerCase();
+
+  if (!text) return false;
+
+  return (
+    text.includes("image of type") ||
+    text.includes("is unlikely to display in web browsers") ||
+    text.includes("could not be converted") ||
+    text.includes("unsupported image") ||
+    text.includes("unrecognised image") ||
+    text.includes("unrecognized image") ||
+    text.includes("emf") ||
+    text.includes("wmf")
+  );
+}
+
+function normalizeDocxWarning(value: unknown): string {
+  const warning = compactLine(value, 240);
+  if (!warning) return "";
+
+  if (isTechnicalDocxWarning(warning)) {
+    return "Il file contiene elementi grafici non leggibili automaticamente. Il testo del documento è stato comunque letto.";
+  }
+
+  return warning;
+}
+
+function pushUniqueWarning(warnings: string[], warning: string) {
+  const clean = compactLine(warning, 240);
+  if (!clean) return;
+
+  const key = clean.toLowerCase();
+  const alreadyExists = warnings.some(
+    (item) => compactLine(item, 240).toLowerCase() === key,
+  );
+
+  if (!alreadyExists) {
+    warnings.push(clean);
+  }
+}
+
 function normalizeBuffer(input: Buffer | ArrayBuffer | Uint8Array): Buffer {
   if (Buffer.isBuffer(input)) return input;
   if (input instanceof ArrayBuffer) return Buffer.from(input);
@@ -180,8 +222,7 @@ async function parseDocxFile(args: {
     });
 
     for (const message of result.messages ?? []) {
-      const warning = compactLine(message.message, 240);
-      if (warning) warnings.push(warning);
+      pushUniqueWarning(warnings, normalizeDocxWarning(message.message));
     }
 
     const text = limitText(result.value.trim(), warnings);
@@ -233,69 +274,72 @@ function parsePdfFile(args: {
     try {
       const reader = new PdfReader();
 
-      reader.parseBuffer(args.buffer, (error: unknown, item: PdfReaderItem | null) => {
-        if (error) {
-          finish(
-            failResult({
-              fileName: args.fileName,
-              mimeType: args.mimeType,
-              error: "Non riesco a leggere questo PDF.",
-              warnings,
-            }),
-          );
-          return;
-        }
-
-        if (!item) {
-          const orderedPages = Array.from(pages.entries()).sort(
-            ([a], [b]) => a - b,
-          );
-
-          const text = limitText(
-            orderedPages
-              .map(([, lines]) => lines.join(" "))
-              .join("\n\n")
-              .replace(/[ \t]{2,}/g, " ")
-              .trim(),
-            warnings,
-          );
-
-          if (!text) {
+      reader.parseBuffer(
+        args.buffer,
+        (error: unknown, item: PdfReaderItem | null) => {
+          if (error) {
             finish(
               failResult({
                 fileName: args.fileName,
                 mimeType: args.mimeType,
-                error:
-                  "Non riesco a leggere testo utile da questo PDF. Potrebbe essere una scansione o un'immagine.",
+                error: "Non riesco a leggere questo PDF.",
                 warnings,
               }),
             );
             return;
           }
 
-          finish({
-            ok: true,
-            fileName: args.fileName,
-            mimeType: args.mimeType,
-            text,
-            pages: Math.max(1, orderedPages.length),
-            warnings,
-          });
-          return;
-        }
+          if (!item) {
+            const orderedPages = Array.from(pages.entries()).sort(
+              ([a], [b]) => a - b,
+            );
 
-        if (typeof item.page === "number" && Number.isFinite(item.page)) {
-          currentPage = Math.max(1, Math.round(item.page));
+            const text = limitText(
+              orderedPages
+                .map(([, lines]) => lines.join(" "))
+                .join("\n\n")
+                .replace(/[ \t]{2,}/g, " ")
+                .trim(),
+              warnings,
+            );
+
+            if (!text) {
+              finish(
+                failResult({
+                  fileName: args.fileName,
+                  mimeType: args.mimeType,
+                  error:
+                    "Non riesco a leggere testo utile da questo PDF. Potrebbe essere una scansione o un'immagine.",
+                  warnings,
+                }),
+              );
+              return;
+            }
+
+            finish({
+              ok: true,
+              fileName: args.fileName,
+              mimeType: args.mimeType,
+              text,
+              pages: Math.max(1, orderedPages.length),
+              warnings,
+            });
+            return;
+          }
+
+          if (typeof item.page === "number" && Number.isFinite(item.page)) {
+            currentPage = Math.max(1, Math.round(item.page));
+            if (!pages.has(currentPage)) pages.set(currentPage, []);
+            return;
+          }
+
+          const text = compactLine(item.text, 800);
+          if (!text) return;
+
           if (!pages.has(currentPage)) pages.set(currentPage, []);
-          return;
-        }
-
-        const text = compactLine(item.text, 800);
-        if (!text) return;
-
-        if (!pages.has(currentPage)) pages.set(currentPage, []);
-        pages.get(currentPage)?.push(text);
-      });
+          pages.get(currentPage)?.push(text);
+        },
+      );
     } catch {
       finish(
         failResult({
@@ -454,9 +498,7 @@ export async function parseRestaurantFile(
       fileName,
       mimeType,
       error: "Il file è troppo grande. Carica un file più leggero.",
-      warnings: [
-        "Per questa lettura iniziale il limite è 8 MB.",
-      ],
+      warnings: ["Per questa lettura iniziale il limite è 8 MB."],
     });
   }
 
