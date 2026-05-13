@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -68,6 +69,7 @@ type MenuDraft = {
   name: string;
   kind: MenuKind;
   logoText: string;
+  logoImage: string;
   season: string;
   note: string;
   sections: MenuSection[];
@@ -80,17 +82,22 @@ const DRAFT_STORAGE_KEY = "wepax:restaurant-menu-draft:v1";
 
 const ALLERGENS = [
   { icon: "🌾", label: "Glutine" },
-  { icon: "🐟", label: "Pesce" },
-  { icon: "🦑", label: "Molluschi" },
-  { icon: "🦪", label: "Molluschi" },
-  { icon: "🦞", label: "Crostacei" },
-  { icon: "🥛", label: "Latte" },
+  { icon: "🦐", label: "Crostacei" },
   { icon: "🥚", label: "Uova" },
+  { icon: "🐟", label: "Pesce" },
+  { icon: "🥜", label: "Arachidi" },
+  { icon: "🫘", label: "Soia" },
+  { icon: "🥛", label: "Latte" },
   { icon: "🌰", label: "Frutta a guscio" },
+  { icon: "🥬", label: "Sedano" },
+  { icon: "🟡", label: "Senape" },
+  { icon: "🌱", label: "Sesamo" },
+  { icon: "🧂", label: "Solfiti" },
+  { icon: "🐚", label: "Molluschi" },
+  { icon: "🫛", label: "Lupini" },
   { icon: "🍊", label: "Agrumi" },
   { icon: "🍏", label: "Mele" },
   { icon: "🍇", label: "Vino o derivati" },
-  { icon: "🌱", label: "Sesamo" },
 ];
 
 const KIND_OPTIONS: Array<{
@@ -187,7 +194,7 @@ function parseMenuLine(value: string): MenuItem {
   const allergens = Array.from(
     new Set(
       Array.from(
-        raw.matchAll(/[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]/gu),
+        raw.matchAll(/[🐙🥔🍋🦪🐚🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱🥜🫘🥬🟡🧂🫛]/gu),
         (match) => match[0],
       ),
     ),
@@ -269,6 +276,7 @@ function normalizeDraft(value: unknown): MenuDraft | null {
     name: safeText(raw.name, 140) || "Nuova carta",
     kind: KIND_OPTIONS.some((item) => item.value === raw.kind) ? raw.kind! : "food",
     logoText: safeText(raw.logoText, 160),
+    logoImage: safeText(raw.logoImage, 500_000),
     season: safeText(raw.season, 120),
     note: safeText(raw.note, 500),
     sections,
@@ -309,6 +317,7 @@ function buildDraftFromPayload(payload: ImportReviewPayload | null): MenuDraft {
       "Nuova carta",
     kind: inferMenuKind(sourceText),
     logoText: "",
+    logoImage: "",
     season: "",
     note: "Controlla voci, prezzi e allergeni prima di usare questa carta.",
     sections: buildSectionsFromRows(rows),
@@ -324,6 +333,33 @@ function kindLabel(kind: MenuKind) {
 function allergenLabel(icon: string) {
   return ALLERGENS.find((item) => item.icon === icon)?.label ?? icon;
 }
+
+type ExtraFieldKey = "producer" | "vintage" | "region";
+
+function extraFieldsForKind(kind: MenuKind) {
+  if (kind === "wine") {
+    return [
+      ["producer", "Cantina", "Es. Argiolas"],
+      ["vintage", "Annata", "2021"],
+      ["region", "Regione", "Sardegna"],
+    ] satisfies Array<readonly [ExtraFieldKey, string, string]>;
+  }
+
+  if (kind === "cocktail" || kind === "beverage") {
+    return [
+      ["producer", "Base", "Es. Gin"],
+      ["vintage", "Gradazione", "12%"],
+      ["region", "Stile", "Sour"],
+    ] satisfies Array<readonly [ExtraFieldKey, string, string]>;
+  }
+
+  return [] satisfies Array<readonly [ExtraFieldKey, string, string]>;
+}
+
+const FIELD_CLASS =
+  "rounded-lg border border-stone-300 bg-stone-50 px-3 py-2 text-sm text-stone-950 placeholder:text-stone-500 outline-none shadow-inner focus:border-stone-500";
+const FIELD_STRONG_CLASS =
+  "rounded-lg border border-stone-300 bg-stone-50 px-3 py-2 text-sm font-semibold text-stone-950 placeholder:text-stone-500 outline-none shadow-inner focus:border-stone-500";
 
 export default function RestaurantMenuImportReviewPage() {
   const [draft, setDraft] = useState<MenuDraft>(() => buildDraftFromPayload(null));
@@ -351,9 +387,25 @@ export default function RestaurantMenuImportReviewPage() {
     () => draft.sections.reduce((total, section) => total + section.items.length, 0),
     [draft.sections],
   );
+  const extraFields = extraFieldsForKind(draft.kind);
 
   function updateDraft(patch: Partial<MenuDraft>) {
     setDraft((current) => ({ ...current, ...patch }));
+  }
+
+  function uploadLogo(file: File | null) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setNotice("Carica un'immagine per il logo.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      updateDraft({ logoImage: result });
+    };
+    reader.readAsDataURL(file);
   }
 
   function updateSection(sectionId: string, title: string) {
@@ -391,6 +443,33 @@ export default function RestaurantMenuImportReviewPage() {
             }
           : section,
       ),
+    });
+  }
+
+  function updateItemExtraField(
+    sectionId: string,
+    itemId: string,
+    key: ExtraFieldKey,
+    value: string,
+  ) {
+    if (key === "producer") {
+      updateItem(sectionId, itemId, { producer: value });
+      return;
+    }
+
+    if (key === "vintage") {
+      updateItem(sectionId, itemId, { vintage: value });
+      return;
+    }
+
+    updateItem(sectionId, itemId, { region: value });
+  }
+
+  function updateNewItemExtraField(key: ExtraFieldKey, value: string) {
+    setNewItem((current) => {
+      if (key === "producer") return { ...current, producer: value };
+      if (key === "vintage") return { ...current, vintage: value };
+      return { ...current, region: value };
     });
   }
 
@@ -485,12 +564,12 @@ export default function RestaurantMenuImportReviewPage() {
   const mailBody = whatsappText;
 
   return (
-    <main className="min-h-screen bg-[#eef4ef] px-4 py-6 text-slate-950 md:px-8 print:bg-white">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(120,113,108,0.22),transparent_30%),linear-gradient(135deg,#e7e4de,#c9c3b8)] px-4 py-6 text-stone-950 md:px-8 print:bg-white">
       <div className="mx-auto max-w-7xl">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link
             href="/admin/menu"
-            className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-800 ring-1 ring-stone-300 transition hover:bg-white"
           >
             <ArrowLeft className="h-4 w-4" />
             Torna al menu
@@ -500,7 +579,7 @@ export default function RestaurantMenuImportReviewPage() {
             <button
               type="button"
               onClick={() => setView(view === "editor" ? "preview" : "editor")}
-              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-800 ring-1 ring-stone-300 transition hover:bg-white"
             >
               <Eye className="h-4 w-4" />
               {view === "editor" ? "Anteprima" : "Modifica"}
@@ -508,7 +587,7 @@ export default function RestaurantMenuImportReviewPage() {
             <button
               type="button"
               onClick={saveLocalDraft}
-              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+              className="inline-flex items-center gap-2 rounded-lg bg-stone-800 px-4 py-2 text-sm font-semibold text-stone-50 transition hover:bg-stone-700"
             >
               <Save className="h-4 w-4" />
               Salva bozza
@@ -516,7 +595,7 @@ export default function RestaurantMenuImportReviewPage() {
             <button
               type="button"
               onClick={cancelDraft}
-              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50"
             >
               <Trash2 className="h-4 w-4" />
               Annulla
@@ -524,7 +603,7 @@ export default function RestaurantMenuImportReviewPage() {
             <button
               type="button"
               onClick={printDraft}
-              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-800 ring-1 ring-stone-300 transition hover:bg-white"
             >
               <Printer className="h-4 w-4" />
               Stampa
@@ -540,7 +619,7 @@ export default function RestaurantMenuImportReviewPage() {
             </a>
             <a
               href={`mailto:?subject=${mailSubject}&body=${mailBody}`}
-              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-800 ring-1 ring-stone-300 transition hover:bg-white"
             >
               <Mail className="h-4 w-4" />
               Email
@@ -548,7 +627,7 @@ export default function RestaurantMenuImportReviewPage() {
           </div>
         </div>
 
-        <section className="rounded-2xl bg-gradient-to-br from-indigo-700 via-violet-700 to-amber-600 p-7 text-white shadow-sm print:bg-white print:p-0 print:text-slate-950 print:shadow-none">
+        <section className="rounded-2xl bg-[linear-gradient(135deg,#11100e,#3d3933,#8b8173)] p-7 text-stone-50 shadow-sm ring-1 ring-stone-300/30 print:bg-white print:p-0 print:text-slate-950 print:shadow-none">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-white/14 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]">
@@ -562,13 +641,24 @@ export default function RestaurantMenuImportReviewPage() {
                 {kindLabel(draft.kind)} · {itemCount} voci · controlla prezzi e allergeni.
               </p>
             </div>
-            <div className="rounded-2xl bg-white/12 px-5 py-4 text-right ring-1 ring-white/18 print:bg-white print:ring-slate-200">
+            <div className="rounded-2xl bg-stone-50/10 px-5 py-4 text-right ring-1 ring-stone-100/20 print:bg-white print:ring-slate-200">
               <div className="text-xs uppercase tracking-[0.14em] text-white/60 print:text-slate-500">
                 Intestazione
               </div>
-              <div className="mt-1 text-xl font-semibold">
-                {draft.logoText || "Logo / nome locale"}
-              </div>
+              {draft.logoImage ? (
+                <Image
+                  src={draft.logoImage}
+                  alt={draft.logoText || "Logo locale"}
+                  width={160}
+                  height={64}
+                  unoptimized
+                  className="ml-auto mt-2 max-h-16 max-w-40 rounded-lg object-contain"
+                />
+              ) : (
+                <div className="mt-1 text-xl font-semibold">
+                  {draft.logoText || "Logo / nome locale"}
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -599,7 +689,7 @@ export default function RestaurantMenuImportReviewPage() {
                         "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition",
                         active
                           ? `bg-gradient-to-r ${option.tone} text-white`
-                          : "bg-slate-50 text-slate-700 hover:bg-slate-100",
+                          : "bg-stone-100 text-stone-800 hover:bg-stone-200",
                       ].join(" ")}
                     >
                       <Icon className="h-4 w-4" />
@@ -622,40 +712,80 @@ export default function RestaurantMenuImportReviewPage() {
             <div className="space-y-4">
               <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
                 <div className="grid gap-4 md:grid-cols-3">
-                  <label className="text-sm font-semibold text-slate-700">
+                  <label className="text-sm font-semibold text-stone-700">
                     Nome carta
                     <input
                       value={draft.name}
                       onChange={(event) => updateDraft({ name: event.target.value })}
-                      className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                      className={`mt-2 w-full ${FIELD_CLASS}`}
                     />
                   </label>
-                  <label className="text-sm font-semibold text-slate-700">
+                  <label className="text-sm font-semibold text-stone-700">
                     Logo / locale
                     <input
                       value={draft.logoText}
                       onChange={(event) => updateDraft({ logoText: event.target.value })}
-                      className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                      className={`mt-2 w-full ${FIELD_CLASS}`}
                     />
                   </label>
-                  <label className="text-sm font-semibold text-slate-700">
+                  <label className="text-sm font-semibold text-stone-700">
                     Data / stagione
                     <input
                       value={draft.season}
                       onChange={(event) => updateDraft({ season: event.target.value })}
                       placeholder="Settembre 2025"
-                      className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                      className={`mt-2 w-full ${FIELD_CLASS}`}
                     />
                   </label>
                 </div>
-                <label className="mt-4 block text-sm font-semibold text-slate-700">
+                <label className="mt-4 block text-sm font-semibold text-stone-700">
                   Note visibili
                   <input
                     value={draft.note}
                     onChange={(event) => updateDraft({ note: event.target.value })}
-                    className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                    className={`mt-2 w-full ${FIELD_CLASS}`}
                   />
                 </label>
+                <div className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-3">
+                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                    <div>
+                      <div className="text-sm font-semibold text-stone-800">
+                        Logo da stampare
+                      </div>
+                      <div className="mt-1 text-xs text-stone-500">
+                        Carica il logo del locale, oppure lascia solo il nome.
+                      </div>
+                    </div>
+                    <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-stone-800 px-4 py-2 text-sm font-semibold text-stone-50 hover:bg-stone-700">
+                      Scegli immagine
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(event) => uploadLogo(event.target.files?.[0] ?? null)}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                  {draft.logoImage ? (
+                    <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-white p-3 ring-1 ring-stone-200">
+                      <Image
+                        src={draft.logoImage}
+                        alt={draft.logoText || "Logo locale"}
+                        width={144}
+                        height={56}
+                        unoptimized
+                        className="max-h-14 max-w-36 rounded-md object-contain"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => updateDraft({ logoImage: "" })}
+                        className="rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-200"
+                      >
+                        Rimuovi
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               </section>
 
               {draft.sections.map((section) => (
@@ -667,7 +797,7 @@ export default function RestaurantMenuImportReviewPage() {
                     <input
                       value={section.title}
                       onChange={(event) => updateSection(section.id, event.target.value)}
-                      className="min-w-[220px] flex-1 rounded-lg border border-slate-200 px-3 py-2 text-base font-semibold text-slate-950 outline-none focus:border-indigo-400"
+                      className={`min-w-[220px] flex-1 text-base ${FIELD_STRONG_CLASS}`}
                     />
                     <div className="flex gap-2">
                       <button
@@ -692,7 +822,7 @@ export default function RestaurantMenuImportReviewPage() {
                     {section.items.map((item) => (
                       <div
                         key={item.id}
-                        className="rounded-xl border border-slate-200 bg-slate-50 p-3"
+                        className="rounded-xl border border-stone-300 bg-stone-100/70 p-3"
                       >
                         <div className="grid gap-3 md:grid-cols-[1fr_100px_auto]">
                           <input
@@ -700,7 +830,7 @@ export default function RestaurantMenuImportReviewPage() {
                             onChange={(event) =>
                               updateItem(section.id, item.id, { name: event.target.value })
                             }
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-950 outline-none focus:border-indigo-400"
+                            className={FIELD_STRONG_CLASS}
                           />
                           <input
                             value={item.price}
@@ -708,12 +838,12 @@ export default function RestaurantMenuImportReviewPage() {
                               updateItem(section.id, item.id, { price: event.target.value })
                             }
                             placeholder="€"
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-indigo-700 outline-none focus:border-indigo-400"
+                            className={FIELD_STRONG_CLASS}
                           />
                           <button
                             type="button"
                             onClick={() => removeItem(section.id, item.id)}
-                            className="rounded-lg bg-white px-3 py-2 text-rose-700 ring-1 ring-rose-100 hover:bg-rose-50"
+                            className="rounded-lg bg-stone-100 px-3 py-2 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -724,33 +854,25 @@ export default function RestaurantMenuImportReviewPage() {
                             updateItem(section.id, item.id, { note: event.target.value })
                           }
                           placeholder="Descrizione o nota"
-                          className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-indigo-400"
+                          className={`mt-2 w-full ${FIELD_CLASS}`}
                         />
-                        <div className="mt-2 grid gap-2 md:grid-cols-4">
-                          <input
-                            value={item.producer}
-                            onChange={(event) =>
-                              updateItem(section.id, item.id, { producer: event.target.value })
-                            }
-                            placeholder={draft.kind === "wine" ? "Cantina" : "Base / linea"}
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-indigo-400"
-                          />
-                          <input
-                            value={item.vintage}
-                            onChange={(event) =>
-                              updateItem(section.id, item.id, { vintage: event.target.value })
-                            }
-                            placeholder={draft.kind === "wine" ? "Annata" : "Gradazione"}
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-indigo-400"
-                          />
-                          <input
-                            value={item.region}
-                            onChange={(event) =>
-                              updateItem(section.id, item.id, { region: event.target.value })
-                            }
-                            placeholder={draft.kind === "wine" ? "Regione" : "Stile"}
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-indigo-400"
-                          />
+                        <div
+                          className={[
+                            "mt-2 grid gap-2",
+                            extraFields.length ? "md:grid-cols-4" : "md:grid-cols-1",
+                          ].join(" ")}
+                        >
+                          {extraFields.map(([key, label]) => (
+                            <input
+                              key={`${item.id}:${key}`}
+                              value={item[key]}
+                              onChange={(event) =>
+                                updateItemExtraField(section.id, item.id, key, event.target.value)
+                              }
+                              placeholder={label}
+                              className={FIELD_CLASS}
+                            />
+                          ))}
                           <input
                             value={item.tags.join(", ")}
                             onChange={(event) =>
@@ -762,7 +884,7 @@ export default function RestaurantMenuImportReviewPage() {
                               })
                             }
                             placeholder="Tag"
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-indigo-400"
+                            className={FIELD_CLASS}
                           />
                         </div>
                         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -800,6 +922,16 @@ export default function RestaurantMenuImportReviewPage() {
               <div className="text-xs uppercase tracking-[0.14em] opacity-70">
                 {draft.logoText || "Ristorante"} {draft.season ? `· ${draft.season}` : ""}
               </div>
+              {draft.logoImage ? (
+                <Image
+                  src={draft.logoImage}
+                  alt={draft.logoText || "Logo locale"}
+                  width={176}
+                  height={80}
+                  unoptimized
+                  className="mb-4 max-h-20 max-w-44 rounded-lg object-contain"
+                />
+              ) : null}
               <h2 className="mt-2 text-3xl font-semibold">{draft.name}</h2>
               <p className="mt-2 text-sm opacity-80">{kindLabel(draft.kind)}</p>
               {draft.note ? <p className="mt-4 text-sm opacity-70">{draft.note}</p> : null}
@@ -822,7 +954,7 @@ export default function RestaurantMenuImportReviewPage() {
                           {item.note ? (
                             <div className="mt-1 text-sm text-slate-500">{item.note}</div>
                           ) : null}
-                          {[item.producer, item.vintage, item.region]
+                          {(extraFields.length ? [item.producer, item.vintage, item.region] : [])
                             .filter(Boolean)
                             .length ? (
                             <div className="mt-1 text-xs font-medium uppercase tracking-[0.08em] text-slate-400">
@@ -871,27 +1003,27 @@ export default function RestaurantMenuImportReviewPage() {
 
         {addSectionId ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 print:hidden">
-            <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200">
+            <div className="w-full max-w-xl rounded-2xl bg-[#efebe4] p-6 shadow-2xl ring-1 ring-stone-300">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-semibold text-slate-950">
+                  <h2 className="text-xl font-semibold text-stone-950">
                     Nuova voce
                   </h2>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-stone-600">
                     Aggiungi piatti, vini, cocktail o una voce personalizzata.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={closeAddItem}
-                  className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+                  className="rounded-lg bg-stone-200 px-3 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-300"
                 >
                   Chiudi
                 </button>
               </div>
 
               <div className="mt-5 grid gap-4 md:grid-cols-[1fr_140px]">
-                <label className="text-sm font-semibold text-slate-700">
+                <label className="text-sm font-semibold text-stone-700">
                   Nome voce
                   <input
                     value={newItem.name}
@@ -902,10 +1034,10 @@ export default function RestaurantMenuImportReviewPage() {
                       }))
                     }
                     placeholder="Es. Fregola allo scoglio"
-                    className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                    className={`mt-2 w-full ${FIELD_CLASS}`}
                   />
                 </label>
-                <label className="text-sm font-semibold text-slate-700">
+                <label className="text-sm font-semibold text-stone-700">
                   Prezzo
                   <input
                     value={newItem.price}
@@ -916,12 +1048,12 @@ export default function RestaurantMenuImportReviewPage() {
                       }))
                     }
                     placeholder="18,00"
-                    className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                    className={`mt-2 w-full ${FIELD_CLASS}`}
                   />
                 </label>
               </div>
 
-              <label className="mt-4 block text-sm font-semibold text-slate-700">
+              <label className="mt-4 block text-sm font-semibold text-stone-700">
                 Descrizione
                 <textarea
                   value={newItem.note}
@@ -933,56 +1065,27 @@ export default function RestaurantMenuImportReviewPage() {
                   }
                   rows={3}
                   placeholder="Ingredienti, provenienza, note di abbinamento..."
-                  className="mt-2 w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                  className={`mt-2 w-full resize-none ${FIELD_CLASS}`}
                 />
               </label>
 
-              <div className="mt-4 grid gap-3 md:grid-cols-3">
-                <label className="text-sm font-semibold text-slate-700">
-                  {draft.kind === "wine" ? "Cantina" : "Base / linea"}
-                  <input
-                    value={newItem.producer}
-                    onChange={(event) =>
-                      setNewItem((current) => ({
-                        ...current,
-                        producer: event.target.value,
-                      }))
-                    }
-                    placeholder={draft.kind === "wine" ? "Es. Argiolas" : "Es. Gin"}
-                    className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
-                  />
-                </label>
-                <label className="text-sm font-semibold text-slate-700">
-                  {draft.kind === "wine" ? "Annata" : "Gradazione"}
-                  <input
-                    value={newItem.vintage}
-                    onChange={(event) =>
-                      setNewItem((current) => ({
-                        ...current,
-                        vintage: event.target.value,
-                      }))
-                    }
-                    placeholder={draft.kind === "wine" ? "2021" : "12%"}
-                    className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
-                  />
-                </label>
-                <label className="text-sm font-semibold text-slate-700">
-                  {draft.kind === "wine" ? "Regione" : "Stile"}
-                  <input
-                    value={newItem.region}
-                    onChange={(event) =>
-                      setNewItem((current) => ({
-                        ...current,
-                        region: event.target.value,
-                      }))
-                    }
-                    placeholder={draft.kind === "wine" ? "Sardegna" : "Sour"}
-                    className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
-                  />
-                </label>
-              </div>
+              {extraFields.length ? (
+                <div className="mt-4 grid gap-3 md:grid-cols-3">
+                  {extraFields.map(([key, label, placeholder]) => (
+                    <label key={`modal:${key}`} className="text-sm font-semibold text-stone-700">
+                      {label}
+                      <input
+                        value={newItem[key]}
+                        onChange={(event) => updateNewItemExtraField(key, event.target.value)}
+                        placeholder={placeholder}
+                        className={`mt-2 w-full ${FIELD_CLASS}`}
+                      />
+                    </label>
+                  ))}
+                </div>
+              ) : null}
 
-              <label className="mt-4 block text-sm font-semibold text-slate-700">
+              <label className="mt-4 block text-sm font-semibold text-stone-700">
                 Tag
                 <input
                   value={newItem.tags.join(", ")}
@@ -996,7 +1099,7 @@ export default function RestaurantMenuImportReviewPage() {
                     }))
                   }
                   placeholder="Pesce, Piccante, Vegano, Senza glutine"
-                  className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                  className={`mt-2 w-full ${FIELD_CLASS}`}
                 />
               </label>
 
@@ -1021,7 +1124,7 @@ export default function RestaurantMenuImportReviewPage() {
                         "rounded-full px-2.5 py-1 text-sm ring-1 transition",
                         active
                           ? "bg-amber-100 text-amber-900 ring-amber-300"
-                          : "bg-slate-50 text-slate-400 ring-slate-200 hover:bg-slate-100",
+                          : "bg-stone-100 text-stone-500 ring-stone-300 hover:bg-stone-200",
                       ].join(" ")}
                     >
                       {allergen.icon}
@@ -1034,14 +1137,14 @@ export default function RestaurantMenuImportReviewPage() {
                 <button
                   type="button"
                   onClick={closeAddItem}
-                  className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+                  className="rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-800 ring-1 ring-stone-300 hover:bg-stone-200"
                 >
                   Annulla
                 </button>
                 <button
                   type="button"
                   onClick={addItemFromModal}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                  className="rounded-lg bg-stone-800 px-4 py-2 text-sm font-semibold text-stone-50 hover:bg-stone-700"
                 >
                   Aggiungi
                 </button>
