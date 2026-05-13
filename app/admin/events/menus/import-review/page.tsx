@@ -84,7 +84,7 @@ type ReviewPayload = {
 const STORAGE_KEY = "wepax:event-menu-import-review:v1";
 
 const DEMO_PAYLOAD: ReviewPayload = {
-  title: "Revisione import menu",
+  title: "Revisione file menu",
   subtitle:
     "Qui vedrai i menu trovati nel file prima di salvarli nella libreria eventi.",
   fileName: "Import menu evento.xlsx",
@@ -186,6 +186,201 @@ function formatEuro(value: number) {
   }).format(value);
 }
 
+function normalizeForContext(value: unknown) {
+  return safeText(value, 2_000)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function textHasAny(value: unknown, hints: string[]) {
+  const text = normalizeForContext(value);
+  return hints.some((hint) => {
+    const normalizedHint = normalizeForContext(hint);
+    return normalizedHint ? text.includes(normalizedHint) : false;
+  });
+}
+
+function candidateContextText(candidate: ReviewCandidate) {
+  return [
+    candidate.title,
+    candidate.subtitle,
+    candidate.target,
+    candidate.sourceSheetName,
+    candidate.sourceGroupLabel,
+    ...candidate.previewItems,
+    ...candidate.missingFields,
+    ...candidate.warnings,
+  ].join(" ");
+}
+
+function isLocalMenuCandidate(candidate: ReviewCandidate) {
+  return textHasAny(candidateContextText(candidate), [
+    "menu a la carte",
+    "menu alla carta",
+    "à la carte",
+    "a la carte",
+    "alla carta",
+    "carta vini",
+    "vini bianchi",
+    "vini rossi",
+    "cocktail",
+    "drink",
+    "aperitivi",
+    "caffetteria",
+    "listino",
+    "servizio ristorante",
+    "prezzi sulle singole voci",
+    "quota unica evento",
+  ]);
+}
+
+function isPriceListCandidate(candidate: ReviewCandidate) {
+  return textHasAny(candidateContextText(candidate), [
+    "listino",
+    "base prezzi",
+    "griglia prezzi",
+    "prezzi sulle singole voci",
+    "bevande extra",
+  ]);
+}
+
+function isEventCandidate(candidate: ReviewCandidate) {
+  return textHasAny(candidateContextText(candidate), [
+    "evento",
+    "eventi",
+    "banchetto",
+    "cerimonia",
+    "comunione",
+    "battesimo",
+    "matrimonio",
+    "compleanno",
+    "cena aziendale",
+    "pacchetto",
+    "adulti",
+    "bambini",
+  ]);
+}
+
+function isSingleReviewPayload(payload: ReviewPayload) {
+  return payload.strategy === "single_menu" || payload.candidates.length === 1;
+}
+
+function isMultiMenuPayload(payload: ReviewPayload) {
+  return (
+    payload.candidates.length > 1 &&
+    (payload.strategy === "separate_menus" || payload.strategy === "choose_menus")
+  );
+}
+
+function getReviewContext(payload: ReviewPayload) {
+  const localCount = payload.candidates.filter(isLocalMenuCandidate).length;
+  const priceListCount = payload.candidates.filter(isPriceListCandidate).length;
+  const eventCount = payload.candidates.filter(isEventCandidate).length;
+  const mostlyLocal =
+    payload.candidates.length > 0 && localCount >= Math.ceil(payload.candidates.length / 2);
+  const mostlyPriceList =
+    payload.strategy === "price_list_only" ||
+    (payload.candidates.length > 0 &&
+      priceListCount >= Math.ceil(payload.candidates.length / 2));
+
+  if (mostlyLocal || mostlyPriceList) {
+    return {
+      badge: mostlyPriceList ? "Listino da controllare" : "Menu del locale da controllare",
+      title: mostlyPriceList ? "Listino da rivedere" : "Carta del locale da rivedere",
+      subtitle:
+        "Questa bozza non sembra una proposta eventi completa. Controlla le voci e tienila separata dai menu eventi finché il modulo Menu del Locale non è pronto.",
+      statusTitle: mostlyPriceList ? "Materiale prezzi" : "Menu del locale",
+      statusBody:
+        "Non forzarlo nei menu eventi se è la carta del locale, una carta vini, cocktail o un listino.",
+      saveCopy:
+        "Salva nei menu eventi solo le bozze che sono davvero pacchetti o proposte evento.",
+      nextMove:
+        "Se è una carta del locale, tienila come listino o usala come base per un preventivo: il salvataggio nel Menu del Locale arriverà nel modulo dedicato.",
+      kind: "local_menu" as const,
+    };
+  }
+
+  if (isMultiMenuPayload(payload)) {
+    return {
+      badge: "Revisione multipla",
+      title: "Menu e pacchetti da scegliere",
+      subtitle:
+        "Nora ha trovato più bozze nel file. Seleziona solo quelle che vuoi portare nella libreria eventi.",
+      statusTitle: "Più bozze trovate",
+      statusBody:
+        "Scegli quali menu o pacchetti salvare. I listini di supporto possono restare fuori.",
+      saveCopy:
+        "I menu selezionati verranno salvati nella libreria eventi solo quando confermi.",
+      nextMove:
+        "Scegli i pacchetti evento puliti. Lascia fuori listini, carte del locale e materiali non pronti.",
+      kind: "multi_event" as const,
+    };
+  }
+
+  if (isSingleReviewPayload(payload)) {
+    return {
+      badge: "Bozza pronta",
+      title: "Bozza da controllare",
+      subtitle:
+        "Nora ha letto il file. Controlla cosa tenere prima di salvare nella libreria eventi.",
+      statusTitle: eventCount > 0 ? "Menu evento" : "Da verificare",
+      statusBody:
+        "Prima di salvare, controlla portate, prezzi, bevande e condizioni.",
+      saveCopy:
+        "La bozza selezionata verrà salvata nella libreria eventi solo quando confermi.",
+      nextMove:
+        "Controlla la bozza e salva solo se è davvero una proposta evento riutilizzabile.",
+      kind: "single_event" as const,
+    };
+  }
+
+  return {
+    badge: "Revisione file",
+    title: payload.title,
+    subtitle: payload.subtitle,
+    statusTitle: "Da controllare",
+    statusBody: "Controlla le bozze prima di salvare.",
+    saveCopy:
+      "I menu selezionati verranno salvati nella libreria eventi solo quando confermi.",
+    nextMove: "Scegli cosa salvare e lascia fuori ciò che non è un menu eventi.",
+    kind: "generic" as const,
+  };
+}
+
+function cleanedCheckItems(candidate: ReviewCandidate) {
+  const isLocalMenu = isLocalMenuCandidate(candidate);
+  const seen = new Set<string>();
+  const output: string[] = [];
+
+  for (const raw of [...candidate.missingFields, ...candidate.warnings]) {
+    let item = safeText(raw, 180);
+    const normalized = normalizeForContext(item);
+
+    if (isLocalMenu) {
+      if (
+        normalized === "prezzo adulto" ||
+        normalized === "prezzo bambino" ||
+        normalized.includes("prezzo adulto da confermare") ||
+        normalized.includes("prezzo bambino da confermare")
+      ) {
+        item = "Prezzi sulle singole voci da controllare";
+      }
+    }
+
+    const key = normalizeForContext(item);
+    if (!item || seen.has(key)) continue;
+
+    seen.add(key);
+    output.push(item);
+  }
+
+  return output;
+}
+
 function confidenceLabel(confidence: Confidence) {
   if (confidence === "high") return "Buona lettura";
   if (confidence === "medium") return "Da rivedere";
@@ -244,7 +439,7 @@ function buildMenuPayloadFromCandidate(candidate: ReviewCandidate) {
     .filter(Boolean);
 
   const notes = [
-    "Importato dal file tramite revisione menu eventi.",
+    "Letto dal file e preparato per la revisione menu eventi.",
     `Origine: foglio "${candidate.sourceSheetName}", gruppo "${candidate.sourceGroupLabel}".`,
     candidate.missingFields.length
       ? `Da completare: ${candidate.missingFields.join(", ")}.`
@@ -344,7 +539,7 @@ function normalizePayload(value: unknown): ReviewPayload | null {
     .filter((candidate): candidate is ReviewCandidate => candidate !== null);
 
   return {
-    title: safeText(raw.title, 160) || "Revisione import menu",
+    title: safeText(raw.title, 160) || "Revisione file menu",
     subtitle:
       safeText(raw.subtitle, 260) ||
       "Controlla le bozze trovate prima di salvarle.",
@@ -395,6 +590,9 @@ function CandidateCard({
   onToggleExpanded: () => void;
   onToggleSelected: () => void;
 }) {
+  const isLocalMenu = isLocalMenuCandidate(candidate);
+  const checkItems = cleanedCheckItems(candidate);
+
   return (
     <article
       className={[
@@ -488,20 +686,26 @@ function CandidateCard({
           <div className="rounded-xl border border-white/[0.08] bg-black/15 p-4">
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
               <BadgeEuro className="h-3.5 w-3.5" />
-              Adulto
+              {isLocalMenu ? "Prezzi voci" : "Adulto"}
             </div>
             <div className="mt-2 text-lg font-semibold text-white">
-              {formatEuro(candidate.adultPrice)}
+              {isLocalMenu
+                ? "Da controllare sulla carta"
+                : formatEuro(candidate.adultPrice)}
             </div>
           </div>
 
           <div className="rounded-xl border border-white/[0.08] bg-black/15 p-4">
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-              <BadgeEuro className="h-3.5 w-3.5" />
-              Bambino
+              {isLocalMenu ? (
+                <Wine className="h-3.5 w-3.5" />
+              ) : (
+                <BadgeEuro className="h-3.5 w-3.5" />
+              )}
+              {isLocalMenu ? "Destinazione" : "Bambino"}
             </div>
             <div className="mt-2 text-lg font-semibold text-white">
-              {formatEuro(candidate.childPrice)}
+              {isLocalMenu ? "Menu del locale" : formatEuro(candidate.childPrice)}
             </div>
           </div>
 
@@ -547,19 +751,17 @@ function CandidateCard({
               Da controllare
             </div>
 
-            {candidate.missingFields.length || candidate.warnings.length ? (
+            {checkItems.length ? (
               <ul className="space-y-2 text-sm leading-5 text-slate-300">
-                {[...candidate.missingFields, ...candidate.warnings]
-                  .slice(0, expanded ? 14 : 6)
-                  .map((item) => (
-                    <li
-                      key={`${candidate.id}:warn:${item}`}
-                      className="flex gap-2"
-                    >
-                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-200/80" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
+                {checkItems.slice(0, expanded ? 14 : 6).map((item) => (
+                  <li
+                    key={`${candidate.id}:warn:${item}`}
+                    className="flex gap-2"
+                  >
+                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-200/80" />
+                    <span>{item}</span>
+                  </li>
+                ))}
               </ul>
             ) : (
               <p className="text-sm text-slate-500">
@@ -606,6 +808,8 @@ export default function EventMenuImportReviewPage() {
     () => payload.candidates.filter((candidate) => candidate.recommended).length,
     [payload.candidates],
   );
+
+  const reviewContext = useMemo(() => getReviewContext(payload), [payload]);
 
   function updateCandidates(
     updater: (candidates: ReviewCandidate[]) => ReviewCandidate[],
@@ -786,7 +990,7 @@ if (payload.sourceFile?.id && savedMenuId) {
         return;
       case "cancel":
         clearSelection();
-        setNotice("Import annullato. Non è stato salvato nulla.");
+        setNotice("Lettura annullata. Non è stato salvato nulla.");
         return;
     }
   }
@@ -841,15 +1045,15 @@ if (payload.sourceFile?.id && savedMenuId) {
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-100 ring-1 ring-cyan-300/18">
                 <FileSpreadsheet className="h-3.5 w-3.5" />
-                Revisione import
+                {reviewContext.badge}
               </div>
 
               <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white md:text-5xl">
-                {payload.title}
+                {reviewContext.title}
               </h1>
 
               <p className="mt-4 max-w-3xl text-base leading-7 text-slate-400">
-                {payload.subtitle}
+                {reviewContext.subtitle}
               </p>
 
               <div className="mt-5 flex flex-wrap gap-2 text-xs text-slate-400">
@@ -884,8 +1088,7 @@ if (payload.sourceFile?.id && savedMenuId) {
                   {selectedCandidates.length}
                 </div>
                 <p className="mt-1 text-xs text-slate-400">
-                  I menu selezionati verranno salvati nella libreria eventi solo
-                  quando confermi.
+                  {reviewContext.saveCopy}
                 </p>
               </div>
 
@@ -895,11 +1098,10 @@ if (payload.sourceFile?.id && savedMenuId) {
                   Stato
                 </div>
                 <div className="mt-2 text-lg font-semibold text-white">
-                  Revisione grande pronta
+                  {reviewContext.statusTitle}
                 </div>
                 <p className="mt-1 text-xs text-slate-400">
-                  Questa pagina è pensata per file con molti pacchetti, non per
-                  schiacciare tutto nella chat.
+                  {reviewContext.statusBody}
                 </p>
               </div>
             </div>
@@ -954,8 +1156,7 @@ if (payload.sourceFile?.id && savedMenuId) {
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-slate-400">
-              Scegli cosa salvare. I menu selezionati entrano nella libreria
-              eventi e potrai riusarli nei prossimi preventivi.
+              {reviewContext.nextMove}
             </p>
 
             <div className="mt-5 space-y-2">

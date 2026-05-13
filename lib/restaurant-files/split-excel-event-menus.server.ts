@@ -444,11 +444,14 @@ function buildMissingFields(args: {
   childPrice: number;
   sections: ExtractedEventMenuSection[];
   groupLabel: string;
+  isServiceMenu: boolean;
 }): string[] {
   const missing: string[] = [];
 
-  if (args.adultPrice <= 0) missing.push("prezzo adulto");
-  if (args.childPrice <= 0) missing.push("prezzo bambino");
+  if (!args.isServiceMenu) {
+    if (args.adultPrice <= 0) missing.push("prezzo adulto");
+    if (args.childPrice <= 0) missing.push("prezzo bambino");
+  }
 
   const joinedItems = args.sections
     .flatMap((section) => [section.title, ...section.items])
@@ -471,6 +474,32 @@ function buildMissingFields(args: {
   }
 
   return uniqueStrings(missing, 12);
+}
+
+function isServiceMenuCandidate(candidate: NormalizedExcelMenuCandidate) {
+  if (
+    candidate.probableKind === "price_list" ||
+    candidate.probableKind === "wine_list" ||
+    candidate.probableKind === "beverage_list"
+  ) {
+    return true;
+  }
+
+  return hasAny(
+    [candidate.sheetName, candidate.extractedText, candidate.headers.join(" ")].join(" "),
+    [
+      "alla carta",
+      "a la carte",
+      "à la carte",
+      "carta vini",
+      "cocktail",
+      "aperitivi",
+      "caffetteria",
+      "listino",
+      "listino prezzi",
+      "prezzi sulle singole voci",
+    ],
+  );
 }
 
 function confidenceForGroup(args: {
@@ -517,11 +546,14 @@ function buildDraftFromGroup(args: {
     childPriceHeaders: args.candidate.signals.childPriceColumns,
   });
 
+  const isServiceMenu = isServiceMenuCandidate(args.candidate);
+
   const missingFields = buildMissingFields({
     adultPrice,
     childPrice,
     sections,
     groupLabel: args.group.label,
+    isServiceMenu,
   });
 
   const confidence = confidenceForGroup({
@@ -577,8 +609,12 @@ function buildDraftFromGroup(args: {
     title: name,
     subtitle: [
       target,
-      adultPrice > 0 ? `adulto ${adultPrice} €` : "prezzo adulto da confermare",
-      childPrice > 0 ? `bambino ${childPrice} €` : "",
+      isServiceMenu
+        ? "prezzi sulle singole voci"
+        : adultPrice > 0
+          ? `adulto ${adultPrice} €`
+          : "prezzo adulto da confermare",
+      !isServiceMenu && childPrice > 0 ? `bambino ${childPrice} €` : "",
       `${args.group.rows.length} righe`,
     ]
       .filter(Boolean)

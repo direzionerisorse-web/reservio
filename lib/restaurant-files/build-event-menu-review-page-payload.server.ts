@@ -72,6 +72,93 @@ function safeNumber(value: unknown, fallback = 0): number {
   return Math.round(parsed * 100) / 100;
 }
 
+function normalizeForContext(value: unknown): string {
+  return safeText(value, 1_800)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hasAny(value: unknown, hints: string[]): boolean {
+  const text = normalizeForContext(value);
+
+  return hints.some((hint) => {
+    const normalizedHint = normalizeForContext(hint);
+    return normalizedHint ? text.includes(normalizedHint) : false;
+  });
+}
+
+function isServiceMenuCandidate(candidate: ExcelEventMenuDraftCandidate) {
+  const draft = candidate.draft;
+
+  return hasAny(
+    [
+      candidate.title,
+      candidate.subtitle,
+      candidate.sourceSheetName,
+      candidate.sourceGroupLabel,
+      draft.name,
+      draft.target,
+      draft.notes,
+      draft.sourceKind,
+      ...draft.items,
+      ...draft.missingFields,
+      ...draft.warnings,
+    ].join(" "),
+    [
+      "menu a la carte",
+      "menu alla carta",
+      "a la carte",
+      "alla carta",
+      "carta vini",
+      "wine list",
+      "cocktail",
+      "aperitivi",
+      "caffetteria",
+      "listino",
+      "prezzi sulle singole voci",
+      "quota unica evento",
+      "wine_list",
+      "beverage_list",
+      "price_list",
+    ],
+  );
+}
+
+function normalizeMissingFields(args: {
+  fields: string[];
+  isServiceMenu: boolean;
+}): string[] {
+  const seen = new Set<string>();
+  const output: string[] = [];
+
+  for (const raw of args.fields) {
+    let field = safeText(raw, 140);
+    const normalized = normalizeForContext(field);
+
+    if (
+      args.isServiceMenu &&
+      (normalized === "prezzo adulto" ||
+        normalized === "prezzo bambino" ||
+        normalized.includes("prezzo adulto da confermare") ||
+        normalized.includes("prezzo bambino da confermare"))
+    ) {
+      field = "prezzi sulle singole voci";
+    }
+
+    const key = normalizeForContext(field);
+    if (!field || seen.has(key)) continue;
+
+    seen.add(key);
+    output.push(field);
+  }
+
+  return output.slice(0, MAX_MISSING_FIELDS);
+}
+
 function normalizeAction(
   action: ExcelEventMenuSplitAction,
 ): EventMenuReviewPageAction {
@@ -113,6 +200,7 @@ function normalizeCandidate(args: {
   preselect: "recommended" | "all" | "none";
 }): EventMenuReviewPageCandidate {
   const draft = args.candidate.draft;
+  const isServiceMenu = isServiceMenuCandidate(args.candidate);
 
   return {
     id: safeText(args.candidate.id, 140) || safeText(draft.name, 140),
@@ -121,8 +209,14 @@ function normalizeCandidate(args: {
       safeText(args.candidate.subtitle, 260) ||
       [
         safeText(draft.target, 120),
-        draft.adultPrice > 0 ? `adulto ${draft.adultPrice} €` : "",
-        draft.childPrice > 0 ? `bambino ${draft.childPrice} €` : "",
+        isServiceMenu
+          ? "prezzi sulle singole voci"
+          : draft.adultPrice > 0
+            ? `adulto ${draft.adultPrice} €`
+            : "",
+        !isServiceMenu && draft.childPrice > 0
+          ? `bambino ${draft.childPrice} €`
+          : "",
         `${args.candidate.rowCount} righe`,
       ]
         .filter(Boolean)
@@ -142,10 +236,10 @@ function normalizeCandidate(args: {
       .map((item) => safeText(item, 220))
       .filter(Boolean)
       .slice(0, MAX_PREVIEW_ITEMS),
-    missingFields: args.candidate.ui.missingFields
-      .map((field) => safeText(field, 140))
-      .filter(Boolean)
-      .slice(0, MAX_MISSING_FIELDS),
+    missingFields: normalizeMissingFields({
+      fields: args.candidate.ui.missingFields,
+      isServiceMenu,
+    }),
     warnings: args.candidate.warnings
       .map((warning) => safeText(warning, 220))
       .filter(Boolean)
