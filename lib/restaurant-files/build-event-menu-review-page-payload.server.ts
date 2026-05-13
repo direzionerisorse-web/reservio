@@ -188,7 +188,9 @@ function uniqueActions(
 function shouldSelectCandidate(args: {
   candidate: ExcelEventMenuDraftCandidate;
   preselect: "recommended" | "all" | "none";
+  isServiceMenu: boolean;
 }) {
+  if (args.isServiceMenu) return false;
   if (args.preselect === "all") return true;
   if (args.preselect === "none") return false;
 
@@ -201,26 +203,28 @@ function normalizeCandidate(args: {
 }): EventMenuReviewPageCandidate {
   const draft = args.candidate.draft;
   const isServiceMenu = isServiceMenuCandidate(args.candidate);
+  const previewLimit = isServiceMenu ? 36 : MAX_PREVIEW_ITEMS;
 
   return {
     id: safeText(args.candidate.id, 140) || safeText(draft.name, 140),
     title: safeText(args.candidate.title, 180) || safeText(draft.name, 180),
-    subtitle:
-      safeText(args.candidate.subtitle, 260) ||
-      [
-        safeText(draft.target, 120),
-        isServiceMenu
-          ? "prezzi sulle singole voci"
-          : draft.adultPrice > 0
-            ? `adulto ${draft.adultPrice} €`
-            : "",
-        !isServiceMenu && draft.childPrice > 0
-          ? `bambino ${draft.childPrice} €`
-          : "",
-        `${args.candidate.rowCount} righe`,
-      ]
-        .filter(Boolean)
-        .join(" · "),
+    subtitle: isServiceMenu
+      ? [
+          "Carta del locale",
+          "prezzi sulle singole voci",
+          `${args.candidate.rowCount} righe`,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : safeText(args.candidate.subtitle, 260) ||
+        [
+          safeText(draft.target, 120),
+          draft.adultPrice > 0 ? `adulto ${draft.adultPrice} €` : "",
+          draft.childPrice > 0 ? `bambino ${draft.childPrice} €` : "",
+          `${args.candidate.rowCount} righe`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
     sourceSheetName:
       safeText(args.candidate.sourceSheetName, 140) || "Foglio Excel",
     sourceGroupLabel:
@@ -231,11 +235,13 @@ function normalizeCandidate(args: {
     rowCount: Math.max(0, Math.round(safeNumber(args.candidate.rowCount))),
     adultPrice: safeNumber(draft.adultPrice),
     childPrice: safeNumber(draft.childPrice),
-    target: safeText(draft.target, 180) || "Evento su misura",
+    target: isServiceMenu
+      ? "Menu à la carte / servizio ristorante"
+      : safeText(draft.target, 180) || "Evento su misura",
     previewItems: args.candidate.ui.previewItems
       .map((item) => safeText(item, 220))
       .filter(Boolean)
-      .slice(0, MAX_PREVIEW_ITEMS),
+      .slice(0, previewLimit),
     missingFields: normalizeMissingFields({
       fields: args.candidate.ui.missingFields,
       isServiceMenu,
@@ -248,8 +254,35 @@ function normalizeCandidate(args: {
     selected: shouldSelectCandidate({
       candidate: args.candidate,
       preselect: args.preselect,
+      isServiceMenu,
     }),
   };
+}
+
+function isMostlyServiceMenu(candidates: EventMenuReviewPageCandidate[]) {
+  if (!candidates.length) return false;
+
+  const serviceCount = candidates.filter((candidate) =>
+    hasAny(
+      [
+        candidate.subtitle,
+        candidate.target,
+        ...candidate.missingFields,
+        ...candidate.previewItems,
+      ].join(" "),
+      [
+        "carta del locale",
+        "menu a la carte",
+        "menu alla carta",
+        "servizio ristorante",
+        "carta vini",
+        "listino",
+        "prezzi sulle singole voci",
+      ],
+    ),
+  ).length;
+
+  return serviceCount >= Math.ceil(candidates.length / 2);
 }
 
 function normalizeWarnings(
@@ -291,21 +324,29 @@ export function buildEventMenuReviewPagePayload(
         preselect,
       }),
     );
+  const mostlyServiceMenu = isMostlyServiceMenu(candidates);
 
-  const actions = uniqueActions(
-    input.splitResult.actions.map((action) => normalizeAction(action)),
-  );
+  const actions = mostlyServiceMenu
+    ? uniqueActions(["keep_as_price_list", "review_manually", "cancel"])
+    : uniqueActions(
+        input.splitResult.actions.map((action) => normalizeAction(action)),
+      );
 
   const primaryAction =
-    normalizeAction(input.splitResult.ui.primaryAction) ||
+    (mostlyServiceMenu
+      ? "keep_as_price_list"
+      : normalizeAction(input.splitResult.ui.primaryAction)) ||
     actions[0] ||
     "review_manually";
 
   return {
-    title: safeText(input.splitResult.title, 180) || "Revisione import menu",
-    subtitle:
-      safeText(input.splitResult.subtitle, 280) ||
-      "Controlla le bozze trovate prima di salvarle.",
+    title: mostlyServiceMenu
+      ? "Carta del locale da controllare"
+      : safeText(input.splitResult.title, 180) || "Revisione import menu",
+    subtitle: mostlyServiceMenu
+      ? "Questa non sembra una proposta eventi completa. Controlla voci e prezzi, poi tienila separata dai menu eventi."
+      : safeText(input.splitResult.subtitle, 280) ||
+        "Controlla le bozze trovate prima di salvarle.",
     fileName: safeText(input.fileName, 220) || "File importato",
     strategy: input.splitResult.strategy,
     candidates,

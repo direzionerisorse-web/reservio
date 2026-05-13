@@ -767,6 +767,19 @@ function safeText(value: unknown, max = 500): string {
     .slice(0, Math.max(0, max));
 }
 
+function safeBodyText(value: unknown, max = MAX_TEXT_CHARS): string {
+  return String(value ?? "")
+    .split(String.fromCharCode(0))
+    .join("")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/\n[^\S\n]+/g, "\n")
+    .replace(/[^\S\n]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, Math.max(0, max));
+}
+
 function normalizeForSearch(value: unknown): string {
   return safeText(value, MAX_TEXT_CHARS)
     .toLowerCase()
@@ -1691,7 +1704,7 @@ export function extractEventMenuDraft(args: {
     };
   }
 
-  const text = safeText(parsedFile.text, MAX_TEXT_CHARS);
+  const text = safeBodyText(parsedFile.text, MAX_TEXT_CHARS);
   const excelCandidates = excelResult?.ok ? excelResult.candidates : [];
 
   const textSections = extractSectionsFromText(text);

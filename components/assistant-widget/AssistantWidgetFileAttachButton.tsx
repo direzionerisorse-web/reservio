@@ -42,6 +42,7 @@ type ImportResponse = {
   draft?: {
     name?: string | null;
     title?: string | null;
+    sourceKind?: string | null;
     target?: string | null;
     notes?: string | null;
     items?: string[] | null;
@@ -154,6 +155,51 @@ function readList(values: unknown, maxItems = 3) {
     .slice(0, maxItems);
 }
 
+function normalizeForSearch(value: unknown) {
+  return safeText(value, 800)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isLocalMenuImport(payload: ImportResponse) {
+  const text = normalizeForSearch(
+    [
+      payload.classification?.type,
+      payload.classification?.label,
+      payload.draft?.sourceKind,
+      payload.draft?.target,
+      payload.draft?.notes,
+      payload.review?.advice,
+      ...(Array.isArray(payload.review?.missingFields)
+        ? payload.review?.missingFields || []
+        : []),
+    ].join(" "),
+  );
+
+  return (
+    text.includes("menu del locale") ||
+    text.includes("a la carte") ||
+    text.includes("alla carta") ||
+    text.includes("servizio ristorante") ||
+    text.includes("carta vini") ||
+    text.includes("listino")
+  );
+}
+
+function localMenuMissingFields(values: unknown) {
+  return readList(values, 8).filter((item) => {
+    const normalized = normalizeForSearch(item);
+    return (
+      !normalized.includes("prezzo adulto") &&
+      !normalized.includes("prezzo bambino")
+    );
+  });
+}
+
 function readDraftItems(payload: ImportResponse) {
   const items = Array.isArray(payload.draft?.items)
     ? payload.draft.items.map((item) => safeText(item, 180)).filter(Boolean)
@@ -189,9 +235,24 @@ function readDraftItems(payload: ImportResponse) {
 }
 
 function buildControlAdvice(payload: ImportResponse) {
-  const missingFields = readList(payload.review?.missingFields, 4);
+  const isLocalMenu = isLocalMenuImport(payload);
+  const missingFields = isLocalMenu
+    ? localMenuMissingFields(payload.review?.missingFields)
+    : readList(payload.review?.missingFields, 4);
   const warnings = readList(payload.review?.warnings, 3);
   const advice = safeText(payload.review?.advice, 180);
+
+  if (isLocalMenu) {
+    if (warnings.length) {
+      return `Da controllare: ${warnings.join("; ")}.`;
+    }
+
+    if (missingFields.length) {
+      return `Da controllare: ${missingFields.join(", ")}.`;
+    }
+
+    return "Sembra la carta del locale: controlla sezioni, voci e prezzi prima di usarla.";
+  }
 
   if (missingFields.length) {
     return `Da controllare: ${missingFields.join(", ")}.`;
@@ -245,7 +306,10 @@ function getSourceFile(payload: ImportResponse) {
 function buildSingleDraftReviewPayload(payload: ImportResponse, fileName: string) {
   const title = getDraftTitle(payload, fileName);
   const previewItems = readDraftItems(payload);
-  const missingFields = readList(payload.review?.missingFields, 8);
+  const isLocalMenu = isLocalMenuImport(payload);
+  const missingFields = isLocalMenu
+    ? localMenuMissingFields(payload.review?.missingFields)
+    : readList(payload.review?.missingFields, 8);
   const warnings = readList(payload.review?.warnings, 8);
   const adultPrice = safeNumber(payload.draft?.adultPrice);
   const childPrice = safeNumber(payload.draft?.childPrice);
@@ -264,47 +328,67 @@ function buildSingleDraftReviewPayload(payload: ImportResponse, fileName: string
   const candidate: ReviewCandidate = {
     id: `nora-import-${Date.now()}`,
     title,
-    subtitle: [
-      safeText(payload.classification?.label || payload.classification?.type, 80) ||
-        "Menu eventi",
-      adultPrice > 0 ? `adulto ${adultPrice} €` : "prezzo adulto da controllare",
-      childPrice > 0 ? `bambino ${childPrice} €` : "",
-      `${previewItems.length} voci`,
-    ]
-      .filter(Boolean)
-      .join(" · "),
+    subtitle: isLocalMenu
+      ? [
+          "Carta del locale",
+          "prezzi sulle singole voci",
+          `${previewItems.length} voci`,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : [
+          safeText(payload.classification?.label || payload.classification?.type, 80) ||
+            "Menu eventi",
+          adultPrice > 0 ? `adulto ${adultPrice} €` : "prezzo adulto da controllare",
+          childPrice > 0 ? `bambino ${childPrice} €` : "",
+          `${previewItems.length} voci`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
     sourceSheetName: "File allegato a Nora",
     sourceGroupLabel: title,
     confidence,
     rowCount: previewItems.length,
     adultPrice,
     childPrice,
-    target: safeText(payload.draft?.target, 160) || "Evento su misura",
+    target: isLocalMenu
+      ? "Menu à la carte / servizio ristorante"
+      : safeText(payload.draft?.target, 160) || "Evento su misura",
     previewItems,
     missingFields,
     warnings,
-    recommended: confidence !== "low",
-    selected: confidence !== "low",
+    recommended: isLocalMenu ? true : confidence !== "low",
+    selected: isLocalMenu ? false : confidence !== "low",
   };
 
   return {
-    title: "Controllo bozza menu",
-    subtitle:
-      "Nora ha letto il file. Controlla portate, prezzi, nome menu e note prima di salvare.",
+    title: isLocalMenu
+      ? "Carta del locale da controllare"
+      : "Controllo bozza menu",
+    subtitle: isLocalMenu
+      ? "Questa non sembra una proposta eventi completa. Controlla voci e prezzi, poi tienila separata dai menu eventi."
+      : "Nora ha letto il file. Controlla portate, prezzi, nome menu e note prima di salvare.",
     fileName,
     sourceFile: getSourceFile(payload),
     strategy: "single_menu",
-    primaryAction: "choose_which_to_save",
-    actions: [
-      "choose_which_to_save",
-      "review_manually",
-      "keep_as_price_list",
-      "cancel",
-    ],
-    warnings: [
-      buildControlAdvice(payload),
-      "Il salvataggio definitivo resta manuale: scegli cosa tenere e poi salva.",
-    ],
+    primaryAction: isLocalMenu ? "keep_as_price_list" : "choose_which_to_save",
+    actions: isLocalMenu
+      ? ["keep_as_price_list", "review_manually", "cancel"]
+      : [
+          "choose_which_to_save",
+          "review_manually",
+          "keep_as_price_list",
+          "cancel",
+        ],
+    warnings: isLocalMenu
+      ? [
+          buildControlAdvice(payload),
+          "Non verrà salvata nei menu eventi finché non scegli tu cosa farne.",
+        ]
+      : [
+          buildControlAdvice(payload),
+          "Il salvataggio definitivo resta manuale: scegli cosa tenere e poi salva.",
+        ],
     candidates: [candidate],
   };
 }
@@ -330,10 +414,14 @@ function persistReviewPayload(payload: ImportResponse, fileName: string) {
 }
 
 function buildSuccessMessage(payload: ImportResponse, fileName: string) {
-  const title = getDraftTitle(payload, fileName);
+  const isLocalMenu = isLocalMenuImport(payload);
   const advice = buildControlAdvice(payload);
 
-  return `Ho letto “${fileName}” e ho preparato una bozza: ${title}. ${advice}`;
+  if (isLocalMenu) {
+    return `Ho letto “${fileName}”. Sembra la carta del locale, non un menu eventi. Apri la revisione e controlliamo sezioni, voci e prezzi.`;
+  }
+
+  return `Ho letto “${fileName}”. ${advice}`;
 }
 
 export function AssistantWidgetFileAttachButton({

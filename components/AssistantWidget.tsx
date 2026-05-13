@@ -1356,12 +1356,12 @@ function buildNoraFileImportChatMessage(result: NoraFileImportResult): ChatMessa
   const meta = result.reviewHref
     ? {
         assistantChoiceCard: {
-          title: "File letto",
-          subtitle: "Prima di salvare, controlla la revisione preparata da Nora.",
+          title: "Revisione pronta",
+          subtitle: "Apri la bozza e controlla cosa tenere prima di salvare.",
           options: [
             {
               label: "Apri revisione",
-              description: "Controlla il file letto e scegli cosa salvare.",
+              description: "Controlla voci, prezzi e destinazione del file.",
               target: result.reviewHref,
               actionLabel: "Apri",
               tone: result.status === "error" ? "danger" : "positive",

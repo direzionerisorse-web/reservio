@@ -30,6 +30,7 @@ const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
   {
     title: "Secondi",
     hints: [
+      "le carni",
       "secondi di mare",
       "secondi di terra",
       "secondi piatti",
@@ -43,7 +44,7 @@ const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
   },
   {
     title: "Dessert",
-    hints: ["dessert", "dolci", "dolce"],
+    hints: ["frutta e dessert della casa", "dessert", "dolci", "dolce"],
   },
   {
     title: "Vini",
@@ -111,8 +112,21 @@ function safeText(value: unknown, max = 800): string {
     .slice(0, Math.max(0, max));
 }
 
+function repairCompactMenuText(value: unknown): string {
+  return String(value ?? "")
+    .replace(/\bA\s+ntipasti\b/giu, "Antipasti")
+    .replace(/\bV\s+ini\b/giu, "Vini")
+    .replace(/\bKar\s+mis\b/giu, "Karmis")
+    .replace(/\bCosta\s+molino\b/giu, "Costamolino")
+    .replace(/\bSele\s+me\b/giu, "Seleme")
+    .replace(/\bChi\s+anti\b/giu, "Chianti")
+    .replace(/\bCucina\s+di\s+Ma\s+re\b/giu, "Cucina di Mare")
+    .replace(/\bCucina\s+di\s+Te\s+rra\b/giu, "Cucina di Terra")
+    .replace(/\bCaffetter\s+ia\b/giu, "Caffetteria");
+}
+
 function normalizeForSearch(value: unknown): string {
-  return safeText(value, MAX_TEXT_CHARS)
+  return safeText(repairCompactMenuText(value), MAX_TEXT_CHARS)
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -164,7 +178,7 @@ function isCoverChargeLine(value: unknown): boolean {
 }
 
 function detectSectionTitle(value: unknown): string | null {
-  const normalized = normalizeForSearch(value);
+  const normalized = normalizeForSearch(repairCompactMenuText(value));
   if (!normalized) return null;
 
   for (const section of SECTION_HINTS) {
@@ -186,7 +200,7 @@ function findLastSectionHint(value: unknown): {
   index: number;
   length: number;
 } | null {
-  const text = safeText(value, 900);
+  const text = safeText(repairCompactMenuText(value), 900);
   if (!text) return null;
 
   let best: { title: string; index: number; length: number } | null = null;
@@ -214,7 +228,7 @@ function findLastSectionHint(value: unknown): {
 }
 
 function collectAllergens(value: unknown): string[] {
-  const raw = safeText(value, 900);
+  const raw = safeText(repairCompactMenuText(value), 900);
   const allergens = new Set<string>();
 
   for (const char of Array.from(raw)) {
@@ -230,7 +244,7 @@ function collectAllergens(value: unknown): string[] {
 }
 
 function cleanName(value: unknown): string {
-  return safeText(value, 280)
+  return safeText(repairCompactMenuText(value), 280)
     .replace(/^[•\-–—·|/\\]+\s*/g, "")
     .replace(/^[🍴📋]\s*/gu, "")
     .replace(/\s+\*+$/g, "")
@@ -241,7 +255,7 @@ function cleanName(value: unknown): string {
 }
 
 function splitIntoCandidateSegments(value: unknown): string[] {
-  const line = safeText(value, 1800);
+  const line = safeText(repairCompactMenuText(value), 1800);
   if (!line) return [];
 
   const priceMatches = Array.from(
@@ -337,7 +351,7 @@ function normalizeSegment(
 export function extractRestaurantMenuLinesFromText(
   text: string,
 ): RestaurantMenuLineItem[] {
-  const rows = String(text || "")
+  const rows = repairCompactMenuText(String(text || ""))
     .slice(0, MAX_TEXT_CHARS)
     .replace(/\r/g, "\n")
     .split("\n")
