@@ -42,6 +42,8 @@ type ImportResponse = {
   draft?: {
     name?: string | null;
     title?: string | null;
+    target?: string | null;
+    notes?: string | null;
     items?: string[] | null;
     courses?: unknown[] | null;
     adultPrice?: number | string | null;
@@ -60,8 +62,15 @@ type ImportResponse = {
   } | null;
   sourceFile?: {
     id?: string | null;
+    restaurantId?: string | null;
+    storageBucket?: string | null;
+    storagePath?: string | null;
     originalFileName?: string | null;
+    mimeType?: string | null;
+    sizeBytes?: number | string | null;
+    purpose?: string | null;
     status?: string | null;
+    expiresAt?: string | null;
   } | null;
 };
 
@@ -70,6 +79,24 @@ type AttachState = {
   message: string;
   actionHref?: string;
   actionLabel?: string;
+};
+
+type ReviewCandidate = {
+  id: string;
+  title: string;
+  subtitle: string;
+  sourceSheetName: string;
+  sourceGroupLabel: string;
+  confidence: "high" | "medium" | "low";
+  rowCount: number;
+  adultPrice: number;
+  childPrice: number;
+  target: string;
+  previewItems: string[];
+  missingFields: string[];
+  warnings: string[];
+  recommended: boolean;
+  selected: boolean;
 };
 
 const ACCEPTED_FILE_TYPES = [
@@ -83,13 +110,21 @@ const ACCEPTED_FILE_TYPES = [
 ].join(",");
 
 const ACCEPTED_FILE_EXTENSIONS = ".pdf,.docx,.xls,.xlsx,.csv,.txt,.md";
+const REVIEW_STORAGE_KEY = "wepax:event-menu-import-review:v1";
+const REVIEW_PAGE_HREF = "/admin/events/menus/import-review";
 
 function safeText(value: unknown, max = 500) {
   return String(value ?? "")
     .split(String.fromCharCode(0))
     .join("")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, Math.max(0, max));
+}
+
+function safeNumber(value: unknown, fallback = 0) {
+  const parsed = Number(String(value ?? "").replace(",", "."));
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
 function getRestaurantIdFromStore(state: RestaurantStoreShape) {
@@ -112,56 +147,200 @@ function readList(values: unknown, maxItems = 3) {
     .slice(0, maxItems);
 }
 
+function readDraftItems(payload: ImportResponse) {
+  const items = Array.isArray(payload.draft?.items)
+    ? payload.draft.items.map((item) => safeText(item, 180)).filter(Boolean)
+    : [];
+
+  if (items.length) return items.slice(0, 18);
+
+  const courses = Array.isArray(payload.draft?.courses)
+    ? payload.draft.courses
+    : [];
+
+  const courseItems = courses
+    .map((course) => {
+      if (typeof course === "string") return safeText(course, 180);
+
+      if (course && typeof course === "object") {
+        const row = course as Record<string, unknown>;
+        return (
+          safeText(row.name, 180) ||
+          safeText(row.title, 180) ||
+          safeText(row.label, 180) ||
+          safeText(row.description, 180)
+        );
+      }
+
+      return "";
+    })
+    .filter(Boolean);
+
+  if (courseItems.length) return courseItems.slice(0, 18);
+
+  return ["Voce menu da controllare"];
+}
+
 function buildControlAdvice(payload: ImportResponse) {
   const missingFields = readList(payload.review?.missingFields, 4);
   const warnings = readList(payload.review?.warnings, 3);
   const advice = safeText(payload.review?.advice, 180);
 
   if (missingFields.length) {
-    return `Prima di salvare controlla questi punti: ${missingFields.join(", ")}.`;
+    return `Prima di salvarla controlla questi punti: ${missingFields.join(", ")}.`;
   }
 
   if (warnings.length) {
-    return `Prima di salvare controlla: ${warnings.join("; ")}.`;
+    return `Prima di salvarla controlla: ${warnings.join("; ")}.`;
   }
 
   if (advice) {
     return advice;
   }
 
-  return "Prima di salvare controlla portate, prezzi, nome menu e note.";
+  return "Prima di salvarla controlla portate, prezzi, nome menu e note.";
 }
 
-function buildSuccessMessage(payload: ImportResponse, fileName: string) {
-  const importedName =
+function getDraftTitle(payload: ImportResponse, fileName: string) {
+  return (
     safeText(payload.draft?.name, 140) ||
     safeText(payload.draft?.title, 140) ||
     safeText(payload.parsed?.fileName, 140) ||
-    fileName;
-
-  const classification =
-    safeText(payload.classification?.label, 120) ||
-    safeText(payload.classification?.type, 120);
-
-  const hasReviewPage = Boolean(
-    safeText(payload.reviewPage?.href || payload.reviewPage?.url, 260),
+    fileName.replace(/\.[^.]+$/, "") ||
+    "Bozza menu"
   );
-
-  const controlAdvice = buildControlAdvice(payload);
-
-  if (hasReviewPage) {
-    return `Ho letto “${fileName}”. È un file strutturato, quindi ho preparato una revisione grande. ${controlAdvice}`;
-  }
-
-  if (classification) {
-    return `Ho letto “${fileName}”. L’ho riconosciuto come ${classification} e ho preparato una bozza: ${importedName}. ${controlAdvice}`;
-  }
-
-  return `Ho letto “${fileName}” e ho preparato una bozza. ${controlAdvice}`;
 }
 
 function getReviewHref(payload: ImportResponse) {
   return safeText(payload.reviewPage?.href || payload.reviewPage?.url, 260);
+}
+
+function getSourceFile(payload: ImportResponse) {
+  const sourceFile = payload.sourceFile;
+  const id = safeText(sourceFile?.id, 120);
+
+  if (!id) return null;
+
+  return {
+    id,
+    restaurantId: safeText(sourceFile?.restaurantId, 120),
+    storageBucket: safeText(sourceFile?.storageBucket, 80),
+    storagePath: safeText(sourceFile?.storagePath, 600),
+    originalFileName: safeText(sourceFile?.originalFileName, 240),
+    mimeType: safeText(sourceFile?.mimeType, 160) || null,
+    sizeBytes: safeNumber(sourceFile?.sizeBytes),
+    purpose: safeText(sourceFile?.purpose, 80),
+    status: safeText(sourceFile?.status, 80),
+    expiresAt: safeText(sourceFile?.expiresAt, 80) || null,
+  };
+}
+
+function buildSingleDraftReviewPayload(payload: ImportResponse, fileName: string) {
+  const title = getDraftTitle(payload, fileName);
+  const previewItems = readDraftItems(payload);
+  const missingFields = readList(payload.review?.missingFields, 8);
+  const warnings = readList(payload.review?.warnings, 8);
+  const adultPrice = safeNumber(payload.draft?.adultPrice);
+  const childPrice = safeNumber(payload.draft?.childPrice);
+  const hasUsefulPrice = adultPrice > 0 || childPrice > 0;
+  const hasUsefulItems =
+    previewItems.length > 0 &&
+    previewItems.some((item) => item !== "Voce menu da controllare");
+
+  const confidence: ReviewCandidate["confidence"] =
+    hasUsefulItems && hasUsefulPrice && !missingFields.length
+      ? "high"
+      : hasUsefulItems
+        ? "medium"
+        : "low";
+
+  const candidate: ReviewCandidate = {
+    id: `nora-import-${Date.now()}`,
+    title,
+    subtitle: [
+      safeText(payload.classification?.label || payload.classification?.type, 80) ||
+        "Menu eventi",
+      adultPrice > 0 ? `adulto ${adultPrice} €` : "prezzo adulto da controllare",
+      childPrice > 0 ? `bambino ${childPrice} €` : "",
+      `${previewItems.length} voci`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    sourceSheetName: "File allegato a Nora",
+    sourceGroupLabel: title,
+    confidence,
+    rowCount: previewItems.length,
+    adultPrice,
+    childPrice,
+    target: safeText(payload.draft?.target, 160) || "Evento su misura",
+    previewItems,
+    missingFields,
+    warnings,
+    recommended: confidence !== "low",
+    selected: confidence !== "low",
+  };
+
+  return {
+    title: "Controllo bozza menu",
+    subtitle:
+      "Nora ha letto il file. Controlla portate, prezzi, nome menu e note prima di salvare.",
+    fileName,
+    sourceFile: getSourceFile(payload),
+    strategy: "single_menu",
+    primaryAction: "choose_which_to_save",
+    actions: [
+      "choose_which_to_save",
+      "review_manually",
+      "keep_as_price_list",
+      "cancel",
+    ],
+    warnings: [
+      buildControlAdvice(payload),
+      "Il salvataggio definitivo resta manuale: scegli cosa tenere e poi salva.",
+    ],
+    candidates: [candidate],
+  };
+}
+
+function persistReviewPayload(payload: ImportResponse, fileName: string) {
+  if (typeof window === "undefined") return "";
+
+  const existingHref = getReviewHref(payload);
+
+  if (payload.reviewPage?.payload) {
+    window.localStorage.setItem(
+      REVIEW_STORAGE_KEY,
+      JSON.stringify(payload.reviewPage.payload),
+    );
+
+    return existingHref || REVIEW_PAGE_HREF;
+  }
+
+  const reviewPayload = buildSingleDraftReviewPayload(payload, fileName);
+  window.localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(reviewPayload));
+
+  return REVIEW_PAGE_HREF;
+}
+
+function buildSuccessMessage(payload: ImportResponse, fileName: string) {
+  const classification =
+    safeText(payload.classification?.label, 120) ||
+    safeText(payload.classification?.type, 120);
+  const title = getDraftTitle(payload, fileName);
+  const controlAdvice = buildControlAdvice(payload);
+  const hasReviewPage = Boolean(
+    safeText(payload.reviewPage?.href || payload.reviewPage?.url, 260),
+  );
+
+  if (hasReviewPage) {
+    return `Ho letto “${fileName}”. È un file strutturato: ti ho preparato una revisione grande. Aprila e controlla cosa salvare.`;
+  }
+
+  if (classification) {
+    return `Ho letto “${fileName}”. L’ho riconosciuto come ${classification} e ho preparato una bozza: ${title}. ${controlAdvice} Apri “Controlla bozza” per rivederla prima del salvataggio.`;
+  }
+
+  return `Ho letto “${fileName}” e ho preparato una bozza: ${title}. ${controlAdvice} Apri “Controlla bozza” per rivederla prima del salvataggio.`;
 }
 
 export function AssistantWidgetFileAttachButton({
@@ -267,16 +446,17 @@ export function AssistantWidgetFileAttachButton({
         );
       }
 
-      const reviewHref = payload ? getReviewHref(payload) : "";
-      const message = buildSuccessMessage(payload || {}, file.name);
-      const status = reviewHref ? "warning" : "success";
-      const sourceFileId = safeText(payload?.sourceFile?.id, 120);
+      const cleanPayload = payload || {};
+      const reviewHref = persistReviewPayload(cleanPayload, file.name);
+      const message = buildSuccessMessage(cleanPayload, file.name);
+      const sourceFileId = safeText(cleanPayload.sourceFile?.id, 120);
+      const status: NoraFileImportResult["status"] = "warning";
 
       setState({
         status,
         message,
         actionHref: reviewHref || undefined,
-        actionLabel: reviewHref ? "Apri revisione" : undefined,
+        actionLabel: "Controlla bozza",
       });
 
       publishResult({
@@ -375,7 +555,7 @@ export function AssistantWidgetFileAttachButton({
               rel="noreferrer"
               className="mt-2 inline-flex rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15"
             >
-              {state.actionLabel || "Apri"}
+              {state.actionLabel || "Controlla bozza"}
             </a>
           ) : null}
         </div>
