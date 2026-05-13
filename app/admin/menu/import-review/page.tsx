@@ -196,7 +196,7 @@ export default function RestaurantMenuImportReviewPage() {
 
     window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(nextDraft));
     setDraft(nextDraft);
-    setNotice("Bozza salvata su questo dispositivo. Il salvataggio nel database arriva nello step dedicato.");
+    setNotice("Bozza salvata su questo dispositivo. Non è ancora nel database del locale.");
   }
 
   function printDraft() {
@@ -222,7 +222,7 @@ export default function RestaurantMenuImportReviewPage() {
               className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200"
             >
               <Save className="h-4 w-4" />
-              Salva bozza
+              Salva bozza qui
             </button>
             <button
               type="button"
@@ -270,34 +270,36 @@ export default function RestaurantMenuImportReviewPage() {
           </div>
         ) : null}
 
-        <section className="mt-6 grid gap-4 lg:grid-cols-[420px_1fr] print:block">
-          <aside className="space-y-4 print:hidden">
+        <section className="mt-6 space-y-4 print:block">
+          <section className="print:hidden">
             <div className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5">
               <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
                 <PenLine className="h-3.5 w-3.5" />
-                Impostazioni
+                Dati carta
               </div>
 
-              <label className="mt-4 block text-sm font-semibold text-slate-200">
-                Nome carta
-                <input
-                  value={draft.name}
-                  onChange={(event) => updateDraft({ name: event.target.value })}
-                  className="mt-2 w-full rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-300/35"
-                />
-              </label>
+              <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                <label className="block text-sm font-semibold text-slate-200">
+                  Nome carta
+                  <input
+                    value={draft.name}
+                    onChange={(event) => updateDraft({ name: event.target.value })}
+                    className="mt-2 w-full rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-300/35"
+                  />
+                </label>
 
-              <label className="mt-4 block text-sm font-semibold text-slate-200">
-                Logo o intestazione
-                <input
-                  value={draft.logoText}
-                  onChange={(event) =>
-                    updateDraft({ logoText: event.target.value })
-                  }
-                  placeholder="Nome locale, claim o intestazione"
-                  className="mt-2 w-full rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-300/35"
-                />
-              </label>
+                <label className="block text-sm font-semibold text-slate-200">
+                  Intestazione
+                  <input
+                    value={draft.logoText}
+                    onChange={(event) =>
+                      updateDraft({ logoText: event.target.value })
+                    }
+                    placeholder="Nome locale o intestazione"
+                    className="mt-2 w-full rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-300/35"
+                  />
+                </label>
+              </div>
 
               <div className="mt-4">
                 <div className="text-sm font-semibold text-slate-200">
@@ -339,23 +341,27 @@ export default function RestaurantMenuImportReviewPage() {
               </label>
             </div>
 
-            <div className="rounded-3xl border border-cyan-300/15 bg-cyan-300/[0.07] p-5 text-sm leading-6 text-cyan-50">
+            <div className="mt-4 rounded-2xl border border-cyan-300/15 bg-cyan-300/[0.07] p-4 text-sm leading-6 text-cyan-50">
               <Send className="mb-3 h-4 w-4" />
-              Invio cliente e salvataggio definitivo arrivano con il database
-              del Menu del Locale. Qui puoi gia preparare e stampare la carta.
+              Ora puoi correggere la carta e stamparla. Il salvataggio nel
+              database del locale arriva nello step dedicato.
             </div>
-          </aside>
+          </section>
 
           <section className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5 print:border-0 print:bg-white print:p-0">
             <div className="flex items-center justify-between gap-3 print:hidden">
               <div>
                 <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
                   <ClipboardList className="h-3.5 w-3.5" />
-                  Voci carta
+                  Modifica carta
                 </div>
                 <h2 className="mt-2 text-2xl font-semibold text-white">
-                  Controlla righe e prezzi
+                  Una voce per riga
                 </h2>
+                <p className="mt-2 text-sm leading-6 text-slate-400">
+                  Cambia parole, prezzi e ordine direttamente qui. Cancella le
+                  righe che non vuoi tenere.
+                </p>
               </div>
               {draft.savedAt ? (
                 <span className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-100 ring-1 ring-cyan-300/18">
@@ -368,8 +374,9 @@ export default function RestaurantMenuImportReviewPage() {
             <textarea
               value={rowsText}
               onChange={(event) => updateRows(event.target.value)}
-              rows={18}
-              className="mt-4 w-full resize-y rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-3 text-sm leading-7 text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-300/35 print:hidden"
+              rows={24}
+              placeholder={"Antipasti\nInsalata di polpo 14,00 €\nSauté di cozze 12,00 €"}
+              className="mt-4 w-full resize-y rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-3 text-base leading-8 text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-300/35 print:hidden"
             />
 
             <div className="hidden print:block">

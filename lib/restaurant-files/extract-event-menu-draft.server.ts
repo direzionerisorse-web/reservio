@@ -1253,8 +1253,9 @@ function looksLikeUsefulItemInSection(line: string, sectionTitle: string): boole
 function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
   const sections: ExtractedEventMenuSection[] = [];
   let currentSection: ExtractedEventMenuSection | null = null;
+  const structuredLines = extractRestaurantMenuLinesFromText(text);
 
-  for (const menuLine of extractRestaurantMenuLinesFromText(text)) {
+  for (const menuLine of structuredLines) {
     const title = safeText(menuLine.sectionTitle, 80) || "Portate";
     const section =
       sections.find((item) => item.title === title) ?? {
@@ -1267,9 +1268,26 @@ function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
     }
 
     if (section.items.length < MAX_SECTION_ITEMS) {
-      const item = cleanMenuItemLine(menuLine.name);
+      const item = cleanMenuItemLine(
+        [
+          menuLine.name,
+          menuLine.price != null ? `${menuLine.price.toFixed(2).replace(".", ",")} €` : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
       if (item) section.items.push(item);
     }
+  }
+
+  if (structuredLines.length >= 3) {
+    return sections
+      .map((section) => ({
+        title: section.title,
+        items: uniqueStrings(section.items, MAX_SECTION_ITEMS),
+      }))
+      .filter((section) => section.items.length > 0)
+      .slice(0, 18);
   }
 
   for (const rawLine of splitUsefulLines(text)) {

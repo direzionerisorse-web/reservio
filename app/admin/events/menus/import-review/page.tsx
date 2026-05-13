@@ -415,7 +415,7 @@ function actionLabel(action: ReviewAction) {
     case "merge_into_one_menu":
       return "Unisci in un solo menu";
     case "keep_as_price_list":
-      return "Tieni solo come listino";
+      return "Non salvare questo file";
     case "review_manually":
       return "Rivedi manualmente";
     case "cancel":
@@ -692,7 +692,7 @@ function CandidateCard({
               onClick={onToggleExpanded}
               className="inline-flex items-center gap-2 rounded-xl bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.09] transition hover:bg-white/[0.09]"
             >
-              Dettaglio
+              {expanded ? "Nascondi righe" : "Mostra righe"}
               <ChevronDown
                 className={[
                   "h-4 w-4 transition",
@@ -845,7 +845,9 @@ export default function EventMenuImportReviewPage() {
 
   const reviewContext = useMemo(() => getReviewContext(payload), [payload]);
   const visibleActions = useMemo(() => {
-    if (reviewContext.kind !== "local_menu") return payload.actions;
+    if (reviewContext.kind !== "local_menu") {
+      return payload.actions.filter((action) => action !== "keep_as_price_list");
+    }
 
     const localActions = payload.actions.filter((action) =>
       ["keep_as_price_list", "review_manually", "cancel"].includes(action),
@@ -1048,6 +1050,67 @@ if (payload.sourceFile?.id && savedMenuId) {
     }
   }
 
+  if (reviewContext.kind === "local_menu") {
+    return (
+      <main className="min-h-screen bg-[#05070d] px-4 py-6 text-slate-100 md:px-8">
+        <div className="mx-auto max-w-5xl">
+          <Link
+            href="/admin/events/menus"
+            className="inline-flex items-center gap-2 rounded-xl bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Torna ai menu eventi
+          </Link>
+
+          <section className="mt-5 rounded-3xl border border-white/[0.08] bg-[radial-gradient(circle_at_top_left,rgba(34,211,238,0.16),transparent_34%),linear-gradient(135deg,rgba(15,23,42,0.98),rgba(2,6,23,0.96))] p-6 shadow-[0_30px_120px_rgba(0,0,0,0.35)] md:p-8">
+            <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-100 ring-1 ring-cyan-300/18">
+              <Wine className="h-3.5 w-3.5" />
+              Carta del locale
+            </div>
+
+            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white md:text-5xl">
+              Questo file non va nei menu eventi
+            </h1>
+
+            <p className="mt-4 max-w-3xl text-base leading-7 text-slate-300">
+              Sembra una carta del locale, un listino, una carta vini o un
+              menu alla carta. Aprila nel Menu del Locale, modifica le righe e
+              tienila separata dalle proposte evento.
+            </p>
+
+            <div className="mt-6 rounded-2xl border border-white/[0.08] bg-black/20 p-4">
+              <div className="text-sm font-semibold text-white">
+                File letto: {payload.fileName}
+              </div>
+              <p className="mt-2 text-sm leading-6 text-slate-400">
+                Ho trovato {payload.candidates[0]?.previewItems.length ?? 0} voci.
+                Nella pagina giusta puoi correggere parole, prezzi e ordine.
+              </p>
+            </div>
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                href="/admin/menu/import-review"
+                className="inline-flex items-center gap-2 rounded-2xl bg-cyan-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200"
+              >
+                <PenLine className="h-4 w-4" />
+                Modifica nel Menu del Locale
+              </Link>
+
+              <Link
+                href="/admin/menu"
+                className="inline-flex items-center gap-2 rounded-2xl bg-white/[0.055] px-5 py-3 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09]"
+              >
+                <UtensilsCrossed className="h-4 w-4" />
+                Vai alle carte del locale
+              </Link>
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-[#05070d] px-4 py-6 text-slate-100 md:px-8">
       <div className="mx-auto max-w-7xl">
@@ -1060,39 +1123,37 @@ if (payload.sourceFile?.id && savedMenuId) {
             Torna ai menu eventi
           </Link>
 
-          {reviewContext.kind === "local_menu" ? null : (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={selectRecommended}
-                disabled={saveBusy}
-                className="inline-flex items-center gap-2 rounded-xl bg-cyan-300/12 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/18 disabled:cursor-not-allowed disabled:opacity-55"
-              >
-                <Sparkles className="h-4 w-4" />
-                Seleziona consigliati
-              </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={selectRecommended}
+              disabled={saveBusy}
+              className="inline-flex items-center gap-2 rounded-xl bg-cyan-300/12 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/18 disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <Sparkles className="h-4 w-4" />
+              Seleziona consigliati
+            </button>
 
-              <button
-                type="button"
-                onClick={selectAll}
-                disabled={saveBusy}
-                className="inline-flex items-center gap-2 rounded-xl bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-55"
-              >
-                <ListChecks className="h-4 w-4" />
-                Seleziona tutto
-              </button>
+            <button
+              type="button"
+              onClick={selectAll}
+              disabled={saveBusy}
+              className="inline-flex items-center gap-2 rounded-xl bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <ListChecks className="h-4 w-4" />
+              Seleziona tutto
+            </button>
 
-              <button
-                type="button"
-                onClick={clearSelection}
-                disabled={saveBusy}
-                className="inline-flex items-center gap-2 rounded-xl bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-55"
-              >
-                <Trash2 className="h-4 w-4" />
-                Svuota
-              </button>
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={clearSelection}
+              disabled={saveBusy}
+              className="inline-flex items-center gap-2 rounded-xl bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <Trash2 className="h-4 w-4" />
+              Svuota
+            </button>
+          </div>
         </div>
 
         <section className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[radial-gradient(circle_at_top_left,rgba(34,211,238,0.16),transparent_34%),linear-gradient(135deg,rgba(15,23,42,0.98),rgba(2,6,23,0.96))] p-6 shadow-[0_30px_120px_rgba(0,0,0,0.35)] md:p-8">
@@ -1137,12 +1198,10 @@ if (payload.sourceFile?.id && savedMenuId) {
               <div className="rounded-2xl border border-cyan-300/15 bg-cyan-300/[0.07] p-4">
                 <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-cyan-100">
                   <UtensilsCrossed className="h-3.5 w-3.5" />
-                  {reviewContext.kind === "local_menu" ? "Da decidere" : "Da salvare"}
+                  Da salvare
                 </div>
                 <div className="mt-2 text-3xl font-semibold text-white">
-                  {reviewContext.kind === "local_menu"
-                    ? payload.candidates.length
-                    : selectedCandidates.length}
+                  {selectedCandidates.length}
                 </div>
                 <p className="mt-1 text-xs text-slate-400">
                   {reviewContext.saveCopy}
@@ -1170,9 +1229,7 @@ if (payload.sourceFile?.id && savedMenuId) {
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-100" />
                 <div>
                   <div className="text-sm font-semibold text-amber-100">
-                    {reviewContext.kind === "local_menu"
-                      ? "Controlli prima di usare la carta"
-                      : "Da controllare prima del salvataggio"}
+                    Da controllare prima del salvataggio
                   </div>
                   <ul className="mt-2 space-y-1 text-sm leading-6 text-amber-50/80">
                     {payloadWarnings.slice(0, 8).map((warning) => (
@@ -1258,15 +1315,10 @@ if (payload.sourceFile?.id && savedMenuId) {
             <div className="mt-5 rounded-2xl border border-white/[0.08] bg-black/15 p-4">
               <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                 <ClipboardList className="h-3.5 w-3.5" />
-                {reviewContext.kind === "local_menu" ? "File aperto" : "Selezionate"}
+                Selezionate
               </div>
 
-              {reviewContext.kind === "local_menu" ? (
-                <p className="mt-3 text-sm text-slate-300">
-                  Questa carta resta fuori dalla libreria eventi finché non la
-                  trasformi in una proposta evento.
-                </p>
-              ) : selectedCandidates.length ? (
+              {selectedCandidates.length ? (
                 <ul className="mt-3 space-y-2 text-sm text-slate-300">
                   {selectedCandidates.slice(0, 8).map((candidate) => (
                     <li key={`selected:${candidate.id}`} className="flex gap-2">

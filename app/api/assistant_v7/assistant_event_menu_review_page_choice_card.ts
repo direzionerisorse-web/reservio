@@ -113,6 +113,48 @@ export function buildEventMenuReviewPageChoiceCard(
     splitResult: input.splitResult ?? null,
   });
 
+  const options: AssistantChoiceCard["options"] = isRestaurantMenu
+    ? [
+        {
+          label: "Apri Menu del Locale",
+          subtitle: "Modifica voci e prezzi nella pagina giusta.",
+          badge: "Menu",
+          target: href,
+          quickReply: buildReviewQuickReply(input.payload),
+          actionLabel: "Apri",
+          tone: "positive",
+        },
+      ]
+    : [
+        {
+          label: "Apri revisione grande",
+          subtitle:
+            "Vedi bozze, prezzi, portate e punti mancanti in una schermata ampia.",
+          badge: "Excel",
+          target: href,
+          quickReply: buildReviewQuickReply(input.payload),
+          actionLabel: "Apri",
+          tone: "positive",
+        },
+        {
+          label: "Fammi scegliere in chat",
+          subtitle:
+            "Restiamo qui e ti elenco le opzioni principali senza aprire la pagina.",
+          badge: "Chat",
+          quickReply: "fammi scegliere qui in chat",
+          actionLabel: "Scegli qui",
+          tone: "default",
+        },
+        {
+          label: "Annulla",
+          subtitle: "Chiude questa importazione. Non viene salvato nulla.",
+          badge: "Stop",
+          quickReply: "annulla questa importazione",
+          actionLabel: "Annulla",
+          tone: "danger",
+        },
+      ];
+
   const card = buildAssistantChoiceCard({
     title: isRestaurantMenu
       ? "Apriamo il Menu del Locale?"
@@ -123,46 +165,7 @@ export function buildEventMenuReviewPageChoiceCard(
       payload: input.payload,
       splitResult: input.splitResult ?? null,
     }),
-    options: [
-      {
-        label: isRestaurantMenu ? "Apri Menu del Locale" : "Apri revisione grande",
-        subtitle: isRestaurantMenu
-          ? "Controlla sezioni, voci e prezzi senza salvarli nei menu eventi."
-          : "Vedi bozze, prezzi, portate e punti mancanti in una schermata ampia.",
-        badge: isRestaurantMenu ? "Menu" : "Excel",
-        target: href,
-        quickReply: buildReviewQuickReply(input.payload),
-        actionLabel: "Apri",
-        tone: "positive",
-      },
-      {
-        label: "Fammi scegliere in chat",
-        subtitle:
-          "Restiamo qui e ti elenco le opzioni principali senza aprire la pagina.",
-        badge: "Chat",
-        quickReply: "fammi scegliere qui in chat",
-        actionLabel: "Scegli qui",
-        tone: "default",
-      },
-      {
-        label: "Tieni solo come listino",
-        subtitle:
-          "Non creo menu: lo considero materiale prezzi da rivedere più avanti.",
-        badge: "Listino",
-        quickReply: "tieni questo file solo come listino",
-        actionLabel: "Tieni listino",
-        tone: "default",
-      },
-      {
-        label: "Annulla",
-        subtitle:
-          "Chiude questa importazione. Non viene salvato nulla.",
-        badge: "Stop",
-        quickReply: "annulla questa importazione",
-        actionLabel: "Annulla",
-        tone: "danger",
-      },
-    ],
+    options,
   });
 
   return {

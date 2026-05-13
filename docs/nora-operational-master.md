@@ -126,6 +126,19 @@
 - Priorita 8 `N.events.menus.import.rewrite.1`: riscrittura cliente/email/WhatsApp/interna/stampabile.
 - Priorita 9 `N.events.menus.import.memory.1`: memoria operativa tenant-safe per `event_menu_imported`, `event_menu_saved`, `event_menu_used_for_quote`, `event_menu_missing_fields`, `event_menu_rewrite_preference`, `event_menu_excel_imported`, `event_file_attached`, `event_file_cleanup_done`, `restaurant_menu_imported`, `restaurant_menu_saved`.
 
+## Nora Intent Routing - Da Verificare e Correggere
+- Bug aperto `N.nora.intent.service_orders.open_flow.1`: quando l'utente scrive "voglio fare un ordine di servizio", "crea un ordine di servizio", "fammi un ordine di servizio" o frasi simili, Nora non deve finire nel layer Groq con un briefing lungo e ragionato.
+- Comportamento atteso: intent deterministico prima del Groq, apertura diretta del flusso ordini di servizio o card operativa chiara per iniziare l'ordine.
+- File probabili da verificare: routing intent nel widget/chat body, helper fallback Groq, bridge ordini di servizio e route `/admin/staff/service-orders`.
+- Regola canonica: se una frase richiede un'azione di sistema chiara e gia esistente, Nora apre il flusso o propone la card d'azione; non sostituisce l'azione con una spiegazione lunga.
+
+## Nora Voice Bonifica - Da Verificare e Correggere
+- Bug aperto `N.nora.voice.human_cleanup.1`: Nora sta ancora rispondendo con frasi lunghe, costruite e poco umane, anche quando l'utente chiede un'azione pratica.
+- Esempio da evitare: risposte tipo briefing operativo con formule innaturali come "il turno non deve diventare una presenza finta".
+- Comportamento atteso: linguaggio normale da ristoratore, breve, umano, diretto; se serve una pagina o un flusso, Nora ci porta subito o mostra una card d'azione.
+- Regole operative: niente fronzoli, niente morale, niente frasi strane, niente "quasi consulenza" quando serve fare; una domanda mirata al massimo se manca un dato; altrimenti azione proposta subito.
+- Questa bonifica va ripresa quando si torna al blocco memoria/Nora Brain: rivedere prompt, final shaping, fallback Groq, intent deterministici e risposte locali esposte.
+
 ## Menu del Locale - Pipeline Futura Stabile
 - Guida dedicata: `docs/restaurant-menu-local-roadmap-v1.md`.
 - Stato roadmap `N.menu.local.roadmap.1`: definita come sviluppo futuro stabile, senza migration immediata e senza runtime completo dichiarato.
