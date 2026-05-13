@@ -859,9 +859,130 @@ function cleanMenuItemLine(value: unknown): string {
   return withoutPrice
     .replace(/\s+\*+$/g, "")
     .replace(/^[•\-–—·]+\s*/g, "")
-    .replace(/\s*[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]+/gu, "")
+    .replace(/\s*(?:[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]\s*)+$/gu, "")
     .replace(/\s{2,}/g, " ")
     .trim();
+}
+
+function normalizeMenuLineForSplit(value: unknown): string {
+  return safeText(value, 1200)
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s+([*])\s+/g, " $1 ")
+    .replace(/\s+([🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱])\s*/gu, " $1 ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function hasMenuPrice(value: unknown): boolean {
+  return parsePriceValue(value) != null;
+}
+
+function splitCompactedMenuLine(value: unknown): string[] {
+  const line = normalizeMenuLineForSplit(value);
+  if (!line) return [];
+
+  const explicitParts = line
+    .split(/\s{2,}|\t+/g)
+    .map((part) => safeText(part, 400))
+    .filter(Boolean);
+
+  if (explicitParts.length > 1) {
+    const rebuilt: string[] = [];
+    let pending = "";
+
+    for (const part of explicitParts) {
+      const next = pending ? `${pending} ${part}` : part;
+
+      if (hasMenuPrice(next)) {
+        rebuilt.push(next);
+        pending = "";
+      } else {
+        pending = next;
+      }
+    }
+
+    if (pending) rebuilt.push(pending);
+
+    if (rebuilt.length > 1) return rebuilt;
+  }
+
+  const segments: string[] = [];
+  const pattern =
+    /(.+?\b\d{1,4}(?:[,.]\d{1,2})?(?:\s*(?:€|euro|eur))?(?:\s*[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]+)*)\s+(?=(?:[A-ZÀ-ÖØ-Þ][\p{L}'’`-]+|🍴|📋))/gu;
+
+  let remaining = line;
+  let match = pattern.exec(line);
+
+  while (match) {
+    const segment = safeText(match[1], 400);
+    if (segment) segments.push(segment);
+
+    remaining = line.slice(pattern.lastIndex).trim();
+    match = pattern.exec(line);
+  }
+
+  if (segments.length) {
+    if (remaining) segments.push(remaining);
+    return segments;
+  }
+
+  const priceMatches = Array.from(
+    line.matchAll(/\b\d{1,4}(?:[,.]\d{1,2})?(?:\s*(?:€|euro|eur))?\b/gi),
+  );
+
+  if (priceMatches.length <= 1) return [line];
+
+  const output: string[] = [];
+  let start = 0;
+
+  for (let index = 0; index < priceMatches.length; index += 1) {
+    const matchItem = priceMatches[index];
+    const matchIndex = matchItem.index ?? 0;
+    const matchText = matchItem[0] ?? "";
+    const endOfPrice = matchIndex + matchText.length;
+
+    const nextMatch = priceMatches[index + 1];
+    const nextStart = nextMatch?.index ?? line.length;
+
+    let segmentEnd = endOfPrice;
+
+    const allergenTail = line.slice(endOfPrice, nextStart);
+    const allergenMatch = allergenTail.match(
+      /^\s*(?:[*]\s*)?(?:[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]\s*)+/u,
+    );
+
+    if (allergenMatch) {
+      segmentEnd = endOfPrice + allergenMatch[0].length;
+    }
+
+    const segment = safeText(line.slice(start, segmentEnd), 400);
+    if (segment) output.push(segment);
+
+    start = segmentEnd;
+  }
+
+  const tail = safeText(line.slice(start), 400);
+  if (tail) output.push(tail);
+
+  return output.length ? output : [line];
+}
+
+function expandPotentialMenuLines(line: string): string[] {
+  const parts = splitCompactedMenuLine(line);
+
+  return parts
+    .map((part) => safeText(part, 420))
+    .filter(Boolean)
+    .filter((part) => {
+      const normalized = normalizeForSearch(part);
+
+      if (!normalized) return false;
+      if (normalized.includes("legenda allergeni")) return false;
+      if (normalized.includes("prodotti contrassegnati")) return false;
+      if (normalized.includes("servizio e coperto")) return false;
+
+      return true;
+    });
 }
 
 function isTechnicalWarning(value: unknown): boolean {
@@ -1119,49 +1240,55 @@ function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
   const sections: ExtractedEventMenuSection[] = [];
   let currentSection: ExtractedEventMenuSection | null = null;
 
-  for (const line of splitUsefulLines(text)) {
-    const detectedTitle = detectSectionTitle(line);
+  for (const rawLine of splitUsefulLines(text)) {
+    const expandedLines = expandPotentialMenuLines(rawLine);
 
-    if (detectedTitle) {
-      currentSection = sections.find((section) => section.title === detectedTitle) ?? {
-        title: detectedTitle,
-        items: [],
-      };
+    for (const line of expandedLines.length ? expandedLines : [rawLine]) {
+      const detectedTitle = detectSectionTitle(line);
 
-      if (!sections.includes(currentSection)) {
-        sections.push(currentSection);
+      if (detectedTitle) {
+        currentSection =
+          sections.find((section) => section.title === detectedTitle) ?? {
+            title: detectedTitle,
+            items: [],
+          };
+
+        if (!sections.includes(currentSection)) {
+          sections.push(currentSection);
+        }
+
+        continue;
       }
 
-      continue;
-    }
+      const lineLooksUseful =
+        currentSection != null
+          ? looksLikeUsefulItemInSection(line, currentSection.title)
+          : looksLikeUsefulMenuItem(line);
 
-    const lineLooksUseful =
-      currentSection != null
-        ? looksLikeUsefulItemInSection(line, currentSection.title)
-        : looksLikeUsefulMenuItem(line);
+      if (!lineLooksUseful) continue;
 
-    if (!lineLooksUseful) continue;
+      if (!currentSection) {
+        const autoSection = SECTION_ALIASES.find((section) =>
+          hasAny(line, section.hints),
+        );
 
-    if (!currentSection) {
-      const autoSection = SECTION_ALIASES.find((section) =>
-        hasAny(line, section.hints),
-      );
+        currentSection =
+          sections.find(
+            (section) => section.title === (autoSection?.title ?? "Portate"),
+          ) ?? {
+            title: autoSection?.title ?? "Portate",
+            items: [],
+          };
 
-      currentSection = sections.find(
-        (section) => section.title === (autoSection?.title ?? "Portate"),
-      ) ?? {
-        title: autoSection?.title ?? "Portate",
-        items: [],
-      };
-
-      if (!sections.includes(currentSection)) {
-        sections.push(currentSection);
+        if (!sections.includes(currentSection)) {
+          sections.push(currentSection);
+        }
       }
-    }
 
-    if (currentSection.items.length < MAX_SECTION_ITEMS) {
-      const item = cleanMenuItemLine(line);
-      if (item) currentSection.items.push(item);
+      if (currentSection.items.length < MAX_SECTION_ITEMS) {
+        const item = cleanMenuItemLine(line);
+        if (item) currentSection.items.push(item);
+      }
     }
   }
 
