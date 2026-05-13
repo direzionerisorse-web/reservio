@@ -859,7 +859,7 @@ export default function EventMenuImportReviewPage() {
     if (reviewContext.kind !== "local_menu") return payload.warnings;
 
     return payload.warnings.filter((warning) => {
-      const normalized = normalizeForSearch(warning);
+      const normalized = normalizeForContext(warning);
       return !normalized.includes("salvataggio definitivo resta manuale");
     });
   }, [payload.warnings, reviewContext.kind]);
