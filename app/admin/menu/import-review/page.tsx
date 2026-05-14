@@ -526,6 +526,33 @@ export default function RestaurantMenuImportReviewPage() {
   const coverLine = ["Carta in bozza", kindLabel(draft.kind), draft.season]
     .filter(Boolean)
     .join(" · ");
+  const totalItems = draft.sections.reduce((sum, section) => sum + section.items.length, 0);
+  const reviewSteps = [
+    {
+      icon: FileText,
+      title: "File letto",
+      text: draft.sourceFileName || "Carta creata a mano",
+      active: Boolean(draft.sourceFileName),
+    },
+    {
+      icon: ClipboardList,
+      title: "Controllo carta",
+      text: `${draft.sections.length} sezioni · ${totalItems} elementi`,
+      active: true,
+    },
+    {
+      icon: Save,
+      title: "Bozza salvata",
+      text: draft.savedAt ? "Modifiche salvate" : "Da salvare",
+      active: Boolean(draft.savedAt),
+    },
+    {
+      icon: MessageCircle,
+      title: "Pronta per invio",
+      text: "Stampa, WhatsApp o email",
+      active: totalItems > 0,
+    },
+  ];
 
   function updateDraft(patch: Partial<MenuDraft>) {
     setDraft((current) => ({ ...current, ...patch }));
@@ -899,6 +926,49 @@ export default function RestaurantMenuImportReviewPage() {
           </div>
         </section>
 
+        <section className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4 print:hidden">
+          {reviewSteps.map((step, index) => {
+            const Icon = step.icon;
+
+            return (
+              <div
+                key={step.title}
+                className={[
+                  "rounded-2xl p-4 ring-1 transition",
+                  step.active
+                    ? "bg-[#20201d] ring-stone-600"
+                    : "bg-[#171715] ring-stone-800",
+                ].join(" ")}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div
+                    className={[
+                      "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                      step.active
+                        ? "bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-400/30"
+                        : "bg-stone-800 text-stone-500",
+                    ].join(" ")}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <span
+                    className={[
+                      "rounded-full px-2.5 py-1 text-xs font-semibold",
+                      step.active
+                        ? "bg-stone-50 text-stone-950"
+                        : "bg-stone-800 text-stone-400",
+                    ].join(" ")}
+                  >
+                    {index + 1}
+                  </span>
+                </div>
+                <h2 className="mt-4 text-sm font-semibold text-stone-50">{step.title}</h2>
+                <p className="mt-1 min-h-10 text-sm leading-5 text-stone-300">{step.text}</p>
+              </div>
+            );
+          })}
+        </section>
+
         {notice ? (
           <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900 print:hidden">
             {notice}
@@ -1206,8 +1276,8 @@ export default function RestaurantMenuImportReviewPage() {
             </div>
           </section>
         ) : (
-          <section className="mx-auto mt-6 max-w-3xl rounded-2xl bg-[#f1ede6] p-8 shadow-sm ring-1 ring-stone-300 print:mt-8 print:ring-0 print:shadow-none">
-            <div className="rounded-2xl bg-[linear-gradient(135deg,#171512,#4f493f,#9b9285)] p-7 text-stone-50 print:bg-white print:p-0 print:text-slate-950">
+          <section className="mx-auto mt-6 max-w-5xl rounded-2xl bg-[#f4efe7] p-4 shadow-sm ring-1 ring-stone-300 sm:p-6 lg:p-8 print:mt-8 print:ring-0 print:shadow-none">
+            <div className="rounded-2xl bg-[linear-gradient(135deg,#171512,#4f493f,#9b9285)] p-6 text-stone-50 sm:p-8 print:bg-white print:p-0 print:text-slate-950">
               <div className="text-xs uppercase tracking-[0.14em] opacity-70">
                 {draft.logoText || "Locale"} {draft.season ? `· ${draft.season}` : ""}
               </div>
@@ -1221,22 +1291,36 @@ export default function RestaurantMenuImportReviewPage() {
                   className="mb-4 max-h-20 max-w-44 rounded-lg object-contain"
                 />
               ) : null}
-              <h2 className="mt-2 text-3xl font-semibold">{draft.name}</h2>
-              <p className="mt-2 text-sm opacity-80">{kindLabel(draft.kind)}</p>
-              {draft.note ? <p className="mt-4 text-sm opacity-70">{draft.note}</p> : null}
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+                {draft.name}
+              </h2>
+              <p className="mt-2 text-sm font-medium opacity-80">{kindLabel(draft.kind)}</p>
+              {draft.note ? (
+                <p className="mt-4 max-w-3xl text-sm leading-6 opacity-75">
+                  {draft.note}
+                </p>
+              ) : null}
             </div>
 
-            <div className="mt-6 space-y-7">
+            <div className="mt-6 space-y-5">
               {draft.sections.map((section) => (
-                <div key={`preview:${section.id}`}>
-                  <h3 className="border-b border-slate-200 pb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                    {section.title}
-                  </h3>
-                  <div className="mt-2 divide-y divide-slate-100">
+                <div
+                  key={`preview:${section.id}`}
+                  className="overflow-hidden rounded-2xl border border-stone-200 bg-[#fbf8f2] shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-3 border-b border-stone-200 bg-stone-100/70 px-4 py-3">
+                    <h3 className="text-sm font-bold uppercase tracking-[0.14em] text-stone-700">
+                      {section.title}
+                    </h3>
+                    <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-stone-500 ring-1 ring-stone-200">
+                      {section.items.length}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-stone-200">
                     {section.items.map((item, itemIndex) => (
                       <div
                         key={`preview:${item.id}`}
-                        className="flex gap-4 py-3"
+                        className="flex gap-4 px-4 py-4"
                       >
                         {draft.kind === "tasting" ? (
                           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-900 text-sm font-semibold text-stone-50">
@@ -1254,14 +1338,23 @@ export default function RestaurantMenuImportReviewPage() {
                           />
                         ) : null}
                         <div className="min-w-0 flex-1">
-                          <div className="font-semibold text-slate-950">{item.name}</div>
+                          <div className="flex gap-3">
+                            <div className="min-w-0 flex-1 text-base font-semibold leading-6 text-slate-950">
+                              {item.name}
+                            </div>
+                            <div className="shrink-0 whitespace-nowrap text-base font-bold text-stone-900">
+                              {item.price ? `${item.price} €` : ""}
+                            </div>
+                          </div>
                           {item.note ? (
-                            <div className="mt-1 text-sm text-slate-500">{item.note}</div>
+                            <div className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">
+                              {item.note}
+                            </div>
                           ) : null}
                           {(extraFields.length ? [item.producer, item.vintage, item.region] : [])
                             .filter(Boolean)
                             .length ? (
-                            <div className="mt-1 text-xs font-medium uppercase tracking-[0.08em] text-slate-400">
+                            <div className="mt-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
                               {[item.producer, item.vintage, item.region]
                                 .filter(Boolean)
                                 .join(" · ")}
@@ -1280,21 +1373,19 @@ export default function RestaurantMenuImportReviewPage() {
                             </div>
                           ) : null}
                           {item.allergens.length ? (
-                            <div className="mt-2 flex flex-wrap gap-1.5">
+                            <div className="mt-3 flex flex-wrap gap-1.5">
                               {item.allergens.map((icon) => (
                                 <span
                                   key={`${item.id}:preview:${icon}`}
                                   title={allergenLabel(icon)}
-                                  className="rounded-full bg-amber-50 px-2 py-0.5 text-sm text-amber-900 ring-1 ring-amber-200"
+                                  className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200"
                                 >
-                                  {icon}
+                                  <span>{icon}</span>
+                                  <span>{allergenLabel(icon)}</span>
                                 </span>
                               ))}
                             </div>
                           ) : null}
-                        </div>
-                        <div className="whitespace-nowrap font-semibold text-stone-800">
-                          {item.price ? `${item.price} €` : ""}
                         </div>
                       </div>
                     ))}
