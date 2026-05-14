@@ -6,17 +6,18 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
-  UtensilsCrossed,
   BadgeEuro,
-  PenSquare,
-  ExternalLink,
   CalendarRange,
-  ClipboardList,
-  Wine,
   Calculator,
-  Store,
+  ClipboardList,
+  ExternalLink,
+  PenSquare,
   Plus,
+  Store,
   Trash2,
+  UtensilsCrossed,
+  UsersRound,
+  Wine,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 import { EventMenuImportUploader } from "./_components/EventMenuImportUploader";
@@ -330,18 +331,18 @@ function MenuListButton({
       type="button"
       onClick={onClick}
       className={[
-        "w-full rounded-lg border p-3 text-left transition",
+        "w-full rounded-xl border p-3 text-left transition",
         active
-          ? "border-cyan-300/35 bg-cyan-300/[0.08]"
-          : "border-white/[0.075] bg-white/[0.025] hover:border-white/15 hover:bg-white/[0.045]",
+          ? "border-[#7d6cff]/45 bg-[#7d6cff]/12"
+          : "border-stone-700 bg-[#242421] hover:bg-[#34332f]",
       ].join(" ")}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="truncate text-sm font-semibold text-slate-50">
+          <div className="truncate text-sm font-semibold text-stone-50">
             {menu.name}
           </div>
-          <div className="mt-1 truncate text-xs text-slate-500">
+          <div className="mt-1 truncate text-xs text-stone-400">
             {menu.target}
           </div>
         </div>
@@ -355,9 +356,9 @@ function MenuListButton({
         </span>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3 text-xs">
-        <span className="text-slate-500">Esempio</span>
-        <span className="font-semibold text-slate-100">
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-stone-700 pt-3 text-xs">
+        <span className="text-stone-400">Esempio</span>
+        <span className="font-semibold text-stone-100">
           {formatEuro(sampleTotal)}
         </span>
       </div>
@@ -375,12 +376,12 @@ function DetailMetric({
   icon: JSX.Element;
 }) {
   return (
-    <div className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-4">
-      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+    <div className="rounded-xl border border-stone-700 bg-[#242421] p-4">
+      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">
         {icon}
         {label}
       </div>
-      <div className="mt-2 text-lg font-semibold text-slate-50">{value}</div>
+      <div className="mt-2 text-lg font-semibold text-stone-50">{value}</div>
     </div>
   );
 }
@@ -399,17 +400,17 @@ function MenuDetail({
   const sampleTotal = getSampleTotal(menu);
 
   return (
-    <section className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
+    <section className="rounded-2xl bg-[#151512] p-5 shadow-sm ring-1 ring-stone-700">
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-cyan-100 ring-1 ring-cyan-300/18">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[#242421] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-300 ring-1 ring-stone-700">
             <UtensilsCrossed className="h-3.5 w-3.5" />
             Menu selezionato
           </div>
-          <h2 className="mt-3 text-2xl font-semibold tracking-tight text-slate-50">
+          <h2 className="mt-3 text-2xl font-semibold tracking-tight text-stone-50">
             {menu.name}
           </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-400">
             {menu.notes}
           </p>
         </div>
@@ -419,7 +420,7 @@ function MenuDetail({
             type="button"
             onClick={onEdit}
             disabled={actionBusy}
-            className="inline-flex items-center gap-2 rounded-lg bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-100 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-55"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-4 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#34332f] disabled:cursor-not-allowed disabled:opacity-55"
           >
             <PenSquare className="h-4 w-4" />
             Modifica base
@@ -435,7 +436,7 @@ function MenuDetail({
           </button>
           <Link
             href={getBuilderHref(menu)}
-            className="inline-flex items-center gap-2 rounded-lg bg-cyan-300/10 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/16"
+            className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-white"
           >
             <PenSquare className="h-4 w-4" />
             Apri e modifica
@@ -462,13 +463,13 @@ function MenuDetail({
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_0.72fr]">
-        <div className="rounded-lg border border-white/[0.075] bg-black/10 p-4">
-          <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+        <div className="rounded-xl border border-stone-700 bg-[#242421] p-4">
+          <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">
             <ClipboardList className="h-3.5 w-3.5" />
             Portate incluse
           </div>
 
-          <ul className="space-y-2 text-sm leading-5 text-slate-300">
+          <ul className="space-y-2 text-sm leading-5 text-stone-300">
             {menu.items.map((item, idx) => (
               <li key={`${menu.id}:detail:${idx}`} className="flex gap-2">
                 <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-200/80" />
@@ -478,18 +479,18 @@ function MenuDetail({
           </ul>
         </div>
 
-        <div className="rounded-lg border border-cyan-300/14 bg-cyan-300/[0.055] p-4">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-cyan-100">
+        <div className="rounded-xl border border-[#7d6cff]/25 bg-[#7d6cff]/10 p-4">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-300">
             <Calculator className="h-3.5 w-3.5" />
             Esempio preventivo
           </div>
 
-          <div className="mt-3 space-y-2 text-sm text-slate-300">
+          <div className="mt-3 space-y-2 text-sm text-stone-300">
             <div className="flex items-center justify-between gap-3">
               <span>
                 Adulti: {menu.sampleAdults} x {formatEuro(menu.adultPrice)}
               </span>
-              <span className="font-semibold text-slate-100">
+              <span className="font-semibold text-stone-100">
                 {formatEuro(menu.sampleAdults * menu.adultPrice)}
               </span>
             </div>
@@ -499,14 +500,14 @@ function MenuDetail({
                 <span>
                   Bambini: {menu.sampleChildren} x {formatEuro(menu.childPrice)}
                 </span>
-                <span className="font-semibold text-slate-100">
+                <span className="font-semibold text-stone-100">
                   {formatEuro(menu.sampleChildren * menu.childPrice)}
                 </span>
               </div>
             ) : null}
 
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-cyan-200/10 pt-3">
-              <span className="font-semibold text-cyan-100">Totale indicativo</span>
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#7d6cff]/20 pt-3">
+              <span className="font-semibold text-stone-100">Totale indicativo</span>
               <span className="text-xl font-semibold text-white">
                 {formatEuro(sampleTotal)}
               </span>
@@ -536,13 +537,13 @@ function MenuEditor({
   }
 
   return (
-    <section className="mt-5 rounded-lg border border-cyan-300/18 bg-cyan-300/[0.045] p-5">
+    <section className="rounded-2xl bg-[#151512] p-5 shadow-sm ring-1 ring-stone-700">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-[0.08em] text-cyan-100">
+          <div className="text-xs font-semibold uppercase tracking-[0.08em] text-stone-400">
             Base menu
           </div>
-          <h2 className="mt-1 text-xl font-semibold text-slate-50">
+          <h2 className="mt-1 text-xl font-semibold text-stone-50">
             {draft.id ? "Modifica menu" : "Nuovo menu"}
           </h2>
         </div>
@@ -552,7 +553,7 @@ function MenuEditor({
             type="button"
             onClick={onCancel}
             disabled={actionBusy}
-            className="rounded-lg bg-white/[0.055] px-4 py-2 text-sm font-semibold text-slate-100 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-55"
+            className="rounded-lg bg-[#242421] px-4 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#34332f] disabled:cursor-not-allowed disabled:opacity-55"
           >
             Annulla
           </button>
@@ -560,7 +561,7 @@ function MenuEditor({
             type="button"
             onClick={onSave}
             disabled={actionBusy}
-            className="rounded-lg bg-cyan-300/12 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/18 disabled:cursor-not-allowed disabled:opacity-55"
+            className="rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-55"
           >
             {actionBusy ? "Salvataggio..." : "Salva menu"}
           </button>
@@ -569,21 +570,21 @@ function MenuEditor({
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <label className="flex flex-col gap-2">
-          <span className="text-sm text-slate-300">Nome menu</span>
+          <span className="text-sm text-stone-300">Nome menu</span>
           <input
             value={draft.name}
             onChange={(e) => setField("name", e.target.value)}
-            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+            className="rounded-lg border border-stone-600 bg-[#2b2a27] px-4 py-3 text-sm text-stone-100 outline-none placeholder:text-stone-400"
             placeholder="Es. Menu cresima famiglia Rossi"
           />
         </label>
 
         <label className="flex flex-col gap-2">
-          <span className="text-sm text-slate-300">Adatto per</span>
+          <span className="text-sm text-stone-300">Adatto per</span>
           <input
             value={draft.target}
             onChange={(e) => setField("target", e.target.value)}
-            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+            className="rounded-lg border border-stone-600 bg-[#2b2a27] px-4 py-3 text-sm text-stone-100 outline-none placeholder:text-stone-400"
             placeholder="Es. Comunioni / eventi famiglia"
           />
         </label>
@@ -591,64 +592,64 @@ function MenuEditor({
 
       <div className="mt-4 grid gap-4 md:grid-cols-4">
         <label className="flex flex-col gap-2">
-          <span className="text-sm text-slate-300">Prezzo adulto</span>
+          <span className="text-sm text-stone-300">Prezzo adulto</span>
           <input
             value={draft.adultPrice}
             onChange={(e) => setField("adultPrice", e.target.value)}
-            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none"
+            className="rounded-lg border border-stone-600 bg-[#2b2a27] px-4 py-3 text-sm text-stone-100 outline-none"
             inputMode="decimal"
           />
         </label>
 
         <label className="flex flex-col gap-2">
-          <span className="text-sm text-slate-300">Prezzo bambino</span>
+          <span className="text-sm text-stone-300">Prezzo bambino</span>
           <input
             value={draft.childPrice}
             onChange={(e) => setField("childPrice", e.target.value)}
-            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none"
+            className="rounded-lg border border-stone-600 bg-[#2b2a27] px-4 py-3 text-sm text-stone-100 outline-none"
             inputMode="decimal"
           />
         </label>
 
         <label className="flex flex-col gap-2">
-          <span className="text-sm text-slate-300">Adulti esempio</span>
+          <span className="text-sm text-stone-300">Adulti esempio</span>
           <input
             value={draft.sampleAdults}
             onChange={(e) => setField("sampleAdults", e.target.value)}
-            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none"
+            className="rounded-lg border border-stone-600 bg-[#2b2a27] px-4 py-3 text-sm text-stone-100 outline-none"
             inputMode="numeric"
           />
         </label>
 
         <label className="flex flex-col gap-2">
-          <span className="text-sm text-slate-300">Bambini esempio</span>
+          <span className="text-sm text-stone-300">Bambini esempio</span>
           <input
             value={draft.sampleChildren}
             onChange={(e) => setField("sampleChildren", e.target.value)}
-            className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none"
+            className="rounded-lg border border-stone-600 bg-[#2b2a27] px-4 py-3 text-sm text-stone-100 outline-none"
             inputMode="numeric"
           />
         </label>
       </div>
 
       <label className="mt-4 flex flex-col gap-2">
-        <span className="text-sm text-slate-300">Descrizione breve</span>
+        <span className="text-sm text-stone-300">Descrizione breve</span>
         <textarea
           value={draft.notes}
           onChange={(e) => setField("notes", e.target.value)}
           rows={3}
-          className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+          className="rounded-lg border border-stone-600 bg-[#2b2a27] px-4 py-3 text-sm text-stone-100 outline-none placeholder:text-stone-400"
           placeholder="Una proposta chiara e facile da gestire in servizio."
         />
       </label>
 
       <label className="mt-4 flex flex-col gap-2">
-        <span className="text-sm text-slate-300">Portate, una per riga</span>
+        <span className="text-sm text-stone-300">Portate, una per riga</span>
         <textarea
           value={draft.itemsText}
           onChange={(e) => setField("itemsText", e.target.value)}
           rows={7}
-          className="rounded-lg border border-white/10 bg-black/15 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+          className="rounded-lg border border-stone-600 bg-[#2b2a27] px-4 py-3 text-sm text-stone-100 outline-none placeholder:text-stone-400"
           placeholder={"Antipasto servito\nPrimo stagionale\nSecondo con contorno\nDessert"}
         />
       </label>
@@ -977,20 +978,48 @@ export default function EventsMenusPage() {
   }, [rid]);
 
   return (
-    <div className="mx-auto max-w-7xl">
-      <header className="mb-6 py-2">
+    <div className="mx-auto max-w-6xl px-4 py-5 text-stone-100 md:px-8">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href="/admin/events"
+          className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Eventi
+        </Link>
+
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/admin/events/manage"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+          >
+            <CalendarRange className="h-4 w-4" />
+            Richieste
+          </Link>
+          <Link
+            href="/admin/customers"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+          >
+            <UsersRound className="h-4 w-4" />
+            Rubrica
+          </Link>
+          <button
+            type="button"
+            onClick={openNewMenuEditor}
+            disabled={!rid || actionBusy}
+            className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-55"
+          >
+            <Plus className="h-4 w-4" />
+            Nuovo menu
+          </button>
+        </div>
+      </div>
+
+      <header className="mb-4 rounded-2xl bg-[#151512] p-5 shadow-sm ring-1 ring-stone-700 md:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <Link
-              href="/admin/events"
-              className="inline-flex items-center gap-2 rounded-lg bg-white/[0.045] px-3 py-2 text-sm font-semibold text-slate-300 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08] hover:text-slate-100"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Torna a eventi e preventivi
-            </Link>
-
-            <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.07] ring-1 ring-white/[0.1]">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#242421] ring-1 ring-stone-700">
                 {restaurantLogoUrl && !logoFailed ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -1000,47 +1029,54 @@ export default function EventsMenusPage() {
                     onError={() => setLogoFailed(true)}
                   />
                 ) : (
-                  <Store className="h-9 w-9 text-cyan-100" />
+                  <Store className="h-9 w-9 text-stone-300" />
                 )}
               </div>
 
               <div className="min-w-0">
-                <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-cyan-100 ring-1 ring-cyan-300/20">
+                <div className="inline-flex items-center gap-2 rounded-full bg-[#242421] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-300 ring-1 ring-stone-700">
                   <UtensilsCrossed className="h-3.5 w-3.5" />
                   Menu per eventi
                 </div>
 
-                <h1 className="mt-3 text-2xl font-semibold tracking-tight text-slate-50 md:text-3xl">
-                  Scegli il menu, poi costruisci il preventivo
+                <h1 className="mt-3 text-3xl font-semibold tracking-tight text-stone-50 md:text-4xl">
+                  Menu eventi e preventivi
                 </h1>
 
-                <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">
+                <p className="mt-3 max-w-3xl text-sm leading-6 text-stone-400">
                   {restaurantLoading
                     ? "Sto preparando i dati del ristorante."
-                    : `${restaurantName}: parti da una base pronta, controlla subito il valore indicativo dell’evento e poi adatta la proposta al cliente.`}
+                    : `${restaurantName}: scegli una base, agganciala a una richiesta o a un cliente, poi adatta proposta e prezzo per il preventivo.`}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={openNewMenuEditor}
-              disabled={!rid || actionBusy}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-300/10 px-4 py-3 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/22 transition hover:bg-cyan-300/16 disabled:cursor-not-allowed disabled:opacity-55"
-            >
-              <Plus className="h-4 w-4" />
-              Nuovo menu
-            </button>
-
-            <Link
-              href="/admin/events/manage"
-              className="inline-flex items-center gap-2 rounded-lg bg-white/[0.045] px-4 py-3 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08]"
-            >
-              <CalendarRange className="h-4 w-4" />
-              Agenda eventi
-            </Link>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl bg-[#242421] px-3 py-2 ring-1 ring-stone-700">
+              <div className="text-lg font-semibold text-stone-50">
+                {menusLoading ? "..." : menuLibrary.length}
+              </div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">
+                basi
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#242421] px-3 py-2 ring-1 ring-stone-700">
+              <div className="text-lg font-semibold text-stone-50">
+                {selectedMenu ? formatEuro(selectedMenu.adultPrice) : "-"}
+              </div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">
+                adulto
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#242421] px-3 py-2 ring-1 ring-stone-700">
+              <div className="text-lg font-semibold text-stone-50">
+                {selectedMenu ? selectedMenu.items.length : 0}
+              </div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">
+                voci
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1057,19 +1093,19 @@ export default function EventsMenusPage() {
         ) : null}
       </header>
 
-      <section className="grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-4">
+      <section className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <aside className="rounded-2xl bg-[#151512] p-4 shadow-sm ring-1 ring-stone-700">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
+              <div className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-400">
                 Menu pronti
               </div>
-              <h2 className="mt-1 text-lg font-semibold text-slate-50">
+              <h2 className="mt-1 text-lg font-semibold text-stone-50">
                 Scegli una base
               </h2>
             </div>
 
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.055] px-3 py-1.5 text-xs font-semibold text-slate-300 ring-1 ring-white/[0.08]">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#242421] px-3 py-1.5 text-xs font-semibold text-stone-300 ring-1 ring-stone-700">
               <Wine className="h-3.5 w-3.5" />
               {menusLoading ? "..." : menuLibrary.length}
             </div>
@@ -1079,7 +1115,7 @@ export default function EventsMenusPage() {
             type="button"
             onClick={openNewMenuEditor}
             disabled={!rid || actionBusy}
-            className="mb-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-300/10 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/20 transition hover:bg-cyan-300/15 disabled:cursor-not-allowed disabled:opacity-55"
+            className="mb-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-55"
           >
             <Plus className="h-4 w-4" />
             Crea nuova base
@@ -1104,19 +1140,33 @@ export default function EventsMenusPage() {
             ) : null}
           </div>
 
-          <div className="mt-4 rounded-lg border border-cyan-300/14 bg-cyan-300/[0.045] p-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-cyan-100">
-              <ClipboardList className="h-4 w-4" />
-              Libreria del locale
+          <div className="mt-4 rounded-xl border border-[#7d6cff]/25 bg-[#7d6cff]/10 p-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-stone-50">
+              <UsersRound className="h-4 w-4" />
+              Cliente e richiesta
             </div>
-            <p className="mt-2 text-sm leading-5 text-slate-400">
-              Queste basi ora sono salvate nel ristorante: Nora potrà leggerle,
-              aprirle e usarle per preparare preventivi più velocemente.
+            <p className="mt-2 text-sm leading-5 text-stone-400">
+              Mantieni il menu collegato alla richiesta preventivo oppure cerca
+              il cliente in rubrica prima di inviare la proposta.
             </p>
+            <div className="mt-3 grid gap-2">
+              <Link
+                href="/admin/events/manage"
+                className="inline-flex items-center justify-center rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+              >
+                Richieste preventivo
+              </Link>
+              <Link
+                href="/admin/customers"
+                className="inline-flex items-center justify-center rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+              >
+                Cerca in rubrica
+              </Link>
+            </div>
           </div>
         </aside>
 
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-4">
           {selectedMenu ? (
             <MenuDetail
               menu={selectedMenu}
@@ -1125,8 +1175,7 @@ export default function EventsMenusPage() {
               actionBusy={actionBusy}
             />
           ) : null}
-          
-        <EventMenuImportUploader restaurantId={rid} />
+          <EventMenuImportUploader restaurantId={rid} />
 
           {editingDraft ? (
             <MenuEditor
@@ -1138,32 +1187,41 @@ export default function EventsMenusPage() {
             />
           ) : null}
 
-          <section className="mt-5 rounded-lg border border-white/[0.075] bg-white/[0.025] p-5">
+          <section className="rounded-2xl bg-[#151512] p-5 shadow-sm ring-1 ring-stone-700">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-200 ring-1 ring-white/10">
+                <div className="inline-flex items-center gap-2 rounded-full bg-[#242421] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-300 ring-1 ring-stone-700">
                   <ExternalLink className="h-3.5 w-3.5" />
-                  Agenda eventi
+                  Uso per preventivo
                 </div>
 
-                <h2 className="mt-3 text-xl font-semibold text-slate-50">
-                  Quando il menu è pronto, aggancialo all’evento
+                <h2 className="mt-3 text-xl font-semibold text-stone-50">
+                  Quando il menu è pronto, usalo sulla richiesta
                 </h2>
 
-                <p className="mt-2 text-sm leading-6 text-slate-300">
-                  La proposta menu deve diventare utile anche per sala e cucina:
-                  data, pax, portate, prezzo e note devono finire nella scheda
-                  evento.
+                <p className="mt-2 text-sm leading-6 text-stone-400">
+                  La proposta deve restare collegata a cliente, data, pax e
+                  condizioni. Da qui apri le richieste aperte oppure la rubrica,
+                  senza trasformare le carte del locale in menu eventi.
                 </p>
               </div>
 
-              <Link
-                href="/admin/events/manage"
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-white/[0.055] px-4 py-3 text-sm font-semibold text-slate-100 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09]"
-              >
-                <ExternalLink className="h-4 w-4" />
-                Apri agenda
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/admin/events/manage"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-950 transition hover:bg-white"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Apri richieste
+                </Link>
+                <Link
+                  href="/admin/customers"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#242421] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#34332f]"
+                >
+                  <UsersRound className="h-4 w-4" />
+                  Rubrica clienti
+                </Link>
+              </div>
             </div>
           </section>
         </div>

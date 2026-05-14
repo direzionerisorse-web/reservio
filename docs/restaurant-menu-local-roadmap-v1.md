@@ -1,8 +1,8 @@
 # Menu del Locale / Admin Menu V1
 
 ## Stato
-- Roadmap stabile, non runtime completo.
-- Non applicare migration adesso.
+- Roadmap stabile, runtime V1 avviato.
+- Migration V1 `restaurant_menus` applicabile quando il deploy viene promosso.
 - Non forzare file a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria o listini dentro `restaurant_event_menus`.
 - Obiettivo: preparare il modulo WePAX per gestire il menu reale del locale, separato da menu eventi, preventivi e allegati.
 
@@ -15,6 +15,7 @@
 - Non tutto cio che contiene menu deve finire nei menu eventi.
 - Un menu del locale non va salvato in `restaurant_event_menus` solo perche contiene portate e prezzi.
 - Formula File Intelligence: non upload passivo. Lettura, comprensione, proposta, conferma, azione, allegato tracciato.
+- Le voci di listino identificate nel Menu del Locale dovranno poter alimentare i riordini/reparti: non aprire questo cantiere finche il salvataggio menu e la separazione eventi non sono chiusi, ma non progettare listini come dato isolato.
 
 ## Confini Modulo
 - Menu del Locale: carta reale del ristorante, aggiornata e riusabile nel servizio ordinario.
@@ -179,14 +180,15 @@ Card future:
 - Non toccare subito Nora widget o import Eventi.
 
 ## Piano V1
-1. `N.menu.local.schema.1`: schema V1 + RLS + linked type allegati.
+1. `N.menu.local.schema.1`: schema V1 + RLS + linked type allegati. Avviato con `restaurant_menus`.
 2. `N.menu.local.types.1`: tipi TS e normalizzatori DBRaw -> UI safe.
-3. `N.menu.local.api.1`: CRUD server-side tenant-safe.
+3. `N.menu.local.api.1`: CRUD server-side tenant-safe. Avviato con `GET/POST /api/admin/menu`.
 4. `N.menu.local.page.1`: pagina `/admin/menu` sobria e operativa.
 5. `N.menu.local.import.1`: API import dedicata.
 6. `N.menu.local.review.1`: pagina `/admin/menu/import-review`.
 7. `N.menu.local.nora.1`: Nora propone la destinazione corretta senza forzare Eventi.
 8. `N.menu.local.quote_bridge.1`: usa carta/menu come base per preventivo evento.
+9. `N.menu.local.reorder_bridge.1`: collega le voci listino/articoli riconosciuti ai riordini di reparto senza inventare FK; prima leggere le tabelle reali `ops_reorder_deliveries` e il modello riordini disponibile.
 
 ## Vincoli Vivi
 - Patch minima.
