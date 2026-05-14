@@ -79,6 +79,13 @@ type CopiedCustomer = {
   copiedAt?: string;
 };
 
+type CustomerOption = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+};
+
 const EVENT_QUOTE_CUSTOMER_CLIPBOARD_KEY =
   "wepax:event-quote-customer-clipboard:v1";
 
@@ -276,6 +283,36 @@ function normalizeCopiedCustomer(value: unknown): CopiedCustomer | null {
   };
 }
 
+function normalizeCustomerOption(value: unknown): CustomerOption | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const source = value as Record<string, unknown>;
+  const id = safeText(source.id);
+  const fullName = safeText(source.full_name);
+  const firstName = safeText(source.first_name);
+  const lastName = safeText(source.last_name);
+  const name =
+    safeText(source.name) ||
+    fullName ||
+    [firstName, lastName].filter(Boolean).join(" ").trim();
+
+  if (!id || !name) return null;
+
+  return {
+    id,
+    name,
+    phone: safeText(source.phone),
+    email: safeText(source.email),
+  };
+}
+
+function normalizeSearch(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 function isDateKey(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T12:00:00`);
@@ -470,6 +507,8 @@ export default function AdminEventsNewPage() {
   const [areasLoading, setAreasLoading] = useState(false);
   const [areasError, setAreasError] = useState<string | null>(null);
   const [copiedCustomer, setCopiedCustomer] = useState<CopiedCustomer | null>(null);
+  const [customerOptions, setCustomerOptions] = useState<CustomerOption[]>([]);
+  const [customersLoading, setCustomersLoading] = useState(false);
 
   useEffect(() => {
     if (!requestedDateIsValid) return;
@@ -554,6 +593,70 @@ export default function AdminEventsNewPage() {
     if (!form.preferredAreaId) return null;
     return areas.find((area) => area.id === form.preferredAreaId) ?? null;
   }, [areas, form.preferredAreaId]);
+
+  const customerMatches = useMemo(() => {
+    const query = normalizeSearch([form.fullName, form.phone, form.email].join(" "));
+    if (query.length < 2) return [];
+
+    return customerOptions
+      .filter((customer) => {
+        const haystack = normalizeSearch(
+          [customer.name, customer.phone, customer.email].join(" "),
+        );
+        return haystack.includes(query) || query.includes(haystack);
+      })
+      .slice(0, 6);
+  }, [customerOptions, form.email, form.fullName, form.phone]);
+
+  const selectedCustomerName = useMemo(() => {
+    if (!form.customerId) return "";
+    return (
+      customerOptions.find((customer) => customer.id === form.customerId)?.name ||
+      form.fullName
+    );
+  }, [customerOptions, form.customerId, form.fullName]);
+
+  useEffect(() => {
+    let alive = true;
+
+    async function loadCustomers() {
+      if (!rid) {
+        if (alive) setCustomerOptions([]);
+        return;
+      }
+
+      setCustomersLoading(true);
+
+      try {
+        const { data, error } = await supabase
+          .from("customers")
+          .select("id,name,full_name,first_name,last_name,phone,email")
+          .eq("restaurant_id", rid)
+          .order("name", { ascending: true })
+          .limit(500);
+
+        if (error) throw error;
+
+        const next = Array.isArray(data)
+          ? data
+              .map((item) => normalizeCustomerOption(item))
+              .filter((item): item is CustomerOption => item !== null)
+          : [];
+
+        if (alive) setCustomerOptions(next);
+      } catch {
+        if (alive) setCustomerOptions([]);
+      } finally {
+        if (alive) setCustomersLoading(false);
+      }
+    }
+
+    void loadCustomers();
+
+    return () => {
+      alive = false;
+    };
+  }, [rid]);
 
   useEffect(() => {
     let alive = true;
@@ -640,7 +743,25 @@ export default function AdminEventsNewPage() {
   }, [locked, form, calculatedGuests]);
 
   const updateForm = <K extends keyof FormState>(key: K, value: FormState[K]) => {
-    setForm((old) => ({ ...old, [key]: value }));
+    setForm((old) => ({
+      ...old,
+      ...(key === "fullName" || key === "phone" || key === "email"
+        ? { customerId: "" }
+        : {}),
+      [key]: value,
+    }));
+    setSavedName(null);
+    setError(null);
+  };
+
+  const selectCustomer = (customer: CustomerOption) => {
+    setForm((old) => ({
+      ...old,
+      customerId: customer.id,
+      fullName: customer.name || old.fullName,
+      phone: customer.phone || old.phone,
+      email: customer.email || old.email,
+    }));
     setSavedName(null);
     setError(null);
   };
@@ -905,7 +1026,31 @@ export default function AdminEventsNewPage() {
 
             {form.customerId ? (
               <div className="mt-4 rounded-2xl border border-emerald-300/18 bg-emerald-300/[0.07] px-4 py-3 text-sm font-semibold text-emerald-100">
-                Cliente collegato dalla rubrica.
+                Cliente collegato: {selectedCustomerName || "scheda rubrica"}.
+              </div>
+            ) : customerMatches.length ? (
+              <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 p-3">
+                <div className="mb-2 text-xs font-black uppercase tracking-[0.14em] text-slate-500">
+                  Trovati in rubrica
+                </div>
+                <div className="grid gap-2 md:grid-cols-2">
+                  {customerMatches.map((customer) => (
+                    <button
+                      key={customer.id}
+                      type="button"
+                      onClick={() => selectCustomer(customer)}
+                      className="rounded-xl border border-white/10 bg-white/[0.045] px-3 py-2 text-left transition hover:border-cyan-300/30 hover:bg-cyan-300/[0.08]"
+                    >
+                      <span className="block text-sm font-black text-slate-100">
+                        {customer.name}
+                      </span>
+                      <span className="mt-1 block truncate text-xs text-slate-400">
+                        {[customer.phone, customer.email].filter(Boolean).join(" · ") ||
+                          "Contatto da completare"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : copiedCustomer ? (
               <div className="mt-4 rounded-2xl border border-emerald-300/14 bg-emerald-300/[0.045] px-4 py-3 text-sm text-emerald-50">
@@ -913,8 +1058,9 @@ export default function AdminEventsNewPage() {
               </div>
             ) : (
               <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-400">
-                Cliente non collegato: la richiesta resta salvata con nome e
-                contatto inseriti.
+                {customersLoading
+                  ? "Carico la rubrica clienti..."
+                  : "Scrivi nome, telefono o email: se il cliente è in rubrica lo scegli qui senza uscire dalla pagina."}
               </div>
             )}
           </section>
@@ -951,7 +1097,7 @@ export default function AdminEventsNewPage() {
 
               {form.customerId ? (
                 <div className="md:col-span-2 rounded-2xl border border-emerald-300/16 bg-emerald-300/[0.055] px-4 py-3 text-sm font-semibold text-emerald-100">
-                  Scheda cliente collegata: {form.fullName || "cliente da rubrica"}.
+                  Scheda cliente collegata: {selectedCustomerName || form.fullName || "cliente da rubrica"}.
                 </div>
               ) : null}
 
