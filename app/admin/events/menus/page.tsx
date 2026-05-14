@@ -7,7 +7,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   BadgeEuro,
-  CalendarRange,
   Calculator,
   ClipboardList,
   ExternalLink,
@@ -275,19 +274,17 @@ function normalizeApiMenu(value: unknown): MenuTemplate | null {
   };
 }
 
-function getBuilderHref(menu: MenuTemplate) {
+function getQuoteHref(menu: MenuTemplate) {
   const qp = new URLSearchParams();
-  qp.set("template", menu.id);
-  qp.set("mode", "custom");
-  qp.set("adultPrice", String(menu.adultPrice));
-  qp.set("childPrice", String(menu.childPrice));
-  qp.set("adults", String(menu.sampleAdults));
-  qp.set("children", String(menu.sampleChildren));
   qp.set("menuName", menu.name);
-  qp.set("menuNotes", menu.notes);
-  qp.set("items", menu.items.join("\n"));
+  qp.set("menuAdultPrice", String(menu.adultPrice));
+  qp.set("menuChildPrice", String(menu.childPrice));
+  qp.set(
+    "menuNotes",
+    [menu.notes, "", "Portate:", ...menu.items.map((item) => `- ${item}`)].join("\n"),
+  );
 
-  return `/admin/events/menus/builder?${qp.toString()}`;
+  return `/admin/events/new?${qp.toString()}`;
 }
 
 function resolveRestaurantDisplayName(profile: RestaurantProfile | null) {
@@ -435,11 +432,11 @@ function MenuDetail({
             Elimina
           </button>
           <Link
-            href={getBuilderHref(menu)}
+            href={getQuoteHref(menu)}
             className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-white"
           >
-            <PenSquare className="h-4 w-4" />
-            Apri e modifica
+            <Plus className="h-4 w-4" />
+            Usa in preventivo
           </Link>
         </div>
       </div>
@@ -990,24 +987,17 @@ export default function EventsMenusPage() {
 
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/admin/events/manage"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+            href={selectedMenu ? getQuoteHref(selectedMenu) : "/admin/events/new"}
+            className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-950 hover:bg-white"
           >
-            <CalendarRange className="h-4 w-4" />
-            Richieste
-          </Link>
-          <Link
-            href="/admin/customers"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
-          >
-            <UsersRound className="h-4 w-4" />
-            Rubrica
+            <Plus className="h-4 w-4" />
+            Usa in preventivo
           </Link>
           <button
             type="button"
             onClick={openNewMenuEditor}
             disabled={!rid || actionBusy}
-            className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-55"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f] disabled:cursor-not-allowed disabled:opacity-55"
           >
             <Plus className="h-4 w-4" />
             Nuovo menu
@@ -1143,24 +1133,18 @@ export default function EventsMenusPage() {
           <div className="mt-4 rounded-xl border border-[#7d6cff]/25 bg-[#7d6cff]/10 p-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-stone-50">
               <UsersRound className="h-4 w-4" />
-              Cliente e richiesta
+              Preventivo
             </div>
             <p className="mt-2 text-sm leading-5 text-stone-400">
-              Mantieni il menu collegato alla richiesta preventivo oppure cerca
-              il cliente in rubrica prima di inviare la proposta.
+              Parti dal menu selezionato e apri una richiesta già pronta per
+              inserire o collegare il cliente.
             </p>
             <div className="mt-3 grid gap-2">
               <Link
-                href="/admin/events/manage"
-                className="inline-flex items-center justify-center rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+                href={selectedMenu ? getQuoteHref(selectedMenu) : "/admin/events/new"}
+                className="inline-flex items-center justify-center rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-950 hover:bg-white"
               >
-                Richieste preventivo
-              </Link>
-              <Link
-                href="/admin/customers"
-                className="inline-flex items-center justify-center rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
-              >
-                Cerca in rubrica
+                Usa in preventivo
               </Link>
             </div>
           </div>
@@ -1200,26 +1184,19 @@ export default function EventsMenusPage() {
                 </h2>
 
                 <p className="mt-2 text-sm leading-6 text-stone-400">
-                  La proposta deve restare collegata a cliente, data, pax e
-                  condizioni. Da qui apri le richieste aperte oppure la rubrica,
-                  senza trasformare le carte del locale in menu eventi.
+                  Apro un nuovo preventivo con questo menu già inserito. Nella
+                  scheda scegli il cliente, oppure inserisci un nuovo contatto
+                  con data, pax e condizioni.
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-2">
                 <Link
-                  href="/admin/events/manage"
+                  href={selectedMenu ? getQuoteHref(selectedMenu) : "/admin/events/new"}
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-950 transition hover:bg-white"
                 >
                   <ExternalLink className="h-4 w-4" />
-                  Apri richieste
-                </Link>
-                <Link
-                  href="/admin/customers"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#242421] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#34332f]"
-                >
-                  <UsersRound className="h-4 w-4" />
-                  Rubrica clienti
+                  Usa in preventivo
                 </Link>
               </div>
             </div>

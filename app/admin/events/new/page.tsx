@@ -173,8 +173,10 @@ const EVENT_TYPES = [
   "Altro",
 ];
 
-function safeText(value: unknown) {
-  return String(value || "").trim();
+function safeText(value: unknown, max = 500) {
+  return String(value || "")
+    .trim()
+    .slice(0, Math.max(0, max));
 }
 
 function numberFromText(value: string) {
@@ -391,6 +393,10 @@ export default function AdminEventsNewPage() {
   const searchParams = useSearchParams();
   const requestedDate = safeText(searchParams.get("date"));
   const requestedDateIsValid = isDateKey(requestedDate);
+  const requestedMenuName = safeText(searchParams.get("menuName"));
+  const requestedMenuAdultPrice = safeText(searchParams.get("menuAdultPrice"));
+  const requestedMenuChildPrice = safeText(searchParams.get("menuChildPrice"));
+  const requestedMenuNotes = safeText(searchParams.get("menuNotes"), 2_000);
 
   const restaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId ||
@@ -418,6 +424,31 @@ export default function AdminEventsNewPage() {
       return { ...old, preferredDate: requestedDate };
     });
   }, [requestedDate, requestedDateIsValid]);
+
+  useEffect(() => {
+    if (
+      !requestedMenuName &&
+      !requestedMenuAdultPrice &&
+      !requestedMenuChildPrice &&
+      !requestedMenuNotes
+    ) {
+      return;
+    }
+
+    setForm((old) => ({
+      ...old,
+      menuTemplateId: "",
+      menuName: requestedMenuName || old.menuName,
+      menuAdultPrice: requestedMenuAdultPrice || old.menuAdultPrice,
+      menuChildPrice: requestedMenuChildPrice || old.menuChildPrice,
+      menuNotes: requestedMenuNotes || old.menuNotes,
+    }));
+  }, [
+    requestedMenuName,
+    requestedMenuAdultPrice,
+    requestedMenuChildPrice,
+    requestedMenuNotes,
+  ]);
 
   const adults = numberFromText(form.adults);
   const children = numberFromText(form.children);
