@@ -106,6 +106,7 @@ sourceFile?: EventMenuImportSourceFile | null;
 
 type EventMenuImportUploaderProps = {
   restaurantId: string;
+  context?: "event" | "restaurant";
 };
 
 function safeText(value: unknown) {
@@ -156,10 +157,12 @@ function confidenceLabel(value: unknown) {
 function ImportResultCard({
   result,
   restaurantId,
+  allowEventSave,
   onSaved,
 }: {
   result: EventMenuImportApiResponse;
   restaurantId: string;
+  allowEventSave: boolean;
   onSaved: () => void;
 }) {
   const review = result.review ?? {};
@@ -402,7 +405,7 @@ function ImportResultCard({
           {review.operationalAdvice}
         </div>
       ) : null}
-            {draft ? (
+      {draft && allowEventSave ? (
         <div className="mt-4 flex flex-col gap-3 rounded-lg border border-emerald-300/16 bg-emerald-300/[0.055] p-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="text-sm font-semibold text-emerald-100">
@@ -443,12 +446,14 @@ function ImportResultCard({
 
 export function EventMenuImportUploader({
   restaurantId,
+  context = "event",
 }: EventMenuImportUploaderProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<EventMenuImportApiResponse | null>(null);
+  const restaurantContext = context === "restaurant";
 
   async function uploadFile() {
     if (!restaurantId || busy) return;
@@ -527,21 +532,24 @@ export function EventMenuImportUploader({
   }
 
   return (
-    <section className="rounded-lg border border-cyan-300/14 bg-cyan-300/[0.045] p-5">
+    <section className="rounded-2xl border border-stone-700 bg-[#151512] p-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
           <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-cyan-100 ring-1 ring-cyan-300/18">
             <UploadCloud className="h-3.5 w-3.5" />
-            Importa da file
+            {restaurantContext ? "Leggi carta" : "Importa da file"}
           </div>
 
           <h2 className="mt-3 text-xl font-semibold tracking-tight text-slate-50">
-            Leggi un menu, un listino o un preventivo
+            {restaurantContext
+              ? "Da file a bozza da rivedere"
+              : "Leggi un menu, un listino o un preventivo"}
           </h2>
 
           <p className="mt-2 text-sm leading-6 text-slate-400">
-            Carica PDF, Word, Excel o TXT. Il file viene solo letto e preparato:
-            non salvo nulla nella libreria finché non confermi.
+            {restaurantContext
+              ? "Carica PDF, Word, Excel o TXT. Nora legge il file e apre una bozza: controlli, correggi e poi decidi cosa usare."
+              : "Carica PDF, Word, Excel o TXT. Il file viene solo letto e preparato: non salvo nulla nella libreria finché non confermi."}
           </p>
         </div>
 
@@ -580,7 +588,7 @@ export function EventMenuImportUploader({
             ) : (
               <ExternalLink className="h-4 w-4" />
             )}
-            {busy ? "Lettura..." : "Leggi file"}
+            {busy ? "Lettura..." : restaurantContext ? "Apri revisione" : "Leggi file"}
           </button>
         </div>
       </div>
@@ -610,6 +618,7 @@ export function EventMenuImportUploader({
         <ImportResultCard
           result={result}
           restaurantId={restaurantId}
+          allowEventSave={!restaurantContext}
           onSaved={() => {
             setSelectedFile(null);
             setResult(null);

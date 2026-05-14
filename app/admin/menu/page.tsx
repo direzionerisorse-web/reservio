@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
+  CalendarDays,
   ClipboardList,
   FileText,
   GlassWater,
   Plus,
   Printer,
   Send,
+  Star,
   UtensilsCrossed,
   Wine,
 } from "lucide-react";
@@ -39,41 +41,71 @@ type ImportPayload = {
 
 const MENU_TYPES = [
   {
-    title: "Carta del locale",
-    body: "Piatti, sezioni, prezzi e note da usare nel servizio ordinario.",
+    title: "Del locale",
+    body: "Piatti, sezioni, prezzi e note del servizio ordinario.",
     icon: UtensilsCrossed,
     href: "/admin/menu/import-review?mode=manual&kind=food",
   },
   {
+    title: "Degustazione",
+    body: "Portate in sequenza, prezzi e note per percorsi guidati.",
+    icon: Star,
+    href: "/admin/menu/import-review?mode=manual&kind=tasting",
+  },
+  {
+    title: "Del giorno",
+    body: "Proposte giornaliere, fuori carta e categorie rapide.",
+    icon: CalendarDays,
+    href: "/admin/menu/import-review?mode=manual&kind=daily",
+  },
+  {
     title: "Carta vini",
-    body: "Bottiglie, calici, cantine, annate e prezzi separati dal menu eventi.",
+    body: "Bottiglie, calici, cantine, annate e prezzi.",
     icon: Wine,
     href: "/admin/menu/import-review?mode=manual&kind=wine",
   },
   {
-    title: "Cocktail e bevande",
-    body: "Drink, aperitivi, caffetteria, analcolici e listini bar.",
+    title: "Cocktail",
+    body: "Famiglie cocktail, signature, classici e aperitivi.",
     icon: GlassWater,
     href: "/admin/menu/import-review?mode=manual&kind=cocktail",
+  },
+  {
+    title: "Bevande",
+    body: "Acqua, bibite, caffetteria, analcolici e bar.",
+    icon: GlassWater,
+    href: "/admin/menu/import-review?mode=manual&kind=beverage",
+  },
+  {
+    title: "Dessert",
+    body: "Dolci, descrizioni, allergeni e prezzi.",
+    icon: FileText,
+    href: "/admin/menu/import-review?mode=manual&kind=dessert",
+  },
+  {
+    title: "Listino",
+    body: "Prezzi e voci di servizio senza struttura evento.",
+    icon: ClipboardList,
+    href: "/admin/menu/import-review?mode=manual&kind=price_list",
   },
 ];
 
 const QUICK_ACTIONS = [
   {
-    title: "Importa una carta",
-    body: "Apri la revisione per un file letto da Nora o caricato dal locale.",
+    title: "Importa da file",
+    body: "Leggi una carta o un listino e apri la revisione.",
     href: "#importa-file",
     icon: FileText,
   },
   {
     title: "Crea a mano",
-    body: "Prepara una nuova carta partendo da sezioni e voci vuote.",
+    body: "Parti da una carta vuota e scegli il tipo.",
     href: "/admin/menu/import-review?mode=manual",
     icon: Plus,
   },
   {
-    title: "Stampa o invia",
-    body: "Funzioni pronte nella revisione: stampa, invio e bozza locale.",
+    title: "Stampa e invia",
+    body: "Apri la bozza per stampa, WhatsApp o email.",
     href: "/admin/menu/import-review",
     icon: Printer,
   },
@@ -116,144 +148,99 @@ export default function AdminMenuPage() {
     "";
 
   return (
-    <main className="min-h-screen bg-[#05070d] px-4 py-6 text-slate-100 md:px-8">
-      <div className="mx-auto max-w-7xl">
-        <section className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[radial-gradient(circle_at_top_left,rgba(45,212,191,0.16),transparent_34%),linear-gradient(135deg,rgba(15,23,42,0.98),rgba(2,6,23,0.96))] p-6 shadow-[0_30px_120px_rgba(0,0,0,0.35)] md:p-8">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-100 ring-1 ring-cyan-300/18">
-                <UtensilsCrossed className="h-3.5 w-3.5" />
-                Menu del locale
-              </div>
-              <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white md:text-5xl">
-                Carte e listini
-              </h1>
-              <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-300 md:text-base">
-                Qui tieni separate le carte del locale dai menu eventi: cibo,
-                vini, cocktail, bevande, dessert e listini da rivedere.
-              </p>
-            </div>
-
+    <main className="min-h-screen bg-[#0b0c0a] px-4 py-5 text-stone-100 md:px-8">
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/admin"
+            className="inline-flex items-center rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+          >
+            ← Menu
+          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="#importa-file"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+            >
+              <FileText className="h-4 w-4" />
+              Importa
+            </Link>
             <Link
               href="/admin/menu/import-review?mode=manual"
-              className="inline-flex w-fit items-center gap-2 rounded-2xl bg-cyan-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200"
+              className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-950 hover:bg-white"
             >
               <Plus className="h-4 w-4" />
               Nuova carta
             </Link>
           </div>
-        </section>
+        </div>
 
-        <section className="mt-6 grid gap-4 lg:grid-cols-3">
-          {MENU_TYPES.map((item) => {
-            const Icon = item.icon;
+        <section className="overflow-hidden rounded-2xl bg-[#151512] p-5 shadow-sm ring-1 ring-stone-700 md:p-6">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#242421] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-300 ring-1 ring-stone-700">
+                <UtensilsCrossed className="h-3.5 w-3.5" />
+                Menu del locale
+              </div>
+              <h1 className="mt-4 text-3xl font-semibold tracking-tight text-stone-50 md:text-4xl">
+                Carte, listini e bozze
+              </h1>
+              <p className="mt-3 max-w-3xl text-sm leading-6 text-stone-400 md:text-base">
+                Da qui prepari le carte del locale: Nora legge i file, propone
+                una bozza, tu confermi e poi stampi o invii. I menu eventi
+                restano separati.
+              </p>
+            </div>
 
-            return (
-              <Link
-                key={item.title}
-                href={item.href}
-                className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5 transition hover:border-cyan-300/25 hover:bg-white/[0.07]"
-              >
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-300/10 text-cyan-100 ring-1 ring-cyan-300/18">
-                  <Icon className="h-5 w-5" />
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-[#242421] px-3 py-2 ring-1 ring-stone-700">
+                <div className="text-lg font-semibold text-stone-50">
+                  {MENU_TYPES.length}
                 </div>
-                <h2 className="mt-4 text-xl font-semibold text-white">
-                  {item.title}
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-slate-400">
-                  {item.body}
-                </p>
-              </Link>
-            );
-          })}
-        </section>
-
-        <section id="importa-file" className="mt-6 scroll-mt-6">
-          {restaurantId ? (
-            <EventMenuImportUploader restaurantId={restaurantId} />
-          ) : (
-            <div className="rounded-3xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-amber-50">
-              Seleziona il ristorante prima di caricare una carta o un listino.
-            </div>
-          )}
-        </section>
-
-        <section className="mt-6 grid gap-4 lg:grid-cols-[1fr_360px]">
-          <div className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
-              <ClipboardList className="h-3.5 w-3.5" />
-              Libreria carte
-            </div>
-            {savedDraft ? (
-              <div className="mt-4 rounded-2xl border border-white/[0.08] bg-white/[0.045] p-4">
-                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                  <div>
-                    <h2 className="text-2xl font-semibold text-white">
-                      {savedDraft.name || "Carta in bozza"}
-                    </h2>
-                    <p className="mt-2 text-sm leading-6 text-slate-400">
-                      {savedDraft.season ? `${savedDraft.season} · ` : ""}
-                      {draftItemsCount} {draftItemsCount === 1 ? "voce" : "voci"}
-                      {savedDraft.sourceFileName ? ` · da ${savedDraft.sourceFileName}` : ""}
-                    </p>
-                  </div>
-                  <Link
-                    href="/admin/menu/import-review"
-                    className="inline-flex w-fit items-center gap-2 rounded-2xl bg-cyan-300 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200"
-                  >
-                    Apri bozza
-                  </Link>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">
+                  tipi
                 </div>
               </div>
-            ) : (
-              <>
-                <h2 className="mt-3 text-2xl font-semibold text-white">
-                  Nessuna carta salvata nel database
-                </h2>
-                <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-                  Le carte importate da Nora o caricate qui restano disponibili
-                  come bozze di revisione. Il salvataggio definitivo arrivera con
-                  le tabelle dedicate al Menu del Locale.
-                </p>
-              </>
-            )}
-
-            {importTitle ? (
-              <div className="mt-4 rounded-2xl border border-cyan-300/15 bg-cyan-300/[0.07] p-4">
-                <div className="text-sm font-semibold text-cyan-50">
-                  Ultimo file letto
+              <div className="rounded-xl bg-[#242421] px-3 py-2 ring-1 ring-stone-700">
+                <div className="text-lg font-semibold text-stone-50">
+                  {savedDraft ? "1" : "0"}
                 </div>
-                <p className="mt-1 text-sm leading-6 text-cyan-100/80">
-                  {importTitle}
-                </p>
-                <Link
-                  href="/admin/menu/import-review"
-                  className="mt-3 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-200"
-                >
-                  Apri revisione
-                </Link>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">
+                  bozza
+                </div>
               </div>
-            ) : null}
+              <div className="rounded-xl bg-[#242421] px-3 py-2 ring-1 ring-stone-700">
+                <div className="text-lg font-semibold text-stone-50">
+                  {importTitle ? "1" : "0"}
+                </div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">
+                  file
+                </div>
+              </div>
+            </div>
           </div>
+        </section>
 
-          <aside className="rounded-3xl border border-white/[0.08] bg-white/[0.035] p-5">
-            <div className="space-y-3">
-              {QUICK_ACTIONS.map((action) => {
-                const Icon = action.icon;
+        <section className="mt-4 grid gap-4 lg:grid-cols-[260px_1fr]">
+          <aside className="rounded-2xl bg-[#151512] p-4 shadow-sm ring-1 ring-stone-700">
+            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-400">
+              Tipo carta
+            </div>
+            <div className="mt-3 space-y-2">
+              {MENU_TYPES.map((item) => {
+                const Icon = item.icon;
 
                 return (
                   <Link
-                    key={action.title}
-                    href={action.href}
-                    className="flex gap-3 rounded-2xl bg-white/[0.045] p-4 ring-1 ring-white/[0.07] transition hover:bg-white/[0.08]"
+                    key={item.title}
+                    href={item.href}
+                    className="flex items-start gap-3 rounded-xl bg-[#242421] px-3 py-2.5 text-sm text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#34332f]"
                   >
-                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-cyan-100" />
-                    <span>
-                      <span className="block text-sm font-semibold text-white">
-                        {action.title}
-                      </span>
-                      <span className="mt-1 block text-xs leading-5 text-slate-400">
-                        {action.body}
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-stone-300" />
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{item.title}</span>
+                      <span className="mt-1 block text-xs leading-5 text-stone-400">
+                        {item.body}
                       </span>
                     </span>
                   </Link>
@@ -261,12 +248,126 @@ export default function AdminMenuPage() {
               })}
             </div>
 
-            <div className="mt-5 rounded-2xl border border-cyan-300/15 bg-cyan-300/[0.07] p-4 text-sm leading-6 text-cyan-50">
-              <Send className="mb-3 h-4 w-4" />
-              Nora portera qui carte vini, cocktail, menu alla carta e listini,
-              senza infilarli nella libreria eventi.
+            <div className="mt-6 text-xs font-semibold uppercase tracking-[0.12em] text-stone-400">
+              Azioni
+            </div>
+            <div className="mt-3 space-y-2">
+              {QUICK_ACTIONS.map((action) => {
+                const Icon = action.icon;
+
+                return (
+                  <Link
+                    key={action.title}
+                    href={action.href}
+                    className="flex gap-3 rounded-xl bg-[#191917] p-3 text-sm text-stone-300 ring-1 ring-stone-700 transition hover:bg-[#252420]"
+                  >
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-stone-300" />
+                    <span>
+                      <span className="block font-semibold text-stone-100">
+                        {action.title}
+                      </span>
+                      <span className="mt-1 block text-xs leading-5 text-stone-400">
+                        {action.body}
+                      </span>
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
           </aside>
+
+          <div className="min-w-0 space-y-4">
+            <section id="importa-file" className="scroll-mt-6">
+              {restaurantId ? (
+                <EventMenuImportUploader restaurantId={restaurantId} context="restaurant" />
+              ) : (
+                <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-amber-50">
+                  Seleziona il ristorante prima di caricare una carta o un listino.
+                </div>
+              )}
+            </section>
+
+            <section className="grid gap-4 xl:grid-cols-[1fr_320px]">
+              <div className="rounded-2xl bg-[#151512] p-5 shadow-sm ring-1 ring-stone-700">
+                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-stone-400">
+                  <ClipboardList className="h-3.5 w-3.5" />
+                  Bozze del locale
+                </div>
+                {savedDraft ? (
+                  <div className="mt-4 rounded-xl border border-stone-700 bg-[#242421] p-4">
+                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                      <div>
+                        <h2 className="text-2xl font-semibold text-stone-50">
+                          {savedDraft.name || "Carta in bozza"}
+                        </h2>
+                        <p className="mt-2 text-sm leading-6 text-stone-400">
+                          {savedDraft.season ? `${savedDraft.season} · ` : ""}
+                          {draftItemsCount} {draftItemsCount === 1 ? "voce" : "voci"}
+                          {savedDraft.sourceFileName ? ` · da ${savedDraft.sourceFileName}` : ""}
+                        </p>
+                      </div>
+                      <Link
+                        href="/admin/menu/import-review"
+                        className="inline-flex w-fit items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-white"
+                      >
+                        Apri bozza
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <h2 className="mt-3 text-2xl font-semibold text-stone-50">
+                      Nessuna bozza salvata
+                    </h2>
+                    <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-400">
+                      Importa un file o crea una carta a mano. La revisione resta
+                      separata dai menu eventi finché non decidi tu come usarla.
+                    </p>
+                  </>
+                )}
+
+                {importTitle ? (
+                  <div className="mt-4 rounded-xl border border-[#7d6cff]/25 bg-[#7d6cff]/10 p-4">
+                    <div className="text-sm font-semibold text-stone-50">
+                      Ultimo file letto
+                    </div>
+                    <p className="mt-1 text-sm leading-6 text-stone-300">
+                      {importTitle}
+                    </p>
+                    <Link
+                      href="/admin/menu/import-review"
+                      className="mt-3 inline-flex items-center gap-2 rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-950 hover:bg-white"
+                    >
+                      Apri revisione
+                    </Link>
+                  </div>
+                ) : null}
+              </div>
+
+              <aside className="rounded-2xl bg-[#151512] p-5 shadow-sm ring-1 ring-stone-700">
+                <div className="inline-flex items-center gap-2 rounded-full bg-[#242421] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-300 ring-1 ring-stone-700">
+                  <Send className="h-3.5 w-3.5" />
+                  Menu eventi
+                </div>
+                <h2 className="mt-3 text-xl font-semibold text-stone-50">
+                  Separati dai listini
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-stone-400">
+                  I menu per preventivi, clienti e richieste evento restano nel
+                  flusso eventi. Il prossimo step li renderà più puliti, senza
+                  confonderli con le carte del locale.
+                </p>
+                <div className="mt-4 grid gap-2">
+                  <Link
+                    href="/admin/events/menus"
+                    className="inline-flex items-center justify-center rounded-lg bg-[#242421] px-4 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#34332f]"
+                  >
+                    Apri menu eventi
+                  </Link>
+                </div>
+              </aside>
+            </section>
+          </div>
         </section>
       </div>
     </main>
