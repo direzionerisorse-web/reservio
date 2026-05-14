@@ -19,6 +19,10 @@ import {
   UtensilsCrossed,
   Wine,
 } from "lucide-react";
+import {
+  groupReorderCandidates,
+  inferReorderCandidatesFromMenu,
+} from "@/lib/reorders/menu-reorder-candidates";
 import { useRestaurantStore } from "@/lib/store";
 
 type MenuKind =
@@ -557,6 +561,12 @@ export default function RestaurantMenuImportReviewPage() {
     .filter(Boolean)
     .join(" · ");
   const totalItems = draft.sections.reduce((sum, section) => sum + section.items.length, 0);
+  const reorderCandidateGroups = groupReorderCandidates(
+    inferReorderCandidatesFromMenu({
+      kind: draft.kind,
+      sections: draft.sections,
+    }),
+  );
   const reviewSteps = [
     {
       icon: FileText,
@@ -1167,6 +1177,53 @@ export default function RestaurantMenuImportReviewPage() {
                       ) : null}
                     </div>
                   ) : null}
+                  <div className="mt-4 rounded-xl border border-stone-700 bg-[#242421] p-3">
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <div className="text-sm font-semibold text-stone-100">
+                          Possibili articoli per riordino
+                        </div>
+                        <div className="mt-1 text-xs leading-5 text-stone-400">
+                          Solo articoli chiari: piatti e portate restano fuori.
+                        </div>
+                      </div>
+                      <span className="mt-2 inline-flex w-fit rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-950 sm:mt-0">
+                        {reorderCandidateGroups.reduce(
+                          (sum, group) => sum + group.items.length,
+                          0,
+                        )}
+                      </span>
+                    </div>
+                    {reorderCandidateGroups.length ? (
+                      <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                        {reorderCandidateGroups.map((group) => (
+                          <div
+                            key={group.key}
+                            className="rounded-lg border border-stone-700 bg-[#1f1f1d] p-3"
+                          >
+                            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-300">
+                              {group.label}
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {group.items.slice(0, 8).map((item) => (
+                                <span
+                                  key={`${group.key}:${item.itemLabel}`}
+                                  title={item.itemSource}
+                                  className="rounded-full bg-stone-100/8 px-2.5 py-1 text-xs font-semibold text-stone-100 ring-1 ring-stone-600"
+                                >
+                                  {item.itemLabel}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="mt-3 rounded-lg border border-dashed border-stone-700 px-3 py-4 text-sm text-stone-400">
+                        Nessun articolo sicuro da proporre ai riordini.
+                      </div>
+                    )}
+                  </div>
                 </div>
               </section>
 

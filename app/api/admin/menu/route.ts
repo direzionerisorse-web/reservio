@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
+import { inferReorderCandidatesFromMenu } from "@/lib/reorders/menu-reorder-candidates";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const runtime = "nodejs";
@@ -255,6 +256,57 @@ async function attachSourceFile(args: {
   return data;
 }
 
+async function syncReorderItemCandidates(args: {
+  restaurantId: string;
+  menuId: string;
+  userId: string;
+  payload: Awaited<ReturnType<typeof buildPayload>>;
+}) {
+  const supabase = supabaseAdmin();
+  if (!supabase) return { count: 0 };
+
+  const candidates = inferReorderCandidatesFromMenu({
+    kind: args.payload.kind,
+    sections: args.payload.sections,
+  });
+
+  const { error: deleteError } = await supabase
+    .from("restaurant_reorder_item_candidates")
+    .delete()
+    .eq("restaurant_id", args.restaurantId)
+    .eq("restaurant_menu_id", args.menuId);
+
+  if (deleteError) return { count: 0 };
+  if (!candidates.length) return { count: 0 };
+
+  const rows = candidates.map((candidate) => ({
+    restaurant_id: args.restaurantId,
+    restaurant_menu_id: args.menuId,
+    source_file_id: args.payload.source_file_id,
+    source_file_name: args.payload.source_file_name,
+    department_key: candidate.departmentKey,
+    department_label: candidate.departmentLabel,
+    item_label: candidate.itemLabel,
+    item_source: candidate.itemSource,
+    confidence: candidate.confidence,
+    reason: candidate.reason,
+    status: "candidate",
+    created_by: args.userId,
+    meta: {
+      source: "restaurant_menu",
+      menu_kind: args.payload.kind,
+    },
+  }));
+
+  const { error: insertError } = await supabase
+    .from("restaurant_reorder_item_candidates")
+    .insert(rows);
+
+  if (insertError) return { count: 0 };
+
+  return { count: rows.length };
+}
+
 async function assertSourceFileBelongsToRestaurant(args: {
   restaurantId: string;
   sourceFileId: string;
@@ -447,12 +499,19 @@ export async function POST(req: NextRequest) {
       menuId: menu.id,
       sourceFileId: menu.sourceFileId,
     });
+    const reorderCandidates = await syncReorderItemCandidates({
+      restaurantId,
+      menuId: menu.id,
+      userId,
+      payload,
+    });
 
     return NextResponse.json(
       {
         ok: true,
         menu,
         attachedFile,
+        reorderCandidates,
       },
       {
         headers: {
