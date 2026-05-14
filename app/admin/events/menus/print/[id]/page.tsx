@@ -926,7 +926,7 @@ body {
             onClick={() => window.print()}
             type="button"
           >
-            Stampa
+            Stampa o salva PDF
           </button>
 
           <Link className="screen-button" href="/admin/events/menus">

@@ -3890,6 +3890,10 @@ export default function EventMenuBuilderPage() {
             </div>
 
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              <div className="rounded-lg border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-xs leading-5 text-amber-50 sm:col-span-2">
+                Prima genera il PDF, poi allegalo al messaggio per il cliente.
+              </div>
+
               {shareWhatsAppHref ? (
                 <Link
                   href={shareWhatsAppHref}
@@ -3898,7 +3902,7 @@ export default function EventMenuBuilderPage() {
                   className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
                 >
                   <MessageCircle className="h-4 w-4" />
-                  WhatsApp cliente
+                  Messaggio WhatsApp
                 </Link>
               ) : (
                 <button
@@ -3908,7 +3912,7 @@ export default function EventMenuBuilderPage() {
                   title="Manca il telefono cliente"
                 >
                   <MessageCircle className="h-4 w-4" />
-                  WhatsApp cliente
+                  Messaggio WhatsApp
                 </button>
               )}
 
@@ -3918,7 +3922,7 @@ export default function EventMenuBuilderPage() {
                   className="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/15"
                 >
                   <Mail className="h-4 w-4" />
-                  Email cliente
+                  Messaggio email
                 </Link>
               ) : (
                 <button
@@ -3928,7 +3932,7 @@ export default function EventMenuBuilderPage() {
                   title="Manca l'email cliente"
                 >
                   <Mail className="h-4 w-4" />
-                  Email cliente
+                  Messaggio email
                 </button>
               )}
 
@@ -3938,7 +3942,7 @@ export default function EventMenuBuilderPage() {
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08]"
               >
                 <Printer className="h-4 w-4" />
-                Stampa
+                Stampa o salva PDF
               </button>
 
               <button

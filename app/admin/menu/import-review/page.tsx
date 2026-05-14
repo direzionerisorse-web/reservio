@@ -10,8 +10,6 @@ import {
   Eye,
   FileText,
   GlassWater,
-  Mail,
-  MessageCircle,
   PenLine,
   Plus,
   Printer,
@@ -547,9 +545,9 @@ export default function RestaurantMenuImportReviewPage() {
       active: Boolean(draft.savedAt),
     },
     {
-      icon: MessageCircle,
-      title: "Pronta per invio",
-      text: "Stampa, WhatsApp o email",
+      icon: Printer,
+      title: "Pronta per PDF",
+      text: "Stampa o salva PDF",
       active: totalItems > 0,
     },
   ];
@@ -801,16 +799,6 @@ export default function RestaurantMenuImportReviewPage() {
     window.print();
   }
 
-  const whatsappText = encodeURIComponent(
-    `${draft.name}\n${draft.sections
-      .map((section) =>
-        [section.title, ...section.items.map((item) => `${item.name} ${item.price ? `${item.price} €` : ""}`)].join("\n"),
-      )
-      .join("\n\n")}`,
-  );
-  const mailSubject = encodeURIComponent(draft.name);
-  const mailBody = whatsappText;
-
   return (
     <main className="min-h-screen overflow-x-hidden bg-[#11110f] px-3 py-5 text-stone-100 sm:px-4 md:px-6 print:bg-white print:text-slate-950">
       <div className="mx-auto w-full max-w-[1440px]">
@@ -865,33 +853,20 @@ export default function RestaurantMenuImportReviewPage() {
 
             <div className="rounded-2xl bg-[#191917] p-2 ring-1 ring-stone-700">
               <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
-                Stampa e invio
+                PDF e stampa
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid gap-2">
                 <button
                   type="button"
                   onClick={printDraft}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2c2b28] px-3 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
                 >
                   <Printer className="h-4 w-4" />
-                  Stampa
+                  Stampa o salva PDF
                 </button>
-                <a
-                  href={`https://wa.me/?text=${whatsappText}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  WhatsApp
-                </a>
-                <a
-                  href={`mailto:?subject=${mailSubject}&body=${mailBody}`}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2c2b28] px-3 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
-                >
-                  <Mail className="h-4 w-4" />
-                  Email
-                </a>
+                <p className="px-2 text-xs leading-5 text-stone-400">
+                  Per inviarlo al cliente, salva la carta in PDF dal pannello di stampa.
+                </p>
               </div>
             </div>
           </div>

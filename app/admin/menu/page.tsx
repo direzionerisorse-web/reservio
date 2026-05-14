@@ -107,8 +107,8 @@ const QUICK_ACTIONS = [
     icon: Plus,
   },
   {
-    title: "Stampa e invia",
-    body: "Apri la bozza per stampa, WhatsApp o email.",
+    title: "PDF e stampa",
+    body: "Apri la bozza per stampare o salvare una carta in PDF.",
     href: "/admin/menu/import-review",
     icon: Printer,
   },
