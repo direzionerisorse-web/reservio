@@ -125,6 +125,7 @@ export default function AdminMenuPage() {
     ).trim();
   });
   const [savedDraft, setSavedDraft] = useState<LocalMenuDraft | null>(null);
+  const [savedMenus, setSavedMenus] = useState<LocalMenuDraft[]>([]);
   const [lastImport, setLastImport] = useState<ImportPayload | null>(null);
 
   useEffect(() => {
@@ -156,11 +157,15 @@ export default function AdminMenuPage() {
         const payload = (await res.json().catch(() => null)) as
           | { ok?: boolean; menus?: LocalMenuDraft[] }
           | null;
-        const firstMenu = payload?.menus?.[0] ?? null;
+        const menus = Array.isArray(payload?.menus) ? payload.menus : [];
+        const firstMenu = menus[0] ?? null;
 
-        if (alive && res.ok && payload?.ok !== false && firstMenu) {
-          setSavedDraft(firstMenu);
-          window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(firstMenu));
+        if (alive && res.ok && payload?.ok !== false) {
+          setSavedMenus(menus);
+          if (firstMenu) {
+            setSavedDraft(firstMenu);
+            window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(firstMenu));
+          }
         }
       } catch {
         // La copia locale resta disponibile se il DB non risponde.
@@ -174,16 +179,38 @@ export default function AdminMenuPage() {
     };
   }, [restaurantId]);
 
-  const draftItemsCount =
-    savedDraft?.sections?.reduce(
-      (total, section) => total + (Array.isArray(section.items) ? section.items.length : 0),
-      0,
-    ) ?? 0;
   const importTitle =
     lastImport?.fileName ||
     lastImport?.sourceFile?.originalFileName ||
     lastImport?.candidates?.[0]?.title ||
     "";
+  const visibleMenus = savedMenus.length ? savedMenus : savedDraft ? [savedDraft] : [];
+  const savedMenusCount = visibleMenus.length;
+
+  function itemsCount(menu: LocalMenuDraft) {
+    return (
+      menu.sections?.reduce(
+        (total, section) =>
+          total + (Array.isArray(section.items) ? section.items.length : 0),
+        0,
+      ) ?? 0
+    );
+  }
+
+  function activateMenu(menu: LocalMenuDraft) {
+    window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(menu));
+  }
+
+  function formatSavedDate(value?: string | null) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleDateString("it-IT", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  }
 
   return (
     <main className="min-h-screen bg-[#0b0c0a] px-4 py-5 text-stone-100 md:px-8">
@@ -241,7 +268,7 @@ export default function AdminMenuPage() {
               </div>
               <div className="rounded-xl bg-[#242421] px-3 py-2 ring-1 ring-stone-700">
                 <div className="text-lg font-semibold text-stone-50">
-                  {savedDraft ? "1" : "0"}
+                  {savedMenusCount}
                 </div>
                 <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">
                   bozza
@@ -339,26 +366,46 @@ export default function AdminMenuPage() {
                   <ClipboardList className="h-3.5 w-3.5" />
                   Bozze del locale
                 </div>
-                {savedDraft ? (
-                  <div className="mt-4 rounded-xl border border-stone-700 bg-[#242421] p-4">
-                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                      <div>
-                        <h2 className="text-2xl font-semibold text-stone-50">
-                          {savedDraft.name || "Carta in bozza"}
-                        </h2>
-                        <p className="mt-2 text-sm leading-6 text-stone-400">
-                          {savedDraft.season ? `${savedDraft.season} · ` : ""}
-                          {draftItemsCount} {draftItemsCount === 1 ? "voce" : "voci"}
-                          {savedDraft.sourceFileName ? ` · da ${savedDraft.sourceFileName}` : ""}
-                        </p>
-                      </div>
-                      <Link
-                        href="/admin/menu/import-review"
-                        className="inline-flex w-fit items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-white"
-                      >
-                        Apri bozza
-                      </Link>
-                    </div>
+                {visibleMenus.length ? (
+                  <div className="mt-4 grid gap-3">
+                    {visibleMenus.map((menu, index) => {
+                      const count = itemsCount(menu);
+                      const savedAt = formatSavedDate(menu.updatedAt || menu.savedAt);
+
+                      return (
+                        <div
+                          key={menu.id || `${menu.name || "menu"}:${index}`}
+                          className="rounded-xl border border-stone-700 bg-[#242421] p-4"
+                        >
+                          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                            <div className="min-w-0">
+                              <h2 className="truncate text-xl font-semibold text-stone-50">
+                                {menu.name || "Carta in bozza"}
+                              </h2>
+                              <p className="mt-2 text-sm leading-6 text-stone-400">
+                                {[menu.season, `${count} ${count === 1 ? "voce" : "voci"}`, savedAt]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                              {menu.sourceFileName ? (
+                                <p className="mt-1 truncate text-xs text-stone-500">
+                                  Da file: {menu.sourceFileName}
+                                </p>
+                              ) : null}
+                            </div>
+                            <Link
+                              href={`/admin/menu/import-review?saved=1${
+                                menu.id ? `&menuId=${encodeURIComponent(menu.id)}` : ""
+                              }`}
+                              onClick={() => activateMenu(menu)}
+                              className="inline-flex w-fit items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-white"
+                            >
+                              Apri questa
+                            </Link>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <>

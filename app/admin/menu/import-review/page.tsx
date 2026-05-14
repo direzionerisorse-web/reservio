@@ -495,10 +495,11 @@ export default function RestaurantMenuImportReviewPage() {
     const savedDraft = readSavedDraft();
     const importPayload = readImportPayload();
     const nextManualMode = search.get("mode") === "manual";
+    const forceSavedDraft = search.get("saved") === "1" || Boolean(search.get("menuId"));
     const requestedKind = menuKindFromParam(search.get("kind"));
 
     const nextDraft =
-      savedDraft && !importPayload
+      savedDraft && (forceSavedDraft || !importPayload)
         ? savedDraft
         : buildDraftFromPayload(nextManualMode ? null : importPayload);
 
