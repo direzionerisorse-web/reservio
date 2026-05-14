@@ -78,6 +78,9 @@ type Toast = {
   message: string;
 };
 
+const EVENT_QUOTE_CUSTOMER_CLIPBOARD_KEY =
+  "wepax:event-quote-customer-clipboard:v1";
+
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
 const normalizePhoneDigits = (p?: string | null) => {
@@ -1329,15 +1332,25 @@ export default function AdminCustomersPage() {
                       onClick={async () => {
                         if (!selectedCustomer) return;
                         try {
+                          window.localStorage.setItem(
+                            EVENT_QUOTE_CUSTOMER_CLIPBOARD_KEY,
+                            JSON.stringify({
+                              id: selectedCustomer.id,
+                              name: selectedName === "Cliente" ? "" : selectedName,
+                              phone: selectedCustomer.phone || selectedPhone || "",
+                              email: selectedEmail || "",
+                              copiedAt: new Date().toISOString(),
+                            }),
+                          );
                           await navigator.clipboard.writeText(
                             `${selectedName}\n📞 ${selectedPhone}\n📧 ${selectedEmail}`.trim(),
                           );
-                          addToast("success", "Copiato negli appunti");
+                          addToast("success", "Cliente pronto per il preventivo");
                         } catch {
                           addToast("error", "Errore copia appunti");
                         }
                       }}
-                      title="Copia"
+                      title="Copia per preventivo"
                       variant="default"
                     >
                       <Copy className="w-4 h-4" />

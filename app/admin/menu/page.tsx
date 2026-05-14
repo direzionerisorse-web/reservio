@@ -286,43 +286,51 @@ export default function AdminMenuPage() {
               })}
             </div>
 
-            <div className="mt-6 text-xs font-semibold uppercase tracking-[0.12em] text-stone-400">
-              Azioni
-            </div>
-            <div className="mt-3 space-y-2">
-              {QUICK_ACTIONS.map((action) => {
-                const Icon = action.icon;
-
-                return (
-                  <Link
-                    key={action.title}
-                    href={action.href}
-                    className="flex gap-3 rounded-xl bg-[#191917] p-3 text-sm text-stone-300 ring-1 ring-stone-700 transition hover:bg-[#252420]"
-                  >
-                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-stone-300" />
-                    <span>
-                      <span className="block font-semibold text-stone-100">
-                        {action.title}
-                      </span>
-                      <span className="mt-1 block text-xs leading-5 text-stone-400">
-                        {action.body}
-                      </span>
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
           </aside>
 
           <div className="min-w-0 space-y-4">
-            <section id="importa-file" className="scroll-mt-6">
-              {restaurantId ? (
-                <EventMenuImportUploader restaurantId={restaurantId} context="restaurant" />
-              ) : (
-                <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-amber-50">
-                  Seleziona il ristorante prima di caricare una carta o un listino.
+            <section
+              id="importa-file"
+              className="grid scroll-mt-6 gap-4 xl:grid-cols-[1fr_260px]"
+            >
+              <div className="min-w-0">
+                {restaurantId ? (
+                  <EventMenuImportUploader restaurantId={restaurantId} context="restaurant" />
+                ) : (
+                  <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-amber-50">
+                    Seleziona il ristorante prima di caricare una carta o un listino.
+                  </div>
+                )}
+              </div>
+
+              <aside className="rounded-2xl bg-[#151512] p-4 shadow-sm ring-1 ring-stone-700">
+                <div className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-400">
+                  Azioni
                 </div>
-              )}
+                <div className="mt-3 space-y-2">
+                  {QUICK_ACTIONS.map((action) => {
+                    const Icon = action.icon;
+
+                    return (
+                      <Link
+                        key={action.title}
+                        href={action.href}
+                        className="flex gap-3 rounded-xl bg-[#242421] p-3 text-sm text-stone-300 ring-1 ring-stone-700 transition hover:bg-[#34332f]"
+                      >
+                        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-stone-300" />
+                        <span>
+                          <span className="block font-semibold text-stone-100">
+                            {action.title}
+                          </span>
+                          <span className="mt-1 block text-xs leading-5 text-stone-400">
+                            {action.body}
+                          </span>
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </aside>
             </section>
 
             <section className="grid gap-4 xl:grid-cols-[1fr_320px]">

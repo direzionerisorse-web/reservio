@@ -25,6 +25,7 @@ import {
   BadgeEuro,
   WalletCards,
   Search,
+  Clipboard,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
@@ -69,6 +70,17 @@ type MenuPreset = {
   notes: string;
   items: string[];
 };
+
+type CopiedCustomer = {
+  id?: string;
+  name?: string;
+  phone?: string;
+  email?: string;
+  copiedAt?: string;
+};
+
+const EVENT_QUOTE_CUSTOMER_CLIPBOARD_KEY =
+  "wepax:event-quote-customer-clipboard:v1";
 
 const MENU_PRESETS: MenuPreset[] = [
   {
@@ -243,6 +255,25 @@ function todayISODate() {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function normalizeCopiedCustomer(value: unknown): CopiedCustomer | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const source = value as Record<string, unknown>;
+  const name = safeText(source.name);
+  const phone = safeText(source.phone);
+  const email = safeText(source.email);
+  const id = safeText(source.id);
+
+  if (!id && !name && !phone && !email) return null;
+
+  return {
+    id,
+    name,
+    phone,
+    email,
+    copiedAt: safeText(source.copiedAt),
+  };
 }
 
 function isDateKey(value: string) {
@@ -438,6 +469,7 @@ export default function AdminEventsNewPage() {
   const [areas, setAreas] = useState<RestaurantArea[]>([]);
   const [areasLoading, setAreasLoading] = useState(false);
   const [areasError, setAreasError] = useState<string | null>(null);
+  const [copiedCustomer, setCopiedCustomer] = useState<CopiedCustomer | null>(null);
 
   useEffect(() => {
     if (!requestedDateIsValid) return;
@@ -446,6 +478,15 @@ export default function AdminEventsNewPage() {
       return { ...old, preferredDate: requestedDate };
     });
   }, [requestedDate, requestedDateIsValid]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(EVENT_QUOTE_CUSTOMER_CLIPBOARD_KEY);
+      setCopiedCustomer(raw ? normalizeCopiedCustomer(JSON.parse(raw)) : null);
+    } catch {
+      setCopiedCustomer(null);
+    }
+  }, []);
 
   useEffect(() => {
     if (
@@ -600,6 +641,20 @@ export default function AdminEventsNewPage() {
 
   const updateForm = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((old) => ({ ...old, [key]: value }));
+    setSavedName(null);
+    setError(null);
+  };
+
+  const pasteCopiedCustomer = () => {
+    if (!copiedCustomer) return;
+
+    setForm((old) => ({
+      ...old,
+      customerId: copiedCustomer.id || old.customerId,
+      fullName: copiedCustomer.name || old.fullName,
+      phone: copiedCustomer.phone || old.phone,
+      email: copiedCustomer.email || old.email,
+    }));
     setSavedName(null);
     setError(null);
   };
@@ -835,12 +890,26 @@ export default function AdminEventsNewPage() {
                   <Search className="h-4 w-4" />
                   Cerca in rubrica
                 </Link>
+
+                <button
+                  type="button"
+                  disabled={!copiedCustomer}
+                  onClick={pasteCopiedCustomer}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-emerald-300/10 px-3 py-2 text-sm font-black text-emerald-100 ring-1 ring-emerald-300/20 transition hover:bg-emerald-300/16 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Clipboard className="h-4 w-4" />
+                  Incolla da rubrica
+                </button>
               </div>
             </div>
 
             {form.customerId ? (
               <div className="mt-4 rounded-2xl border border-emerald-300/18 bg-emerald-300/[0.07] px-4 py-3 text-sm font-semibold text-emerald-100">
                 Cliente collegato dalla rubrica.
+              </div>
+            ) : copiedCustomer ? (
+              <div className="mt-4 rounded-2xl border border-emerald-300/14 bg-emerald-300/[0.045] px-4 py-3 text-sm text-emerald-50">
+                Cliente copiato: {copiedCustomer.name || copiedCustomer.phone || copiedCustomer.email}. Premi “Incolla da rubrica” per riempire i campi.
               </div>
             ) : (
               <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-400">
