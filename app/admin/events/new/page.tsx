@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   BadgeEuro,
   WalletCards,
+  Search,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
@@ -32,6 +33,7 @@ type SaveMode = "stay" | "open_sheet";
 
 type FormState = {
   fullName: string;
+  customerId: string;
   phone: string;
   email: string;
   preferredDate: string;
@@ -142,6 +144,7 @@ const MENU_PRESETS: MenuPreset[] = [
 
 const INITIAL_FORM: FormState = {
   fullName: "",
+  customerId: "",
   phone: "",
   email: "",
   preferredDate: "",
@@ -397,6 +400,25 @@ export default function AdminEventsNewPage() {
   const requestedMenuAdultPrice = safeText(searchParams.get("menuAdultPrice"));
   const requestedMenuChildPrice = safeText(searchParams.get("menuChildPrice"));
   const requestedMenuNotes = safeText(searchParams.get("menuNotes"), 2_000);
+  const requestedCustomerId = safeText(
+    searchParams.get("customerId") || searchParams.get("customer_id"),
+  );
+  const requestedCustomerName = safeText(
+    searchParams.get("customerName") ||
+      searchParams.get("clientName") ||
+      searchParams.get("fullName") ||
+      searchParams.get("name"),
+  );
+  const requestedCustomerPhone = safeText(
+    searchParams.get("customerPhone") ||
+      searchParams.get("clientPhone") ||
+      searchParams.get("phone"),
+  );
+  const requestedCustomerEmail = safeText(
+    searchParams.get("customerEmail") ||
+      searchParams.get("clientEmail") ||
+      searchParams.get("email"),
+  );
 
   const restaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId ||
@@ -424,6 +446,30 @@ export default function AdminEventsNewPage() {
       return { ...old, preferredDate: requestedDate };
     });
   }, [requestedDate, requestedDateIsValid]);
+
+  useEffect(() => {
+    if (
+      !requestedCustomerId &&
+      !requestedCustomerName &&
+      !requestedCustomerPhone &&
+      !requestedCustomerEmail
+    ) {
+      return;
+    }
+
+    setForm((old) => ({
+      ...old,
+      customerId: requestedCustomerId || old.customerId,
+      fullName: requestedCustomerName || old.fullName,
+      phone: requestedCustomerPhone || old.phone,
+      email: requestedCustomerEmail || old.email,
+    }));
+  }, [
+    requestedCustomerId,
+    requestedCustomerName,
+    requestedCustomerPhone,
+    requestedCustomerEmail,
+  ]);
 
   useEffect(() => {
     if (
@@ -623,6 +669,7 @@ export default function AdminEventsNewPage() {
           event_type: form.eventType,
           preferred_area: selectedArea?.name || "",
           preferred_area_id: selectedArea?.id || "",
+          customer_id: form.customerId,
           message: finalMessage,
           privacy_consent: form.privacyConsent,
           marketing_consent: form.marketingConsent,
@@ -673,8 +720,9 @@ export default function AdminEventsNewPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto w-full max-w-[1440px] px-2 sm:px-4">
+      <header className="rounded-2xl border border-white/10 bg-[#151512] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <Link
             href="/admin/events"
@@ -739,6 +787,7 @@ export default function AdminEventsNewPage() {
             Agenda eventi
           </Link>
         </div>
+      </div>
       </header>
 
       <div className="mt-6 grid gap-5 xl:grid-cols-[1fr_360px]">
@@ -749,6 +798,58 @@ export default function AdminEventsNewPage() {
           }}
           className="rounded-2xl border border-white/10 bg-white/[0.035] p-5"
         >
+          <section className="mb-6 rounded-2xl border border-cyan-300/18 bg-cyan-300/[0.055] p-4">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-cyan-100 ring-1 ring-cyan-300/18">
+                  <UserRound className="h-3.5 w-3.5" />
+                  Cliente e preventivo
+                </div>
+
+                <h2 className="mt-3 text-xl font-black text-slate-50">
+                  Parti dal cliente giusto
+                </h2>
+
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+                  Se arrivi da una richiesta o dalla rubrica, i dati cliente
+                  vengono già inseriti qui. Se il cliente non è in rubrica, puoi
+                  scriverlo a mano e salvarlo come nuova richiesta.
+                </p>
+              </div>
+
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Link
+                  href="/admin/events/inquiries"
+                  prefetch={false}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-amber-300/10 px-3 py-2 text-sm font-black text-amber-100 ring-1 ring-amber-300/20 transition hover:bg-amber-300/16"
+                >
+                  <Mail className="h-4 w-4" />
+                  Da richiesta
+                </Link>
+
+                <Link
+                  href="/admin/customers?source=event_quote"
+                  prefetch={false}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-white/[0.045] px-3 py-2 text-sm font-black text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08]"
+                >
+                  <Search className="h-4 w-4" />
+                  Cerca in rubrica
+                </Link>
+              </div>
+            </div>
+
+            {form.customerId ? (
+              <div className="mt-4 rounded-2xl border border-emerald-300/18 bg-emerald-300/[0.07] px-4 py-3 text-sm font-semibold text-emerald-100">
+                Cliente collegato dalla rubrica.
+              </div>
+            ) : (
+              <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-400">
+                Cliente non collegato: la richiesta resta salvata con nome e
+                contatto inseriti.
+              </div>
+            )}
+          </section>
+
           <section>
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-300/10 text-emerald-100 ring-1 ring-emerald-300/20">
@@ -778,6 +879,12 @@ export default function AdminEventsNewPage() {
                   required
                 />
               </div>
+
+              {form.customerId ? (
+                <div className="md:col-span-2 rounded-2xl border border-emerald-300/16 bg-emerald-300/[0.055] px-4 py-3 text-sm font-semibold text-emerald-100">
+                  Scheda cliente collegata: {form.fullName || "cliente da rubrica"}.
+                </div>
+              ) : null}
 
               <div>
                 <FieldLabel

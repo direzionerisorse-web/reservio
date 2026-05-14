@@ -253,6 +253,11 @@ export async function POST(req: NextRequest) {
       body.area || body.preferred_area || body.preferredArea,
       120,
     );
+    const preferredAreaId = safeText(
+      body.preferred_area_id || body.preferredAreaId,
+      120,
+    );
+    const customerId = safeText(body.customer_id || body.customerId, 120);
     const message = safeText(body.message || body.notes, 5000);
     const privacyConsent = body.privacy_consent === true;
     const marketingConsent = body.marketing_consent === true;
@@ -316,6 +321,8 @@ export async function POST(req: NextRequest) {
   event_type_label: eventType || null,
   preferred_area: preferredArea || null,
   area_label: preferredArea || null,
+  preferred_area_id: preferredAreaId || null,
+  customer_id: customerId || null,
   adults,
   children,
   privacy_consent: privacyConsent,
