@@ -37,6 +37,8 @@ type ReviewCandidate = {
   subtitle?: string;
   target?: string;
   previewItems?: string[];
+  missingFields?: string[];
+  warnings?: string[];
 };
 
 type ImportReviewPayload = {
@@ -81,6 +83,8 @@ type MenuDraft = {
   sourceFileName: string;
   sourceFileId: string;
   savedAt: string | null;
+  importFindings: string[];
+  importWarnings: string[];
 };
 
 const IMPORT_STORAGE_KEY = "wepax:event-menu-import-review:v1";
@@ -259,7 +263,7 @@ function isSectionTitle(value: string) {
   const text = safeText(value, 120);
   const normalized = normalizeForSearch(text);
   if (!text || text.length > 70) return false;
-  if (/[€]|[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]/u.test(text)) return false;
+  if (/[€]|[🐙🥔🍋🦪🐚🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱🥜🫘🥬🟡🧂🫛]/u.test(text)) return false;
 
   return (
     text === text.toUpperCase() ||
@@ -294,21 +298,29 @@ function parseMenuLine(value: string): MenuItem {
     raw.match(/\b(\d{1,4}(?:[,.]\d{1,2})?)\s*€\b/) ||
     raw.match(/\b(\d{1,4}(?:[,.]\d{1,2})?)\b(?=\s*(?:[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]|$))/u);
   const price = priceMatch?.[1]?.replace(".", ",") ?? "";
-  const name = raw
-    .replace(/[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]/gu, "")
+  const withoutPriceAndAllergens = raw
+    .replace(/[🐙🥔🍋🦪🐚🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱🥜🫘🥬🟡🧂🫛]/gu, "")
     .replace(/€\s*\d{1,4}(?:[,.]\d{1,2})?/g, "")
     .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\s*€\b/g, "")
     .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\b(?=\s*$)/g, "")
     .replace(/\s+\*+$/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();
+  const nameParts = withoutPriceAndAllergens
+    .split(/\s+[–—-]\s+|\s+·\s+/)
+    .map((part) => safeText(part, 180))
+    .filter(Boolean);
+  const name = nameParts[0] || withoutPriceAndAllergens;
+  const noteFromLine = nameParts.slice(1).join(" · ");
 
   return {
     id: uid("item"),
     name: name || "Voce da completare",
     price,
     allergens,
-    note: raw.includes("*") ? "Possibile prodotto surgelato" : "",
+    note:
+      noteFromLine ||
+      (raw.includes("*") ? "Possibile prodotto surgelato" : ""),
     producer: "",
     vintage: "",
     region: "",
@@ -382,6 +394,12 @@ function normalizeDraft(value: unknown): MenuDraft | null {
     sourceFileName: safeText(raw.sourceFileName, 180),
     sourceFileId: safeText(raw.sourceFileId, 120),
     savedAt: safeText(raw.savedAt, 80) || null,
+    importFindings: Array.isArray(raw.importFindings)
+      ? raw.importFindings.map((item) => safeText(item, 180)).filter(Boolean)
+      : [],
+    importWarnings: Array.isArray(raw.importWarnings)
+      ? raw.importWarnings.map((item) => safeText(item, 180)).filter(Boolean)
+      : [],
   };
 }
 
@@ -409,6 +427,18 @@ function buildDraftFromPayload(payload: ImportReviewPayload | null): MenuDraft {
   const rows = (candidate?.previewItems ?? [])
     .map((item) => safeText(item, 260))
     .filter(Boolean);
+  const importFindings = [
+    candidate?.subtitle,
+    rows.length ? `${rows.length} voci lette` : "",
+  ]
+    .map((item) => safeText(item, 180))
+    .filter(Boolean);
+  const importWarnings = [
+    ...(candidate?.missingFields ?? []),
+    ...(candidate?.warnings ?? []),
+  ]
+    .map((item) => safeText(item, 180))
+    .filter(Boolean);
 
   const kind = inferMenuKind(sourceText);
 
@@ -428,6 +458,8 @@ function buildDraftFromPayload(payload: ImportReviewPayload | null): MenuDraft {
       safeText(payload?.fileName, 180),
     sourceFileId: safeText(payload?.sourceFile?.id, 120),
     savedAt: null,
+    importFindings,
+    importWarnings,
   };
 }
 
@@ -1096,6 +1128,43 @@ export default function RestaurantMenuImportReviewPage() {
                   {draft.sourceFileName ? (
                     <div className="mt-4 rounded-xl border border-cyan-300/20 bg-cyan-300/[0.06] p-3 text-sm leading-6 text-cyan-50">
                       File letto: {draft.sourceFileName}
+                    </div>
+                  ) : null}
+                  {(draft.importFindings.length || draft.importWarnings.length) ? (
+                    <div className="mt-4 grid gap-3 md:grid-cols-2">
+                      {draft.importFindings.length ? (
+                        <div className="rounded-xl border border-emerald-300/18 bg-emerald-300/[0.055] p-3">
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-100">
+                            Cosa ha letto Nora
+                          </div>
+                          <ul className="mt-2 space-y-1.5 text-sm leading-5 text-stone-200">
+                            {draft.importFindings.slice(0, 5).map((item) => (
+                              <li key={item} className="flex gap-2">
+                                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-200" />
+                                <span>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+
+                      {draft.importWarnings.length ? (
+                        <div className="rounded-xl border border-amber-300/18 bg-amber-300/[0.055] p-3">
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-100">
+                            Da controllare
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {draft.importWarnings.slice(0, 6).map((item) => (
+                              <span
+                                key={item}
+                                className="rounded-full bg-amber-200/10 px-2.5 py-1 text-xs text-amber-50 ring-1 ring-amber-200/15"
+                              >
+                                {item}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>

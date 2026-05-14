@@ -758,6 +758,24 @@ const TECHNICAL_WARNING_HINTS = [
   "wmf",
 ];
 
+const ALLERGEN_LABEL_TO_ICON: Record<string, string> = {
+  glutine: "🌾",
+  crostacei: "🦐",
+  uova: "🥚",
+  pesce: "🐟",
+  arachidi: "🥜",
+  soia: "🫘",
+  latte: "🥛",
+  "frutta a guscio": "🌰",
+  sedano: "🥬",
+  senape: "🟡",
+  sesamo: "🌱",
+  solfiti: "🧂",
+  molluschi: "🐚",
+  lupini: "🫛",
+  agrumi: "🍊",
+};
+
 function safeText(value: unknown, max = 500): string {
   return String(value ?? "")
     .split(String.fromCharCode(0))
@@ -883,6 +901,15 @@ function allergenIconsFromRawLine(value: unknown): string {
   );
 
   return uniqueStrings(icons, 12).join("");
+}
+
+function allergenIconsFromLabels(labels: string[]): string {
+  return uniqueStrings(
+    labels
+      .map((label) => ALLERGEN_LABEL_TO_ICON[normalizeForSearch(label)] || "")
+      .filter(Boolean),
+    12,
+  ).join("");
 }
 
 function normalizeMenuLineForSplit(value: unknown): string {
@@ -1275,7 +1302,9 @@ function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
     }
 
     if (section.items.length < MAX_SECTION_ITEMS) {
-      const allergenIcons = allergenIconsFromRawLine(menuLine.raw);
+      const allergenIcons =
+        allergenIconsFromRawLine(menuLine.raw) ||
+        allergenIconsFromLabels(menuLine.allergens);
       const price =
         menuLine.price != null
           ? `${menuLine.price.toFixed(2).replace(".", ",")} €`

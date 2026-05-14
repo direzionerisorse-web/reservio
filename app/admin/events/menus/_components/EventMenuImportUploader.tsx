@@ -176,8 +176,14 @@ function ImportResultCard({
     ...(review.warnings ?? []),
     ...(draft?.warnings ?? []),
   ].filter(Boolean);
+  const found = Array.isArray(review.found)
+    ? review.found.map((item) => safeText(item)).filter(Boolean)
+    : [];
+  const missing = Array.isArray(review.missing)
+    ? review.missing.map((item) => safeText(item)).filter(Boolean)
+    : [];
 
-    async function attachSourceFileToMenu(menuId: string) {
+  async function attachSourceFileToMenu(menuId: string) {
     const fileId = safeText(sourceFile?.id);
 
     if (!fileId || !menuId) return;
@@ -348,6 +354,44 @@ function ImportResultCard({
         </div>
       ) : null}
 
+      {(found.length || missing.length) ? (
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {found.length ? (
+            <div className="rounded-lg border border-emerald-300/16 bg-emerald-300/[0.045] p-3">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-100">
+                Cosa ho capito
+              </div>
+              <ul className="mt-2 space-y-1.5 text-sm text-slate-300">
+                {found.slice(0, 6).map((item, index) => (
+                  <li key={`${item}:${index}`} className="flex gap-2">
+                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-200/80" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {missing.length ? (
+            <div className="rounded-lg border border-amber-300/16 bg-amber-300/[0.055] p-3">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-100">
+                Da controllare
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {missing.slice(0, 8).map((field) => (
+                  <span
+                    key={field}
+                    className="rounded-full bg-amber-200/10 px-2.5 py-1 text-xs text-amber-50 ring-1 ring-amber-200/15"
+                  >
+                    {field}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {Array.isArray(draft?.items) && draft.items.length ? (
         <div className="mt-4 rounded-lg border border-white/[0.07] bg-white/[0.025] p-3">
           <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
@@ -365,7 +409,7 @@ function ImportResultCard({
         </div>
       ) : null}
 
-      {Array.isArray(draft?.missingFields) && draft.missingFields.length ? (
+      {!missing.length && Array.isArray(draft?.missingFields) && draft.missingFields.length ? (
         <div className="mt-4 rounded-lg border border-amber-300/16 bg-amber-300/[0.055] p-3">
           <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-100">
             Da completare prima di salvare

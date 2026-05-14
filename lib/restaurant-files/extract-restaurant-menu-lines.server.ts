@@ -78,6 +78,7 @@ const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
 const ALLERGEN_EMOJI_MAP: Record<string, string> = {
   "🐙": "molluschi",
   "🦪": "molluschi",
+  "🐚": "molluschi",
   "🐟": "pesce",
   "🦑": "molluschi",
   "🦐": "crostacei",
@@ -85,7 +86,14 @@ const ALLERGEN_EMOJI_MAP: Record<string, string> = {
   "🌾": "glutine",
   "🥛": "latte",
   "🥚": "uova",
+  "🥜": "arachidi",
+  "🫘": "soia",
   "🌰": "frutta a guscio",
+  "🥬": "sedano",
+  "🟡": "senape",
+  "🌱": "sesamo",
+  "🧂": "solfiti",
+  "🫛": "lupini",
 };
 
 const ALLERGEN_WORDS: Array<{ label: string; pattern: RegExp }> = [
@@ -101,6 +109,9 @@ const ALLERGEN_WORDS: Array<{ label: string; pattern: RegExp }> = [
   { label: "senape", pattern: /\bsenape\b/i },
   { label: "sesamo", pattern: /\bsesamo\b/i },
   { label: "solfiti", pattern: /\bsolfiti\b/i },
+  { label: "lupini", pattern: /\blupini?\b/i },
+  { label: "arachidi", pattern: /\barachidi?\b/i },
+  { label: "agrumi", pattern: /\bagrumi?\b|\barancia\b|\blimone\b/i },
 ];
 
 function safeText(value: unknown, max = 800): string {
@@ -161,6 +172,10 @@ function isNoiseLine(value: unknown): boolean {
     normalized.includes("legenda allergeni") ||
     normalized.includes("prodotti contrassegnati") ||
     normalized.includes("informazioni sugli allergeni") ||
+    normalized.includes("elenco allergeni") ||
+    normalized.includes("allergeni presenti") ||
+    normalized.includes("puo contenere tracce") ||
+    normalized.includes("può contenere tracce") ||
     normalized.includes("chiedere al personale") ||
     normalized.includes("www ") ||
     normalized.includes("privacy") ||
