@@ -1051,8 +1051,9 @@ export default function AdminEventInquiriesPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto w-full max-w-[1440px] px-2 sm:px-4">
+      <header className="rounded-2xl border border-white/10 bg-[#151512] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <Link
             href="/admin/events"
@@ -1107,6 +1108,7 @@ export default function AdminEventInquiriesPage() {
             />
             Aggiorna
           </button>
+        </div>
         </div>
       </header>
 
@@ -1200,7 +1202,7 @@ export default function AdminEventInquiriesPage() {
         </button>
       </section>
 
-      <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-4">
+      <section className="mt-6 rounded-2xl border border-white/10 bg-[#151512] p-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-1 items-center gap-3 rounded-2xl border border-slate-700/60 bg-slate-950/70 px-4 py-3 focus-within:border-cyan-300/60">
             <Search className="h-4 w-4 text-slate-500" />
@@ -1273,7 +1275,7 @@ export default function AdminEventInquiriesPage() {
           </div>
         ) : (
           <>
-            <div className="grid gap-5 xl:grid-cols-3">
+            <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-4">
               {ACTIVE_COLUMNS.map((column) => {
                 const rows = grouped[column.key];
 
@@ -1284,7 +1286,7 @@ export default function AdminEventInquiriesPage() {
                 return (
                   <div
                     key={column.key}
-                    className="relative overflow-hidden rounded-[2.15rem] bg-slate-950/42 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_20px_60px_rgba(0,0,0,0.18)] ring-1 ring-white/[0.045]"
+                    className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#151512] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]"
                   >
                     <div
                       className={`pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b ${statusColumnCls(

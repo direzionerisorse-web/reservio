@@ -194,7 +194,8 @@ function hubTone(tone: HubTone) {
       chip: "bg-amber-300/10 text-amber-100 ring-amber-300/18",
       panel: "bg-white/[0.035]",
       border: "border-white/[0.075]",
-      icon: "bg-white/[0.055] text-amber-100",
+      icon: "bg-amber-300/14 text-amber-100",
+      card: "border-amber-300/22 bg-amber-300/[0.075]",
     };
   }
 
@@ -206,7 +207,8 @@ function hubTone(tone: HubTone) {
       chip: "bg-cyan-300/10 text-cyan-100 ring-cyan-300/18",
       panel: "bg-white/[0.035]",
       border: "border-white/[0.075]",
-      icon: "bg-white/[0.055] text-cyan-100",
+      icon: "bg-cyan-300/14 text-cyan-100",
+      card: "border-cyan-300/22 bg-cyan-300/[0.075]",
     };
   }
 
@@ -218,7 +220,8 @@ function hubTone(tone: HubTone) {
       chip: "bg-emerald-300/10 text-emerald-100 ring-emerald-300/18",
       panel: "bg-white/[0.035]",
       border: "border-white/[0.075]",
-      icon: "bg-white/[0.055] text-emerald-100",
+      icon: "bg-emerald-300/14 text-emerald-100",
+      card: "border-emerald-300/22 bg-emerald-300/[0.075]",
     };
   }
 
@@ -230,7 +233,8 @@ function hubTone(tone: HubTone) {
       chip: "bg-rose-300/10 text-rose-100 ring-rose-300/18",
       panel: "bg-white/[0.035]",
       border: "border-white/[0.075]",
-      icon: "bg-white/[0.055] text-rose-100",
+      icon: "bg-rose-300/14 text-rose-100",
+      card: "border-rose-300/22 bg-rose-300/[0.075]",
     };
   }
 
@@ -242,7 +246,8 @@ function hubTone(tone: HubTone) {
       chip: "bg-violet-300/10 text-violet-100 ring-violet-300/18",
       panel: "bg-white/[0.035]",
       border: "border-white/[0.075]",
-      icon: "bg-white/[0.055] text-violet-100",
+      icon: "bg-violet-300/14 text-violet-100",
+      card: "border-violet-300/22 bg-violet-300/[0.075]",
     };
   }
 
@@ -254,6 +259,7 @@ function hubTone(tone: HubTone) {
     panel: "bg-white/[0.035]",
     border: "border-white/[0.075]",
     icon: "bg-white/[0.06] text-slate-100",
+    card: "border-white/[0.09] bg-white/[0.045]",
   };
 }
 
@@ -572,10 +578,11 @@ function SignalCard({
       prefetch={false}
       aria-disabled={locked}
       className={[
-        "group block rounded-xl border border-white/[0.1] bg-[#2f302d] p-5 transition",
+        "group block rounded-xl border p-5 transition",
+        color.card,
         locked
           ? "pointer-events-none opacity-55"
-          : "hover:border-white/[0.18] hover:bg-[#343531]",
+          : "hover:border-white/[0.18] hover:bg-white/[0.095]",
       ].join(" ")}
     >
       <div className="flex items-center justify-between gap-3">
@@ -688,7 +695,7 @@ export default function AdminEventsHubPage() {
   }, [rows]);
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto w-full max-w-[1440px] px-2 sm:px-4">
       <section className="rounded-2xl bg-[#151512] p-5">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="max-w-3xl">

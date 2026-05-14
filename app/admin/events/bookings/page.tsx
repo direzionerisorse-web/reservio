@@ -353,8 +353,9 @@ export default function EventsBookingsPage() {
   }, [rows, todayIso]);
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="mx-auto w-full max-w-[1440px] px-2 sm:px-4">
+      <header className="mb-6 rounded-2xl border border-white/10 bg-[#151512] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <Link
             href="/admin/events"
@@ -413,6 +414,7 @@ export default function EventsBookingsPage() {
             Vai alle schede evento
           </Link>
         </div>
+        </div>
       </header>
 
       {(loadError || loading) && (
@@ -434,7 +436,7 @@ export default function EventsBookingsPage() {
       )}
 
       <section className="grid gap-4 md:grid-cols-4">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+        <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.07] p-4">
           <div className="mb-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-cyan-200">
             <CalendarDays className="h-4 w-4" />
             Servizi visibili
@@ -445,7 +447,7 @@ export default function EventsBookingsPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+        <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.07] p-4">
           <div className="mb-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-emerald-200">
             <Users2 className="h-4 w-4" />
             Coperti previsti
@@ -456,7 +458,7 @@ export default function EventsBookingsPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+        <div className="rounded-2xl border border-violet-400/20 bg-violet-400/[0.07] p-4">
           <div className="mb-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
             <CalendarCheck2 className="h-4 w-4" />
             Oggi
@@ -467,7 +469,7 @@ export default function EventsBookingsPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+        <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.07] p-4">
           <div className="mb-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-amber-200">
             <Users2 className="h-4 w-4" />
             Coperti oggi
@@ -479,7 +481,7 @@ export default function EventsBookingsPage() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <section className="mt-6 rounded-2xl border border-white/10 bg-[#151512] p-4">
         <div className="grid gap-4 lg:grid-cols-[1.3fr_auto]">
           <label className="flex flex-col gap-2">
             <span className="text-xs uppercase tracking-[0.18em] text-slate-400">
@@ -532,7 +534,7 @@ export default function EventsBookingsPage() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <section className="mt-6 rounded-2xl border border-white/10 bg-[#151512] p-4">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <div className="text-xs uppercase tracking-[0.18em] text-slate-400">

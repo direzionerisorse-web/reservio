@@ -1965,11 +1965,11 @@ export default function EventsManagePage() {
       : "/admin/events/new";
 
   return (
-    <div className="mx-auto max-w-7xl">
-      <header className="mb-6 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] p-5">
+    <div className="mx-auto w-full max-w-[1440px] px-2 sm:px-4">
+      <header className="mb-6 overflow-hidden rounded-2xl border border-white/10 bg-[#151512] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-400/20 bg-cyan-500/10 text-cyan-100">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-400/12 text-cyan-100">
               {viewMode === "calendar" ? (
                 <CalendarRange className="h-5 w-5" />
               ) : (
@@ -1978,7 +1978,7 @@ export default function EventsManagePage() {
             </div>
 
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-cyan-100">
+              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-cyan-100">
                 <Sparkles className="h-3.5 w-3.5" />
                 Agenda eventi
               </div>
@@ -2091,7 +2091,7 @@ export default function EventsManagePage() {
         />
       </section>
 
-      <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+      <section className="mt-5 rounded-2xl border border-white/10 bg-[#151512] p-4">
         <div className="grid gap-4 xl:grid-cols-[1.15fr_auto] xl:items-end">
           <label className="flex flex-col gap-2">
             <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">
@@ -2102,7 +2102,7 @@ export default function EventsManagePage() {
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Cliente, telefono, data, nota, area, stato…"
+                placeholder="Cliente, telefono, data, nota, area, stato..."
                 className="w-full bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
               />
             </div>
@@ -2178,7 +2178,7 @@ export default function EventsManagePage() {
         </section>
       ) : (
         <>
-          <section className="mt-5 grid gap-4 xl:grid-cols-4">
+          <section className="mt-5 grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
             {BOARD_COLUMNS.map((column) => (
               <BoardColumn
                 key={column.lane}
