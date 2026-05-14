@@ -31,7 +31,15 @@ type Department = {
   name: string;
 };
 
-type ReorderDraft = Record<string, string>;
+type DraftLine = {
+  id: string;
+  label: string;
+  qty: string;
+};
+
+type ReorderDraft = Record<string, DraftLine[]>;
+
+type ReorderTab = "draft" | "suggested" | "history";
 
 type ReorderCandidate = {
   id: string;
@@ -232,21 +240,6 @@ function telegramShareUrl(message: string) {
   return `https://t.me/share/url?text=${text}`;
 }
 
-function parseDraftRows(value: string) {
-  return safeStr(value)
-    .split("\n")
-    .map((line) => {
-      const clean = line.trim();
-      if (!clean) return null;
-      const [label, ...qtyParts] = clean.split("·").map((part) => part.trim());
-      return {
-        label: label || clean,
-        qty: qtyParts.join(" · ") || "quantità da definire",
-      };
-    })
-    .filter(Boolean) as Array<{ label: string; qty: string }>;
-}
-
 function cleanReorderLabel(value: unknown) {
   return safeStr(value)
     .replace(/\([^)]*\d{1,4}(?:[,.]\d{1,2})?\s*€[^)]*\)/g, "")
@@ -257,16 +250,8 @@ function cleanReorderLabel(value: unknown) {
     .trim();
 }
 
-function serializeDraftRows(rows: Array<{ label: string; qty: string }>) {
-  return rows
-    .map((row) => {
-      const label = safeStr(row.label);
-      const qty = safeStr(row.qty);
-      if (!label && !qty) return "";
-      return [label, qty].filter(Boolean).join(" · ");
-    })
-    .filter(Boolean)
-    .join("\n");
+function draftLineId() {
+  return `line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
 function candidateStatusLabel(status?: string | null) {
@@ -340,7 +325,7 @@ export default function ReordersPage() {
   const [articleText, setArticleText] = useState("");
   const [candidateQty, setCandidateQty] = useState<Record<string, string>>({});
   const [candidateTarget, setCandidateTarget] = useState<Record<string, string>>({});
-  const [draftBlankRows, setDraftBlankRows] = useState<Record<string, number>>({});
+  const [activeTab, setActiveTab] = useState<ReorderTab>("draft");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -582,55 +567,37 @@ export default function ReordersPage() {
     value: string,
   ) {
     setDraft((current) => {
-      const rows = parseDraftRows(current[deptId] ?? "");
+      const rows = [...(current[deptId] || [])];
       rows[index] = {
-        ...(rows[index] || { label: "", qty: "" }),
+        ...(rows[index] || { id: draftLineId(), label: "", qty: "" }),
         [key]: value,
       };
 
       return {
         ...current,
-        [deptId]: serializeDraftRows(rows),
-      };
-    });
-
-    setDraftBlankRows((current) => {
-      const rows = parseDraftRows(draft[deptId] ?? "");
-      if (index < rows.length) return current;
-
-      return {
-        ...current,
-        [deptId]: Math.max(0, (current[deptId] || 0) - 1),
+        [deptId]: rows,
       };
     });
   }
 
   function addDraftRow(deptId: string) {
-    setDraftBlankRows((current) => ({
+    setDraft((current) => ({
       ...current,
-      [deptId]: (current[deptId] || 0) + 1,
+      [deptId]: [
+        ...(current[deptId] || []),
+        { id: draftLineId(), label: "", qty: "" },
+      ],
     }));
   }
 
   function removeDraftRow(deptId: string, index: number) {
     setDraft((current) => {
-      const rows = parseDraftRows(current[deptId] ?? "");
-      if (index >= rows.length) return current;
+      const rows = [...(current[deptId] || [])];
       rows.splice(index, 1);
 
       return {
         ...current,
-        [deptId]: serializeDraftRows(rows),
-      };
-    });
-
-    setDraftBlankRows((current) => {
-      const rows = parseDraftRows(draft[deptId] ?? "");
-      if (index < rows.length) return current;
-
-      return {
-        ...current,
-        [deptId]: Math.max(0, (current[deptId] || 0) - 1),
+        [deptId]: rows,
       };
     });
   }
@@ -685,20 +652,19 @@ export default function ReordersPage() {
       : availableTargets;
     if (!targets.length) return;
     const qty = safeStr(candidateQty[candidate.id]);
-    const rowLabel = `${label} · ${qty || "quantità da definire"}`;
 
     setDraft((current) => {
       const next = { ...current };
 
       targets.forEach((dept) => {
-        const previous = safeStr(next[dept.id]);
-        const line = previous
-          .split("\n")
-          .map((item) => item.trim().toLowerCase())
-          .includes(rowLabel.toLowerCase())
+        const previous = next[dept.id] || [];
+        const exists = previous.some(
+          (row) => safeStr(row.label).toLowerCase() === label.toLowerCase(),
+        );
+
+        next[dept.id] = exists
           ? previous
-          : [previous, rowLabel].filter(Boolean).join("\n");
-        next[dept.id] = line;
+          : [...previous, { id: draftLineId(), label, qty }];
       });
 
       return next;
@@ -749,11 +715,14 @@ export default function ReordersPage() {
     lines.push("");
 
     departments.forEach((dept) => {
-      const text = draft[dept.id];
-      if (!text || !text.trim()) return;
+      const rows = draft[dept.id] || [];
+      const filledRows = rows.filter((row) => safeStr(row.label));
+      if (!filledRows.length) return;
 
       lines.push(dept.name.toUpperCase());
-      lines.push(text.trim());
+      filledRows.forEach((row) => {
+        lines.push(`- ${safeStr(row.label)}${safeStr(row.qty) ? ` · ${safeStr(row.qty)}` : ""}`);
+      });
       lines.push("");
     });
 
@@ -769,12 +738,15 @@ export default function ReordersPage() {
     let includedCount = 0;
 
     departments.forEach((dept) => {
-      const text = safeStr(draft[dept.id]);
-      if (!text) return;
+      const rows = draft[dept.id] || [];
+      const filledRows = rows.filter((row) => safeStr(row.label));
+      if (!filledRows.length) return;
 
       includedCount += 1;
       lines.push(dept.name.toUpperCase());
-      lines.push(text);
+      filledRows.forEach((row) => {
+        lines.push(`- ${safeStr(row.label)}${safeStr(row.qty) ? ` · ${safeStr(row.qty)}` : ""}`);
+      });
       lines.push("");
     });
 
@@ -961,7 +933,7 @@ export default function ReordersPage() {
 
   const manualDraftCount = useMemo(() => {
     return departments.reduce((acc, dept) => {
-      return safeStr(draft[dept.id]) ? acc + 1 : acc;
+      return (draft[dept.id] || []).some((row) => safeStr(row.label)) ? acc + 1 : acc;
     }, 0);
   }, [departments, draft]);
 
@@ -1087,6 +1059,39 @@ export default function ReordersPage() {
         </div>
       </div>
 
+      <div className="flex flex-wrap overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900">
+        {[
+          { key: "draft" as const, label: "Bozza manuale", badge: `${manualDraftCount} compilati` },
+          { key: "suggested" as const, label: "Da listini", badge: `${reorderCandidates.length} proposti` },
+          { key: "history" as const, label: "Storico", badge: `${filteredDeliveries.length}` },
+        ].map((tab) => {
+          const active = activeTab === tab.key;
+
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`flex min-h-12 items-center gap-2 border-r border-neutral-800 px-4 text-sm transition ${
+                active
+                  ? "bg-neutral-800 text-white"
+                  : "text-neutral-400 hover:bg-neutral-800/50 hover:text-neutral-100"
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] ${
+                  active ? "bg-white/15 text-white" : "bg-neutral-950 text-neutral-400"
+                }`}
+              >
+                {tab.badge}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === "suggested" ? (
       <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
@@ -1238,7 +1243,9 @@ export default function ReordersPage() {
           </div>
         )}
       </section>
+      ) : null}
 
+      {activeTab === "history" ? (
       <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4">
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
@@ -1382,7 +1389,9 @@ export default function ReordersPage() {
           </div>
         </div>
       </section>
+      ) : null}
 
+      {activeTab === "history" ? (
       <section className="space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-white">Storico riordini</h2>
@@ -1546,7 +1555,9 @@ export default function ReordersPage() {
           </div>
         )}
       </section>
+      ) : null}
 
+      {activeTab === "draft" ? (
       <section className="space-y-6">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
@@ -1587,12 +1598,8 @@ export default function ReordersPage() {
         ) : (
           <div className="grid gap-4 xl:grid-cols-2">
             {departments.map((dept) => {
-              const rows = parseDraftRows(draft[dept.id] ?? "");
-              const blankRows = Array.from({ length: draftBlankRows[dept.id] || 0 }, () => ({
-                label: "",
-                qty: "",
-              }));
-              const visibleRows = [...rows, ...blankRows];
+              const rows = draft[dept.id] || [];
+              const filledCount = rows.filter((row) => safeStr(row.label)).length;
 
               return (
                 <div
@@ -1602,7 +1609,7 @@ export default function ReordersPage() {
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <div className="font-semibold">{dept.name}</div>
                     <span className="rounded-full bg-neutral-950 px-2.5 py-1 text-xs text-neutral-300 ring-1 ring-neutral-700">
-                      {rows.length} articoli
+                      {filledCount} articoli
                     </span>
                   </div>
 
@@ -1613,10 +1620,10 @@ export default function ReordersPage() {
                       <div />
                     </div>
                     <div className="divide-y divide-neutral-800">
-                      {visibleRows.length ? (
-                        visibleRows.map((row, index) => (
+                      {rows.length ? (
+                        rows.map((row, index) => (
                           <div
-                            key={`${dept.id}:${index}:${row.label}`}
+                            key={row.id}
                             className="grid grid-cols-[1fr_0.75fr_44px] gap-2 p-2"
                           >
                             <input
@@ -1667,6 +1674,7 @@ export default function ReordersPage() {
           </div>
         )}
       </section>
+      ) : null}
 
       <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
