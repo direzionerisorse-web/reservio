@@ -9,20 +9,27 @@ import {
   Archive,
   CalendarRange,
   CheckCircle2,
+  ChevronRight,
   Clock3,
   FileText,
   LayoutList,
   Mail,
   PhoneCall,
   Plus,
+  Repeat2,
   UtensilsCrossed,
   Users2,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 
 type HubEventRow = {
+  id: string | null;
+  full_name: string | null;
   status: string | null;
   preferred_date: string | null;
+  preferred_time: string | null;
+  guests_total: number | null;
+  meta: Record<string, unknown> | null;
 };
 
 type HubCounts = {
@@ -47,12 +54,30 @@ function safeString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function safeNumber(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value !== "string") return null;
+
+  const n = Number(value.replace(",", ".").trim());
+  return Number.isFinite(n) ? n : null;
+}
+
+function safeRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
 function normalizeHubRow(value: unknown): HubEventRow | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
   return {
+    id: safeString(row.id) || null,
+    full_name: safeString(row.full_name) || null,
     status: safeString(row.status) || null,
     preferred_date: safeString(row.preferred_date) || null,
+    preferred_time: safeString(row.preferred_time) || null,
+    guests_total: safeNumber(row.guests_total),
+    meta: safeRecord(row.meta),
   };
 }
 
@@ -102,6 +127,62 @@ function buildHubCounts(rows: HubEventRow[]): HubCounts {
   }
 
   return counts;
+}
+
+function parseDateKey(dateKey: string | null) {
+  const raw = String(dateKey || "").trim();
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+function formatShortDate(dateKey: string | null) {
+  const date = parseDateKey(dateKey);
+  if (!date) return "Data da definire";
+
+  const key = String(dateKey || "");
+  if (key === todayKey()) return "Oggi";
+
+  return date.toLocaleDateString("it-IT", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+  });
+}
+
+function formatTime(time: string | null) {
+  const raw = String(time || "").trim();
+  const match = raw.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return "";
+  return `${String(match[1]).padStart(2, "0")}:${match[2]}`;
+}
+
+function getEventLabel(row: HubEventRow) {
+  const meta = row.meta;
+  const raw =
+    safeString(meta?.event_type_label) ||
+    safeString(meta?.eventTypeLabel) ||
+    safeString(meta?.event_type) ||
+    safeString(meta?.eventType) ||
+    safeString(meta?.occasion) ||
+    "Evento";
+
+  return raw
+    .replace(/\[(evento|event|tipo|type)\]/gi, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function getAreaLabel(row: HubEventRow) {
+  const meta = row.meta;
+  return (
+    safeString(meta?.area_name) ||
+    safeString(meta?.areaName) ||
+    safeString(meta?.area) ||
+    safeString(meta?.preferred_area) ||
+    ""
+  );
 }
 
 function hubTone(tone: HubTone) {
@@ -198,7 +279,7 @@ function PrimaryButton({
         "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold transition ring-1",
         locked
           ? "pointer-events-none cursor-not-allowed bg-white/[0.04] text-slate-500 ring-white/10"
-          : "bg-emerald-300/14 text-emerald-50 ring-emerald-300/25 hover:bg-emerald-300/20",
+          : "bg-indigo-500 text-white ring-indigo-300/25 hover:bg-indigo-400",
       ].join(" ")}
     >
       {children}
@@ -224,97 +305,10 @@ function SecondaryButton({
         "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold transition ring-1",
         locked
           ? "pointer-events-none cursor-not-allowed bg-white/[0.04] text-slate-500 ring-white/10"
-          : "bg-white/[0.045] text-slate-100 ring-white/10 hover:bg-white/[0.075]",
+          : "bg-[#2b2c29] text-slate-100 ring-white/15 hover:bg-[#343531]",
       ].join(" ")}
     >
       {children}
-    </Link>
-  );
-}
-
-function WorkCard({
-  title,
-  desc,
-  href,
-  icon,
-  label,
-  locked,
-  tone,
-}: {
-  title: string;
-  desc: string;
-  href: string;
-  icon: ReactNode;
-  label: string;
-  locked: boolean;
-  tone: "emerald" | "cyan" | "amber";
-}) {
-  const color = hubTone(tone);
-
-  const content = (
-    <article
-      className={[
-        "group relative h-full overflow-hidden rounded-lg border p-5 transition",
-        color.border,
-        color.panel,
-        locked
-          ? "cursor-not-allowed opacity-55"
-          : "cursor-pointer hover:-translate-y-0.5 hover:border-white/[0.12] hover:bg-white/[0.055]",
-      ].join(" ")}
-    >
-      <div className={`absolute inset-y-0 left-0 w-2 ${color.rail}`} />
-
-      <div className="relative flex h-full flex-col justify-between gap-6 pl-2">
-        <div>
-          <div className="flex items-start justify-between gap-4">
-            <div
-              className={[
-                "flex h-11 w-11 items-center justify-center rounded-lg",
-                color.icon,
-              ].join(" ")}
-            >
-              {icon}
-            </div>
-
-            <span
-              className={[
-                "rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] ring-1",
-                color.chip,
-              ].join(" ")}
-            >
-              {label}
-            </span>
-          </div>
-
-          <h2 className="mt-5 text-2xl font-semibold tracking-tight text-white">
-            {title}
-          </h2>
-
-          <p className="mt-2 max-w-lg text-sm leading-6 text-slate-300">
-            {desc}
-          </p>
-        </div>
-
-        <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
-          <span className="text-xs font-semibold text-slate-400">
-            {locked ? "Seleziona il ristorante" : "Apri"}
-          </span>
-          <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-white" />
-        </div>
-      </div>
-    </article>
-  );
-
-  if (locked) return content;
-
-  return (
-    <Link
-      href={href}
-      prefetch={false}
-      className="block h-full rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-300/30"
-      aria-label={title}
-    >
-      {content}
     </Link>
   );
 }
@@ -339,34 +333,29 @@ function QuickLink({
   const content = (
     <div
       className={[
-        "group relative overflow-hidden rounded-lg border p-4 transition",
-        color.border,
-        color.panel,
+        "group flex items-center gap-3 rounded-lg px-2 py-3 transition",
         locked
           ? "cursor-not-allowed opacity-55"
-          : "cursor-pointer hover:-translate-y-0.5 hover:border-white/[0.12] hover:bg-white/[0.055]",
+          : "cursor-pointer hover:bg-white/[0.055]",
       ].join(" ")}
     >
-      <div className={`absolute inset-y-0 left-0 w-1.5 ${color.rail}`} />
-      <div className="flex items-start gap-3">
-        <div
-          className={[
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
-            color.icon,
-          ].join(" ")}
-        >
-          {icon}
-        </div>
+      <div
+        className={[
+          "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
+          color.icon,
+        ].join(" ")}
+      >
+        {icon}
+      </div>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="truncate text-sm font-semibold text-white">{title}</h3>
-            <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-slate-200" />
-          </div>
-          <p className={["mt-1 text-sm leading-5", color.mutedText].join(" ")}>
-            {desc}
-          </p>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="truncate text-base font-semibold text-white">{title}</h3>
+          <ChevronRight className="h-4 w-4 shrink-0 text-slate-500 transition group-hover:text-slate-200" />
         </div>
+        <p className={["mt-0.5 text-sm leading-5", color.mutedText].join(" ")}>
+          {desc}
+        </p>
       </div>
     </div>
   );
@@ -386,41 +375,173 @@ function QuickLink({
 }
 
 function MethodRow({
+  href,
   icon,
+  step,
   title,
   desc,
+  action,
+  locked,
   tone,
 }: {
+  href: string;
   icon: ReactNode;
+  step: number;
   title: string;
   desc: string;
+  action: string;
+  locked: boolean;
   tone: HubTone;
 }) {
   const color = hubTone(tone);
 
+  const content = (
+    <div
+      className={[
+        "group flex gap-4 border-b border-white/[0.07] px-1 py-4 last:border-b-0",
+        locked ? "opacity-55" : "cursor-pointer",
+      ].join(" ")}
+    >
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-900">
+        {step}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="text-base font-semibold text-slate-50">{title}</div>
+            <p className={["mt-1 text-sm leading-5", color.mutedText].join(" ")}>
+              {desc}
+            </p>
+          </div>
+          <div
+            className={[
+              "hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:flex",
+              color.icon,
+            ].join(" ")}
+          >
+            {icon}
+          </div>
+        </div>
+        <div
+          className={[
+            "mt-3 inline-flex items-center gap-2 text-sm font-medium transition",
+            locked
+              ? "text-slate-600"
+              : "text-indigo-300 group-hover:text-indigo-100",
+          ].join(" ")}
+        >
+          <ArrowRight className="h-3.5 w-3.5" />
+          {action}
+        </div>
+      </div>
+    </div>
+  );
+
+  if (locked) return content;
+
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      className="block focus:outline-none focus:ring-2 focus:ring-indigo-300/30"
+    >
+      {content}
+    </Link>
+  );
+}
+
+function UpcomingEventRow({ item }: { item: HubEventRow }) {
+  const status = statusLane(item.status);
+  const statusText =
+    status === "execute"
+      ? "Confermato"
+      : status === "plan"
+        ? "In lavorazione"
+        : "Preventivo aperto";
+  const dot =
+    status === "execute"
+      ? "bg-emerald-400"
+      : status === "plan"
+        ? "bg-amber-400"
+        : "bg-indigo-300";
+  const chip =
+    status === "execute"
+      ? "bg-emerald-100 text-emerald-950"
+      : status === "plan"
+        ? "bg-amber-100 text-amber-950"
+        : "bg-indigo-100 text-indigo-950";
+  const href = item.id
+    ? `/admin/events/manage/${encodeURIComponent(item.id)}`
+    : "/admin/events/manage";
+  const meta = [
+    formatShortDate(item.preferred_date),
+    formatTime(item.preferred_time),
+    item.guests_total ? `${item.guests_total} persone` : "",
+    getAreaLabel(item),
+  ].filter(Boolean);
+
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      className="group flex items-center gap-3 border-b border-white/[0.07] px-1 py-3 last:border-b-0"
+    >
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-slate-50">
+          {item.full_name || getEventLabel(item)}
+        </span>
+        <span className="mt-0.5 block truncate text-xs text-slate-400">
+          {meta.join(" · ")}
+        </span>
+      </span>
+      <span
+        className={[
+          "hidden rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex",
+          chip,
+        ].join(" ")}
+      >
+        {statusText}
+      </span>
+      <ChevronRight className="h-4 w-4 text-slate-500 transition group-hover:text-slate-200" />
+    </Link>
+  );
+}
+
+function EmptyUpcoming({ locked }: { locked: boolean }) {
   return (
     <div
       className={[
-        "flex gap-3 rounded-lg border p-3",
-        color.border,
-        color.panel,
+        "rounded-lg border border-dashed border-white/[0.09] px-4 py-8 text-center text-sm",
+        locked ? "text-slate-600" : "text-slate-500",
       ].join(" ")}
     >
-      <div
-        className={[
-          "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-          color.icon,
-        ].join(" ")}
-      >
-        {icon}
-      </div>
-      <div>
-        <div className="text-sm font-semibold text-slate-100">{title}</div>
-        <p className={["mt-0.5 text-xs leading-5", color.mutedText].join(" ")}>
-          {desc}
-        </p>
-      </div>
+      {locked
+        ? "Seleziona prima il ristorante."
+        : "Nessun evento nei prossimi giorni."}
     </div>
+  );
+}
+
+function SectionCard({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="overflow-hidden rounded-xl border border-white/[0.09] bg-[#2b2c29] shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
+      <div className="flex items-center gap-3 border-b border-white/[0.08] px-4 py-3">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/20 text-slate-300">
+          {icon}
+        </div>
+        <h2 className="text-base font-semibold text-slate-50">{title}</h2>
+      </div>
+      <div className="p-4">{children}</div>
+    </section>
   );
 }
 
@@ -432,6 +553,7 @@ function SignalCard({
   locked,
   tone,
   icon,
+  badge,
 }: {
   label: string;
   value: number;
@@ -440,6 +562,7 @@ function SignalCard({
   locked: boolean;
   tone: "amber" | "cyan" | "emerald" | "rose";
   icon: ReactNode;
+  badge: string;
 }) {
   const color = hubTone(tone);
 
@@ -449,39 +572,25 @@ function SignalCard({
       prefetch={false}
       aria-disabled={locked}
       className={[
-        "group relative block overflow-hidden rounded-lg border p-4 transition",
-        color.border,
-        color.panel,
+        "group block rounded-xl border border-white/[0.1] bg-[#2f302d] p-5 transition",
         locked
           ? "pointer-events-none opacity-55"
-          : "hover:-translate-y-0.5 hover:border-white/[0.12] hover:bg-white/[0.055]",
+          : "hover:border-white/[0.18] hover:bg-[#343531]",
       ].join(" ")}
     >
-      <div className={`absolute inset-x-0 top-0 h-1.5 ${color.rail}`} />
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div
-            className={[
-              "text-[11px] font-semibold uppercase tracking-[0.08em]",
-              color.text,
-            ].join(" ")}
-          >
-            {label}
-          </div>
-          <div className="mt-2 text-4xl font-semibold text-white">{value}</div>
-        </div>
-        <div
-          className={[
-            "rounded-lg p-2",
-            color.icon,
-          ].join(" ")}
-        >
+      <div className="flex items-center justify-between gap-3">
+        <div className={["flex h-11 w-11 items-center justify-center rounded-lg", color.icon].join(" ")}>
           {icon}
         </div>
+        <span className={["rounded-full px-2.5 py-1 text-xs font-semibold", color.chip].join(" ")}>
+          {badge}
+        </span>
       </div>
-      <p className={["mt-2 text-xs leading-5", color.mutedText].join(" ")}>
-        {help}
-      </p>
+      <div className="mt-6 text-5xl font-semibold leading-none text-white">
+        {value}
+      </div>
+      <div className="mt-3 text-lg font-semibold text-slate-100">{label}</div>
+      <p className="mt-1 text-sm leading-5 text-slate-400">{help}</p>
     </Link>
   );
 }
@@ -499,6 +608,7 @@ export default function AdminEventsHubPage() {
   const locked = !rid;
   const [loadingCounts, setLoadingCounts] = useState(true);
   const [counts, setCounts] = useState<HubCounts>(EMPTY_COUNTS);
+  const [rows, setRows] = useState<HubEventRow[]>([]);
 
   const newInquiryHref = "/admin/events/new";
   const newSheetHref = "/admin/events/manage?create=1";
@@ -512,6 +622,7 @@ export default function AdminEventsHubPage() {
       if (!rid) {
         if (!cancelled) {
           setCounts(EMPTY_COUNTS);
+          setRows([]);
           setLoadingCounts(false);
         }
         return;
@@ -537,11 +648,13 @@ export default function AdminEventsHubPage() {
           : [];
 
         if (!cancelled) {
+          setRows(rows);
           setCounts(buildHubCounts(rows));
           setLoadingCounts(false);
         }
       } catch {
         if (!cancelled) {
+          setRows([]);
           setCounts(EMPTY_COUNTS);
           setLoadingCounts(false);
         }
@@ -555,12 +668,31 @@ export default function AdminEventsHubPage() {
     };
   }, [rid]);
 
+  const upcomingRows = useMemo(() => {
+    return rows
+      .filter((row) => {
+        if (statusLane(row.status) === "closed") return false;
+        const kind = dateKind(row.preferred_date);
+        return kind === "today" || kind === "future";
+      })
+      .sort((a, b) => {
+        const dateA = a.preferred_date || "9999-12-31";
+        const dateB = b.preferred_date || "9999-12-31";
+        const byDate = dateA.localeCompare(dateB);
+        if (byDate !== 0) return byDate;
+        return String(a.preferred_time || "").localeCompare(
+          String(b.preferred_time || ""),
+        );
+      })
+      .slice(0, 4);
+  }, [rows]);
+
   return (
-    <div className="mx-auto max-w-6xl">
-      <section className="py-2">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+    <div className="mx-auto max-w-7xl">
+      <section className="rounded-2xl bg-[#151512] p-5">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-cyan-300/[0.08] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-cyan-100 ring-1 ring-cyan-300/16">
+            <div className="inline-flex items-center gap-2 text-sm text-slate-400">
               <CalendarRange className="h-3.5 w-3.5" />
               Eventi e preventivi
             </div>
@@ -569,9 +701,9 @@ export default function AdminEventsHubPage() {
               Cosa c’è da fare sugli eventi
             </h1>
 
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 md:text-base">
-              Qui non devi cercare: vedi subito richieste nuove, preventivi da
-              chiudere, servizi da preparare e date passate da sistemare.
+            <p className="mt-2 max-w-2xl text-lg leading-7 text-slate-300">
+              Richieste nuove, preventivi aperti, servizi da preparare e date da
+              chiudere.
             </p>
 
             {locked ? (
@@ -581,38 +713,25 @@ export default function AdminEventsHubPage() {
             ) : null}
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-3">
+            <SecondaryButton href={agendaHref} locked={locked}>
+              <CalendarRange className="h-4 w-4" />
+              Apri agenda
+            </SecondaryButton>
+
             <PrimaryButton href={newInquiryHref} locked={locked}>
               <Plus className="h-4 w-4" />
               Nuovo preventivo
             </PrimaryButton>
-
-            <SecondaryButton href={agendaHref} locked={locked}>
-              <LayoutList className="h-4 w-4" />
-              Apri agenda
-            </SecondaryButton>
           </div>
         </div>
       </section>
 
-      <section className="mt-4">
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <section className="mt-6">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-sm font-medium uppercase tracking-[0.16em] text-slate-400">
             Priorità adesso
           </h2>
-          <Link
-            href={agendaHref}
-            prefetch={false}
-            aria-disabled={locked}
-            className={[
-              "text-xs font-semibold transition",
-              locked
-                ? "pointer-events-none text-slate-600"
-                : "text-cyan-100 hover:text-white",
-            ].join(" ")}
-          >
-            Apri tutta l’agenda
-          </Link>
         </div>
 
         <div className="grid gap-3 md:grid-cols-4">
@@ -624,6 +743,7 @@ export default function AdminEventsHubPage() {
             locked={locked}
             tone="amber"
             icon={<PhoneCall className="h-4 w-4" />}
+            badge="Oggi"
           />
           <SignalCard
             label="Da pianificare"
@@ -633,6 +753,7 @@ export default function AdminEventsHubPage() {
             locked={locked}
             tone="cyan"
             icon={<Clock3 className="h-4 w-4" />}
+            badge="Aperti"
           />
           <SignalCard
             label="Da eseguire"
@@ -642,6 +763,7 @@ export default function AdminEventsHubPage() {
             locked={locked}
             tone="emerald"
             icon={<CheckCircle2 className="h-4 w-4" />}
+            badge="Confermati"
           />
           <SignalCard
             label="Passati"
@@ -651,123 +773,136 @@ export default function AdminEventsHubPage() {
             locked={locked}
             tone="rose"
             icon={<Archive className="h-4 w-4" />}
+            badge="Scaduti"
           />
         </div>
       </section>
 
-      <section className="mt-5 grid gap-4 lg:grid-cols-[1.08fr_0.92fr]">
-        <WorkCard
-          title="Inserisci una richiesta"
-          label="Parti qui"
-          desc="Usalo quando il cliente chiama, scrive su WhatsApp o passa al banco. Inserisci data, ora, persone e contatto, poi apri la lavorazione."
-          href={newInquiryHref}
-          icon={<PhoneCall className="h-5 w-5" />}
-          tone="emerald"
-          locked={locked}
-        />
-
-        <WorkCard
-          title="Apri la giornata eventi"
-          label={`${loadingCounts ? 0 : counts.today} oggi`}
-          desc="Vai alla bacheca e al calendario: oggi, prossimi giorni, richieste da seguire, eventi confermati e passati da chiudere."
-          href={agendaHref}
-          icon={<CalendarRange className="h-5 w-5" />}
-          tone="cyan"
-          locked={locked}
-        />
-      </section>
-
-      <section className="mt-5 grid gap-4 xl:grid-cols-[0.95fr_1.05fr]">
-        <div className="rounded-lg border border-white/[0.055] bg-slate-950/62 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                Metodo rapido
-              </div>
-              <h2 className="mt-1 text-lg font-semibold text-white">
-                Sempre lo stesso giro
-              </h2>
-            </div>
-            <CheckCircle2 className="h-5 w-5 text-emerald-200" />
-          </div>
-
-          <div className="mt-4 grid gap-3">
+      <section className="mt-6 grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="grid gap-5">
+          <SectionCard
+            title="Metodo rapido — sempre lo stesso giro"
+            icon={<Repeat2 className="h-4 w-4" />}
+          >
             <MethodRow
+              href={newInquiryHref}
               icon={<Mail className="h-4 w-4" />}
+              step={1}
               title="Raccogli"
-              desc="Nome, contatto, data, ora, persone e prime richieste."
+              desc="Nome, contatto, data, ore, persone e prime richieste del cliente."
+              action="Inserisci richiesta"
+              locked={locked}
               tone="cyan"
             />
             <MethodRow
+              href="/admin/events/inquiries"
               icon={<Clock3 className="h-4 w-4" />}
+              step={2}
               title="Segui"
-              desc="Richiama, completa i dettagli e chiudi la proposta."
+              desc="Richiama, completa i dettagli e chiudi la proposta con il cliente."
+              action="Vai alle richieste aperte"
+              locked={locked}
               tone="amber"
             />
             <MethodRow
+              href="/admin/events/bookings"
               icon={<FileText className="h-4 w-4" />}
+              step={3}
               title="Prepara"
-              desc="Apri scheda, menu, note operative e servizio."
+              desc="Apri la scheda confermata, inserisci menu, note operative e collega al servizio."
+              action="Vai ai confermati"
+              locked={locked}
               tone="emerald"
             />
+          </SectionCard>
+
+          <SectionCard
+            title="Oggi e prossimi giorni"
+            icon={<CalendarRange className="h-4 w-4" />}
+          >
+            <div className="mb-3 inline-flex rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-950">
+              {new Date().toLocaleDateString("it-IT", {
+                weekday: "long",
+                day: "2-digit",
+                month: "short",
+              })}
+            </div>
+
+            {upcomingRows.length ? (
+              <div>
+                {upcomingRows.map((item, index) => (
+                  <UpcomingEventRow
+                    key={item.id || `${item.preferred_date || "row"}-${index}`}
+                    item={item}
+                  />
+                ))}
+              </div>
+            ) : (
+              <EmptyUpcoming locked={locked} />
+            )}
+          </SectionCard>
+        </div>
+
+        <SectionCard
+          title="Accessi rapidi"
+          icon={<LayoutList className="h-4 w-4" />}
+        >
+          <div className="grid gap-2">
+            <QuickLink
+              title="Richieste clienti"
+              desc="Da richiamare, seguire e confermare."
+              href="/admin/events/inquiries"
+              icon={<PhoneCall className="h-5 w-5" />}
+              locked={locked}
+              tone="rose"
+            />
+
+            <QuickLink
+              title="Calendario eventi"
+              desc="Date piene, giorni liberi, prossimi."
+              href={calendarHref}
+              icon={<CalendarRange className="h-5 w-5" />}
+              locked={locked}
+              tone="cyan"
+            />
+
+            <QuickLink
+              title="Menu eventi"
+              desc="Proposte e menu da usare nei preventivi."
+              href="/admin/events/menus"
+              icon={<UtensilsCrossed className="h-5 w-5" />}
+              locked={locked}
+              tone="violet"
+            />
+
+            <QuickLink
+              title="Scheda già definita"
+              desc="Quando hai i dati, apri la lavorazione."
+              href={newSheetHref}
+              icon={<FileText className="h-5 w-5" />}
+              locked={locked}
+              tone="amber"
+            />
+
+            <QuickLink
+              title="Servizi confermati"
+              desc="Agganciati al servizio e check-in."
+              href="/admin/events/bookings"
+              icon={<Users2 className="h-5 w-5" />}
+              locked={locked}
+              tone="emerald"
+            />
+
+            <QuickLink
+              title="Agenda operativa"
+              desc="Richiamare, pianificare, eseguire."
+              href={agendaHref}
+              icon={<LayoutList className="h-5 w-5" />}
+              locked={locked}
+              tone={counts.pastOpen > 0 ? "rose" : "slate"}
+            />
           </div>
-        </div>
-
-        <div className="grid gap-3 md:grid-cols-2">
-          <QuickLink
-            title="Richieste clienti"
-            desc="Da richiamare, da seguire, confermate e passate."
-            href="/admin/events/inquiries"
-            icon={<Mail className="h-5 w-5" />}
-            locked={locked}
-            tone="amber"
-          />
-
-          <QuickLink
-            title="Calendario eventi"
-            desc="Date piene, giorni liberi e prossimi eventi."
-            href={calendarHref}
-            icon={<CalendarRange className="h-5 w-5" />}
-            locked={locked}
-            tone="cyan"
-          />
-
-          <QuickLink
-            title="Menu eventi"
-            desc="Proposte e menu da usare nei preventivi."
-            href="/admin/events/menus"
-            icon={<UtensilsCrossed className="h-5 w-5" />}
-            locked={locked}
-            tone="violet"
-          />
-
-          <QuickLink
-            title="Scheda già definita"
-            desc="Quando hai già i dati e vuoi aprire la lavorazione."
-            href={newSheetHref}
-            icon={<FileText className="h-5 w-5" />}
-            locked={locked}
-            tone="emerald"
-          />
-
-          <QuickLink
-            title="Servizi confermati"
-            desc="Eventi agganciati al servizio e check-in."
-            href="/admin/events/bookings"
-            icon={<Users2 className="h-5 w-5" />}
-            locked={locked}
-            tone="emerald"
-          />
-
-          <QuickLink
-            title="Agenda operativa"
-            desc="Richiamare, pianificare, eseguire e chiudere."
-            href={agendaHref}
-            icon={<LayoutList className="h-5 w-5" />}
-            locked={locked}
-            tone={counts.pastOpen > 0 ? "rose" : "slate"}
-          />
-        </div>
+        </SectionCard>
       </section>
     </div>
   );
