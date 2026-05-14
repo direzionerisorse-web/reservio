@@ -176,7 +176,8 @@ function sectionLabelForKind(kind: MenuKind) {
   if (kind === "wine") return "Tipologia vini";
   if (kind === "cocktail") return "Famiglia cocktail";
   if (kind === "beverage") return "Famiglia bevande";
-  if (kind === "tasting") return "Portata degustazione";
+  if (kind === "tasting") return "Portata";
+  if (kind === "daily") return "Categoria del giorno";
   if (kind === "dessert") return "Categoria dolci";
   if (kind === "price_list") return "Categoria listino";
   return "Categoria";
@@ -199,8 +200,41 @@ function itemLabelForKind(kind: MenuKind) {
   if (kind === "beverage") return "bevanda";
   if (kind === "dessert") return "dolce";
   if (kind === "tasting") return "portata";
+  if (kind === "daily") return "proposta";
   if (kind === "price_list") return "voce listino";
   return "voce";
+}
+
+function newItemTitleForKind(kind: MenuKind) {
+  if (kind === "wine") return "Nuovo vino";
+  if (kind === "cocktail") return "Nuovo cocktail";
+  if (kind === "beverage") return "Nuova bevanda";
+  if (kind === "dessert") return "Nuovo dolce";
+  if (kind === "tasting") return "Nuova portata";
+  if (kind === "daily") return "Nuova proposta";
+  if (kind === "price_list") return "Nuova voce listino";
+  return "Nuova voce";
+}
+
+function replaceableSectionTitle(section: MenuSection, previousKind: MenuKind) {
+  const normalizedTitle = normalizeForSearch(section.title);
+  const normalizedDefaults = KIND_OPTIONS.map((option) =>
+    normalizeForSearch(defaultSectionTitle(option.value)),
+  );
+  const genericTitles = [
+    "",
+    "categoria",
+    "nuova categoria",
+    "nuova sezione",
+    "portate",
+    "sezione",
+  ];
+
+  return (
+    genericTitles.includes(normalizedTitle) ||
+    normalizedTitle === normalizeForSearch(defaultSectionTitle(previousKind)) ||
+    (section.items.length === 0 && normalizedDefaults.includes(normalizedTitle))
+  );
 }
 
 function itemPlaceholderForKind(kind: MenuKind) {
@@ -446,10 +480,11 @@ export default function RestaurantMenuImportReviewPage() {
       setDraft({
         ...nextDraft,
         kind: requestedKind,
-        sections: nextDraft.sections.map((section) => ({
-          ...section,
-          title: defaultSectionTitle(requestedKind),
-        })),
+        sections: nextDraft.sections.map((section) =>
+          replaceableSectionTitle(section, nextDraft.kind)
+            ? { ...section, title: defaultSectionTitle(requestedKind) }
+            : section,
+        ),
       });
       return;
     }
@@ -460,6 +495,7 @@ export default function RestaurantMenuImportReviewPage() {
   const extraFields = extraFieldsForKind(draft.kind);
   const itemLabel = itemLabelForKind(draft.kind);
   const sectionLabel = sectionLabelForKind(draft.kind);
+  const addSectionLabel = `Aggiungi ${sectionLabel.toLowerCase()}`;
   const coverLine = ["Carta in bozza", kindLabel(draft.kind), draft.season]
     .filter(Boolean)
     .join(" · ");
@@ -501,15 +537,11 @@ export default function RestaurantMenuImportReviewPage() {
   function changeKind(kind: MenuKind) {
     updateDraft({
       kind,
-      sections: draft.sections.map((section) => {
-        const normalizedTitle = normalizeForSearch(section.title);
-        const isGenericTitle =
-          normalizedTitle === "portate" ||
-          normalizedTitle === "nuova sezione" ||
-          normalizedTitle === "antipasti";
-
-        return isGenericTitle ? { ...section, title: defaultSectionTitle(kind) } : section;
-      }),
+      sections: draft.sections.map((section) =>
+        replaceableSectionTitle(section, draft.kind)
+          ? { ...section, title: defaultSectionTitle(kind) }
+          : section,
+      ),
     });
   }
 
@@ -595,7 +627,7 @@ export default function RestaurantMenuImportReviewPage() {
 
     const cleanName = safeText(newItem.name, 180);
     if (!cleanName) {
-      setNotice("Scrivi almeno il nome della voce.");
+      setNotice("Scrivi almeno il nome.");
       return;
     }
 
@@ -837,7 +869,7 @@ export default function RestaurantMenuImportReviewPage() {
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#191917] px-3 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#252420]"
                 >
                   <Plus className="h-4 w-4" />
-                  Aggiungi sezione
+                  {addSectionLabel}
                 </button>
               </div>
             </aside>
@@ -1065,7 +1097,7 @@ export default function RestaurantMenuImportReviewPage() {
                     className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-stone-600 bg-[#151512] px-3 py-4 text-sm font-semibold text-stone-100 transition hover:bg-[#242421]"
                   >
                     <Plus className="h-4 w-4" />
-                    Aggiungi {sectionLabel.toLowerCase()}
+                    {addSectionLabel}
                   </button>
                 )}
               </section>
@@ -1177,7 +1209,7 @@ export default function RestaurantMenuImportReviewPage() {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-semibold text-stone-950">
-                    {editingItem ? "Dettaglio voce" : `Nuovo ${itemLabel}`}
+                    {editingItem ? `Dettaglio ${itemLabel}` : newItemTitleForKind(draft.kind)}
                   </h2>
                   <p className="mt-1 text-sm text-stone-600">
                     Modifica nome, prezzo, note e allergeni senza appesantire la lista.
@@ -1194,7 +1226,7 @@ export default function RestaurantMenuImportReviewPage() {
 
               <div className="mt-5 grid gap-4 md:grid-cols-[1fr_140px]">
                 <label className="text-sm font-semibold text-stone-700">
-                  Nome voce
+                  Nome {itemLabel}
                   <input
                     value={newItem.name}
                     onChange={(event) =>
