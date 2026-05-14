@@ -21,6 +21,7 @@ import {
   UtensilsCrossed,
   Wine,
 } from "lucide-react";
+import { useRestaurantStore } from "@/lib/store";
 
 type MenuKind =
   | "food"
@@ -45,6 +46,10 @@ type ImportReviewPayload = {
   subtitle?: string;
   fileName?: string;
   candidates?: ReviewCandidate[];
+  sourceFile?: {
+    id?: string;
+    originalFileName?: string;
+  } | null;
 };
 
 type MenuItem = {
@@ -67,6 +72,7 @@ type MenuSection = {
 };
 
 type MenuDraft = {
+  id?: string;
   name: string;
   kind: MenuKind;
   logoText: string;
@@ -75,6 +81,7 @@ type MenuDraft = {
   note: string;
   sections: MenuSection[];
   sourceFileName: string;
+  sourceFileId: string;
   savedAt: string | null;
 };
 
@@ -366,6 +373,7 @@ function normalizeDraft(value: unknown): MenuDraft | null {
     : buildSectionsFromRows(Array.isArray(raw.items) ? raw.items : [], kind);
 
   return {
+    id: safeText(raw.id, 120) || undefined,
     name: safeText(raw.name, 140) || "Nuova carta",
     kind,
     logoText: safeText(raw.logoText, 160),
@@ -374,6 +382,7 @@ function normalizeDraft(value: unknown): MenuDraft | null {
     note: safeText(raw.note, 500),
     sections,
     sourceFileName: safeText(raw.sourceFileName, 180),
+    sourceFileId: safeText(raw.sourceFileId, 120),
     savedAt: safeText(raw.savedAt, 80) || null,
   };
 }
@@ -416,7 +425,10 @@ function buildDraftFromPayload(payload: ImportReviewPayload | null): MenuDraft {
     season: "",
     note: "Controlla voci, prezzi e allergeni prima di usare questa carta.",
     sections: buildSectionsFromRows(rows, kind),
-    sourceFileName: safeText(payload?.fileName, 180),
+    sourceFileName:
+      safeText(payload?.sourceFile?.originalFileName, 180) ||
+      safeText(payload?.fileName, 180),
+    sourceFileId: safeText(payload?.sourceFile?.id, 120),
     savedAt: null,
   };
 }
@@ -457,8 +469,18 @@ const FIELD_STRONG_CLASS =
   "min-w-0 rounded-lg border border-stone-600 bg-[#2b2a27] px-3 py-2 text-sm font-semibold text-stone-50 placeholder:text-stone-400 outline-none shadow-inner focus:border-stone-300";
 
 export default function RestaurantMenuImportReviewPage() {
+  const restaurantId = useRestaurantStore((s: any) => {
+    return String(
+      s?.restaurantId ||
+        s?.restaurant_id ||
+        s?.selectedRestaurantId ||
+        s?.selectedRestaurant?.id ||
+        "",
+    ).trim();
+  });
   const [draft, setDraft] = useState<MenuDraft>(() => buildDraftFromPayload(null));
   const [notice, setNotice] = useState("");
+  const [saveBusy, setSaveBusy] = useState(false);
   const [view, setView] = useState<"editor" | "preview">("editor");
   const [addSectionId, setAddSectionId] = useState<string | null>(null);
   const [editingItem, setEditingItem] = useState<{ sectionId: string; itemId: string } | null>(
@@ -690,11 +712,54 @@ export default function RestaurantMenuImportReviewPage() {
     });
   }
 
-  function saveLocalDraft() {
+  async function saveLocalDraft() {
+    if (saveBusy) return;
+    if (!restaurantId) {
+      setNotice("Seleziona il ristorante prima di salvare.");
+      return;
+    }
+
     const nextDraft = { ...draft, savedAt: new Date().toISOString() };
-    window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(nextDraft));
-    setDraft(nextDraft);
-    setNotice("Bozza salvata su questo dispositivo. Il salvataggio nel database arriva nello step dedicato.");
+    setSaveBusy(true);
+    setNotice("");
+
+    try {
+      const res = await fetch("/api/admin/menu", {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "content-type": "application/json",
+          "x-restaurant-id": restaurantId,
+        },
+        body: JSON.stringify(nextDraft),
+      });
+
+      const payload = (await res.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; menu?: Partial<MenuDraft> | null }
+        | null;
+
+      if (!res.ok || payload?.ok === false || !payload?.menu?.id) {
+        throw new Error(payload?.error || "Bozza non salvata.");
+      }
+
+      const savedDraft = {
+        ...nextDraft,
+        id: payload.menu.id,
+        savedAt: String(payload.menu.savedAt || nextDraft.savedAt),
+      };
+
+      window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(savedDraft));
+      setDraft(savedDraft);
+      setNotice(
+        nextDraft.sourceFileId
+          ? "Bozza salvata nel database e file collegato alla carta."
+          : "Bozza salvata nel database.",
+      );
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Bozza non salvata.");
+    } finally {
+      setSaveBusy(false);
+    }
   }
 
   function cancelDraft() {
@@ -742,10 +807,11 @@ export default function RestaurantMenuImportReviewPage() {
             <button
               type="button"
               onClick={saveLocalDraft}
+              disabled={saveBusy}
               className="inline-flex items-center gap-2 rounded-xl bg-[#5b4cf0] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#6b5cff]"
             >
               <Save className="h-4 w-4" />
-              Salva bozza
+              {saveBusy ? "Salvataggio..." : "Salva bozza"}
             </button>
             <button
               type="button"

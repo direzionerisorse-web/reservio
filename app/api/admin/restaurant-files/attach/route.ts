@@ -28,6 +28,7 @@ const ALLOWED_LINKED_TYPES = new Set([
   "event_menu",
   "event_inquiry",
   "event_quote",
+  "restaurant_menu",
   "reservation",
   "customer",
   "operational_doc",

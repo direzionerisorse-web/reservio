@@ -21,11 +21,14 @@ const IMPORT_STORAGE_KEY = "wepax:event-menu-import-review:v1";
 const DRAFT_STORAGE_KEY = "wepax:restaurant-menu-draft:v1";
 
 type LocalMenuDraft = {
+  id?: string;
   name?: string;
   kind?: string;
   season?: string;
   sourceFileName?: string;
+  sourceFileId?: string | null;
   savedAt?: string | null;
+  updatedAt?: string | null;
   sections?: Array<{ title?: string; items?: unknown[] }>;
 };
 
@@ -125,6 +128,8 @@ export default function AdminMenuPage() {
   const [lastImport, setLastImport] = useState<ImportPayload | null>(null);
 
   useEffect(() => {
+    let alive = true;
+
     try {
       const rawDraft = window.localStorage.getItem(DRAFT_STORAGE_KEY);
       const rawImport = window.localStorage.getItem(IMPORT_STORAGE_KEY);
@@ -134,7 +139,40 @@ export default function AdminMenuPage() {
       setSavedDraft(null);
       setLastImport(null);
     }
-  }, []);
+
+    if (!restaurantId) return;
+
+    async function loadSavedMenus() {
+      try {
+        const qp = new URLSearchParams();
+        qp.set("restaurantId", restaurantId);
+
+        const res = await fetch(`/api/admin/menu?${qp.toString()}`, {
+          cache: "no-store",
+          headers: {
+            "x-restaurant-id": restaurantId,
+          },
+        });
+        const payload = (await res.json().catch(() => null)) as
+          | { ok?: boolean; menus?: LocalMenuDraft[] }
+          | null;
+        const firstMenu = payload?.menus?.[0] ?? null;
+
+        if (alive && res.ok && payload?.ok !== false && firstMenu) {
+          setSavedDraft(firstMenu);
+          window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(firstMenu));
+        }
+      } catch {
+        // La copia locale resta disponibile se il DB non risponde.
+      }
+    }
+
+    void loadSavedMenus();
+
+    return () => {
+      alive = false;
+    };
+  }, [restaurantId]);
 
   const draftItemsCount =
     savedDraft?.sections?.reduce(
