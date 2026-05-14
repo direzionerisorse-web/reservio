@@ -142,6 +142,10 @@
 ## Menu del Locale - Pipeline Futura Stabile
 - Guida dedicata: `docs/restaurant-menu-local-roadmap-v1.md`.
 - Stato roadmap `N.menu.local.roadmap.1`: definita come sviluppo futuro stabile, senza migration immediata e senza runtime completo dichiarato.
+- Benchmark prodotto `N.menu.local.product_benchmark.1`: usare Menumal e prodotti simili solo come ispirazione di pattern, senza copiare UI, testi, brand, codice, naming o struttura visiva.
+- Pattern utili da tradurre in WePAX: menu aggiornabile in tempo reale, QR pubblico, link condivisibile, foto piatti, allergeni strutturati, lingue/traduzioni, sezioni multiple, disponibilita piatti, nascondi/mostra voce, prezzi multipli, varianti, stampa, stagionalita, pranzo/cena/asporto, carta vini, carta cocktail, caffetteria, dessert, menu bambini e modifiche rapide via Nora.
+- Prossimo blocco serio `N.menu.local.architecture.1`: produrre roadmap Menu del Locale, schema DB V1/V2 proposto, API admin/public, pagine admin, pagine pubbliche, collegamento con `restaurant_files`, Nora, eventi/preventivi e futuro riordino/ingredienti.
+- Regola dello step architettura: nessuna migration immediata salvo richiesta esplicita.
 - WePAX deve poter gestire il menu reale del locale separato dai menu eventi.
 - Tipologie da supportare: menu a la carte, carta vini, carta cocktail, aperitivi, buffet, tapas, taglieri, stuzzichini, finger food, caffetteria, dessert, gelateria, pizzeria, sushi, burger/street food, fine dining, degustazioni, menu bambini, listini stagionali, menu pranzo, menu cena, delivery/asporto.
 - Flusso futuro: Nora legge file -> classifica come menu del locale/carta vini/cocktail/eventi/preventivo -> se menu del locale apre `/admin/menu/import-review` e salva in `restaurant_menus` + `restaurant_menu_items` -> se menu eventi apre `/admin/events/menus/import-review` e salva in `restaurant_event_menus` -> se preventivo apre builder preventivo/event inquiry.
@@ -149,7 +153,7 @@
 - Card future: `Salva nel menu del locale`, `Apri revisione menu`, `Tieni come listino`, `Usa per preventivo evento`, `Annulla`.
 - Il modulo deve separare menu del locale, menu eventi, menu personalizzati, preventivi, listini e allegati.
 - Tabelle future possibili: `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`. V1 semplice alternativa: `restaurant_menus`, `restaurant_menu_items`.
-- Primo step implementativo futuro consigliato: `N.menu.local.schema.1`, solo dopo scelta consapevole tra V1 semplice e modello completo.
+- Primo step implementativo futuro consigliato: `N.menu.local.architecture.1`, poi `N.menu.local.schema.1` solo dopo scelta consapevole tra V1 semplice e modello completo.
 
 ## Backlog Strategico Fonti Ufficiali
 - Da fare dopo il completamento degli step Nora proprietaria AI e Nora Brain/Director
