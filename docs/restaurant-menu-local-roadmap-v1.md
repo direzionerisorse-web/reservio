@@ -188,7 +188,7 @@ Card future:
 6. `N.menu.local.review.1`: pagina `/admin/menu/import-review`.
 7. `N.menu.local.nora.1`: Nora propone la destinazione corretta senza forzare Eventi.
 8. `N.menu.local.quote_bridge.1`: usa carta/menu come base per preventivo evento.
-9. `N.menu.local.reorder_bridge.1`: collega le voci listino/articoli riconosciuti ai riordini di reparto senza inventare FK; prima leggere le tabelle reali `ops_reorder_deliveries` e il modello riordini disponibile.
+9. `N.menu.local.reorder_bridge.1`: collega le voci listino/articoli riconosciuti ai riordini di reparto senza inventare FK; prima leggere le tabelle reali `ops_reorder_deliveries` e il modello riordini disponibile. Chiuso con tabella candidati separata, divisione Cucina/Pizzeria/Ingredienti comuni/Bar/Sala, conferma/ignora in riordini e prompt Nora solo su articoli da verificare.
 
 ## Vincoli Vivi
 - Patch minima.

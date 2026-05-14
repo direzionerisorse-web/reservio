@@ -32,6 +32,19 @@ type Department = {
 
 type ReorderDraft = Record<string, string>;
 
+type ReorderCandidate = {
+  id: string;
+  department_key: string | null;
+  department_label: string | null;
+  item_label: string | null;
+  item_source: string | null;
+  confidence: string | null;
+  reason: string | null;
+  status: string | null;
+  source_file_name: string | null;
+  created_at: string | null;
+};
+
 type ReplyItem = {
   label?: string | null;
   qty?: string | null;
@@ -218,12 +231,26 @@ function telegramShareUrl(message: string) {
   return `https://t.me/share/url?text=${text}`;
 }
 
+function candidateStatusLabel(status?: string | null) {
+  if (safeStr(status) === "confirmed") return "Confermato";
+  return "Da controllare";
+}
+
+function candidateStatusClass(status?: string | null) {
+  if (safeStr(status) === "confirmed") {
+    return "border-emerald-500/25 bg-emerald-500/10 text-emerald-100";
+  }
+
+  return "border-amber-500/25 bg-amber-500/10 text-amber-100";
+}
+
 export default function ReordersPage() {
   const { restaurantId } = useRestaurantStore();
 
   const [departments, setDepartments] = useState<Department[]>([]);
   const [draft, setDraft] = useState<ReorderDraft>({});
   const [deliveries, setDeliveries] = useState<DeliveryRow[]>([]);
+  const [reorderCandidates, setReorderCandidates] = useState<ReorderCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("all");
@@ -260,6 +287,7 @@ export default function ReordersPage() {
     if (!restaurantId) {
       setDepartments([]);
       setDeliveries([]);
+      setReorderCandidates([]);
       setLoading(false);
       return;
     }
@@ -340,6 +368,35 @@ export default function ReordersPage() {
         : [];
 
       setDeliveries(nextDeliveries);
+
+      const { data: candidateData } = await (supabase as any)
+        .from("restaurant_reorder_item_candidates")
+        .select(
+          "id,department_key,department_label,item_label,item_source,confidence,reason,status,source_file_name,created_at",
+        )
+        .eq("restaurant_id", currentRestaurantId)
+        .in("status", ["candidate", "confirmed"])
+        .order("created_at", { ascending: false })
+        .limit(80);
+
+      const nextCandidates: ReorderCandidate[] = Array.isArray(candidateData)
+        ? candidateData
+            .map((row) => ({
+              id: safeStr(row?.id),
+              department_key: safeStr(row?.department_key) || null,
+              department_label: safeStr(row?.department_label) || null,
+              item_label: safeStr(row?.item_label) || null,
+              item_source: safeStr(row?.item_source) || null,
+              confidence: safeStr(row?.confidence) || null,
+              reason: safeStr(row?.reason) || null,
+              status: safeStr(row?.status) || null,
+              source_file_name: safeStr(row?.source_file_name) || null,
+              created_at: safeStr(row?.created_at) || null,
+            }))
+            .filter((row) => row.id && row.item_label)
+        : [];
+
+      setReorderCandidates(nextCandidates);
       setLoading(false);
     }
 
@@ -399,6 +456,35 @@ export default function ReordersPage() {
       : [];
 
     setDeliveries(nextDeliveries);
+
+    const { data: candidateData } = await (supabase as any)
+      .from("restaurant_reorder_item_candidates")
+      .select(
+        "id,department_key,department_label,item_label,item_source,confidence,reason,status,source_file_name,created_at",
+      )
+      .eq("restaurant_id", restaurantId)
+      .in("status", ["candidate", "confirmed"])
+      .order("created_at", { ascending: false })
+      .limit(80);
+
+    const nextCandidates: ReorderCandidate[] = Array.isArray(candidateData)
+      ? candidateData
+          .map((row) => ({
+            id: safeStr(row?.id),
+            department_key: safeStr(row?.department_key) || null,
+            department_label: safeStr(row?.department_label) || null,
+            item_label: safeStr(row?.item_label) || null,
+            item_source: safeStr(row?.item_source) || null,
+            confidence: safeStr(row?.confidence) || null,
+            reason: safeStr(row?.reason) || null,
+            status: safeStr(row?.status) || null,
+            source_file_name: safeStr(row?.source_file_name) || null,
+            created_at: safeStr(row?.created_at) || null,
+          }))
+          .filter((row) => row.id && row.item_label)
+      : [];
+
+    setReorderCandidates(nextCandidates);
     setRefreshing(false);
   }
 
@@ -407,6 +493,70 @@ export default function ReordersPage() {
       ...prev,
       [deptId]: value,
     }));
+  }
+
+  async function updateCandidateStatus(candidateId: string, status: "confirmed" | "ignored") {
+    const { error } = await (supabase as any)
+      .from("restaurant_reorder_item_candidates")
+      .update({ status })
+      .eq("id", candidateId);
+
+    if (error) return;
+
+    setReorderCandidates((current) =>
+      status === "ignored"
+        ? current.filter((candidate) => candidate.id !== candidateId)
+        : current.map((candidate) =>
+            candidate.id === candidateId ? { ...candidate, status } : candidate,
+          ),
+    );
+  }
+
+  function departmentTargetsForCandidate(candidate: ReorderCandidate) {
+    const key = safeStr(candidate.department_key).toLowerCase();
+    const label = safeStr(candidate.department_label).toLowerCase();
+    const haystack = `${key} ${label}`;
+
+    const matches = departments.filter((dept) => {
+      const deptName = dept.name.toLowerCase();
+      if (key === "shared") {
+        return deptName.includes("cucina") || deptName.includes("pizzeria");
+      }
+      if (haystack.includes("kitchen")) return deptName.includes("cucina");
+      if (haystack.includes("pizzeria")) return deptName.includes("pizzeria");
+      if (haystack.includes("bar")) return deptName.includes("bar");
+      if (haystack.includes("dining")) {
+        return deptName.includes("sala") || deptName.includes("servizio");
+      }
+      return deptName.includes(label);
+    });
+
+    return matches.length ? matches : [];
+  }
+
+  function addCandidateToDraft(candidate: ReorderCandidate) {
+    const label = safeStr(candidate.item_label);
+    if (!label) return;
+
+    const targets = departmentTargetsForCandidate(candidate);
+    if (!targets.length) return;
+
+    setDraft((current) => {
+      const next = { ...current };
+
+      targets.forEach((dept) => {
+        const previous = safeStr(next[dept.id]);
+        const line = previous
+          .split("\n")
+          .map((item) => item.trim().toLowerCase())
+          .includes(label.toLowerCase())
+          ? previous
+          : [previous, label].filter(Boolean).join("\n");
+        next[dept.id] = line;
+      });
+
+      return next;
+    });
   }
 
   function buildPrintHref(mode: "history" | "purchase" | "article") {
@@ -669,6 +819,36 @@ export default function ReordersPage() {
     }, 0);
   }, [departments, draft]);
 
+  const candidateGroups = useMemo(() => {
+    const groups = new Map<string, ReorderCandidate[]>();
+
+    reorderCandidates.forEach((candidate) => {
+      const label = safeStr(candidate.department_label) || "Da assegnare";
+      groups.set(label, [...(groups.get(label) || []), candidate]);
+    });
+
+    return Array.from(groups.entries()).map(([label, items]) => ({ label, items }));
+  }, [reorderCandidates]);
+
+  const confirmedCandidateCount = useMemo(
+    () => reorderCandidates.filter((candidate) => safeStr(candidate.status) === "confirmed").length,
+    [reorderCandidates],
+  );
+
+  const candidateSummaryForNora = useMemo(() => {
+    if (!candidateGroups.length) return "Nessun articolo proposto dai listini.";
+
+    return candidateGroups
+      .map((group) => {
+        const items = group.items
+          .slice(0, 10)
+          .map((item) => `${safeStr(item.item_label)} (${candidateStatusLabel(item.status)})`)
+          .join(", ");
+        return `${group.label}: ${items}`;
+      })
+      .join("\n");
+  }, [candidateGroups]);
+
   if (loading) {
     return <div className="p-8 text-white">Caricamento riordini...</div>;
   }
@@ -760,6 +940,109 @@ export default function ReordersPage() {
           <div className="mt-2 text-2xl font-bold text-rose-200">{stats.failed}</div>
         </div>
       </div>
+
+      <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Sparkles className="h-4 w-4 text-cyan-300" />
+              Da menu e listini
+            </div>
+            <p className="mt-1 max-w-3xl text-sm text-neutral-400">
+              Articoli riconosciuti dalle carte salvate. Confermali prima di usarli nei reparti.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <span className="inline-flex rounded-full border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-xs text-neutral-200">
+              {reorderCandidates.length} proposti
+            </span>
+            <span className="inline-flex rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100">
+              {confirmedCandidateCount} confermati
+            </span>
+          </div>
+        </div>
+
+        {candidateGroups.length === 0 ? (
+          <div className="mt-4 rounded-xl border border-dashed border-neutral-700 bg-neutral-950/50 p-4 text-sm text-neutral-400">
+            Nessun articolo sicuro dai listini. Quando salvi una carta con articoli chiari, comparirà qui.
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-4 xl:grid-cols-2">
+            {candidateGroups.map((group) => (
+              <div
+                key={group.label}
+                className="rounded-xl border border-neutral-800 bg-black/20 p-4"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-sm font-semibold text-white">{group.label}</div>
+                  <div className="rounded-full bg-neutral-950 px-2.5 py-1 text-xs text-neutral-300 ring-1 ring-neutral-700">
+                    {group.items.length}
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-2">
+                  {group.items.map((candidate) => {
+                    const targetCount = departmentTargetsForCandidate(candidate).length;
+
+                    return (
+                      <div
+                        key={candidate.id}
+                        className="rounded-lg border border-neutral-800 bg-neutral-950/60 p-3"
+                      >
+                        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-white">
+                              {candidate.item_label}
+                            </div>
+                            <div className="mt-1 text-xs text-neutral-500">
+                              {candidate.item_source || candidate.source_file_name || "Da listino"}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            <span
+                              className={`inline-flex rounded-full border px-2.5 py-1 text-xs ${candidateStatusClass(
+                                candidate.status,
+                              )}`}
+                            >
+                              {candidateStatusLabel(candidate.status)}
+                            </span>
+                            {targetCount ? (
+                              <button
+                                type="button"
+                                onClick={() => addCandidateToDraft(candidate)}
+                                className="rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 text-xs text-cyan-100 hover:bg-cyan-500/20"
+                              >
+                                Porta in bozza
+                              </button>
+                            ) : null}
+                            {safeStr(candidate.status) !== "confirmed" ? (
+                              <button
+                                type="button"
+                                onClick={() => void updateCandidateStatus(candidate.id, "confirmed")}
+                                className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-100 hover:bg-emerald-500/20"
+                              >
+                                Conferma
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => void updateCandidateStatus(candidate.id, "ignored")}
+                              className="rounded-full border border-neutral-700 bg-neutral-900 px-2.5 py-1 text-xs text-neutral-300 hover:bg-neutral-800"
+                            >
+                              Ignora
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4">
         <div className="flex flex-col gap-5">
@@ -1159,7 +1442,7 @@ export default function ReordersPage() {
               type="button"
               onClick={() =>
                 openAssistant(
-                  "Aiutami a leggere il centro riordini: dimmi cosa controllare prima, cosa stampare, come distinguere priorità acquisti e come capire se ci sono richieste ripetute tra reparti.",
+                  `Aiutami a leggere il centro riordini: dimmi cosa controllare prima, cosa stampare, come distinguere priorità acquisti e come capire se ci sono richieste ripetute tra reparti.\n\nArticoli letti da menu e listini:\n${candidateSummaryForNora}`,
                 )
               }
               className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-100 hover:bg-cyan-500/20"
@@ -1172,7 +1455,7 @@ export default function ReordersPage() {
               type="button"
               onClick={() =>
                 askAssistant(
-                  "Leggi il centro riordini come un direttore operativo e dimmi quali sono le priorità acquisti da guardare subito.",
+                  `Leggi il centro riordini come un direttore operativo e dimmi quali sono le priorità acquisti da guardare subito. Usa questi articoli letti da menu e listini solo come candidati da verificare, non come ordine già deciso:\n${candidateSummaryForNora}`,
                 )
               }
               className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-800"

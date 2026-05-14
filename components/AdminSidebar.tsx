@@ -28,6 +28,7 @@ import {
   BookOpen,
   Ticket,
   ClipboardList,
+  Package2,
   Rocket,
   MoonStar,
 } from "lucide-react";
@@ -132,6 +133,13 @@ const menuItems: MenuItem[] = [
     href: "/admin/menu",
     icon: UtensilsCrossed,
     category: "management",
+  },
+  {
+    label: "Riordini",
+    href: "/admin/reorders",
+    icon: Package2,
+    category: "management",
+    prefetch: false,
   },
   {
     label: "Clienti",
@@ -291,6 +299,8 @@ function isHeavyRoute(href: string) {
     href.startsWith("/admin/docs/") ||
     href === "/admin/events" ||
     href.startsWith("/admin/events/") ||
+    href === "/admin/reorders" ||
+    href.startsWith("/admin/reorders/") ||
     href === "/admin/director" ||
     href.startsWith("/admin/director/")
   );
