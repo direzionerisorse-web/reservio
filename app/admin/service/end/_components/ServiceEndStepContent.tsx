@@ -612,11 +612,11 @@ export default function ServiceEndStepContent(
 
                     <div className="mt-4 flex flex-wrap gap-2">
                       <Link
-                        href={props.staffServiceOrdersHref}
+                        href={props.reorderCenterHref}
                         className="inline-flex items-center gap-2 rounded-2xl border border-violet-400/20 bg-violet-500/10 px-4 py-3 text-sm font-semibold text-violet-100 transition hover:bg-violet-500/15"
                       >
                         <Smartphone className="h-4 w-4" />
-                        Apri invio link reparti
+                        Apri centro riordini
                         <ArrowRight className="h-4 w-4" />
                       </Link>
 

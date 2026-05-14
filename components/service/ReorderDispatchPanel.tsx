@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Send, Smartphone } from "lucide-react";
+import { Copy, ExternalLink, Send, Smartphone } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -30,6 +30,7 @@ type StaffUI = {
 };
 
 type SelectionMap = Record<string, string>;
+type DispatchResultMap = Record<string, { url: string; sentAt: string }>;
 
 export type ReorderDispatchRequest = {
   departmentId: string;
@@ -120,6 +121,7 @@ export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
   const [busyDeptId, setBusyDeptId] = useState<string | null>(null);
   const [errorByDept, setErrorByDept] = useState<Record<string, string>>({});
   const [successByDept, setSuccessByDept] = useState<Record<string, string>>({});
+  const [resultByDept, setResultByDept] = useState<DispatchResultMap>({});
 
   useEffect(() => {
     if (!restaurantId) {
@@ -222,6 +224,12 @@ export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
       ...prev,
       [departmentId]: "",
     }));
+
+    setResultByDept((prev) => {
+      const next = { ...prev };
+      delete next[departmentId];
+      return next;
+    });
   }
 
   async function createDispatchLink(payload: ReorderDispatchRequest) {
@@ -293,9 +301,16 @@ export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
 
       window.open(waMeUrl(selectedStaff.phone, message), "_blank", "noopener,noreferrer");
 
+      setResultByDept((prev) => ({
+        ...prev,
+        [dept.id]: {
+          url: dispatchUrl,
+          sentAt: new Date().toISOString(),
+        },
+      }));
       setSuccessByDept((prev) => ({
         ...prev,
-        [dept.id]: "Link riordino creato e WhatsApp aperto.",
+        [dept.id]: "Link creato e salvato nel centro riordini.",
       }));
     } catch (error) {
       const msg =
@@ -307,6 +322,11 @@ export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
     } finally {
       setBusyDeptId(null);
     }
+  }
+
+  async function copyLink(url: string) {
+    if (typeof navigator === "undefined") return;
+    await navigator.clipboard?.writeText(url);
   }
 
   if (loading) {
@@ -344,6 +364,7 @@ export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
           const hasPhone = !!selectedStaff?.phone;
           const errorText = errorByDept[dept.id] ?? "";
           const successText = successByDept[dept.id] ?? "";
+          const result = resultByDept[dept.id] ?? null;
 
           return (
             <div
@@ -427,6 +448,32 @@ export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
               {successText ? (
                 <div className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
                   {successText}
+                </div>
+              ) : null}
+
+              {result ? (
+                <div className="mt-3 rounded-xl border border-cyan-500/20 bg-cyan-500/10 p-3">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-cyan-200/70">
+                    Link tracciato
+                  </div>
+                  <div className="mt-1 truncate text-sm text-cyan-50">{result.url}</div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void copyLink(result.url)}
+                      className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-100 hover:bg-cyan-500/20"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      Copia link
+                    </button>
+                    <a
+                      href="/admin/reorders"
+                      className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs text-neutral-100 hover:bg-neutral-800"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Apri centro riordini
+                    </a>
+                  </div>
                 </div>
               ) : null}
             </div>

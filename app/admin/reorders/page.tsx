@@ -31,6 +31,13 @@ type Department = {
   name: string;
 };
 
+type StaffPerson = {
+  id: string;
+  department_id: string | null;
+  full_name: string;
+  phone: string | null;
+};
+
 type DraftLine = {
   id: string;
   label: string;
@@ -82,6 +89,30 @@ type DeliveryRow = {
   meta: Record<string, unknown> | null;
   department_name: string | null;
   staff_name: string | null;
+};
+
+type DispatchDraft = {
+  departmentId: string;
+  staffId: string;
+  phone: string;
+};
+
+type DispatchResult = {
+  url: string;
+  departmentName: string;
+  staffName: string;
+  phone: string;
+};
+
+type PurchaseRow = {
+  id: string;
+  deliveryId: string;
+  departmentId: string | null;
+  departmentName: string;
+  staffName: string | null;
+  article: string;
+  qty: string;
+  submittedAt: string | null;
 };
 
 function safeStr(value: unknown): string {
@@ -315,11 +346,20 @@ export default function ReordersPage() {
   const { restaurantId } = useRestaurantStore();
 
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [staffPeople, setStaffPeople] = useState<StaffPerson[]>([]);
   const [draft, setDraft] = useState<ReorderDraft>({});
   const [deliveries, setDeliveries] = useState<DeliveryRow[]>([]);
   const [reorderCandidates, setReorderCandidates] = useState<ReorderCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [dispatchSending, setDispatchSending] = useState(false);
+  const [dispatchError, setDispatchError] = useState("");
+  const [dispatchResult, setDispatchResult] = useState<DispatchResult | null>(null);
+  const [dispatchDraft, setDispatchDraft] = useState<DispatchDraft>({
+    departmentId: "",
+    staffId: "",
+    phone: "",
+  });
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("all");
   const [searchText, setSearchText] = useState("");
   const [articleText, setArticleText] = useState("");
@@ -356,6 +396,7 @@ export default function ReordersPage() {
   useEffect(() => {
     if (!restaurantId) {
       setDepartments([]);
+      setStaffPeople([]);
       setDeliveries([]);
       setReorderCandidates([]);
       setLoading(false);
@@ -388,6 +429,35 @@ export default function ReordersPage() {
         : [];
 
       setDepartments(nextDepartments);
+
+      const { data: staffData } = await supabase
+        .from("staff_people")
+        .select("id,department_id,full_name,phone")
+        .eq("restaurant_id", currentRestaurantId)
+        .order("full_name", { ascending: true });
+
+      const nextStaffPeople = Array.isArray(staffData)
+        ? staffData
+            .filter(
+              (row): row is {
+                id: string;
+                department_id: string | null;
+                full_name: string;
+                phone: string | null;
+              } =>
+                !!row &&
+                typeof row.id === "string" &&
+                typeof row.full_name === "string",
+            )
+            .map((row) => ({
+              id: row.id,
+              department_id: safeStr(row.department_id) || null,
+              full_name: row.full_name,
+              phone: safeStr(row.phone) || null,
+            }))
+        : [];
+
+      setStaffPeople(nextStaffPeople);
 
       const { data: deliveryData } = await supabase
         .from("ops_reorder_deliveries")
@@ -478,6 +548,35 @@ export default function ReordersPage() {
     if (!restaurantId) return;
 
     setRefreshing(true);
+
+    const { data: staffData } = await supabase
+      .from("staff_people")
+      .select("id,department_id,full_name,phone")
+      .eq("restaurant_id", restaurantId)
+      .order("full_name", { ascending: true });
+
+    const nextStaffPeople = Array.isArray(staffData)
+      ? staffData
+          .filter(
+            (row): row is {
+              id: string;
+              department_id: string | null;
+              full_name: string;
+              phone: string | null;
+            } =>
+              !!row &&
+              typeof row.id === "string" &&
+              typeof row.full_name === "string",
+          )
+          .map((row) => ({
+            id: row.id,
+            department_id: safeStr(row.department_id) || null,
+            full_name: row.full_name,
+            phone: safeStr(row.phone) || null,
+          }))
+      : [];
+
+    setStaffPeople(nextStaffPeople);
 
     const { data: deliveryData } = await supabase
       .from("ops_reorder_deliveries")
@@ -602,6 +701,30 @@ export default function ReordersPage() {
     });
   }
 
+  function addLineToDraft(deptId: string | null, label: string, qty = "") {
+    const cleanLabel = safeStr(label);
+    if (!deptId || !cleanLabel) return;
+
+    setDraft((current) => {
+      const previous = current[deptId] || [];
+      const exists = previous.some(
+        (row) => safeStr(row.label).toLowerCase() === cleanLabel.toLowerCase(),
+      );
+
+      return {
+        ...current,
+        [deptId]: exists
+          ? previous
+          : [...previous, { id: draftLineId(), label: cleanLabel, qty: safeStr(qty) }],
+      };
+    });
+  }
+
+  function addPurchaseRowToDraft(row: PurchaseRow) {
+    addLineToDraft(row.departmentId, row.article, row.qty);
+    setActiveTab("draft");
+  }
+
   async function updateCandidateStatus(candidateId: string, status: "confirmed" | "ignored") {
     const { error } = await (supabase as any)
       .from("restaurant_reorder_item_candidates")
@@ -653,22 +776,7 @@ export default function ReordersPage() {
     if (!targets.length) return;
     const qty = safeStr(candidateQty[candidate.id]);
 
-    setDraft((current) => {
-      const next = { ...current };
-
-      targets.forEach((dept) => {
-        const previous = next[dept.id] || [];
-        const exists = previous.some(
-          (row) => safeStr(row.label).toLowerCase() === label.toLowerCase(),
-        );
-
-        next[dept.id] = exists
-          ? previous
-          : [...previous, { id: draftLineId(), label, qty }];
-      });
-
-      return next;
-    });
+    targets.forEach((dept) => addLineToDraft(dept.id, label, qty));
   }
 
   function buildPrintHref(mode: "history" | "purchase" | "article") {
@@ -967,6 +1075,147 @@ export default function ReordersPage() {
       .join("\n");
   }, [candidateGroups]);
 
+  const dispatchStaffOptions = useMemo(() => {
+    if (!dispatchDraft.departmentId) return [];
+    return staffPeople.filter((person) => person.department_id === dispatchDraft.departmentId);
+  }, [dispatchDraft.departmentId, staffPeople]);
+
+  const selectedDispatchDepartment = useMemo(
+    () => departments.find((dept) => dept.id === dispatchDraft.departmentId) ?? null,
+    [departments, dispatchDraft.departmentId],
+  );
+
+  const selectedDispatchStaff = useMemo(
+    () => staffPeople.find((person) => person.id === dispatchDraft.staffId) ?? null,
+    [dispatchDraft.staffId, staffPeople],
+  );
+
+  useEffect(() => {
+    if (!dispatchDraft.departmentId && departments.length > 0) {
+      const firstDepartment = departments[0];
+      const firstStaff = staffPeople.find((person) => person.department_id === firstDepartment.id);
+      setDispatchDraft({
+        departmentId: firstDepartment.id,
+        staffId: firstStaff?.id ?? "",
+        phone: firstStaff?.phone ?? "",
+      });
+      return;
+    }
+
+    if (!dispatchDraft.departmentId) return;
+
+    const currentStaffStillValid = staffPeople.some(
+      (person) =>
+        person.id === dispatchDraft.staffId &&
+        person.department_id === dispatchDraft.departmentId,
+    );
+
+    if (!currentStaffStillValid) {
+      const firstStaff = staffPeople.find(
+        (person) => person.department_id === dispatchDraft.departmentId,
+      );
+      setDispatchDraft((current) => ({
+        ...current,
+        staffId: firstStaff?.id ?? "",
+        phone: firstStaff?.phone ?? "",
+      }));
+    }
+  }, [departments, dispatchDraft.departmentId, dispatchDraft.staffId, staffPeople]);
+
+  const purchaseRows = useMemo<PurchaseRow[]>(() => {
+    return deliveries.flatMap((row) => {
+      const reply = normalizeReply(row.meta);
+      if (!Array.isArray(reply?.items) || reply.items.length === 0) return [];
+
+      const departmentName = deliveryAudience(row.meta, row.department_name);
+      return reply.items
+        .map((item, index) => {
+          const article = safeStr(item.label);
+          if (!article) return null;
+
+          return {
+            id: `${row.id}:${index}:${article}`,
+            deliveryId: row.id,
+            departmentId: row.department_id,
+            departmentName,
+            staffName: row.staff_name || reply.sender_name || null,
+            article,
+            qty: safeStr(item.qty),
+            submittedAt: reply.submitted_at || row.updated_at || null,
+          };
+        })
+        .filter(Boolean) as PurchaseRow[];
+    });
+  }, [deliveries]);
+
+  async function sendReorderDispatch() {
+    if (!dispatchDraft.departmentId || !dispatchDraft.staffId) {
+      setDispatchError("Scegli reparto e persona a cui mandare il modulo.");
+      return;
+    }
+
+    setDispatchSending(true);
+    setDispatchError("");
+    setDispatchResult(null);
+
+    try {
+      const res = await fetch("/api/admin/reorders/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          departmentId: dispatchDraft.departmentId,
+          staffId: dispatchDraft.staffId,
+          phone: dispatchDraft.phone,
+          dispatchExpiryHours: 72,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+      const url = safeStr(json?.delivery?.dispatch_url);
+
+      if (!res.ok || !json?.ok || !url) {
+        setDispatchError(safeStr(json?.error) || "Non sono riuscito a creare il link.");
+        setDispatchSending(false);
+        return;
+      }
+
+      setDispatchResult({
+        url,
+        departmentName: selectedDispatchDepartment?.name || "Reparto",
+        staffName: selectedDispatchStaff?.full_name || "Incaricato",
+        phone: dispatchDraft.phone || selectedDispatchStaff?.phone || "",
+      });
+      setDispatchSending(false);
+      void refreshDeliveries();
+    } catch {
+      setDispatchError("Non sono riuscito a creare il link in questo momento.");
+      setDispatchSending(false);
+    }
+  }
+
+  function openDispatchWhatsapp() {
+    if (!dispatchResult) return;
+
+    const lines = [
+      `Ciao ${dispatchResult.staffName},`,
+      `ti mando il modulo riordino per ${dispatchResult.departmentName}.`,
+      "Scrivi solo quello che serve davvero, con quantità.",
+      "",
+      dispatchResult.url,
+    ];
+
+    const phone = dispatchResult.phone.replace(/[^\d+]/g, "");
+    const text = encodeURIComponent(lines.join("\n"));
+    const href = phone ? `https://wa.me/${phone.replace(/^\+/, "")}?text=${text}` : `https://wa.me/?text=${text}`;
+    window.open(href, "_blank", "noopener,noreferrer");
+  }
+
+  async function copyDispatchLink() {
+    if (!dispatchResult?.url || typeof navigator === "undefined") return;
+    await navigator.clipboard?.writeText(dispatchResult.url);
+  }
+
   if (loading) {
     return <div className="p-8 text-white">Caricamento riordini...</div>;
   }
@@ -1058,6 +1307,215 @@ export default function ReordersPage() {
           <div className="mt-2 text-2xl font-bold text-rose-200">{stats.failed}</div>
         </div>
       </div>
+
+      <section className="rounded-2xl border border-cyan-500/20 bg-cyan-950/20 p-5">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-semibold text-cyan-100">
+              <SendHorizonal className="h-4 w-4" />
+              Invia modulo al reparto
+            </div>
+            <p className="mt-1 max-w-3xl text-sm text-cyan-50/75">
+              Scegli reparto e persona: il link torna qui con articoli, quantità e note compilate.
+            </p>
+          </div>
+
+          <div className="grid flex-1 gap-3 md:grid-cols-[1fr_1fr_1fr_auto]">
+            <label className="block">
+              <div className="mb-2 text-xs uppercase tracking-wide text-cyan-100/60">
+                Reparto
+              </div>
+              <select
+                value={dispatchDraft.departmentId}
+                onChange={(event) => {
+                  const departmentId = event.target.value;
+                  const firstStaff = staffPeople.find(
+                    (person) => person.department_id === departmentId,
+                  );
+                  setDispatchDraft({
+                    departmentId,
+                    staffId: firstStaff?.id ?? "",
+                    phone: firstStaff?.phone ?? "",
+                  });
+                  setDispatchResult(null);
+                  setDispatchError("");
+                }}
+                className="w-full rounded-lg border border-cyan-500/20 bg-neutral-950 px-3 py-2 text-sm text-white outline-none"
+              >
+                {departments.map((dept) => (
+                  <option key={dept.id} value={dept.id}>
+                    {dept.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <div className="mb-2 text-xs uppercase tracking-wide text-cyan-100/60">
+                Persona
+              </div>
+              <select
+                value={dispatchDraft.staffId}
+                onChange={(event) => {
+                  const staffId = event.target.value;
+                  const selected = staffPeople.find((person) => person.id === staffId);
+                  setDispatchDraft((current) => ({
+                    ...current,
+                    staffId,
+                    phone: selected?.phone ?? current.phone,
+                  }));
+                  setDispatchResult(null);
+                  setDispatchError("");
+                }}
+                className="w-full rounded-lg border border-cyan-500/20 bg-neutral-950 px-3 py-2 text-sm text-white outline-none"
+              >
+                {dispatchStaffOptions.length ? (
+                  dispatchStaffOptions.map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.full_name}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">Nessuna persona nel reparto</option>
+                )}
+              </select>
+            </label>
+
+            <label className="block">
+              <div className="mb-2 text-xs uppercase tracking-wide text-cyan-100/60">
+                Telefono
+              </div>
+              <input
+                value={dispatchDraft.phone}
+                onChange={(event) =>
+                  setDispatchDraft((current) => ({ ...current, phone: event.target.value }))
+                }
+                placeholder="+39..."
+                className="w-full rounded-lg border border-cyan-500/20 bg-neutral-950 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500"
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={() => void sendReorderDispatch()}
+              disabled={dispatchSending || !dispatchDraft.departmentId || !dispatchDraft.staffId}
+              className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-50 md:mt-7"
+            >
+              <Send size={15} />
+              {dispatchSending ? "Creo link..." : "Crea link"}
+            </button>
+          </div>
+        </div>
+
+        {dispatchError ? (
+          <div className="mt-4 rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+            {dispatchError}
+          </div>
+        ) : null}
+
+        {dispatchResult ? (
+          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-cyan-400/20 bg-neutral-950/70 p-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-white">
+                Link pronto per {dispatchResult.departmentName}
+              </div>
+              <div className="mt-1 truncate text-sm text-cyan-100/80">{dispatchResult.url}</div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void copyDispatchLink()}
+                className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-800"
+              >
+                Copia link
+              </button>
+              <button
+                type="button"
+                onClick={openDispatchWhatsapp}
+                className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-3 py-2 text-sm text-white hover:bg-green-500"
+              >
+                <MessageCircle size={14} />
+                Apri WhatsApp
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-100">
+              <ShoppingCart className="h-4 w-4" />
+              Da comprare dai reparti
+            </div>
+            <p className="mt-1 text-sm text-emerald-50/75">
+              Articoli rientrati dai moduli reparto. Puoi portarli nella bozza manuale o stamparli
+              nel foglio acquisti.
+            </p>
+          </div>
+          <span className="inline-flex w-fit rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100">
+            {purchaseRows.length} righe
+          </span>
+        </div>
+
+        {purchaseRows.length === 0 ? (
+          <div className="mt-4 rounded-xl border border-dashed border-emerald-500/20 bg-neutral-950/40 p-4 text-sm text-emerald-50/70">
+            Nessun articolo rientrato dai reparti. Quando qualcuno compila il modulo, comparirà qui.
+          </div>
+        ) : (
+          <div className="mt-4 overflow-hidden rounded-xl border border-emerald-500/15">
+            <div className="hidden grid-cols-[1fr_0.7fr_0.8fr_0.8fr_120px] bg-neutral-950 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-emerald-100/60 lg:grid">
+              <div>Articolo</div>
+              <div>Quantità</div>
+              <div>Reparto</div>
+              <div>Persona</div>
+              <div />
+            </div>
+            <div className="divide-y divide-emerald-500/10">
+              {purchaseRows.slice(0, 12).map((row) => (
+                <div
+                  key={row.id}
+                  className="grid gap-3 px-3 py-3 text-sm lg:grid-cols-[1fr_0.7fr_0.8fr_0.8fr_120px] lg:items-center lg:gap-2 lg:py-2"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                      Articolo
+                    </div>
+                    <div className="font-medium text-white">{row.article}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                      Quantità
+                    </div>
+                    <div className="text-neutral-200">{row.qty || "—"}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                      Reparto
+                    </div>
+                    <div className="text-neutral-300">{row.departmentName}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                      Persona
+                    </div>
+                    <div className="text-neutral-400">{row.staffName || "—"}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => addPurchaseRowToDraft(row)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-100 hover:bg-emerald-500/20"
+                  >
+                    <Plus size={13} />
+                    Bozza
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
 
       <div className="flex flex-wrap overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900">
         {[
