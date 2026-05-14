@@ -21,6 +21,7 @@ import {
   Sparkles,
   MessageCircle,
   BookOpen,
+  Plus,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
@@ -231,6 +232,21 @@ function telegramShareUrl(message: string) {
   return `https://t.me/share/url?text=${text}`;
 }
 
+function parseDraftRows(value: string) {
+  return safeStr(value)
+    .split("\n")
+    .map((line) => {
+      const clean = line.trim();
+      if (!clean) return null;
+      const [label, ...qtyParts] = clean.split("·").map((part) => part.trim());
+      return {
+        label: label || clean,
+        qty: qtyParts.join(" · ") || "quantità da definire",
+      };
+    })
+    .filter(Boolean) as Array<{ label: string; qty: string }>;
+}
+
 function candidateStatusLabel(status?: string | null) {
   if (safeStr(status) === "confirmed") return "Confermato";
   return "Da controllare";
@@ -242,6 +258,49 @@ function candidateStatusClass(status?: string | null) {
   }
 
   return "border-amber-500/25 bg-amber-500/10 text-amber-100";
+}
+
+const NOT_REORDER_ITEM_HINTS = [
+  "alla",
+  "allo",
+  "alle",
+  "agli",
+  "dello chef",
+  "marinato",
+  "marinata",
+  "saltato",
+  "saltata",
+  "vellutina",
+  "frittura",
+  "fritto",
+  "tagliata",
+  "tagliere",
+  "insalata di",
+  "crostini",
+  "petali",
+  "selezione",
+  "coni",
+  "schiacciata",
+  "trofie",
+  "linguine",
+  "spaghetti",
+  "fregola",
+  "risotto",
+  "cheesecake",
+  "panna cotta",
+  "tiramisu",
+  "tiramisù",
+];
+
+function looksLikeUsableCandidate(candidate: ReorderCandidate) {
+  const label = safeStr(candidate.item_label).toLowerCase();
+  const department = safeStr(candidate.department_key).toLowerCase();
+  if (!label) return false;
+  if (NOT_REORDER_ITEM_HINTS.some((hint) => label.includes(hint))) return false;
+  if ((department === "kitchen" || department === "pizzeria") && label.split(/\s+/).length > 4) {
+    return false;
+  }
+  return true;
 }
 
 export default function ReordersPage() {
@@ -256,6 +315,8 @@ export default function ReordersPage() {
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("all");
   const [searchText, setSearchText] = useState("");
   const [articleText, setArticleText] = useState("");
+  const [candidateQty, setCandidateQty] = useState<Record<string, string>>({});
+  const [candidateTarget, setCandidateTarget] = useState<Record<string, string>>({});
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -394,6 +455,7 @@ export default function ReordersPage() {
               created_at: safeStr(row?.created_at) || null,
             }))
             .filter((row) => row.id && row.item_label)
+            .filter(looksLikeUsableCandidate)
         : [];
 
       setReorderCandidates(nextCandidates);
@@ -482,6 +544,7 @@ export default function ReordersPage() {
             created_at: safeStr(row?.created_at) || null,
           }))
           .filter((row) => row.id && row.item_label)
+          .filter(looksLikeUsableCandidate)
       : [];
 
     setReorderCandidates(nextCandidates);
@@ -538,8 +601,14 @@ export default function ReordersPage() {
     const label = safeStr(candidate.item_label);
     if (!label) return;
 
-    const targets = departmentTargetsForCandidate(candidate);
+    const availableTargets = departmentTargetsForCandidate(candidate);
+    const selectedTargetId = safeStr(candidateTarget[candidate.id]) || availableTargets[0]?.id || "";
+    const targets = selectedTargetId
+      ? departments.filter((dept) => dept.id === selectedTargetId)
+      : availableTargets;
     if (!targets.length) return;
+    const qty = safeStr(candidateQty[candidate.id]);
+    const rowLabel = `${label} · ${qty || "quantità da definire"}`;
 
     setDraft((current) => {
       const next = { ...current };
@@ -549,9 +618,9 @@ export default function ReordersPage() {
         const line = previous
           .split("\n")
           .map((item) => item.trim().toLowerCase())
-          .includes(label.toLowerCase())
+          .includes(rowLabel.toLowerCase())
           ? previous
-          : [previous, label].filter(Boolean).join("\n");
+          : [previous, rowLabel].filter(Boolean).join("\n");
         next[dept.id] = line;
       });
 
@@ -982,38 +1051,87 @@ export default function ReordersPage() {
 
                 <div className="mt-3 space-y-2">
                   {group.items.map((candidate) => {
-                    const targetCount = departmentTargetsForCandidate(candidate).length;
+                    const targets = departmentTargetsForCandidate(candidate);
+                    const selectedTarget =
+                      candidateTarget[candidate.id] || targets[0]?.id || "";
 
                     return (
                       <div
                         key={candidate.id}
                         className="rounded-lg border border-neutral-800 bg-neutral-950/60 p-3"
                       >
-                        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                          <div className="min-w-0">
-                            <div className="text-sm font-semibold text-white">
+                        <div className="grid gap-3 xl:grid-cols-[1.2fr_0.7fr_0.8fr_auto] xl:items-end">
+                          <label className="block">
+                            <span className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+                              Articolo
+                            </span>
+                            <div className="mt-1 rounded-lg border border-neutral-800 bg-black/20 px-3 py-2 text-sm font-semibold text-white">
                               {candidate.item_label}
                             </div>
                             <div className="mt-1 text-xs text-neutral-500">
                               {candidate.item_source || candidate.source_file_name || "Da listino"}
                             </div>
-                          </div>
+                          </label>
 
-                          <div className="flex flex-wrap gap-2">
+                          <label className="block">
+                            <span className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+                              Quantità
+                            </span>
+                            <input
+                              value={candidateQty[candidate.id] || ""}
+                              onChange={(event) =>
+                                setCandidateQty((current) => ({
+                                  ...current,
+                                  [candidate.id]: event.target.value,
+                                }))
+                              }
+                              placeholder="Es. 2 kg, 6 bott."
+                              className="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500"
+                            />
+                          </label>
+
+                          <label className="block">
+                            <span className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+                              Reparto
+                            </span>
+                            <select
+                              value={selectedTarget}
+                              onChange={(event) =>
+                                setCandidateTarget((current) => ({
+                                  ...current,
+                                  [candidate.id]: event.target.value,
+                                }))
+                              }
+                              className="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white outline-none"
+                            >
+                              {targets.length ? (
+                                targets.map((dept) => (
+                                  <option key={dept.id} value={dept.id}>
+                                    {dept.name}
+                                  </option>
+                                ))
+                              ) : (
+                                <option value="">Da assegnare</option>
+                              )}
+                            </select>
+                          </label>
+
+                          <div className="flex flex-wrap justify-start gap-2 xl:justify-end">
                             <span
-                              className={`inline-flex rounded-full border px-2.5 py-1 text-xs ${candidateStatusClass(
+                              className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs ${candidateStatusClass(
                                 candidate.status,
                               )}`}
                             >
                               {candidateStatusLabel(candidate.status)}
                             </span>
-                            {targetCount ? (
+                            {targets.length ? (
                               <button
                                 type="button"
                                 onClick={() => addCandidateToDraft(candidate)}
-                                className="rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 text-xs text-cyan-100 hover:bg-cyan-500/20"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 text-xs text-cyan-100 hover:bg-cyan-500/20"
                               >
-                                Porta in bozza
+                                <Plus size={13} />
+                                Aggiungi
                               </button>
                             ) : null}
                             {safeStr(candidate.status) !== "confirmed" ? (
@@ -1357,7 +1475,7 @@ export default function ReordersPage() {
           <div>
             <h2 className="text-lg font-semibold text-white">Bozza rapida manuale</h2>
             <p className="mt-1 text-sm text-neutral-400">
-              Area libera per raccogliere appunti veloci o preparare un invio manuale.
+              Ogni riga diventa un articolo con quantità. Puoi scriverla a mano o aggiungerla dai listini.
             </p>
           </div>
 
@@ -1390,23 +1508,52 @@ export default function ReordersPage() {
             Nessun reparto configurato. Aggiungi prima i reparti nella sezione staff.
           </div>
         ) : (
-          <div className="space-y-6">
-            {departments.map((dept) => (
-              <div
-                key={dept.id}
-                className="rounded-xl border border-neutral-800 bg-neutral-900 p-4"
-              >
-                <div className="mb-2 font-semibold">{dept.name}</div>
+          <div className="grid gap-4 xl:grid-cols-2">
+            {departments.map((dept) => {
+              const rows = parseDraftRows(draft[dept.id] ?? "");
 
-                <textarea
-                  className="w-full rounded-lg border border-neutral-700 bg-neutral-800 p-3 text-sm outline-none focus:border-neutral-500"
-                  rows={4}
-                  placeholder="Scrivi qui cosa manca..."
-                  value={draft[dept.id] ?? ""}
-                  onChange={(e) => updateDraft(dept.id, e.target.value)}
-                />
-              </div>
-            ))}
+              return (
+                <div
+                  key={dept.id}
+                  className="rounded-xl border border-neutral-800 bg-neutral-900 p-4"
+                >
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <div className="font-semibold">{dept.name}</div>
+                    <span className="rounded-full bg-neutral-950 px-2.5 py-1 text-xs text-neutral-300 ring-1 ring-neutral-700">
+                      {rows.length} articoli
+                    </span>
+                  </div>
+
+                  <textarea
+                    className="w-full rounded-lg border border-neutral-700 bg-neutral-800 p-3 text-sm outline-none focus:border-neutral-500"
+                    rows={4}
+                    placeholder={"Mozzarella · 2 kg\nAcqua naturale · 6 casse"}
+                    value={draft[dept.id] ?? ""}
+                    onChange={(e) => updateDraft(dept.id, e.target.value)}
+                  />
+
+                  {rows.length ? (
+                    <div className="mt-3 overflow-hidden rounded-lg border border-neutral-800">
+                      <div className="grid grid-cols-[1fr_0.8fr] bg-neutral-950 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+                        <div>Articolo</div>
+                        <div>Quantità</div>
+                      </div>
+                      <div className="divide-y divide-neutral-800">
+                        {rows.map((row, index) => (
+                          <div
+                            key={`${dept.id}:${index}:${row.label}`}
+                            className="grid grid-cols-[1fr_0.8fr] gap-3 px-3 py-2 text-sm"
+                          >
+                            <div className="min-w-0 truncate text-white">{row.label}</div>
+                            <div className="min-w-0 truncate text-neutral-300">{row.qty}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

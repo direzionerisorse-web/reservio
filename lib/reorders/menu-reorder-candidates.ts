@@ -42,6 +42,9 @@ const PREPARED_DISH_HINTS = [
   "dello chef",
   "del giorno",
   "agli agrumi",
+  "al ragu",
+  "al ragù",
+  "in salsa",
   "al forno",
   "alla catalana",
   "alla brace",
@@ -61,6 +64,7 @@ const PREPARED_DISH_HINTS = [
   "trancio",
   "costata",
   "contorno",
+  "trofie",
   "fregola",
   "risotto",
   "gnocchi",
@@ -73,6 +77,11 @@ const PREPARED_DISH_HINTS = [
   "fritto",
   "fritta",
   "chips",
+  "crostini",
+  "petali",
+  "selezione",
+  "coni",
+  "schiacciata",
   "insalata di",
   "cheesecake",
   "panna cotta",
@@ -283,25 +292,31 @@ function classifyCandidate(args: {
   label: string;
   sectionTitle: string;
   itemText: string;
-  allowPreparedDish: boolean;
+  kind: string;
 }): ReorderItemCandidate | null {
   const label = normalizeItemLabel(args.label);
   const text = normalize([args.sectionTitle, args.itemText, label].join(" "));
   const biased = sectionBias(args.sectionTitle);
+  const kindAllowsList =
+    args.kind === "price list" ||
+    args.kind === "price_list" ||
+    args.kind === "wine" ||
+    args.kind === "beverage" ||
+    args.kind === "cocktail";
 
   if (!label || label.length < 3 || !/\p{L}/u.test(label)) return null;
-  if (!args.allowPreparedDish && looksPreparedDish(text)) return null;
+  if (looksPreparedDish(text)) return null;
 
   for (const rule of RULES) {
     if (!hasHint(text, rule.hints)) continue;
     if (
-      !args.allowPreparedDish &&
       (rule.key === "kitchen" || rule.key === "pizzeria" || rule.key === "shared") &&
-      !hasSupplyContext(text) &&
-      wordCount(label) > 2
+      (!hasSupplyContext(text) || wordCount(label) > 4)
     ) {
       return null;
     }
+    if (rule.key === "bar" && !kindAllowsList && biased !== "bar") return null;
+    if (rule.key === "dining" && !hasSupplyContext(text) && biased !== "dining") return null;
 
     return {
       departmentKey: rule.key,
@@ -314,7 +329,9 @@ function classifyCandidate(args: {
   }
 
   if (!biased) return null;
-  if (!args.allowPreparedDish && biased !== "bar" && biased !== "dining") return null;
+  if (biased !== "bar" && biased !== "dining") return null;
+  if (!kindAllowsList && !hasSupplyContext(text)) return null;
+  if (wordCount(label) > 4) return null;
 
   return {
     departmentKey: biased,
@@ -331,12 +348,6 @@ export function inferReorderCandidatesFromMenu(args: {
   sections?: unknown;
 }): ReorderItemCandidate[] {
   const kind = normalize(args.kind);
-  const allowPreparedDish =
-    kind === "price list" ||
-    kind === "price_list" ||
-    kind === "beverage" ||
-    kind === "wine" ||
-    kind === "cocktail";
   const sections = Array.isArray(args.sections) ? args.sections : [];
   const out: ReorderItemCandidate[] = [];
   const seen = new Set<string>();
@@ -359,7 +370,7 @@ export function inferReorderCandidatesFromMenu(args: {
         label,
         sectionTitle,
         itemText,
-        allowPreparedDish,
+        kind,
       });
 
       if (!candidate) continue;
