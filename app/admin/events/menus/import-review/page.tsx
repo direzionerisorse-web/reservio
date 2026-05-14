@@ -299,7 +299,7 @@ function getReviewContext(payload: ReviewPayload) {
       saveCopy:
         "Salva nei menu eventi solo le bozze che sono davvero pacchetti o proposte evento.",
       nextMove:
-        "Se è una carta del locale, tienila come listino o usala come base per un preventivo: il salvataggio nel Menu del Locale arriverà nel modulo dedicato.",
+        "Se è una carta del locale, mandala al Menu del Locale. Qui salva solo proposte evento pronte per un preventivo.",
       kind: "local_menu" as const,
     };
   }

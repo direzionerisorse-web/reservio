@@ -1003,14 +1003,10 @@ export default function AdminEventsNewPage() {
                   Da richiesta
                 </Link>
 
-                <Link
-                  href="/admin/customers?source=event_quote"
-                  prefetch={false}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-white/[0.045] px-3 py-2 text-sm font-black text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08]"
-                >
+                <span className="inline-flex items-center gap-2 rounded-2xl bg-white/[0.045] px-3 py-2 text-sm font-black text-slate-200 ring-1 ring-white/[0.08]">
                   <Search className="h-4 w-4" />
-                  Cerca in rubrica
-                </Link>
+                  Rubrica in pagina
+                </span>
 
                 <button
                   type="button"
@@ -1060,7 +1056,7 @@ export default function AdminEventsNewPage() {
               <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-400">
                 {customersLoading
                   ? "Carico la rubrica clienti..."
-                  : "Scrivi nome, telefono o email: se il cliente è in rubrica lo scegli qui senza uscire dalla pagina."}
+                  : "Scrivi nome, telefono o email: se il cliente è in rubrica lo scegli dai risultati senza uscire da questa pagina."}
               </div>
             )}
           </section>

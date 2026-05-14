@@ -934,7 +934,7 @@ body {
           </Link>
 
           <div className="ml-auto text-xs text-slate-400">
-            Formato A4 pronto per il cliente
+            Salva il PDF e allegalo al messaggio per il cliente
           </div>
         </div>
       </div>

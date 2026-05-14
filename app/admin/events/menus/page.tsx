@@ -8,10 +8,14 @@ import {
   ArrowLeft,
   BadgeEuro,
   Calculator,
+  CalendarDays,
   ClipboardList,
   ExternalLink,
+  FileDown,
+  Mail,
   PenSquare,
   Plus,
+  Search,
   Store,
   Trash2,
   UtensilsCrossed,
@@ -158,6 +162,29 @@ const MENU_TEMPLATES: MenuTemplate[] = [
     ],
     source: "system_seed",
     sortOrder: 40,
+  },
+];
+
+const FLOW_STEPS = [
+  {
+    title: "Scegli una base",
+    body: "Tieni qui solo pacchetti e proposte per eventi.",
+    icon: UtensilsCrossed,
+  },
+  {
+    title: "Collega cliente",
+    body: "Parti da richiesta preventivo o rubrica nel nuovo preventivo.",
+    icon: Search,
+  },
+  {
+    title: "Prepara proposta",
+    body: "Adatta pax, prezzi, condizioni e menu per quel cliente.",
+    icon: Calculator,
+  },
+  {
+    title: "Consegna PDF",
+    body: "Genera una proposta pulita da allegare al cliente.",
+    icon: FileDown,
   },
 ];
 
@@ -379,6 +406,26 @@ function DetailMetric({
         {label}
       </div>
       <div className="mt-2 text-lg font-semibold text-stone-50">{value}</div>
+    </div>
+  );
+}
+
+function FlowStepCard({
+  title,
+  body,
+  icon: Icon,
+}: {
+  title: string;
+  body: string;
+  icon: typeof UtensilsCrossed;
+}) {
+  return (
+    <div className="rounded-xl border border-stone-700 bg-[#20201d] p-4">
+      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-300/10 text-cyan-100 ring-1 ring-cyan-300/20">
+        <Icon className="h-4 w-4" />
+      </div>
+      <h2 className="mt-3 text-sm font-semibold text-stone-50">{title}</h2>
+      <p className="mt-1 text-sm leading-5 text-stone-400">{body}</p>
     </div>
   );
 }
@@ -1081,6 +1128,17 @@ export default function EventsMenusPage() {
             {menusError}
           </div>
         ) : null}
+
+        <div className="mt-5 grid gap-3 md:grid-cols-4">
+          {FLOW_STEPS.map((step) => (
+            <FlowStepCard
+              key={step.title}
+              title={step.title}
+              body={step.body}
+              icon={step.icon}
+            />
+          ))}
+        </div>
       </header>
 
       <section className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
@@ -1133,18 +1191,25 @@ export default function EventsMenusPage() {
           <div className="mt-4 rounded-xl border border-[#7d6cff]/25 bg-[#7d6cff]/10 p-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-stone-50">
               <UsersRound className="h-4 w-4" />
-              Preventivo
+              Cliente e richiesta
             </div>
             <p className="mt-2 text-sm leading-5 text-stone-400">
-              Parti dal menu selezionato e apri una richiesta già pronta per
-              inserire o collegare il cliente.
+              La base resta nella libreria eventi. Il cliente si collega nel
+              preventivo, da richiesta o rubrica.
             </p>
             <div className="mt-3 grid gap-2">
               <Link
                 href={selectedMenu ? getQuoteHref(selectedMenu) : "/admin/events/new"}
                 className="inline-flex items-center justify-center rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-950 hover:bg-white"
               >
-                Usa in preventivo
+                Nuovo preventivo
+              </Link>
+              <Link
+                href="/admin/events/inquiries"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#34332f]"
+              >
+                <Mail className="h-4 w-4" />
+                Richieste aperte
               </Link>
             </div>
           </div>
@@ -1175,28 +1240,28 @@ export default function EventsMenusPage() {
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div className="max-w-2xl">
                 <div className="inline-flex items-center gap-2 rounded-full bg-[#242421] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-300 ring-1 ring-stone-700">
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Uso per preventivo
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  Separati dai listini
                 </div>
 
                 <h2 className="mt-3 text-xl font-semibold text-stone-50">
-                  Quando il menu è pronto, usalo sulla richiesta
+                  Qui vivono solo menu per eventi
                 </h2>
 
                 <p className="mt-2 text-sm leading-6 text-stone-400">
-                  Apro un nuovo preventivo con questo menu già inserito. Nella
-                  scheda scegli il cliente, oppure inserisci un nuovo contatto
-                  con data, pax e condizioni.
+                  Le carte del locale, vini, cocktail e listini restano nel
+                  Menu del Locale. Qui prepari solo proposte da collegare a una
+                  richiesta o a un nuovo preventivo.
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-2">
                 <Link
-                  href={selectedMenu ? getQuoteHref(selectedMenu) : "/admin/events/new"}
+                  href="/admin/menu"
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-950 transition hover:bg-white"
                 >
                   <ExternalLink className="h-4 w-4" />
-                  Usa in preventivo
+                  Menu del Locale
                 </Link>
               </div>
             </div>

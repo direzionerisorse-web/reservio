@@ -3272,6 +3272,36 @@ export default function EventMenuBuilderPage() {
   ].join("\n");
   const shareWhatsAppHref = getWhatsAppShareHref(quickPhone, shareBody);
   const shareEmailHref = getMailShareHref(quickEmail, shareSubject, shareBody);
+  const builderFlowSteps = [
+    {
+      icon: UserPlus2,
+      title: "Cliente",
+      text: linkedEventSheetId
+        ? displayClientName || quickFullName || "Scheda collegata"
+        : "Scegli richiesta o crea scheda",
+      active: Boolean(linkedEventSheetId || quickFullName.trim()),
+    },
+    {
+      icon: FileText,
+      title: "Richiesta",
+      text: linkedEventSheetId ? "Agganciata" : "Da collegare",
+      active: Boolean(linkedEventSheetId),
+    },
+    {
+      icon: UtensilsCrossed,
+      title: "Menu",
+      text: cleanItems.length
+        ? `${cleanItems.length} voci inserite`
+        : "Da completare",
+      active: cleanItems.length > 0,
+    },
+    {
+      icon: FileDown,
+      title: "Proposta PDF",
+      text: canExportPdf ? "Pronta da salvare" : "Completa il menu",
+      active: canExportPdf,
+    },
+  ];
 
   return (
     <>
@@ -3327,8 +3357,8 @@ export default function EventMenuBuilderPage() {
                 </h1>
 
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-                  Scrivi il menu, controlla prezzo e pax, poi stampa o manda il
-                  PDF al cliente.
+                  Scrivi il menu, controlla prezzo e pax, poi salva il PDF e
+                  allegalo al cliente.
                 </p>
               </div>
             </div>
@@ -3336,6 +3366,39 @@ export default function EventMenuBuilderPage() {
 
         </div>
       </header>
+
+      <section className="mb-6 grid gap-3 md:grid-cols-4 print:hidden">
+        {builderFlowSteps.map((step) => {
+          const Icon = step.icon;
+
+          return (
+            <div
+              key={step.title}
+              className={[
+                "rounded-2xl border p-4",
+                step.active
+                  ? "border-cyan-300/20 bg-cyan-300/[0.055]"
+                  : "border-white/[0.075] bg-white/[0.025]",
+              ].join(" ")}
+            >
+              <div
+                className={[
+                  "flex h-9 w-9 items-center justify-center rounded-xl ring-1",
+                  step.active
+                    ? "bg-cyan-300/10 text-cyan-100 ring-cyan-300/20"
+                    : "bg-white/[0.045] text-slate-500 ring-white/[0.08]",
+                ].join(" ")}
+              >
+                <Icon className="h-4 w-4" />
+              </div>
+              <h2 className="mt-3 text-sm font-semibold text-slate-50">
+                {step.title}
+              </h2>
+              <p className="mt-1 text-sm leading-5 text-slate-400">{step.text}</p>
+            </div>
+          );
+        })}
+      </section>
 
       {(loadingExisting ||
         loadError ||
@@ -3404,16 +3467,16 @@ export default function EventMenuBuilderPage() {
         </section>
       )}
 
-           {!linkedEventSheetId ? (
+      {!linkedEventSheetId ? (
         <section className="mb-6 rounded-lg border border-white/[0.075] bg-white/[0.025] p-5 print:hidden">
           <div className="mb-4 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-amber-200">
             <UserPlus2 className="h-4 w-4" />
-            Prima scegli il cliente
+            Collega cliente e richiesta
           </div>
 
           <p className="mb-5 text-sm leading-6 text-amber-100/90">
             Puoi agganciare questo menu a una richiesta già arrivata, oppure
-            creare una nuova scheda se il cliente non è ancora registrato.
+            creare una nuova scheda senza uscire dal preventivo.
           </p>
 
           <div className="rounded-lg border border-white/[0.075] bg-white/[0.025] p-4">
@@ -3424,7 +3487,7 @@ export default function EventMenuBuilderPage() {
                 </div>
                 <p className="mt-1 text-sm leading-5 text-slate-400">
                   Scegli una richiesta e i dati del cliente verranno inseriti
-                  automaticamente.
+                  automaticamente nella proposta.
                 </p>
               </div>
 
@@ -3465,7 +3528,7 @@ export default function EventMenuBuilderPage() {
             ) : (
               <div className="mt-4 rounded-lg border border-dashed border-white/10 bg-black/12 p-4 text-sm text-slate-400">
                 Nessuna richiesta disponibile con questi filtri. Puoi creare una
-                nuova scheda qui sotto.
+                nuova scheda qui sotto senza passare da altre pagine.
               </div>
             )}
           </div>
@@ -3766,7 +3829,7 @@ export default function EventMenuBuilderPage() {
                   Anteprima cliente
                 </div>
                 <p className="mt-1 text-sm text-slate-500">
-                  Quello che vede il cliente quando stampi o mandi il PDF.
+                  Quello che vede il cliente quando salvi il PDF.
                 </p>
               </div>
 
@@ -3803,6 +3866,14 @@ export default function EventMenuBuilderPage() {
 
             <div className="rounded-lg border border-white/10 bg-slate-50 p-5 text-slate-950 shadow-[0_24px_70px_rgba(0,0,0,0.28)]">
               <div className="text-center">
+                {resolvedRestaurantLogoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={resolvedRestaurantLogoUrl}
+                    alt={`Logo ${resolvedRestaurantName}`}
+                    className="mx-auto mb-4 max-h-14 max-w-40 object-contain"
+                  />
+                ) : null}
                 <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                   Proposta menu Sig./Sig.ra{" "}
                   {displayClientName || quickFullName || "Cliente"}
