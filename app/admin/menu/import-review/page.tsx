@@ -787,7 +787,7 @@ export default function RestaurantMenuImportReviewPage() {
   return (
     <main className="min-h-screen overflow-x-hidden bg-[#11110f] px-3 py-5 text-stone-100 sm:px-4 md:px-6 print:bg-white print:text-slate-950">
       <div className="mx-auto w-full max-w-[1440px]">
-        <div className="mb-5 flex flex-col gap-3 print:hidden lg:flex-row lg:items-center lg:justify-between">
+        <div className="mb-5 flex flex-col gap-3 print:hidden xl:flex-row xl:items-start xl:justify-between">
           <Link
             href="/admin/menu"
             className="inline-flex items-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
@@ -796,56 +796,77 @@ export default function RestaurantMenuImportReviewPage() {
             Menu
           </Link>
 
-          <div className="flex flex-wrap gap-2 lg:justify-end">
-            <button
-              type="button"
-              onClick={() => setView(view === "editor" ? "preview" : "editor")}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
-            >
-              <Eye className="h-4 w-4" />
-              {view === "editor" ? "Anteprima" : "Modifica"}
-            </button>
-            <button
-              type="button"
-              onClick={saveLocalDraft}
-              disabled={saveBusy}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#5b4cf0] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#6b5cff]"
-            >
-              <Save className="h-4 w-4" />
-              {saveBusy ? "Salvataggio..." : "Salva bozza"}
-            </button>
-            <button
-              type="button"
-              onClick={cancelDraft}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-rose-200 ring-1 ring-rose-900/60 transition hover:bg-[#3a2b2e]"
-            >
-              <Trash2 className="h-4 w-4" />
-              Annulla
-            </button>
-            <button
-              type="button"
-              onClick={printDraft}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
-            >
-              <Printer className="h-4 w-4" />
-              Stampa
-            </button>
-            <a
-              href={`https://wa.me/?text=${whatsappText}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
-            >
-              <MessageCircle className="h-4 w-4" />
-              WhatsApp
-            </a>
-            <a
-              href={`mailto:?subject=${mailSubject}&body=${mailBody}`}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
-            >
-              <Mail className="h-4 w-4" />
-              Email
-            </a>
+          <div className="grid w-full gap-2 md:grid-cols-3 xl:w-auto xl:min-w-[760px]">
+            <div className="rounded-2xl bg-[#191917] p-2 ring-1 ring-stone-700">
+              <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
+                Revisione
+              </div>
+              <button
+                type="button"
+                onClick={() => setView(view === "editor" ? "preview" : "editor")}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
+              >
+                <Eye className="h-4 w-4" />
+                {view === "editor" ? "Anteprima" : "Modifica"}
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-[#191917] p-2 ring-1 ring-stone-700">
+              <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
+                Salvataggio
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={saveLocalDraft}
+                  disabled={saveBusy}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#5b4cf0] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#6b5cff] disabled:opacity-60"
+                >
+                  <Save className="h-4 w-4" />
+                  {saveBusy ? "Salvo..." : "Salva"}
+                </button>
+                <button
+                  type="button"
+                  onClick={cancelDraft}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2c2b28] px-4 py-3 text-sm font-semibold text-rose-200 ring-1 ring-rose-900/60 transition hover:bg-[#3a2b2e]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Annulla
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-[#191917] p-2 ring-1 ring-stone-700">
+              <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
+                Stampa e invio
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={printDraft}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2c2b28] px-3 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
+                >
+                  <Printer className="h-4 w-4" />
+                  Stampa
+                </button>
+                <a
+                  href={`https://wa.me/?text=${whatsappText}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  WhatsApp
+                </a>
+                <a
+                  href={`mailto:?subject=${mailSubject}&body=${mailBody}`}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2c2b28] px-3 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
+                >
+                  <Mail className="h-4 w-4" />
+                  Email
+                </a>
+              </div>
+            </div>
           </div>
         </div>
 
