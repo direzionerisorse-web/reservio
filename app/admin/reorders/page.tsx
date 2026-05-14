@@ -247,6 +247,28 @@ function parseDraftRows(value: string) {
     .filter(Boolean) as Array<{ label: string; qty: string }>;
 }
 
+function cleanReorderLabel(value: unknown) {
+  return safeStr(value)
+    .replace(/\([^)]*\d{1,4}(?:[,.]\d{1,2})?\s*€[^)]*\)/g, "")
+    .replace(/€\s*\d{1,4}(?:[,.]\d{1,2})?/g, "")
+    .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\s*€\b/g, "")
+    .replace(/\b\d{1,4}(?:[,.]\d{1,2})\b/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function serializeDraftRows(rows: Array<{ label: string; qty: string }>) {
+  return rows
+    .map((row) => {
+      const label = safeStr(row.label);
+      const qty = safeStr(row.qty);
+      if (!label && !qty) return "";
+      return [label, qty].filter(Boolean).join(" · ");
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
 function candidateStatusLabel(status?: string | null) {
   if (safeStr(status) === "confirmed") return "Confermato";
   return "Da controllare";
@@ -280,6 +302,7 @@ const NOT_REORDER_ITEM_HINTS = [
   "petali",
   "selezione",
   "coni",
+  "persone",
   "schiacciata",
   "trofie",
   "linguine",
@@ -317,6 +340,7 @@ export default function ReordersPage() {
   const [articleText, setArticleText] = useState("");
   const [candidateQty, setCandidateQty] = useState<Record<string, string>>({});
   const [candidateTarget, setCandidateTarget] = useState<Record<string, string>>({});
+  const [draftBlankRows, setDraftBlankRows] = useState<Record<string, number>>({});
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -446,7 +470,7 @@ export default function ReordersPage() {
               id: safeStr(row?.id),
               department_key: safeStr(row?.department_key) || null,
               department_label: safeStr(row?.department_label) || null,
-              item_label: safeStr(row?.item_label) || null,
+              item_label: cleanReorderLabel(row?.item_label) || null,
               item_source: safeStr(row?.item_source) || null,
               confidence: safeStr(row?.confidence) || null,
               reason: safeStr(row?.reason) || null,
@@ -535,7 +559,7 @@ export default function ReordersPage() {
             id: safeStr(row?.id),
             department_key: safeStr(row?.department_key) || null,
             department_label: safeStr(row?.department_label) || null,
-            item_label: safeStr(row?.item_label) || null,
+            item_label: cleanReorderLabel(row?.item_label) || null,
             item_source: safeStr(row?.item_source) || null,
             confidence: safeStr(row?.confidence) || null,
             reason: safeStr(row?.reason) || null,
@@ -551,11 +575,64 @@ export default function ReordersPage() {
     setRefreshing(false);
   }
 
-  function updateDraft(deptId: string, value: string) {
-    setDraft((prev) => ({
-      ...prev,
-      [deptId]: value,
+  function updateDraftRow(
+    deptId: string,
+    index: number,
+    key: "label" | "qty",
+    value: string,
+  ) {
+    setDraft((current) => {
+      const rows = parseDraftRows(current[deptId] ?? "");
+      rows[index] = {
+        ...(rows[index] || { label: "", qty: "" }),
+        [key]: value,
+      };
+
+      return {
+        ...current,
+        [deptId]: serializeDraftRows(rows),
+      };
+    });
+
+    setDraftBlankRows((current) => {
+      const rows = parseDraftRows(draft[deptId] ?? "");
+      if (index < rows.length) return current;
+
+      return {
+        ...current,
+        [deptId]: Math.max(0, (current[deptId] || 0) - 1),
+      };
+    });
+  }
+
+  function addDraftRow(deptId: string) {
+    setDraftBlankRows((current) => ({
+      ...current,
+      [deptId]: (current[deptId] || 0) + 1,
     }));
+  }
+
+  function removeDraftRow(deptId: string, index: number) {
+    setDraft((current) => {
+      const rows = parseDraftRows(current[deptId] ?? "");
+      if (index >= rows.length) return current;
+      rows.splice(index, 1);
+
+      return {
+        ...current,
+        [deptId]: serializeDraftRows(rows),
+      };
+    });
+
+    setDraftBlankRows((current) => {
+      const rows = parseDraftRows(draft[deptId] ?? "");
+      if (index < rows.length) return current;
+
+      return {
+        ...current,
+        [deptId]: Math.max(0, (current[deptId] || 0) - 1),
+      };
+    });
   }
 
   async function updateCandidateStatus(candidateId: string, status: "confirmed" | "ignored") {
@@ -1475,7 +1552,7 @@ export default function ReordersPage() {
           <div>
             <h2 className="text-lg font-semibold text-white">Bozza rapida manuale</h2>
             <p className="mt-1 text-sm text-neutral-400">
-              Ogni riga diventa un articolo con quantità. Puoi scriverla a mano o aggiungerla dai listini.
+              Aggiungi gli articoli per reparto, con quantità separate e facili da leggere.
             </p>
           </div>
 
@@ -1511,6 +1588,11 @@ export default function ReordersPage() {
           <div className="grid gap-4 xl:grid-cols-2">
             {departments.map((dept) => {
               const rows = parseDraftRows(draft[dept.id] ?? "");
+              const blankRows = Array.from({ length: draftBlankRows[dept.id] || 0 }, () => ({
+                label: "",
+                qty: "",
+              }));
+              const visibleRows = [...rows, ...blankRows];
 
               return (
                 <div
@@ -1524,33 +1606,61 @@ export default function ReordersPage() {
                     </span>
                   </div>
 
-                  <textarea
-                    className="w-full rounded-lg border border-neutral-700 bg-neutral-800 p-3 text-sm outline-none focus:border-neutral-500"
-                    rows={4}
-                    placeholder={"Mozzarella · 2 kg\nAcqua naturale · 6 casse"}
-                    value={draft[dept.id] ?? ""}
-                    onChange={(e) => updateDraft(dept.id, e.target.value)}
-                  />
-
-                  {rows.length ? (
-                    <div className="mt-3 overflow-hidden rounded-lg border border-neutral-800">
-                      <div className="grid grid-cols-[1fr_0.8fr] bg-neutral-950 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
-                        <div>Articolo</div>
-                        <div>Quantità</div>
-                      </div>
-                      <div className="divide-y divide-neutral-800">
-                        {rows.map((row, index) => (
+                  <div className="overflow-hidden rounded-lg border border-neutral-800">
+                    <div className="grid grid-cols-[1fr_0.75fr_44px] bg-neutral-950 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+                      <div>Articolo</div>
+                      <div>Quantità</div>
+                      <div />
+                    </div>
+                    <div className="divide-y divide-neutral-800">
+                      {visibleRows.length ? (
+                        visibleRows.map((row, index) => (
                           <div
                             key={`${dept.id}:${index}:${row.label}`}
-                            className="grid grid-cols-[1fr_0.8fr] gap-3 px-3 py-2 text-sm"
+                            className="grid grid-cols-[1fr_0.75fr_44px] gap-2 p-2"
                           >
-                            <div className="min-w-0 truncate text-white">{row.label}</div>
-                            <div className="min-w-0 truncate text-neutral-300">{row.qty}</div>
+                            <input
+                              value={row.label}
+                              onChange={(event) =>
+                                updateDraftRow(dept.id, index, "label", event.target.value)
+                              }
+                              className="min-w-0 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500"
+                              placeholder="Mozzarella"
+                            />
+                            <input
+                              value={row.qty}
+                              onChange={(event) =>
+                                updateDraftRow(dept.id, index, "qty", event.target.value)
+                              }
+                              className="min-w-0 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500"
+                              placeholder="2 kg"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeDraftRow(dept.id, index)}
+                              className="flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-300 hover:bg-neutral-800"
+                              title="Rimuovi riga"
+                            >
+                              <X size={15} />
+                            </button>
                           </div>
-                        ))}
-                      </div>
+                        ))
+                      ) : (
+                        <div className="px-3 py-4 text-sm text-neutral-500">
+                          Nessun articolo inserito.
+                        </div>
+                      )}
                     </div>
-                  ) : null}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => addDraftRow(dept.id)}
+                    className="mt-3 inline-flex items-center gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-100 hover:bg-cyan-500/20"
+                  >
+                    <Plus size={15} />
+                    Aggiungi articolo
+                  </button>
                 </div>
               );
             })}

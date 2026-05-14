@@ -710,6 +710,23 @@ export default function RestaurantMenuImportReviewPage() {
     });
   }
 
+  function openCandidateItem(label: string) {
+    const needle = normalizeForSearch(label);
+    if (!needle) return;
+
+    for (const section of draft.sections) {
+      const item = section.items.find((entry) => {
+        const name = normalizeForSearch(entry.name);
+        return name === needle || name.includes(needle) || needle.includes(name);
+      });
+
+      if (item) {
+        openEditItem(section.id, item);
+        return;
+      }
+    }
+  }
+
   function closeAddItem() {
     setAddSectionId(null);
     setEditingItem(null);
@@ -1206,13 +1223,15 @@ export default function RestaurantMenuImportReviewPage() {
                             </div>
                             <div className="mt-2 flex flex-wrap gap-1.5">
                               {group.items.slice(0, 8).map((item) => (
-                                <span
+                                <button
+                                  type="button"
                                   key={`${group.key}:${item.itemLabel}`}
                                   title={item.itemSource}
-                                  className="rounded-full bg-stone-100/8 px-2.5 py-1 text-xs font-semibold text-stone-100 ring-1 ring-stone-600"
+                                  onClick={() => openCandidateItem(item.itemLabel)}
+                                  className="rounded-full bg-stone-100/8 px-2.5 py-1 text-left text-xs font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-stone-100/15"
                                 >
                                   {item.itemLabel}
-                                </span>
+                                </button>
                               ))}
                             </div>
                           </div>

@@ -81,8 +81,12 @@ const PREPARED_DISH_HINTS = [
   "petali",
   "selezione",
   "coni",
+  "persone",
   "schiacciata",
   "insalata di",
+  "glutine",
+  "molluschi",
+  "crostacei",
   "cheesecake",
   "panna cotta",
   "tiramisu",
@@ -267,8 +271,10 @@ function hasSupplyContext(text: string) {
 function normalizeItemLabel(value: unknown) {
   return safeText(value, 120)
     .replace(/[🐙🥔🍋🦪🐚🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱🥜🫘🥬🟡🧂🫛]/gu, "")
+    .replace(/\([^)]*\d{1,4}(?:[,.]\d{1,2})?\s*€[^)]*\)/g, "")
     .replace(/€\s*\d{1,4}(?:[,.]\d{1,2})?/g, "")
     .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\s*€\b/g, "")
+    .replace(/\b\d{1,4}(?:[,.]\d{1,2})\b/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -305,6 +311,7 @@ function classifyCandidate(args: {
     args.kind === "cocktail";
 
   if (!label || label.length < 3 || !/\p{L}/u.test(label)) return null;
+  if (label.includes("=") || label.includes(":")) return null;
   if (looksPreparedDish(text)) return null;
 
   for (const rule of RULES) {
