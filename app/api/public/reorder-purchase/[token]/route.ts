@@ -29,6 +29,15 @@ function isExpired(iso: string | null) {
   return Number.isFinite(ms) && ms < Date.now();
 }
 
+function todayDateOnly() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 async function loadSheet(token: string) {
   const supabaseUrl = mustEnv("NEXT_PUBLIC_SUPABASE_URL") || mustEnv("SUPABASE_URL");
   const serviceRoleKey = mustEnv("SUPABASE_SERVICE_ROLE_KEY");
@@ -58,6 +67,13 @@ async function loadSheet(token: string) {
 
   if (isExpired(safeStr(data.public_token_expires_at) || null)) {
     return { ok: false as const, response: json(410, { ok: false, error: "Link scaduto." }) };
+  }
+
+  if (safeStr(data.service_date) !== todayDateOnly()) {
+    return {
+      ok: false as const,
+      response: json(410, { ok: false, error: "Foglio non più disponibile." }),
+    };
   }
 
   return { ok: true as const, admin, sheet: data };

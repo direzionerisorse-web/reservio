@@ -1238,38 +1238,11 @@ export default function ReordersPage() {
   }
 
   function buildPurchaseShareMessage(publicUrlOverride?: string) {
-    const lines: string[] = [];
     const purchaseUrl = isPurchaseChecklistUrl(publicUrlOverride || "")
       ? publicUrlOverride || ""
       : "";
 
-    lines.push("FOGLIO ACQUISTI DI OGGI");
-    if (purchaseUrl) {
-      lines.push(purchaseUrl);
-    }
-    lines.push("");
-
-    let includedCount = 0;
-    allPurchaseGroups.forEach((group) => {
-      if (!group.rows.length) return;
-      includedCount += group.rows.length;
-      const style = REORDER_CATEGORY_STYLES[group.category];
-      lines.push(`${style?.icon || ""} ${(style?.label || group.category).toUpperCase()}`.trim());
-      group.rows.forEach((item) => {
-        const note = safeStr(purchaseNotes[item.id]);
-        const departments = item.departments.join(" + ");
-        lines.push(
-          `☐ ${item.article} · ${item.qty || "q.tà da definire"} · ${departments}${note ? ` · Nota: ${note}` : ""}`,
-        );
-      });
-      lines.push("");
-    });
-
-    if (includedCount === 0) {
-      lines.push("Nessun articolo nel foglio acquisti di oggi.");
-    }
-
-    return lines.join("\n");
+    return purchaseUrl;
   }
 
   async function openPurchaseWhatsapp() {
@@ -1330,6 +1303,10 @@ export default function ReordersPage() {
 
     const sheet = json.sheet;
     const publicUrl = safeStr(sheet?.public_url);
+    if (!isPurchaseChecklistUrl(publicUrl)) {
+      setPurchaseSheetError("Non sono riuscito a creare il link spunta.");
+      return null;
+    }
     setPurchaseSheet({
       id: safeStr(sheet?.id),
       publicUrl,
