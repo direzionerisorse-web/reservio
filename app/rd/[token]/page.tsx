@@ -536,15 +536,6 @@ export default function PublicReorderDispatchPage() {
                         Inserisci solo ciò che serve davvero.
                       </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={addItem}
-                      className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-200 hover:bg-white/10"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Aggiungi riga
-                    </button>
                   </div>
 
                   <div className="mt-4 space-y-3">
@@ -578,6 +569,15 @@ export default function PublicReorderDispatchPage() {
                       </div>
                     ))}
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={addItem}
+                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-100 hover:bg-white/10 sm:w-auto"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Aggiungi articolo
+                  </button>
                 </div>
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

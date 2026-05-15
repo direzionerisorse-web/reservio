@@ -387,6 +387,7 @@ export async function POST(
 
     const patch = {
       status: "submitted",
+      submitted_at: nowIso,
       meta: nextMeta,
     };
 

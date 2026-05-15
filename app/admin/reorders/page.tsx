@@ -83,6 +83,7 @@ type DeliveryRow = {
   status: string | null;
   sent_at: string | null;
   opened_at: string | null;
+  submitted_at: string | null;
   dispatch_token_expires_at: string | null;
   created_at: string | null;
   updated_at: string | null;
@@ -112,6 +113,15 @@ type PurchaseRow = {
   staffName: string | null;
   article: string;
   qty: string;
+  submittedAt: string | null;
+};
+
+type DepartmentReturnRow = {
+  id: string;
+  departmentName: string;
+  staffName: string | null;
+  summary: string;
+  itemCount: number;
   submittedAt: string | null;
 };
 
@@ -462,7 +472,7 @@ export default function ReordersPage() {
       const { data: deliveryData } = await supabase
         .from("ops_reorder_deliveries")
         .select(
-          "id,department_id,staff_id,phone,status,sent_at,opened_at,dispatch_token_expires_at,created_at,updated_at,meta,staff_people(full_name),ops_departments(name)",
+          "id,department_id,staff_id,phone,status,sent_at,opened_at,submitted_at,dispatch_token_expires_at,created_at,updated_at,meta,staff_people(full_name),ops_departments(name)",
         )
         .eq("restaurant_id", currentRestaurantId)
         .order("created_at", { ascending: false });
@@ -489,6 +499,7 @@ export default function ReordersPage() {
                 status: safeStr(row?.status) || null,
                 sent_at: safeStr(row?.sent_at) || null,
                 opened_at: safeStr(row?.opened_at) || null,
+                submitted_at: safeStr(row?.submitted_at) || null,
                 dispatch_token_expires_at:
                   safeStr(row?.dispatch_token_expires_at) || null,
                 created_at: safeStr(row?.created_at) || null,
@@ -581,7 +592,7 @@ export default function ReordersPage() {
     const { data: deliveryData } = await supabase
       .from("ops_reorder_deliveries")
       .select(
-        "id,department_id,staff_id,phone,status,sent_at,opened_at,dispatch_token_expires_at,created_at,updated_at,meta,staff_people(full_name),ops_departments(name)",
+        "id,department_id,staff_id,phone,status,sent_at,opened_at,submitted_at,dispatch_token_expires_at,created_at,updated_at,meta,staff_people(full_name),ops_departments(name)",
       )
       .eq("restaurant_id", restaurantId)
       .order("created_at", { ascending: false });
@@ -607,6 +618,7 @@ export default function ReordersPage() {
               status: safeStr(row?.status) || null,
               sent_at: safeStr(row?.sent_at) || null,
               opened_at: safeStr(row?.opened_at) || null,
+              submitted_at: safeStr(row?.submitted_at) || null,
               dispatch_token_expires_at:
                 safeStr(row?.dispatch_token_expires_at) || null,
               created_at: safeStr(row?.created_at) || null,
@@ -1148,6 +1160,31 @@ export default function ReordersPage() {
     });
   }, [deliveries]);
 
+  const departmentReturns = useMemo<DepartmentReturnRow[]>(() => {
+    return deliveries
+      .map((row) => {
+        const reply = normalizeReply(row.meta);
+        const isSubmitted = safeStr(row.status).toLowerCase() === "submitted";
+        if (!reply && !isSubmitted && !row.submitted_at) return null;
+
+        const itemCount = Array.isArray(reply?.items) ? reply.items.length : 0;
+        const summary =
+          safeStr(reply?.summary) ||
+          safeStr(reply?.notes) ||
+          (itemCount > 0 ? `${itemCount} articoli ricevuti` : "Risposta ricevuta");
+
+        return {
+          id: row.id,
+          departmentName: deliveryAudience(row.meta, row.department_name),
+          staffName: row.staff_name || reply?.sender_name || null,
+          summary,
+          itemCount,
+          submittedAt: row.submitted_at || reply?.submitted_at || row.updated_at || null,
+        };
+      })
+      .filter(Boolean) as DepartmentReturnRow[];
+  }, [deliveries]);
+
   async function sendReorderDispatch() {
     if (!dispatchDraft.departmentId || !dispatchDraft.staffId) {
       setDispatchError("Scegli reparto e persona a cui mandare il modulo.");
@@ -1515,6 +1552,36 @@ export default function ReordersPage() {
             </div>
           </div>
         )}
+
+        {departmentReturns.length > 0 ? (
+          <div className="mt-4 rounded-xl border border-emerald-500/15 bg-neutral-950/40 p-4">
+            <div className="text-xs font-semibold uppercase tracking-wide text-emerald-100/60">
+              Rientri ricevuti
+            </div>
+            <div className="mt-3 grid gap-2 lg:grid-cols-2">
+              {departmentReturns.slice(0, 6).map((row) => (
+                <div
+                  key={row.id}
+                  className="rounded-lg border border-emerald-500/10 bg-black/20 px-3 py-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-sm font-semibold text-white">
+                      {row.departmentName}
+                    </div>
+                    <div className="text-xs text-emerald-100/70">
+                      {fmtDateTime(row.submittedAt)}
+                    </div>
+                  </div>
+                  <div className="mt-1 text-sm text-neutral-300">{row.summary}</div>
+                  <div className="mt-2 flex flex-wrap gap-2 text-xs text-neutral-500">
+                    <span>{row.staffName || "Persona non indicata"}</span>
+                    <span>{row.itemCount} articoli</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <div className="flex flex-wrap overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900">
