@@ -100,16 +100,20 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Runtime Nora widget: allega file -> `POST /api/admin/events/menus/import` -> messaggio Nora + card import -> `localStorage` `wepax:event-menu-import-review:v1` -> `/admin/events/menus/import-review` -> salvataggio solo su conferma utente
 - Runtime allegati: `/admin/events/files` -> `GET /api/admin/restaurant-files` -> `Apri file` -> `GET /api/admin/restaurant-files/download` -> signed URL breve
 - Step chiusi verdi: hardening API menu eventi, parser PDF/DOCX/XLSX/XLS/CSV/TXT/MD, normalizer Excel, classifier, extractor, review builder, choice card import, save helper eventi, edit flow bozza, splitter Excel multi-menu, pagina review, API import, uploader Menu Eventi, salvataggio review grande/singolo, migration `restaurant_files` + bucket, API upload/attach/cleanup/library/download, pagina allegati, pulsante `Apri file`, pulsante allega Nora, messaggio Nora + card import, localStorage review da Nora, warning DOCX puliti, estrattore SaaS multi-tenant, primo splitter DOCX compatto, guard widget import file senza scorciatoia `Vai a Eventi`, splitter righe menu rafforzato su DOCX/PDF/TXT/Excel normalizzati
-- Priorita 1: `N.menu.local.product_benchmark.1`, benchmark Menu Digitale moderno per WePAX: Menumal e prodotti simili solo come ispirazione di pattern, senza copiare UI, testi, brand, codice o struttura.
+- Roadmap Menu del Locale aggiornata il 2026-05-15 in `docs/restaurant-menu-local-roadmap-v1.md`.
+- `N.menu.local.roadmap.1` e chiuso come disegno architetturale V1: esistono gia `/admin/menu`, `/admin/menu/import-review`, `GET/POST /api/admin/menu`, `restaurant_menus.sections` JSONB, attach `restaurant_files` con `linked_type=restaurant_menu` e primo bridge candidati riordino.
+- Menu del Locale non e ancora runtime completo: mancano public menu/QR, route dettaglio, archiviazione UI completa, import API dedicata, normalizzatori profondi condivisi e workflow Nora completo con salvataggio confermato.
+- Decisione V1: mantenere `restaurant_menus.sections` JSONB e rafforzarlo con tipi/normalizzatori/validazione prima di nuove migration.
+- Priorita 1: `N.menu.local.types.1`, creare tipi e normalizzatori condivisi per sezioni/voci/prezzi/allergeni/note del Menu del Locale.
 - Pattern da tenere nel disegno futuro: menu aggiornabile in tempo reale, QR pubblico, link condivisibile, foto, allergeni strutturati, lingue/traduzioni, sezioni multiple, disponibilita, nascondi/mostra voce, prezzi multipli, varianti, stampa, menu stagionali, pranzo/cena/asporto, vini, cocktail, caffetteria, dessert, bambini e Nora per modifiche rapide.
-- Priorita 2: `N.menu.local.architecture.1`, progettare Roadmap Menu del Locale, schema DB V1/V2, API admin/public, pagine admin, pagine pubbliche, collegamento con `restaurant_files`, Nora, eventi/preventivi e futuro riordino/ingredienti.
-- Roadmap Menu del Locale definita in `docs/restaurant-menu-local-roadmap-v1.md`; non e runtime completo, non va dichiarata come gia implementata e non richiede migration immediata salvo richiesta esplicita.
+- Priorita 2: `N.menu.local.api.hardening.1`, validazione profonda, route dettaglio, archiviazione/publish guard tenant-safe.
+- Benchmark prodotto `N.menu.local.product_benchmark.1`: Menumal e prodotti simili solo come ispirazione di pattern, senza copiare UI, testi, brand, codice o struttura.
 - Priorita 3: `N.events.menus.import_review_context_polish.1`, rifinire testi `/admin/events/menus/import-review`
 - Priorita 4: `N.events.files.cleanup_job.1`, job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, comando `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`
 - Priorita 5-8: cleanup UI, uso menu importato per preventivo, riscritture cliente/email/WhatsApp/interna/stampabile, memoria operativa tenant-safe per import/salvataggi/attach/cleanup/Menu del Locale
 - Da verificare/correggere: `N.nora.intent.service_orders.open_flow.1`; frasi come "voglio fare un ordine di servizio" devono colpire un intent deterministico e aprire il flusso/card ordini di servizio, non passare al layer Groq con un briefing lungo
 - Da verificare/correggere: `N.nora.voice.human_cleanup.1`; bonifica seria della voce Nora quando si torna a memoria/Nora Brain: linguaggio normale umano, breve, utile, senza frasi strane tipo "presenze finte", e azione/card/pagina subito quando esiste un flusso operativo
-- Menu del Locale futuro: `/admin/menu` o `/admin/restaurant-menu`, con tipi menu a la carte, carta vini, cocktail, aperitivi, buffet, tapas, taglieri, finger food, caffetteria, dessert, gelateria, pizzeria, sushi, burger/street food, fine dining, degustazioni, menu bambini, listini stagionali, pranzo, cena, delivery/asporto; tabelle future possibili `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`, oppure V1 `restaurant_menus` + `restaurant_menu_items`
+- Menu del Locale: `/admin/menu` e `/admin/menu/import-review` sono gia presenti; tipi menu reali V1: `food`, `tasting`, `daily`, `wine`, `cocktail`, `beverage`, `dessert`, `price_list`, `custom`; V2 futura possibile con `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`, `restaurant_menu_publications`.
 - Frase Nora futura consentita: "Questo non sembra un menu eventi: sembra la carta del locale. Ti propongo di salvarla nel Menu del Locale."
 
 ### Stato Nora gia chiuso
@@ -202,9 +206,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `docs/nora-brain-ai-continuity.md`
 
 ### Prossimo focus consigliato
-- prossimo step operativo confermato: `N.menu.local.roadmap.1`
-- obiettivo: progettare il Menu del Locale separato dai Menu Eventi, senza migration immediata
-- metodo: definire confini prodotto, schema V1/V2, API admin/public, pagine admin/pubbliche, collegamento con `restaurant_files`, Nora, preventivi/eventi e riordini futuri
+- prossimo step operativo confermato: `N.menu.local.types.1`
+- obiettivo: consolidare il Menu del Locale gia presente con tipi e normalizzatori condivisi, senza nuove migration
+- metodo: leggere `app/api/admin/menu/route.ts`, `app/admin/menu/page.tsx`, `app/admin/menu/import-review/page.tsx`, `supabase/migrations/20260514090000_restaurant_menus.sql`; creare helper DBRaw -> UI safe per sezioni/voci/prezzi/allergeni/note; usarlo in API e pagine con patch minima
 - dopo: controlli mirati sui file toccati, poi `npm run typecheck`, poi `npm run build`, poi commit/push solo con verde e conferma
 - poi: `N.events.menus.import_review_context_polish.1`
 - non riaprire sezioni gia chiuse se non c'e un bug reale
@@ -220,8 +224,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
 - non riaprire `N.arch.1` adesso: il prossimo passo reale e lo splitter DOCX dei menu importati
 - prossimo focus consigliato:
-- `N.menu.local.roadmap.1`
-- progettare il modulo Menu del Locale senza dichiararlo runtime completo
+- `N.menu.local.types.1`
+- consolidare tipi e normalizzatori del Menu del Locale senza dichiararlo runtime completo
 - tenere protetta la separazione Menu del Locale / Menu Eventi
 - non ampliare davvero le fonti ufficiali prima di una fase dedicata
 - mantenere fail-closed, tenant-safe, deterministic-first
@@ -257,7 +261,7 @@ Direzione viva:
 Stato reale da assumere come base:
 - aggiornamento dominante 2026-05-13: File Intelligence reale per Menu Eventi, allegati e Nora widget; questo supera i vecchi focus come prossimo step operativo
 - se ci sono indicazioni storiche successive su memoria/voce/restaurant, tenerle come storico gia chiuso o backlog, non come prossimo step
-- prossimo step reale: `N.menu.local.roadmap.1`
+- prossimo step reale: `N.menu.local.types.1`
 - la pipeline File Intelligence e reale ma non definitiva: DOCX complessi ancora da rifinire, classificazione menu non perfetta, Menu del Locale non ancora runtime completo
 - `N.arch.1` resta fermo volutamente
 - `N.memory.5` ha promosso rischi forti del day context nel grounding operativo

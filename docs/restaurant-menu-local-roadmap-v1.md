@@ -1,29 +1,49 @@
 # Menu del Locale / Admin Menu V1
 
-## Stato
-- Roadmap stabile, runtime V1 avviato.
-- Migration V1 `restaurant_menus` applicabile quando il deploy viene promosso.
-- Non forzare file a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria o listini dentro `restaurant_event_menus`.
-- Obiettivo: preparare il modulo WePAX per gestire il menu reale del locale, separato da menu eventi, preventivi e allegati.
+## Stato Reale 2026-05-15
+- Roadmap `N.menu.local.roadmap.1` aggiornata sul runtime reale del repo, non su una bozza teorica.
+- Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato runtime completo.
+- Esistono gia:
+- pagina admin `/admin/menu`;
+- pagina review `/admin/menu/import-review`;
+- API tenant-safe `GET /api/admin/menu` e `POST /api/admin/menu`;
+- migration `public.restaurant_menus` con `sections` JSONB;
+- `restaurant_files.linked_type` gia esteso a `restaurant_menu`;
+- attach del file originale al menu salvato;
+- primo bridge verso i riordini tramite `restaurant_reorder_item_candidates`.
+- Non esistono ancora:
+- pagina pubblica menu/QR;
+- API pubbliche per menu pubblicati;
+- route dettaglio `GET/PATCH/DELETE /api/admin/menu/[id]`;
+- normalizzazione profonda condivisa delle sezioni;
+- archiviazione esplicita da UI;
+- import API dedicata solo Menu del Locale;
+- modello normalizzato `restaurant_menu_items`;
+- workflow Nora completo che salva nel Menu del Locale dopo conferma.
+
+## Decisione Architetturale V1
+- La V1 reale non deve essere rifatta subito con nuove tabelle.
+- Per ora si mantiene `restaurant_menus.sections` JSONB come modello editoriale V1.
+- Prima di nuove migration serve consolidare:
+- tipi TypeScript condivisi;
+- normalizzatori DBRaw -> UI safe;
+- validazione profonda server-side di sezioni, voci, prezzi, allergeni, note e immagini;
+- azioni admin piccole e chiare: salva, pubblica/non pubblicare, archivia;
+- collegamento sicuro a `restaurant_files`;
+- bridge Nora solo con conferma utente.
+- Il modello completo a tabelle separate resta V2, da aprire quando servono pubblicazione avanzata, traduzioni, QR, varianti, disponibilita live, allergeni normalizzati e food cost serio.
 
 ## Perche Serve
 - Un ristorante SaaS multi-tenant non ha solo menu eventi.
 - Il locale puo avere carta a la carte, carta vini, cocktail, aperitivi, buffet, tapas, taglieri, stuzzichini, finger food, caffetteria, dessert, gelateria, pizzeria, sushi, burger/street food, fine dining, degustazioni, menu bambini, listini stagionali, menu pranzo, menu cena, delivery e asporto.
-- Nora deve leggere un file e capire dove indirizzarlo: Menu del Locale, Menu Eventi, preventivo, listino o allegato operativo.
-
-## Benchmark Prodotto Futuro
-- `N.menu.local.product_benchmark.1`: Benchmark Menu Digitale moderno per WePAX.
-- Menumal e prodotti simili possono ispirare solo pattern di prodotto: non copiare UI, testi, brand, codice, naming o struttura visiva.
-- Obiettivo: tradurre i pattern utili dei menu digitali moderni dentro WePAX, con linguaggio da ristoratore e separazione netta dai Menu Eventi.
-- Pattern da considerare: menu aggiornabile in tempo reale, QR menu pubblico, link condivisibile, foto piatti, allergeni strutturati, lingue/traduzioni, sezioni multiple, disponibilita piatti, nascondi/mostra voce, prezzi multipli, varianti, menu stampabile, menu stagionali, menu pranzo/cena/asporto, carta vini, carta cocktail, caffetteria, dessert, menu bambini.
-- Nora deve poter aiutare con modifiche rapide in linguaggio naturale: cambiare prezzo, nascondere una voce, aggiungere allergeni, proporre traduzione, preparare stampa, aggiornare pubblicazione o QR.
-- Ogni azione che pubblica, invia o cambia dati importanti richiede conferma dell'utente.
+- Nora deve leggere un file e proporre la destinazione giusta: Menu del Locale, Menu Eventi, preventivo, listino o allegato operativo.
 
 ## Regola Canonica
 - Non tutto cio che contiene menu deve finire nei menu eventi.
 - Un menu del locale non va salvato in `restaurant_event_menus` solo perche contiene portate e prezzi.
 - Formula File Intelligence: non upload passivo. Lettura, comprensione, proposta, conferma, azione, allegato tracciato.
-- Le voci di listino identificate nel Menu del Locale dovranno poter alimentare i riordini/reparti: non aprire questo cantiere finche il salvataggio menu e la separazione eventi non sono chiusi, ma non progettare listini come dato isolato.
+- Ogni azione che pubblica, invia o cambia dati importanti richiede conferma dell'utente.
+- Nessuna pagina pubblica deve esporre dati se il menu non e pubblicato esplicitamente.
 
 ## Confini Modulo
 - Menu del Locale: carta reale del ristorante, aggiornata e riusabile nel servizio ordinario.
@@ -33,77 +53,22 @@
 - Listini: materiali prezzi non ancora trasformati in menu operativo.
 - Allegati: file originali tracciati in `restaurant_files`, privati e tenant-safe.
 
-## Percorsi Candidati
-- Preferito: `/admin/menu`.
-- Alternativa: `/admin/restaurant-menu`.
-- Review import futura: `/admin/menu/import-review`.
-- Non riusare `/admin/events/menus/import-review` per menu del locale, salvo ponte temporaneo esplicito e dichiarato.
+## Runtime Admin Esistente
+- `/admin/menu`: libreria carte/menu del locale, import file, creazione manuale, stampa/PDF, bozze salvate.
+- `/admin/menu/import-review`: revisione grande, sezioni e voci modificabili, prezzi, allergeni, note, immagini, salvataggio in `restaurant_menus`.
+- `GET /api/admin/menu`: lista menu del locale per tenant.
+- `POST /api/admin/menu`: crea o aggiorna menu, collega eventuale file origine, sincronizza candidati riordino.
+- Tabella reale: `restaurant_menus` con `name`, `kind`, `logo_text`, `logo_image`, `season`, `note`, `sections`, `source_file_*`, `status`, `source`.
+- Stati reali: `draft`, `published`, `archived`.
+- Kind reali: `food`, `tasting`, `daily`, `wine`, `cocktail`, `beverage`, `dessert`, `price_list`, `custom`.
 
-## Modello DB Candidato Completo
-- `restaurant_menu_collections`: collezione/carta del locale.
-- `restaurant_menu_sections`: sezioni ordinate della carta.
-- `restaurant_menu_items`: voci menu.
-- `restaurant_menu_item_prices`: prezzi multipli per voce, formato, taglia, calice/bottiglia, pranzo/cena.
-- `restaurant_menu_item_allergens`: allergeni e note alimentari normalizzate.
-- `restaurant_menu_imports`: tracciamento import, review, fonte file e stato conferma.
-
-## Modello DB V1 Semplice
-- `restaurant_menus`: testata menu/carta.
-- `restaurant_menu_items`: sezioni e voci in una struttura semplice.
-- Questa V1 e sufficiente se il primo obiettivo e salvare carte lette da file senza costruire ancora pricing avanzato, varianti e allergeni normalizzati.
-
-## Campi Candidati `restaurant_menus`
-- `id`
-- `restaurant_id`
-- `name`
-- `kind`
-- `service_context`
-- `status`
-- `source`
-- `source_file_id`
-- `notes`
-- `meta`
-- `created_by`
-- `created_at`
-- `updated_at`
-
-## Kind Candidati
-- `alacarte`
-- `wine`
-- `cocktail`
-- `beverage`
-- `aperitif`
-- `buffet`
-- `tapas`
-- `sharing_boards`
-- `coffee_bar`
-- `dessert`
-- `pizzeria`
-- `sushi`
-- `kids`
-- `fine_dining`
-- `tasting`
-- `delivery`
-- `takeaway`
-- `seasonal`
-- `other`
-
-## Campi Candidati `restaurant_menu_items`
-- `id`
-- `restaurant_id`
-- `menu_id`
-- `section_name`
-- `name`
-- `description`
-- `price`
-- `price_label`
-- `allergens`
-- `is_frozen`
-- `is_visible`
-- `sort_order`
-- `meta`
-- `created_at`
-- `updated_at`
+## Debiti V1 Da Chiudere Prima Di Crescere
+- `sections` oggi e accettato come array: serve normalizzazione profonda, non solo controllo superficiale.
+- La pagina review contiene molta logica client: estrarre tipi e normalizzatori condivisi prima di aggiungere nuove funzioni.
+- Il salvataggio usa `POST /api/admin/menu` anche per update: va bene per V1, ma serve route dettaglio quando si aggiungono archiviazione, pubblicazione e conflitti.
+- Il localStorage della review usa ancora una chiave storica da menu eventi: va mantenuta compatibile, ma va documentata e poi separata con migrazione leggera lato client.
+- La pagina `/admin/menu` riusa l'uploader dei menu eventi con `context="restaurant"`: ponte accettabile ora, ma l'import dedicato Menu del Locale resta step successivo.
+- Non esiste ancora menu pubblico: niente QR/link cliente finche non c'e un publish flow fail-closed.
 
 ## RLS e Tenant Safety
 - `restaurant_id` obbligatorio su ogni tabella.
@@ -113,45 +78,64 @@
 - `service_role` solo server-side e solo dopo guard sessione + membership.
 - Fail-closed se mancano tenant, sessione, membership, ruolo o contesto.
 - Allegati leggibili solo con membership e signed download.
+- Public menu futuro: leggibile solo se `status=published` e se il ristorante/menu sono esplicitamente pubblicabili.
 
 ## Relazione con `restaurant_files`
 - Il file originale resta in bucket privato `restaurant-files`.
 - Durante import iniziale: `status=temporary`.
-- Dopo salvataggio menu locale: `status=attached`, `linked_type` futuro candidato `restaurant_menu`, `linked_id=restaurant_menus.id`.
-- Se `linked_type` non supporta ancora `restaurant_menu`, serve migration esplicita prima del runtime reale.
-- Nessun link pubblico permanente.
+- Dopo salvataggio menu locale: `status=attached`, `linked_type=restaurant_menu`, `linked_id=restaurant_menus.id`.
+- Nessun link pubblico permanente al file originale.
+- Nora non deve dire "salvato" se il salvataggio o l'attach falliscono.
 
-## API Future
-- `GET /api/admin/menu`: lista menu del locale.
-- `POST /api/admin/menu`: crea menu/carta.
-- `GET /api/admin/menu/[id]`: dettaglio.
-- `PATCH /api/admin/menu/[id]`: modifica.
-- `DELETE /api/admin/menu/[id]`: archivia o elimina secondo policy.
-- `POST /api/admin/menu/import`: legge file e prepara bozza.
+## Modello V2 Candidato
+- `restaurant_menu_collections`: collezione/carta del locale.
+- `restaurant_menu_sections`: sezioni ordinate della carta.
+- `restaurant_menu_items`: voci menu.
+- `restaurant_menu_item_prices`: prezzi multipli per voce, formato, taglia, calice/bottiglia, pranzo/cena.
+- `restaurant_menu_item_allergens`: allergeni e note alimentari normalizzate.
+- `restaurant_menu_imports`: tracciamento import, review, fonte file e stato conferma.
+- `restaurant_menu_publications`: slug, QR, stato pubblicazione, lingue e visibilita.
+- La V2 non deve essere aperta finche la V1 non ha tipi, validazione, admin actions e pubblicazione minima stabili.
+
+## API V1 Da Fare Ora
+- `GET /api/admin/menu/[id]`: dettaglio tenant-safe.
+- `PATCH /api/admin/menu/[id]`: modifica parziale con normalizzazione profonda.
+- `DELETE /api/admin/menu/[id]` o `PATCH status=archived`: archiviazione controllata, preferibile soft archive.
+- `POST /api/admin/menu/import`: import dedicato Menu del Locale, non piu appoggiato semanticamente ai menu eventi.
 - `POST /api/admin/menu/import/confirm`: salva bozza confermata e collega file originale.
 
-## UI Future
-- `/admin/menu`: libreria carte/menu del locale.
-- `/admin/menu/import-review`: revisione grande prima del salvataggio.
+## Pubblico Futuro
+- Possibile percorso pubblico: `/m/[restaurantSlug]` o `/m/[restaurantSlug]/[menuSlug]`.
+- In alternativa, percorso piu esplicito: `/r/[restaurantSlug]/menu/[menuSlug]`.
+- Il pubblico deve vedere solo menu pubblicati, niente admin, niente allegati privati, niente bozze.
+- QR e link condivisibile arrivano solo dopo publish flow e slug controllati.
+- Se manca menu pubblicato o slug valido: fail-closed con pagina semplice, non redirect all'admin.
+
+## UI Admin
+- Linguaggio visibile da ristoratore, senza parole tecniche come runtime, payload, parser, debug, canonici o builder.
 - Azioni principali:
 - importa file;
 - controlla bozza;
-- salva nel menu del locale;
-- tieni come listino;
-- usa per preventivo evento;
+- salva nella carta del locale;
+- pubblica/non pubblicare;
 - archivia;
-- apri file originale.
-- Linguaggio visibile da ristoratore, senza parole tecniche come runtime, payload, parser, debug, canonici o builder.
+- prepara stampa;
+- usa come base per preventivo;
+- proponi articoli per riordini.
+- Non mettere funzioni pubbliche finte: distinguere "bozza salvata", "pubblicata" e "pronta da controllare".
 
-## Flusso Nora Futuro
+## Flusso Nora
 ```txt
 Nora legge file
 ↓
 classifica come menu del locale / carta vini / cocktail / eventi / preventivo
 ↓
 se menu del locale:
-  apre /admin/menu/import-review
-  salva in restaurant_menus + restaurant_menu_items
+  propone la revisione in /admin/menu/import-review
+  chiede conferma prima di salvare
+  salva in restaurant_menus
+  collega restaurant_files
+  prepara eventuali candidati riordino
 ↓
 se menu eventi:
   apre /admin/events/menus/import-review
@@ -168,50 +152,54 @@ Questo non sembra un menu eventi: sembra la carta del locale.
 Ti propongo di salvarla nel Menu del Locale.
 ```
 
-Card future:
-- Salva nel menu del locale
-- Apri revisione menu
+Card consentite:
+- Apri Menu del Locale
+- Controlla carta
+- Salva nella carta del locale
 - Tieni come listino
 - Usa per preventivo evento
 - Annulla
 
-## Interazione con Eventi e Preventivi
+## Interazione Con Eventi E Preventivi
 - Un menu del locale puo essere usato come base per un preventivo evento, ma non diventa automaticamente menu eventi.
 - Un menu eventi puo derivare da una carta del locale, ma deve avere target, condizioni e prezzi coerenti con evento o gruppo.
 - Preventivo cliente e menu operativo restano oggetti diversi.
+- Il bridge quote deve copiare una proposta controllabile, non collegare in modo opaco dati vivi della carta.
 
-## Prossimo Blocco Architettura
-- `N.menu.local.architecture.1`: progettare il modulo Menu del Locale prima di aggiungere nuove migration.
-- Output atteso: roadmap Menu del Locale, schema DB V1/V2 proposto, API admin/public previste, pagine admin previste, pagine pubbliche previste, collegamento con `restaurant_files`, collegamento con Nora, collegamento con eventi/preventivi, collegamento futuro con riordino/ingredienti.
-- Nessuna migration immediata in questa fase, salvo richiesta esplicita.
-- Il blocco deve restare tenant-safe e fail-closed: niente menu pubblico se non esiste una carta pubblicata, niente letture tra tenant, niente uso automatico di file o listini senza conferma.
+## Interazione Con Riordini E Acquisti
+- Il bridge V1 con `restaurant_reorder_item_candidates` e avviato.
+- Le voci riconosciute dalla carta possono diventare candidati per riordino reparto solo dopo conferma/ignora.
+- Non inventare FK verso riordini finche il modello reale dei riordini non viene letto nello step dedicato.
+- Futuro `N.reorders.department_referents.bulk_dispatch.1`: invio/preparazione link a tutti i reparti con referente configurabile. Resta fuori da questo step; utile, ma da fare dopo i blocchi Menu/Nora piu seri.
 
-## Primo Step Implementativo Consigliato
-- `N.menu.local.architecture.1`
-- Decidere roadmap, V1/V2, API, pagine e pubblicazione prima dello schema.
-- Dopo conferma architetturale: `N.menu.local.schema.1`.
-- Se V1 semplice: migration additive per `restaurant_menus` e `restaurant_menu_items`, RLS tenant-safe, indici su `restaurant_id/status/kind`.
-- Aggiornare `restaurant_files.linked_type` per supportare `restaurant_menu`.
-- Non toccare subito Nora widget o import Eventi.
+## Benchmark Prodotto Futuro
+- `N.menu.local.product_benchmark.1`: benchmark Menu Digitale moderno per WePAX.
+- Menumal e prodotti simili possono ispirare solo pattern di prodotto: non copiare UI, testi, brand, codice, naming o struttura visiva.
+- Pattern da considerare: menu aggiornabile, QR menu pubblico, link condivisibile, foto piatti, allergeni strutturati, lingue/traduzioni, sezioni multiple, disponibilita piatti, nascondi/mostra voce, prezzi multipli, varianti, menu stampabile, stagionalita, pranzo/cena/asporto, carta vini, carta cocktail, caffetteria, dessert, menu bambini.
+- Nora deve poter aiutare con modifiche rapide in linguaggio naturale: cambiare prezzo, nascondere una voce, aggiungere allergeni, proporre traduzione, preparare stampa, aggiornare pubblicazione o QR.
 
-## Piano V1
-1. `N.menu.local.product_benchmark.1`: benchmark prodotto da pattern moderni, senza copiare prodotti esterni.
-2. `N.menu.local.architecture.1`: roadmap, DB V1/V2, API, pagine, pubblicazione, Nora, eventi/preventivi e riordino futuro.
-3. `N.menu.local.schema.1`: schema V1 + RLS + linked type allegati. Avviato con `restaurant_menus`.
-4. `N.menu.local.types.1`: tipi TS e normalizzatori DBRaw -> UI safe.
-5. `N.menu.local.api.1`: CRUD server-side tenant-safe. Avviato con `GET/POST /api/admin/menu`.
-6. `N.menu.local.page.1`: pagina `/admin/menu` sobria e operativa.
-7. `N.menu.local.import.1`: API import dedicata.
-8. `N.menu.local.review.1`: pagina `/admin/menu/import-review`.
-9. `N.menu.local.nora.1`: Nora propone la destinazione corretta senza forzare Eventi.
-10. `N.menu.local.quote_bridge.1`: usa carta/menu come base per preventivo evento.
-11. `N.menu.local.reorder_bridge.1`: collega le voci listino/articoli riconosciuti ai riordini di reparto senza inventare FK; prima leggere le tabelle reali `ops_reorder_deliveries` e il modello riordini disponibile. Chiuso con tabella candidati separata, divisione Cucina/Pizzeria/Ingredienti comuni/Bar/Sala, conferma/ignora in riordini e prompt Nora solo su articoli da verificare.
-12. `N.reorders.purchase_sheet.digital_link.1`: chiudere il foglio acquisti digitale separato dall'admin. WhatsApp/Telegram devono aprire solo `/ra/[token]`, una pagina pubblica essenziale con lista acquisti, categorie espandibili, quantita, reparti, spunta e note. La stampa `/admin/reorders/print?mode=purchase` resta solo stampa intenzionale e non deve essere condivisa come modulo.
+## Piano V1 Aggiornato
+1. `N.menu.local.roadmap.1`: chiuso con questa roadmap aggiornata sul runtime reale.
+2. `N.menu.local.types.1`: creare tipi e normalizzatori condivisi per `restaurant_menus.sections`.
+3. `N.menu.local.api.hardening.1`: validazione profonda, route dettaglio, archiviazione e publish guard.
+4. `N.menu.local.import.1`: API import dedicata Menu del Locale.
+5. `N.menu.local.review.polish.1`: alleggerire review, separare localStorage key, testi da ristoratore.
+6. `N.menu.local.public.1`: menu pubblico/QR solo per carte pubblicate.
+7. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
+8. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
+9. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
+
+## Prossimo Step Consigliato
+- Aprire `N.menu.local.types.1`.
+- Obiettivo: file condiviso con tipi `RestaurantMenuSection`, `RestaurantMenuItem`, normalizzatori DBRaw -> UI safe, sanitizer dei prezzi/allergeni/note e helper riusabili da API, `/admin/menu` e `/admin/menu/import-review`.
+- Non aggiungere migration.
+- Non toccare menu pubblico.
+- Non aprire ancora invio a tutti i reparti.
 
 ## Vincoli Vivi
 - Patch minima.
 - Nessun refactor distruttivo.
-- Nessuna migration finche non viene aperto lo step schema.
+- Nessuna migration finche non viene aperto uno step schema esplicito.
 - `restaurant_id` ovunque.
 - Tenant-safe e fail-closed.
 - DBRaw -> normalize -> UI safe.
