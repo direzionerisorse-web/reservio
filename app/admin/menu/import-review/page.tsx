@@ -23,18 +23,15 @@ import {
   groupReorderCandidates,
   inferReorderCandidatesFromMenu,
 } from "@/lib/reorders/menu-reorder-candidates";
+import {
+  normalizeRestaurantMenuDraft,
+  normalizeRestaurantMenuSections,
+  type RestaurantMenuDraft as MenuDraft,
+  type RestaurantMenuItem as MenuItem,
+  type RestaurantMenuKind as MenuKind,
+  type RestaurantMenuSection as MenuSection,
+} from "@/lib/restaurant-menu/restaurant-menu-normalize";
 import { useRestaurantStore } from "@/lib/store";
-
-type MenuKind =
-  | "food"
-  | "tasting"
-  | "daily"
-  | "wine"
-  | "cocktail"
-  | "beverage"
-  | "dessert"
-  | "price_list"
-  | "custom";
 
 type ReviewCandidate = {
   title?: string;
@@ -54,41 +51,6 @@ type ImportReviewPayload = {
     id?: string;
     originalFileName?: string;
   } | null;
-};
-
-type MenuItem = {
-  id: string;
-  name: string;
-  price: string;
-  allergens: string[];
-  note: string;
-  producer: string;
-  vintage: string;
-  region: string;
-  tags: string[];
-  image: string;
-};
-
-type MenuSection = {
-  id: string;
-  title: string;
-  items: MenuItem[];
-};
-
-type MenuDraft = {
-  id?: string;
-  name: string;
-  kind: MenuKind;
-  logoText: string;
-  logoImage: string;
-  season: string;
-  note: string;
-  sections: MenuSection[];
-  sourceFileName: string;
-  sourceFileId: string;
-  savedAt: string | null;
-  importFindings: string[];
-  importWarnings: string[];
 };
 
 const IMPORT_STORAGE_KEY = "wepax:event-menu-import-review:v1";
@@ -383,28 +345,15 @@ function normalizeDraft(value: unknown): MenuDraft | null {
   const raw = value as Partial<MenuDraft> & { items?: string[] };
   const kind = KIND_OPTIONS.some((item) => item.value === raw.kind) ? raw.kind! : "food";
   const sections = Array.isArray(raw.sections)
-    ? raw.sections
+    ? normalizeRestaurantMenuSections(raw.sections)
     : buildSectionsFromRows(Array.isArray(raw.items) ? raw.items : [], kind);
 
-  return {
-    id: safeText(raw.id, 120) || undefined,
-    name: safeText(raw.name, 140) || "Nuova carta",
+  return normalizeRestaurantMenuDraft({
+    ...raw,
     kind,
-    logoText: safeText(raw.logoText, 160),
-    logoImage: safeText(raw.logoImage, 500_000),
-    season: safeText(raw.season, 120),
-    note: safeText(raw.note, 500),
     sections,
-    sourceFileName: safeText(raw.sourceFileName, 180),
-    sourceFileId: safeText(raw.sourceFileId, 120),
-    savedAt: safeText(raw.savedAt, 80) || null,
-    importFindings: Array.isArray(raw.importFindings)
-      ? raw.importFindings.map((item) => safeText(item, 180)).filter(Boolean)
-      : [],
-    importWarnings: Array.isArray(raw.importWarnings)
-      ? raw.importWarnings.map((item) => safeText(item, 180)).filter(Boolean)
-      : [],
-  };
+    note: safeText(raw.note, 500),
+  });
 }
 
 function readSavedDraft(): MenuDraft | null {
@@ -460,7 +409,9 @@ function buildDraftFromPayload(payload: ImportReviewPayload | null): MenuDraft {
     sourceFileName:
       safeText(payload?.sourceFile?.originalFileName, 180) ||
       safeText(payload?.fileName, 180),
-    sourceFileId: safeText(payload?.sourceFile?.id, 120),
+    sourceFileId: safeText(payload?.sourceFile?.id, 120) || null,
+    status: "draft",
+    source: "admin",
     savedAt: null,
     importFindings,
     importWarnings,

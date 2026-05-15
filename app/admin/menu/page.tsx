@@ -14,23 +14,16 @@ import {
   UtensilsCrossed,
   Wine,
 } from "lucide-react";
+import {
+  normalizeRestaurantMenuDraft,
+  normalizeRestaurantMenuDraftList,
+  type RestaurantMenuDraft,
+} from "@/lib/restaurant-menu/restaurant-menu-normalize";
 import { useRestaurantStore } from "@/lib/store";
 import { EventMenuImportUploader } from "../events/menus/_components/EventMenuImportUploader";
 
 const IMPORT_STORAGE_KEY = "wepax:event-menu-import-review:v1";
 const DRAFT_STORAGE_KEY = "wepax:restaurant-menu-draft:v1";
-
-type LocalMenuDraft = {
-  id?: string;
-  name?: string;
-  kind?: string;
-  season?: string;
-  sourceFileName?: string;
-  sourceFileId?: string | null;
-  savedAt?: string | null;
-  updatedAt?: string | null;
-  sections?: Array<{ title?: string; items?: unknown[] }>;
-};
 
 type ImportPayload = {
   fileName?: string;
@@ -124,8 +117,8 @@ export default function AdminMenuPage() {
         "",
     ).trim();
   });
-  const [savedDraft, setSavedDraft] = useState<LocalMenuDraft | null>(null);
-  const [savedMenus, setSavedMenus] = useState<LocalMenuDraft[]>([]);
+  const [savedDraft, setSavedDraft] = useState<RestaurantMenuDraft | null>(null);
+  const [savedMenus, setSavedMenus] = useState<RestaurantMenuDraft[]>([]);
   const [lastImport, setLastImport] = useState<ImportPayload | null>(null);
 
   useEffect(() => {
@@ -134,7 +127,7 @@ export default function AdminMenuPage() {
     try {
       const rawDraft = window.localStorage.getItem(DRAFT_STORAGE_KEY);
       const rawImport = window.localStorage.getItem(IMPORT_STORAGE_KEY);
-      setSavedDraft(rawDraft ? (JSON.parse(rawDraft) as LocalMenuDraft) : null);
+      setSavedDraft(rawDraft ? normalizeRestaurantMenuDraft(JSON.parse(rawDraft)) : null);
       setLastImport(rawImport ? (JSON.parse(rawImport) as ImportPayload) : null);
     } catch {
       setSavedDraft(null);
@@ -155,9 +148,9 @@ export default function AdminMenuPage() {
           },
         });
         const payload = (await res.json().catch(() => null)) as
-          | { ok?: boolean; menus?: LocalMenuDraft[] }
+          | { ok?: boolean; menus?: unknown }
           | null;
-        const menus = Array.isArray(payload?.menus) ? payload.menus : [];
+        const menus = normalizeRestaurantMenuDraftList(payload?.menus);
         const firstMenu = menus[0] ?? null;
 
         if (alive && res.ok && payload?.ok !== false) {
@@ -187,7 +180,7 @@ export default function AdminMenuPage() {
   const visibleMenus = savedMenus.length ? savedMenus : savedDraft ? [savedDraft] : [];
   const savedMenusCount = visibleMenus.length;
 
-  function itemsCount(menu: LocalMenuDraft) {
+  function itemsCount(menu: RestaurantMenuDraft) {
     return (
       menu.sections?.reduce(
         (total, section) =>
@@ -197,7 +190,7 @@ export default function AdminMenuPage() {
     );
   }
 
-  function activateMenu(menu: LocalMenuDraft) {
+  function activateMenu(menu: RestaurantMenuDraft) {
     window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(menu));
   }
 

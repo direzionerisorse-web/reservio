@@ -2,6 +2,7 @@
 
 ## Stato Reale 2026-05-15
 - Roadmap `N.menu.local.roadmap.1` aggiornata sul runtime reale del repo, non su una bozza teorica.
+- Step `N.menu.local.types.1` chiuso: tipi e normalizzatori condivisi per Menu del Locale creati e collegati a API, lista admin e review.
 - Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato runtime completo.
 - Esistono gia:
 - pagina admin `/admin/menu`;
@@ -11,11 +12,11 @@
 - `restaurant_files.linked_type` gia esteso a `restaurant_menu`;
 - attach del file originale al menu salvato;
 - primo bridge verso i riordini tramite `restaurant_reorder_item_candidates`.
+- normalizzatore condiviso `lib/restaurant-menu/restaurant-menu-normalize.ts` per kind, status, sezioni, voci, allergeni, tag, note, immagini e righe DB.
 - Non esistono ancora:
 - pagina pubblica menu/QR;
 - API pubbliche per menu pubblicati;
 - route dettaglio `GET/PATCH/DELETE /api/admin/menu/[id]`;
-- normalizzazione profonda condivisa delle sezioni;
 - archiviazione esplicita da UI;
 - import API dedicata solo Menu del Locale;
 - modello normalizzato `restaurant_menu_items`;
@@ -63,8 +64,8 @@
 - Kind reali: `food`, `tasting`, `daily`, `wine`, `cocktail`, `beverage`, `dessert`, `price_list`, `custom`.
 
 ## Debiti V1 Da Chiudere Prima Di Crescere
-- `sections` oggi e accettato come array: serve normalizzazione profonda, non solo controllo superficiale.
-- La pagina review contiene molta logica client: estrarre tipi e normalizzatori condivisi prima di aggiungere nuove funzioni.
+- `sections` ora passa da normalizzatore condiviso, ma lo step API successivo deve aggiungere errori piu espliciti per casi limite e route dettaglio.
+- La pagina review contiene ancora molta logica client: dopo i tipi condivisi, estrarre solo se serve per ridurre complessita reale.
 - Il salvataggio usa `POST /api/admin/menu` anche per update: va bene per V1, ma serve route dettaglio quando si aggiungono archiviazione, pubblicazione e conflitti.
 - Il localStorage della review usa ancora una chiave storica da menu eventi: va mantenuta compatibile, ma va documentata e poi separata con migrazione leggera lato client.
 - La pagina `/admin/menu` riusa l'uploader dei menu eventi con `context="restaurant"`: ponte accettabile ora, ma l'import dedicato Menu del Locale resta step successivo.
@@ -180,8 +181,8 @@ Card consentite:
 
 ## Piano V1 Aggiornato
 1. `N.menu.local.roadmap.1`: chiuso con questa roadmap aggiornata sul runtime reale.
-2. `N.menu.local.types.1`: creare tipi e normalizzatori condivisi per `restaurant_menus.sections`.
-3. `N.menu.local.api.hardening.1`: validazione profonda, route dettaglio, archiviazione e publish guard.
+2. `N.menu.local.types.1`: chiuso con tipi e normalizzatori condivisi per `restaurant_menus.sections`.
+3. `N.menu.local.api.hardening.1`: route dettaglio, archiviazione e publish guard.
 4. `N.menu.local.import.1`: API import dedicata Menu del Locale.
 5. `N.menu.local.review.polish.1`: alleggerire review, separare localStorage key, testi da ristoratore.
 6. `N.menu.local.public.1`: menu pubblico/QR solo per carte pubblicate.
@@ -190,8 +191,8 @@ Card consentite:
 9. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- Aprire `N.menu.local.types.1`.
-- Obiettivo: file condiviso con tipi `RestaurantMenuSection`, `RestaurantMenuItem`, normalizzatori DBRaw -> UI safe, sanitizer dei prezzi/allergeni/note e helper riusabili da API, `/admin/menu` e `/admin/menu/import-review`.
+- Aprire `N.menu.local.api.hardening.1`.
+- Obiettivo: route dettaglio `GET/PATCH /api/admin/menu/[id]`, archiviazione controllata, guard pubblicazione e messaggi API da ristoratore.
 - Non aggiungere migration.
 - Non toccare menu pubblico.
 - Non aprire ancora invio a tutti i reparti.

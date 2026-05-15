@@ -117,14 +117,13 @@
 - Splitter righe menu rafforzato su testo normalizzato da DOCX/PDF/TXT ed Excel: sezioni piu ampie, prezzi anche senza euro, allergeni collegati alla voce, legenda allergeni/coperto fuori dagli articoli e riportati in note.
 
 ## File Intelligence - Priorita Aperte
-- Priorita 1 `N.menu.local.types.1`: consolidare il Menu del Locale gia presente con tipi e normalizzatori condivisi per `restaurant_menus.sections`, senza nuove migration e senza menu pubblico.
-- Priorita 2 `N.menu.local.api.hardening.1`: validazione profonda, route dettaglio, archiviazione e publish guard tenant-safe.
-- Priorita 3 `N.events.menus.import_review_context_polish.1`: rifinire `app/admin/events/menus/import-review/page.tsx` con testi diversi per file singolo, Excel multi-menu, menu a la carte/listino e menu eventi; niente "Revisione grande pronta" per file singolo; niente prezzo adulto/bambino per menu a la carte; linguaggio da ristoratore; nessun termine tecnico.
-- Priorita 4 `N.events.files.cleanup_job.1`: creare job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, con `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`; batch piccolo, solo temporary scaduti, non tocca attached/archived, report finale.
-- Priorita 5 `N.events.files.cleanup_ui.1`: aggiungere UI dryRun/pulizia temporanei scaduti su `/admin/events/files`, solo owner/admin/manager.
-- Priorita 6 `N.events.menus.import.use_for_quote.1`: usare menu importato per preventivo cliente/event inquiry.
-- Priorita 7 `N.events.menus.import.rewrite.1`: riscrittura cliente/email/WhatsApp/interna/stampabile.
-- Priorita 8 `N.events.menus.import.memory.1`: memoria operativa tenant-safe per `event_menu_imported`, `event_menu_saved`, `event_menu_used_for_quote`, `event_menu_missing_fields`, `event_menu_rewrite_preference`, `event_menu_excel_imported`, `event_file_attached`, `event_file_cleanup_done`, `restaurant_menu_imported`, `restaurant_menu_saved`.
+- Priorita 1 `N.menu.local.api.hardening.1`: route dettaglio, archiviazione controllata e publish guard tenant-safe per Menu del Locale.
+- Priorita 2 `N.events.menus.import_review_context_polish.1`: rifinire `app/admin/events/menus/import-review/page.tsx` con testi diversi per file singolo, Excel multi-menu, menu a la carte/listino e menu eventi; niente "Revisione grande pronta" per file singolo; niente prezzo adulto/bambino per menu a la carte; linguaggio da ristoratore; nessun termine tecnico.
+- Priorita 3 `N.events.files.cleanup_job.1`: creare job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, con `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`; batch piccolo, solo temporary scaduti, non tocca attached/archived, report finale.
+- Priorita 4 `N.events.files.cleanup_ui.1`: aggiungere UI dryRun/pulizia temporanei scaduti su `/admin/events/files`, solo owner/admin/manager.
+- Priorita 5 `N.events.menus.import.use_for_quote.1`: usare menu importato per preventivo cliente/event inquiry.
+- Priorita 6 `N.events.menus.import.rewrite.1`: riscrittura cliente/email/WhatsApp/interna/stampabile.
+- Priorita 7 `N.events.menus.import.memory.1`: memoria operativa tenant-safe per `event_menu_imported`, `event_menu_saved`, `event_menu_used_for_quote`, `event_menu_missing_fields`, `event_menu_rewrite_preference`, `event_menu_excel_imported`, `event_file_attached`, `event_file_cleanup_done`, `restaurant_menu_imported`, `restaurant_menu_saved`.
 
 ## Nora Intent Routing - Da Verificare e Correggere
 - Bug aperto `N.nora.intent.service_orders.open_flow.1`: quando l'utente scrive "voglio fare un ordine di servizio", "crea un ordine di servizio", "fammi un ordine di servizio" o frasi simili, Nora non deve finire nel layer Groq con un briefing lungo e ragionato.
@@ -142,12 +141,13 @@
 ## Menu del Locale - Pipeline Stabile
 - Guida dedicata: `docs/restaurant-menu-local-roadmap-v1.md`.
 - Stato roadmap `N.menu.local.roadmap.1`: chiusa e aggiornata al runtime reale del repo il 2026-05-15.
-- Stato reale: esistono `/admin/menu`, `/admin/menu/import-review`, `GET/POST /api/admin/menu`, migration `restaurant_menus` con `sections` JSONB, `linked_type=restaurant_menu` per `restaurant_files` e primo bridge candidati riordino. Non esistono ancora public menu/QR, route dettaglio, archiviazione UI completa, import API dedicata Menu del Locale, normalizzatori profondi condivisi e workflow Nora completo di salvataggio confermato.
+- Stato `N.menu.local.types.1`: chiuso con `lib/restaurant-menu/restaurant-menu-normalize.ts`, tipi condivisi e normalizzazione collegata a `GET/POST /api/admin/menu`, `/admin/menu` e `/admin/menu/import-review`.
+- Stato reale: esistono `/admin/menu`, `/admin/menu/import-review`, `GET/POST /api/admin/menu`, migration `restaurant_menus` con `sections` JSONB, `linked_type=restaurant_menu` per `restaurant_files`, normalizzatore condiviso e primo bridge candidati riordino. Non esistono ancora public menu/QR, route dettaglio, archiviazione UI completa, import API dedicata Menu del Locale e workflow Nora completo di salvataggio confermato.
 - Benchmark prodotto `N.menu.local.product_benchmark.1`: usare Menumal e prodotti simili solo come ispirazione di pattern, senza copiare UI, testi, brand, codice, naming o struttura visiva.
 - Pattern utili da tradurre in WePAX: menu aggiornabile in tempo reale, QR pubblico, link condivisibile, foto piatti, allergeni strutturati, lingue/traduzioni, sezioni multiple, disponibilita piatti, nascondi/mostra voce, prezzi multipli, varianti, stampa, stagionalita, pranzo/cena/asporto, carta vini, carta cocktail, caffetteria, dessert, menu bambini e modifiche rapide via Nora.
 - Decisione V1: mantenere per ora `restaurant_menus.sections` JSONB come modello editoriale, rafforzandolo con tipi, normalizzatori e validazione profonda prima di nuove migration.
-- Prossimo blocco serio `N.menu.local.types.1`: creare tipi e normalizzatori condivisi per `restaurant_menus.sections`, usati da API, `/admin/menu` e `/admin/menu/import-review`.
-- Regola dello step types: nessuna migration, nessun menu pubblico, nessun refactor distruttivo.
+- Prossimo blocco serio `N.menu.local.api.hardening.1`: route dettaglio, archiviazione controllata e publish guard tenant-safe.
+- Regola dello step API hardening: nessuna migration, nessun menu pubblico, nessun refactor distruttivo.
 - WePAX deve poter gestire il menu reale del locale separato dai menu eventi.
 - Tipologie da supportare: menu a la carte, carta vini, carta cocktail, aperitivi, buffet, tapas, taglieri, stuzzichini, finger food, caffetteria, dessert, gelateria, pizzeria, sushi, burger/street food, fine dining, degustazioni, menu bambini, listini stagionali, menu pranzo, menu cena, delivery/asporto.
 - Flusso futuro: Nora legge file -> classifica come menu del locale/carta vini/cocktail/eventi/preventivo -> se menu del locale apre `/admin/menu/import-review` e salva in `restaurant_menus` solo dopo conferma -> se menu eventi apre `/admin/events/menus/import-review` e salva in `restaurant_event_menus` -> se preventivo apre builder preventivo/event inquiry.
@@ -155,7 +155,7 @@
 - Card future: `Salva nel menu del locale`, `Apri revisione menu`, `Tieni come listino`, `Usa per preventivo evento`, `Annulla`.
 - Il modulo deve separare menu del locale, menu eventi, menu personalizzati, preventivi, listini e allegati.
 - Tabelle future possibili V2: `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`, `restaurant_menu_publications`.
-- Primo step implementativo consigliato: `N.menu.local.types.1`, poi `N.menu.local.api.hardening.1`.
+- Primo step implementativo consigliato: `N.menu.local.api.hardening.1`, poi `N.menu.local.import.1`.
 - Backlog riordini separato, non da aprire ora: `N.reorders.department_referents.bulk_dispatch.1`, per preparare/inviare i link a tutti i reparti con referenti configurabili.
 
 ## Backlog Strategico Fonti Ufficiali

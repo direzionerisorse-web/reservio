@@ -2,41 +2,20 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
+import {
+  normalizeRestaurantMenuDbRow,
+  normalizeRestaurantMenuKind,
+  normalizeRestaurantMenuSections,
+  normalizeRestaurantMenuStatus,
+  restaurantMenuSafeText,
+  type RestaurantMenuDbRow,
+} from "@/lib/restaurant-menu/restaurant-menu-normalize";
 import { inferReorderCandidatesFromMenu } from "@/lib/reorders/menu-reorder-candidates";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-type MenuKind =
-  | "food"
-  | "tasting"
-  | "daily"
-  | "wine"
-  | "cocktail"
-  | "beverage"
-  | "dessert"
-  | "price_list"
-  | "custom";
-
-type RestaurantMenuRow = {
-  id: string;
-  restaurant_id: string;
-  name: string | null;
-  kind: string | null;
-  logo_text: string | null;
-  logo_image: string | null;
-  season: string | null;
-  note: string | null;
-  sections: unknown;
-  source_file_name: string | null;
-  source_file_id: string | null;
-  status: string | null;
-  source: string | null;
-  created_at: string | null;
-  updated_at: string | null;
-};
 
 type MenuAccessMode = "read" | "write";
 
@@ -56,24 +35,8 @@ class MenuAccessError extends Error {
   }
 }
 
-const MENU_KINDS = new Set<MenuKind>([
-  "food",
-  "tasting",
-  "daily",
-  "wine",
-  "cocktail",
-  "beverage",
-  "dessert",
-  "price_list",
-  "custom",
-]);
-
 function safeText(value: unknown, max = 500) {
-  return String(value ?? "")
-    .split(String.fromCharCode(0))
-    .join("")
-    .trim()
-    .slice(0, Math.max(0, max));
+  return restaurantMenuSafeText(value, max);
 }
 
 function readRestaurantId(req: NextRequest) {
@@ -202,36 +165,6 @@ function menuErrorResponse(
   );
 }
 
-function normalizeKind(value: unknown): MenuKind {
-  const raw = safeText(value, 40) as MenuKind;
-  return MENU_KINDS.has(raw) ? raw : "food";
-}
-
-function normalizeSections(value: unknown) {
-  return Array.isArray(value) ? value.slice(0, 80) : [];
-}
-
-function normalizeMenu(row: RestaurantMenuRow) {
-  return {
-    id: safeText(row.id, 120),
-    restaurantId: safeText(row.restaurant_id, 120),
-    name: safeText(row.name, 160),
-    kind: normalizeKind(row.kind),
-    logoText: safeText(row.logo_text, 160),
-    logoImage: safeText(row.logo_image, 500_000),
-    season: safeText(row.season, 120),
-    note: safeText(row.note, 800),
-    sections: normalizeSections(row.sections),
-    sourceFileName: safeText(row.source_file_name, 180),
-    sourceFileId: safeText(row.source_file_id, 120) || null,
-    status: row.status === "published" || row.status === "archived" ? row.status : "draft",
-    source: safeText(row.source, 80) || "admin",
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    savedAt: row.updated_at,
-  };
-}
-
 async function attachSourceFile(args: {
   restaurantId: string;
   menuId: string;
@@ -343,7 +276,7 @@ async function buildPayload(args: {
     throw new Error("Inserisci il nome della carta.");
   }
 
-  const sections = normalizeSections(args.body.sections);
+  const sections = normalizeRestaurantMenuSections(args.body.sections);
 
   if (!sections.length) {
     throw new Error("Aggiungi almeno una sezione.");
@@ -359,7 +292,7 @@ async function buildPayload(args: {
   return {
     restaurant_id: args.restaurantId,
     name,
-    kind: normalizeKind(args.body.kind),
+    kind: normalizeRestaurantMenuKind(args.body.kind),
     logo_text: safeText(args.body.logoText ?? args.body.logo_text, 160),
     logo_image: safeText(args.body.logoImage ?? args.body.logo_image, 500_000),
     season: safeText(args.body.season, 120),
@@ -367,7 +300,7 @@ async function buildPayload(args: {
     sections,
     source_file_name: safeText(args.body.sourceFileName ?? args.body.source_file_name, 180),
     source_file_id: sourceFileId,
-    status: status === "published" || status === "archived" ? status : "draft",
+    status: normalizeRestaurantMenuStatus(status),
     source: safeText(args.body.source, 80) || "admin",
     created_by: args.userId,
   };
@@ -413,7 +346,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         ok: true,
-        menus: (data || []).map((row) => normalizeMenu(row as RestaurantMenuRow)),
+        menus: (data || []).map((row) => normalizeRestaurantMenuDbRow(row as RestaurantMenuDbRow)),
       },
       {
         headers: {
@@ -493,7 +426,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const menu = normalizeMenu(data as RestaurantMenuRow);
+    const menu = normalizeRestaurantMenuDbRow(data as RestaurantMenuDbRow);
+    if (!menu.id) {
+      throw new Error("Carta salvata, ma riferimento non leggibile.");
+    }
+
     const attachedFile = await attachSourceFile({
       restaurantId,
       menuId: menu.id,
