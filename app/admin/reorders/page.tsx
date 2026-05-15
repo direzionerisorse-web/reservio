@@ -127,6 +127,17 @@ type DepartmentReturnRow = {
   submittedAt: string | null;
 };
 
+const REORDER_CATEGORY_ORDER = [
+  "Freschi e latticini",
+  "Frutta e verdura",
+  "Carni",
+  "Pesce",
+  "Secchi e dispensa",
+  "Bar e bevande",
+  "Materiale di consumo",
+  "Aggiunti dal reparto",
+] as const;
+
 function safeStr(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -365,6 +376,7 @@ export default function ReordersPage() {
   const [reorderCandidates, setReorderCandidates] = useState<ReorderCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [readError, setReadError] = useState("");
   const [dispatchSending, setDispatchSending] = useState(false);
   const [dispatchError, setDispatchError] = useState("");
   const [dispatchResult, setDispatchResult] = useState<DispatchResult | null>(null);
@@ -420,6 +432,7 @@ export default function ReordersPage() {
 
     async function loadAll() {
       setLoading(true);
+      setReadError("");
 
       const { data: departmentData } = await supabase
         .from("ops_departments")
@@ -472,13 +485,17 @@ export default function ReordersPage() {
 
       setStaffPeople(nextStaffPeople);
 
-      const { data: deliveryData } = await supabase
+      const { data: deliveryData, error: deliveryError } = await supabase
         .from("ops_reorder_deliveries")
         .select(
           "id,department_id,staff_id,phone,status,sent_at,opened_at,submitted_at,dispatch_token_expires_at,created_at,updated_at,meta,staff_people(full_name),ops_departments(name)",
         )
         .eq("restaurant_id", currentRestaurantId)
         .order("created_at", { ascending: false });
+
+      if (deliveryError) {
+        setReadError("Non riesco a leggere i rientri dei reparti. Controlla i permessi del database e riprova.");
+      }
 
       const nextDeliveries: DeliveryRow[] = Array.isArray(deliveryData)
         ? deliveryData
@@ -562,6 +579,7 @@ export default function ReordersPage() {
     if (!restaurantId) return;
 
     setRefreshing(true);
+    setReadError("");
 
     const { data: staffData } = await supabase
       .from("staff_people")
@@ -592,13 +610,17 @@ export default function ReordersPage() {
 
     setStaffPeople(nextStaffPeople);
 
-    const { data: deliveryData } = await supabase
+    const { data: deliveryData, error: deliveryError } = await supabase
       .from("ops_reorder_deliveries")
       .select(
         "id,department_id,staff_id,phone,status,sent_at,opened_at,submitted_at,dispatch_token_expires_at,created_at,updated_at,meta,staff_people(full_name),ops_departments(name)",
       )
       .eq("restaurant_id", restaurantId)
       .order("created_at", { ascending: false });
+
+    if (deliveryError) {
+      setReadError("Non riesco a leggere i rientri dei reparti. Controlla i permessi del database e riprova.");
+    }
 
     const nextDeliveries: DeliveryRow[] = Array.isArray(deliveryData)
       ? deliveryData
@@ -1171,7 +1193,16 @@ export default function ReordersPage() {
       groups.set(key, [...(groups.get(key) || []), row]);
     });
 
-    return Array.from(groups.entries()).map(([category, rows]) => ({ category, rows }));
+    const ordered = REORDER_CATEGORY_ORDER.map((category) => ({
+      category,
+      rows: groups.get(category) || [],
+    }));
+    const known = new Set(REORDER_CATEGORY_ORDER);
+    const extra = Array.from(groups.entries())
+      .filter(([category]) => !known.has(category as (typeof REORDER_CATEGORY_ORDER)[number]))
+      .map(([category, rows]) => ({ category, rows }));
+
+    return [...ordered, ...extra];
   }, [purchaseRows]);
 
   const departmentReturns = useMemo<DepartmentReturnRow[]>(() => {
@@ -1198,6 +1229,54 @@ export default function ReordersPage() {
       })
       .filter(Boolean) as DepartmentReturnRow[];
   }, [deliveries]);
+
+  const purchaseSummaryForNora = useMemo(() => {
+    const filledGroups = purchaseGroups
+      .map((group) => {
+        const rows = group.rows
+          .slice(0, 12)
+          .map(
+            (row) =>
+              `${row.qty || "quantità non indicata"} · ${row.article} · ${row.departmentName}`,
+          );
+        return rows.length ? `${group.category}: ${rows.join("; ")}` : "";
+      })
+      .filter(Boolean);
+
+    return filledGroups.length
+      ? filledGroups.join("\n")
+      : "Nessun articolo rientrato dai reparti.";
+  }, [purchaseGroups]);
+
+  const returnsSummaryForNora = useMemo(() => {
+    if (!departmentReturns.length) return "Nessun rientro ricevuto dai link reparto.";
+    return departmentReturns
+      .slice(0, 12)
+      .map(
+        (row) =>
+          `${row.departmentName} · ${row.itemCount} articoli · ${row.summary} · ${fmtDateTime(
+            row.submittedAt,
+          )}`,
+      )
+      .join("\n");
+  }, [departmentReturns]);
+
+  const reorderNoraPrompt = useMemo(
+    () =>
+      `Leggi il centro riordini e aiutami a chiuderlo senza confusione.
+
+Rientri dai reparti:
+${returnsSummaryForNora}
+
+Foglio acquisti per categoria:
+${purchaseSummaryForNora}
+
+Articoli letti da menu e listini, solo come candidati da verificare:
+${candidateSummaryForNora}
+
+Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono doppioni tra reparti.`,
+    [candidateSummaryForNora, purchaseSummaryForNora, returnsSummaryForNora],
+  );
 
   async function sendReorderDispatch() {
     if (!dispatchDraft.departmentId || !dispatchDraft.staffId) {
@@ -1359,6 +1438,12 @@ export default function ReordersPage() {
         </div>
       </div>
 
+      {readError ? (
+        <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+          {readError}
+        </div>
+      ) : null}
+
       <section className="grid gap-4 xl:grid-cols-3">
         <a
           href="#send-reorder-link"
@@ -1413,6 +1498,39 @@ export default function ReordersPage() {
             Porta gli articoli utili in bozza e stampali per comprare.
           </p>
         </a>
+      </section>
+
+      <section className="rounded-2xl border border-violet-500/20 bg-violet-950/20 p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-semibold text-violet-100">
+              <MessageCircle className="h-4 w-4" />
+              Nora sui riordini
+            </div>
+            <p className="mt-1 max-w-3xl text-sm leading-6 text-violet-50/75">
+              Le mandi rientri, foglio acquisti e candidati da listino: ti restituisce cosa
+              controllare, cosa manca e quali doppioni guardare prima di comprare.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => openAssistant(reorderNoraPrompt)}
+              className="inline-flex items-center gap-2 rounded-lg border border-violet-400/30 bg-violet-500/10 px-3 py-2 text-sm text-violet-100 hover:bg-violet-500/20"
+            >
+              <MessageCircle size={14} />
+              Apri Nora
+            </button>
+            <button
+              type="button"
+              onClick={() => askAssistant(reorderNoraPrompt)}
+              className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-800"
+            >
+              <ShoppingCart size={14} />
+              Leggi priorità
+            </button>
+          </div>
+        </div>
       </section>
 
       <section id="send-reorder-link" className="rounded-2xl border border-cyan-500/20 bg-cyan-950/20 p-5">
@@ -1627,73 +1745,79 @@ export default function ReordersPage() {
               ? "Risposte ricevute, ma nessun articolo compilato. Controlla i rientri sopra oppure chiedi al reparto di indicare articolo e quantità."
               : "Nessun articolo rientrato dai reparti. Quando qualcuno compila il modulo con articoli e quantità, comparirà qui."}
           </div>
-        ) : (
-          <div className="mt-4 space-y-3">
-            {purchaseGroups.map((group) => (
-              <div
-                key={group.category}
-                className="overflow-hidden rounded-xl border border-emerald-500/15 bg-neutral-950/30"
-              >
-                <div className="flex items-center justify-between gap-3 bg-neutral-950 px-3 py-2">
-                  <div className="text-sm font-semibold text-emerald-50">
-                    {group.category}
-                  </div>
-                  <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-100">
-                    {group.rows.length}
-                  </span>
+        ) : null}
+
+        <div className="mt-4 space-y-3">
+          {purchaseGroups.map((group) => (
+            <div
+              key={group.category}
+              className="overflow-hidden rounded-xl border border-emerald-500/15 bg-neutral-950/30"
+            >
+              <div className="flex items-center justify-between gap-3 bg-neutral-950 px-3 py-2">
+                <div className="text-sm font-semibold text-emerald-50">
+                  {group.category}
                 </div>
-                <div className="hidden grid-cols-[0.55fr_1fr_0.8fr_0.8fr_120px] px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-emerald-100/60 lg:grid">
-                  <div>Quantità</div>
-                  <div>Articolo</div>
-                  <div>Reparto</div>
-                  <div>Persona</div>
-                  <div />
-                </div>
-                <div className="divide-y divide-emerald-500/10">
-                  {group.rows.slice(0, 12).map((row) => (
-                    <div
-                      key={row.id}
-                      className="grid gap-3 px-3 py-3 text-sm lg:grid-cols-[0.55fr_1fr_0.8fr_0.8fr_120px] lg:items-center lg:gap-2 lg:py-2"
-                    >
-                      <div>
-                        <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                          Quantità
-                        </div>
-                        <div className="font-semibold text-white">{row.qty || "—"}</div>
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                          Articolo
-                        </div>
-                        <div className="font-medium text-white">{row.article}</div>
-                      </div>
-                      <div>
-                        <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                          Reparto
-                        </div>
-                        <div className="text-neutral-300">{row.departmentName}</div>
-                      </div>
-                      <div>
-                        <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                          Persona
-                        </div>
-                        <div className="text-neutral-400">{row.staffName || "—"}</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => addPurchaseRowToDraft(row)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-100 hover:bg-emerald-500/20"
-                      >
-                        <Plus size={13} />
-                        Bozza
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-100">
+                  {group.rows.length}
+                </span>
               </div>
-            ))}
-          </div>
-        )}
+              <div className="hidden grid-cols-[0.55fr_1fr_0.8fr_0.8fr_120px] px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-emerald-100/60 lg:grid">
+                <div>Quantità</div>
+                <div>Articolo</div>
+                <div>Reparto</div>
+                <div>Persona</div>
+                <div />
+              </div>
+              <div className="divide-y divide-emerald-500/10">
+                {group.rows.length ? (
+                  group.rows.slice(0, 12).map((row) => (
+                  <div
+                    key={row.id}
+                    className="grid gap-3 px-3 py-3 text-sm lg:grid-cols-[0.55fr_1fr_0.8fr_0.8fr_120px] lg:items-center lg:gap-2 lg:py-2"
+                  >
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                        Quantità
+                      </div>
+                      <div className="font-semibold text-white">{row.qty || "—"}</div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                        Articolo
+                      </div>
+                      <div className="font-medium text-white">{row.article}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                        Reparto
+                      </div>
+                      <div className="text-neutral-300">{row.departmentName}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                        Persona
+                      </div>
+                      <div className="text-neutral-400">{row.staffName || "—"}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => addPurchaseRowToDraft(row)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-100 hover:bg-emerald-500/20"
+                    >
+                      <Plus size={13} />
+                      Bozza
+                    </button>
+                  </div>
+                  ))
+                ) : (
+                  <div className="px-3 py-4 text-sm text-neutral-500">
+                    Nessun articolo in questa categoria.
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       <div className="flex flex-wrap overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900">
@@ -2342,11 +2466,7 @@ export default function ReordersPage() {
 
             <button
               type="button"
-              onClick={() =>
-                openAssistant(
-                  `Aiutami a leggere il centro riordini: dimmi cosa controllare prima, cosa stampare, come distinguere priorità acquisti e come capire se ci sono richieste ripetute tra reparti.\n\nArticoli letti da menu e listini:\n${candidateSummaryForNora}`,
-                )
-              }
+              onClick={() => openAssistant(reorderNoraPrompt)}
               className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-100 hover:bg-cyan-500/20"
             >
               <MessageCircle size={14} />
@@ -2355,11 +2475,7 @@ export default function ReordersPage() {
 
             <button
               type="button"
-              onClick={() =>
-                askAssistant(
-                  `Leggi il centro riordini come un direttore operativo e dimmi quali sono le priorità acquisti da guardare subito. Usa questi articoli letti da menu e listini solo come candidati da verificare, non come ordine già deciso:\n${candidateSummaryForNora}`,
-                )
-              }
+              onClick={() => askAssistant(reorderNoraPrompt)}
               className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-800"
             >
               <ShoppingCart size={14} />
