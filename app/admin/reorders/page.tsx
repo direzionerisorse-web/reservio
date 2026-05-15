@@ -658,6 +658,23 @@ export default function ReordersPage() {
     window.location.href = href;
   }, []);
 
+  const refreshPurchaseSheet = useCallback(async () => {
+    if (!restaurantId) return;
+
+    const today = toLocalDateInputValue(new Date());
+    const { data: sheetData } = await (supabase as any)
+      .from("ops_reorder_purchase_sheets")
+      .select("id,public_token,meta,updated_at")
+      .eq("restaurant_id", restaurantId)
+      .eq("service_date", today)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    setPurchaseSheet(normalizePurchaseSheet(sheetData));
+  }, [restaurantId]);
+
   useEffect(() => {
     if (!restaurantId) {
       setDepartments([]);
@@ -828,6 +845,30 @@ export default function ReordersPage() {
 
     void loadAll();
   }, [restaurantId]);
+
+  useEffect(() => {
+    if (!restaurantId) return;
+
+    const channel = (supabase as any)
+      .channel(`reorder-purchase-sheet:${restaurantId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "ops_reorder_purchase_sheets",
+          filter: `restaurant_id=eq.${restaurantId}`,
+        },
+        () => {
+          void refreshPurchaseSheet();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void (supabase as any).removeChannel(channel);
+    };
+  }, [refreshPurchaseSheet, restaurantId]);
 
   async function refreshDeliveries() {
     if (!restaurantId) return;
@@ -1032,8 +1073,45 @@ export default function ReordersPage() {
     setActiveTab("draft");
   }
 
+  function purchaseTokenFromSheet() {
+    const publicUrl = purchaseSheet?.publicUrl || "";
+    if (!isPurchaseChecklistUrl(publicUrl)) return "";
+    try {
+      const url = new URL(publicUrl, window.location.origin);
+      return decodeURIComponent(url.pathname.replace(/^\/ra\//, "").split("/")[0] || "");
+    } catch {
+      return decodeURIComponent(publicUrl.replace(/^\/ra\//, "").split("/")[0] || "");
+    }
+  }
+
+  async function savePurchaseChecklistItem(
+    itemId: string,
+    checked: boolean,
+    note = purchaseNotes[itemId] || "",
+  ) {
+    const token = purchaseTokenFromSheet();
+    if (!token) return;
+
+    const res = await fetch(`/api/public/reorder-purchase/${encodeURIComponent(token)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify({
+        itemId,
+        checked,
+        note,
+      }),
+    });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.ok) {
+      await refreshPurchaseSheet();
+    }
+  }
+
   function togglePurchaseChecked(itemId: string) {
-    setPurchaseChecked((current) => ({ ...current, [itemId]: !current[itemId] }));
+    const nextChecked = !purchaseChecked[itemId];
+    setPurchaseChecked((current) => ({ ...current, [itemId]: nextChecked }));
+    void savePurchaseChecklistItem(itemId, nextChecked);
   }
 
   function togglePurchaseCategory(category: string) {
@@ -1060,6 +1138,9 @@ export default function ReordersPage() {
         next[item.id] = true;
       });
       return next;
+    });
+    filteredPurchaseItems.forEach((item) => {
+      void savePurchaseChecklistItem(item.id, true);
     });
   }
 
@@ -1662,15 +1743,15 @@ export default function ReordersPage() {
 
   useEffect(() => {
     if (!purchaseSheet) return;
-    setPurchaseChecked((current) => {
-      const next = { ...current };
+    setPurchaseChecked(() => {
+      const next: Record<string, boolean> = {};
       Object.entries(purchaseSheet.checklist).forEach(([itemId, state]) => {
         if (state.checked === true) next[itemId] = true;
       });
       return next;
     });
-    setPurchaseNotes((current) => {
-      const next = { ...current };
+    setPurchaseNotes(() => {
+      const next: Record<string, string> = {};
       Object.entries(purchaseSheet.checklist).forEach(([itemId, state]) => {
         if (safeStr(state.note)) next[itemId] = safeStr(state.note);
       });
@@ -2534,6 +2615,13 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
                                       ...current,
                                       [item.id]: event.target.value,
                                     }))
+                                  }
+                                  onBlur={() =>
+                                    void savePurchaseChecklistItem(
+                                      item.id,
+                                      !!purchaseChecked[item.id],
+                                      purchaseNotes[item.id] || "",
+                                    )
                                   }
                                   placeholder="Nota"
                                   className="w-full rounded-lg border border-neutral-600/70 bg-neutral-900/30 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500 focus:border-cyan-300/60"
