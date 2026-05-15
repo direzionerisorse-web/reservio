@@ -145,6 +145,13 @@ type PurchaseItem = {
   requests: PurchaseRequest[];
 };
 
+type PurchaseSheetState = {
+  id: string;
+  publicUrl: string;
+  checklist: Record<string, { checked?: boolean; note?: string }>;
+  updatedAt: string | null;
+};
+
 const REORDER_CATEGORY_ORDER = [
   "Freschi e latticini",
   "Frutta e verdura",
@@ -330,6 +337,35 @@ function groupPurchaseRows(rows: PurchaseRow[]) {
     .map(([category, rows]) => ({ category, rows }));
 
   return [...ordered, ...extra];
+}
+
+function normalizePurchaseSheet(row: unknown): PurchaseSheetState | null {
+  if (!isPlainObject(row)) return null;
+  const id = safeStr(row.id);
+  const token = safeStr(row.public_token);
+  const meta = isPlainObject(row.meta) ? row.meta : {};
+  const checklistRaw = isPlainObject(meta.checklist) ? meta.checklist : {};
+  const checklist: PurchaseSheetState["checklist"] = {};
+
+  Object.entries(checklistRaw).forEach(([key, value]) => {
+    if (!isPlainObject(value)) return;
+    checklist[key] = {
+      checked: value.checked === true,
+      note: safeStr(value.note),
+    };
+  });
+
+  if (!id || !token) return null;
+
+  return {
+    id,
+    publicUrl:
+      typeof window !== "undefined"
+        ? `${window.location.origin}/ra/${encodeURIComponent(token)}`
+        : `/ra/${encodeURIComponent(token)}`,
+    checklist,
+    updatedAt: safeStr(row.updated_at) || null,
+  };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -570,6 +606,9 @@ export default function ReordersPage() {
   const [dispatchSending, setDispatchSending] = useState(false);
   const [dispatchError, setDispatchError] = useState("");
   const [dispatchResult, setDispatchResult] = useState<DispatchResult | null>(null);
+  const [purchaseSheet, setPurchaseSheet] = useState<PurchaseSheetState | null>(null);
+  const [purchaseSheetSending, setPurchaseSheetSending] = useState(false);
+  const [purchaseSheetError, setPurchaseSheetError] = useState("");
   const [dispatchDraft, setDispatchDraft] = useState<DispatchDraft>({
     departmentId: "",
     staffId: "",
@@ -625,6 +664,7 @@ export default function ReordersPage() {
       setStaffPeople([]);
       setDeliveries([]);
       setReorderCandidates([]);
+      setPurchaseSheet(null);
       setLoading(false);
       return;
     }
@@ -740,6 +780,19 @@ export default function ReordersPage() {
         : [];
 
       setDeliveries(nextDeliveries);
+
+      const today = toLocalDateInputValue(new Date());
+      const { data: sheetData } = await (supabase as any)
+        .from("ops_reorder_purchase_sheets")
+        .select("id,public_token,meta,updated_at")
+        .eq("restaurant_id", currentRestaurantId)
+        .eq("service_date", today)
+        .eq("status", "active")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      setPurchaseSheet(normalizePurchaseSheet(sheetData));
 
       const { data: candidateData } = await (supabase as any)
         .from("restaurant_reorder_item_candidates")
@@ -864,6 +917,19 @@ export default function ReordersPage() {
       : [];
 
     setDeliveries(nextDeliveries);
+
+    const today = toLocalDateInputValue(new Date());
+    const { data: sheetData } = await (supabase as any)
+      .from("ops_reorder_purchase_sheets")
+      .select("id,public_token,meta,updated_at")
+      .eq("restaurant_id", restaurantId)
+      .eq("service_date", today)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    setPurchaseSheet(normalizePurchaseSheet(sheetData));
 
     const { data: candidateData } = await (supabase as any)
       .from("restaurant_reorder_item_candidates")
@@ -1147,10 +1213,9 @@ export default function ReordersPage() {
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
-  function buildPurchaseShareMessage() {
+  function buildPurchaseShareMessage(publicUrlOverride?: string) {
     const lines: string[] = [];
-    const purchaseUrl =
-      typeof window !== "undefined" ? `${window.location.origin}${buildPrintHref("purchase")}` : "";
+    const purchaseUrl = publicUrlOverride || purchaseSheet?.publicUrl || "";
 
     lines.push("FOGLIO ACQUISTI DI OGGI");
     if (purchaseUrl) {
@@ -1181,14 +1246,77 @@ export default function ReordersPage() {
     return lines.join("\n");
   }
 
-  function openPurchaseWhatsapp() {
-    const url = `https://wa.me/?text=${encodeURIComponent(buildPurchaseShareMessage())}`;
+  async function openPurchaseWhatsapp() {
+    let publicUrl = purchaseSheet?.publicUrl || "";
+    if (!purchaseSheet?.publicUrl) {
+      publicUrl = (await createPurchaseChecklistLink()) || "";
+      if (!publicUrl) return;
+    }
+    const url = `https://wa.me/?text=${encodeURIComponent(buildPurchaseShareMessage(publicUrl))}`;
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
-  function openPurchaseTelegram() {
-    const url = telegramShareUrl(buildPurchaseShareMessage());
+  async function openPurchaseTelegram() {
+    let publicUrl = purchaseSheet?.publicUrl || "";
+    if (!purchaseSheet?.publicUrl) {
+      publicUrl = (await createPurchaseChecklistLink()) || "";
+      if (!publicUrl) return;
+    }
+    const url = telegramShareUrl(buildPurchaseShareMessage(publicUrl));
     window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  async function createPurchaseChecklistLink() {
+    if (!restaurantId) {
+      setPurchaseSheetError("Ristorante non disponibile.");
+      return null;
+    }
+
+    const items = allPurchaseGroups.flatMap((group) => {
+      const style = REORDER_CATEGORY_STYLES[group.category];
+      return group.rows.map((item) => ({
+        id: item.id,
+        category: item.category,
+        categoryLabel: style?.label || item.category,
+        categoryIcon: style?.icon || "📦",
+        article: item.article,
+        qty: item.qty,
+        departments: item.departments,
+      }));
+    });
+
+    if (!items.length) {
+      setPurchaseSheetError("Nessun articolo nel foglio acquisti di oggi.");
+      return null;
+    }
+
+    setPurchaseSheetSending(true);
+    setPurchaseSheetError("");
+
+    const res = await fetch("/api/admin/reorders/purchase-sheet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify({ restaurantId, items }),
+    });
+    const json = await res.json().catch(() => null);
+
+    setPurchaseSheetSending(false);
+
+    if (!res.ok || !json?.ok) {
+      setPurchaseSheetError(safeStr(json?.error) || "Non sono riuscito a creare il link spunta.");
+      return null;
+    }
+
+    const sheet = json.sheet;
+    const publicUrl = safeStr(sheet?.public_url);
+    setPurchaseSheet({
+      id: safeStr(sheet?.id),
+      publicUrl,
+      checklist: normalizePurchaseSheet(sheet)?.checklist || {},
+      updatedAt: safeStr(sheet?.updated_at) || null,
+    });
+    return publicUrl;
   }
 
   function openTelegramDraftShare() {
@@ -1534,6 +1662,24 @@ export default function ReordersPage() {
     departments: purchaseDepartmentsCount,
     confirmed: purchaseConfirmedCount,
   };
+
+  useEffect(() => {
+    if (!purchaseSheet) return;
+    setPurchaseChecked((current) => {
+      const next = { ...current };
+      Object.entries(purchaseSheet.checklist).forEach(([itemId, state]) => {
+        if (state.checked === true) next[itemId] = true;
+      });
+      return next;
+    });
+    setPurchaseNotes((current) => {
+      const next = { ...current };
+      Object.entries(purchaseSheet.checklist).forEach(([itemId, state]) => {
+        if (safeStr(state.note)) next[itemId] = safeStr(state.note);
+      });
+      return next;
+    });
+  }, [purchaseSheet]);
 
   const departmentReturns = useMemo<DepartmentReturnRow[]>(() => {
     return deliveries
@@ -2045,6 +2191,26 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
             </button>
             <button
               type="button"
+              onClick={() => void createPurchaseChecklistLink()}
+              disabled={purchaseSheetSending}
+              className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-4 py-2 text-sm font-semibold text-cyan-50 hover:bg-cyan-500/25 disabled:opacity-60"
+            >
+              <CheckCircle2 size={15} />
+              {purchaseSheetSending ? "Creo link..." : purchaseSheet ? "Aggiorna link spunta" : "Crea link spunta"}
+            </button>
+            {purchaseSheet ? (
+              <a
+                href={purchaseSheet.publicUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg border border-neutral-600 bg-neutral-900/40 px-4 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-800"
+              >
+                <ShoppingCart size={15} />
+                Apri spunta
+              </a>
+            ) : null}
+            <button
+              type="button"
               onClick={openPurchaseTelegram}
               className="inline-flex items-center gap-2 rounded-lg border border-neutral-600 bg-neutral-900/40 px-4 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-800"
             >
@@ -2068,6 +2234,11 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
               Conferma acquisti
             </button>
           </div>
+          {purchaseSheetError ? (
+            <div className="mt-3 rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-sm text-rose-100 lg:col-span-2">
+              {purchaseSheetError}
+            </div>
+          ) : null}
         </div>
 
         <div className="border-b border-neutral-700/70 p-5">
