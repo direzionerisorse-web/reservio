@@ -79,6 +79,16 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Non tutto cio che contiene menu deve finire nei menu eventi; menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria e listini del locale vanno verso il futuro Menu del Locale, non forzati in `restaurant_event_menus`
 - Niente `Vai a Eventi` automatico quando `message.meta?.noraFileImport` esiste
 
+### Canonico 2026-05-15 - Riordini, Reparti e Foglio Acquisti Digitale
+- Il link reparto esterno e `/rd/[token]`: serve al reparto per compilare cosa manca.
+- Il link acquisti esterno e `/ra/[token]`: deve aprire solo la lista acquisti digitale, non l'admin e non la pagina stampa.
+- WhatsApp/Telegram per il foglio acquisti devono inviare solo link `/ra/[token]`. Non devono mandare `/admin/reorders`, `/admin/reorders#purchase-sheet` o `/admin/reorders/print?mode=purchase`.
+- `/admin/reorders/print?mode=purchase` e solo stampa intenzionale, non modulo digitale e non link da condividere.
+- `/ra/[token]` deve essere essenziale: categorie espandibili, articoli, quantita aggregate, reparti richiedenti, spunta acquistato, note inline, stato aggiornato in tempo reale verso la pagina admin.
+- Il foglio acquisti non e storico: mostra solo il giorno/servizio corrente. Storico riordini e storico articolo restano separati.
+- La pagina admin `/admin/reorders` e centro di controllo, non destinazione per chi riceve il link su WhatsApp.
+- Se il flusso rimanda a tutto il sistema o alla stampa, lo step non e chiuso.
+
 ### Canonico 2026-05-13 - Nora File Intelligence
 - Fonte aggiornata: `C:\Users\Pc2\Downloads\wepax_nora_file_intelligence_pipeline_2026-05-13_AGGIORNATA.md`
 - Repo: `MasterPro-73/reservio`; branch: `main`; tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`; timezone: `Europe/Rome`

@@ -206,6 +206,7 @@ Card future:
 9. `N.menu.local.nora.1`: Nora propone la destinazione corretta senza forzare Eventi.
 10. `N.menu.local.quote_bridge.1`: usa carta/menu come base per preventivo evento.
 11. `N.menu.local.reorder_bridge.1`: collega le voci listino/articoli riconosciuti ai riordini di reparto senza inventare FK; prima leggere le tabelle reali `ops_reorder_deliveries` e il modello riordini disponibile. Chiuso con tabella candidati separata, divisione Cucina/Pizzeria/Ingredienti comuni/Bar/Sala, conferma/ignora in riordini e prompt Nora solo su articoli da verificare.
+12. `N.reorders.purchase_sheet.digital_link.1`: chiudere il foglio acquisti digitale separato dall'admin. WhatsApp/Telegram devono aprire solo `/ra/[token]`, una pagina pubblica essenziale con lista acquisti, categorie espandibili, quantita, reparti, spunta e note. La stampa `/admin/reorders/print?mode=purchase` resta solo stampa intenzionale e non deve essere condivisa come modulo.
 
 ## Vincoli Vivi
 - Patch minima.
