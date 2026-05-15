@@ -2,7 +2,7 @@
 
 ## Stato
 - Step: `N.menu.local.public.plan.1`
-- Stato: chiuso come piano canonico prima di migration, API pubbliche o QR runtime.
+- Stato: piano chiuso; step schema `N.menu.local.public.schema.1` chiuso con migration e normalizzatori.
 - Data: 2026-05-15
 - Repo: `MasterPro-73/reservio`, branch `main`
 - Regola madre: un menu non e mai pubblico solo perche esiste. Diventa pubblico solo dopo azione esplicita di pubblicazione.
@@ -12,7 +12,7 @@
 - Campi attuali principali: `restaurant_id`, `name`, `kind`, `logo_text`, `logo_image`, `season`, `note`, `sections`, `source_file_name`, `source_file_id`, `status`, `source`.
 - Stati attuali: `draft`, `published`, `archived`.
 - Lo stato attuale `published` non basta per il pubblico cliente futuro: resta compatibile, ma va affiancato da `publication_status`.
-- Non esistono ancora `public_token`, `public_slug`, route pubbliche menu, QR o API pubblica menu.
+- Esistono ora a schema `publication_status`, `public_token`, `public_slug` e campi audit pubblicazione. Non esistono ancora route pubbliche menu, QR runtime o API pubblica menu.
 - Gli allegati originali in `restaurant_files` sono privati e non devono diventare pubblici automaticamente.
 
 ## Stati Di Pubblicazione
@@ -25,8 +25,8 @@
 - `archived`: storica, non piu usata. Visibile al cliente: no.
 - Regola: solo `publication_status = 'published'` abilita il pubblico. Nessun altro stato apre contenuti cliente.
 
-## Campi Schema Futuri
-- Da aggiungere a `restaurant_menus` in uno step schema dedicato:
+## Campi Schema V1
+- Aggiunti a `restaurant_menus` con `N.menu.local.public.schema.1`:
 - `publication_status text not null default 'draft'`
 - `public_slug text null`
 - `public_token text null`
@@ -36,13 +36,13 @@
 - `publication_warnings jsonb not null default '[]'::jsonb`
 - `publication_blockers jsonb not null default '[]'::jsonb`
 - `public_version integer not null default 1`
-- Vincoli consigliati:
+- Vincoli applicati:
 - check su `publication_status in ('draft','ready','published','paused','archived')`
 - unique parziale su `public_token` quando non nullo/vuoto
 - unique parziale su `(restaurant_id, public_slug)` quando `public_slug` non nullo/vuoto
 - index su `(publication_status, public_token)`
 - index su `(restaurant_id, publication_status, updated_at desc)`
-- Regola compatibilita: nello step schema, i menu con `status='archived'` devono partire con `publication_status='archived'`; gli altri con `draft` salvo scelta esplicita admin.
+- Regola compatibilita: i menu con `status='archived'` partono con `publication_status='archived'`; gli altri restano `draft` salvo scelta esplicita admin futura.
 
 ## Checklist Pubblicazione
 - Una carta puo diventare pubblica solo se supera una checklist minima.
@@ -220,8 +220,8 @@
 
 ## Prossimi Step Implementativi
 1. `N.menu.local.public.schema.1`
-- migration per campi pubblicazione su `restaurant_menus`;
-- aggiornamento tipi normalizzatore;
+- chiuso con migration per campi pubblicazione su `restaurant_menus`;
+- chiuso con aggiornamento tipi normalizzatore e select API admin;
 - nessuna pagina pubblica ancora.
 2. `N.menu.local.public.actions.1`
 - API admin check/ready/publish/pause/token;

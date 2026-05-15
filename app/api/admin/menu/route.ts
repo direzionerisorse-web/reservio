@@ -17,6 +17,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+const MENU_SELECT =
+  "id,restaurant_id,name,kind,logo_text,logo_image,season,note,sections,source_file_name,source_file_id,status,publication_status,public_slug,public_token,published_at,unpublished_at,last_publication_check_at,publication_warnings,publication_blockers,public_version,source,created_at,updated_at";
+
 type MenuAccessMode = "read" | "write";
 
 type MenuAccess = {
@@ -287,7 +290,7 @@ async function buildPayload(args: {
     sourceFileId: safeText(args.body.sourceFileId ?? args.body.source_file_id, 120),
   });
 
-  const status = safeText(args.body.status, 40);
+  const status = normalizeRestaurantMenuStatus(safeText(args.body.status, 40));
 
   return {
     restaurant_id: args.restaurantId,
@@ -300,7 +303,9 @@ async function buildPayload(args: {
     sections,
     source_file_name: safeText(args.body.sourceFileName ?? args.body.source_file_name, 180),
     source_file_id: sourceFileId,
-    status: normalizeRestaurantMenuStatus(status),
+    status,
+    publication_status: status === "archived" ? "archived" : "draft",
+    public_version: 1,
     source: safeText(args.body.source, 80) || "admin",
     created_by: args.userId,
   };
@@ -324,9 +329,7 @@ export async function GET(req: NextRequest) {
 
     const { data, error } = await supabase
       .from("restaurant_menus")
-      .select(
-        "id,restaurant_id,name,kind,logo_text,logo_image,season,note,sections,source_file_name,source_file_id,status,source,created_at,updated_at",
-      )
+      .select(MENU_SELECT)
       .eq("restaurant_id", restaurantId)
       .neq("status", "archived")
       .order("updated_at", { ascending: false })
@@ -400,6 +403,8 @@ export async function POST(req: NextRequest) {
     const menuId = safeText(body.id, 120);
     const updatePayload: Record<string, unknown> = { ...payload };
     delete updatePayload.created_by;
+    delete updatePayload.publication_status;
+    delete updatePayload.public_version;
 
     const query = menuId
       ? supabase
@@ -410,9 +415,7 @@ export async function POST(req: NextRequest) {
       : supabase.from("restaurant_menus").insert(payload);
 
     const { data, error } = await query
-      .select(
-        "id,restaurant_id,name,kind,logo_text,logo_image,season,note,sections,source_file_name,source_file_id,status,source,created_at,updated_at",
-      )
+      .select(MENU_SELECT)
       .single();
 
     if (error || !data) {

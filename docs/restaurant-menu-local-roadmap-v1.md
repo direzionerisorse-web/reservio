@@ -8,6 +8,7 @@
 - Step `N.menu.local.review.polish.1` chiuso: review Menu del Locale piu coerente, localStorage dedicato con fallback legacy, salvataggio update via `PATCH /api/admin/menu/[id]` e testi visibili meno ibridi.
 - Step collegato `N.events.menus.import_review_context_polish.1` chiuso: la review Menu Eventi non salva carte/listini nei menu eventi, usa localStorage dedicato quando la destinazione e Menu del Locale e mantiene separati file singolo, Excel multi-menu, listini e proposte evento.
 - Step `N.menu.local.public.plan.1` chiuso: piano pubblicazione/QR fail-closed definito in `docs/restaurant-menu-publication-plan-v1.md`.
+- Step `N.menu.local.public.schema.1` chiuso: migration `20260515170000_restaurant_menu_publication_v1.sql`, tipi/normalizzatori e select API admin aggiornati per campi pubblicazione.
 - Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato runtime completo.
 - Esistono gia:
 - pagina admin `/admin/menu`;
@@ -24,7 +25,6 @@
 - Non esistono ancora:
 - pagina pubblica menu/QR;
 - API pubbliche per menu pubblicati;
-- campi `publication_status`, `public_token`, `public_slug`, `published_at`, `unpublished_at`, `publication_warnings`, `publication_blockers`;
 - archiviazione esplicita da UI;
 - modello normalizzato `restaurant_menu_items`;
 - workflow Nora completo che salva nel Menu del Locale dopo conferma.
@@ -196,7 +196,7 @@ Card consentite:
 4. `N.menu.local.import.1`: chiuso con API import dedicata Menu del Locale.
 5. `N.menu.local.review.polish.1`: chiuso con review piu coerente, localStorage dedicato e update via route dettaglio.
 6. `N.menu.local.public.plan.1`: chiuso con piano pubblicazione/QR fail-closed.
-7. `N.menu.local.public.schema.1`: migration campi pubblicazione, token, slug e checklist audit.
+7. `N.menu.local.public.schema.1`: chiuso con migration campi pubblicazione, token, slug e checklist audit.
 8. `N.menu.local.public.actions.1`: API admin check/ready/publish/pause/token.
 9. `N.menu.local.public.runtime.1`: route pubblica `/m/[publicToken]`, pagina gentile e nessun allegato privato.
 10. `N.menu.local.public.admin_ui.1`: pulsanti Pubblica, Sospendi, Ripubblica, Prepara QR, Copia link, Anteprima cliente.
@@ -205,9 +205,9 @@ Card consentite:
 13. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- Aprire `N.menu.local.public.schema.1`.
-- Obiettivo consigliato: aggiungere campi pubblicazione a `restaurant_menus` e aggiornare tipi/normalizzatori, senza implementare ancora pagina pubblica.
-- Non implementare ancora menu pubblico senza schema e azioni admin.
+- Aprire `N.menu.local.public.actions.1`.
+- Obiettivo consigliato: API admin check/ready/publish/pause/token con checklist fail-closed, senza implementare ancora pagina pubblica.
+- Non implementare ancora menu pubblico senza azioni admin e checklist.
 - Non aprire ancora invio a tutti i reparti.
 
 ## Vincoli Vivi

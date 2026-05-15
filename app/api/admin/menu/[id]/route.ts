@@ -42,7 +42,7 @@ class MenuAccessError extends Error {
 }
 
 const MENU_SELECT =
-  "id,restaurant_id,name,kind,logo_text,logo_image,season,note,sections,source_file_name,source_file_id,status,source,created_at,updated_at";
+  "id,restaurant_id,name,kind,logo_text,logo_image,season,note,sections,source_file_name,source_file_id,status,publication_status,public_slug,public_token,published_at,unpublished_at,last_publication_check_at,publication_warnings,publication_blockers,public_version,source,created_at,updated_at";
 
 function safeText(value: unknown, max = 500) {
   return restaurantMenuSafeText(value, max);
@@ -371,6 +371,9 @@ function buildPatch(args: {
 
   if ("status" in args.body) {
     patch.status = normalizeRestaurantMenuStatus(args.body.status);
+    if (patch.status === "archived") {
+      patch.publication_status = "archived";
+    }
   }
 
   const nextStatus = String(patch.status ?? args.existing.status ?? "draft");
@@ -598,7 +601,7 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
 
     const { data, error } = await supabase
       .from("restaurant_menus")
-      .update({ status: "archived" })
+      .update({ status: "archived", publication_status: "archived" })
       .eq("id", id)
       .eq("restaurant_id", restaurantId)
       .select(MENU_SELECT)

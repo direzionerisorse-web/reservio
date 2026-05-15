@@ -11,9 +11,18 @@ export const RESTAURANT_MENU_KINDS = [
 ] as const;
 
 export const RESTAURANT_MENU_STATUSES = ["draft", "published", "archived"] as const;
+export const RESTAURANT_MENU_PUBLICATION_STATUSES = [
+  "draft",
+  "ready",
+  "published",
+  "paused",
+  "archived",
+] as const;
 
 export type RestaurantMenuKind = (typeof RESTAURANT_MENU_KINDS)[number];
 export type RestaurantMenuStatus = (typeof RESTAURANT_MENU_STATUSES)[number];
+export type RestaurantMenuPublicationStatus =
+  (typeof RESTAURANT_MENU_PUBLICATION_STATUSES)[number];
 
 export type RestaurantMenuItem = {
   id: string;
@@ -47,6 +56,15 @@ export type RestaurantMenuDraft = {
   sourceFileName: string;
   sourceFileId: string | null;
   status: RestaurantMenuStatus;
+  publicationStatus: RestaurantMenuPublicationStatus;
+  publicSlug: string;
+  publicToken: string;
+  publishedAt: string | null;
+  unpublishedAt: string | null;
+  lastPublicationCheckAt: string | null;
+  publicationWarnings: string[];
+  publicationBlockers: string[];
+  publicVersion: number;
   source: string;
   savedAt: string | null;
   createdAt?: string | null;
@@ -68,6 +86,15 @@ export type RestaurantMenuDbRow = {
   source_file_name?: unknown;
   source_file_id?: unknown;
   status?: unknown;
+  publication_status?: unknown;
+  public_slug?: unknown;
+  public_token?: unknown;
+  published_at?: unknown;
+  unpublished_at?: unknown;
+  last_publication_check_at?: unknown;
+  publication_warnings?: unknown;
+  publication_blockers?: unknown;
+  public_version?: unknown;
   source?: unknown;
   created_at?: unknown;
   updated_at?: unknown;
@@ -75,6 +102,7 @@ export type RestaurantMenuDbRow = {
 
 const KIND_SET = new Set<string>(RESTAURANT_MENU_KINDS);
 const STATUS_SET = new Set<string>(RESTAURANT_MENU_STATUSES);
+const PUBLICATION_STATUS_SET = new Set<string>(RESTAURANT_MENU_PUBLICATION_STATUSES);
 const MAX_SECTIONS = 80;
 const MAX_ITEMS_PER_SECTION = 240;
 const MAX_ALLERGENS = 32;
@@ -97,6 +125,21 @@ export function normalizeRestaurantMenuKind(value: unknown): RestaurantMenuKind 
 export function normalizeRestaurantMenuStatus(value: unknown): RestaurantMenuStatus {
   const raw = restaurantMenuSafeText(value, 40);
   return STATUS_SET.has(raw) ? (raw as RestaurantMenuStatus) : "draft";
+}
+
+export function normalizeRestaurantMenuPublicationStatus(
+  value: unknown,
+): RestaurantMenuPublicationStatus {
+  const raw = restaurantMenuSafeText(value, 40);
+  return PUBLICATION_STATUS_SET.has(raw)
+    ? (raw as RestaurantMenuPublicationStatus)
+    : "draft";
+}
+
+function safeInteger(value: unknown, fallback: number, min: number) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(min, Math.round(parsed));
 }
 
 function firstText(values: unknown[], max: number) {
@@ -208,6 +251,13 @@ export function normalizeRestaurantMenuDraft(value: unknown): RestaurantMenuDraf
   const updatedAt = firstText([raw.updatedAt, raw.updated_at], 80) || null;
   const savedAt = firstText([raw.savedAt, raw.saved_at, updatedAt], 80) || null;
   const name = firstText([raw.name, raw.title], 160) || "Nuova carta";
+  const status = normalizeRestaurantMenuStatus(raw.status);
+  const publicationStatus =
+    status === "archived"
+      ? "archived"
+      : normalizeRestaurantMenuPublicationStatus(
+          raw.publicationStatus ?? raw.publication_status,
+        );
 
   return {
     id: firstText([raw.id], 120) || undefined,
@@ -221,7 +271,32 @@ export function normalizeRestaurantMenuDraft(value: unknown): RestaurantMenuDraf
     sections: normalizeRestaurantMenuSections(raw.sections),
     sourceFileName: firstText([raw.sourceFileName, raw.source_file_name], 180),
     sourceFileId: sourceFileId || null,
-    status: normalizeRestaurantMenuStatus(raw.status),
+    status,
+    publicationStatus,
+    publicSlug: firstText([raw.publicSlug, raw.public_slug], 160),
+    publicToken: firstText([raw.publicToken, raw.public_token], 220),
+    publishedAt: firstText([raw.publishedAt, raw.published_at], 80) || null,
+    unpublishedAt: firstText([raw.unpublishedAt, raw.unpublished_at], 80) || null,
+    lastPublicationCheckAt:
+      firstText(
+        [raw.lastPublicationCheckAt, raw.last_publication_check_at],
+        80,
+      ) || null,
+    publicationWarnings: normalizeStringList(
+      raw.publicationWarnings ?? raw.publication_warnings,
+      40,
+      220,
+    ),
+    publicationBlockers: normalizeStringList(
+      raw.publicationBlockers ?? raw.publication_blockers,
+      40,
+      220,
+    ),
+    publicVersion: safeInteger(
+      raw.publicVersion ?? raw.public_version,
+      1,
+      1,
+    ),
     source: firstText([raw.source], 80) || "admin",
     savedAt,
     createdAt: firstText([raw.createdAt, raw.created_at], 80) || null,
@@ -245,6 +320,15 @@ export function normalizeRestaurantMenuDbRow(row: RestaurantMenuDbRow): Restaura
     sourceFileName: row.source_file_name,
     sourceFileId: row.source_file_id,
     status: row.status,
+    publicationStatus: row.publication_status,
+    publicSlug: row.public_slug,
+    publicToken: row.public_token,
+    publishedAt: row.published_at,
+    unpublishedAt: row.unpublished_at,
+    lastPublicationCheckAt: row.last_publication_check_at,
+    publicationWarnings: row.publication_warnings,
+    publicationBlockers: row.publication_blockers,
+    publicVersion: row.public_version,
     source: row.source,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -262,6 +346,15 @@ export function normalizeRestaurantMenuDbRow(row: RestaurantMenuDbRow): Restaura
     sourceFileName: "",
     sourceFileId: null,
     status: "draft",
+    publicationStatus: "draft",
+    publicSlug: "",
+    publicToken: "",
+    publishedAt: null,
+    unpublishedAt: null,
+    lastPublicationCheckAt: null,
+    publicationWarnings: [],
+    publicationBlockers: [],
+    publicVersion: 1,
     source: "admin",
     savedAt: null,
     createdAt: null,
