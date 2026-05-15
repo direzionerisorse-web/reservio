@@ -7,6 +7,7 @@
 - Step `N.menu.local.import.1` chiuso: API dedicata `POST /api/admin/menu/import` per import Menu del Locale, con storage privato, destinazione `/admin/menu/import-review` e uploader admin collegato.
 - Step `N.menu.local.review.polish.1` chiuso: review Menu del Locale piu coerente, localStorage dedicato con fallback legacy, salvataggio update via `PATCH /api/admin/menu/[id]` e testi visibili meno ibridi.
 - Step collegato `N.events.menus.import_review_context_polish.1` chiuso: la review Menu Eventi non salva carte/listini nei menu eventi, usa localStorage dedicato quando la destinazione e Menu del Locale e mantiene separati file singolo, Excel multi-menu, listini e proposte evento.
+- Step `N.menu.local.public.plan.1` chiuso: piano pubblicazione/QR fail-closed definito in `docs/restaurant-menu-publication-plan-v1.md`.
 - Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato runtime completo.
 - Esistono gia:
 - pagina admin `/admin/menu`;
@@ -23,6 +24,7 @@
 - Non esistono ancora:
 - pagina pubblica menu/QR;
 - API pubbliche per menu pubblicati;
+- campi `publication_status`, `public_token`, `public_slug`, `published_at`, `unpublished_at`, `publication_warnings`, `publication_blockers`;
 - archiviazione esplicita da UI;
 - modello normalizzato `restaurant_menu_items`;
 - workflow Nora completo che salva nel Menu del Locale dopo conferma.
@@ -50,6 +52,7 @@
 - Formula File Intelligence: non upload passivo. Lettura, comprensione, proposta, conferma, azione, allegato tracciato.
 - Ogni azione che pubblica, invia o cambia dati importanti richiede conferma dell'utente.
 - Nessuna pagina pubblica deve esporre dati se il menu non e pubblicato esplicitamente.
+- Un menu non e mai pubblico solo perche esiste: serve `publication_status='published'` dopo azione esplicita.
 
 ## Confini Modulo
 - Menu del Locale: carta reale del ristorante, aggiornata e riusabile nel servizio ordinario.
@@ -107,11 +110,15 @@
 - `POST /api/admin/menu/import/confirm`: salva bozza confermata e collega file originale.
 
 ## Pubblico Futuro
-- Possibile percorso pubblico: `/m/[restaurantSlug]` o `/m/[restaurantSlug]/[menuSlug]`.
-- In alternativa, percorso piu esplicito: `/r/[restaurantSlug]/menu/[menuSlug]`.
-- Il pubblico deve vedere solo menu pubblicati, niente admin, niente allegati privati, niente bozze.
-- QR e link condivisibile arrivano solo dopo publish flow e slug controllati.
-- Se manca menu pubblicato o slug valido: fail-closed con pagina semplice, non redirect all'admin.
+- Guida canonica: `docs/restaurant-menu-publication-plan-v1.md`.
+- Link bello da comunicare: `/r/[restaurantSlug]/menu` e `/r/[restaurantSlug]/menu/[menuSlug]`.
+- Link breve da QR: `/m/[publicToken]`.
+- Il pubblico deve vedere solo menu con `publication_status='published'`, niente admin, niente allegati privati, niente bozze.
+- QR e link condivisibile richiedono token/slug controllati, ma `Prepara QR` non pubblica automaticamente.
+- Se token inesistente, menu sospeso, non pubblicato o senza voci pubblicabili: fail-closed con pagina gentile e nessun errore tecnico.
+- La rotta admin non deve mai essere link pubblico.
+- La rotta eventi/preventivi non deve mai diventare link Menu del Locale.
+- File sorgenti privati, DOCX, Excel, PDF importati e allegati Nora non diventano mai pubblici automaticamente.
 
 ## UI Admin
 - Linguaggio visibile da ristoratore, senza parole tecniche come runtime, payload, parser, debug, canonici o builder.
@@ -125,6 +132,8 @@
 - usa come base per preventivo;
 - proponi articoli per riordini.
 - Non mettere funzioni pubbliche finte: distinguere "bozza salvata", "pubblicata" e "pronta da controllare".
+- Stati pubblicazione futuri visibili: Bozza, Pronta da pubblicare, Pubblicata, Sospesa, Archiviata.
+- Azioni pubblicazione future: Pubblica, Sospendi, Ripubblica, Prepara QR, Copia link, Anteprima cliente.
 
 ## Flusso Nora
 ```txt
@@ -186,16 +195,19 @@ Card consentite:
 3. `N.menu.local.api.hardening.1`: chiuso con route dettaglio, archiviazione soft e publish guard.
 4. `N.menu.local.import.1`: chiuso con API import dedicata Menu del Locale.
 5. `N.menu.local.review.polish.1`: chiuso con review piu coerente, localStorage dedicato e update via route dettaglio.
-6. `N.menu.local.public.plan.1`: definire pubblicazione/QR fail-closed prima di implementare pubblico.
-7. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
-8. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
-9. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
+6. `N.menu.local.public.plan.1`: chiuso con piano pubblicazione/QR fail-closed.
+7. `N.menu.local.public.schema.1`: migration campi pubblicazione, token, slug e checklist audit.
+8. `N.menu.local.public.actions.1`: API admin check/ready/publish/pause/token.
+9. `N.menu.local.public.runtime.1`: route pubblica `/m/[publicToken]`, pagina gentile e nessun allegato privato.
+10. `N.menu.local.public.admin_ui.1`: pulsanti Pubblica, Sospendi, Ripubblica, Prepara QR, Copia link, Anteprima cliente.
+11. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
+12. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
+13. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- Aprire `N.menu.local.public.plan.1`.
-- Obiettivo consigliato: definire pubblicazione/QR fail-closed prima di implementare pubblico.
-- Non aggiungere migration.
-- Non implementare ancora menu pubblico senza piano publish/slug.
+- Aprire `N.menu.local.public.schema.1`.
+- Obiettivo consigliato: aggiungere campi pubblicazione a `restaurant_menus` e aggiornare tipi/normalizzatori, senza implementare ancora pagina pubblica.
+- Non implementare ancora menu pubblico senza schema e azioni admin.
 - Non aprire ancora invio a tutti i reparti.
 
 ## Vincoli Vivi
