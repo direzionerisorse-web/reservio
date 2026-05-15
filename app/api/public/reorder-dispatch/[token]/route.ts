@@ -75,6 +75,7 @@ function deliveryAudience(meta: Record<string, unknown>, departmentName?: string
 type ReplyItem = {
   label: string;
   qty?: string;
+  category?: string;
 };
 
 function normalizeReplyItems(input: unknown): ReplyItem[] {
@@ -94,12 +95,17 @@ function normalizeReplyItems(input: unknown): ReplyItem[] {
       asNonEmptyString(raw.qty) ||
       asNonEmptyString(raw.quantity) ||
       asNonEmptyString(raw.value);
+    const category =
+      asNonEmptyString(raw.category) ||
+      asNonEmptyString(raw.group) ||
+      asNonEmptyString(raw.section);
 
     if (!label) continue;
 
     out.push({
       label: safeStr(label, 120),
       ...(qty ? { qty: safeStr(qty, 120) } : {}),
+      ...(category ? { category: safeStr(category, 80) } : {}),
     });
 
     if (out.length >= 50) break;

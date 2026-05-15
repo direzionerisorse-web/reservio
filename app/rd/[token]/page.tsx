@@ -16,11 +16,13 @@ import {
   Trash2,
   ShoppingCart,
   Building2,
+  ChevronDown,
 } from "lucide-react";
 
 type ReplyItem = {
   label?: string | null;
   qty?: string | null;
+  category?: string | null;
 };
 
 type ReplyMeta = {
@@ -59,7 +61,55 @@ type FormItem = {
   id: string;
   label: string;
   qty: string;
+  category: string;
+  fixed?: boolean;
 };
+
+type CatalogCategory = {
+  id: string;
+  title: string;
+  items: string[];
+};
+
+const REORDER_CATALOG: CatalogCategory[] = [
+  {
+    id: "fresh-dairy",
+    title: "Freschi e latticini",
+    items: ["Mozzarella", "Burrata", "Ricotta", "Latte", "Panna", "Burro", "Yogurt"],
+  },
+  {
+    id: "fruit-veg",
+    title: "Frutta e verdura",
+    items: ["Insalata", "Pomodori", "Limoni", "Patate", "Cipolle", "Basilico", "Prezzemolo"],
+  },
+  {
+    id: "meat",
+    title: "Carni",
+    items: ["Manzo", "Pollo", "Salsiccia", "Prosciutto cotto", "Prosciutto crudo", "Guanciale"],
+  },
+  {
+    id: "fish",
+    title: "Pesce",
+    items: ["Calamari", "Gamberi", "Salmone", "Tonno", "Vongole", "Cozze"],
+  },
+  {
+    id: "dry",
+    title: "Secchi e dispensa",
+    items: ["Pasta", "Riso", "Farina", "Olio", "Sale", "Zucchero", "Pelati"],
+  },
+  {
+    id: "drinks",
+    title: "Bar e bevande",
+    items: ["Acqua naturale", "Acqua frizzante", "Birra", "Vino bianco", "Vino rosso", "Bibite"],
+  },
+  {
+    id: "supplies",
+    title: "Materiale di consumo",
+    items: ["Tovaglioli", "Carta forno", "Pellicola", "Alluminio", "Detergente", "Sacchi rifiuti"],
+  },
+];
+
+const CATALOG_BY_ID = new Map(REORDER_CATALOG.map((category) => [category.id, category]));
 
 function safeStr(v: unknown) {
   return typeof v === "string" ? v.trim() : "";
@@ -86,6 +136,7 @@ function normalizeReply(meta: Record<string, unknown> | null | undefined): Reply
       return {
         label: label || null,
         qty: qty || null,
+        category: safeStr(item.category) || null,
       };
     })
     .filter(Boolean) as ReplyItem[];
@@ -145,12 +196,54 @@ function makeItemId() {
   return `reorder-item-${Date.now()}-${itemSeq}`;
 }
 
-function makeFormItem(label = "", qty = ""): FormItem {
+function makeFormItem(label = "", qty = "", category = "extra", fixed = false): FormItem {
   return {
     id: makeItemId(),
     label,
     qty,
+    category,
+    fixed,
   };
+}
+
+function buildInitialItems(reply: ReplyMeta | null): FormItem[] {
+  const previous = new Map<string, ReplyItem>();
+
+  if (Array.isArray(reply?.items)) {
+    reply.items.forEach((item) => {
+      const label = safeStr(item.label);
+      if (!label) return;
+      previous.set(label.toLowerCase(), item);
+    });
+  }
+
+  const catalogItems = REORDER_CATALOG.flatMap((category) =>
+    category.items.map((label) => {
+      const saved = previous.get(label.toLowerCase());
+      return makeFormItem(label, safeStr(saved?.qty), category.id, true);
+    }),
+  );
+
+  const customItems = Array.isArray(reply?.items)
+    ? reply.items
+        .filter((item) => {
+          const label = safeStr(item.label);
+          if (!label) return false;
+          return !REORDER_CATALOG.some((category) =>
+            category.items.some((catalogItem) => catalogItem.toLowerCase() === label.toLowerCase()),
+          );
+        })
+        .map((item) =>
+          makeFormItem(
+            safeStr(item.label),
+            safeStr(item.qty),
+            safeStr(item.category) || "extra",
+            false,
+          ),
+        )
+    : [];
+
+  return [...catalogItems, ...customItems, makeFormItem("", "", "extra", false)];
 }
 
 export default function PublicReorderDispatchPage() {
@@ -172,7 +265,13 @@ export default function PublicReorderDispatchPage() {
   const [senderName, setSenderName] = useState("");
   const [summary, setSummary] = useState("");
   const [notes, setNotes] = useState("");
-  const [items, setItems] = useState<FormItem[]>([makeFormItem()]);
+  const [items, setItems] = useState<FormItem[]>(buildInitialItems(null));
+  const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({
+    "fresh-dairy": true,
+    "fruit-veg": true,
+    dry: true,
+    extra: true,
+  });
 
   async function load() {
     try {
@@ -225,14 +324,7 @@ export default function PublicReorderDispatchPage() {
     setSummary(reply.summary || "");
     setNotes(reply.notes || "");
 
-    const nextItems =
-      Array.isArray(reply.items) && reply.items.length > 0
-        ? reply.items.map((item) =>
-            makeFormItem(safeStr(item?.label), safeStr(item?.qty)),
-          )
-        : [makeFormItem()];
-
-    setItems(nextItems);
+    setItems(buildInitialItems(reply));
   }, [reply]);
 
   const reorderTitle = safeStr(data?.reorder?.title) || "Modulo riordino reparto";
@@ -251,15 +343,20 @@ export default function PublicReorderDispatchPage() {
     );
   }
 
-  function addItem() {
-    setItems((prev) => [...prev, makeFormItem()]);
+  function addItemToCategory(categoryId: string) {
+    setItems((prev) => [...prev, makeFormItem("", "", categoryId, false)]);
+    setOpenCategories((prev) => ({ ...prev, [categoryId]: true }));
   }
 
   function removeItem(itemId: string) {
     setItems((prev) => {
-      const next = prev.filter((item) => item.id !== itemId);
-      return next.length > 0 ? next : [makeFormItem()];
+      const next = prev.filter((item) => item.id !== itemId || item.fixed);
+      return next.length > 0 ? next : buildInitialItems(null);
     });
+  }
+
+  function toggleCategory(categoryId: string) {
+    setOpenCategories((prev) => ({ ...prev, [categoryId]: !prev[categoryId] }));
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -278,11 +375,15 @@ export default function PublicReorderDispatchPage() {
       .map((item) => ({
         label: safeStr(item.label),
         qty: safeStr(item.qty),
+        category:
+          CATALOG_BY_ID.get(item.category)?.title ||
+          (item.category === "extra" ? "Aggiunti dal reparto" : safeStr(item.category)),
       }))
-      .filter((item) => item.label || item.qty)
+      .filter((item) => item.label && item.qty)
       .map((item) => ({
         label: item.label,
-        ...(item.qty ? { qty: item.qty } : {}),
+        qty: item.qty,
+        category: item.category,
       }));
 
     try {
@@ -530,54 +631,107 @@ export default function PublicReorderDispatchPage() {
                     <div>
                       <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
                         <Package2 className="h-4 w-4" />
-                        Articoli da riordinare
+                        Lista articoli
                       </div>
                       <div className="mt-1 text-xs text-slate-400">
-                        Inserisci solo ciò che serve davvero.
+                        Scrivi la quantità solo dove serve riordinare.
                       </div>
                     </div>
                   </div>
 
                   <div className="mt-4 space-y-3">
-                    {items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="grid grid-cols-1 gap-3 md:grid-cols-[1.4fr_1fr_auto]"
-                      >
-                        <input
-                          type="text"
-                          value={item.label}
-                          onChange={(e) => updateItem(item.id, { label: e.target.value })}
-                          placeholder="Articolo"
-                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
-                        />
-                        <input
-                          type="text"
-                          value={item.qty}
-                          onChange={(e) => updateItem(item.id, { qty: e.target.value })}
-                          placeholder="Quantità"
-                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeItem(item.id)}
-                          className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200 hover:bg-white/10"
-                          title="Rimuovi riga"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ))}
+                    {[...REORDER_CATALOG, { id: "extra", title: "Aggiunti dal reparto", items: [] }].map(
+                      (category) => {
+                        const categoryItems = items.filter((item) => item.category === category.id);
+                        const filledCount = categoryItems.filter((item) => safeStr(item.qty)).length;
+                        const isOpen = openCategories[category.id] ?? false;
+
+                        return (
+                          <div
+                            key={category.id}
+                            className="overflow-hidden rounded-2xl border border-white/10 bg-black/10"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleCategory(category.id)}
+                              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                            >
+                              <div>
+                                <div className="text-sm font-semibold text-slate-100">
+                                  {category.title}
+                                </div>
+                                <div className="mt-0.5 text-xs text-slate-500">
+                                  {filledCount > 0
+                                    ? `${filledCount} articoli compilati`
+                                    : "Apri e indica solo le quantità necessarie"}
+                                </div>
+                              </div>
+                              <ChevronDown
+                                className={`h-4 w-4 text-slate-400 transition ${
+                                  isOpen ? "rotate-180" : ""
+                                }`}
+                              />
+                            </button>
+
+                            {isOpen ? (
+                              <div className="space-y-2 border-t border-white/10 p-3">
+                                <div className="grid grid-cols-[120px_1fr_42px] gap-2 px-1 text-[11px] uppercase tracking-[0.16em] text-slate-500">
+                                  <div>Quantità</div>
+                                  <div>Articolo</div>
+                                  <div />
+                                </div>
+                                {categoryItems.map((item) => (
+                                  <div
+                                    key={item.id}
+                                    className="grid grid-cols-[120px_1fr_42px] gap-2"
+                                  >
+                                    <input
+                                      type="text"
+                                      value={item.qty}
+                                      onChange={(e) => updateItem(item.id, { qty: e.target.value })}
+                                      placeholder="0"
+                                      className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
+                                    />
+                                    {item.fixed ? (
+                                      <div className="flex min-h-11 items-center rounded-xl border border-white/10 bg-white/[0.03] px-3 text-sm font-medium text-slate-100">
+                                        {item.label}
+                                      </div>
+                                    ) : (
+                                      <input
+                                        type="text"
+                                        value={item.label}
+                                        onChange={(e) => updateItem(item.id, { label: e.target.value })}
+                                        placeholder="Nuovo articolo"
+                                        className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
+                                      />
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => removeItem(item.id)}
+                                      disabled={item.fixed}
+                                      className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30"
+                                      title="Rimuovi riga"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </button>
+                                  </div>
+                                ))}
+                                <button
+                                  type="button"
+                                  onClick={() => addItemToCategory(category.id)}
+                                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-100 hover:bg-white/10 sm:w-auto"
+                                >
+                                  <Plus className="h-4 w-4" />
+                                  Aggiungi articolo
+                                </button>
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      },
+                    )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={addItem}
-                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-100 hover:bg-white/10 sm:w-auto"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Aggiungi articolo
-                  </button>
                 </div>
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -64,6 +64,7 @@ type ReorderCandidate = {
 type ReplyItem = {
   label?: string | null;
   qty?: string | null;
+  category?: string | null;
 };
 
 type ReplyMeta = {
@@ -111,6 +112,7 @@ type PurchaseRow = {
   departmentId: string | null;
   departmentName: string;
   staffName: string | null;
+  category: string;
   article: string;
   qty: string;
   submittedAt: string | null;
@@ -202,6 +204,7 @@ function normalizeReply(meta: Record<string, unknown> | null | undefined): Reply
       return {
         label: label || null,
         qty: qty || null,
+        category: safeStr(item.category) || null,
       };
     })
     .filter(Boolean) as ReplyItem[];
@@ -1151,6 +1154,7 @@ export default function ReordersPage() {
             departmentId: row.department_id,
             departmentName,
             staffName: row.staff_name || reply.sender_name || null,
+            category: safeStr(item.category) || "Senza categoria",
             article,
             qty: safeStr(item.qty),
             submittedAt: reply.submitted_at || row.updated_at || null,
@@ -1159,6 +1163,16 @@ export default function ReordersPage() {
         .filter(Boolean) as PurchaseRow[];
     });
   }, [deliveries]);
+
+  const purchaseGroups = useMemo(() => {
+    const groups = new Map<string, PurchaseRow[]>();
+    purchaseRows.forEach((row) => {
+      const key = safeStr(row.category) || "Senza categoria";
+      groups.set(key, [...(groups.get(key) || []), row]);
+    });
+
+    return Array.from(groups.entries()).map(([category, rows]) => ({ category, rows }));
+  }, [purchaseRows]);
 
   const departmentReturns = useMemo<DepartmentReturnRow[]>(() => {
     return deliveries
@@ -1345,7 +1359,63 @@ export default function ReordersPage() {
         </div>
       </div>
 
-      <section className="rounded-2xl border border-cyan-500/20 bg-cyan-950/20 p-5">
+      <section className="grid gap-4 xl:grid-cols-3">
+        <a
+          href="#send-reorder-link"
+          className="rounded-2xl border border-cyan-500/20 bg-cyan-950/20 p-5 transition hover:border-cyan-300/40 hover:bg-cyan-950/30"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-100">
+              <SendHorizonal size={17} />
+            </div>
+            <span className="rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2.5 py-1 text-xs text-cyan-100">
+              1
+            </span>
+          </div>
+          <div className="mt-4 text-base font-semibold text-white">Manda il link</div>
+          <p className="mt-1 text-sm leading-6 text-cyan-50/75">
+            Scegli reparto e persona, poi invia il modulo da compilare.
+          </p>
+        </a>
+
+        <a
+          href="#department-returns"
+          className="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-5 transition hover:border-emerald-300/40 hover:bg-emerald-950/30"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-100">
+              <CheckCircle2 size={17} />
+            </div>
+            <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-100">
+              {departmentReturns.length}
+            </span>
+          </div>
+          <div className="mt-4 text-base font-semibold text-white">Controlla i rientri</div>
+          <p className="mt-1 text-sm leading-6 text-emerald-50/75">
+            Qui compaiono risposte, note e articoli mandati dai reparti.
+          </p>
+        </a>
+
+        <a
+          href="#purchase-sheet"
+          className="rounded-2xl border border-indigo-500/20 bg-indigo-950/20 p-5 transition hover:border-indigo-300/40 hover:bg-indigo-950/30"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-100">
+              <ShoppingCart size={17} />
+            </div>
+            <span className="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-2.5 py-1 text-xs text-indigo-100">
+              {purchaseRows.length}
+            </span>
+          </div>
+          <div className="mt-4 text-base font-semibold text-white">Prepara il foglio acquisti</div>
+          <p className="mt-1 text-sm leading-6 text-indigo-50/75">
+            Porta gli articoli utili in bozza e stampali per comprare.
+          </p>
+        </a>
+      </section>
+
+      <section id="send-reorder-link" className="rounded-2xl border border-cyan-500/20 bg-cyan-950/20 p-5">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
           <div>
             <div className="flex items-center gap-2 text-sm font-semibold text-cyan-100">
@@ -1479,85 +1549,49 @@ export default function ReordersPage() {
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-5">
+      <section id="purchase-sheet" className="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <div className="flex items-center gap-2 text-sm font-semibold text-emerald-100">
               <ShoppingCart className="h-4 w-4" />
-              Da comprare dai reparti
+              Foglio acquisti dai reparti
             </div>
             <p className="mt-1 text-sm text-emerald-50/75">
               Articoli rientrati dai moduli reparto. Puoi portarli nella bozza manuale o stamparli
               nel foglio acquisti.
             </p>
           </div>
-          <span className="inline-flex w-fit rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100">
-            {purchaseRows.length} righe
-          </span>
+          <div className="flex flex-wrap gap-2">
+            <span className="inline-flex w-fit rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100">
+              {departmentReturns.length} rientri
+            </span>
+            <span className="inline-flex w-fit rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100">
+              {purchaseRows.length} righe
+            </span>
+          </div>
         </div>
 
-        {purchaseRows.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-dashed border-emerald-500/20 bg-neutral-950/40 p-4 text-sm text-emerald-50/70">
-            Nessun articolo rientrato dai reparti. Quando qualcuno compila il modulo, comparirà qui.
-          </div>
-        ) : (
-          <div className="mt-4 overflow-hidden rounded-xl border border-emerald-500/15">
-            <div className="hidden grid-cols-[1fr_0.7fr_0.8fr_0.8fr_120px] bg-neutral-950 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-emerald-100/60 lg:grid">
-              <div>Articolo</div>
-              <div>Quantità</div>
-              <div>Reparto</div>
-              <div>Persona</div>
-              <div />
+        <div id="department-returns" className="mt-4 rounded-xl border border-emerald-500/15 bg-neutral-950/40 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-emerald-100/60">
+                Rientri ricevuti
+              </div>
+              <div className="mt-1 text-sm text-neutral-400">
+                Risposte arrivate dai link reparto, anche quando contengono solo note.
+              </div>
             </div>
-            <div className="divide-y divide-emerald-500/10">
-              {purchaseRows.slice(0, 12).map((row) => (
-                <div
-                  key={row.id}
-                  className="grid gap-3 px-3 py-3 text-sm lg:grid-cols-[1fr_0.7fr_0.8fr_0.8fr_120px] lg:items-center lg:gap-2 lg:py-2"
-                >
-                  <div className="min-w-0">
-                    <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                      Articolo
-                    </div>
-                    <div className="font-medium text-white">{row.article}</div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                      Quantità
-                    </div>
-                    <div className="text-neutral-200">{row.qty || "—"}</div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                      Reparto
-                    </div>
-                    <div className="text-neutral-300">{row.departmentName}</div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                      Persona
-                    </div>
-                    <div className="text-neutral-400">{row.staffName || "—"}</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => addPurchaseRowToDraft(row)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-100 hover:bg-emerald-500/20"
-                  >
-                    <Plus size={13} />
-                    Bozza
-                  </button>
-                </div>
-              ))}
-            </div>
+            <button
+              type="button"
+              onClick={() => void refreshDeliveries()}
+              className="inline-flex w-fit items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100 hover:bg-emerald-500/20"
+            >
+              <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
+              Aggiorna rientri
+            </button>
           </div>
-        )}
 
-        {departmentReturns.length > 0 ? (
-          <div className="mt-4 rounded-xl border border-emerald-500/15 bg-neutral-950/40 p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-emerald-100/60">
-              Rientri ricevuti
-            </div>
+          {departmentReturns.length > 0 ? (
             <div className="mt-3 grid gap-2 lg:grid-cols-2">
               {departmentReturns.slice(0, 6).map((row) => (
                 <div
@@ -1580,8 +1614,86 @@ export default function ReordersPage() {
                 </div>
               ))}
             </div>
+          ) : (
+            <div className="mt-3 rounded-lg border border-dashed border-emerald-500/20 bg-black/20 p-4 text-sm text-emerald-50/70">
+              Nessun rientro ricevuto. Manda un link reparto e premi Aggiorna quando rientra la risposta.
+            </div>
+          )}
+        </div>
+
+        {purchaseRows.length === 0 ? (
+          <div className="mt-4 rounded-xl border border-dashed border-emerald-500/20 bg-neutral-950/40 p-4 text-sm text-emerald-50/70">
+            {departmentReturns.length > 0
+              ? "Risposte ricevute, ma nessun articolo compilato. Controlla i rientri sopra oppure chiedi al reparto di indicare articolo e quantità."
+              : "Nessun articolo rientrato dai reparti. Quando qualcuno compila il modulo con articoli e quantità, comparirà qui."}
           </div>
-        ) : null}
+        ) : (
+          <div className="mt-4 space-y-3">
+            {purchaseGroups.map((group) => (
+              <div
+                key={group.category}
+                className="overflow-hidden rounded-xl border border-emerald-500/15 bg-neutral-950/30"
+              >
+                <div className="flex items-center justify-between gap-3 bg-neutral-950 px-3 py-2">
+                  <div className="text-sm font-semibold text-emerald-50">
+                    {group.category}
+                  </div>
+                  <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-100">
+                    {group.rows.length}
+                  </span>
+                </div>
+                <div className="hidden grid-cols-[0.55fr_1fr_0.8fr_0.8fr_120px] px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-emerald-100/60 lg:grid">
+                  <div>Quantità</div>
+                  <div>Articolo</div>
+                  <div>Reparto</div>
+                  <div>Persona</div>
+                  <div />
+                </div>
+                <div className="divide-y divide-emerald-500/10">
+                  {group.rows.slice(0, 12).map((row) => (
+                    <div
+                      key={row.id}
+                      className="grid gap-3 px-3 py-3 text-sm lg:grid-cols-[0.55fr_1fr_0.8fr_0.8fr_120px] lg:items-center lg:gap-2 lg:py-2"
+                    >
+                      <div>
+                        <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                          Quantità
+                        </div>
+                        <div className="font-semibold text-white">{row.qty || "—"}</div>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                          Articolo
+                        </div>
+                        <div className="font-medium text-white">{row.article}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                          Reparto
+                        </div>
+                        <div className="text-neutral-300">{row.departmentName}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
+                          Persona
+                        </div>
+                        <div className="text-neutral-400">{row.staffName || "—"}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => addPurchaseRowToDraft(row)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-100 hover:bg-emerald-500/20"
+                      >
+                        <Plus size={13} />
+                        Bozza
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <div className="flex flex-wrap overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900">
