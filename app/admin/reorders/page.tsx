@@ -1134,6 +1134,7 @@ export default function ReordersPage() {
       params.set("article", safeStr(articleText));
     }
     if (mode === "purchase") {
+      params.set("print", "1");
       params.set("from", today);
       params.set("to", today);
     } else if (dateFrom) {
@@ -1154,8 +1155,25 @@ export default function ReordersPage() {
     window.open(buildPrintHref("purchase"), "_blank", "noopener,noreferrer");
   }
 
+  function isPurchaseChecklistUrl(value: string) {
+    if (!value) return false;
+    try {
+      const url = new URL(value, window.location.origin);
+      return url.pathname.startsWith("/ra/");
+    } catch {
+      return value.startsWith("/ra/");
+    }
+  }
+
+  async function getPurchaseChecklistUrl() {
+    const currentUrl = purchaseSheet?.publicUrl || "";
+    if (isPurchaseChecklistUrl(currentUrl)) return currentUrl;
+    const nextUrl = (await createPurchaseChecklistLink()) || "";
+    return isPurchaseChecklistUrl(nextUrl) ? nextUrl : "";
+  }
+
   async function openPurchaseChecklist() {
-    const publicUrl = purchaseSheet?.publicUrl || (await createPurchaseChecklistLink());
+    const publicUrl = await getPurchaseChecklistUrl();
     if (!publicUrl) return;
     window.open(publicUrl, "_blank", "noopener,noreferrer");
   }
@@ -1221,7 +1239,9 @@ export default function ReordersPage() {
 
   function buildPurchaseShareMessage(publicUrlOverride?: string) {
     const lines: string[] = [];
-    const purchaseUrl = publicUrlOverride || purchaseSheet?.publicUrl || "";
+    const purchaseUrl = isPurchaseChecklistUrl(publicUrlOverride || "")
+      ? publicUrlOverride || ""
+      : "";
 
     lines.push("FOGLIO ACQUISTI DI OGGI");
     if (purchaseUrl) {
@@ -1253,21 +1273,15 @@ export default function ReordersPage() {
   }
 
   async function openPurchaseWhatsapp() {
-    let publicUrl = purchaseSheet?.publicUrl || "";
-    if (!purchaseSheet?.publicUrl) {
-      publicUrl = (await createPurchaseChecklistLink()) || "";
-      if (!publicUrl) return;
-    }
+    const publicUrl = await getPurchaseChecklistUrl();
+    if (!publicUrl) return;
     const url = `https://wa.me/?text=${encodeURIComponent(buildPurchaseShareMessage(publicUrl))}`;
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
   async function openPurchaseTelegram() {
-    let publicUrl = purchaseSheet?.publicUrl || "";
-    if (!purchaseSheet?.publicUrl) {
-      publicUrl = (await createPurchaseChecklistLink()) || "";
-      if (!publicUrl) return;
-    }
+    const publicUrl = await getPurchaseChecklistUrl();
+    if (!publicUrl) return;
     const url = telegramShareUrl(buildPurchaseShareMessage(publicUrl));
     window.open(url, "_blank", "noopener,noreferrer");
   }

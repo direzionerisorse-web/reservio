@@ -254,6 +254,7 @@ export default function ReordersPrintPage() {
   const rawMode = sp.get("mode");
   const mode =
     rawMode === "purchase" ? "purchase" : rawMode === "article" ? "article" : "history";
+  const allowPurchasePrint = sp.get("print") === "1";
   const todayInputValue = useMemo(() => toLocalDateInputValue(new Date()), []);
   const effectiveDateFrom = mode === "purchase" ? todayInputValue : dateFrom;
   const effectiveDateTo = mode === "purchase" ? todayInputValue : dateTo;
@@ -514,6 +515,41 @@ html, body { background: #ffffff !important; }
       cancelled = true;
     };
   }, [restaurantId]);
+
+  useEffect(() => {
+    if (!restaurantId || mode !== "purchase" || allowPurchasePrint) return;
+
+    let cancelled = false;
+
+    async function redirectToChecklist() {
+      const { data } = await (supabase as any)
+        .from("ops_reorder_purchase_sheets")
+        .select("public_token")
+        .eq("restaurant_id", String(restaurantId))
+        .eq("service_date", todayInputValue)
+        .eq("status", "active")
+        .gt("public_token_expires_at", new Date().toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (cancelled) return;
+
+      const token = safeStr(data?.public_token);
+      if (token) {
+        window.location.replace(`/ra/${encodeURIComponent(token)}`);
+        return;
+      }
+
+      window.location.replace("/admin/reorders#purchase-sheet");
+    }
+
+    void redirectToChecklist();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [allowPurchasePrint, mode, restaurantId, todayInputValue]);
 
   const filteredDeliveries = useMemo(() => {
     const search = safeStr(searchText).toLowerCase();
@@ -806,6 +842,7 @@ html, body { background: #ffffff !important; }
   const purchaseHref = useMemo(() => {
     const params = new URLSearchParams();
     params.set("mode", "purchase");
+    params.set("print", "1");
     if (departmentId !== "all") params.set("department", departmentId);
     if (safeStr(searchText)) params.set("q", safeStr(searchText));
     params.set("from", effectiveDateFrom);
