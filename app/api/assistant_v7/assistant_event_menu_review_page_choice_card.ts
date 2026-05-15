@@ -73,7 +73,7 @@ function buildSubtitle(args: {
   }
 
   if (recommended > 1) {
-    return `Ci sono ${recommended} bozze consigliate: apriamo la revisione grande e scegliamo con calma.`;
+    return `Ci sono ${recommended} bozze consigliate: apriamo la revisione completa e scegliamo con calma.`;
   }
 
   return "Apri una schermata più comoda per controllare il file prima di salvare.";
@@ -88,10 +88,10 @@ function buildReviewQuickReply(payload: EventMenuReviewPagePayload) {
   }
 
   if (candidates > 1) {
-    return `apri revisione grande per ${candidates} bozze da ${fileName}`;
+    return `apri revisione completa per ${candidates} bozze da ${fileName}`;
   }
 
-  return `apri revisione grande per ${fileName}`;
+  return `apri revisione per ${fileName}`;
 }
 
 export function buildEventMenuReviewPageChoiceCard(
@@ -127,7 +127,7 @@ export function buildEventMenuReviewPageChoiceCard(
       ]
     : [
         {
-          label: "Apri revisione grande",
+          label: preferLargeReview ? "Apri revisione completa" : "Apri revisione",
           subtitle:
             "Vedi bozze, prezzi, portate e punti mancanti in una schermata ampia.",
           badge: "Excel",
@@ -159,7 +159,7 @@ export function buildEventMenuReviewPageChoiceCard(
     title: isRestaurantMenu
       ? "Apriamo il Menu del Locale?"
       : preferLargeReview
-        ? "Apriamo la revisione grande?"
+        ? "Apriamo la revisione completa?"
         : "Vuoi controllarlo in una schermata ampia?",
     subtitle: buildSubtitle({
       payload: input.payload,

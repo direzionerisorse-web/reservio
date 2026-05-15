@@ -69,6 +69,7 @@ type ReviewPayload = {
   subtitle: string;
   fileName: string;
   sourceFile?: ReviewSourceFile | null;
+  destination?: "event_menus" | "restaurant_menu";
   strategy:
     | "separate_menus"
     | "choose_menus"
@@ -234,7 +235,6 @@ function isLocalMenuCandidate(candidate: ReviewCandidate) {
     "listino",
     "servizio ristorante",
     "prezzi sulle singole voci",
-    "quota unica evento",
   ]);
 }
 
@@ -260,9 +260,20 @@ function isEventCandidate(candidate: ReviewCandidate) {
     "compleanno",
     "cena aziendale",
     "pacchetto",
+    "formula",
+    "proposta evento",
+    "quota unica evento",
     "adulti",
     "bambini",
   ]);
+}
+
+function isEventMenuSaveCandidate(candidate: ReviewCandidate) {
+  return (
+    isEventCandidate(candidate) &&
+    !isLocalMenuCandidate(candidate) &&
+    !isPriceListCandidate(candidate)
+  );
 }
 
 function isSingleReviewPayload(payload: ReviewPayload) {
@@ -281,7 +292,9 @@ function getReviewContext(payload: ReviewPayload) {
   const priceListCount = payload.candidates.filter(isPriceListCandidate).length;
   const eventCount = payload.candidates.filter(isEventCandidate).length;
   const mostlyLocal =
-    payload.candidates.length > 0 && localCount >= Math.ceil(payload.candidates.length / 2);
+    payload.destination === "restaurant_menu" ||
+    (payload.candidates.length > 0 &&
+      localCount >= Math.ceil(payload.candidates.length / 2));
   const mostlyPriceList =
     payload.strategy === "price_list_only" ||
     (payload.candidates.length > 0 &&
@@ -292,12 +305,12 @@ function getReviewContext(payload: ReviewPayload) {
       badge: mostlyPriceList ? "Listino da controllare" : "Menu del locale da controllare",
       title: mostlyPriceList ? "Listino da rivedere" : "Carta del locale da rivedere",
       subtitle:
-        "Questa bozza non sembra una proposta eventi completa. Controlla le voci e tienila separata dai menu eventi finché il modulo Menu del Locale non è pronto.",
+        "Questo file non sembra una proposta eventi completa. Controlla le voci e tienilo separato dai menu eventi.",
       statusTitle: mostlyPriceList ? "Materiale prezzi" : "Menu del locale",
       statusBody:
         "Non forzarlo nei menu eventi se è la carta del locale, una carta vini, cocktail o un listino.",
       saveCopy:
-        "Salva nei menu eventi solo le bozze che sono davvero pacchetti o proposte evento.",
+        "Salva nei menu eventi solo ciò che è davvero un pacchetto o una proposta evento.",
       nextMove:
         "Se è una carta del locale, mandala al Menu del Locale. Qui salva solo proposte evento pronte per un preventivo.",
       kind: "local_menu" as const,
@@ -323,17 +336,17 @@ function getReviewContext(payload: ReviewPayload) {
 
   if (isSingleReviewPayload(payload)) {
     return {
-      badge: "Bozza pronta",
-      title: "Bozza da controllare",
+      badge: "Menu da controllare",
+      title: "Menu da controllare",
       subtitle:
         "Nora ha letto il file. Controlla cosa tenere prima di salvare nella libreria eventi.",
       statusTitle: eventCount > 0 ? "Menu evento" : "Da verificare",
       statusBody:
         "Prima di salvare, controlla portate, prezzi, bevande e condizioni.",
       saveCopy:
-        "La bozza selezionata verrà salvata nella libreria eventi solo quando confermi.",
+        "Il menu selezionato verrà salvato nella libreria eventi solo quando confermi.",
       nextMove:
-        "Controlla la bozza e salva solo se è davvero una proposta evento riutilizzabile.",
+        "Controlla il menu e salvalo solo se è davvero una proposta evento riutilizzabile.",
       kind: "single_event" as const,
     };
   }
@@ -343,7 +356,7 @@ function getReviewContext(payload: ReviewPayload) {
     title: payload.title,
     subtitle: payload.subtitle,
     statusTitle: "Da controllare",
-    statusBody: "Controlla le bozze prima di salvare.",
+    statusBody: "Controlla il contenuto prima di salvare.",
     saveCopy:
       "I menu selezionati verranno salvati nella libreria eventi solo quando confermi.",
     nextMove: "Scegli cosa salvare e lascia fuori ciò che non è un menu eventi.",
@@ -543,17 +556,26 @@ function normalizePayload(value: unknown): ReviewPayload | null {
         selected: Boolean(row.selected),
       };
     })
-    .filter((candidate): candidate is ReviewCandidate => candidate !== null);
+    .filter((candidate): candidate is ReviewCandidate => candidate !== null)
+    .map((candidate) =>
+      isEventMenuSaveCandidate(candidate)
+        ? candidate
+        : { ...candidate, selected: false },
+    );
 
   return {
     title: safeText(raw.title, 160) || "Revisione file menu",
     subtitle:
       safeText(raw.subtitle, 260) ||
-      "Controlla le bozze trovate prima di salvarle.",
+      "Controlla il contenuto trovato prima di salvare.",
     fileName: safeText(raw.fileName, 180) || "File importato",
     sourceFile: normalizeSourceFile(
   (raw as Partial<ReviewPayload> & { sourceFile?: unknown }).sourceFile,
 ),
+    destination:
+      raw.destination === "restaurant_menu" || raw.destination === "event_menus"
+        ? raw.destination
+        : undefined,
     strategy: raw.strategy || "manual_review",
     primaryAction: raw.primaryAction || "choose_which_to_save",
     actions: Array.isArray(raw.actions)
@@ -589,22 +611,28 @@ function saveReviewPayload(payload: ReviewPayload) {
 function CandidateCard({
   candidate,
   reviewKind,
+  canSaveAsEvent,
   expanded,
   onToggleExpanded,
   onToggleSelected,
 }: {
   candidate: ReviewCandidate;
   reviewKind: ReturnType<typeof getReviewContext>["kind"];
+  canSaveAsEvent: boolean;
   expanded: boolean;
   onToggleExpanded: () => void;
   onToggleSelected: () => void;
 }) {
   const isLocalMenu =
     reviewKind === "local_menu" || isLocalMenuCandidate(candidate);
+  const isSupportMaterial = !isLocalMenu && !canSaveAsEvent;
   const checkItems = cleanedCheckItems(candidate);
-  const previewLimit = isLocalMenu ? (expanded ? 36 : 18) : expanded ? 16 : 6;
+  const previewLimit =
+    isLocalMenu || isSupportMaterial ? (expanded ? 36 : 18) : expanded ? 16 : 6;
   const candidateSubtitle = isLocalMenu
     ? `Carta del locale · prezzi sulle singole voci · ${candidate.previewItems.length} voci`
+    : isSupportMaterial
+      ? `Materiale da tenere fuori · ${candidate.previewItems.length} voci`
     : candidate.subtitle || candidate.target;
 
   return (
@@ -662,10 +690,14 @@ function CandidateCard({
           </div>
 
           <div className="flex shrink-0 flex-wrap gap-2">
-            {isLocalMenu ? (
+            {isLocalMenu || isSupportMaterial ? (
               <span className="inline-flex items-center gap-2 rounded-xl bg-cyan-300/10 px-4 py-2 text-sm font-semibold text-cyan-100 ring-1 ring-cyan-300/20">
-                <Wine className="h-4 w-4" />
-                Tieni separata
+                {isLocalMenu ? (
+                  <Wine className="h-4 w-4" />
+                ) : (
+                  <FileSpreadsheet className="h-4 w-4" />
+                )}
+                {isLocalMenu ? "Tieni separata" : "Tieni fuori"}
               </span>
             ) : (
               <button
@@ -706,22 +738,22 @@ function CandidateCard({
         <div
           className={[
             "mt-5 grid gap-3",
-            isLocalMenu ? "md:grid-cols-2" : "md:grid-cols-3",
+            isLocalMenu || isSupportMaterial ? "md:grid-cols-2" : "md:grid-cols-3",
           ].join(" ")}
         >
           <div className="rounded-xl border border-white/[0.08] bg-black/15 p-4">
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
               <BadgeEuro className="h-3.5 w-3.5" />
-              {isLocalMenu ? "Prezzi voci" : "Adulto"}
+              {isLocalMenu || isSupportMaterial ? "Prezzi voci" : "Adulto"}
             </div>
             <div className="mt-2 text-lg font-semibold text-white">
-              {isLocalMenu
-                ? "Da controllare sulla carta"
+              {isLocalMenu || isSupportMaterial
+                ? "Da controllare prima di usarli"
                 : formatEuro(candidate.adultPrice)}
             </div>
           </div>
 
-          {!isLocalMenu ? (
+          {!isLocalMenu && !isSupportMaterial ? (
             <div className="rounded-xl border border-white/[0.08] bg-black/15 p-4">
               <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                 <BadgeEuro className="h-3.5 w-3.5" />
@@ -753,7 +785,9 @@ function CandidateCard({
           <div className="rounded-xl border border-white/[0.08] bg-black/15 p-4">
             <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
               <ClipboardList className="h-3.5 w-3.5" />
-              {isLocalMenu ? "Voci lette dalla carta" : "Prime voci trovate"}
+              {isLocalMenu || isSupportMaterial
+                ? "Voci lette dal file"
+                : "Prime voci trovate"}
             </div>
 
             {candidate.previewItems.length ? (
@@ -774,7 +808,7 @@ function CandidateCard({
               </ul>
             ) : (
               <p className="text-sm text-slate-500">
-                Non ho trovato portate chiare per questa bozza.
+                Non ho trovato portate chiare in questa lettura.
               </p>
             )}
           </div>
@@ -838,8 +872,17 @@ export default function EventMenuImportReviewPage() {
     [payload.candidates],
   );
 
+  const selectedEventCandidates = useMemo(
+    () => selectedCandidates.filter(isEventMenuSaveCandidate),
+    [selectedCandidates],
+  );
+
   const recommendedCount = useMemo(
-    () => payload.candidates.filter((candidate) => candidate.recommended).length,
+    () =>
+      payload.candidates.filter(
+        (candidate) =>
+          candidate.recommended && isEventMenuSaveCandidate(candidate),
+      ).length,
     [payload.candidates],
   );
 
@@ -879,7 +922,12 @@ export default function EventMenuImportReviewPage() {
     updateCandidates((candidates) =>
       candidates.map((candidate) =>
         candidate.id === id
-          ? { ...candidate, selected: !candidate.selected }
+          ? {
+              ...candidate,
+              selected: isEventMenuSaveCandidate(candidate)
+                ? !candidate.selected
+                : false,
+            }
           : candidate,
       ),
     );
@@ -900,20 +948,20 @@ export default function EventMenuImportReviewPage() {
     updateCandidates((candidates) =>
       candidates.map((candidate) => ({
         ...candidate,
-        selected: candidate.recommended,
+        selected: candidate.recommended && isEventMenuSaveCandidate(candidate),
       })),
     );
-    setNotice("Ho selezionato solo le bozze consigliate.");
+    setNotice("Ho selezionato solo le proposte evento consigliate.");
   }
 
   function selectAll() {
     updateCandidates((candidates) =>
       candidates.map((candidate) => ({
         ...candidate,
-        selected: true,
+        selected: isEventMenuSaveCandidate(candidate),
       })),
     );
-    setNotice("Ho selezionato tutte le bozze.");
+    setNotice("Ho selezionato solo le proposte evento salvabili.");
   }
 
   function clearSelection() {
@@ -934,8 +982,8 @@ export default function EventMenuImportReviewPage() {
       return;
     }
 
-    if (!selectedCandidates.length) {
-      setNotice("Seleziona almeno una bozza prima di salvare.");
+    if (!selectedEventCandidates.length) {
+      setNotice("Seleziona almeno una proposta evento prima di salvare.");
       return;
     }
 
@@ -948,7 +996,7 @@ export default function EventMenuImportReviewPage() {
 
       let savedCount = 0;
 
-      for (const candidate of selectedCandidates) {
+      for (const candidate of selectedEventCandidates) {
         const res = await fetch(`/api/admin/events/menus?${qp.toString()}`, {
           method: "POST",
           cache: "no-store",
@@ -1040,7 +1088,7 @@ if (payload.sourceFile?.id && savedMenuId) {
         return;
       case "review_manually":
         setNotice(
-          "Rivedi le bozze selezionando solo quelle pulite. Quando sono pronte, salvale nella libreria eventi.",
+          "Rivedi le proposte selezionando solo quelle pulite. Quando sono pronte, salvale nella libreria eventi.",
         );
         return;
       case "cancel":
@@ -1183,13 +1231,13 @@ if (payload.sourceFile?.id && savedMenuId) {
   </span>
 ) : null}
                 <span className="rounded-full bg-black/20 px-3 py-1 ring-1 ring-white/[0.06]">
-                  Bozze: {payload.candidates.length}
+                  Trovati: {payload.candidates.length}
                 </span>
                 <span className="rounded-full bg-black/20 px-3 py-1 ring-1 ring-white/[0.06]">
                   Consigliate: {recommendedCount}
                 </span>
                 <span className="rounded-full bg-black/20 px-3 py-1 ring-1 ring-white/[0.06]">
-                  Selezionate: {selectedCandidates.length}
+                  Selezionate: {selectedEventCandidates.length}
                 </span>
               </div>
             </div>
@@ -1201,7 +1249,7 @@ if (payload.sourceFile?.id && savedMenuId) {
                   Da salvare
                 </div>
                 <div className="mt-2 text-3xl font-semibold text-white">
-                  {selectedCandidates.length}
+                  {selectedEventCandidates.length}
                 </div>
                 <p className="mt-1 text-xs text-slate-400">
                   {reviewContext.saveCopy}
@@ -1255,6 +1303,7 @@ if (payload.sourceFile?.id && savedMenuId) {
                 key={candidate.id}
                 candidate={candidate}
                 reviewKind={reviewContext.kind}
+                canSaveAsEvent={isEventMenuSaveCandidate(candidate)}
                 expanded={expandedIds.has(candidate.id)}
                 onToggleExpanded={() => toggleExpanded(candidate.id)}
                 onToggleSelected={() => toggleSelected(candidate.id)}
@@ -1318,9 +1367,9 @@ if (payload.sourceFile?.id && savedMenuId) {
                 Selezionate
               </div>
 
-              {selectedCandidates.length ? (
+              {selectedEventCandidates.length ? (
                 <ul className="mt-3 space-y-2 text-sm text-slate-300">
-                  {selectedCandidates.slice(0, 8).map((candidate) => (
+                  {selectedEventCandidates.slice(0, 8).map((candidate) => (
                     <li key={`selected:${candidate.id}`} className="flex gap-2">
                       <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-200/80" />
                       <span>{candidate.title}</span>
@@ -1329,7 +1378,7 @@ if (payload.sourceFile?.id && savedMenuId) {
                 </ul>
               ) : (
                 <p className="mt-3 text-sm text-slate-500">
-                  Nessuna bozza selezionata.
+                  Nessuna proposta evento selezionata.
                 </p>
               )}
             </div>

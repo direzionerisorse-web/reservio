@@ -97,7 +97,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Parsing supportato: PDF, DOCX, XLSX, XLS, CSV, TXT, MD; normalizzazione Excel; classificazione documento; estrazione bozza menu; revisione apribile da Nora; `localStorage` review anche per file semplici; warning DOCX tecnici puliti; estrattore menu allargato per SaaS multi-tenant; primo splitter DOCX compatto ancora da rifinire
 - Non dire che il parsing DOCX complesso e definitivo; non dire che Nora distingue perfettamente ogni tipo menu; non dire che Menu del Locale e gia runtime completo
 - Runtime pagina Menu Eventi: `/admin/events/menus` -> `POST /api/admin/events/menus/import` -> Storage + `restaurant_files` temporary -> parse/normalize/classify/extract/review -> bozza diretta o `/admin/events/menus/import-review` -> conferma -> `restaurant_event_menus` -> attach file originale
-- Runtime Nora widget: allega file -> `POST /api/admin/events/menus/import` -> messaggio Nora + card import -> `localStorage` `wepax:event-menu-import-review:v1` -> `/admin/events/menus/import-review` -> salvataggio solo su conferma utente
+- Runtime Nora widget: allega file -> `POST /api/admin/events/menus/import` -> messaggio Nora + card import -> destinazione eventi con `wepax:event-menu-import-review:v1` e `/admin/events/menus/import-review`, destinazione Menu del Locale con `wepax:restaurant-menu-import-review:v1` e `/admin/menu/import-review` -> salvataggio solo su conferma utente
 - Runtime allegati: `/admin/events/files` -> `GET /api/admin/restaurant-files` -> `Apri file` -> `GET /api/admin/restaurant-files/download` -> signed URL breve
 - Step chiusi verdi: hardening API menu eventi, parser PDF/DOCX/XLSX/XLS/CSV/TXT/MD, normalizer Excel, classifier, extractor, review builder, choice card import, save helper eventi, edit flow bozza, splitter Excel multi-menu, pagina review, API import, uploader Menu Eventi, salvataggio review grande/singolo, migration `restaurant_files` + bucket, API upload/attach/cleanup/library/download, pagina allegati, pulsante `Apri file`, pulsante allega Nora, messaggio Nora + card import, localStorage review da Nora, warning DOCX puliti, estrattore SaaS multi-tenant, primo splitter DOCX compatto, guard widget import file senza scorciatoia `Vai a Eventi`, splitter righe menu rafforzato su DOCX/PDF/TXT/Excel normalizzati
 - Roadmap Menu del Locale aggiornata il 2026-05-15 in `docs/restaurant-menu-local-roadmap-v1.md`.
@@ -108,12 +108,12 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `N.menu.local.review.polish.1` e chiuso: review Menu del Locale con localStorage dedicato, fallback legacy, update via route dettaglio e testi piu coerenti da ristoratore.
 - Menu del Locale non e ancora runtime completo: mancano public menu/QR, archiviazione UI completa e workflow Nora completo con salvataggio confermato.
 - Decisione V1: mantenere `restaurant_menus.sections` JSONB; tipi, API hardening, import dedicato e review polish sono chiusi prima di nuove migration.
-- Priorita 1: `N.events.menus.import_review_context_polish.1`, rifinire testi `/admin/events/menus/import-review`
+- `N.events.menus.import_review_context_polish.1` e chiuso: review Menu Eventi con destinazione corretta Menu del Locale vs Eventi, localStorage coerente, niente salvataggio di carte/listini nei menu eventi e card Nora senza "revisione grande" dove non serve.
+- Priorita 1: `N.menu.local.public.plan.1`, definire pubblicazione/QR fail-closed del Menu del Locale prima di implementare pubblico
 - Pattern da tenere nel disegno futuro: menu aggiornabile in tempo reale, QR pubblico, link condivisibile, foto, allergeni strutturati, lingue/traduzioni, sezioni multiple, disponibilita, nascondi/mostra voce, prezzi multipli, varianti, stampa, menu stagionali, pranzo/cena/asporto, vini, cocktail, caffetteria, dessert, bambini e Nora per modifiche rapide.
-- Priorita 2: `N.menu.local.public.plan.1`, definire pubblicazione/QR fail-closed del Menu del Locale prima di implementare pubblico
 - Benchmark prodotto `N.menu.local.product_benchmark.1`: Menumal e prodotti simili solo come ispirazione di pattern, senza copiare UI, testi, brand, codice o struttura.
-- Priorita 3: `N.events.files.cleanup_job.1`, job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, comando `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`
-- Priorita 4-7: cleanup UI, uso menu importato per preventivo, riscritture cliente/email/WhatsApp/interna/stampabile, memoria operativa tenant-safe per import/salvataggi/attach/cleanup/Menu del Locale
+- Priorita 2: `N.events.files.cleanup_job.1`, job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, comando `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`
+- Priorita 3-6: cleanup UI, uso menu importato per preventivo, riscritture cliente/email/WhatsApp/interna/stampabile, memoria operativa tenant-safe per import/salvataggi/attach/cleanup/Menu del Locale
 - Da verificare/correggere: `N.nora.intent.service_orders.open_flow.1`; frasi come "voglio fare un ordine di servizio" devono colpire un intent deterministico e aprire il flusso/card ordini di servizio, non passare al layer Groq con un briefing lungo
 - Da verificare/correggere: `N.nora.voice.human_cleanup.1`; bonifica seria della voce Nora quando si torna a memoria/Nora Brain: linguaggio normale umano, breve, utile, senza frasi strane tipo "presenze finte", e azione/card/pagina subito quando esiste un flusso operativo
 - Menu del Locale: `/admin/menu` e `/admin/menu/import-review` sono gia presenti; tipi menu reali V1: `food`, `tasting`, `daily`, `wine`, `cocktail`, `beverage`, `dessert`, `price_list`, `custom`; V2 futura possibile con `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`, `restaurant_menu_publications`.
@@ -209,11 +209,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `docs/nora-brain-ai-continuity.md`
 
 ### Prossimo focus consigliato
-- prossimo step operativo consigliato: `N.events.menus.import_review_context_polish.1`
-- obiettivo: rifinire la review dei Menu Eventi per file singolo, Excel multi-menu, menu a la carte/listino e menu eventi, senza termini tecnici o campi evento fuori contesto
-- metodo: partire da `app/admin/events/menus/import-review/page.tsx` e mantenere separazione Menu Eventi / Menu del Locale
+- prossimo step operativo consigliato: `N.menu.local.public.plan.1`
+- obiettivo: definire pubblicazione e QR del Menu del Locale in modo fail-closed prima di creare pagine pubbliche
+- metodo: partire da `docs/restaurant-menu-local-roadmap-v1.md`, poi leggere `/admin/menu`, API menu e schema `restaurant_menus`
 - dopo: controlli mirati sui file toccati, poi `npm run typecheck`, poi `npm run build`, poi commit/push solo con verde e conferma
-- poi: `N.events.menus.import_review_context_polish.1`
+- poi: `N.events.files.cleanup_job.1`
 - non riaprire sezioni gia chiuse se non c'e un bug reale
 
 ### Istruzione operativa per il prossimo terminale
@@ -225,11 +225,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - verifica cosa esiste gia davvero
 - scegli uno step serio utile e chiudilo end-to-end
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
-- non riaprire `N.arch.1` adesso: il prossimo passo reale e lo splitter DOCX dei menu importati
+- non riaprire `N.arch.1` adesso: il prossimo passo reale e il piano public/QR del Menu del Locale
 - prossimo focus consigliato:
-- `N.events.menus.import_review_context_polish.1`
-- rifinire review Menu Eventi senza confonderla con Menu del Locale
-- tenere protetta la separazione Menu del Locale / Menu Eventi
+- `N.menu.local.public.plan.1`
+- definire pubblicazione/QR fail-closed prima di implementare pubblico
+- tenere protetta la separazione Menu del Locale / Menu Eventi / Preventivi
 - non ampliare davvero le fonti ufficiali prima di una fase dedicata
 - mantenere fail-closed, tenant-safe, deterministic-first
 - non toccare home marketing, routing host-aware, login, middleware o admin salvo richiesta esplicita
@@ -264,7 +264,7 @@ Direzione viva:
 Stato reale da assumere come base:
 - aggiornamento dominante 2026-05-13: File Intelligence reale per Menu Eventi, allegati e Nora widget; questo supera i vecchi focus come prossimo step operativo
 - se ci sono indicazioni storiche successive su memoria/voce/restaurant, tenerle come storico gia chiuso o backlog, non come prossimo step
-- prossimo step reale consigliato: `N.events.menus.import_review_context_polish.1`
+- prossimo step reale consigliato: `N.menu.local.public.plan.1`
 - la pipeline File Intelligence e reale ma non definitiva: DOCX complessi ancora da rifinire, classificazione menu non perfetta, Menu del Locale non ancora runtime completo
 - `N.arch.1` resta fermo volutamente
 - `N.memory.5` ha promosso rischi forti del day context nel grounding operativo

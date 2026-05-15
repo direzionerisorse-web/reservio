@@ -6,6 +6,7 @@
 - Step `N.menu.local.api.hardening.1` chiuso: route dettaglio `/api/admin/menu/[id]`, modifica parziale, archiviazione soft e guard pubblicazione tenant-safe.
 - Step `N.menu.local.import.1` chiuso: API dedicata `POST /api/admin/menu/import` per import Menu del Locale, con storage privato, destinazione `/admin/menu/import-review` e uploader admin collegato.
 - Step `N.menu.local.review.polish.1` chiuso: review Menu del Locale piu coerente, localStorage dedicato con fallback legacy, salvataggio update via `PATCH /api/admin/menu/[id]` e testi visibili meno ibridi.
+- Step collegato `N.events.menus.import_review_context_polish.1` chiuso: la review Menu Eventi non salva carte/listini nei menu eventi, usa localStorage dedicato quando la destinazione e Menu del Locale e mantiene separati file singolo, Excel multi-menu, listini e proposte evento.
 - Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato runtime completo.
 - Esistono gia:
 - pagina admin `/admin/menu`;
@@ -191,8 +192,8 @@ Card consentite:
 9. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- Aprire `N.menu.local.public.plan.1` oppure `N.events.menus.import_review_context_polish.1`.
-- Obiettivo consigliato se si resta sul Menu del Locale: definire pubblicazione/QR fail-closed prima di implementare pubblico.
+- Aprire `N.menu.local.public.plan.1`.
+- Obiettivo consigliato: definire pubblicazione/QR fail-closed prima di implementare pubblico.
 - Non aggiungere migration.
 - Non implementare ancora menu pubblico senza piano publish/slug.
 - Non aprire ancora invio a tutti i reparti.

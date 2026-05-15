@@ -119,6 +119,7 @@ const ACCEPTED_FILE_TYPES = [
 
 const ACCEPTED_FILE_EXTENSIONS = ".pdf,.docx,.xls,.xlsx,.csv,.txt,.md";
 const REVIEW_STORAGE_KEY = "wepax:event-menu-import-review:v1";
+const RESTAURANT_MENU_REVIEW_STORAGE_KEY = "wepax:restaurant-menu-import-review:v1";
 const REVIEW_PAGE_HREF = "/admin/events/menus/import-review";
 const MENU_REVIEW_PAGE_HREF = "/admin/menu/import-review";
 
@@ -314,6 +315,23 @@ function getReviewHref(payload: ImportResponse) {
   );
 }
 
+function getReviewDestination(payload: ImportResponse) {
+  const reviewPayload = payload.reviewPage?.payload;
+
+  if (reviewPayload && typeof reviewPayload === "object") {
+    const destination = safeText(
+      (reviewPayload as { destination?: unknown }).destination,
+      80,
+    );
+
+    if (destination === "restaurant_menu" || destination === "event_menus") {
+      return destination;
+    }
+  }
+
+  return isLocalMenuImport(payload) ? "restaurant_menu" : "event_menus";
+}
+
 function getSourceFile(payload: ImportResponse) {
   const sourceFile = payload.sourceFile;
   const id = safeText(sourceFile?.id, 120);
@@ -429,13 +447,16 @@ function persistReviewPayload(payload: ImportResponse, fileName: string) {
   if (typeof window === "undefined") return "";
 
   const existingHref = getReviewHref(payload);
-  const fallbackHref = isLocalMenuImport(payload)
-    ? MENU_REVIEW_PAGE_HREF
-    : REVIEW_PAGE_HREF;
+  const destination = getReviewDestination(payload);
+  const isRestaurantMenu = destination === "restaurant_menu";
+  const fallbackHref = isRestaurantMenu ? MENU_REVIEW_PAGE_HREF : REVIEW_PAGE_HREF;
+  const storageKey = isRestaurantMenu
+    ? RESTAURANT_MENU_REVIEW_STORAGE_KEY
+    : REVIEW_STORAGE_KEY;
 
   if (payload.reviewPage?.payload) {
     window.localStorage.setItem(
-      REVIEW_STORAGE_KEY,
+      storageKey,
       JSON.stringify(payload.reviewPage.payload),
     );
 
@@ -443,7 +464,7 @@ function persistReviewPayload(payload: ImportResponse, fileName: string) {
   }
 
   const reviewPayload = buildSingleDraftReviewPayload(payload, fileName);
-  window.localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(reviewPayload));
+  window.localStorage.setItem(storageKey, JSON.stringify(reviewPayload));
 
   return fallbackHref;
 }
@@ -574,14 +595,14 @@ export function AssistantWidgetFileAttachButton({
       const reviewHref = persistReviewPayload(cleanPayload, file.name);
       const message = buildSuccessMessage(cleanPayload, file.name);
       const sourceFileId = safeText(cleanPayload.sourceFile?.id, 120);
-      const isLocalMenu = isLocalMenuImport(cleanPayload);
+      const isLocalMenu = getReviewDestination(cleanPayload) === "restaurant_menu";
       const status: NoraFileImportResult["status"] = "warning";
 
       setInlineState({
         status,
         message,
         actionHref: reviewHref || undefined,
-        actionLabel: "Controlla bozza",
+        actionLabel: isLocalMenu ? "Controlla carta" : "Controlla bozza",
       });
 
       publishResult({

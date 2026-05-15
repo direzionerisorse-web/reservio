@@ -55,6 +55,8 @@ const MAX_CANDIDATES = 24;
 const MAX_PREVIEW_ITEMS = 12;
 const MAX_WARNINGS = 12;
 const MAX_MISSING_FIELDS = 12;
+const EVENT_MENU_REVIEW_STORAGE_KEY = "wepax:event-menu-import-review:v1";
+const RESTAURANT_MENU_REVIEW_STORAGE_KEY = "wepax:restaurant-menu-import-review:v1";
 
 function safeText(value: unknown, max = 500): string {
   return String(value ?? "")
@@ -121,7 +123,6 @@ function isServiceMenuCandidate(candidate: ExcelEventMenuDraftCandidate) {
       "caffetteria",
       "listino",
       "prezzi sulle singole voci",
-      "quota unica evento",
       "wine_list",
       "beverage_list",
       "price_list",
@@ -379,7 +380,10 @@ export function buildEventMenuReviewPageOpenInstruction(
 } {
   return {
     href: buildEventMenuReviewPageHref(payload),
-    localStorageKey: "wepax:event-menu-import-review:v1",
+    localStorageKey:
+      payload.destination === "restaurant_menu"
+        ? RESTAURANT_MENU_REVIEW_STORAGE_KEY
+        : EVENT_MENU_REVIEW_STORAGE_KEY,
     localStorageValue: JSON.stringify(payload),
   };
 }
