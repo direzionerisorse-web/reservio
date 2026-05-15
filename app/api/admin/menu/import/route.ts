@@ -58,7 +58,7 @@ type RestaurantFileRow = {
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const BUCKET = "restaurant-files";
-const REVIEW_STORAGE_KEY = "wepax:event-menu-import-review:v1";
+const REVIEW_STORAGE_KEY = "wepax:restaurant-menu-import-review:v1";
 
 function safeText(value: unknown, max = 500) {
   return String(value ?? "")

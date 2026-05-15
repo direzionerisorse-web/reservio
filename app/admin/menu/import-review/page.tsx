@@ -53,7 +53,8 @@ type ImportReviewPayload = {
   } | null;
 };
 
-const IMPORT_STORAGE_KEY = "wepax:event-menu-import-review:v1";
+const IMPORT_STORAGE_KEY = "wepax:restaurant-menu-import-review:v1";
+const LEGACY_IMPORT_STORAGE_KEY = "wepax:event-menu-import-review:v1";
 const DRAFT_STORAGE_KEY = "wepax:restaurant-menu-draft:v1";
 
 const ALLERGENS = [
@@ -333,7 +334,9 @@ function readImportPayload(): ImportReviewPayload | null {
   if (typeof window === "undefined") return null;
 
   try {
-    const raw = window.localStorage.getItem(IMPORT_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(IMPORT_STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_IMPORT_STORAGE_KEY);
     return raw ? (JSON.parse(raw) as ImportReviewPayload) : null;
   } catch {
     return null;
@@ -508,7 +511,7 @@ export default function RestaurantMenuImportReviewPage() {
   const itemLabel = itemLabelForKind(draft.kind);
   const sectionLabel = sectionLabelForKind(draft.kind);
   const addSectionLabel = `Aggiungi ${sectionLabel.toLowerCase()}`;
-  const coverLine = ["Carta in bozza", kindLabel(draft.kind), draft.season]
+  const coverLine = [draft.savedAt ? "Carta salvata" : "Carta da salvare", kindLabel(draft.kind), draft.season]
     .filter(Boolean)
     .join(" · ");
   const totalItems = draft.sections.reduce((sum, section) => sum + section.items.length, 0);
@@ -533,14 +536,14 @@ export default function RestaurantMenuImportReviewPage() {
     },
     {
       icon: Save,
-      title: "Bozza salvata",
+      title: "Carta salvata",
       text: draft.savedAt ? "Modifiche salvate" : "Da salvare",
       active: Boolean(draft.savedAt),
     },
     {
       icon: Printer,
-      title: "Pronta per PDF",
-      text: "Stampa o salva PDF",
+      title: "Pronta per stampa",
+      text: "Stampa o salva in PDF",
       active: totalItems > 0,
     },
   ];
@@ -760,8 +763,12 @@ export default function RestaurantMenuImportReviewPage() {
     setNotice("");
 
     try {
-      const res = await fetch("/api/admin/menu", {
-        method: "POST",
+      const existingMenuId = safeText(draft.id, 120);
+      const endpoint = existingMenuId
+        ? `/api/admin/menu/${encodeURIComponent(existingMenuId)}`
+        : "/api/admin/menu";
+      const res = await fetch(endpoint, {
+        method: existingMenuId ? "PATCH" : "POST",
         cache: "no-store",
         headers: {
           "content-type": "application/json",
@@ -775,12 +782,13 @@ export default function RestaurantMenuImportReviewPage() {
         | null;
 
       if (!res.ok || payload?.ok === false || !payload?.menu?.id) {
-        throw new Error(payload?.error || "Bozza non salvata.");
+        throw new Error(payload?.error || "Carta non salvata.");
       }
 
       const savedDraft = {
         ...nextDraft,
         id: payload.menu.id,
+        status: payload.menu.status || nextDraft.status,
         savedAt: String(payload.menu.savedAt || nextDraft.savedAt),
       };
 
@@ -788,21 +796,21 @@ export default function RestaurantMenuImportReviewPage() {
       setDraft(savedDraft);
       setNotice(
         nextDraft.sourceFileId
-          ? "Bozza salvata nel database e file collegato alla carta."
-          : "Bozza salvata nel database.",
+          ? "Carta salvata e file originale collegato."
+          : "Carta salvata.",
       );
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Bozza non salvata.");
+      setNotice(error instanceof Error ? error.message : "Carta non salvata.");
     } finally {
       setSaveBusy(false);
     }
   }
 
   function cancelDraft() {
-    if (!window.confirm("Annullare questa bozza?")) return;
+    if (!window.confirm("Annullare questa carta?")) return;
     window.localStorage.removeItem(DRAFT_STORAGE_KEY);
     setDraft(buildDraftFromPayload(readImportPayload()));
-    setNotice("Bozza annullata. Non ho salvato modifiche.");
+    setNotice("Carta annullata. Non ho salvato modifiche.");
   }
 
   function printDraft() {
@@ -863,7 +871,7 @@ export default function RestaurantMenuImportReviewPage() {
 
             <div className="rounded-2xl bg-[#191917] p-2 ring-1 ring-stone-700">
               <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
-                PDF e stampa
+                Stampa
               </div>
               <div className="grid gap-2">
                 <button
@@ -872,10 +880,10 @@ export default function RestaurantMenuImportReviewPage() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2c2b28] px-3 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-600 transition hover:bg-[#36342f]"
                 >
                   <Printer className="h-4 w-4" />
-                  Stampa o salva PDF
+                  Stampa o salva in PDF
                 </button>
                 <p className="px-2 text-xs leading-5 text-stone-400">
-                  Per inviarlo al cliente, salva la carta in PDF dal pannello di stampa.
+                  Per condividerla fuori da WePAX, salvala in PDF dal pannello di stampa.
                 </p>
               </div>
             </div>
@@ -1543,7 +1551,7 @@ export default function RestaurantMenuImportReviewPage() {
                       Foto
                     </div>
                     <div className="mt-1 text-xs text-stone-400">
-                      Facoltativa, utile per stampa e invio al cliente.
+                      Facoltativa, utile per stampa e condivisione.
                     </div>
                   </div>
                   <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 hover:bg-white">

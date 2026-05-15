@@ -5,6 +5,7 @@
 - Step `N.menu.local.types.1` chiuso: tipi e normalizzatori condivisi per Menu del Locale creati e collegati a API, lista admin e review.
 - Step `N.menu.local.api.hardening.1` chiuso: route dettaglio `/api/admin/menu/[id]`, modifica parziale, archiviazione soft e guard pubblicazione tenant-safe.
 - Step `N.menu.local.import.1` chiuso: API dedicata `POST /api/admin/menu/import` per import Menu del Locale, con storage privato, destinazione `/admin/menu/import-review` e uploader admin collegato.
+- Step `N.menu.local.review.polish.1` chiuso: review Menu del Locale piu coerente, localStorage dedicato con fallback legacy, salvataggio update via `PATCH /api/admin/menu/[id]` e testi visibili meno ibridi.
 - Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato runtime completo.
 - Esistono gia:
 - pagina admin `/admin/menu`;
@@ -17,6 +18,7 @@
 - normalizzatore condiviso `lib/restaurant-menu/restaurant-menu-normalize.ts` per kind, status, sezioni, voci, allergeni, tag, note, immagini e righe DB.
 - route dettaglio `GET/PATCH/DELETE /api/admin/menu/[id]` con filtro `restaurant_id`, ruoli owner/admin/manager per scrittura, archiviazione soft e pulizia candidati riordino quando la carta viene archiviata.
 - API import dedicata `POST /api/admin/menu/import`, separata semanticamente da menu eventi, con path storage `restaurant_menu_import`, payload review per Menu del Locale e localStorage review esistente.
+- Review Menu del Locale con chiave dedicata `wepax:restaurant-menu-import-review:v1`, fallback alla chiave storica, salvataggio nuovo via `POST /api/admin/menu` e aggiornamento esistente via `PATCH /api/admin/menu/[id]`.
 - Non esistono ancora:
 - pagina pubblica menu/QR;
 - API pubbliche per menu pubblicati;
@@ -68,9 +70,9 @@
 ## Debiti V1 Da Chiudere Prima Di Crescere
 - `sections` ora passa da normalizzatore condiviso; gli errori per casi limite possono essere rifiniti ancora, ma la route dettaglio e presente.
 - La pagina review contiene ancora molta logica client: dopo i tipi condivisi, estrarre solo se serve per ridurre complessita reale.
-- Il salvataggio dalla review usa ancora `POST /api/admin/menu` anche per update: compatibile per V1, ma la route dettaglio ora esiste per update parziali, archiviazione e pubblicazione controllata.
-- Il localStorage della review usa ancora una chiave storica da menu eventi: va mantenuta compatibile, ma va documentata e poi separata con migrazione leggera lato client.
-- La pagina `/admin/menu` riusa l'uploader dei menu eventi con `context="restaurant"`: ponte accettabile ora, ma l'import dedicato Menu del Locale resta step successivo.
+- Il salvataggio dalla review usa `POST /api/admin/menu` per nuove carte e `PATCH /api/admin/menu/[id]` quando aggiorna una carta esistente.
+- Il localStorage della review ha ora chiave dedicata e fallback legacy: lo step futuro potra rimuovere il fallback solo dopo una finestra di stabilizzazione.
+- La pagina `/admin/menu` riusa ancora il componente uploader eventi con `context="restaurant"`, ma chiama la route dedicata Menu del Locale.
 - Non esiste ancora menu pubblico: niente QR/link cliente finche non c'e un publish flow fail-closed.
 
 ## RLS e Tenant Safety
@@ -182,17 +184,17 @@ Card consentite:
 2. `N.menu.local.types.1`: chiuso con tipi e normalizzatori condivisi per `restaurant_menus.sections`.
 3. `N.menu.local.api.hardening.1`: chiuso con route dettaglio, archiviazione soft e publish guard.
 4. `N.menu.local.import.1`: chiuso con API import dedicata Menu del Locale.
-5. `N.menu.local.review.polish.1`: alleggerire review, separare localStorage key, testi da ristoratore.
-6. `N.menu.local.public.1`: menu pubblico/QR solo per carte pubblicate.
+5. `N.menu.local.review.polish.1`: chiuso con review piu coerente, localStorage dedicato e update via route dettaglio.
+6. `N.menu.local.public.plan.1`: definire pubblicazione/QR fail-closed prima di implementare pubblico.
 7. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
 8. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
 9. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- Aprire `N.menu.local.review.polish.1`.
-- Obiettivo: rifinire `/admin/menu/import-review`, separare meglio localStorage key e testi, usare la route dettaglio quando si aggiorna una carta esistente.
+- Aprire `N.menu.local.public.plan.1` oppure `N.events.menus.import_review_context_polish.1`.
+- Obiettivo consigliato se si resta sul Menu del Locale: definire pubblicazione/QR fail-closed prima di implementare pubblico.
 - Non aggiungere migration.
-- Non toccare menu pubblico.
+- Non implementare ancora menu pubblico senza piano publish/slug.
 - Non aprire ancora invio a tutti i reparti.
 
 ## Vincoli Vivi

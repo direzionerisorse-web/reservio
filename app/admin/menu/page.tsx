@@ -22,7 +22,8 @@ import {
 import { useRestaurantStore } from "@/lib/store";
 import { EventMenuImportUploader } from "../events/menus/_components/EventMenuImportUploader";
 
-const IMPORT_STORAGE_KEY = "wepax:event-menu-import-review:v1";
+const IMPORT_STORAGE_KEY = "wepax:restaurant-menu-import-review:v1";
+const LEGACY_IMPORT_STORAGE_KEY = "wepax:event-menu-import-review:v1";
 const DRAFT_STORAGE_KEY = "wepax:restaurant-menu-draft:v1";
 
 type ImportPayload = {
@@ -101,7 +102,7 @@ const QUICK_ACTIONS = [
   },
   {
     title: "PDF e stampa",
-    body: "Apri la bozza per stampare o salvare una carta in PDF.",
+    body: "Apri la carta per stamparla o salvarla in PDF.",
     href: "/admin/menu/import-review",
     icon: Printer,
   },
@@ -126,7 +127,9 @@ export default function AdminMenuPage() {
 
     try {
       const rawDraft = window.localStorage.getItem(DRAFT_STORAGE_KEY);
-      const rawImport = window.localStorage.getItem(IMPORT_STORAGE_KEY);
+      const rawImport =
+        window.localStorage.getItem(IMPORT_STORAGE_KEY) ||
+        window.localStorage.getItem(LEGACY_IMPORT_STORAGE_KEY);
       setSavedDraft(rawDraft ? normalizeRestaurantMenuDraft(JSON.parse(rawDraft)) : null);
       setLastImport(rawImport ? (JSON.parse(rawImport) as ImportPayload) : null);
     } catch {
@@ -245,7 +248,7 @@ export default function AdminMenuPage() {
               </h1>
               <p className="mt-3 max-w-3xl text-sm leading-6 text-stone-400 md:text-base">
                 Da qui prepari le carte del locale: Nora legge i file, propone
-                una bozza, tu confermi e poi stampi o invii. I menu eventi
+                una carta da controllare, tu confermi e poi stampi o invii. I menu eventi
                 restano separati.
               </p>
             </div>
@@ -264,7 +267,7 @@ export default function AdminMenuPage() {
                   {savedMenusCount}
                 </div>
                 <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">
-                  bozza
+                  carte
                 </div>
               </div>
               <div className="rounded-xl bg-[#242421] px-3 py-2 ring-1 ring-stone-700">
@@ -373,7 +376,7 @@ export default function AdminMenuPage() {
                           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                             <div className="min-w-0">
                               <h2 className="truncate text-xl font-semibold text-stone-50">
-                                {menu.name || "Carta in bozza"}
+                                {menu.name || "Carta da controllare"}
                               </h2>
                               <p className="mt-2 text-sm leading-6 text-stone-400">
                                 {[menu.season, `${count} ${count === 1 ? "voce" : "voci"}`, savedAt]
@@ -403,7 +406,7 @@ export default function AdminMenuPage() {
                 ) : (
                   <>
                     <h2 className="mt-3 text-2xl font-semibold text-stone-50">
-                      Nessuna bozza salvata
+                      Nessuna carta salvata
                     </h2>
                     <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-400">
                       Importa un file o crea una carta a mano. La revisione resta

@@ -117,8 +117,8 @@
 - Splitter righe menu rafforzato su testo normalizzato da DOCX/PDF/TXT ed Excel: sezioni piu ampie, prezzi anche senza euro, allergeni collegati alla voce, legenda allergeni/coperto fuori dagli articoli e riportati in note.
 
 ## File Intelligence - Priorita Aperte
-- Priorita 1 `N.menu.local.review.polish.1`: rifinire `/admin/menu/import-review`, separare meglio localStorage key e testi, usare route dettaglio per update carta esistente.
-- Priorita 2 `N.events.menus.import_review_context_polish.1`: rifinire `app/admin/events/menus/import-review/page.tsx` con testi diversi per file singolo, Excel multi-menu, menu a la carte/listino e menu eventi; niente "Revisione grande pronta" per file singolo; niente prezzo adulto/bambino per menu a la carte; linguaggio da ristoratore; nessun termine tecnico.
+- Priorita 1 `N.events.menus.import_review_context_polish.1`: rifinire `app/admin/events/menus/import-review/page.tsx` con testi diversi per file singolo, Excel multi-menu, menu a la carte/listino e menu eventi; niente "Revisione grande pronta" per file singolo; niente prezzo adulto/bambino per menu a la carte; linguaggio da ristoratore; nessun termine tecnico.
+- Priorita 2 `N.menu.local.public.plan.1`: definire pubblicazione/QR fail-closed del Menu del Locale prima di implementare pagine pubbliche.
 - Priorita 3 `N.events.files.cleanup_job.1`: creare job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, con `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`; batch piccolo, solo temporary scaduti, non tocca attached/archived, report finale.
 - Priorita 4 `N.events.files.cleanup_ui.1`: aggiungere UI dryRun/pulizia temporanei scaduti su `/admin/events/files`, solo owner/admin/manager.
 - Priorita 5 `N.events.menus.import.use_for_quote.1`: usare menu importato per preventivo cliente/event inquiry.
@@ -144,12 +144,13 @@
 - Stato `N.menu.local.types.1`: chiuso con `lib/restaurant-menu/restaurant-menu-normalize.ts`, tipi condivisi e normalizzazione collegata a `GET/POST /api/admin/menu`, `/admin/menu` e `/admin/menu/import-review`.
 - Stato `N.menu.local.api.hardening.1`: chiuso con `GET/PATCH/DELETE /api/admin/menu/[id]`, modifica parziale, archiviazione soft, publish guard, pulizia candidati riordino su archivio.
 - Stato `N.menu.local.import.1`: chiuso con `POST /api/admin/menu/import`, storage privato con path `restaurant_menu_import`, payload review verso `/admin/menu/import-review` e uploader Menu del Locale collegato alla route dedicata.
+- Stato `N.menu.local.review.polish.1`: chiuso con localStorage dedicato `wepax:restaurant-menu-import-review:v1`, fallback legacy, testi piu coerenti e update via `PATCH /api/admin/menu/[id]`.
 - Stato reale: esistono `/admin/menu`, `/admin/menu/import-review`, `GET/POST /api/admin/menu`, `GET/PATCH/DELETE /api/admin/menu/[id]`, `POST /api/admin/menu/import`, migration `restaurant_menus` con `sections` JSONB, `linked_type=restaurant_menu` per `restaurant_files`, normalizzatore condiviso e primo bridge candidati riordino. Non esistono ancora public menu/QR, archiviazione UI completa e workflow Nora completo di salvataggio confermato.
 - Benchmark prodotto `N.menu.local.product_benchmark.1`: usare Menumal e prodotti simili solo come ispirazione di pattern, senza copiare UI, testi, brand, codice, naming o struttura visiva.
 - Pattern utili da tradurre in WePAX: menu aggiornabile in tempo reale, QR pubblico, link condivisibile, foto piatti, allergeni strutturati, lingue/traduzioni, sezioni multiple, disponibilita piatti, nascondi/mostra voce, prezzi multipli, varianti, stampa, stagionalita, pranzo/cena/asporto, carta vini, carta cocktail, caffetteria, dessert, menu bambini e modifiche rapide via Nora.
 - Decisione V1: mantenere per ora `restaurant_menus.sections` JSONB come modello editoriale, rafforzandolo con tipi, normalizzatori e validazione profonda prima di nuove migration.
-- Prossimo blocco serio `N.menu.local.review.polish.1`: rifinire la review del Menu del Locale dopo l'import dedicato.
-- Regola dello step review polish: nessuna migration, nessun menu pubblico, nessun refactor distruttivo.
+- Prossimo blocco serio consigliato se si resta su File Intelligence: `N.events.menus.import_review_context_polish.1`.
+- Prossimo blocco Menu del Locale: `N.menu.local.public.plan.1`, solo piano publish/QR fail-closed prima del runtime pubblico.
 - WePAX deve poter gestire il menu reale del locale separato dai menu eventi.
 - Tipologie da supportare: menu a la carte, carta vini, carta cocktail, aperitivi, buffet, tapas, taglieri, stuzzichini, finger food, caffetteria, dessert, gelateria, pizzeria, sushi, burger/street food, fine dining, degustazioni, menu bambini, listini stagionali, menu pranzo, menu cena, delivery/asporto.
 - Flusso futuro: Nora legge file -> classifica come menu del locale/carta vini/cocktail/eventi/preventivo -> se menu del locale apre `/admin/menu/import-review` e salva in `restaurant_menus` solo dopo conferma -> se menu eventi apre `/admin/events/menus/import-review` e salva in `restaurant_event_menus` -> se preventivo apre builder preventivo/event inquiry.
@@ -157,7 +158,7 @@
 - Card future: `Salva nel menu del locale`, `Apri revisione menu`, `Tieni come listino`, `Usa per preventivo evento`, `Annulla`.
 - Il modulo deve separare menu del locale, menu eventi, menu personalizzati, preventivi, listini e allegati.
 - Tabelle future possibili V2: `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`, `restaurant_menu_publications`.
-- Primo step implementativo consigliato: `N.menu.local.review.polish.1`, poi event import context polish.
+- Primo step implementativo consigliato: `N.events.menus.import_review_context_polish.1`, oppure `N.menu.local.public.plan.1` se si vuole restare sul Menu del Locale.
 - Backlog riordini separato, non da aprire ora: `N.reorders.department_referents.bulk_dispatch.1`, per preparare/inviare i link a tutti i reparti con referenti configurabili.
 
 ## Backlog Strategico Fonti Ufficiali
