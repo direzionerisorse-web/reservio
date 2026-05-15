@@ -5,7 +5,10 @@ import type {
   NormalizeRestaurantExcelResult,
 } from "./normalize-restaurant-excel.server";
 import type { ParsedRestaurantFile } from "./parse-restaurant-file.server";
-import { extractRestaurantMenuLinesFromText } from "./extract-restaurant-menu-lines.server";
+import {
+  extractRestaurantMenuLineDetailsFromText,
+  extractRestaurantMenuLinesFromText,
+} from "./extract-restaurant-menu-lines.server";
 
 export type ExtractedEventMenuSection = {
   title: string;
@@ -1287,7 +1290,7 @@ function looksLikeUsefulItemInSection(line: string, sectionTitle: string): boole
 function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
   const sections: ExtractedEventMenuSection[] = [];
   let currentSection: ExtractedEventMenuSection | null = null;
-  const structuredLines = extractRestaurantMenuLinesFromText(text);
+  const structuredLines = extractRestaurantMenuLineDetailsFromText(text).items;
 
   for (const menuLine of structuredLines) {
     const title = safeText(menuLine.sectionTitle, 80) || "Portate";
@@ -1420,20 +1423,37 @@ function extractSectionsFromExcelCandidate(
 
   for (const row of candidate.rows.slice(0, MAX_ITEMS)) {
     const rawItem = rowValue(row, descriptionHeaders);
-    if (!looksLikeUsefulMenuItem(rawItem)) continue;
-
-    const item = cleanMenuItemLine(rawItem);
-    if (!item) continue;
-
     const sectionFromColumn = rowValue(row, sectionHeaders);
     const packageFromColumn = rowValue(row, packageHeaders);
-
-    const title =
+    const price = extractPriceFromRow(row, candidate.signals.priceColumns);
+    const baseTitle =
       safeText(sectionFromColumn, 80) ||
       safeText(packageFromColumn, 80) ||
-      SECTION_ALIASES.find((section) => hasAny(item, section.hints))?.title ||
+      SECTION_ALIASES.find((section) => hasAny(rawItem, section.hints))?.title ||
       "Portate";
 
+    const normalizedLines = extractRestaurantMenuLinesFromText(
+      [baseTitle, rawItem, price != null ? `${price} €` : ""]
+        .filter(Boolean)
+        .join(" "),
+    );
+
+    const normalizedItem = normalizedLines[0];
+    const item = normalizedItem
+      ? [
+          cleanMenuItemLine(normalizedItem.name),
+          normalizedItem.price != null
+            ? `${normalizedItem.price.toFixed(2).replace(".", ",")} €`
+            : "",
+          allergenIconsFromLabels(normalizedItem.allergens),
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : cleanMenuItemLine(rawItem);
+
+    if (!item || (!normalizedItem && !looksLikeUsefulMenuItem(rawItem))) continue;
+
+    const title = normalizedItem?.sectionTitle || baseTitle;
     const existing = sections.get(title) ?? [];
     existing.push(item);
     sections.set(title, existing);
@@ -1556,6 +1576,7 @@ function buildNotes(args: {
   sections: ExtractedEventMenuSection[];
 }): string {
   const notes: string[] = [];
+  const menuLineDetails = extractRestaurantMenuLineDetailsFromText(args.text);
 
   notes.push(args.classification.reason);
 
@@ -1583,6 +1604,20 @@ function buildNotes(args: {
 
   if (conditionLines.length) {
     notes.push(`Dal file: ${uniqueStrings(conditionLines, 10).join(" · ")}`);
+  }
+
+  if (menuLineDetails.notes.length) {
+    notes.push(`Note di servizio: ${uniqueStrings(menuLineDetails.notes, 8).join(" · ")}`);
+  }
+
+  const ignoredAllergenLegendCount = menuLineDetails.ignored.filter(
+    (item) => item.reason === "allergen_legend",
+  ).length;
+
+  if (ignoredAllergenLegendCount > 0) {
+    notes.push(
+      "Legenda allergeni letta come nota di supporto, non come voce menu.",
+    );
   }
 
   const sectionNames = args.sections.map((section) => section.title);

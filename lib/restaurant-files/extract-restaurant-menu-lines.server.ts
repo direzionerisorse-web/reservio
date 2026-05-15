@@ -7,6 +7,15 @@ export type RestaurantMenuLineItem = {
   raw: string;
 };
 
+export type RestaurantMenuLineExtraction = {
+  items: RestaurantMenuLineItem[];
+  notes: string[];
+  ignored: Array<{
+    reason: "allergen_legend" | "cover_charge" | "noise";
+    raw: string;
+  }>;
+};
+
 const MAX_TEXT_CHARS = 80_000;
 const MAX_MENU_LINES = 240;
 
@@ -21,7 +30,47 @@ const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
   },
   {
     title: "Antipasti",
-    hints: ["antipasti di mare", "antipasti di terra", "antipasti", "antipasto"],
+    hints: [
+      "antipasti di mare",
+      "antipasti di terra",
+      "antipasti",
+      "antipasto",
+      "starter",
+      "starters",
+      "aperitivo",
+      "aperitivi",
+      "stuzzichini",
+      "sfizi",
+      "finger food",
+    ],
+  },
+  {
+    title: "Taglieri e Condivisione",
+    hints: [
+      "taglieri",
+      "tagliere",
+      "salumi",
+      "formaggi",
+      "sharing",
+      "condivisione",
+      "da condividere",
+    ],
+  },
+  {
+    title: "Buffet",
+    hints: [
+      "buffet",
+      "isole buffet",
+      "isola buffet",
+      "buffet freddo",
+      "buffet caldo",
+      "apericena",
+      "coffee break",
+    ],
+  },
+  {
+    title: "Tapas e Assaggi",
+    hints: ["tapas", "assaggi", "assaggini", "cicchetti", "pinchos", "bocconi"],
   },
   {
     title: "Primi",
@@ -67,11 +116,35 @@ const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
   },
   {
     title: "Pizzeria",
-    hints: ["pizzeria", "pizze", "pizza"],
+    hints: ["pizzeria", "pizze", "pizza", "pinse", "pinsa", "focacce", "focaccia"],
+  },
+  {
+    title: "Burger e Street Food",
+    hints: ["burger", "hamburger", "panini", "panino", "sandwich", "street food"],
+  },
+  {
+    title: "Sushi e Crudi",
+    hints: ["sushi", "sashimi", "nigiri", "uramaki", "poke", "pokè", "crudi"],
+  },
+  {
+    title: "Vegetariano e Vegano",
+    hints: ["vegetariano", "vegetariana", "vegano", "vegana", "vegan"],
   },
   {
     title: "Menu Bambini",
     hints: ["menu bambini", "menù bambini", "bambini", "bimbi"],
+  },
+  {
+    title: "Condizioni",
+    hints: [
+      "condizioni",
+      "servizio",
+      "coperto",
+      "allergeni",
+      "intolleranze",
+      "surgelati",
+      "congelati",
+    ],
   },
 ];
 
@@ -114,6 +187,66 @@ const ALLERGEN_WORDS: Array<{ label: string; pattern: RegExp }> = [
   { label: "agrumi", pattern: /\bagrumi?\b|\barancia\b|\blimone\b/i },
 ];
 
+const MENU_WORD_HINTS = [
+  "insalata",
+  "zuppa",
+  "vellutata",
+  "polpo",
+  "cozze",
+  "vongole",
+  "ostriche",
+  "gamberi",
+  "scampi",
+  "astice",
+  "calamari",
+  "seppia",
+  "tonno",
+  "salmone",
+  "branzino",
+  "orata",
+  "frittura",
+  "grigliata",
+  "tartare",
+  "carpaccio",
+  "crostini",
+  "tagliere",
+  "salumi",
+  "formaggi",
+  "fregola",
+  "spaghetti",
+  "linguine",
+  "trofie",
+  "ravioli",
+  "gnocchi",
+  "risotto",
+  "lasagna",
+  "tagliata",
+  "filetto",
+  "costata",
+  "pollo",
+  "agnello",
+  "verdure",
+  "patate",
+  "pizza",
+  "burger",
+  "sushi",
+  "dessert",
+  "tiramisu",
+  "tiramisù",
+  "cheesecake",
+  "panna cotta",
+  "vino",
+  "vermentino",
+  "cannonau",
+  "costamolino",
+  "sastreria",
+  "karmis",
+  "birra",
+  "cocktail",
+  "spritz",
+  "negroni",
+];
+
 function safeText(value: unknown, max = 800): string {
   return String(value ?? "")
     .split(String.fromCharCode(0))
@@ -146,6 +279,16 @@ function normalizeForSearch(value: unknown): string {
     .replace(/[^\p{L}\p{N}€%.,]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function hasAnyHint(value: unknown, hints: string[]): boolean {
+  const normalized = normalizeForSearch(value);
+  if (!normalized) return false;
+
+  return hints.some((hint) => {
+    const normalizedHint = normalizeForSearch(hint);
+    return normalizedHint ? normalized.includes(normalizedHint) : false;
+  });
 }
 
 function parseMenuPrice(value: unknown): number | null {
@@ -181,8 +324,34 @@ function isNoiseLine(value: unknown): boolean {
     normalized.includes("privacy") ||
     normalized.includes("partita iva") ||
     normalized.includes("p iva") ||
-    normalized.includes("codice fiscale")
+    normalized.includes("codice fiscale") ||
+    normalized.includes("seguici su") ||
+    normalized.includes("instagram") ||
+    normalized.includes("facebook")
   );
+}
+
+function isAllergenLegendLine(value: unknown): boolean {
+  const normalized = normalizeForSearch(value);
+  if (!normalized) return false;
+
+  if (
+    normalized.includes("legenda allergeni") ||
+    normalized.includes("elenco allergeni") ||
+    normalized.includes("allergeni presenti") ||
+    normalized.includes("informazioni sugli allergeni")
+  ) {
+    return true;
+  }
+
+  const allergenMatches = ALLERGEN_WORDS.filter((item) =>
+    item.pattern.test(String(value ?? "")),
+  ).length;
+  const hasNumericLegend = /(?:^|\s)\d{1,2}\s*[-.)]?\s*[a-zà-ù]/i.test(
+    String(value ?? ""),
+  );
+
+  return allergenMatches >= 3 && (hasNumericLegend || normalized.length < 180);
 }
 
 function isCoverChargeLine(value: unknown): boolean {
@@ -192,6 +361,15 @@ function isCoverChargeLine(value: unknown): boolean {
     normalized.includes("servizio e coperto") ||
     normalized.includes("servizio incluso")
   );
+}
+
+function ignoredReasonForLine(
+  value: unknown,
+): RestaurantMenuLineExtraction["ignored"][number]["reason"] | null {
+  if (isAllergenLegendLine(value)) return "allergen_legend";
+  if (isCoverChargeLine(value)) return "cover_charge";
+  if (isNoiseLine(value)) return "noise";
+  return null;
 }
 
 function detectSectionTitle(value: unknown): string | null {
@@ -261,19 +439,80 @@ function collectAllergens(value: unknown): string[] {
 }
 
 function cleanName(value: unknown): string {
-  return safeText(repairCompactMenuText(value), 280)
+  let text = safeText(repairCompactMenuText(value), 280);
+
+  text = text.replace(/\(([^)]*)\)/g, (full, inner) => {
+    const allergenCount = ALLERGEN_WORDS.filter((item) =>
+      item.pattern.test(String(inner || "")),
+    ).length;
+    return allergenCount > 0 ? "" : full;
+  });
+
+  return text
     .replace(/^[•\-–—·|/\\]+\s*/g, "")
     .replace(/^[🍴📋]\s*/gu, "")
     .replace(/\s+\*+$/g, "")
     .replace(/\s*(?:[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]\s*)+$/gu, "")
+    .replace(
+      /\s*(?:glutine|latte|lattosio|uova?|pesce|crostacei|molluschi|frutta a guscio|frutta secca|sedano|soia|senape|sesamo|solfiti|lupini|arachidi|agrumi)(?:\s*[,;/]\s*(?:glutine|latte|lattosio|uova?|pesce|crostacei|molluschi|frutta a guscio|frutta secca|sedano|soia|senape|sesamo|solfiti|lupini|arachidi|agrumi))*\s*$/i,
+      "",
+    )
     .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\s*(?:€|euro|eur)?\s*$/i, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
 
+function looksLikeMenuName(value: unknown, sectionTitle: string, price: number | null): boolean {
+  const name = safeText(value, 280);
+  const normalized = normalizeForSearch(name);
+  if (!name || !normalized || !/\p{L}/u.test(name)) return false;
+
+  const words = normalized.split(" ").filter(Boolean);
+  if (words.length > 24) return false;
+
+  if (price != null) return true;
+  if (hasAnyHint(name, MENU_WORD_HINTS)) return true;
+
+  return [
+    "Vini",
+    "Bevande",
+    "Cocktail e Aperitivi",
+    "Dessert",
+    "Contorni",
+    "Taglieri e Condivisione",
+    "Pizzeria",
+    "Sushi e Crudi",
+    "Buffet",
+    "Tapas e Assaggi",
+  ].includes(sectionTitle);
+}
+
 function splitIntoCandidateSegments(value: unknown): string[] {
   const line = safeText(repairCompactMenuText(value), 1800);
   if (!line) return [];
+
+  const explicitParts = line
+    .split(/\s{2,}|\t+|\s+\|\s+/g)
+    .map((part) => safeText(part, 900))
+    .filter(Boolean);
+
+  if (explicitParts.length > 1) {
+    const rebuilt: string[] = [];
+    let pending = "";
+
+    for (const part of explicitParts) {
+      const next = pending ? `${pending} ${part}` : part;
+      if (parseMenuPrice(next) != null || detectSectionTitle(next)) {
+        rebuilt.push(next);
+        pending = "";
+      } else {
+        pending = next;
+      }
+    }
+
+    if (pending) rebuilt.push(pending);
+    if (rebuilt.length > 1) return rebuilt;
+  }
 
   const priceMatches = Array.from(
     line.matchAll(
@@ -320,7 +559,7 @@ function normalizeSegment(
   segment: string,
   currentSectionTitle: string,
 ): { item: RestaurantMenuLineItem | null; sectionTitle: string } {
-  if (isNoiseLine(segment) || isCoverChargeLine(segment)) {
+  if (ignoredReasonForLine(segment)) {
     return { item: null, sectionTitle: currentSectionTitle };
   }
 
@@ -344,11 +583,7 @@ function normalizeSegment(
   const price = parseMenuPrice(segment);
   const name = cleanName(rawName);
 
-  if (!name || name.length < 2 || !/\p{L}/u.test(name)) {
-    return { item: null, sectionTitle };
-  }
-
-  if (price == null && name.split(" ").length < 2) {
+  if (!looksLikeMenuName(name, sectionTitle, price)) {
     return { item: null, sectionTitle };
   }
 
@@ -365,9 +600,17 @@ function normalizeSegment(
   };
 }
 
-export function extractRestaurantMenuLinesFromText(
+function pushUniqueNote(notes: string[], note: string) {
+  const clean = safeText(note, 300);
+  if (!clean) return;
+  const key = normalizeForSearch(clean);
+  if (!key || notes.some((item) => normalizeForSearch(item) === key)) return;
+  notes.push(clean);
+}
+
+export function extractRestaurantMenuLineDetailsFromText(
   text: string,
-): RestaurantMenuLineItem[] {
+): RestaurantMenuLineExtraction {
   const rows = repairCompactMenuText(String(text || ""))
     .slice(0, MAX_TEXT_CHARS)
     .replace(/\r/g, "\n")
@@ -376,15 +619,25 @@ export function extractRestaurantMenuLinesFromText(
     .filter(Boolean);
 
   const items: RestaurantMenuLineItem[] = [];
+  const notes: string[] = [];
+  const ignored: RestaurantMenuLineExtraction["ignored"] = [];
   const seen = new Set<string>();
   let sectionTitle = "Portate";
 
   for (const row of rows) {
-    if (isNoiseLine(row)) continue;
+    const ignoredReason = ignoredReasonForLine(row);
+    if (ignoredReason) {
+      ignored.push({ reason: ignoredReason, raw: safeText(row, 400) });
+      if (ignoredReason === "cover_charge") {
+        pushUniqueNote(notes, safeText(row, 300));
+      }
+      continue;
+    }
 
     const rowSection = detectSectionTitle(row);
     if (rowSection && parseMenuPrice(row) == null) {
       sectionTitle = rowSection;
+      if (rowSection === "Condizioni") pushUniqueNote(notes, safeText(row, 300));
       continue;
     }
 
@@ -403,9 +656,17 @@ export function extractRestaurantMenuLinesFromText(
       seen.add(key);
       items.push(normalized.item);
 
-      if (items.length >= MAX_MENU_LINES) return items;
+      if (items.length >= MAX_MENU_LINES) {
+        return { items, notes, ignored };
+      }
     }
   }
 
-  return items;
+  return { items, notes, ignored };
+}
+
+export function extractRestaurantMenuLinesFromText(
+  text: string,
+): RestaurantMenuLineItem[] {
+  return extractRestaurantMenuLineDetailsFromText(text).items;
 }
