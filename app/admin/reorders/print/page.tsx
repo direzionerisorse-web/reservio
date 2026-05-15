@@ -178,6 +178,13 @@ function firstUsefulDate(row: DeliveryRow, reply: ReplyMeta | null): string | nu
   );
 }
 
+function toLocalDateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, "0");
+  const day = `${date.getDate()}`.padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function startOfDayMs(dateValue: string) {
   if (!dateValue) return null;
   const d = new Date(`${dateValue}T00:00:00`);
@@ -247,6 +254,9 @@ export default function ReordersPrintPage() {
   const rawMode = sp.get("mode");
   const mode =
     rawMode === "purchase" ? "purchase" : rawMode === "article" ? "article" : "history";
+  const todayInputValue = useMemo(() => toLocalDateInputValue(new Date()), []);
+  const effectiveDateFrom = mode === "purchase" ? todayInputValue : dateFrom;
+  const effectiveDateTo = mode === "purchase" ? todayInputValue : dateTo;
 
   const [loading, setLoading] = useState(true);
   const [restaurantName, setRestaurantName] = useState("");
@@ -507,8 +517,8 @@ html, body { background: #ffffff !important; }
 
   const filteredDeliveries = useMemo(() => {
     const search = safeStr(searchText).toLowerCase();
-    const fromMs = startOfDayMs(dateFrom);
-    const toMs = endOfDayMs(dateTo);
+    const fromMs = startOfDayMs(effectiveDateFrom);
+    const toMs = endOfDayMs(effectiveDateTo);
 
     return deliveries.filter((row) => {
       if (departmentId !== "all" && row.department_id !== departmentId) {
@@ -517,7 +527,8 @@ html, body { background: #ffffff !important; }
 
       const reply = normalizeReply(row.meta);
       const audience = deliveryAudience(row.meta, row.department_name);
-      const referenceDate = firstUsefulDate(row, reply);
+      const referenceDate =
+        mode === "purchase" ? reply?.submitted_at || row.updated_at || null : firstUsefulDate(row, reply);
       const referenceMs = referenceDate ? new Date(referenceDate).getTime() : NaN;
 
       if (fromMs !== null) {
@@ -550,7 +561,7 @@ html, body { background: #ffffff !important; }
 
       return haystack.includes(search);
     });
-  }, [deliveries, departmentId, searchText, dateFrom, dateTo]);
+  }, [deliveries, departmentId, searchText, effectiveDateFrom, effectiveDateTo, mode]);
 
   const stats = useMemo(() => {
     return filteredDeliveries.reduce(
@@ -797,10 +808,10 @@ html, body { background: #ffffff !important; }
     params.set("mode", "purchase");
     if (departmentId !== "all") params.set("department", departmentId);
     if (safeStr(searchText)) params.set("q", safeStr(searchText));
-    if (dateFrom) params.set("from", dateFrom);
-    if (dateTo) params.set("to", dateTo);
+    params.set("from", effectiveDateFrom);
+    params.set("to", effectiveDateTo);
     return `/admin/reorders/print?${params.toString()}`;
-  }, [departmentId, searchText, dateFrom, dateTo]);
+  }, [departmentId, searchText, effectiveDateFrom, effectiveDateTo]);
 
   const articleHref = useMemo(() => {
     const params = new URLSearchParams();
@@ -870,7 +881,7 @@ html, body { background: #ffffff !important; }
           <div className="ml-auto text-xs text-slate-500">
             A4 ·{" "}
             {mode === "purchase"
-              ? "Foglio acquisti consolidato"
+              ? "Foglio acquisti di oggi"
               : mode === "article"
                 ? "Storico per articolo"
                 : "Storico riordini"}
@@ -890,7 +901,7 @@ html, body { background: #ffffff !important; }
               <div>
                 <h1 className="h1">
                   {mode === "purchase"
-                    ? "Foglio acquisti consolidato"
+                    ? "Foglio acquisti di oggi"
                     : mode === "article"
                       ? "Storico per articolo"
                       : "Storico riordini reparti"}
@@ -978,8 +989,8 @@ html, body { background: #ffffff !important; }
                 <div className="filterBox">
                   <div className="label">Periodo</div>
                   <div className="value">
-                    {dateFrom ? fmtDateOnly(dateFrom) : "Inizio libero"}{"\n"}
-                    {dateTo ? fmtDateOnly(dateTo) : "Fine libera"}
+                    {mode === "purchase" ? fmtDateOnly(effectiveDateFrom) : dateFrom ? fmtDateOnly(dateFrom) : "Inizio libero"}{"\n"}
+                    {mode === "purchase" ? fmtDateOnly(effectiveDateTo) : dateTo ? fmtDateOnly(dateTo) : "Fine libera"}
                   </div>
                 </div>
               </div>
@@ -1197,7 +1208,7 @@ html, body { background: #ffffff !important; }
               <div>
                 WePAX ·{" "}
                 {mode === "purchase"
-                  ? "Foglio acquisti consolidato"
+                  ? "Foglio acquisti di oggi"
                   : mode === "article"
                     ? "Storico per articolo"
                     : "Riordino reparti"}

@@ -14,6 +14,7 @@ import {
   Search,
   CalendarRange,
   X,
+  ChevronDown,
   ShoppingCart,
   FileText,
   SendHorizonal,
@@ -127,6 +128,23 @@ type DepartmentReturnRow = {
   submittedAt: string | null;
 };
 
+type PurchaseRequest = {
+  id: string;
+  qty: string;
+  departmentName: string;
+  staffName: string | null;
+};
+
+type PurchaseItem = {
+  id: string;
+  category: string;
+  article: string;
+  qty: string;
+  departments: string[];
+  people: string[];
+  requests: PurchaseRequest[];
+};
+
 const REORDER_CATEGORY_ORDER = [
   "Freschi e latticini",
   "Frutta e verdura",
@@ -138,8 +156,117 @@ const REORDER_CATEGORY_ORDER = [
   "Aggiunti dal reparto",
 ] as const;
 
+const REORDER_CATEGORY_STYLES: Record<
+  string,
+  { label: string; icon: string; dot: string; bg: string; border: string; text: string }
+> = {
+  "Freschi e latticini": {
+    label: "Latticini",
+    icon: "🧀",
+    dot: "bg-amber-300",
+    bg: "bg-amber-500/10",
+    border: "border-amber-500/25",
+    text: "text-amber-100",
+  },
+  "Frutta e verdura": {
+    label: "Verdure & Ortofrutta",
+    icon: "🥦",
+    dot: "bg-lime-300",
+    bg: "bg-lime-500/10",
+    border: "border-lime-500/25",
+    text: "text-lime-100",
+  },
+  Carni: {
+    label: "Carne",
+    icon: "🥩",
+    dot: "bg-rose-300",
+    bg: "bg-rose-500/10",
+    border: "border-rose-500/25",
+    text: "text-rose-100",
+  },
+  Pesce: {
+    label: "Pesce",
+    icon: "🐟",
+    dot: "bg-sky-300",
+    bg: "bg-sky-500/10",
+    border: "border-sky-500/25",
+    text: "text-sky-100",
+  },
+  "Secchi e dispensa": {
+    label: "Secchi & Dispensa",
+    icon: "🌾",
+    dot: "bg-violet-300",
+    bg: "bg-violet-500/10",
+    border: "border-violet-500/25",
+    text: "text-violet-100",
+  },
+  "Bar e bevande": {
+    label: "Bevande & Alcolici",
+    icon: "🍺",
+    dot: "bg-cyan-300",
+    bg: "bg-cyan-500/10",
+    border: "border-cyan-500/25",
+    text: "text-cyan-100",
+  },
+  "Materiale di consumo": {
+    label: "Pulizia & Igiene",
+    icon: "🧹",
+    dot: "bg-emerald-300",
+    bg: "bg-emerald-500/10",
+    border: "border-emerald-500/25",
+    text: "text-emerald-100",
+  },
+  "Aggiunti dal reparto": {
+    label: "Altro",
+    icon: "📦",
+    dot: "bg-slate-300",
+    bg: "bg-slate-500/10",
+    border: "border-slate-500/25",
+    text: "text-slate-100",
+  },
+};
+
 function safeStr(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function normalizePurchaseName(value: string) {
+  return safeStr(value)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function parseQuantity(value: string) {
+  const clean = safeStr(value).toLowerCase().replace(",", ".");
+  const match = clean.match(/^(\d+(?:\.\d+)?)\s*([a-zà-ù%]+)?$/i);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount)) return null;
+  return { amount, unit: safeStr(match[2]) };
+}
+
+function summarizeQuantities(values: string[]) {
+  const cleanValues = values.map(safeStr).filter(Boolean);
+  if (!cleanValues.length) return "—";
+
+  const parsed = cleanValues.map(parseQuantity);
+  const allParsed = parsed.every(Boolean);
+  const firstUnit = parsed[0]?.unit ?? "";
+  const sameUnit = parsed.every((item) => item?.unit === firstUnit);
+
+  if (allParsed && sameUnit) {
+    const total = parsed.reduce((sum, item) => sum + (item?.amount ?? 0), 0);
+    const formatted = Number.isInteger(total)
+      ? String(total)
+      : total.toLocaleString("it-IT", { maximumFractionDigits: 2 });
+    return firstUnit ? `${formatted} ${firstUnit}` : formatted;
+  }
+
+  return cleanValues.join(" + ");
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -393,6 +520,17 @@ export default function ReordersPage() {
   const [activeTab, setActiveTab] = useState<ReorderTab>("draft");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [purchaseSearch, setPurchaseSearch] = useState("");
+  const [purchaseDepartmentFilter, setPurchaseDepartmentFilter] = useState("all");
+  const [purchaseCategoryFilter, setPurchaseCategoryFilter] = useState("all");
+  const [purchaseChecked, setPurchaseChecked] = useState<Record<string, boolean>>({});
+  const [purchaseNotes, setPurchaseNotes] = useState<Record<string, string>>({});
+  const [purchaseOpenCategories, setPurchaseOpenCategories] = useState<Record<string, boolean>>(
+    () =>
+      Object.fromEntries(
+        REORDER_CATEGORY_ORDER.map((category) => [category, true]),
+      ) as Record<string, boolean>,
+  );
 
   const openAssistant = useCallback((prefill: string) => {
     if (typeof window === "undefined") return;
@@ -757,9 +895,43 @@ export default function ReordersPage() {
     });
   }
 
-  function addPurchaseRowToDraft(row: PurchaseRow) {
-    addLineToDraft(row.departmentId, row.article, row.qty);
+  function addPurchaseItemToDraft(item: PurchaseItem) {
+    item.requests.forEach((request) => {
+      const department = departments.find((dept) => dept.name === request.departmentName);
+      addLineToDraft(department?.id || null, item.article, request.qty);
+    });
     setActiveTab("draft");
+  }
+
+  function togglePurchaseChecked(itemId: string) {
+    setPurchaseChecked((current) => ({ ...current, [itemId]: !current[itemId] }));
+  }
+
+  function togglePurchaseCategory(category: string) {
+    setPurchaseOpenCategories((current) => ({
+      ...current,
+      [category]: !(current[category] ?? true),
+    }));
+  }
+
+  function setAllPurchaseCategories(open: boolean) {
+    setPurchaseOpenCategories((current) => {
+      const next = { ...current };
+      purchaseGroups.forEach((group) => {
+        next[group.category] = open;
+      });
+      return next;
+    });
+  }
+
+  function confirmVisiblePurchases() {
+    setPurchaseChecked((current) => {
+      const next = { ...current };
+      filteredPurchaseItems.forEach((item) => {
+        next[item.id] = true;
+      });
+      return next;
+    });
   }
 
   async function updateCandidateStatus(candidateId: string, status: "confirmed" | "ignored") {
@@ -818,6 +990,7 @@ export default function ReordersPage() {
 
   function buildPrintHref(mode: "history" | "purchase" | "article") {
     const params = new URLSearchParams();
+    const today = toLocalDateInputValue(new Date());
 
     if (mode !== "history") {
       params.set("mode", mode);
@@ -831,10 +1004,13 @@ export default function ReordersPage() {
     if (mode === "article" && safeStr(articleText)) {
       params.set("article", safeStr(articleText));
     }
-    if (dateFrom) {
+    if (mode === "purchase") {
+      params.set("from", today);
+      params.set("to", today);
+    } else if (dateFrom) {
       params.set("from", dateFrom);
     }
-    if (dateTo) {
+    if (mode !== "purchase" && dateTo) {
       params.set("to", dateTo);
     }
 
@@ -905,6 +1081,42 @@ export default function ReordersPage() {
   function openWhatsapp() {
     const msg = buildWhatsappMessage();
     const url = `https://wa.me/?text=${msg}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function buildPurchaseShareMessage() {
+    const lines: string[] = [];
+    lines.push("FOGLIO ACQUISTI");
+    lines.push("");
+
+    purchaseGroups.forEach((group) => {
+      if (!group.rows.length) return;
+      const style = REORDER_CATEGORY_STYLES[group.category];
+      lines.push((style?.label || group.category).toUpperCase());
+      group.rows.forEach((item) => {
+        const note = safeStr(purchaseNotes[item.id]);
+        const departments = item.departments.join(" + ");
+        lines.push(
+          `- ${item.article} · ${item.qty} · ${departments}${note ? ` · Nota: ${note}` : ""}`,
+        );
+      });
+      lines.push("");
+    });
+
+    if (lines.length <= 2) {
+      lines.push("Nessun articolo nel foglio acquisti filtrato.");
+    }
+
+    return lines.join("\n");
+  }
+
+  function openPurchaseWhatsapp() {
+    const url = `https://wa.me/?text=${encodeURIComponent(buildPurchaseShareMessage())}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function openPurchaseTelegram() {
+    const url = telegramShareUrl(buildPurchaseShareMessage());
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
@@ -1126,6 +1338,7 @@ export default function ReordersPage() {
     () => staffPeople.find((person) => person.id === dispatchDraft.staffId) ?? null,
     [dispatchDraft.staffId, staffPeople],
   );
+  const todayInputValue = useMemo(() => toLocalDateInputValue(new Date()), []);
 
   useEffect(() => {
     if (!dispatchDraft.departmentId && departments.length > 0) {
@@ -1160,9 +1373,22 @@ export default function ReordersPage() {
   }, [departments, dispatchDraft.departmentId, dispatchDraft.staffId, staffPeople]);
 
   const purchaseRows = useMemo<PurchaseRow[]>(() => {
+    const todayStartMs = startOfDayMs(todayInputValue);
+    const todayEndMs = endOfDayMs(todayInputValue);
+
     return deliveries.flatMap((row) => {
       const reply = normalizeReply(row.meta);
       if (!Array.isArray(reply?.items) || reply.items.length === 0) return [];
+
+      const submittedAt = reply.submitted_at || row.submitted_at || row.updated_at || null;
+      const submittedMs = submittedAt ? new Date(submittedAt).getTime() : NaN;
+      if (
+        todayStartMs !== null &&
+        todayEndMs !== null &&
+        (!Number.isFinite(submittedMs) || submittedMs < todayStartMs || submittedMs > todayEndMs)
+      ) {
+        return [];
+      }
 
       const departmentName = deliveryAudience(row.meta, row.department_name);
       return reply.items
@@ -1179,18 +1405,77 @@ export default function ReordersPage() {
             category: safeStr(item.category) || "Senza categoria",
             article,
             qty: safeStr(item.qty),
-            submittedAt: reply.submitted_at || row.updated_at || null,
+            submittedAt,
           };
         })
         .filter(Boolean) as PurchaseRow[];
     });
-  }, [deliveries]);
+  }, [deliveries, todayInputValue]);
 
-  const purchaseGroups = useMemo(() => {
-    const groups = new Map<string, PurchaseRow[]>();
+  const purchaseGroups = (() => {
+    const itemMap = new Map<string, PurchaseItem>();
+
     purchaseRows.forEach((row) => {
-      const key = safeStr(row.category) || "Senza categoria";
-      groups.set(key, [...(groups.get(key) || []), row]);
+      const category = safeStr(row.category) || "Senza categoria";
+      const article = safeStr(row.article);
+      if (!article) return;
+
+      const key = `${category}|${normalizePurchaseName(article)}`;
+      const request: PurchaseRequest = {
+        id: row.id,
+        qty: row.qty,
+        departmentName: row.departmentName,
+        staffName: row.staffName,
+      };
+      const previous = itemMap.get(key);
+
+      if (!previous) {
+        itemMap.set(key, {
+          id: key,
+          category,
+          article,
+          qty: summarizeQuantities([row.qty]),
+          departments: [row.departmentName],
+          people: row.staffName ? [row.staffName] : [],
+          requests: [request],
+        });
+        return;
+      }
+
+      const requests = [...previous.requests, request];
+      const departments = Array.from(
+        new Set([...previous.departments, row.departmentName].filter(Boolean)),
+      );
+      const people = Array.from(
+        new Set([...previous.people, row.staffName].filter(Boolean) as string[]),
+      );
+      itemMap.set(key, {
+        ...previous,
+        qty: summarizeQuantities(requests.map((item) => item.qty)),
+        departments,
+        people,
+        requests,
+      });
+    });
+
+    const search = normalizePurchaseName(purchaseSearch);
+    const filteredItems = Array.from(itemMap.values()).filter((item) => {
+      if (purchaseCategoryFilter !== "all" && item.category !== purchaseCategoryFilter) {
+        return false;
+      }
+      if (
+        purchaseDepartmentFilter !== "all" &&
+        !item.departments.includes(purchaseDepartmentFilter)
+      ) {
+        return false;
+      }
+      if (search && !normalizePurchaseName(item.article).includes(search)) return false;
+      return true;
+    });
+
+    const groups = new Map<string, PurchaseItem[]>();
+    filteredItems.forEach((item) => {
+      groups.set(item.category, [...(groups.get(item.category) || []), item]);
     });
 
     const ordered = REORDER_CATEGORY_ORDER.map((category) => ({
@@ -1203,7 +1488,25 @@ export default function ReordersPage() {
       .map(([category, rows]) => ({ category, rows }));
 
     return [...ordered, ...extra];
+  })();
+
+  const filteredPurchaseItems = purchaseGroups.flatMap((group) => group.rows);
+
+  const purchaseDepartments = useMemo(() => {
+    return Array.from(new Set(purchaseRows.map((row) => row.departmentName).filter(Boolean))).sort(
+      (a, b) => a.localeCompare(b, "it"),
+    );
   }, [purchaseRows]);
+
+  const purchaseDepartmentsCount = new Set(filteredPurchaseItems.flatMap((item) => item.departments)).size;
+  const purchaseCategoriesCount = new Set(filteredPurchaseItems.map((item) => item.category)).size;
+  const purchaseConfirmedCount = filteredPurchaseItems.filter((item) => purchaseChecked[item.id]).length;
+  const purchaseStats = {
+    total: filteredPurchaseItems.length,
+    categories: purchaseCategoriesCount,
+    departments: purchaseDepartmentsCount,
+    confirmed: purchaseConfirmedCount,
+  };
 
   const departmentReturns = useMemo<DepartmentReturnRow[]>(() => {
     return deliveries
@@ -1230,14 +1533,32 @@ export default function ReordersPage() {
       .filter(Boolean) as DepartmentReturnRow[];
   }, [deliveries]);
 
-  const purchaseSummaryForNora = useMemo(() => {
+  const todaysDepartmentReturns = useMemo(() => {
+    const todayStartMs = startOfDayMs(todayInputValue);
+    const todayEndMs = endOfDayMs(todayInputValue);
+
+    return departmentReturns.filter((row) => {
+      const submittedMs = row.submittedAt ? new Date(row.submittedAt).getTime() : NaN;
+      return (
+        todayStartMs !== null &&
+        todayEndMs !== null &&
+        Number.isFinite(submittedMs) &&
+        submittedMs >= todayStartMs &&
+        submittedMs <= todayEndMs
+      );
+    });
+  }, [departmentReturns, todayInputValue]);
+
+  const purchaseSummaryForNora = (() => {
     const filledGroups = purchaseGroups
       .map((group) => {
         const rows = group.rows
           .slice(0, 12)
           .map(
             (row) =>
-              `${row.qty || "quantità non indicata"} · ${row.article} · ${row.departmentName}`,
+              `${row.qty || "quantità non indicata"} · ${row.article} · ${row.departments.join(
+                " + ",
+              )}`,
           );
         return rows.length ? `${group.category}: ${rows.join("; ")}` : "";
       })
@@ -1245,12 +1566,12 @@ export default function ReordersPage() {
 
     return filledGroups.length
       ? filledGroups.join("\n")
-      : "Nessun articolo rientrato dai reparti.";
-  }, [purchaseGroups]);
+      : "Nessun articolo rientrato oggi dai reparti.";
+  })();
 
   const returnsSummaryForNora = useMemo(() => {
-    if (!departmentReturns.length) return "Nessun rientro ricevuto dai link reparto.";
-    return departmentReturns
+    if (!todaysDepartmentReturns.length) return "Nessun rientro ricevuto oggi dai link reparto.";
+    return todaysDepartmentReturns
       .slice(0, 12)
       .map(
         (row) =>
@@ -1259,7 +1580,7 @@ export default function ReordersPage() {
           )}`,
       )
       .join("\n");
-  }, [departmentReturns]);
+  }, [todaysDepartmentReturns]);
 
   const reorderNoraPrompt = useMemo(
     () =>
@@ -1472,7 +1793,7 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
               <CheckCircle2 size={17} />
             </div>
             <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-100">
-              {departmentReturns.length}
+              {todaysDepartmentReturns.length}
             </span>
           </div>
           <div className="mt-4 text-base font-semibold text-white">Controlla i rientri</div>
@@ -1667,25 +1988,163 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
         ) : null}
       </section>
 
-      <section id="purchase-sheet" className="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-100">
-              <ShoppingCart className="h-4 w-4" />
-              Foglio acquisti dai reparti
+      <section id="purchase-sheet" className="overflow-hidden rounded-2xl border border-neutral-700/80 bg-[#2b2c28]">
+        <div className="flex flex-col gap-4 border-b border-neutral-700/70 p-5 lg:flex-row lg:items-start lg:justify-between">
+          <div className="max-w-xl">
+            <div className="flex items-center gap-2 text-sm font-semibold text-neutral-300">
+              <ShoppingCart className="h-4 w-4 text-cyan-200" />
+              Foglio acquisti di oggi
             </div>
-            <p className="mt-1 text-sm text-emerald-50/75">
-              Articoli rientrati dai moduli reparto. Puoi portarli nella bozza manuale o stamparli
-              nel foglio acquisti.
+            <p className="mt-1 text-sm leading-6 text-neutral-300">
+              Solo i rientri di oggi, raggruppati per categoria merceologica.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <span className="inline-flex w-fit rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100">
-              {departmentReturns.length} rientri
-            </span>
-            <span className="inline-flex w-fit rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100">
-              {purchaseRows.length} righe
-            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTab("draft")}
+              className="inline-flex items-center gap-2 rounded-lg border border-neutral-600 bg-neutral-900/40 px-4 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-800"
+            >
+              <Plus size={15} />
+              Aggiungi voce
+            </button>
+            <button
+              type="button"
+              onClick={openPurchasePrint}
+              className="inline-flex items-center gap-2 rounded-lg border border-neutral-600 bg-neutral-900/40 px-4 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-800"
+            >
+              <FileText size={15} />
+              Stampa
+            </button>
+            <button
+              type="button"
+              onClick={openPurchaseTelegram}
+              className="inline-flex items-center gap-2 rounded-lg border border-neutral-600 bg-neutral-900/40 px-4 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-800"
+            >
+              <SendHorizonal size={15} />
+              Telegram
+            </button>
+            <button
+              type="button"
+              onClick={openPurchaseWhatsapp}
+              className="inline-flex items-center gap-2 rounded-lg border border-neutral-600 bg-neutral-900/40 px-4 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-800"
+            >
+              <MessageCircle size={15} />
+              WhatsApp
+            </button>
+            <button
+              type="button"
+              onClick={confirmVisiblePurchases}
+              className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-4 py-2 text-sm font-semibold text-emerald-50 hover:bg-emerald-500/25"
+            >
+              <CheckCircle2 size={15} />
+              Conferma acquisti
+            </button>
+          </div>
+        </div>
+
+        <div className="border-b border-neutral-700/70 p-5">
+          <div className="grid gap-3 md:grid-cols-4">
+            <div className="rounded-xl border border-neutral-600/70 bg-neutral-900/30 p-4">
+              <div className="text-xs uppercase tracking-wide text-neutral-400">Voci totali</div>
+              <div className="mt-1 text-3xl font-bold text-white">{purchaseStats.total}</div>
+              <div className="text-sm text-neutral-300">Da acquistare</div>
+            </div>
+            <div className="rounded-xl border border-neutral-600/70 bg-neutral-900/30 p-4">
+              <div className="text-xs uppercase tracking-wide text-neutral-400">Categorie</div>
+              <div className="mt-1 text-3xl font-bold text-white">{purchaseStats.categories}</div>
+              <div className="text-sm text-neutral-300">Con almeno 1 voce</div>
+            </div>
+            <div className="rounded-xl border border-neutral-600/70 bg-neutral-900/30 p-4">
+              <div className="text-xs uppercase tracking-wide text-neutral-400">Reparti coinvolti</div>
+              <div className="mt-1 text-3xl font-bold text-white">{purchaseStats.departments}</div>
+              <div className="text-sm text-neutral-300">Hanno fatto richiesta</div>
+            </div>
+            <div className="rounded-xl border border-neutral-600/70 bg-neutral-900/30 p-4">
+              <div className="text-xs uppercase tracking-wide text-neutral-400">Confermati</div>
+              <div className="mt-1 text-3xl font-bold text-white">{purchaseStats.confirmed}</div>
+              <div className="text-sm text-neutral-300">Spuntati come acquistati</div>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-3">
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-cyan-200" />
+              <input
+                value={purchaseSearch}
+                onChange={(event) => setPurchaseSearch(event.target.value)}
+                placeholder="Cerca articolo..."
+                className="w-full rounded-lg border border-neutral-600/70 bg-neutral-900/20 px-11 py-3 text-base text-white outline-none placeholder:text-neutral-400 focus:border-cyan-300/60"
+              />
+            </label>
+
+            <select
+              value={purchaseDepartmentFilter}
+              onChange={(event) => setPurchaseDepartmentFilter(event.target.value)}
+              className="w-full rounded-lg border border-neutral-600/70 bg-neutral-900/20 px-4 py-3 text-base font-semibold text-white outline-none focus:border-cyan-300/60"
+            >
+              <option value="all">Tutti i reparti</option>
+              {purchaseDepartments.map((department) => (
+                <option key={department} value={department}>
+                  {department}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setPurchaseCategoryFilter("all")}
+                className={`rounded-full border px-3 py-1.5 text-sm ${
+                  purchaseCategoryFilter === "all"
+                    ? "border-white/20 bg-white/15 text-white"
+                    : "border-neutral-600 bg-neutral-900/30 text-neutral-200 hover:bg-neutral-800"
+                }`}
+              >
+                Tutte
+              </button>
+              {REORDER_CATEGORY_ORDER.map((category) => {
+                const style = REORDER_CATEGORY_STYLES[category];
+                const active = purchaseCategoryFilter === category;
+
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() =>
+                      setPurchaseCategoryFilter(active ? "all" : category)
+                    }
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
+                      active
+                        ? "border-sky-400/40 bg-sky-500 text-white"
+                        : "border-neutral-600 bg-neutral-900/30 text-neutral-200 hover:bg-neutral-800"
+                    }`}
+                  >
+                    <span>{style.icon}</span>
+                    {style.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setAllPurchaseCategories(true)}
+                className="inline-flex items-center gap-2 rounded-lg border border-neutral-600 bg-neutral-900/30 px-4 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-800"
+              >
+                <ChevronDown size={15} />
+                Espandi tutto
+              </button>
+              <button
+                type="button"
+                onClick={() => setAllPurchaseCategories(false)}
+                className="inline-flex items-center gap-2 rounded-lg border border-neutral-600 bg-neutral-900/30 px-4 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-800"
+              >
+                <ChevronDown className="rotate-180" size={15} />
+                Comprimi tutto
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1693,10 +2152,10 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="text-xs font-semibold uppercase tracking-wide text-emerald-100/60">
-                Rientri ricevuti
+                Rientri ricevuti oggi
               </div>
               <div className="mt-1 text-sm text-neutral-400">
-                Risposte arrivate dai link reparto, anche quando contengono solo note.
+                Risposte di oggi arrivate dai link reparto, anche quando contengono solo note.
               </div>
             </div>
             <button
@@ -1709,9 +2168,9 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
             </button>
           </div>
 
-          {departmentReturns.length > 0 ? (
+          {todaysDepartmentReturns.length > 0 ? (
             <div className="mt-3 grid gap-2 lg:grid-cols-2">
-              {departmentReturns.slice(0, 6).map((row) => (
+              {todaysDepartmentReturns.slice(0, 6).map((row) => (
                 <div
                   key={row.id}
                   className="rounded-lg border border-emerald-500/10 bg-black/20 px-3 py-2"
@@ -1741,82 +2200,170 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
 
         {purchaseRows.length === 0 ? (
           <div className="mt-4 rounded-xl border border-dashed border-emerald-500/20 bg-neutral-950/40 p-4 text-sm text-emerald-50/70">
-            {departmentReturns.length > 0
-              ? "Risposte ricevute, ma nessun articolo compilato. Controlla i rientri sopra oppure chiedi al reparto di indicare articolo e quantità."
-              : "Nessun articolo rientrato dai reparti. Quando qualcuno compila il modulo con articoli e quantità, comparirà qui."}
+            {todaysDepartmentReturns.length > 0
+              ? "Risposte ricevute oggi, ma nessun articolo compilato. Controlla i rientri sopra oppure chiedi al reparto di indicare articolo e quantità."
+              : "Nessun articolo rientrato oggi dai reparti. Quando qualcuno compila il modulo con articoli e quantità, comparirà qui."}
           </div>
         ) : null}
 
-        <div className="mt-4 space-y-3">
-          {purchaseGroups.map((group) => (
-            <div
-              key={group.category}
-              className="overflow-hidden rounded-xl border border-emerald-500/15 bg-neutral-950/30"
-            >
-              <div className="flex items-center justify-between gap-3 bg-neutral-950 px-3 py-2">
-                <div className="text-sm font-semibold text-emerald-50">
-                  {group.category}
-                </div>
-                <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-100">
-                  {group.rows.length}
-                </span>
-              </div>
-              <div className="hidden grid-cols-[0.55fr_1fr_0.8fr_0.8fr_120px] px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-emerald-100/60 lg:grid">
-                <div>Quantità</div>
-                <div>Articolo</div>
-                <div>Reparto</div>
-                <div>Persona</div>
-                <div />
-              </div>
-              <div className="divide-y divide-emerald-500/10">
-                {group.rows.length ? (
-                  group.rows.slice(0, 12).map((row) => (
-                  <div
-                    key={row.id}
-                    className="grid gap-3 px-3 py-3 text-sm lg:grid-cols-[0.55fr_1fr_0.8fr_0.8fr_120px] lg:items-center lg:gap-2 lg:py-2"
+        <div className="space-y-4 p-5">
+          {purchaseGroups
+            .filter((group) => purchaseCategoryFilter === "all" || group.category === purchaseCategoryFilter)
+            .map((group) => {
+              const style = REORDER_CATEGORY_STYLES[group.category] || {
+                label: group.category,
+                icon: "📦",
+                dot: "bg-slate-300",
+                bg: "bg-slate-500/10",
+                border: "border-slate-500/25",
+                text: "text-slate-100",
+              };
+              const departments = Array.from(
+                new Set(group.rows.flatMap((item) => item.departments)),
+              );
+
+              return (
+                <div
+                  key={group.category}
+                  className="overflow-hidden rounded-xl border border-neutral-600/70 bg-neutral-900/25"
+                >
+                  <button
+                    type="button"
+                    onClick={() => togglePurchaseCategory(group.category)}
+                    className="flex w-full items-center justify-between gap-3 bg-neutral-900/40 px-4 py-3 text-left"
                   >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="text-xl">{style.icon}</span>
+                      <div className="min-w-0">
+                        <div className="text-base font-bold text-white">{style.label}</div>
+                        {departments.length ? (
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            {departments.slice(0, 4).map((department) => (
+                              <span
+                                key={department}
+                                className="rounded-full border border-neutral-600 bg-neutral-950/30 px-2 py-0.5 text-xs text-neutral-300"
+                              >
+                                {department}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <span className="text-sm font-semibold text-white">{group.rows.length} voci</span>
+                      <ChevronDown
+                        className={`h-4 w-4 text-neutral-400 transition ${
+                          purchaseOpenCategories[group.category] ?? true ? "rotate-180" : ""
+                        }`}
+                      />
+                    </div>
+                  </button>
+
+                  {purchaseOpenCategories[group.category] ?? true ? (
                     <div>
-                      <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                        Quantità
+                      <div className="hidden grid-cols-[44px_1.1fr_0.55fr_1fr_1.1fr_96px] border-y border-neutral-700/60 bg-neutral-950/20 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-400 lg:grid">
+                        <div>✓</div>
+                        <div>Articolo</div>
+                        <div>Quantità</div>
+                        <div>Richiesto da</div>
+                        <div>Note</div>
+                        <div />
                       </div>
-                      <div className="font-semibold text-white">{row.qty || "—"}</div>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                        Articolo
+                      <div className="divide-y divide-neutral-700/60">
+                        {group.rows.length ? (
+                          group.rows.map((item) => {
+                            const done = !!purchaseChecked[item.id];
+
+                            return (
+                              <div
+                                key={item.id}
+                                className={`grid gap-3 px-4 py-3 text-sm lg:grid-cols-[44px_1.1fr_0.55fr_1fr_1.1fr_96px] lg:items-center lg:gap-3 ${
+                                  done ? "bg-emerald-500/5 text-neutral-500" : ""
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => togglePurchaseChecked(item.id)}
+                                  className={`flex h-7 w-7 items-center justify-center rounded-md border ${
+                                    done
+                                      ? "border-emerald-500 bg-emerald-500 text-white"
+                                      : "border-neutral-600 bg-neutral-900/40 text-transparent hover:border-emerald-300"
+                                  }`}
+                                  title="Segna acquistato"
+                                >
+                                  <CheckCircle2 size={15} />
+                                </button>
+                                <div className="min-w-0">
+                                  <div className="text-[11px] uppercase tracking-wide text-neutral-500 lg:hidden">
+                                    Articolo
+                                  </div>
+                                  <div className={`font-bold ${done ? "line-through" : "text-white"}`}>
+                                    {item.article}
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-[11px] uppercase tracking-wide text-neutral-500 lg:hidden">
+                                    Quantità
+                                  </div>
+                                  <div className={`font-bold ${done ? "line-through" : "text-white"}`}>
+                                    {item.qty || "Da definire"}
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-[11px] uppercase tracking-wide text-neutral-500 lg:hidden">
+                                    Richiesto da
+                                  </div>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {item.departments.map((department) => (
+                                      <span
+                                        key={department}
+                                        className="rounded-full border border-neutral-600 bg-neutral-950/30 px-2 py-0.5 text-xs text-neutral-300"
+                                      >
+                                        {department}
+                                      </span>
+                                    ))}
+                                  </div>
+                                  <div className="mt-1 text-xs text-neutral-500">
+                                    {item.requests
+                                      .slice(0, 3)
+                                      .map((request) => `${request.departmentName}: ${request.qty || "q.tà non indicata"}`)
+                                      .join(" · ")}
+                                  </div>
+                                </div>
+                                <input
+                                  value={purchaseNotes[item.id] || ""}
+                                  onChange={(event) =>
+                                    setPurchaseNotes((current) => ({
+                                      ...current,
+                                      [item.id]: event.target.value,
+                                    }))
+                                  }
+                                  placeholder="Nota"
+                                  className="w-full rounded-lg border border-neutral-600/70 bg-neutral-900/30 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500 focus:border-cyan-300/60"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => addPurchaseItemToDraft(item)}
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-2 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/20"
+                                >
+                                  <Plus size={13} />
+                                  Bozza
+                                </button>
+                              </div>
+                            );
+                          })
+                        ) : (
+                          <div className="px-4 py-5 text-sm text-neutral-400">
+                            Nessun articolo in questa categoria.
+                          </div>
+                        )}
                       </div>
-                      <div className="font-medium text-white">{row.article}</div>
                     </div>
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                        Reparto
-                      </div>
-                      <div className="text-neutral-300">{row.departmentName}</div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wide text-emerald-100/50 lg:hidden">
-                        Persona
-                      </div>
-                      <div className="text-neutral-400">{row.staffName || "—"}</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => addPurchaseRowToDraft(row)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-100 hover:bg-emerald-500/20"
-                    >
-                      <Plus size={13} />
-                      Bozza
-                    </button>
-                  </div>
-                  ))
-                ) : (
-                  <div className="px-3 py-4 text-sm text-neutral-500">
-                    Nessun articolo in questa categoria.
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
+                  ) : null}
+                </div>
+              );
+            })}
         </div>
       </section>
 
