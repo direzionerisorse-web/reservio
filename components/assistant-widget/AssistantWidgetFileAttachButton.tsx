@@ -12,6 +12,9 @@ export type NoraFileImportResult = {
   status: "success" | "warning" | "error";
   reviewHref?: string;
   sourceFileId?: string;
+  destination?: "event_menus" | "restaurant_menu" | "unknown";
+  classificationLabel?: string;
+  actionLabel?: string;
 };
 
 type Props = {
@@ -571,6 +574,7 @@ export function AssistantWidgetFileAttachButton({
       const reviewHref = persistReviewPayload(cleanPayload, file.name);
       const message = buildSuccessMessage(cleanPayload, file.name);
       const sourceFileId = safeText(cleanPayload.sourceFile?.id, 120);
+      const isLocalMenu = isLocalMenuImport(cleanPayload);
       const status: NoraFileImportResult["status"] = "warning";
 
       setInlineState({
@@ -586,6 +590,9 @@ export function AssistantWidgetFileAttachButton({
         status,
         reviewHref: reviewHref || undefined,
         sourceFileId: sourceFileId || undefined,
+        destination: isLocalMenu ? "restaurant_menu" : "event_menus",
+        classificationLabel: safeText(cleanPayload.classification?.label, 120),
+        actionLabel: isLocalMenu ? "Controlla carta" : "Controlla bozza",
       });
     } catch (error) {
       const message =

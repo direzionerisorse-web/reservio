@@ -113,18 +113,18 @@
 - Pulizia warning tecnici DOCX.
 - Estrattore menu allargato per SaaS multi-tenant.
 - Primo splitter DOCX compatto, verde ma ancora da rifinire.
+- Guard widget import file: quando `message.meta?.noraFileImport` esiste, Nora mostra solo la card di revisione file e non genera scorciatoie generiche tipo `Vai a Eventi`.
 
 ## File Intelligence - Priorita Aperte
-- Priorita 1 `N.nora.files.remove_wrong_event_shortcut.1`: quando `message.meta?.noraFileImport` esiste, il widget non deve generare fallback o navigazione automatica `Vai a Eventi`; lasciare solo la card specifica import file, come `Apri revisione` o `Controlla bozza`. File probabili: `components/AssistantWidget.tsx`, `components/assistant-widget/AssistantMessageBubble.tsx`, `components/assistant-widget/AssistantWidgetChatBody.tsx`.
-- Priorita 2 `N.nora.files.docx_menu_line_splitter.2`: migliorare il DOCX `MENU SETTEMBRE 2025.docx`, perche alcune voci restano unite. File principale: `lib/restaurant-files/extract-event-menu-draft.server.ts`. Helper consigliato: `lib/restaurant-files/extract-restaurant-menu-lines.server.ts`, da creare con `New-Item -ItemType File -Force .\lib\restaurant-files\extract-restaurant-menu-lines.server.ts`.
+- Priorita 1 `N.nora.files.docx_menu_line_splitter.2`: migliorare il DOCX `MENU SETTEMBRE 2025.docx`, perche alcune voci restano unite. File principale: `lib/restaurant-files/extract-event-menu-draft.server.ts`. Helper consigliato: `lib/restaurant-files/extract-restaurant-menu-lines.server.ts`, da creare con `New-Item -ItemType File -Force .\lib\restaurant-files\extract-restaurant-menu-lines.server.ts`.
 - Lo splitter deve riconoscere titoli/sezioni, spezzare dopo ogni prezzo, mantenere allergeni collegati alla voce, trattare vini con prezzo senza euro (`Sastreria 18`, `Costamolino 18`, `Karmis 25`), ignorare legenda allergeni come voce menu, ignorare coperto come voce menu ma conservarlo in note, non forzare prezzo adulto/bambino per menu a la carte.
-- Priorita 3 `N.menu.local.roadmap.1`: progettare il modulo Menu del Locale senza migration immediata se non necessaria. Percorsi candidati: `/admin/menu` o `/admin/restaurant-menu`.
-- Priorita 4 `N.events.menus.import_review_context_polish.1`: rifinire `app/admin/events/menus/import-review/page.tsx` con testi diversi per file singolo, Excel multi-menu, menu a la carte/listino e menu eventi; niente "Revisione grande pronta" per file singolo; niente prezzo adulto/bambino per menu a la carte; linguaggio da ristoratore; nessun termine tecnico.
-- Priorita 5 `N.events.files.cleanup_job.1`: creare job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, con `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`; batch piccolo, solo temporary scaduti, non tocca attached/archived, report finale.
-- Priorita 6 `N.events.files.cleanup_ui.1`: aggiungere UI dryRun/pulizia temporanei scaduti su `/admin/events/files`, solo owner/admin/manager.
-- Priorita 7 `N.events.menus.import.use_for_quote.1`: usare menu importato per preventivo cliente/event inquiry.
-- Priorita 8 `N.events.menus.import.rewrite.1`: riscrittura cliente/email/WhatsApp/interna/stampabile.
-- Priorita 9 `N.events.menus.import.memory.1`: memoria operativa tenant-safe per `event_menu_imported`, `event_menu_saved`, `event_menu_used_for_quote`, `event_menu_missing_fields`, `event_menu_rewrite_preference`, `event_menu_excel_imported`, `event_file_attached`, `event_file_cleanup_done`, `restaurant_menu_imported`, `restaurant_menu_saved`.
+- Priorita 2 `N.menu.local.roadmap.1`: progettare il modulo Menu del Locale senza migration immediata se non necessaria. Percorsi candidati: `/admin/menu` o `/admin/restaurant-menu`.
+- Priorita 3 `N.events.menus.import_review_context_polish.1`: rifinire `app/admin/events/menus/import-review/page.tsx` con testi diversi per file singolo, Excel multi-menu, menu a la carte/listino e menu eventi; niente "Revisione grande pronta" per file singolo; niente prezzo adulto/bambino per menu a la carte; linguaggio da ristoratore; nessun termine tecnico.
+- Priorita 4 `N.events.files.cleanup_job.1`: creare job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, con `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`; batch piccolo, solo temporary scaduti, non tocca attached/archived, report finale.
+- Priorita 5 `N.events.files.cleanup_ui.1`: aggiungere UI dryRun/pulizia temporanei scaduti su `/admin/events/files`, solo owner/admin/manager.
+- Priorita 6 `N.events.menus.import.use_for_quote.1`: usare menu importato per preventivo cliente/event inquiry.
+- Priorita 7 `N.events.menus.import.rewrite.1`: riscrittura cliente/email/WhatsApp/interna/stampabile.
+- Priorita 8 `N.events.menus.import.memory.1`: memoria operativa tenant-safe per `event_menu_imported`, `event_menu_saved`, `event_menu_used_for_quote`, `event_menu_missing_fields`, `event_menu_rewrite_preference`, `event_menu_excel_imported`, `event_file_attached`, `event_file_cleanup_done`, `restaurant_menu_imported`, `restaurant_menu_saved`.
 
 ## Nora Intent Routing - Da Verificare e Correggere
 - Bug aperto `N.nora.intent.service_orders.open_flow.1`: quando l'utente scrive "voglio fare un ordine di servizio", "crea un ordine di servizio", "fammi un ordine di servizio" o frasi simili, Nora non deve finire nel layer Groq con un briefing lungo e ragionato.

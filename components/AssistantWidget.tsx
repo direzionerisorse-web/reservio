@@ -1353,15 +1353,29 @@ const generateId = () =>
   `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 
 function buildNoraFileImportChatMessage(result: NoraFileImportResult): ChatMessage {
+  const destination =
+    result.destination === "restaurant_menu" || result.destination === "event_menus"
+      ? result.destination
+      : "unknown";
+  const isRestaurantMenu = destination === "restaurant_menu";
+  const title = isRestaurantMenu ? "Carta del locale pronta" : "Revisione pronta";
+  const subtitle = isRestaurantMenu
+    ? "Controlla voci e prezzi tenendoli separati dai menu eventi."
+    : "Controlla cosa tenere prima di salvare.";
+  const actionLabel =
+    result.actionLabel || (isRestaurantMenu ? "Controlla carta" : "Apri revisione");
+
   const meta = result.reviewHref
     ? {
         assistantChoiceCard: {
-          title: "Revisione pronta",
-          subtitle: "Apri la bozza e controlla cosa tenere prima di salvare.",
+          title,
+          subtitle,
           options: [
             {
-              label: "Apri revisione",
-              description: "Controlla voci, prezzi e destinazione del file.",
+              label: actionLabel,
+              description: isRestaurantMenu
+                ? "Apri la revisione del Menu del Locale."
+                : "Apri la revisione della bozza.",
               target: result.reviewHref,
               actionLabel: "Apri",
               tone: result.status === "error" ? "danger" : "positive",
@@ -1373,6 +1387,8 @@ function buildNoraFileImportChatMessage(result: NoraFileImportResult): ChatMessa
           reviewHref: result.reviewHref,
           sourceFileId: result.sourceFileId || null,
           status: result.status,
+          destination,
+          classificationLabel: result.classificationLabel || null,
         },
       }
     : {
@@ -1381,6 +1397,8 @@ function buildNoraFileImportChatMessage(result: NoraFileImportResult): ChatMessa
           reviewHref: null,
           sourceFileId: result.sourceFileId || null,
           status: result.status,
+          destination,
+          classificationLabel: result.classificationLabel || null,
         },
       };
 

@@ -1318,6 +1318,17 @@ function hasNoraFileImportMeta(msg: ChatMessage) {
   return Boolean(meta?.noraFileImport);
 }
 
+function isNoraFileImportReviewTarget(value: unknown) {
+  const target = compactTextMax(value, 260);
+
+  return (
+    target === "/admin/events/menus/import-review" ||
+    target.startsWith("/admin/events/menus/import-review?") ||
+    target === "/admin/menu/import-review" ||
+    target.startsWith("/admin/menu/import-review?")
+  );
+}
+
 type NormalizedAssistantChoiceOption = {
   key: string;
   label: string;
@@ -1343,6 +1354,7 @@ function getGenericAssistantChoiceCard(msg: ChatMessage) {
 
   if (!raw || typeof raw !== "object") return null;
 
+  const isFileImport = hasNoraFileImportMeta(msg);
   const rawOptions = Array.isArray(raw.options) ? raw.options : [];
 
   const options = rawOptions
@@ -1369,8 +1381,33 @@ function getGenericAssistantChoiceCard(msg: ChatMessage) {
         return null;
       }
 
+      if (isFileImport) {
+        const hasSafeReviewTarget = isNoraFileImportReviewTarget(target);
+        const hasSafeSecondaryReviewTarget =
+          isNoraFileImportReviewTarget(secondaryTarget);
+
+        if (!hasSafeReviewTarget && !hasSafeSecondaryReviewTarget) {
+          return null;
+        }
+      }
+
+      if (isFileImport && quickReply && !target && !secondaryTarget) {
+        return null;
+      }
+
+      const primaryTarget = isFileImport
+        ? isNoraFileImportReviewTarget(target)
+          ? target
+          : isNoraFileImportReviewTarget(secondaryTarget)
+            ? secondaryTarget
+            : ""
+        : target;
+      const primaryQuickReply = isFileImport ? "" : quickReply;
+      const nextSecondaryTarget = isFileImport ? "" : secondaryTarget;
+      const nextSecondaryQuickReply = isFileImport ? "" : secondaryQuickReply;
+
       const fallbackKey = compactTextMax(row.key, 120);
-      const keySeed = target || quickReply || fallbackKey || label;
+      const keySeed = primaryTarget || primaryQuickReply || fallbackKey || label;
       const key = `${index}:${keySeed}`;
 
       return {
@@ -1382,14 +1419,15 @@ function getGenericAssistantChoiceCard(msg: ChatMessage) {
         badge:
           compactTextMax(row.badge || row.type || row.kind, 60) || undefined,
         actionLabel:
-          compactTextMax(row.actionLabel, 40) || (target ? "Apri" : "Scegli"),
+          compactTextMax(row.actionLabel, 40) ||
+          (primaryTarget ? "Apri" : "Scegli"),
         secondaryActionLabel:
           compactTextMax(row.secondaryActionLabel, 40) || undefined,
         tone: normalizeChoiceTone(row.tone),
-        target: target || undefined,
-        quickReply: quickReply || undefined,
-        secondaryTarget: secondaryTarget || undefined,
-        secondaryQuickReply: secondaryQuickReply || undefined,
+        target: primaryTarget || undefined,
+        quickReply: primaryQuickReply || undefined,
+        secondaryTarget: nextSecondaryTarget || undefined,
+        secondaryQuickReply: nextSecondaryQuickReply || undefined,
       };
     })
     .filter(isNormalizedAssistantChoiceOption);
@@ -2087,11 +2125,13 @@ export default function AssistantWidgetChatBody({
             msg.role === "assistant" &&
             msg.kind === "normal" &&
             !!msg.content?.trim();
+          const hasFileImportMeta =
+            isAssistantNormal && hasNoraFileImportMeta(msg);
           const canFeedback =
             isAssistantNormal && msg.id !== "welcome" && msg.id !== "help";
           const fbVal: FeedbackRating = feedbackByMsgId[msg.id] ?? 0;
 
-          const suggested = isAssistantNormal && !hasNoraFileImportMeta(msg)
+          const suggested = isAssistantNormal && !hasFileImportMeta
             ? deriveSuggestedTargetAction(msg)
             : null;
           const ctaLabel = suggested
@@ -2101,12 +2141,14 @@ export default function AssistantWidgetChatBody({
           const webVerificationCard = isAssistantNormal
             ? getNoraWebVerificationCard(msg)
             : null;
-          const canExportWebVerificationCard = !!webVerificationCard;
-          const canPrintChecklist = isAssistantNormal
+          const canExportWebVerificationCard =
+            !!webVerificationCard && !hasFileImportMeta;
+          const canPrintChecklist = isAssistantNormal && !hasFileImportMeta
             ? isPrintableChecklistMessage(msg)
             : false;
           const canExportLaborInterviewBand =
             isAssistantNormal &&
+            !hasFileImportMeta &&
             meta?.noraLaborInterviewBandsUsed === true &&
             meta?.noraLaborInterviewBandsSourceState === "ready" &&
             meta?.noraLaborInterviewBandsExportable !== false &&
@@ -2116,18 +2158,22 @@ export default function AssistantWidgetChatBody({
 
           const hasEventMenuRichCard =
             isAssistantNormal &&
+            !hasFileImportMeta &&
             (Boolean(getPrimaryEventMenuForCard(msg)) ||
               (getEventMenuListForCard(msg).length > 0 &&
                 !getEventMenuLibraryMeta(msg)?.menu));
 
           const hasWhatsAppRecipientRichCard =
-            isAssistantNormal && getWhatsAppRecipientCandidates(msg).length > 0;
+            isAssistantNormal &&
+            !hasFileImportMeta &&
+            getWhatsAppRecipientCandidates(msg).length > 0;
 
           const hasGenericAssistantChoiceCard =
             isAssistantNormal && Boolean(getGenericAssistantChoiceCard(msg));
 
           const whatsappRecipientCtaActions =
             isAssistantNormal &&
+            !hasFileImportMeta &&
             !hasWhatsAppRecipientRichCard &&
             !hasGenericAssistantChoiceCard
               ? buildWhatsAppRecipientCtaActions({
@@ -2137,7 +2183,7 @@ export default function AssistantWidgetChatBody({
               : [];
 
           const eventMenuLibraryCtaActions =
-            isAssistantNormal && !hasEventMenuRichCard
+            isAssistantNormal && !hasFileImportMeta && !hasEventMenuRichCard
               ? buildEventMenuLibraryCtaActions({
                   msg,
                   onNavigateAction,
@@ -2145,7 +2191,9 @@ export default function AssistantWidgetChatBody({
               : [];
 
           const menuOperationalCtaActions =
-            isAssistantNormal && !hasGenericAssistantChoiceCard
+            isAssistantNormal &&
+            !hasFileImportMeta &&
+            !hasGenericAssistantChoiceCard
               ? buildMenuOperationalCtaActions({
                   msg,
                   onSendQuickReplyAction,
@@ -2258,7 +2306,7 @@ export default function AssistantWidgetChatBody({
                 </MessageBubble>
               </div>
 
-              {isAssistantNormal ? (
+              {isAssistantNormal && !hasFileImportMeta ? (
                 <NoraEventMenuListCard
                   msg={msg}
                   onNavigateAction={onNavigateAction}
@@ -2266,7 +2314,7 @@ export default function AssistantWidgetChatBody({
                 />
               ) : null}
 
-              {isAssistantNormal ? (
+              {isAssistantNormal && !hasFileImportMeta ? (
                 <NoraEventMenuCard
                   msg={msg}
                   onNavigateAction={onNavigateAction}
@@ -2274,7 +2322,7 @@ export default function AssistantWidgetChatBody({
                 />
               ) : null}
 
-              {isAssistantNormal ? (
+              {isAssistantNormal && !hasFileImportMeta ? (
                 <NoraWhatsAppRecipientChoiceCard
                   msg={msg}
                   onSendQuickReplyAction={onSendQuickReplyAction}
