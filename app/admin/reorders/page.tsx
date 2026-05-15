@@ -269,6 +269,69 @@ function summarizeQuantities(values: string[]) {
   return cleanValues.join(" + ");
 }
 
+function groupPurchaseRows(rows: PurchaseRow[]) {
+  const itemMap = new Map<string, PurchaseItem>();
+
+  rows.forEach((row) => {
+    const category = safeStr(row.category) || "Senza categoria";
+    const article = safeStr(row.article);
+    if (!article) return;
+
+    const key = `${category}|${normalizePurchaseName(article)}`;
+    const request: PurchaseRequest = {
+      id: row.id,
+      qty: row.qty,
+      departmentName: row.departmentName,
+      staffName: row.staffName,
+    };
+    const previous = itemMap.get(key);
+
+    if (!previous) {
+      itemMap.set(key, {
+        id: key,
+        category,
+        article,
+        qty: summarizeQuantities([row.qty]),
+        departments: [row.departmentName],
+        people: row.staffName ? [row.staffName] : [],
+        requests: [request],
+      });
+      return;
+    }
+
+    const requests = [...previous.requests, request];
+    const departments = Array.from(
+      new Set([...previous.departments, row.departmentName].filter(Boolean)),
+    );
+    const people = Array.from(
+      new Set([...previous.people, row.staffName].filter(Boolean) as string[]),
+    );
+    itemMap.set(key, {
+      ...previous,
+      qty: summarizeQuantities(requests.map((item) => item.qty)),
+      departments,
+      people,
+      requests,
+    });
+  });
+
+  const groups = new Map<string, PurchaseItem[]>();
+  Array.from(itemMap.values()).forEach((item) => {
+    groups.set(item.category, [...(groups.get(item.category) || []), item]);
+  });
+
+  const ordered = REORDER_CATEGORY_ORDER.map((category) => ({
+    category,
+    rows: groups.get(category) || [],
+  }));
+  const known = new Set(REORDER_CATEGORY_ORDER);
+  const extra = Array.from(groups.entries())
+    .filter(([category]) => !known.has(category as (typeof REORDER_CATEGORY_ORDER)[number]))
+    .map(([category, rows]) => ({ category, rows }));
+
+  return [...ordered, ...extra];
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== "object") return false;
   const proto = Object.getPrototypeOf(value);
@@ -1086,25 +1149,33 @@ export default function ReordersPage() {
 
   function buildPurchaseShareMessage() {
     const lines: string[] = [];
-    lines.push("FOGLIO ACQUISTI");
+    const purchaseUrl =
+      typeof window !== "undefined" ? `${window.location.origin}${buildPrintHref("purchase")}` : "";
+
+    lines.push("FOGLIO ACQUISTI DI OGGI");
+    if (purchaseUrl) {
+      lines.push(purchaseUrl);
+    }
     lines.push("");
 
-    purchaseGroups.forEach((group) => {
+    let includedCount = 0;
+    allPurchaseGroups.forEach((group) => {
       if (!group.rows.length) return;
+      includedCount += group.rows.length;
       const style = REORDER_CATEGORY_STYLES[group.category];
-      lines.push((style?.label || group.category).toUpperCase());
+      lines.push(`${style?.icon || ""} ${(style?.label || group.category).toUpperCase()}`.trim());
       group.rows.forEach((item) => {
         const note = safeStr(purchaseNotes[item.id]);
         const departments = item.departments.join(" + ");
         lines.push(
-          `- ${item.article} · ${item.qty} · ${departments}${note ? ` · Nota: ${note}` : ""}`,
+          `☐ ${item.article} · ${item.qty || "q.tà da definire"} · ${departments}${note ? ` · Nota: ${note}` : ""}`,
         );
       });
       lines.push("");
     });
 
-    if (lines.length <= 2) {
-      lines.push("Nessun articolo nel foglio acquisti filtrato.");
+    if (includedCount === 0) {
+      lines.push("Nessun articolo nel foglio acquisti di oggi.");
     }
 
     return lines.join("\n");
@@ -1412,54 +1483,10 @@ export default function ReordersPage() {
     });
   }, [deliveries, todayInputValue]);
 
+  const allPurchaseGroups = groupPurchaseRows(purchaseRows);
   const purchaseGroups = (() => {
-    const itemMap = new Map<string, PurchaseItem>();
-
-    purchaseRows.forEach((row) => {
-      const category = safeStr(row.category) || "Senza categoria";
-      const article = safeStr(row.article);
-      if (!article) return;
-
-      const key = `${category}|${normalizePurchaseName(article)}`;
-      const request: PurchaseRequest = {
-        id: row.id,
-        qty: row.qty,
-        departmentName: row.departmentName,
-        staffName: row.staffName,
-      };
-      const previous = itemMap.get(key);
-
-      if (!previous) {
-        itemMap.set(key, {
-          id: key,
-          category,
-          article,
-          qty: summarizeQuantities([row.qty]),
-          departments: [row.departmentName],
-          people: row.staffName ? [row.staffName] : [],
-          requests: [request],
-        });
-        return;
-      }
-
-      const requests = [...previous.requests, request];
-      const departments = Array.from(
-        new Set([...previous.departments, row.departmentName].filter(Boolean)),
-      );
-      const people = Array.from(
-        new Set([...previous.people, row.staffName].filter(Boolean) as string[]),
-      );
-      itemMap.set(key, {
-        ...previous,
-        qty: summarizeQuantities(requests.map((item) => item.qty)),
-        departments,
-        people,
-        requests,
-      });
-    });
-
     const search = normalizePurchaseName(purchaseSearch);
-    const filteredItems = Array.from(itemMap.values()).filter((item) => {
+    const filteredItems = allPurchaseGroups.flatMap((group) => group.rows).filter((item) => {
       if (purchaseCategoryFilter !== "all" && item.category !== purchaseCategoryFilter) {
         return false;
       }
@@ -1715,19 +1742,19 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
           </button>
 
           <button
-            onClick={openTelegramDraftShare}
+            onClick={openPurchaseTelegram}
             className="flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2 hover:bg-sky-500/20"
           >
             <SendHorizonal size={16} />
-            Invia Telegram
+            Telegram foglio
           </button>
 
           <button
-            onClick={openWhatsapp}
+            onClick={openPurchaseWhatsapp}
             className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 hover:bg-green-500"
           >
             <Send size={16} />
-            Invia WhatsApp
+            WhatsApp foglio
           </button>
         </div>
       </div>
