@@ -1154,6 +1154,12 @@ export default function ReordersPage() {
     window.open(buildPrintHref("purchase"), "_blank", "noopener,noreferrer");
   }
 
+  async function openPurchaseChecklist() {
+    const publicUrl = purchaseSheet?.publicUrl || (await createPurchaseChecklistLink());
+    if (!publicUrl) return;
+    window.open(publicUrl, "_blank", "noopener,noreferrer");
+  }
+
   function openArticlePrint() {
     window.open(buildPrintHref("article"), "_blank", "noopener,noreferrer");
   }
@@ -1872,11 +1878,12 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
           </button>
 
           <button
-            onClick={openPurchasePrint}
+            onClick={() => void openPurchaseChecklist()}
+            disabled={purchaseSheetSending}
             className="flex items-center gap-2 rounded-lg bg-cyan-700 px-4 py-2 hover:bg-cyan-600"
           >
-            <ShoppingCart size={16} />
-            Foglio acquisti
+            <CheckCircle2 size={16} />
+            Spunta digitale
           </button>
 
           <button
@@ -2191,12 +2198,12 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
             </button>
             <button
               type="button"
-              onClick={() => void createPurchaseChecklistLink()}
+              onClick={() => void openPurchaseChecklist()}
               disabled={purchaseSheetSending}
               className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-4 py-2 text-sm font-semibold text-cyan-50 hover:bg-cyan-500/25 disabled:opacity-60"
             >
               <CheckCircle2 size={15} />
-              {purchaseSheetSending ? "Creo link..." : purchaseSheet ? "Aggiorna link spunta" : "Crea link spunta"}
+              {purchaseSheetSending ? "Creo link..." : purchaseSheet ? "Apri spunta digitale" : "Crea spunta digitale"}
             </button>
             {purchaseSheet ? (
               <a
