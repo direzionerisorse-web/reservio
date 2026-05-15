@@ -104,9 +104,10 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `N.menu.local.roadmap.1` e chiuso come disegno architetturale V1: esistono gia `/admin/menu`, `/admin/menu/import-review`, `GET/POST /api/admin/menu`, `restaurant_menus.sections` JSONB, attach `restaurant_files` con `linked_type=restaurant_menu` e primo bridge candidati riordino.
 - `N.menu.local.types.1` e chiuso: `lib/restaurant-menu/restaurant-menu-normalize.ts` contiene tipi e normalizzatori condivisi per sezioni/voci/prezzi/allergeni/note, collegati a API, `/admin/menu` e `/admin/menu/import-review`.
 - `N.menu.local.api.hardening.1` e chiuso: `GET/PATCH/DELETE /api/admin/menu/[id]`, modifica parziale, archiviazione soft, publish guard e pulizia candidati riordino su archivio.
-- Menu del Locale non e ancora runtime completo: mancano public menu/QR, archiviazione UI completa, import API dedicata e workflow Nora completo con salvataggio confermato.
-- Decisione V1: mantenere `restaurant_menus.sections` JSONB; tipi e API hardening sono chiusi, il prossimo consolidamento e import dedicato prima di nuove migration.
-- Priorita 1: `N.menu.local.import.1`, API import dedicata Menu del Locale separata semanticamente dai menu eventi.
+- `N.menu.local.import.1` e chiuso: `POST /api/admin/menu/import` importa carta/listino verso `/admin/menu/import-review`, con storage privato e uploader Menu del Locale collegato alla route dedicata.
+- Menu del Locale non e ancora runtime completo: mancano public menu/QR, archiviazione UI completa e workflow Nora completo con salvataggio confermato.
+- Decisione V1: mantenere `restaurant_menus.sections` JSONB; tipi, API hardening e import dedicato sono chiusi, il prossimo consolidamento e review polish prima di nuove migration.
+- Priorita 1: `N.menu.local.review.polish.1`, rifinire review Menu del Locale, localStorage key/testi e update via route dettaglio.
 - Pattern da tenere nel disegno futuro: menu aggiornabile in tempo reale, QR pubblico, link condivisibile, foto, allergeni strutturati, lingue/traduzioni, sezioni multiple, disponibilita, nascondi/mostra voce, prezzi multipli, varianti, stampa, menu stagionali, pranzo/cena/asporto, vini, cocktail, caffetteria, dessert, bambini e Nora per modifiche rapide.
 - Priorita 2: `N.events.menus.import_review_context_polish.1`, rifinire testi `/admin/events/menus/import-review`
 - Benchmark prodotto `N.menu.local.product_benchmark.1`: Menumal e prodotti simili solo come ispirazione di pattern, senza copiare UI, testi, brand, codice o struttura.
@@ -207,9 +208,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `docs/nora-brain-ai-continuity.md`
 
 ### Prossimo focus consigliato
-- prossimo step operativo confermato: `N.menu.local.import.1`
-- obiettivo: creare API import dedicata Menu del Locale separata dai menu eventi, senza nuove migration e senza menu pubblico
-- metodo: partire dalla route import eventi e dai parser File Intelligence, ma produrre payload e destinazione Menu del Locale verso `/admin/menu/import-review`
+- prossimo step operativo confermato: `N.menu.local.review.polish.1`
+- obiettivo: rifinire la review Menu del Locale dopo import dedicato, senza nuove migration e senza menu pubblico
+- metodo: partire da `app/admin/menu/import-review/page.tsx`, separare testi/localStorage dove serve e usare `PATCH /api/admin/menu/[id]` per aggiornare carte esistenti
 - dopo: controlli mirati sui file toccati, poi `npm run typecheck`, poi `npm run build`, poi commit/push solo con verde e conferma
 - poi: `N.events.menus.import_review_context_polish.1`
 - non riaprire sezioni gia chiuse se non c'e un bug reale
@@ -225,8 +226,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
 - non riaprire `N.arch.1` adesso: il prossimo passo reale e lo splitter DOCX dei menu importati
 - prossimo focus consigliato:
-- `N.menu.local.import.1`
-- creare import dedicato del Menu del Locale senza dichiararlo runtime completo
+- `N.menu.local.review.polish.1`
+- rifinire review Menu del Locale senza dichiararlo runtime completo
 - tenere protetta la separazione Menu del Locale / Menu Eventi
 - non ampliare davvero le fonti ufficiali prima di una fase dedicata
 - mantenere fail-closed, tenant-safe, deterministic-first
@@ -262,7 +263,7 @@ Direzione viva:
 Stato reale da assumere come base:
 - aggiornamento dominante 2026-05-13: File Intelligence reale per Menu Eventi, allegati e Nora widget; questo supera i vecchi focus come prossimo step operativo
 - se ci sono indicazioni storiche successive su memoria/voce/restaurant, tenerle come storico gia chiuso o backlog, non come prossimo step
-- prossimo step reale: `N.menu.local.import.1`
+- prossimo step reale: `N.menu.local.review.polish.1`
 - la pipeline File Intelligence e reale ma non definitiva: DOCX complessi ancora da rifinire, classificazione menu non perfetta, Menu del Locale non ancora runtime completo
 - `N.arch.1` resta fermo volutamente
 - `N.memory.5` ha promosso rischi forti del day context nel grounding operativo

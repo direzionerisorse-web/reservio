@@ -519,17 +519,17 @@ export function EventMenuImportUploader({
       formData.set("file", selectedFile);
       formData.set("tone", "balanced");
 
-      const res = await fetch(
-        `/api/admin/events/menus/import?${qp.toString()}`,
-        {
-          method: "POST",
-          body: formData,
-          headers: {
-            "x-restaurant-id": restaurantId,
-          },
-          cache: "no-store",
+      const endpoint = restaurantContext
+        ? "/api/admin/menu/import"
+        : "/api/admin/events/menus/import";
+      const res = await fetch(`${endpoint}?${qp.toString()}`, {
+        method: "POST",
+        body: formData,
+        headers: {
+          "x-restaurant-id": restaurantId,
         },
-      );
+        cache: "no-store",
+      });
 
       const payload = (await res.json().catch(() => null)) as
         | EventMenuImportApiResponse

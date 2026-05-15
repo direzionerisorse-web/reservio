@@ -4,6 +4,7 @@
 - Roadmap `N.menu.local.roadmap.1` aggiornata sul runtime reale del repo, non su una bozza teorica.
 - Step `N.menu.local.types.1` chiuso: tipi e normalizzatori condivisi per Menu del Locale creati e collegati a API, lista admin e review.
 - Step `N.menu.local.api.hardening.1` chiuso: route dettaglio `/api/admin/menu/[id]`, modifica parziale, archiviazione soft e guard pubblicazione tenant-safe.
+- Step `N.menu.local.import.1` chiuso: API dedicata `POST /api/admin/menu/import` per import Menu del Locale, con storage privato, destinazione `/admin/menu/import-review` e uploader admin collegato.
 - Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato runtime completo.
 - Esistono gia:
 - pagina admin `/admin/menu`;
@@ -15,11 +16,11 @@
 - primo bridge verso i riordini tramite `restaurant_reorder_item_candidates`.
 - normalizzatore condiviso `lib/restaurant-menu/restaurant-menu-normalize.ts` per kind, status, sezioni, voci, allergeni, tag, note, immagini e righe DB.
 - route dettaglio `GET/PATCH/DELETE /api/admin/menu/[id]` con filtro `restaurant_id`, ruoli owner/admin/manager per scrittura, archiviazione soft e pulizia candidati riordino quando la carta viene archiviata.
+- API import dedicata `POST /api/admin/menu/import`, separata semanticamente da menu eventi, con path storage `restaurant_menu_import`, payload review per Menu del Locale e localStorage review esistente.
 - Non esistono ancora:
 - pagina pubblica menu/QR;
 - API pubbliche per menu pubblicati;
 - archiviazione esplicita da UI;
-- import API dedicata solo Menu del Locale;
 - modello normalizzato `restaurant_menu_items`;
 - workflow Nora completo che salva nel Menu del Locale dopo conferma.
 
@@ -100,7 +101,6 @@
 - La V2 non deve essere aperta finche la V1 non ha tipi, validazione, admin actions e pubblicazione minima stabili.
 
 ## API V1 Da Fare Ora
-- `POST /api/admin/menu/import`: import dedicato Menu del Locale, non piu appoggiato semanticamente ai menu eventi.
 - `POST /api/admin/menu/import/confirm`: salva bozza confermata e collega file originale.
 
 ## Pubblico Futuro
@@ -181,7 +181,7 @@ Card consentite:
 1. `N.menu.local.roadmap.1`: chiuso con questa roadmap aggiornata sul runtime reale.
 2. `N.menu.local.types.1`: chiuso con tipi e normalizzatori condivisi per `restaurant_menus.sections`.
 3. `N.menu.local.api.hardening.1`: chiuso con route dettaglio, archiviazione soft e publish guard.
-4. `N.menu.local.import.1`: API import dedicata Menu del Locale.
+4. `N.menu.local.import.1`: chiuso con API import dedicata Menu del Locale.
 5. `N.menu.local.review.polish.1`: alleggerire review, separare localStorage key, testi da ristoratore.
 6. `N.menu.local.public.1`: menu pubblico/QR solo per carte pubblicate.
 7. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
@@ -189,8 +189,8 @@ Card consentite:
 9. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- Aprire `N.menu.local.import.1`.
-- Obiettivo: API import dedicata Menu del Locale, separata semanticamente dai menu eventi pur riusando parser e File Intelligence dove ha senso.
+- Aprire `N.menu.local.review.polish.1`.
+- Obiettivo: rifinire `/admin/menu/import-review`, separare meglio localStorage key e testi, usare la route dettaglio quando si aggiorna una carta esistente.
 - Non aggiungere migration.
 - Non toccare menu pubblico.
 - Non aprire ancora invio a tutti i reparti.
