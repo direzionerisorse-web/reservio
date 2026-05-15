@@ -305,7 +305,7 @@ function statusLabel(status?: string | null) {
   if (s === "opened") return "Aperto";
   if (s === "sent_manual") return "Inviato";
   if (s === "failed") return "Da verificare";
-  return "Bozza";
+  return "Da preparare";
 }
 
 function statusClasses(status?: string | null) {
@@ -517,7 +517,7 @@ export default function ReordersPage() {
   const [articleText, setArticleText] = useState("");
   const [candidateQty, setCandidateQty] = useState<Record<string, string>>({});
   const [candidateTarget, setCandidateTarget] = useState<Record<string, string>>({});
-  const [activeTab, setActiveTab] = useState<ReorderTab>("draft");
+  const [activeTab, setActiveTab] = useState<ReorderTab | null>(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [purchaseSearch, setPurchaseSearch] = useState("");
@@ -1072,7 +1072,7 @@ export default function ReordersPage() {
     });
 
     if (includedCount === 0) {
-      lines.push("Nessuna bozza compilata al momento.");
+      lines.push("Nessuna aggiunta manuale compilata al momento.");
     }
 
     return lines.join("\n");
@@ -1816,7 +1816,7 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
           </div>
           <div className="mt-4 text-base font-semibold text-white">Prepara il foglio acquisti</div>
           <p className="mt-1 text-sm leading-6 text-indigo-50/75">
-            Porta gli articoli utili in bozza e stampali per comprare.
+            Porta gli articoli utili nelle aggiunte manuali e stampali per comprare.
           </p>
         </a>
       </section>
@@ -2348,7 +2348,7 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
                                   className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-2 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/20"
                                 >
                                   <Plus size={13} />
-                                  Bozza
+                                  Aggiungi
                                 </button>
                               </div>
                             );
@@ -2369,7 +2369,7 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
 
       <div className="flex flex-wrap overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900">
         {[
-          { key: "draft" as const, label: "Bozza manuale", badge: `${manualDraftCount} compilati` },
+          { key: "draft" as const, label: "Aggiunte manuali", badge: `${manualDraftCount} reparti` },
           { key: "suggested" as const, label: "Da listini", badge: `${reorderCandidates.length} proposti` },
           { key: "history" as const, label: "Storico", badge: `${filteredDeliveries.length}` },
         ].map((tab) => {
@@ -2869,15 +2869,15 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
       <section className="space-y-6">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-white">Bozza rapida manuale</h2>
+            <h2 className="text-lg font-semibold text-white">Aggiunte manuali del proprietario</h2>
             <p className="mt-1 text-sm text-neutral-400">
-              Aggiungi gli articoli per reparto, con quantità separate e facili da leggere.
+              Aggiungi solo quello che manca al riordino di oggi, con articolo e quantità.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
             <div className="inline-flex items-center rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs text-neutral-300">
-              Reparti compilati:{" "}
+              Reparti con aggiunte:{" "}
               <span className="ml-2 font-semibold text-white">{manualDraftCount}</span>
             </div>
             <button
@@ -2886,7 +2886,7 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
               className="inline-flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm text-sky-100 hover:bg-sky-500/20"
             >
               <SendHorizonal size={14} />
-              Telegram bozza
+              Telegram aggiunte
             </button>
             <button
               type="button"
@@ -2894,7 +2894,7 @@ Dimmi cosa controllare subito, cosa manca, cosa posso stampare e se ci sono dopp
               className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-3 py-2 text-sm hover:bg-green-500"
             >
               <Send size={14} />
-              WhatsApp bozza
+              WhatsApp aggiunte
             </button>
           </div>
         </div>
