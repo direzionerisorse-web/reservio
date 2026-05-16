@@ -19,7 +19,7 @@ export type RestaurantMenuPublicationCheck = {
   warnings: RestaurantMenuPublicationWarning[];
 };
 
-type PublicationPatch = {
+export type RestaurantMenuPublicationPatch = {
   publication_status?: "draft" | "ready" | "published" | "paused" | "archived";
   public_slug?: string;
   public_token?: string;
@@ -229,7 +229,7 @@ export function generateRestaurantMenuPublicToken() {
 export function buildPublicationCheckPatch(
   check: RestaurantMenuPublicationCheck,
   nowIso = new Date().toISOString(),
-): PublicationPatch {
+): RestaurantMenuPublicationPatch {
   return {
     last_publication_check_at: nowIso,
     publication_warnings: check.warnings,
@@ -240,7 +240,7 @@ export function buildPublicationCheckPatch(
 export function buildReadyPublicationPatch(
   check: RestaurantMenuPublicationCheck,
   nowIso = new Date().toISOString(),
-): PublicationPatch {
+): RestaurantMenuPublicationPatch {
   return {
     ...buildPublicationCheckPatch(check, nowIso),
     publication_status: "ready",
@@ -252,7 +252,7 @@ export function buildPublishPublicationPatch(args: {
   publicSlug: string;
   publicToken: string;
   nowIso?: string;
-}): PublicationPatch {
+}): RestaurantMenuPublicationPatch {
   const nowIso = args.nowIso ?? new Date().toISOString();
   const publicSlug = restaurantMenuSafeText(args.publicSlug, 160);
   const publicToken = restaurantMenuSafeText(args.publicToken, 220);
@@ -277,7 +277,9 @@ export function buildPublishPublicationPatch(args: {
   };
 }
 
-export function buildPausePublicationPatch(nowIso = new Date().toISOString()): PublicationPatch {
+export function buildPausePublicationPatch(
+  nowIso = new Date().toISOString(),
+): RestaurantMenuPublicationPatch {
   return {
     publication_status: "paused",
     unpublished_at: nowIso,
@@ -287,7 +289,7 @@ export function buildPausePublicationPatch(nowIso = new Date().toISOString()): P
 export function buildRegenerateTokenPatch(args: {
   currentVersion: unknown;
   publicToken?: string;
-}): PublicationPatch {
+}): RestaurantMenuPublicationPatch {
   const currentVersion = Number(args.currentVersion);
   const nextVersion = Number.isFinite(currentVersion) ? Math.max(1, Math.round(currentVersion)) + 1 : 2;
 
