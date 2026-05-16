@@ -50,6 +50,18 @@ export function restaurantMenuAdminSafeText(value: unknown, max = 500) {
   return restaurantMenuSafeText(value, max);
 }
 
+function isDuplicateMenuReferenceError(error: { message?: string; code?: string }) {
+  const message = restaurantMenuAdminSafeText(error.message, 500).toLowerCase();
+  const code = restaurantMenuAdminSafeText(error.code, 80);
+
+  return (
+    code === "23505" ||
+    message.includes("restaurant_menus_public_token_uniq") ||
+    message.includes("restaurant_menus_restaurant_public_slug_uniq") ||
+    message.includes("duplicate key")
+  );
+}
+
 function readRestaurantId(req: NextRequest) {
   const { searchParams } = new URL(req.url);
 
@@ -233,7 +245,8 @@ export async function updateRestaurantMenuForAdmin(args: {
     .single();
 
   if (error || !data) {
-    throw new RestaurantMenuAdminDbError("Carta non aggiornata.");
+    const code = error && isDuplicateMenuReferenceError(error) ? "duplicate_public_reference" : "menu_db_error";
+    throw new RestaurantMenuAdminDbError("Carta non aggiornata.", code);
   }
 
   return data as RestaurantMenuDbRow;
