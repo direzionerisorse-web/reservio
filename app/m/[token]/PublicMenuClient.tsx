@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -64,6 +63,15 @@ type PublicMenuResponse = {
 
 type LoadState = "loading" | "ready" | "unavailable";
 
+type PublicImageProps = {
+  src: string | null | undefined;
+  alt: string;
+  className: string;
+  containerClassName?: string;
+  loading?: "eager" | "lazy";
+  decorative?: boolean;
+};
+
 function cn(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
@@ -72,6 +80,39 @@ function safeOneLine(value: unknown) {
   return String(value ?? "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function PublicImage({
+  src,
+  alt,
+  className,
+  containerClassName,
+  loading = "lazy",
+  decorative = false,
+}: PublicImageProps) {
+  const cleanSrc = safeOneLine(src);
+  const [visible, setVisible] = useState(Boolean(cleanSrc));
+
+  useEffect(() => {
+    setVisible(Boolean(cleanSrc));
+  }, [cleanSrc]);
+
+  if (!cleanSrc || !visible) return null;
+
+  const image = (
+    <img
+      src={cleanSrc}
+      alt={decorative ? "" : alt}
+      aria-hidden={decorative ? true : undefined}
+      loading={loading}
+      className={className}
+      onError={() => setVisible(false)}
+    />
+  );
+
+  if (!containerClassName) return image;
+
+  return <div className={containerClassName}>{image}</div>;
 }
 
 function formatDateItalian(value: string | null) {
@@ -107,11 +148,10 @@ function UnavailableState() {
             Carta non disponibile
           </p>
           <h1 className="text-3xl font-semibold tracking-tight text-white md:text-4xl">
-            Questa carta non è consultabile in questo momento.
+            Carta momentaneamente non disponibile.
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-stone-300">
-            Potrebbe essere in aggiornamento oppure non ancora pronta per i clienti.
-            Per informazioni, contatta direttamente il locale.
+            Riprova più tardi o contatta il locale per informazioni.
           </p>
           <Link
             href="/"
@@ -144,15 +184,12 @@ function MenuItemCard({ item }: { item: PublicMenuItem }) {
   return (
     <article className="overflow-hidden rounded-3xl border border-stone-900/10 bg-white shadow-sm shadow-stone-900/5">
       {item.image ? (
-        <div className="relative h-48 w-full overflow-hidden bg-stone-100">
-          <Image
-            src={item.image}
-            alt={item.name}
-            fill
-            sizes="(max-width: 768px) 100vw, 420px"
-            className="object-cover"
-          />
-        </div>
+        <PublicImage
+          src={item.image}
+          alt={item.name}
+          containerClassName="relative h-48 w-full overflow-hidden bg-stone-100"
+          className="h-full w-full object-cover"
+        />
       ) : null}
 
       <div className="p-5">
@@ -260,16 +297,14 @@ export default function PublicMenuClient({ token }: { token: string }) {
   return (
     <main className="min-h-screen bg-[#f7f0e6] text-stone-950">
       <section className="relative overflow-hidden bg-[#100f0d] text-white">
-        {restaurant.coverUrl ? (
-          <Image
-            src={restaurant.coverUrl}
-            alt=""
-            fill
-            sizes="100vw"
-            className="object-cover opacity-35"
-            priority
-          />
-        ) : null}
+        <PublicImage
+          src={restaurant.coverUrl}
+          alt=""
+          decorative
+          loading="eager"
+          containerClassName="absolute inset-0"
+          className="h-full w-full object-cover opacity-35"
+        />
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/60 to-[#100f0d]" />
 
         <div className="relative mx-auto max-w-6xl px-5 py-10 md:py-16">
@@ -277,12 +312,10 @@ export default function PublicMenuClient({ token }: { token: string }) {
             <div className="flex items-center gap-3">
               {restaurant.logoUrl ? (
                 <div className="relative h-12 w-12 overflow-hidden rounded-full border border-white/15 bg-white shadow-lg">
-                  <Image
+                  <PublicImage
                     src={restaurant.logoUrl}
                     alt={restaurant.name}
-                    fill
-                    sizes="48px"
-                    className="object-cover"
+                    className="h-full w-full object-cover"
                   />
                 </div>
               ) : (
