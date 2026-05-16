@@ -57,6 +57,20 @@
 - Non tutto cio che contiene menu deve finire nei menu eventi: un menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria o listino del locale deve andare verso il futuro modulo Menu del Locale, non essere forzato in `restaurant_event_menus`
 - Niente `Vai a Eventi` automatico quando il messaggio Nora riguarda import file
 
+## WePAX MCP Strategy V1
+- Guida canonica dedicata: `docs/wepax-mcp-strategy-v1.md`.
+- MCP e un protocollo controllato per collegare Nora, Director, Codex/Claude e strumenti esterni a dati, workflow, documentazione, log e tool reali del progetto.
+- MCP non e il cervello di WePAX: WePAX resta deterministic-first, tenant-first e fail-closed; Nora resta assistente operativa nativa; Director resta livello decisionale/spiegabile; Groq o altri modelli esterni restano turbo linguistico.
+- Roadmap ufficiale:
+- Livello A `Developer MCP V1`: prioritario. GitHub, Vercel, canonici, documentazione e log per ridurre copia-incolla, perdita di contesto, errori e patch incoerenti.
+- Livello B `WePAX Read-Only MCP V1`: dopo Developer MCP. Nora/Director possono leggere stato operativo reale senza modificare dati, con `restaurant_id` obbligatorio, nessun cross-tenant, output normalizzato e UI-safe, fail-closed se manca contesto o permesso.
+- Livello C `WePAX Action MCP V1`: solo dopo consolidamento read-only. Azioni reali confermate, auditabili, con permessi minimi e nessuna scrittura rischiosa automatica.
+- Tool candidati read-only: `wepax.getTodayServiceStatus`, `wepax.getReservationsByDate`, `wepax.getTableSituation`, `wepax.getOpenServiceOrders`, `wepax.getHaccpStatus`, `wepax.getEventsToday`, `wepax.searchOperationalMemory`, `wepax.getDirectorSignals`, `wepax.prepareServiceBriefingPreview`.
+- Tool candidati action: `wepax.prepareReservationChange`, `wepax.createServiceOrder`, `wepax.closeHaccpFollowup`, `wepax.prepareCustomerMessage`, `wepax.createEventInquiryNote`, `wepax.prepareServiceBriefing`, `wepax.prepareDepartmentOrder`.
+- Vietato: shell generica, SQL libero da modello, service role key/token/segreti esposti, modifiche senza conferma, bypass RLS o tenant logic, dati admin/bozze interne al cliente, backend parallelo, duplicazione delle API WePAX, copy UI con termini tecnici.
+- Pattern obbligatorio per eventuali tool WePAX: `DBRaw -> normalize -> UI safe`.
+- Primo step reale: nessun runtime MCP Nora adesso; consolidare canonici e poi valutare GitHub MCP, Vercel MCP, MCP interno per canonici/documentazione, solo dopo read-only WePAX.
+
 ## WePAX AI Guardians
 - Questi guardiani sono lenti obbligatorie di revisione per ogni patch, refactor o nuova funzione WePAX. Non sono slogan: devono guidare il comportamento operativo di Codex.
 - Nora Voice Guardian: Nora parla naturale, diretta, da ristoratore. Niente frasi da chatbot, niente aperture generiche tipo "Certo", "Ti seguo", "Posso aiutarti"; apertura sul merito, tono operativo umano e deciso, lessico da ristorante, spiegazioni brevi sotto pressione, piu guida pratica e meno teoria, una sola domanda mirata quando serve, nessuna invenzione.

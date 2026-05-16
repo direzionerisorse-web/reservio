@@ -55,6 +55,9 @@
 - AI Docs: guide reali per wizard e procedure vive, collegate ai controlli veri dei moduli
 - Analytics/Future Intelligence: Service Radar, Forecast Engine, heatmap e funnel su HACCP, Start/End, controlli e criticita
 - POS Bridge / Multi-POS Foundation V1: blocco strategico post-Nora per telemetria servizio reale da POS/casse, con core multi-vendor e connettori separati. Guida dedicata: `docs/pos-bridge-multi-pos-foundation-v1.md`
+- WePAX MCP Strategy V1: blocco canonico per valutare MCP come protocollo controllato tra Nora, Director, Codex/Claude, GitHub, Vercel, documentazione, canonici e log. Guida dedicata: `docs/wepax-mcp-strategy-v1.md`
+- Regola MCP: non diventa cervello o backend parallelo; WePAX resta deterministic-first, tenant-first e fail-closed; priorita a Developer MCP V1, poi read-only operativo, solo dopo azioni confermate e auditabili.
+- Vietato MCP: shell generica, SQL libero, secrets/token/service role key in prompt/log/tool description, modifiche senza conferma, bypass RLS o cross-tenant, duplicazione della logica API WePAX.
 - Nora Phone Receptionist / Centralino AI: blocco strategico post-memoria Nora da accodare come `N.voice.phone_receptionist.1`; Nora potra rispondere al telefono del ristorante con memoria tenant, regole prenotazioni, disponibilita WePAX, raccolta feste/preventivi, modifiche prudenti e audit chiamate collegato a prenotazioni/eventi/richieste
 - Guardrail futuri: consenso registrazione/trascrizione, fallback umano, audit audio/testo/azioni, azioni automatiche solo se deterministic-first e con dati reali, feste/preventivi come lead da richiamare finche mancano regole tenant certe, nessuna promessa inventata su prezzi o disponibilita
 - Futuro stabile: menu locale, Marketing AI, Procurement/Suppliers e comunicazione operativa interna solo dopo i blocchi core vivi

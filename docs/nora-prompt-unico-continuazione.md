@@ -38,6 +38,10 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - AI Docs: guide vere per moduli/wizard/procedure collegate ai controlli reali
 - Memory/Forecast: carryover/follow-up/payload strutturati, Service Radar, Forecast Engine, heatmap e funnel
 - POS Bridge / Multi-POS Foundation V1: nuovo blocco strategico post-Nora per collegare POS/casse multiple a un modello unico WePAX. Guida: `docs/pos-bridge-multi-pos-foundation-v1.md`
+- WePAX MCP Strategy V1: nuovo blocco canonico per usare MCP come protocollo controllato tra Nora, Director, Codex/Claude, GitHub, Vercel, documentazione, canonici e log. Guida: `docs/wepax-mcp-strategy-v1.md`
+- MCP non e il cervello del sistema: WePAX resta deterministic-first, tenant-first e fail-closed; Nora resta assistente operativa nativa; Director resta livello decisionale/spiegabile; Groq o altri modelli esterni restano solo turbo linguistico
+- Roadmap MCP ufficiale: prima Developer MCP V1 per ridurre errori di sviluppo e perdita di contesto; poi WePAX Read-Only MCP V1 per letture operative tenant-safe; solo dopo WePAX Action MCP V1 con conferma, audit e permessi minimi
+- Vietato MCP: shell generica, SQL libero da modello, secrets/token/service role key esposti, modifiche senza conferma, bypass RLS/tenant logic, backend parallelo o duplicazione delle API WePAX
 - Nora Phone Receptionist / Centralino AI: nuovo blocco strategico post-memoria Nora da accodare come `N.voice.phone_receptionist.1`; Nora dovra poter rispondere al telefono del ristorante, usare memoria e regole tenant, raccogliere prenotazioni semplici, richieste feste/preventivi e modifiche, creando audit collegato a prenotazioni, eventi o pagina audit chiamate
 - Vincoli Phone Receptionist: informativa/consenso registrazione e trascrizione, fallback umano, azioni automatiche solo con regole certe e disponibilita WePAX reale, audit audio/testo/azione, niente prezzi o promesse feste inventate, costo telefonico inevitabile per numero/SIP/minuti/server anche se trascrizione/estrazione/audit possono essere proprietari
 - Futuro stabile: menu locale, Marketing AI, Procurement/Suppliers e comunicazione operativa interna solo dopo i blocchi core vivi
@@ -67,6 +71,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Turni staff: usare i nomi reali solo rispettando figura e reparto; un commis/runner/bar/pass non diventa responsabile sala, il buco resta esplicito
 - Non esporre parole interne come `roster`: dire personale, squadra, nomi del locale o turni
 - Non esporre `blocco unico`: dire fascia serale, fascia principale, parte principale del servizio o giorno specifico
+- MCP: non implementare runtime Nora o dipendenze applicative senza analisi separata; eventuali tool WePAX seguono `DBRaw -> normalize -> UI safe`, `restaurant_id` obbligatorio, tenant-first e fail-closed
 - Se il proprietario chiede di farlo nei turni e il sistema ha la proposta Nora, Nora deve portarla nel planner: righe sicure scrivibili, righe dubbie da confermare, niente risposta rassegnata
 - Prima check mirati sull'area toccata
 - Prima lint/typecheck mirati, poi full lint/build quando il blocco e pronto
