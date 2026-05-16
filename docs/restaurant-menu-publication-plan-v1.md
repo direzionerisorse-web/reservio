@@ -6,9 +6,13 @@
 - Stato schema: `N.menu.local.public.schema.1` chiuso.
 - Stato API admin: `N.menu.local.public.actions.1` chiuso verde.
 - Stato UI admin: `N.menu.local.public.admin_ui.1` chiuso verde.
+- Stato runtime pubblico: esistente e funzionante.
+- Stato UI pubblica finale V1: `N.menu.local.public.ui.2-final` chiuso verde.
 - Data ultimo aggiornamento: 2026-05-16
 - Repo: `MasterPro-73/reservio`, branch `main`
 - Regola madre: un menu non e mai pubblico solo perche esiste. Diventa pubblico solo dopo azione esplicita di pubblicazione e solo se la scrittura DB passa davvero.
+
+Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step futuri separati per QR, eventuale copia link lato admin, rifiniture admin, asset pubblici ed evoluzioni successive.
 
 ## Stato Reale Del Repo
 - Tabella attuale: `public.restaurant_menus`.
@@ -18,8 +22,23 @@
 - Esistono a schema: `publication_status`, `public_token`, `public_slug`, `published_at`, `unpublished_at`, `last_publication_check_at`, `publication_warnings`, `publication_blockers`, `public_version`.
 - Esistono API admin per controllo, preparazione, pubblicazione, sospensione e rigenerazione link.
 - Esiste UI admin in `/admin/menu` per usare le azioni di pubblicazione.
-- Non esistono ancora route pubbliche menu, pagina `/m/[publicToken]`, QR runtime o API pubblica menu.
+- Esistono runtime pubblico e pagina pubblica tokenizzata per menu pubblicati.
+- Non esistono ancora QR runtime o copia link pubblica in UI admin.
 - Gli allegati originali in `restaurant_files` sono privati e non devono diventare pubblici automaticamente.
+
+## Runtime pubblico esistente
+File consolidati:
+- `app/api/public/menu/[token]/route.ts`
+- `app/m/[token]/page.tsx`
+- `app/m/[token]/PublicMenuClient.tsx`
+
+Regole confermate:
+- pagina pubblica su `/m/[token]`;
+- lettura pubblica solo se la carta e pubblicata;
+- token non valido o carta non disponibile con pagina gentile `Carta non disponibile`;
+- nessun allegato originale pubblico;
+- nessun token o dato tecnico visibile al cliente;
+- bottone `Prenota un tavolo` verso `/r/[slug]`.
 
 ## Commit Rilevanti
 - `d6189a1` docs(menu): define public menu publication plan
@@ -34,11 +53,12 @@
 - `7695ea1` feat(menu): add publication pause action
 - `12b0ebb` feat(menu): add publication token regeneration action
 - `15adac4` feat(menu): add admin publication controls
+- `4819265e` fix(menu): align public menu header with horizontal logo
 
 ## Stati Di Pubblicazione
 - `draft`: bozza interna. Visibile al cliente: no.
 - `ready`: pronta e controllata, ma non pubblicata. Visibile al cliente: no.
-- `published`: carta pubblica attiva. Visibile al cliente: si, solo quando il runtime pubblico esistera.
+- `published`: carta pubblica attiva. Visibile al cliente: si, tramite runtime pubblico.
 - `paused`: temporaneamente sospesa. Visibile al cliente: no.
 - `archived`: storica/non usata. Visibile al cliente: no.
 - Regola: solo `publication_status = 'published'` abilita il pubblico. Nessun altro stato apre contenuti cliente.
@@ -99,9 +119,40 @@ Aggiunto nella UI admin `/admin/menu`:
 - messaggi operativi: `Da sistemare`, `Da controllare`;
 - blocco carta non salvata: `Salva la carta prima di prepararla per i clienti.`;
 - blocco carta archiviata: `Carta archiviata: non può essere preparata per i clienti.`;
-- nessun pulsante `Copia link` finche `/m/[token]` non esiste;
+- nessun pulsante `Copia link` in questa fase;
 - nessun termine tecnico visibile tipo warning/blocker/payload/token/runtime/status;
 - aggiornamento UI solo dopo risposta API riuscita con menu aggiornato.
+
+## UI pubblica finale V1
+Step chiuso verde: `N.menu.local.public.ui.2-final`.
+
+Nome blocco:
+- Public menu final visual polish.
+
+Commit noto:
+- `4819265e` fix(menu): align public menu header with horizontal logo
+
+File modificato:
+- `app/m/[token]/PublicMenuClient.tsx`
+
+Risultato:
+- UI pubblica menu approvata;
+- header compatto;
+- logo orizzontale in alto e nome locale proporzionato;
+- barra categorie cliccabile e sticky;
+- categorie posizionate subito prima del menu testuale;
+- corpo menu leggibile;
+- menu visibile subito;
+- stile ristorante contemporaneo;
+- layout mobile leggibile.
+
+Conferme funzionali:
+- niente QR;
+- niente `Copia link`;
+- niente token o dati tecnici visibili al cliente;
+- bottone `Prenota un tavolo` verso `/r/[slug]`;
+- token non valido con `Carta non disponibile`;
+- categorie cliccabili funzionanti.
 
 ## Checklist Pubblicazione
 Una carta puo diventare pubblica solo se supera una checklist minima.
@@ -128,12 +179,12 @@ Avvisi attuali non bloccanti:
 Nota futura: valutare in blocco separato se prezzi mancanti e allergeni mancanti debbano diventare bloccanti invece di semplici avvisi.
 
 ## Link Pubblici
-Link bello candidato:
+Link tokenizzato attivo:
+- `/m/[publicToken]`
+
+Link bello candidato futuro:
 - `/r/[restaurantSlug]/menu`
 - `/r/[restaurantSlug]/menu/[menuSlug]`
-
-Link tokenizzato candidato:
-- `/m/[publicToken]`
 
 Regole:
 - la rotta admin non deve mai essere link pubblico;
@@ -141,45 +192,6 @@ Regole:
 - il QR dovra puntare solo a una rotta pubblica menu;
 - `public_token` deve essere revocabile e rigenerabile;
 - `public_slug` e leggibile ma non autorizza da solo la pubblicazione.
-
-## API Pubblica Fail-Closed Da Fare
-Step futuro: `N.menu.local.public.runtime.1`.
-
-La lettura pubblica dovra riuscire solo se:
-- `publication_status = 'published'`;
-- `status <> 'archived'`;
-- `public_token` valido;
-- ristorante attivo;
-- menu valido per data corrente se in futuro esistono `valid_from` / `valid_to`.
-
-La risposta pubblica non dovra includere:
-- `source_file_id`;
-- `source_file_name`;
-- allegati originali;
-- storage path privati;
-- signed URL admin;
-- meta interne;
-- campi audit;
-- dati di altri tenant.
-
-Se manca anche una sola condizione, rispondere fail-closed.
-
-## Pagine Pubbliche E Messaggi Cliente Da Fare
-Percorsi candidati:
-- `/m/[publicToken]`
-- `/r/[restaurantSlug]/menu`
-- `/r/[restaurantSlug]/menu/[menuSlug]`
-
-Messaggi cliente suggeriti:
-- Token inesistente o non valido:
-  - Titolo: `Menu non disponibile`
-  - Testo: `Il link non e valido o non e piu attivo.`
-- Menu sospeso o non pubblicato:
-  - Titolo: `Menu momentaneamente non disponibile`
-  - Testo: `Il locale sta aggiornando la carta. Chiedi al personale la versione aggiornata.`
-- Menu pubblicato ma senza voci pubblicabili:
-  - Titolo: `Menu in aggiornamento`
-  - Testo: `La carta sara disponibile a breve.`
 
 ## QR Da Fare
 - `Prepara QR` resta separato da `Pubblica`.
@@ -212,18 +224,16 @@ Devono essere marcate esplicitamente per uso pubblico menu.
 - Non usare solo `status='published'` per decidere visibilita cliente.
 
 ## Prossimi Step Implementativi
-1. `N.menu.local.public.runtime.1`
-   - API pubblica menu + pagina `/m/[token]`, fail-closed.
-   - Nessun allegato privato.
-   - Nessun QR ancora.
-2. `N.menu.local.public.qr.1`
+1. `N.menu.local.public.qr.1`
    - QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
+2. `N.menu.local.public.admin_ui.2`
+   - eventuale copia link lato admin e rifinitura UI.
 3. `N.menu.local.public.checklist.2`
-   - Valutare prezzi/allergeni come bloccanti.
-4. `N.menu.local.public.admin_ui.2`
-   - Rifinitura UI e copia link solo quando `/m/[token]` esiste.
-5. `N.menu.local.public.assets.1`
-   - Strategia immagini pubbliche piatti/cocktail/vini.
+   - valutare prezzi/allergeni come bloccanti.
+4. `N.menu.local.public.assets.1`
+   - strategia immagini pubbliche piatti/cocktail/vini.
+5. `N.menu.local.nora.1`
+   - Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
 
 ## Regole Da Non Violare
 - Nessun menu pubblico solo perche esiste.
@@ -233,5 +243,5 @@ Devono essere marcate esplicitamente per uso pubblico menu.
 - Nessuna rotta eventi/preventivi usata per Menu del Locale.
 - Nessun claim UI tipo pubblicato se la scrittura DB o la checklist fallisce.
 - Fail-closed sempre.
-- Nessun `Copia link` finche `/m/[token]` non esiste.
-- Nessun QR runtime prima del runtime pubblico.
+- Nessun QR runtime prima del blocco dedicato.
+- Non dichiarare chiuso tutto il modulo Menu finche restano aperti QR, link/admin, asset e successive evoluzioni.
