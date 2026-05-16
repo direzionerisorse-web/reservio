@@ -1,6 +1,6 @@
 # Menu del Locale / Admin Menu V1
 
-## Stato Reale 2026-05-15
+## Stato Reale 2026-05-16
 - Roadmap `N.menu.local.roadmap.1` aggiornata sul runtime reale del repo, non su una bozza teorica.
 - Step `N.menu.local.types.1` chiuso: tipi e normalizzatori condivisi per Menu del Locale creati e collegati a API, lista admin e review.
 - Step `N.menu.local.api.hardening.1` chiuso: route dettaglio `/api/admin/menu/[id]`, modifica parziale, archiviazione soft e guard pubblicazione tenant-safe.
@@ -9,35 +9,41 @@
 - Step collegato `N.events.menus.import_review_context_polish.1` chiuso: la review Menu Eventi non salva carte/listini nei menu eventi, usa localStorage dedicato quando la destinazione e Menu del Locale e mantiene separati file singolo, Excel multi-menu, listini e proposte evento.
 - Step `N.menu.local.public.plan.1` chiuso: piano pubblicazione/QR fail-closed definito in `docs/restaurant-menu-publication-plan-v1.md`.
 - Step `N.menu.local.public.schema.1` chiuso: migration `20260515170000_restaurant_menu_publication_v1.sql`, tipi/normalizzatori e select API admin aggiornati per campi pubblicazione.
-- Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato runtime completo.
+- Step `N.menu.local.public.actions.1` chiuso verde: API admin check/ready/publish/pause/regenerate-token, helper pubblicazione e helper admin tenant-safe.
+- Step `N.menu.local.public.admin_ui.1` chiuso verde: UI admin `/admin/menu` con stati e azioni pubblicazione, senza pagina pubblica e senza QR.
+- Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato runtime pubblico completo.
 - Esistono gia:
 - pagina admin `/admin/menu`;
 - pagina review `/admin/menu/import-review`;
 - API tenant-safe `GET /api/admin/menu` e `POST /api/admin/menu`;
-- migration `public.restaurant_menus` con `sections` JSONB;
+- API dettaglio `GET/PATCH/DELETE /api/admin/menu/[id]`;
+- API admin pubblicazione `check`, `ready`, `publish`, `pause`, `regenerate-token`;
+- migration `public.restaurant_menus` con `sections` JSONB e campi pubblicazione;
 - `restaurant_files.linked_type` gia esteso a `restaurant_menu`;
 - attach del file originale al menu salvato;
 - primo bridge verso i riordini tramite `restaurant_reorder_item_candidates`.
-- normalizzatore condiviso `lib/restaurant-menu/restaurant-menu-normalize.ts` per kind, status, sezioni, voci, allergeni, tag, note, immagini e righe DB.
-- route dettaglio `GET/PATCH/DELETE /api/admin/menu/[id]` con filtro `restaurant_id`, ruoli owner/admin/manager per scrittura, archiviazione soft e pulizia candidati riordino quando la carta viene archiviata.
-- API import dedicata `POST /api/admin/menu/import`, separata semanticamente da menu eventi, con path storage `restaurant_menu_import`, payload review per Menu del Locale e localStorage review esistente.
-- Review Menu del Locale con chiave dedicata `wepax:restaurant-menu-import-review:v1`, fallback alla chiave storica, salvataggio nuovo via `POST /api/admin/menu` e aggiornamento esistente via `PATCH /api/admin/menu/[id]`.
+- normalizzatore condiviso `lib/restaurant-menu/restaurant-menu-normalize.ts` per kind, status, publication_status, sezioni, voci, allergeni, tag, note, immagini e righe DB.
+- helper pubblicazione `lib/restaurant-menu/restaurant-menu-publication.ts`.
+- helper admin access `lib/restaurant-menu/restaurant-menu-admin-access.ts`.
+- UI admin `/admin/menu` mostra stati `Bozza`, `Pronta`, `Pubblicata`, `Sospesa`, `Archiviata` e azioni `Controlla carta`, `Segna pronta`, `Pubblica`, `Sospendi`, `Rigenera link`.
 - Non esistono ancora:
-- pagina pubblica menu/QR;
-- API pubbliche per menu pubblicati;
-- archiviazione esplicita da UI;
+- pagina pubblica `/m/[token]`;
+- API pubblica per menu pubblicati;
+- QR runtime;
+- copia link pubblica in UI;
 - modello normalizzato `restaurant_menu_items`;
 - workflow Nora completo che salva nel Menu del Locale dopo conferma.
 
 ## Decisione Architetturale V1
 - La V1 reale non deve essere rifatta subito con nuove tabelle.
 - Per ora si mantiene `restaurant_menus.sections` JSONB come modello editoriale V1.
+- `publication_status` e il campo autorevole per il pubblico.
+- `status` resta campo editoriale/archivio.
 - Prima di nuove migration serve consolidare:
-- tipi TypeScript condivisi;
-- normalizzatori DBRaw -> UI safe;
-- validazione profonda server-side di sezioni, voci, prezzi, allergeni, note e immagini;
-- azioni admin piccole e chiare: salva, pubblica/non pubblicare, archivia;
-- collegamento sicuro a `restaurant_files`;
+- runtime pubblico fail-closed;
+- eventuale QR dopo runtime pubblico;
+- gestione immagini pubbliche esplicite;
+- eventuale rafforzamento checklist prezzi/allergeni;
 - bridge Nora solo con conferma utente.
 - Il modello completo a tabelle separate resta V2, da aprire quando servono pubblicazione avanzata, traduzioni, QR, varianti, disponibilita live, allergeni normalizzati e food cost serio.
 
@@ -53,6 +59,8 @@
 - Ogni azione che pubblica, invia o cambia dati importanti richiede conferma dell'utente.
 - Nessuna pagina pubblica deve esporre dati se il menu non e pubblicato esplicitamente.
 - Un menu non e mai pubblico solo perche esiste: serve `publication_status='published'` dopo azione esplicita.
+- La UI non deve mostrare una carta come pubblicata se la chiamata API fallisce.
+- Nessun link pubblico o QR deve essere esposto prima del runtime pubblico.
 
 ## Confini Modulo
 - Menu del Locale: carta reale del ristorante, aggiornata e riusabile nel servizio ordinario.
@@ -63,12 +71,17 @@
 - Allegati: file originali tracciati in `restaurant_files`, privati e tenant-safe.
 
 ## Runtime Admin Esistente
-- `/admin/menu`: libreria carte/menu del locale, import file, creazione manuale, stampa/PDF, bozze salvate.
+- `/admin/menu`: libreria carte/menu del locale, import file, creazione manuale, stampa/PDF, bozze salvate, stati e azioni pubblicazione.
 - `/admin/menu/import-review`: revisione grande, sezioni e voci modificabili, prezzi, allergeni, note, immagini, salvataggio in `restaurant_menus`.
 - `GET /api/admin/menu`: lista menu del locale per tenant.
 - `POST /api/admin/menu`: crea o aggiorna menu, collega eventuale file origine, sincronizza candidati riordino.
-- Tabella reale: `restaurant_menus` con `name`, `kind`, `logo_text`, `logo_image`, `season`, `note`, `sections`, `source_file_*`, `status`, `source`.
-- Stati reali: `draft`, `published`, `archived`.
+- `GET/PATCH/DELETE /api/admin/menu/[id]`: dettaglio, modifica parziale, archiviazione soft.
+- `POST /api/admin/menu/[id]/publication/check`: controlla carta, salva avvisi/bloccanti, non cambia `publication_status`.
+- `POST /api/admin/menu/[id]/publication/ready`: segna pronta se la checklist passa, blocca carte archiviate.
+- `POST /api/admin/menu/[id]/publication/publish`: pubblica solo se checklist e scrittura DB passano, blocca carte archiviate, genera token/slug e ritenta su duplicati.
+- `POST /api/admin/menu/[id]/publication/pause`: sospende senza cancellare token, blocca carte archiviate.
+- `POST /api/admin/menu/[id]/publication/regenerate-token`: rigenera token/versione, non pubblica, blocca carte archiviate.
+- Tabella reale: `restaurant_menus` con `name`, `kind`, `logo_text`, `logo_image`, `season`, `note`, `sections`, `source_file_*`, `status`, `publication_status`, `public_slug`, `public_token`, audit pubblicazione, `source`.
 - Kind reali: `food`, `tasting`, `daily`, `wine`, `cocktail`, `beverage`, `dessert`, `price_list`, `custom`.
 
 ## Debiti V1 Da Chiudere Prima Di Crescere
@@ -77,7 +90,8 @@
 - Il salvataggio dalla review usa `POST /api/admin/menu` per nuove carte e `PATCH /api/admin/menu/[id]` quando aggiorna una carta esistente.
 - Il localStorage della review ha ora chiave dedicata e fallback legacy: lo step futuro potra rimuovere il fallback solo dopo una finestra di stabilizzazione.
 - La pagina `/admin/menu` riusa ancora il componente uploader eventi con `context="restaurant"`, ma chiama la route dedicata Menu del Locale.
-- Non esiste ancora menu pubblico: niente QR/link cliente finche non c'e un publish flow fail-closed.
+- Non esiste ancora menu pubblico: niente QR/link cliente finche non c'e il runtime pubblico fail-closed.
+- Valutare in step separato se prezzi mancanti e allergeni mancanti devono diventare bloccanti invece di avvisi.
 
 ## RLS e Tenant Safety
 - `restaurant_id` obbligatorio su ogni tabella.
@@ -87,7 +101,7 @@
 - `service_role` solo server-side e solo dopo guard sessione + membership.
 - Fail-closed se mancano tenant, sessione, membership, ruolo o contesto.
 - Allegati leggibili solo con membership e signed download.
-- Public menu futuro: leggibile solo se `status=published` e se il ristorante/menu sono esplicitamente pubblicabili.
+- Public menu futuro: leggibile solo se `publication_status='published'`, `status <> 'archived'`, token valido e ristorante attivo.
 
 ## Relazione con `restaurant_files`
 - Il file originale resta in bucket privato `restaurant-files`.
@@ -95,6 +109,7 @@
 - Dopo salvataggio menu locale: `status=attached`, `linked_type=restaurant_menu`, `linked_id=restaurant_menus.id`.
 - Nessun link pubblico permanente al file originale.
 - Nora non deve dire "salvato" se il salvataggio o l'attach falliscono.
+- Il runtime pubblico futuro non deve esporre `source_file_id`, `source_file_name`, signed URL admin o path storage privati.
 
 ## Modello V2 Candidato
 - `restaurant_menu_collections`: collezione/carta del locale.
@@ -104,10 +119,7 @@
 - `restaurant_menu_item_allergens`: allergeni e note alimentari normalizzate.
 - `restaurant_menu_imports`: tracciamento import, review, fonte file e stato conferma.
 - `restaurant_menu_publications`: slug, QR, stato pubblicazione, lingue e visibilita.
-- La V2 non deve essere aperta finche la V1 non ha tipi, validazione, admin actions e pubblicazione minima stabili.
-
-## API V1 Da Fare Ora
-- `POST /api/admin/menu/import/confirm`: salva bozza confermata e collega file originale.
+- La V2 non deve essere aperta finche la V1 non ha runtime pubblico, QR/link e strategia asset stabili.
 
 ## Pubblico Futuro
 - Guida canonica: `docs/restaurant-menu-publication-plan-v1.md`.
@@ -121,19 +133,22 @@
 - File sorgenti privati, DOCX, Excel, PDF importati e allegati Nora non diventano mai pubblici automaticamente.
 
 ## UI Admin
-- Linguaggio visibile da ristoratore, senza parole tecniche come runtime, payload, parser, debug, canonici o builder.
-- Azioni principali:
+- Linguaggio visibile da ristoratore, senza parole tecniche come runtime, payload, parser, debug, canonici, builder, warning, blocker, token o status.
+- Azioni principali consolidate:
 - importa file;
-- controlla bozza;
+- controlla carta;
 - salva nella carta del locale;
-- pubblica/non pubblicare;
-- archivia;
+- segna pronta;
+- pubblica;
+- sospendi;
+- rigenera link interno;
 - prepara stampa;
 - usa come base per preventivo;
 - proponi articoli per riordini.
-- Non mettere funzioni pubbliche finte: distinguere "bozza salvata", "pubblicata" e "pronta da controllare".
-- Stati pubblicazione futuri visibili: Bozza, Pronta da pubblicare, Pubblicata, Sospesa, Archiviata.
-- Azioni pubblicazione future: Pubblica, Sospendi, Ripubblica, Prepara QR, Copia link, Anteprima cliente.
+- Non mettere funzioni pubbliche finte: distinguere bozza salvata, pronta, pubblicata e sospesa.
+- Stati pubblicazione visibili: Bozza, Pronta, Pubblicata, Sospesa, Archiviata.
+- Non mostrare `Copia link` finche `/m/[token]` non esiste.
+- Non mostrare QR finche non esiste il runtime pubblico.
 
 ## Flusso Nora
 ```txt
@@ -197,18 +212,22 @@ Card consentite:
 5. `N.menu.local.review.polish.1`: chiuso con review piu coerente, localStorage dedicato e update via route dettaglio.
 6. `N.menu.local.public.plan.1`: chiuso con piano pubblicazione/QR fail-closed.
 7. `N.menu.local.public.schema.1`: chiuso con migration campi pubblicazione, token, slug e checklist audit.
-8. `N.menu.local.public.actions.1`: API admin check/ready/publish/pause/token.
-9. `N.menu.local.public.runtime.1`: route pubblica `/m/[publicToken]`, pagina gentile e nessun allegato privato.
-10. `N.menu.local.public.admin_ui.1`: pulsanti Pubblica, Sospendi, Ripubblica, Prepara QR, Copia link, Anteprima cliente.
-11. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
-12. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
-13. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
+8. `N.menu.local.public.actions.1`: chiuso verde con API admin check/ready/publish/pause/regenerate-token.
+9. `N.menu.local.public.admin_ui.1`: chiuso verde con comandi pubblicazione in `/admin/menu`.
+10. `N.menu.local.public.runtime.1`: prossimo step consigliato, route pubblica `/m/[publicToken]`, pagina gentile e nessun allegato privato.
+11. `N.menu.local.public.qr.1`: QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
+12. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
+13. `N.menu.local.public.admin_ui.2`: copia link e rifinitura UI solo quando `/m/[token]` esiste.
+14. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
+15. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
+16. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- Aprire `N.menu.local.public.actions.1`.
-- Obiettivo consigliato: API admin check/ready/publish/pause/token con checklist fail-closed, senza implementare ancora pagina pubblica.
-- Non implementare ancora menu pubblico senza azioni admin e checklist.
+- Aprire `N.menu.local.public.runtime.1`.
+- Obiettivo consigliato: API pubblica menu + pagina `/m/[token]`, fail-closed.
+- Non implementare QR/link pubblico UI prima del runtime pubblico.
 - Non aprire ancora invio a tutti i reparti.
+- Non toccare Nora o assistant_v7 in questo blocco.
 
 ## Vincoli Vivi
 - Patch minima.
@@ -219,3 +238,5 @@ Card consentite:
 - DBRaw -> normalize -> UI safe.
 - Nessun salvataggio dichiarato senza verifica DB reale.
 - Nessun testo tecnico nella UI.
+- Nessun `Copia link` prima di `/m/[token]`.
+- Nessun QR runtime prima della pagina pubblica.
