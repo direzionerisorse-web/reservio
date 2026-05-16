@@ -4,13 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
-  ChefHat,
   Clock3,
   Loader2,
   Mail,
   MapPin,
   Phone,
-  Sparkles,
 } from "lucide-react";
 
 type PublicMenuItem = {
@@ -82,13 +80,16 @@ function safeOneLine(value: unknown) {
     .trim();
 }
 
-function initialsFromName(value: string) {
-  const words = safeOneLine(value)
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2);
+function sectionAnchor(section: PublicMenuSection, index: number) {
+  const title = safeOneLine(section.title)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
 
-  return words.map((word) => word[0]?.toUpperCase()).join("") || "M";
+  return title || `sezione-${index + 1}`;
 }
 
 function PublicImage({
@@ -124,31 +125,24 @@ function PublicImage({
   return <div className={containerClassName}>{image}</div>;
 }
 
-function RestaurantMark({ restaurant }: { restaurant: PublicRestaurant }) {
+function RestaurantLogo({ restaurant }: { restaurant: PublicRestaurant }) {
   const cleanLogo = safeOneLine(restaurant.logoUrl);
   const [showLogo, setShowLogo] = useState(Boolean(cleanLogo));
-  const initials = initialsFromName(restaurant.name);
 
   useEffect(() => {
     setShowLogo(Boolean(cleanLogo));
   }, [cleanLogo]);
 
+  if (!cleanLogo || !showLogo) return null;
+
   return (
-    <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-[1.4rem] border border-amber-100/25 bg-stone-950/70 text-amber-50 shadow-2xl shadow-black/30 ring-1 ring-white/10 md:h-20 md:w-20">
-      {cleanLogo && showLogo ? (
-        <img
-          src={cleanLogo}
-          alt={restaurant.name}
-          loading="eager"
-          className="h-full w-full object-cover"
-          onError={() => setShowLogo(false)}
-        />
-      ) : (
-        <span className="font-serif text-2xl font-semibold tracking-[0.18em] md:text-3xl">
-          {initials}
-        </span>
-      )}
-    </div>
+    <img
+      src={cleanLogo}
+      alt={restaurant.name}
+      loading="eager"
+      className="mx-auto mb-4 h-12 max-w-[160px] object-contain opacity-95"
+      onError={() => setShowLogo(false)}
+    />
   );
 }
 
@@ -220,59 +214,61 @@ function MenuItemCard({ item }: { item: PublicMenuItem }) {
   const hasMeta = Boolean(details || item.note || item.allergens.length || item.tags.length);
 
   return (
-    <article className="group overflow-hidden rounded-[1.75rem] border border-stone-900/10 bg-[#fffaf1] shadow-sm shadow-stone-900/5 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-stone-900/10">
-      {item.image ? (
-        <PublicImage
-          src={item.image}
-          alt={item.name}
-          containerClassName="relative h-52 w-full overflow-hidden bg-stone-100"
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-        />
-      ) : null}
+    <article className="border-b border-stone-900/10 bg-[#fbf6ec] py-5 last:border-b-0 md:py-6">
+      <div className="flex gap-4">
+        {item.image ? (
+          <PublicImage
+            src={item.image}
+            alt={item.name}
+            containerClassName="hidden h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-stone-100 sm:block"
+            className="h-full w-full object-cover"
+          />
+        ) : null}
 
-      <div className="p-5 md:p-6">
-        <div className="grid grid-cols-[1fr_auto] items-start gap-4">
-          <div className="min-w-0">
-            <h3 className="text-[1.05rem] font-semibold leading-snug tracking-tight text-stone-950 md:text-lg">
-              {item.name}
-            </h3>
-            {details ? <p className="mt-1.5 text-sm leading-5 text-stone-500">{details}</p> : null}
+        <div className="min-w-0 flex-1">
+          <div className="grid grid-cols-[1fr_auto] items-start gap-4">
+            <div className="min-w-0">
+              <h3 className="text-base font-semibold leading-snug tracking-tight text-stone-950 md:text-lg">
+                {item.name}
+              </h3>
+              {details ? <p className="mt-1 text-sm leading-5 text-stone-500">{details}</p> : null}
+            </div>
+            {item.price ? (
+              <p className="whitespace-nowrap pt-0.5 text-sm font-semibold text-stone-950 md:text-base">
+                {item.price}
+              </p>
+            ) : null}
           </div>
-          {item.price ? (
-            <p className="rounded-full border border-stone-900/10 bg-white px-3 py-1.5 text-sm font-semibold leading-none text-stone-950 shadow-sm">
-              {item.price}
-            </p>
+
+          {hasMeta ? (
+            <div className="mt-2.5 space-y-2">
+              {item.note ? (
+                <p className="text-sm leading-6 text-stone-600">{item.note}</p>
+              ) : null}
+
+              {item.allergens.length || item.tags.length ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {item.allergens.map((allergen) => (
+                    <span
+                      key={`allergen-${item.id}-${allergen}`}
+                      className="rounded-full bg-amber-50 px-2 py-0.5 text-[0.68rem] font-medium text-amber-950 ring-1 ring-amber-100"
+                    >
+                      {allergen}
+                    </span>
+                  ))}
+                  {item.tags.map((tag) => (
+                    <span
+                      key={`tag-${item.id}-${tag}`}
+                      className="rounded-full bg-stone-100 px-2 py-0.5 text-[0.68rem] font-medium text-stone-600"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           ) : null}
         </div>
-
-        {hasMeta ? (
-          <div className="mt-4 space-y-3 border-t border-stone-900/10 pt-4">
-            {item.note ? (
-              <p className="text-sm leading-6 text-stone-600">{item.note}</p>
-            ) : null}
-
-            {item.allergens.length || item.tags.length ? (
-              <div className="flex flex-wrap gap-2">
-                {item.allergens.map((allergen) => (
-                  <span
-                    key={`allergen-${item.id}-${allergen}`}
-                    className="rounded-full bg-amber-50/80 px-2.5 py-1 text-[0.7rem] font-medium text-amber-950 ring-1 ring-amber-100"
-                  >
-                    {allergen}
-                  </span>
-                ))}
-                {item.tags.map((tag) => (
-                  <span
-                    key={`tag-${item.id}-${tag}`}
-                    className="rounded-full bg-stone-100 px-2.5 py-1 text-[0.7rem] font-medium text-stone-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
       </div>
     </article>
   );
@@ -334,129 +330,131 @@ export default function PublicMenuClient({ token }: { token: string }) {
     [menu?.publishedAt],
   );
   const contactPhone = phoneHref(restaurant?.phone ?? null);
+  const sectionLinks = useMemo(
+    () =>
+      menu?.sections.map((section, index) => ({
+        id: sectionAnchor(section, index),
+        label: section.title,
+      })) ?? [],
+    [menu?.sections],
+  );
 
   if (state === "loading") return <LoadingState />;
   if (state === "unavailable" || !menu || !restaurant) return <UnavailableState />;
 
   return (
-    <main className="min-h-screen bg-[#f8f1e7] text-stone-950">
-      <section className="relative overflow-hidden bg-[#100f0d] text-white">
+    <main className="min-h-screen scroll-smooth bg-[#f5efe4] text-stone-950">
+      <nav className="sticky top-0 z-30 border-b border-amber-200/20 bg-[#080806]/95 shadow-sm shadow-black/20 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-5">
+          {sectionLinks.map((section) => (
+            <a
+              key={section.id}
+              href={`#${section.id}`}
+              className="shrink-0 border-b border-transparent px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-stone-400 transition hover:border-amber-300 hover:text-amber-200"
+            >
+              {section.label}
+            </a>
+          ))}
+        </div>
+      </nav>
+
+      <section className="relative overflow-hidden bg-[#0c0b09] text-white">
         <PublicImage
           src={restaurant.coverUrl}
           alt=""
           decorative
           loading="eager"
           containerClassName="absolute inset-0"
-          className="h-full w-full object-cover opacity-30"
+          className="h-full w-full object-cover opacity-16"
         />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(251,191,36,0.22),transparent_34%),linear-gradient(to_bottom,rgba(16,15,13,0.55),rgba(16,15,13,0.86)_55%,#100f0d)]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0c0b09]/88 via-[#0c0b09]/92 to-[#0c0b09]" />
 
-        <div className="relative mx-auto max-w-6xl px-5 py-8 md:py-14">
-          <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
-            <div className="flex items-center gap-4 md:gap-5">
-              <RestaurantMark restaurant={restaurant} />
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.32em] text-amber-100/75">
-                  Carta del locale
-                </p>
-                <p className="mt-2 max-w-xl font-serif text-3xl font-semibold leading-tight tracking-wide text-white md:text-5xl">
-                  {restaurant.name}
-                </p>
-              </div>
-            </div>
+        <div className="relative mx-auto max-w-6xl px-5 py-10 text-center md:py-12">
+          <RestaurantLogo restaurant={restaurant} />
 
-            <div className="flex flex-wrap gap-2 md:justify-end">
-              {contactPhone ? (
-                <a
-                  href={contactPhone}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
-                >
-                  <Phone className="h-4 w-4" aria-hidden="true" />
-                  Chiama
-                </a>
-              ) : null}
-              {restaurant.email ? (
-                <a
-                  href={`mailto:${restaurant.email}`}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
-                >
-                  <Mail className="h-4 w-4" aria-hidden="true" />
-                  Scrivici
-                </a>
-              ) : null}
-              {restaurant.slug ? (
-                <Link
-                  href={`/r/${restaurant.slug}`}
-                  className="inline-flex items-center gap-2 rounded-full border border-amber-100/40 bg-amber-100 px-4 py-2.5 text-sm font-bold text-stone-950 shadow-lg shadow-black/15 transition hover:bg-white"
-                >
-                  <MapPin className="h-4 w-4" aria-hidden="true" />
-                  Prenota un tavolo
-                </Link>
-              ) : null}
-            </div>
+          <p className="mx-auto max-w-3xl font-serif text-4xl font-semibold uppercase tracking-[0.38em] text-white md:text-6xl md:tracking-[0.42em]">
+            {restaurant.name}
+          </p>
+
+          <div className="mx-auto mt-5 flex max-w-md items-center justify-center gap-3 text-amber-300/70">
+            <span className="h-px flex-1 bg-amber-300/30" />
+            <span className="h-1.5 w-1.5 rotate-45 bg-amber-300/80" />
+            <span className="h-px flex-1 bg-amber-300/30" />
           </div>
 
-          <div className="mt-14 max-w-4xl md:mt-20">
-            <div className="mb-5 flex flex-wrap gap-2">
-              {menu.season ? (
-                <span className="inline-flex items-center gap-2 rounded-full border border-amber-100/20 bg-amber-100/10 px-3 py-1.5 text-sm font-medium text-amber-50">
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  {menu.season}
-                </span>
-              ) : null}
+          <div className="mt-8 border-y border-white/10 py-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.38em] text-amber-200/75">
+              Carta del locale
+            </p>
+            <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-white md:text-4xl">
+              {menu.name}
+            </h1>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-stone-400">
               {publishedDate ? (
-                <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-sm font-medium text-stone-100">
-                  <Clock3 className="h-4 w-4" aria-hidden="true" />
+                <span className="inline-flex items-center gap-2">
+                  <Clock3 className="h-4 w-4 text-amber-300/70" aria-hidden="true" />
                   Aggiornata il {publishedDate}
                 </span>
               ) : null}
+              {menu.season ? <span>{menu.season}</span> : null}
             </div>
-
-            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.32em] text-stone-300">
-              Menu
-            </p>
-            <h1 className="font-serif text-5xl font-semibold tracking-tight text-white md:text-7xl">
-              {menu.name}
-            </h1>
             {menu.note ? (
-              <p className="mt-6 max-w-2xl text-lg leading-8 text-stone-200">
+              <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-stone-300">
                 {menu.note}
               </p>
-            ) : (
-              <p className="mt-6 max-w-2xl text-lg leading-8 text-stone-200">
-                Scopri le proposte disponibili e contatta il locale per informazioni o prenotazioni.
-              </p>
-            )}
+            ) : null}
+          </div>
+
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            {contactPhone ? (
+              <a
+                href={contactPhone}
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-stone-100 transition hover:border-amber-200/50 hover:text-amber-100"
+              >
+                <Phone className="h-4 w-4" aria-hidden="true" />
+                Chiama
+              </a>
+            ) : null}
+            {restaurant.email ? (
+              <a
+                href={`mailto:${restaurant.email}`}
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-stone-100 transition hover:border-amber-200/50 hover:text-amber-100"
+              >
+                <Mail className="h-4 w-4" aria-hidden="true" />
+                Scrivici
+              </a>
+            ) : null}
+            {restaurant.slug ? (
+              <Link
+                href={`/r/${restaurant.slug}`}
+                className="inline-flex items-center gap-2 rounded-full bg-[#d6aa43] px-5 py-2.5 text-sm font-bold text-stone-950 transition hover:bg-amber-200"
+              >
+                <MapPin className="h-4 w-4" aria-hidden="true" />
+                Prenota un tavolo
+              </Link>
+            ) : null}
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-10 md:py-16">
-        <div className="space-y-14">
+      <section className="mx-auto max-w-5xl px-5 py-8 md:py-12">
+        <div className="space-y-10 md:space-y-12">
           {menu.sections.map((section, index) => (
-            <section key={section.id}>
-              <div className="mb-6 flex flex-col gap-3 border-b border-stone-900/10 pb-5 md:flex-row md:items-end md:justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.28em] text-stone-500">
-                    {String(index + 1).padStart(2, "0")}
-                  </p>
-                  <h2 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-stone-950 md:text-5xl">
-                    {section.title}
-                  </h2>
-                </div>
-                <p className="text-sm text-stone-500">
-                  {section.items.length} {section.items.length === 1 ? "proposta" : "proposte"}
+            <section
+              key={section.id}
+              id={sectionAnchor(section, index)}
+              className="scroll-mt-24 overflow-hidden rounded-[1.6rem] border border-stone-900/10 bg-[#fbf6ec] shadow-sm shadow-stone-900/5"
+            >
+              <div className="border-b border-stone-900/10 bg-[#f1e7d8] px-5 py-5 md:px-7">
+                <p className="text-xs font-semibold uppercase tracking-[0.28em] text-stone-500">
+                  {String(index + 1).padStart(2, "0")}
                 </p>
+                <h2 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-stone-950 md:text-4xl">
+                  {section.title}
+                </h2>
               </div>
 
-              <div
-                className={cn(
-                  "grid gap-4 md:gap-5",
-                  section.items.some((item) => item.image)
-                    ? "md:grid-cols-2 xl:grid-cols-3"
-                    : "md:grid-cols-2",
-                )}
-              >
+              <div className="px-5 md:px-7">
                 {section.items.map((item) => (
                   <MenuItemCard key={item.id} item={item} />
                 ))}
@@ -466,10 +464,10 @@ export default function PublicMenuClient({ token }: { token: string }) {
         </div>
       </section>
 
-      <footer className="border-t border-stone-900/10 bg-[#efe5d7] px-5 py-8">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 text-sm text-stone-600 md:flex-row md:items-center md:justify-between">
+      <footer className="border-t border-stone-900/10 bg-[#ebe0d0] px-5 py-6">
+        <div className="mx-auto flex max-w-5xl flex-col gap-2 text-sm text-stone-600 md:flex-row md:items-center md:justify-between">
           <p className="font-medium text-stone-800">{restaurant.name}</p>
-          <p>Per dettagli su ingredienti e allergeni, chiedi sempre al personale del locale.</p>
+          <p>Per ingredienti e allergeni, chiedi sempre al personale del locale.</p>
         </div>
       </footer>
     </main>
