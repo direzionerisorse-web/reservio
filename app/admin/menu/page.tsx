@@ -3,12 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   CalendarDays,
+  CheckCircle2,
   ClipboardList,
   FileText,
   GlassWater,
+  PauseCircle,
   Plus,
   Printer,
+  RefreshCw,
   Send,
   Star,
   UtensilsCrossed,
@@ -34,6 +38,15 @@ type ImportPayload = {
     originalFileName?: string;
     status?: string;
   } | null;
+};
+
+type PublicationAction = "check" | "ready" | "publish" | "pause" | "regenerate-token";
+
+type PublicationActionResponse = {
+  ok?: boolean;
+  error?: string;
+  message?: string;
+  menu?: unknown;
 };
 
 const MENU_TYPES = [
@@ -108,6 +121,72 @@ const QUICK_ACTIONS = [
   },
 ];
 
+function isArchivedMenu(menu: RestaurantMenuDraft) {
+  return menu.status === "archived" || menu.publicationStatus === "archived";
+}
+
+function publicationLabel(menu: RestaurantMenuDraft) {
+  if (isArchivedMenu(menu)) return "Archiviata";
+  if (menu.publicationStatus === "published") return "Pubblicata";
+  if (menu.publicationStatus === "ready") return "Pronta";
+  if (menu.publicationStatus === "paused") return "Sospesa";
+
+  return "Bozza";
+}
+
+function publicationTone(menu: RestaurantMenuDraft) {
+  if (isArchivedMenu(menu)) return "bg-stone-700 text-stone-200 ring-stone-600";
+  if (menu.publicationStatus === "published") {
+    return "bg-emerald-500/15 text-emerald-100 ring-emerald-400/30";
+  }
+  if (menu.publicationStatus === "ready") {
+    return "bg-sky-500/15 text-sky-100 ring-sky-400/30";
+  }
+  if (menu.publicationStatus === "paused") {
+    return "bg-amber-500/15 text-amber-100 ring-amber-400/30";
+  }
+
+  return "bg-stone-800 text-stone-200 ring-stone-600";
+}
+
+function actionLabel(action: PublicationAction) {
+  if (action === "check") return "Controlla carta";
+  if (action === "ready") return "Segna pronta";
+  if (action === "publish") return "Pubblica";
+  if (action === "pause") return "Sospendi";
+  return "Rigenera link";
+}
+
+function actionClassName(action: PublicationAction) {
+  if (action === "publish") {
+    return "bg-emerald-500 px-3 py-2 text-emerald-950 hover:bg-emerald-400";
+  }
+
+  if (action === "pause") {
+    return "bg-amber-500/15 px-3 py-2 text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25";
+  }
+
+  return "bg-[#191917] px-3 py-2 text-stone-100 ring-1 ring-stone-700 hover:bg-[#2c2b28]";
+}
+
+function publicationActionsForMenu(menu: RestaurantMenuDraft): PublicationAction[] {
+  if (!menu.id || isArchivedMenu(menu)) return [];
+
+  if (menu.publicationStatus === "published") {
+    return ["check", "pause", "regenerate-token"];
+  }
+
+  if (menu.publicationStatus === "ready") {
+    return ["check", "publish"];
+  }
+
+  if (menu.publicationStatus === "paused") {
+    return ["check", "publish", "regenerate-token"];
+  }
+
+  return ["check", "ready"];
+}
+
 export default function AdminMenuPage() {
   const restaurantId = useRestaurantStore((s: any) => {
     return String(
@@ -121,6 +200,9 @@ export default function AdminMenuPage() {
   const [savedDraft, setSavedDraft] = useState<RestaurantMenuDraft | null>(null);
   const [savedMenus, setSavedMenus] = useState<RestaurantMenuDraft[]>([]);
   const [lastImport, setLastImport] = useState<ImportPayload | null>(null);
+  const [publicationBusyId, setPublicationBusyId] = useState<string | null>(null);
+  const [publicationNotice, setPublicationNotice] = useState("");
+  const [publicationError, setPublicationError] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -206,6 +288,65 @@ export default function AdminMenuPage() {
       month: "short",
       year: "numeric",
     });
+  }
+
+  function updateMenuInState(menu: RestaurantMenuDraft) {
+    setSavedMenus((current) => {
+      if (!current.length) return current;
+
+      return current.map((item) => (item.id === menu.id ? menu : item));
+    });
+    setSavedDraft((current) => (current?.id === menu.id ? menu : current));
+    window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(menu));
+  }
+
+  async function runPublicationAction(menu: RestaurantMenuDraft, action: PublicationAction) {
+    if (!restaurantId) {
+      setPublicationError("Seleziona il ristorante prima di continuare.");
+      setPublicationNotice("");
+      return;
+    }
+
+    if (!menu.id) {
+      setPublicationError("Salva la carta prima di prepararla per i clienti.");
+      setPublicationNotice("");
+      return;
+    }
+
+    const busyId = `${menu.id}:${action}`;
+    setPublicationBusyId(busyId);
+    setPublicationNotice("");
+    setPublicationError("");
+
+    try {
+      const res = await fetch(
+        `/api/admin/menu/${encodeURIComponent(menu.id)}/publication/${action}`,
+        {
+          method: "POST",
+          cache: "no-store",
+          headers: {
+            "x-restaurant-id": restaurantId,
+          },
+        },
+      );
+      const response = (await res.json().catch(() => null)) as PublicationActionResponse | null;
+
+      if (!res.ok || response?.ok === false || !response?.menu) {
+        throw new Error(response?.error || "Operazione non riuscita.");
+      }
+
+      const updatedMenu = normalizeRestaurantMenuDraft(response.menu);
+      if (!updatedMenu?.id) {
+        throw new Error("Carta aggiornata, ma non leggibile.");
+      }
+
+      updateMenuInState(updatedMenu);
+      setPublicationNotice(response.message || "Carta aggiornata.");
+    } catch (error) {
+      setPublicationError(error instanceof Error ? error.message : "Operazione non riuscita.");
+    } finally {
+      setPublicationBusyId(null);
+    }
   }
 
   return (
@@ -362,22 +503,41 @@ export default function AdminMenuPage() {
                   <ClipboardList className="h-3.5 w-3.5" />
                   Bozze del locale
                 </div>
+                {publicationNotice ? (
+                  <div className="mt-4 rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-3 text-sm leading-6 text-emerald-50">
+                    {publicationNotice}
+                  </div>
+                ) : null}
+                {publicationError ? (
+                  <div className="mt-4 rounded-xl border border-rose-400/25 bg-rose-400/10 p-3 text-sm leading-6 text-rose-50">
+                    {publicationError}
+                  </div>
+                ) : null}
                 {visibleMenus.length ? (
                   <div className="mt-4 grid gap-3">
                     {visibleMenus.map((menu, index) => {
                       const count = itemsCount(menu);
                       const savedAt = formatSavedDate(menu.updatedAt || menu.savedAt);
+                      const publicationActions = publicationActionsForMenu(menu);
+                      const isMenuArchived = isArchivedMenu(menu);
 
                       return (
                         <div
                           key={menu.id || `${menu.name || "menu"}:${index}`}
                           className="rounded-xl border border-stone-700 bg-[#242421] p-4"
                         >
-                          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                             <div className="min-w-0">
-                              <h2 className="truncate text-xl font-semibold text-stone-50">
-                                {menu.name || "Carta da controllare"}
-                              </h2>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h2 className="truncate text-xl font-semibold text-stone-50">
+                                  {menu.name || "Carta da controllare"}
+                                </h2>
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${publicationTone(menu)}`}
+                                >
+                                  {publicationLabel(menu)}
+                                </span>
+                              </div>
                               <p className="mt-2 text-sm leading-6 text-stone-400">
                                 {[menu.season, `${count} ${count === 1 ? "voce" : "voci"}`, savedAt]
                                   .filter(Boolean)
@@ -388,17 +548,84 @@ export default function AdminMenuPage() {
                                   Da file: {menu.sourceFileName}
                                 </p>
                               ) : null}
+                              {menu.publicationBlockers.length ? (
+                                <div className="mt-3 rounded-xl border border-rose-400/20 bg-rose-400/10 p-3 text-sm leading-6 text-rose-50">
+                                  <div className="mb-1 flex items-center gap-2 font-semibold">
+                                    <AlertTriangle className="h-4 w-4" />
+                                    Da sistemare
+                                  </div>
+                                  <ul className="list-disc space-y-1 pl-5">
+                                    {menu.publicationBlockers.map((item) => (
+                                      <li key={item}>{item}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              ) : null}
+                              {menu.publicationWarnings.length ? (
+                                <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm leading-6 text-amber-50">
+                                  <div className="mb-1 flex items-center gap-2 font-semibold">
+                                    <AlertTriangle className="h-4 w-4" />
+                                    Da controllare
+                                  </div>
+                                  <ul className="list-disc space-y-1 pl-5">
+                                    {menu.publicationWarnings.map((item) => (
+                                      <li key={item}>{item}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              ) : null}
                             </div>
-                            <Link
-                              href={`/admin/menu/import-review?saved=1${
-                                menu.id ? `&menuId=${encodeURIComponent(menu.id)}` : ""
-                              }`}
-                              onClick={() => activateMenu(menu)}
-                              className="inline-flex w-fit items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-white"
-                            >
-                              Apri questa
-                            </Link>
+                            <div className="flex shrink-0 flex-col gap-2 md:items-end">
+                              <Link
+                                href={`/admin/menu/import-review?saved=1${
+                                  menu.id ? `&menuId=${encodeURIComponent(menu.id)}` : ""
+                                }`}
+                                onClick={() => activateMenu(menu)}
+                                className="inline-flex w-fit items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-white"
+                              >
+                                Apri questa
+                              </Link>
+                              {!menu.id ? (
+                                <p className="max-w-[220px] text-xs leading-5 text-stone-400 md:text-right">
+                                  Salva la carta prima di prepararla per i clienti.
+                                </p>
+                              ) : null}
+                              {isMenuArchived ? (
+                                <p className="max-w-[220px] text-xs leading-5 text-stone-400 md:text-right">
+                                  Carta archiviata: non può essere preparata per i clienti.
+                                </p>
+                              ) : null}
+                            </div>
                           </div>
+                          {publicationActions.length ? (
+                            <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-700 pt-4">
+                              {publicationActions.map((action) => {
+                                const busyId = `${menu.id}:${action}`;
+                                const busy = publicationBusyId === busyId;
+                                const Icon =
+                                  action === "check"
+                                    ? CheckCircle2
+                                    : action === "pause"
+                                      ? PauseCircle
+                                      : action === "regenerate-token"
+                                        ? RefreshCw
+                                        : Send;
+
+                                return (
+                                  <button
+                                    key={action}
+                                    type="button"
+                                    onClick={() => runPublicationAction(menu, action)}
+                                    disabled={Boolean(publicationBusyId)}
+                                    className={`inline-flex items-center gap-2 rounded-lg text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${actionClassName(action)}`}
+                                  >
+                                    <Icon className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} />
+                                    {busy ? "Lavoro..." : actionLabel(action)}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : null}
                         </div>
                       );
                     })}
