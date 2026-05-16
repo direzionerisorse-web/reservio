@@ -82,6 +82,15 @@ function safeOneLine(value: unknown) {
     .trim();
 }
 
+function initialsFromName(value: string) {
+  const words = safeOneLine(value)
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2);
+
+  return words.map((word) => word[0]?.toUpperCase()).join("") || "M";
+}
+
 function PublicImage({
   src,
   alt,
@@ -113,6 +122,34 @@ function PublicImage({
   if (!containerClassName) return image;
 
   return <div className={containerClassName}>{image}</div>;
+}
+
+function RestaurantMark({ restaurant }: { restaurant: PublicRestaurant }) {
+  const cleanLogo = safeOneLine(restaurant.logoUrl);
+  const [showLogo, setShowLogo] = useState(Boolean(cleanLogo));
+  const initials = initialsFromName(restaurant.name);
+
+  useEffect(() => {
+    setShowLogo(Boolean(cleanLogo));
+  }, [cleanLogo]);
+
+  return (
+    <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-[1.4rem] border border-amber-100/25 bg-stone-950/70 text-amber-50 shadow-2xl shadow-black/30 ring-1 ring-white/10 md:h-20 md:w-20">
+      {cleanLogo && showLogo ? (
+        <img
+          src={cleanLogo}
+          alt={restaurant.name}
+          loading="eager"
+          className="h-full w-full object-cover"
+          onError={() => setShowLogo(false)}
+        />
+      ) : (
+        <span className="font-serif text-2xl font-semibold tracking-[0.18em] md:text-3xl">
+          {initials}
+        </span>
+      )}
+    </div>
+  );
 }
 
 function formatDateItalian(value: string | null) {
@@ -180,53 +217,60 @@ function LoadingState() {
 
 function MenuItemCard({ item }: { item: PublicMenuItem }) {
   const details = [item.producer, item.vintage, item.region].filter(Boolean).join(" · ");
+  const hasMeta = Boolean(details || item.note || item.allergens.length || item.tags.length);
 
   return (
-    <article className="overflow-hidden rounded-3xl border border-stone-900/10 bg-white shadow-sm shadow-stone-900/5">
+    <article className="group overflow-hidden rounded-[1.75rem] border border-stone-900/10 bg-[#fffaf1] shadow-sm shadow-stone-900/5 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-stone-900/10">
       {item.image ? (
         <PublicImage
           src={item.image}
           alt={item.name}
-          containerClassName="relative h-48 w-full overflow-hidden bg-stone-100"
-          className="h-full w-full object-cover"
+          containerClassName="relative h-52 w-full overflow-hidden bg-stone-100"
+          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
         />
       ) : null}
 
-      <div className="p-5">
-        <div className="flex gap-4">
-          <div className="min-w-0 flex-1">
-            <h3 className="text-lg font-semibold leading-snug text-stone-950">
+      <div className="p-5 md:p-6">
+        <div className="grid grid-cols-[1fr_auto] items-start gap-4">
+          <div className="min-w-0">
+            <h3 className="text-[1.05rem] font-semibold leading-snug tracking-tight text-stone-950 md:text-lg">
               {item.name}
             </h3>
-            {details ? <p className="mt-1 text-sm text-stone-500">{details}</p> : null}
+            {details ? <p className="mt-1.5 text-sm leading-5 text-stone-500">{details}</p> : null}
           </div>
           {item.price ? (
-            <p className="shrink-0 rounded-full bg-stone-950 px-3 py-1.5 text-sm font-semibold text-white">
+            <p className="rounded-full border border-stone-900/10 bg-white px-3 py-1.5 text-sm font-semibold leading-none text-stone-950 shadow-sm">
               {item.price}
             </p>
           ) : null}
         </div>
 
-        {item.note ? <p className="mt-3 text-sm leading-6 text-stone-600">{item.note}</p> : null}
+        {hasMeta ? (
+          <div className="mt-4 space-y-3 border-t border-stone-900/10 pt-4">
+            {item.note ? (
+              <p className="text-sm leading-6 text-stone-600">{item.note}</p>
+            ) : null}
 
-        {item.allergens.length || item.tags.length ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {item.allergens.map((allergen) => (
-              <span
-                key={`allergen-${item.id}-${allergen}`}
-                className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900 ring-1 ring-amber-100"
-              >
-                {allergen}
-              </span>
-            ))}
-            {item.tags.map((tag) => (
-              <span
-                key={`tag-${item.id}-${tag}`}
-                className="rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-700"
-              >
-                {tag}
-              </span>
-            ))}
+            {item.allergens.length || item.tags.length ? (
+              <div className="flex flex-wrap gap-2">
+                {item.allergens.map((allergen) => (
+                  <span
+                    key={`allergen-${item.id}-${allergen}`}
+                    className="rounded-full bg-amber-50/80 px-2.5 py-1 text-[0.7rem] font-medium text-amber-950 ring-1 ring-amber-100"
+                  >
+                    {allergen}
+                  </span>
+                ))}
+                {item.tags.map((tag) => (
+                  <span
+                    key={`tag-${item.id}-${tag}`}
+                    className="rounded-full bg-stone-100 px-2.5 py-1 text-[0.7rem] font-medium text-stone-600"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -295,7 +339,7 @@ export default function PublicMenuClient({ token }: { token: string }) {
   if (state === "unavailable" || !menu || !restaurant) return <UnavailableState />;
 
   return (
-    <main className="min-h-screen bg-[#f7f0e6] text-stone-950">
+    <main className="min-h-screen bg-[#f8f1e7] text-stone-950">
       <section className="relative overflow-hidden bg-[#100f0d] text-white">
         <PublicImage
           src={restaurant.coverUrl}
@@ -303,37 +347,29 @@ export default function PublicMenuClient({ token }: { token: string }) {
           decorative
           loading="eager"
           containerClassName="absolute inset-0"
-          className="h-full w-full object-cover opacity-35"
+          className="h-full w-full object-cover opacity-30"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/60 to-[#100f0d]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(251,191,36,0.22),transparent_34%),linear-gradient(to_bottom,rgba(16,15,13,0.55),rgba(16,15,13,0.86)_55%,#100f0d)]" />
 
-        <div className="relative mx-auto max-w-6xl px-5 py-10 md:py-16">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              {restaurant.logoUrl ? (
-                <div className="relative h-12 w-12 overflow-hidden rounded-full border border-white/15 bg-white shadow-lg">
-                  <PublicImage
-                    src={restaurant.logoUrl}
-                    alt={restaurant.name}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              ) : (
-                <div className="grid h-12 w-12 place-items-center rounded-full border border-white/15 bg-white/10 text-amber-100">
-                  <ChefHat className="h-6 w-6" aria-hidden="true" />
-                </div>
-              )}
+        <div className="relative mx-auto max-w-6xl px-5 py-8 md:py-14">
+          <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
+            <div className="flex items-center gap-4 md:gap-5">
+              <RestaurantMark restaurant={restaurant} />
               <div>
-                <p className="text-sm uppercase tracking-[0.26em] text-amber-100/80">Menu del locale</p>
-                <p className="text-lg font-semibold text-white">{restaurant.name}</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.32em] text-amber-100/75">
+                  Carta del locale
+                </p>
+                <p className="mt-2 max-w-xl font-serif text-3xl font-semibold leading-tight tracking-wide text-white md:text-5xl">
+                  {restaurant.name}
+                </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 md:justify-end">
               {contactPhone ? (
                 <a
                   href={contactPhone}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition hover:bg-white/15"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
                 >
                   <Phone className="h-4 w-4" aria-hidden="true" />
                   Chiama
@@ -342,25 +378,25 @@ export default function PublicMenuClient({ token }: { token: string }) {
               {restaurant.email ? (
                 <a
                   href={`mailto:${restaurant.email}`}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition hover:bg-white/15"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
                 >
                   <Mail className="h-4 w-4" aria-hidden="true" />
-                  Email
+                  Scrivici
                 </a>
               ) : null}
               {restaurant.slug ? (
                 <Link
                   href={`/r/${restaurant.slug}`}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-100"
+                  className="inline-flex items-center gap-2 rounded-full border border-amber-100/40 bg-amber-100 px-4 py-2.5 text-sm font-bold text-stone-950 shadow-lg shadow-black/15 transition hover:bg-white"
                 >
                   <MapPin className="h-4 w-4" aria-hidden="true" />
-                  Prenota
+                  Prenota un tavolo
                 </Link>
               ) : null}
             </div>
           </div>
 
-          <div className="mt-16 max-w-4xl">
+          <div className="mt-14 max-w-4xl md:mt-20">
             <div className="mb-5 flex flex-wrap gap-2">
               {menu.season ? (
                 <span className="inline-flex items-center gap-2 rounded-full border border-amber-100/20 bg-amber-100/10 px-3 py-1.5 text-sm font-medium text-amber-50">
@@ -376,7 +412,10 @@ export default function PublicMenuClient({ token }: { token: string }) {
               ) : null}
             </div>
 
-            <h1 className="text-5xl font-semibold tracking-tight text-white md:text-7xl">
+            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.32em] text-stone-300">
+              Menu
+            </p>
+            <h1 className="font-serif text-5xl font-semibold tracking-tight text-white md:text-7xl">
               {menu.name}
             </h1>
             {menu.note ? (
@@ -392,27 +431,27 @@ export default function PublicMenuClient({ token }: { token: string }) {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-10 md:py-14">
-        <div className="space-y-12">
-          {menu.sections.map((section) => (
+      <section className="mx-auto max-w-6xl px-5 py-10 md:py-16">
+        <div className="space-y-14">
+          {menu.sections.map((section, index) => (
             <section key={section.id}>
-              <div className="mb-5 flex items-end justify-between gap-4 border-b border-stone-900/10 pb-4">
+              <div className="mb-6 flex flex-col gap-3 border-b border-stone-900/10 pb-5 md:flex-row md:items-end md:justify-between">
                 <div>
-                  <p className="text-sm font-semibold uppercase tracking-[0.22em] text-stone-500">
-                    Sezione
+                  <p className="text-xs font-semibold uppercase tracking-[0.28em] text-stone-500">
+                    {String(index + 1).padStart(2, "0")}
                   </p>
-                  <h2 className="mt-1 text-3xl font-semibold tracking-tight text-stone-950">
+                  <h2 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-stone-950 md:text-5xl">
                     {section.title}
                   </h2>
                 </div>
-                <p className="hidden text-sm text-stone-500 sm:block">
+                <p className="text-sm text-stone-500">
                   {section.items.length} {section.items.length === 1 ? "proposta" : "proposte"}
                 </p>
               </div>
 
               <div
                 className={cn(
-                  "grid gap-4",
+                  "grid gap-4 md:gap-5",
                   section.items.some((item) => item.image)
                     ? "md:grid-cols-2 xl:grid-cols-3"
                     : "md:grid-cols-2",
@@ -426,6 +465,13 @@ export default function PublicMenuClient({ token }: { token: string }) {
           ))}
         </div>
       </section>
+
+      <footer className="border-t border-stone-900/10 bg-[#efe5d7] px-5 py-8">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 text-sm text-stone-600 md:flex-row md:items-center md:justify-between">
+          <p className="font-medium text-stone-800">{restaurant.name}</p>
+          <p>Per dettagli su ingredienti e allergeni, chiedi sempre al personale del locale.</p>
+        </div>
+      </footer>
     </main>
   );
 }
