@@ -10,29 +10,69 @@
 - Step `N.menu.local.public.plan.1` chiuso: piano pubblicazione/QR fail-closed definito in `docs/restaurant-menu-publication-plan-v1.md`.
 - Step `N.menu.local.public.schema.1` chiuso: migration `20260515170000_restaurant_menu_publication_v1.sql`, tipi/normalizzatori e select API admin aggiornati per campi pubblicazione.
 - Step `N.menu.local.public.actions.1` chiuso verde: API admin check/ready/publish/pause/regenerate-token, helper pubblicazione e helper admin tenant-safe.
-- Step `N.menu.local.public.admin_ui.1` chiuso verde: UI admin `/admin/menu` con stati e azioni pubblicazione, senza pagina pubblica e senza QR.
-- Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato runtime pubblico completo.
-- Esistono gia:
+- Step `N.menu.local.public.admin_ui.1` chiuso verde: UI admin `/admin/menu` con stati e azioni pubblicazione.
+- Step `N.menu.local.public.ui.2-final` chiuso verde: UI pubblica menu approvata, compatta, leggibile e coerente con una carta digitale da ristorante.
+- Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato modulo definitivamente chiuso: QR, copia link lato admin, asset pubblici e ulteriori evoluzioni restano step separati.
+
+## Runtime reale esistente
+Esistono gia:
 - pagina admin `/admin/menu`;
 - pagina review `/admin/menu/import-review`;
 - API tenant-safe `GET /api/admin/menu` e `POST /api/admin/menu`;
 - API dettaglio `GET/PATCH/DELETE /api/admin/menu/[id]`;
 - API admin pubblicazione `check`, `ready`, `publish`, `pause`, `regenerate-token`;
+- runtime pubblico `/m/[token]`;
+- API pubblica menu `app/api/public/menu/[token]/route.ts`;
+- pagina pubblica `app/m/[token]/page.tsx`;
+- client pubblico `app/m/[token]/PublicMenuClient.tsx`;
 - migration `public.restaurant_menus` con `sections` JSONB e campi pubblicazione;
 - `restaurant_files.linked_type` gia esteso a `restaurant_menu`;
 - attach del file originale al menu salvato;
-- primo bridge verso i riordini tramite `restaurant_reorder_item_candidates`.
-- normalizzatore condiviso `lib/restaurant-menu/restaurant-menu-normalize.ts` per kind, status, publication_status, sezioni, voci, allergeni, tag, note, immagini e righe DB.
-- helper pubblicazione `lib/restaurant-menu/restaurant-menu-publication.ts`.
+- primo bridge verso i riordini tramite `restaurant_reorder_item_candidates`;
+- normalizzatore condiviso `lib/restaurant-menu/restaurant-menu-normalize.ts` per kind, status, publication_status, sezioni, voci, allergeni, tag, note, immagini e righe DB;
+- helper pubblicazione `lib/restaurant-menu/restaurant-menu-publication.ts`;
 - helper admin access `lib/restaurant-menu/restaurant-menu-admin-access.ts`.
-- UI admin `/admin/menu` mostra stati `Bozza`, `Pronta`, `Pubblicata`, `Sospesa`, `Archiviata` e azioni `Controlla carta`, `Segna pronta`, `Pubblica`, `Sospendi`, `Rigenera link`.
-- Non esistono ancora:
-- pagina pubblica `/m/[token]`;
-- API pubblica per menu pubblicati;
+
+UI admin `/admin/menu` mostra stati `Bozza`, `Pronta`, `Pubblicata`, `Sospesa`, `Archiviata` e azioni:
+- `Controlla carta`;
+- `Segna pronta`;
+- `Pubblica`;
+- `Sospendi`;
+- `Rigenera link`.
+
+Non esistono ancora:
 - QR runtime;
-- copia link pubblica in UI;
+- copia link pubblica in UI admin;
 - modello normalizzato `restaurant_menu_items`;
 - workflow Nora completo che salva nel Menu del Locale dopo conferma.
+
+## Step chiuso verde: N.menu.local.public.ui.2-final
+Nome blocco:
+- Public menu final visual polish.
+
+Commit noto:
+- `4819265e` fix(menu): align public menu header with horizontal logo
+
+File modificato:
+- `app/m/[token]/PublicMenuClient.tsx`
+
+Risultato:
+- UI pubblica menu approvata;
+- header compatto;
+- logo orizzontale in alto e nome locale proporzionato;
+- barra categorie cliccabile e sticky;
+- corpo menu leggibile;
+- menu visibile subito;
+- stile ristorante contemporaneo;
+- layout mobile leggibile;
+- categorie cliccabili funzionanti.
+
+Conferme funzionali:
+- niente QR;
+- niente `Copia link`;
+- niente token o dati tecnici visibili al cliente;
+- bottone `Prenota un tavolo` verso `/r/[slug]`;
+- token non valido con `Carta non disponibile`.
 
 ## Decisione Architetturale V1
 - La V1 reale non deve essere rifatta subito con nuove tabelle.
@@ -40,8 +80,8 @@
 - `publication_status` e il campo autorevole per il pubblico.
 - `status` resta campo editoriale/archivio.
 - Prima di nuove migration serve consolidare:
-- runtime pubblico fail-closed;
 - eventuale QR dopo runtime pubblico;
+- copia link lato admin se utile;
 - gestione immagini pubbliche esplicite;
 - eventuale rafforzamento checklist prezzi/allergeni;
 - bridge Nora solo con conferma utente.
@@ -60,7 +100,7 @@
 - Nessuna pagina pubblica deve esporre dati se il menu non e pubblicato esplicitamente.
 - Un menu non e mai pubblico solo perche esiste: serve `publication_status='published'` dopo azione esplicita.
 - La UI non deve mostrare una carta come pubblicata se la chiamata API fallisce.
-- Nessun link pubblico o QR deve essere esposto prima del runtime pubblico.
+- Nessun QR deve essere esposto prima del blocco dedicato.
 
 ## Confini Modulo
 - Menu del Locale: carta reale del ristorante, aggiornata e riusabile nel servizio ordinario.
@@ -84,14 +124,28 @@
 - Tabella reale: `restaurant_menus` con `name`, `kind`, `logo_text`, `logo_image`, `season`, `note`, `sections`, `source_file_*`, `status`, `publication_status`, `public_slug`, `public_token`, audit pubblicazione, `source`.
 - Kind reali: `food`, `tasting`, `daily`, `wine`, `cocktail`, `beverage`, `dessert`, `price_list`, `custom`.
 
+## Runtime Pubblico Esistente
+- `/m/[token]`: pagina pubblica menu tokenizzata.
+- `app/api/public/menu/[token]/route.ts`: lettura pubblica fail-closed.
+- `app/m/[token]/page.tsx`: wrapper pagina pubblica.
+- `app/m/[token]/PublicMenuClient.tsx`: UI pubblica approvata.
+
+Regole vive:
+- il cliente vede solo menu pubblicati;
+- token non valido o menu non disponibile porta a pagina gentile;
+- niente QR in questa fase;
+- niente `Copia link` in questa fase;
+- nessun token o dato tecnico visibile al cliente;
+- il bottone `Prenota un tavolo` porta a `/r/[slug]`.
+
 ## Debiti V1 Da Chiudere Prima Di Crescere
 - `sections` ora passa da normalizzatore condiviso; gli errori per casi limite possono essere rifiniti ancora, ma la route dettaglio e presente.
 - La pagina review contiene ancora molta logica client: dopo i tipi condivisi, estrarre solo se serve per ridurre complessita reale.
 - Il salvataggio dalla review usa `POST /api/admin/menu` per nuove carte e `PATCH /api/admin/menu/[id]` quando aggiorna una carta esistente.
 - Il localStorage della review ha ora chiave dedicata e fallback legacy: lo step futuro potra rimuovere il fallback solo dopo una finestra di stabilizzazione.
 - La pagina `/admin/menu` riusa ancora il componente uploader eventi con `context="restaurant"`, ma chiama la route dedicata Menu del Locale.
-- Non esiste ancora menu pubblico: niente QR/link cliente finche non c'e il runtime pubblico fail-closed.
 - Valutare in step separato se prezzi mancanti e allergeni mancanti devono diventare bloccanti invece di avvisi.
+- Preparare QR e copia link lato admin solo come blocchi separati, senza mescolarli alla UI pubblica gia chiusa verde.
 
 ## RLS e Tenant Safety
 - `restaurant_id` obbligatorio su ogni tabella.
@@ -101,7 +155,7 @@
 - `service_role` solo server-side e solo dopo guard sessione + membership.
 - Fail-closed se mancano tenant, sessione, membership, ruolo o contesto.
 - Allegati leggibili solo con membership e signed download.
-- Public menu futuro: leggibile solo se `publication_status='published'`, `status <> 'archived'`, token valido e ristorante attivo.
+- Public menu: leggibile solo se `publication_status='published'`, `status <> 'archived'`, token valido e ristorante attivo.
 
 ## Relazione con `restaurant_files`
 - Il file originale resta in bucket privato `restaurant-files`.
@@ -109,7 +163,7 @@
 - Dopo salvataggio menu locale: `status=attached`, `linked_type=restaurant_menu`, `linked_id=restaurant_menus.id`.
 - Nessun link pubblico permanente al file originale.
 - Nora non deve dire "salvato" se il salvataggio o l'attach falliscono.
-- Il runtime pubblico futuro non deve esporre `source_file_id`, `source_file_name`, signed URL admin o path storage privati.
+- Il runtime pubblico non deve esporre `source_file_id`, `source_file_name`, signed URL admin o path storage privati.
 
 ## Modello V2 Candidato
 - `restaurant_menu_collections`: collezione/carta del locale.
@@ -123,8 +177,8 @@
 
 ## Pubblico Futuro
 - Guida canonica: `docs/restaurant-menu-publication-plan-v1.md`.
-- Link bello da comunicare: `/r/[restaurantSlug]/menu` e `/r/[restaurantSlug]/menu/[menuSlug]`.
-- Link breve da QR: `/m/[publicToken]`.
+- Link breve attivo da QR futuro: `/m/[publicToken]`.
+- Link bello candidato da comunicare: `/r/[restaurantSlug]/menu` e `/r/[restaurantSlug]/menu/[menuSlug]`.
 - Il pubblico deve vedere solo menu con `publication_status='published'`, niente admin, niente allegati privati, niente bozze.
 - QR e link condivisibile richiedono token/slug controllati, ma `Prepara QR` non pubblica automaticamente.
 - Se token inesistente, menu sospeso, non pubblicato o senza voci pubblicabili: fail-closed con pagina gentile e nessun errore tecnico.
@@ -147,8 +201,7 @@
 - proponi articoli per riordini.
 - Non mettere funzioni pubbliche finte: distinguere bozza salvata, pronta, pubblicata e sospesa.
 - Stati pubblicazione visibili: Bozza, Pronta, Pubblicata, Sospesa, Archiviata.
-- Non mostrare `Copia link` finche `/m/[token]` non esiste.
-- Non mostrare QR finche non esiste il runtime pubblico.
+- Non mostrare QR finche non esiste il blocco dedicato.
 
 ## Flusso Nora
 ```txt
@@ -214,18 +267,18 @@ Card consentite:
 7. `N.menu.local.public.schema.1`: chiuso con migration campi pubblicazione, token, slug e checklist audit.
 8. `N.menu.local.public.actions.1`: chiuso verde con API admin check/ready/publish/pause/regenerate-token.
 9. `N.menu.local.public.admin_ui.1`: chiuso verde con comandi pubblicazione in `/admin/menu`.
-10. `N.menu.local.public.runtime.1`: prossimo step consigliato, route pubblica `/m/[publicToken]`, pagina gentile e nessun allegato privato.
-11. `N.menu.local.public.qr.1`: QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
-12. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
-13. `N.menu.local.public.admin_ui.2`: copia link e rifinitura UI solo quando `/m/[token]` esiste.
-14. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
-15. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
-16. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
+10. `N.menu.local.public.runtime.1`: runtime pubblico `/m/[token]` esistente e funzionante.
+11. `N.menu.local.public.ui.2-final`: chiuso verde con UI pubblica finale V1 approvata.
+12. `N.menu.local.public.qr.1`: QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
+13. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
+14. `N.menu.local.public.admin_ui.2`: eventuale copia link lato admin e rifiniture operative.
+15. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
+16. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
+17. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- Aprire `N.menu.local.public.runtime.1`.
-- Obiettivo consigliato: API pubblica menu + pagina `/m/[token]`, fail-closed.
-- Non implementare QR/link pubblico UI prima del runtime pubblico.
+- Scegliere tra `N.menu.local.public.qr.1` e `N.menu.local.public.admin_ui.2` dopo verifica operativa.
+- Non dichiarare chiuso tutto il modulo Menu.
 - Non aprire ancora invio a tutti i reparti.
 - Non toccare Nora o assistant_v7 in questo blocco.
 
@@ -238,5 +291,5 @@ Card consentite:
 - DBRaw -> normalize -> UI safe.
 - Nessun salvataggio dichiarato senza verifica DB reale.
 - Nessun testo tecnico nella UI.
-- Nessun `Copia link` prima di `/m/[token]`.
-- Nessun QR runtime prima della pagina pubblica.
+- Nessun QR runtime prima del blocco dedicato.
+- Non dichiarare chiuso tutto il modulo Menu finche restano aperti QR, link/admin, asset e successive evoluzioni.

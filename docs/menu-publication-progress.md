@@ -144,18 +144,73 @@ Nel build risultano presenti anche:
 - `/api/admin/menu/[id]/publication/pause`
 - `/api/admin/menu/[id]/publication/regenerate-token`
 
+## Step chiuso verde: N.menu.local.public.ui.2-final
+Public menu final visual polish.
+
+### Commit noto
+- `4819265e` fix(menu): align public menu header with horizontal logo
+
+### File modificato
+- `app/m/[token]/PublicMenuClient.tsx`
+
+Conferma:
+- e stato toccato solo `app/m/[token]/PublicMenuClient.tsx`.
+
+### Risultato approvato
+- UI pubblica menu approvata;
+- header compatto;
+- logo orizzontale in alto e nome locale proporzionato;
+- barra categorie cliccabile e sticky, posizionata subito prima della carta;
+- corpo menu leggibile;
+- menu consultabile subito;
+- stile da carta digitale contemporanea per ristorante;
+- layout mobile leggibile.
+
+### Conferme funzionali
+- nessun QR;
+- nessun `Copia link`;
+- nessun token o dato tecnico visibile al cliente;
+- bottone `Prenota un tavolo` verso `/r/[slug]`;
+- token non valido gestito con `Carta non disponibile`;
+- categorie cliccabili funzionanti.
+
+## Runtime pubblico gia esistente e funzionante
+- `app/api/public/menu/[token]/route.ts`
+- `app/m/[token]/page.tsx`
+- `app/m/[token]/PublicMenuClient.tsx`
+
+Regole confermate:
+- lettura pubblica solo per carta pubblicata;
+- pagina gentile se la carta non e disponibile;
+- niente allegati originali pubblici;
+- niente dati interni o tecnici mostrati al cliente.
+
+## Admin pubblicazione gia esistente
+Azioni presenti:
+- `Controlla carta`
+- `Segna pronta`
+- `Pubblica`
+- `Sospendi`
+- `Rigenera link`
+
+Nota:
+- il modulo Menu del Locale non va dichiarato chiuso definitivamente.
+- E chiusa verde la UI pubblica finale V1.
+- QR, copia link lato admin, rifiniture admin e successive evoluzioni restano blocchi separati.
+
 ## Stato consolidato attuale
 Il Menu del Locale ora ha:
 - schema pubblicazione;
 - helper pubblicazione;
 - API admin fail-closed;
 - UI admin per controllare, preparare, pubblicare, sospendere e rigenerare link;
-- nessuna pagina cliente ancora aperta;
+- runtime pubblico `/m/[token]`;
+- API pubblica menu;
+- UI pubblica menu approvata;
 - nessun QR runtime;
-- nessuna API pubblica menu;
 - nessun `Copia link` visibile.
 
-Il pubblico resta chiuso fino a blocco dedicato.
+La UI pubblica finale V1 e chiusa verde, ma il modulo Menu resta aperto per i blocchi successivi.
 
 ## Nota futura importante
 Valutare se in checklist pubblicazione prezzi mancanti e allergeni mancanti debbano diventare `Da sistemare` invece di semplici `Da controllare`.
@@ -165,33 +220,26 @@ Per ora non modificare questo punto senza nuovo blocco separato.
 ## Cosa resta da fare
 Prossimi blocchi possibili, ma da non iniziare senza conferma:
 
-1. `N.menu.local.public.runtime.1`
-   - API pubblica menu + pagina `/m/[token]`, fail-closed.
-2. `N.menu.local.public.qr.1`
+1. `N.menu.local.public.qr.1`
    - QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
+2. `N.menu.local.public.admin_ui.2`
+   - eventuale copia link lato admin e rifinitura operativa, solo senza esporre dati tecnici.
 3. `N.menu.local.public.checklist.2`
    - rafforzare checklist, prezzi/allergeni come bloccanti se deciso.
-4. `N.menu.local.public.admin_ui.2`
-   - rifinitura UI e copia link solo quando `/m/[token]` esiste.
-5. `N.menu.local.public.assets.1`
+4. `N.menu.local.public.assets.1`
    - strategia immagini pubbliche piatti/cocktail/vini.
+5. `N.menu.local.nora.1`
+   - Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
 
 ## Prossimo blocco consigliato
-`N.menu.local.public.runtime.1`
+`N.menu.local.public.qr.1` oppure `N.menu.local.public.admin_ui.2`, da scegliere dopo verifica operativa.
 
-Obiettivo:
-- creare lettura pubblica fail-closed;
-- creare pagina `/m/[publicToken]`;
-- mostrare solo menu con `publication_status='published'`;
-- non mostrare bozze, sospesi o archiviati;
-- non esporre `source_file_id`, `source_file_name`, allegati originali, meta admin o audit;
-- pagina gentile se non disponibile;
-- niente QR ancora;
-- niente copia link ancora, se non in blocco successivo.
+Obiettivo possibile:
+- preparare QR o link condivisibile solo partendo dal runtime pubblico gia esistente;
+- mantenere separata la pubblicazione dalla preparazione del QR;
+- non mostrare dati tecnici al cliente.
 
 ## Regole da non rompere
-- Non creare pagina pubblica `/m/[token]` nello stesso blocco della documentazione.
-- Non mostrare `Copia link` finche `/m/[token]` non esiste.
 - Non pubblicare bozze.
 - Non esporre allegati privati.
 - Non usare `status` come sorgente del pubblico.
@@ -201,3 +249,4 @@ Obiettivo:
 - Non toccare `package.json`.
 - Non aprire migration senza blocco schema dedicato.
 - Non inserire runtime MCP nel progetto.
+- Non dichiarare chiuso tutto il modulo Menu finche QR, link/admin e successive evoluzioni restano aperti.
