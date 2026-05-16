@@ -134,13 +134,15 @@ function RestaurantLogo({ restaurant }: { restaurant: PublicRestaurant }) {
   if (!cleanLogo || !showLogo) return null;
 
   return (
-    <img
-      src={cleanLogo}
-      alt={restaurant.name}
-      loading="eager"
-      className="h-10 max-w-[145px] object-contain opacity-95 sm:h-11 sm:max-w-[175px]"
-      onError={() => setShowLogo(false)}
-    />
+    <span className="inline-flex shrink-0 items-center rounded-2xl border border-white/10 bg-stone-50/95 px-3 py-2 shadow-sm shadow-black/10">
+      <img
+        src={cleanLogo}
+        alt={restaurant.name}
+        loading="eager"
+        className="h-8 max-w-[132px] object-contain sm:h-9 sm:max-w-[160px]"
+        onError={() => setShowLogo(false)}
+      />
+    </span>
   );
 }
 
@@ -342,13 +344,13 @@ export default function PublicMenuClient({ token }: { token: string }) {
 
   return (
     <main className="min-h-screen scroll-smooth bg-[#f5efe4] text-stone-950">
-      <nav className="sticky top-0 z-40 border-b border-stone-900/10 bg-[#11100d]/96 shadow-sm shadow-black/10 backdrop-blur">
+      <nav className="sticky top-0 z-40 border-b border-white/10 bg-[#11100d]/94 shadow-sm shadow-black/10 backdrop-blur">
         <div className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-3 sm:px-5">
           {sectionLinks.map((section) => (
             <a
               key={section.id}
               href={`#${section.id}`}
-              className="shrink-0 border-b border-transparent px-3 py-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.13em] text-stone-400 transition hover:border-amber-300 hover:text-amber-200 sm:px-4"
+              className="shrink-0 rounded-full px-3 py-2.5 text-[0.7rem] font-medium tracking-[0.02em] text-stone-300 transition hover:bg-white/[0.06] hover:text-amber-100 sm:px-3.5"
             >
               {section.label}
             </a>
@@ -367,13 +369,13 @@ export default function PublicMenuClient({ token }: { token: string }) {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#14110d]/95 via-[#14110d]/97 to-[#14110d]" />
 
-        <div className="relative mx-auto max-w-4xl px-5 py-5 sm:py-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative mx-auto max-w-4xl px-5 py-4.5 sm:py-5">
+          <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-4">
                 <RestaurantLogo restaurant={restaurant} />
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber-200/75">
+                  <p className="text-xs font-medium tracking-[0.04em] text-amber-200/75">
                     Carta del locale
                   </p>
                   <p className="mt-0.5 truncate text-2xl font-semibold tracking-tight text-white sm:text-3xl">
@@ -382,7 +384,7 @@ export default function PublicMenuClient({ token }: { token: string }) {
                 </div>
               </div>
 
-              <div className="mt-4 border-t border-white/10 pt-4">
+              <div className="mt-3.5 border-t border-white/10 pt-3.5">
                 <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
                   {menu.name}
                 </h1>
