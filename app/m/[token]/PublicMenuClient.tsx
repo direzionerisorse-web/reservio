@@ -1,5 +1,7 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element */
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -69,10 +71,6 @@ type PublicImageProps = {
   loading?: "eager" | "lazy";
   decorative?: boolean;
 };
-
-function cn(...parts: Array<string | false | null | undefined>) {
-  return parts.filter(Boolean).join(" ");
-}
 
 function safeOneLine(value: unknown) {
   return String(value ?? "")
