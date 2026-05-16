@@ -138,7 +138,7 @@ function RestaurantLogo({ restaurant }: { restaurant: PublicRestaurant }) {
       src={cleanLogo}
       alt={restaurant.name}
       loading="eager"
-      className="mx-auto mb-4 h-12 max-w-[160px] object-contain opacity-95"
+      className="h-12 max-w-[170px] object-contain opacity-95 md:h-14 md:max-w-[210px]"
       onError={() => setShowLogo(false)}
     />
   );
@@ -212,7 +212,7 @@ function MenuItemCard({ item }: { item: PublicMenuItem }) {
   const hasMeta = Boolean(details || item.note || item.allergens.length || item.tags.length);
 
   return (
-    <article className="border-b border-stone-900/10 bg-[#fbf6ec] py-5 last:border-b-0 md:py-6">
+    <article className="border-b border-stone-900/10 bg-[#fbf6ec] py-4 last:border-b-0 md:py-5">
       <div className="flex gap-4">
         {item.image ? (
           <PublicImage
@@ -239,7 +239,7 @@ function MenuItemCard({ item }: { item: PublicMenuItem }) {
           </div>
 
           {hasMeta ? (
-            <div className="mt-2.5 space-y-2">
+            <div className="mt-2 space-y-2">
               {item.note ? (
                 <p className="text-sm leading-6 text-stone-600">{item.note}</p>
               ) : null}
@@ -342,20 +342,6 @@ export default function PublicMenuClient({ token }: { token: string }) {
 
   return (
     <main className="min-h-screen scroll-smooth bg-[#f5efe4] text-stone-950">
-      <nav className="sticky top-0 z-30 border-b border-amber-200/20 bg-[#080806]/95 shadow-sm shadow-black/20 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-5">
-          {sectionLinks.map((section) => (
-            <a
-              key={section.id}
-              href={`#${section.id}`}
-              className="shrink-0 border-b border-transparent px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-stone-400 transition hover:border-amber-300 hover:text-amber-200"
-            >
-              {section.label}
-            </a>
-          ))}
-        </div>
-      </nav>
-
       <section className="relative overflow-hidden bg-[#0c0b09] text-white">
         <PublicImage
           src={restaurant.coverUrl}
@@ -363,31 +349,28 @@ export default function PublicMenuClient({ token }: { token: string }) {
           decorative
           loading="eager"
           containerClassName="absolute inset-0"
-          className="h-full w-full object-cover opacity-16"
+          className="h-full w-full object-cover opacity-10"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0c0b09]/88 via-[#0c0b09]/92 to-[#0c0b09]" />
+        <div className="absolute inset-0 bg-[#0c0b09]/92" />
 
-        <div className="relative mx-auto max-w-6xl px-5 py-10 text-center md:py-12">
-          <RestaurantLogo restaurant={restaurant} />
-
-          <p className="mx-auto max-w-3xl font-serif text-4xl font-semibold uppercase tracking-[0.38em] text-white md:text-6xl md:tracking-[0.42em]">
-            {restaurant.name}
-          </p>
-
-          <div className="mx-auto mt-5 flex max-w-md items-center justify-center gap-3 text-amber-300/70">
-            <span className="h-px flex-1 bg-amber-300/30" />
-            <span className="h-1.5 w-1.5 rotate-45 bg-amber-300/80" />
-            <span className="h-px flex-1 bg-amber-300/30" />
+        <div className="relative mx-auto max-w-6xl px-5 py-5 md:py-7">
+          <div className="mx-auto flex max-w-4xl flex-col items-center gap-3 text-center sm:flex-row sm:justify-center sm:text-left">
+            <RestaurantLogo restaurant={restaurant} />
+            <div>
+              <p className="text-[0.7rem] font-semibold uppercase tracking-[0.22em] text-amber-200/75">
+                Carta del locale
+              </p>
+              <p className="mt-1 text-2xl font-semibold tracking-[0.08em] text-white md:text-4xl">
+                {restaurant.name}
+              </p>
+            </div>
           </div>
 
-          <div className="mt-8 border-y border-white/10 py-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.38em] text-amber-200/75">
-              Carta del locale
-            </p>
-            <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-white md:text-4xl">
+          <div className="mx-auto mt-5 max-w-3xl border-t border-white/10 pt-4 text-center">
+            <h1 className="text-2xl font-semibold tracking-tight text-white md:text-3xl">
               {menu.name}
             </h1>
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-stone-400">
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-stone-400">
               {publishedDate ? (
                 <span className="inline-flex items-center gap-2">
                   <Clock3 className="h-4 w-4 text-amber-300/70" aria-hidden="true" />
@@ -397,17 +380,17 @@ export default function PublicMenuClient({ token }: { token: string }) {
               {menu.season ? <span>{menu.season}</span> : null}
             </div>
             {menu.note ? (
-              <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-stone-300">
+              <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-stone-300">
                 {menu.note}
               </p>
             ) : null}
           </div>
 
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             {contactPhone ? (
               <a
                 href={contactPhone}
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-stone-100 transition hover:border-amber-200/50 hover:text-amber-100"
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-stone-100 transition hover:border-amber-200/50 hover:text-amber-100"
               >
                 <Phone className="h-4 w-4" aria-hidden="true" />
                 Chiama
@@ -416,7 +399,7 @@ export default function PublicMenuClient({ token }: { token: string }) {
             {restaurant.email ? (
               <a
                 href={`mailto:${restaurant.email}`}
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-stone-100 transition hover:border-amber-200/50 hover:text-amber-100"
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-stone-100 transition hover:border-amber-200/50 hover:text-amber-100"
               >
                 <Mail className="h-4 w-4" aria-hidden="true" />
                 Scrivici
@@ -425,7 +408,7 @@ export default function PublicMenuClient({ token }: { token: string }) {
             {restaurant.slug ? (
               <Link
                 href={`/r/${restaurant.slug}`}
-                className="inline-flex items-center gap-2 rounded-full bg-[#d6aa43] px-5 py-2.5 text-sm font-bold text-stone-950 transition hover:bg-amber-200"
+                className="inline-flex items-center gap-2 rounded-full bg-[#d6aa43] px-4 py-2 text-sm font-bold text-stone-950 transition hover:bg-amber-200"
               >
                 <MapPin className="h-4 w-4" aria-hidden="true" />
                 Prenota un tavolo
@@ -435,19 +418,33 @@ export default function PublicMenuClient({ token }: { token: string }) {
         </div>
       </section>
 
-      <section className="mx-auto max-w-5xl px-5 py-8 md:py-12">
-        <div className="space-y-10 md:space-y-12">
+      <nav className="sticky top-0 z-30 border-b border-stone-900/10 bg-[#0b0a08]/95 shadow-sm shadow-black/10 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 sm:px-5">
+          {sectionLinks.map((section) => (
+            <a
+              key={section.id}
+              href={`#${section.id}`}
+              className="shrink-0 border-b border-transparent px-3 py-3 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-stone-400 transition hover:border-amber-300 hover:text-amber-200 md:px-4"
+            >
+              {section.label}
+            </a>
+          ))}
+        </div>
+      </nav>
+
+      <section className="mx-auto max-w-5xl px-5 py-6 md:py-10">
+        <div className="space-y-8 md:space-y-10">
           {menu.sections.map((section, index) => (
             <section
               key={section.id}
               id={sectionAnchor(section, index)}
-              className="scroll-mt-24 overflow-hidden rounded-[1.6rem] border border-stone-900/10 bg-[#fbf6ec] shadow-sm shadow-stone-900/5"
+              className="scroll-mt-20 overflow-hidden rounded-[1.3rem] border border-stone-900/10 bg-[#fbf6ec] shadow-sm shadow-stone-900/5"
             >
-              <div className="border-b border-stone-900/10 bg-[#f1e7d8] px-5 py-5 md:px-7">
-                <p className="text-xs font-semibold uppercase tracking-[0.28em] text-stone-500">
+              <div className="border-b border-stone-900/10 bg-[#f1e7d8] px-5 py-4 md:px-7">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-stone-500">
                   {String(index + 1).padStart(2, "0")}
                 </p>
-                <h2 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-stone-950 md:text-4xl">
+                <h2 className="mt-1 text-2xl font-semibold tracking-tight text-stone-950 md:text-3xl">
                   {section.title}
                 </h2>
               </div>
