@@ -1,7 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, PauseCircle, QrCode, RefreshCw, Send } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ExternalLink,
+  MoreHorizontal,
+  PauseCircle,
+  QrCode,
+  RefreshCw,
+  Send,
+} from "lucide-react";
 import type { RestaurantMenuDraft } from "@/lib/restaurant-menu/restaurant-menu-normalize";
 import { AdminMenuStatusBadge } from "./AdminMenuStatusBadge";
 
@@ -28,17 +37,32 @@ function isArchivedMenu(menu: RestaurantMenuDraft) {
   return menu.status === "archived" || menu.publicationStatus === "archived";
 }
 
+function cardTone(menu: RestaurantMenuDraft) {
+  if (isArchivedMenu(menu)) return "border-stone-700 bg-[#151512]";
+  if (menu.publicationStatus === "published") return "border-emerald-400/35 bg-emerald-400/[0.055]";
+  if (menu.publicationStatus === "ready") return "border-sky-400/35 bg-sky-400/[0.055]";
+  if (menu.publicationStatus === "paused") return "border-amber-400/35 bg-amber-400/[0.055]";
+  return "border-amber-300/24 bg-[#171714]";
+}
+
 function actionLabel(action: PublicationAction) {
   if (action === "check") return "Controlla";
-  if (action === "ready") return "Segna pronta";
-  if (action === "publish") return "Pubblica";
+  if (action === "ready") return "Carta pronta";
+  if (action === "publish") return "Pubblica carta";
   if (action === "pause") return "Sospendi";
   return "Prepara nuovo link";
 }
 
 function actionClassName(action: PublicationAction) {
-  if (action === "publish") return "bg-emerald-400 px-3 py-2 text-emerald-950 hover:bg-emerald-300";
-  if (action === "pause") return "bg-amber-400/12 px-3 py-2 text-amber-100 ring-1 ring-amber-300/25 hover:bg-amber-400/20";
+  if (action === "publish") {
+    return "bg-emerald-400 px-3 py-2 text-emerald-950 hover:bg-emerald-300";
+  }
+  if (action === "ready") {
+    return "bg-sky-400 px-3 py-2 text-sky-950 hover:bg-sky-300";
+  }
+  if (action === "pause") {
+    return "bg-amber-400/14 px-3 py-2 text-amber-100 ring-1 ring-amber-300/30 hover:bg-amber-400/24";
+  }
   return "bg-[#20201d] px-3 py-2 text-stone-100 ring-1 ring-stone-700 hover:bg-[#2b2a26]";
 }
 
@@ -71,82 +95,161 @@ export function AdminMenuCard({
   const showQr = menu.publicationStatus === "published" && stablePath && qrSvg;
 
   return (
-    <article className="rounded-2xl border border-stone-800 bg-[#171714] p-4 shadow-sm">
+    <article className={`rounded-3xl border p-4 shadow-sm ${cardTone(menu)}`}>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate text-lg font-semibold text-stone-50">{menu.name || "Carta da controllare"}</h3>
+            <h3 className="truncate text-xl font-semibold text-stone-50">
+              {menu.name || "Carta da controllare"}
+            </h3>
             <AdminMenuStatusBadge menu={menu} />
           </div>
-          <p className="mt-2 text-sm leading-6 text-stone-400">{meta.join(" · ")}</p>
-          {menu.sourceFileName ? <p className="mt-1 truncate text-xs text-stone-500">Da file: {menu.sourceFileName}</p> : null}
+          <p className="mt-2 text-sm leading-6 text-stone-300">{meta.join(" · ")}</p>
+          {menu.sourceFileName ? (
+            <p className="mt-1 truncate text-xs text-stone-500">Da file: {menu.sourceFileName}</p>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 flex-wrap gap-2 lg:justify-end">
-          <Link href={editHref} onClick={() => onActivate(menu)} className="inline-flex items-center justify-center rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-white">
+          <Link
+            href={editHref}
+            onClick={() => onActivate(menu)}
+            className="inline-flex items-center justify-center rounded-xl bg-indigo-400 px-4 py-2 text-sm font-semibold text-indigo-950 transition hover:bg-indigo-300"
+          >
             Apri
           </Link>
-          <Link href={editHref} onClick={() => onActivate(menu)} className="inline-flex items-center justify-center rounded-lg bg-[#242421] px-4 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#302f2b]">
-            Modifica
+          <Link
+            href={editHref}
+            onClick={() => onActivate(menu)}
+            className="inline-flex items-center justify-center rounded-xl bg-[#242421] px-4 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#302f2b]"
+          >
+            Modifica carta
           </Link>
+          <button
+            type="button"
+            className="inline-flex items-center justify-center rounded-xl bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#302f2b]"
+            aria-label="Altre azioni"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
       {menu.publicationStatus === "published" ? (
-        <div className="mt-4 rounded-xl border border-emerald-400/18 bg-emerald-400/[0.07] p-3">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="mt-4 rounded-2xl border border-emerald-300/24 bg-[#0f1c15] p-3">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_150px] lg:items-start">
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-emerald-50">Link stabile per QR e stampa</div>
-              {stablePath ? <p className="mt-1 break-all text-sm leading-6 text-emerald-100/90">{stablePath}</p> : <p className="mt-1 text-sm leading-6 text-amber-100">Link stabile non pronto: controlla il nome pubblico del locale.</p>}
-            </div>
-            {stablePath ? (
-              <div className="flex flex-wrap gap-2">
-                <Link href={stablePath} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-300">Apri</Link>
-                <button type="button" onClick={onCopyStableLink} className="inline-flex items-center rounded-lg bg-[#20201d] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-emerald-400/25 transition hover:bg-[#2b2a26]">Copia link stabile</button>
+              <div className="inline-flex rounded-full bg-emerald-300 px-3 py-1 text-xs font-bold text-emerald-950">
+                Questo menu è pubblico
               </div>
-            ) : null}
+              <p className="mt-3 text-sm leading-6 text-emerald-50">
+                I clienti lo aprono dal QR del locale.
+              </p>
+              {stablePath ? (
+                <p className="mt-2 break-all rounded-xl bg-emerald-950/40 px-3 py-2 text-xs leading-5 text-emerald-100/90 ring-1 ring-emerald-300/18">
+                  {stablePath}
+                </p>
+              ) : (
+                <p className="mt-2 rounded-xl bg-amber-400/12 px-3 py-2 text-sm leading-6 text-amber-100 ring-1 ring-amber-300/20">
+                  Link stabile non pronto: controlla il nome pubblico del locale.
+                </p>
+              )}
+              {stablePath ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={onCopyStableLink}
+                    className="inline-flex items-center rounded-xl bg-emerald-300 px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-200"
+                  >
+                    Copia link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onDownloadStableQr}
+                    className="inline-flex items-center rounded-xl bg-[#162a1f] px-3 py-2 text-sm font-semibold text-emerald-50 ring-1 ring-emerald-300/25 transition hover:bg-[#1e3528]"
+                  >
+                    Scarica QR
+                  </button>
+                  <Link
+                    href={stablePath}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#162a1f] px-3 py-2 text-sm font-semibold text-emerald-50 ring-1 ring-emerald-300/25 transition hover:bg-[#1e3528]"
+                  >
+                    Apri menu pubblico
+                    <ExternalLink className="h-4 w-4" />
+                  </Link>
+                </div>
+              ) : null}
+            </div>
+
+            {showQr ? (
+              <div className="rounded-2xl bg-white p-2 shadow-sm" aria-label="QR menu">
+                <div className="mx-auto max-w-[136px]" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-emerald-300/24 p-4 text-center text-sm text-emerald-100/75">
+                QR non pronto
+              </div>
+            )}
           </div>
 
-          {showQr ? (
-            <div className="mt-3 grid gap-3 rounded-xl border border-emerald-400/16 bg-[#10100e] p-3 md:grid-cols-[112px_1fr] md:items-center">
-              <div className="mx-auto w-28 rounded-xl bg-white p-2 md:mx-0" aria-label="QR menu" dangerouslySetInnerHTML={{ __html: qrSvg }} />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-sm font-semibold text-emerald-50"><QrCode className="h-4 w-4" />QR menu</div>
-                <p className="mt-1 text-sm leading-6 text-emerald-100/80">Pronto per materiali stampati e cavalletti.</p>
-                <p className="mt-1 break-all text-xs leading-5 text-emerald-100/65">{stableUrl}</p>
-                <button type="button" onClick={onDownloadStableQr} className="mt-3 inline-flex items-center rounded-lg bg-[#20201d] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-emerald-400/25 transition hover:bg-[#2b2a26]">Scarica QR SVG</button>
-              </div>
-            </div>
-          ) : null}
-
           {publicPath ? (
-            <div className="mt-3 border-t border-emerald-400/14 pt-3 text-xs leading-5 text-emerald-100/70">
-              Link secondario: <span className="break-all">{publicPath}</span>
-              <button type="button" onClick={() => onCopyPublicLink(menu)} className="ml-2 font-semibold text-emerald-50 underline decoration-emerald-300/40 underline-offset-4 hover:text-white">Copia</button>
+            <div className="mt-3 border-t border-emerald-300/14 pt-3 text-xs leading-5 text-emerald-100/65">
+              Link di servizio: <span className="break-all">{publicPath}</span>
+              <button
+                type="button"
+                onClick={() => onCopyPublicLink(menu)}
+                className="ml-2 font-semibold text-emerald-50 underline decoration-emerald-300/40 underline-offset-4 hover:text-white"
+              >
+                Copia
+              </button>
             </div>
           ) : null}
         </div>
       ) : menu.publicationStatus === "ready" || menu.publicationStatus === "paused" ? (
-        <div className="mt-4 rounded-xl border border-amber-400/18 bg-amber-400/[0.07] p-3 text-sm leading-6 text-amber-50">Pubblica la carta prima di stampare il QR.</div>
-      ) : null}
+        <div className="mt-4 rounded-2xl border border-amber-300/24 bg-amber-400/[0.08] p-3 text-sm leading-6 text-amber-50">
+          Pubblica la carta quando vuoi renderla visibile ai clienti.
+        </div>
+      ) : (
+        <div className="mt-4 rounded-2xl border border-amber-300/18 bg-amber-300/[0.055] p-3 text-sm leading-6 text-amber-50">
+          Questa carta è ancora in bozza. Completa voci e prezzi, poi salvala.
+        </div>
+      )}
 
       {menu.publicationBlockers.length ? (
-        <div className="mt-3 rounded-xl border border-rose-400/18 bg-rose-400/[0.07] p-3 text-sm leading-6 text-rose-50">
-          <div className="mb-1 flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" />Da sistemare</div>
-          <ul className="list-disc space-y-1 pl-5">{menu.publicationBlockers.map((item) => <li key={item}>{item}</li>)}</ul>
+        <div className="mt-3 rounded-2xl border border-rose-400/24 bg-rose-400/[0.08] p-3 text-sm leading-6 text-rose-50">
+          <div className="mb-1 flex items-center gap-2 font-semibold">
+            <AlertTriangle className="h-4 w-4" />
+            Da sistemare
+          </div>
+          <ul className="list-disc space-y-1 pl-5">
+            {menu.publicationBlockers.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
         </div>
       ) : null}
 
       {menu.publicationWarnings.length ? (
-        <div className="mt-3 rounded-xl border border-amber-400/18 bg-amber-400/[0.07] p-3 text-sm leading-6 text-amber-50">
-          <div className="mb-1 flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" />Da controllare</div>
-          <ul className="list-disc space-y-1 pl-5">{menu.publicationWarnings.map((item) => <li key={item}>{item}</li>)}</ul>
+        <div className="mt-3 rounded-2xl border border-amber-400/24 bg-amber-400/[0.08] p-3 text-sm leading-6 text-amber-50">
+          <div className="mb-1 flex items-center gap-2 font-semibold">
+            <AlertTriangle className="h-4 w-4" />
+            Da controllare
+          </div>
+          <ul className="list-disc space-y-1 pl-5">
+            {menu.publicationWarnings.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
         </div>
       ) : null}
 
       {!menu.id || archived ? (
         <p className="mt-3 text-xs leading-5 text-stone-500">
-          {!menu.id ? "Salva la carta prima di prepararla per i clienti." : "Carta archiviata: resta consultabile, ma non viene proposta ai clienti."}
+          {!menu.id
+            ? "Salva la carta prima di prepararla per i clienti."
+            : "Carta archiviata: resta consultabile, ma non viene proposta ai clienti."}
         </p>
       ) : null}
 
@@ -157,7 +260,15 @@ export function AdminMenuCard({
             const busy = publicationBusyId === busyId;
             const Icon = actionIcon(action);
             return (
-              <button key={action} type="button" onClick={() => onRunPublicationAction(menu, action)} disabled={Boolean(publicationBusyId)} className={`inline-flex items-center gap-2 rounded-lg text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${actionClassName(action)}`}>
+              <button
+                key={action}
+                type="button"
+                onClick={() => onRunPublicationAction(menu, action)}
+                disabled={Boolean(publicationBusyId)}
+                className={`inline-flex items-center gap-2 rounded-xl text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${actionClassName(
+                  action,
+                )}`}
+              >
                 <Icon className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} />
                 {busy ? "Aggiorno..." : actionLabel(action)}
               </button>
