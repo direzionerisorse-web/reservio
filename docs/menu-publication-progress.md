@@ -219,16 +219,57 @@ Conferma:
 - nessuna nuova API;
 - nessun termine tecnico visibile al cliente.
 
+## Step chiuso verde: N.menu.local.public.stable_url.1
+Link stabile pubblico del Menu del Locale per QR fisici e materiali stampati.
+
+### Stato
+- chiuso verde.
+
+### Commit noto
+- `175c050` fix(menu): allow stable public menu slug source
+
+### File consolidati
+- `app/api/public/restaurants/[slug]/menu/route.ts`
+- `app/r/[slug]/menu/page.tsx`
+- `app/m/[token]/PublicMenuClient.tsx`
+
+### Route stabile
+- `/r/[restaurantSlug]/menu`
+
+Esempio:
+- `/r/solstitium/menu`
+
+### Motivazione
+- Il QR fisico non deve puntare a `/m/[publicToken]`, perche il token puo essere rigenerato e rendere inutilizzabili QR gia stampati su carta, segnatavolo, vetrofanie, flyer o supporti sala.
+- `/m/[publicToken]` resta link tecnico e revocabile.
+- `/r/[restaurantSlug]/menu` diventa il link stabile da stampare e da usare per i futuri QR fisici.
+
+### Comportamento
+- se esiste una carta pubblicata valida del locale, la mostra;
+- se non esiste una carta pubblicata valida, mostra `Carta non disponibile`;
+- se il ristorante non esiste o non e pubblico, fail-closed;
+- pubblicazione sempre fail-closed;
+- nessun token, dato interno o dettaglio tecnico visibile al cliente;
+- nessun QR creato in questo step;
+- nessuna modifica a Nora/Director.
+
+### Regola QR futura
+- `N.menu.local.public.qr.1` dovra preparare il QR del link stabile `/r/[restaurantSlug]/menu`.
+- Il QR fisico non deve usare `/m/[publicToken]` come destinazione principale.
+
 ## Runtime pubblico gia esistente e funzionante
 - `app/api/public/menu/[token]/route.ts`
 - `app/m/[token]/page.tsx`
 - `app/m/[token]/PublicMenuClient.tsx`
+- `app/api/public/restaurants/[slug]/menu/route.ts`
+- `app/r/[slug]/menu/page.tsx`
 
 Regole confermate:
 - lettura pubblica solo per carta pubblicata;
 - pagina gentile se la carta non e disponibile;
 - niente allegati originali pubblici;
-- niente dati interni o tecnici mostrati al cliente.
+- niente dati interni o tecnici mostrati al cliente;
+- link stabile per QR fisico: `/r/[restaurantSlug]/menu`.
 
 ## Admin pubblicazione gia esistente
 Azioni presenti:
@@ -245,6 +286,7 @@ Nota:
 - E chiusa verde la UI pubblica finale V1.
 - E chiusa verde anche l'azione WhatsApp nella pagina pubblica.
 - E chiuso verde anche lo strumento admin per aprire e copiare il link pubblico.
+- E chiuso verde anche il link stabile pubblico per QR fisici.
 - QR, rifiniture ulteriori, asset e successive evoluzioni restano blocchi separati.
 
 ## Stato consolidato attuale
@@ -254,12 +296,13 @@ Il Menu del Locale ora ha:
 - API admin fail-closed;
 - UI admin per controllare, preparare, pubblicare, sospendere, rigenerare link, aprire carta pubblica e copiare link;
 - runtime pubblico `/m/[token]`;
+- runtime pubblico stabile `/r/[restaurantSlug]/menu`;
 - API pubblica menu;
 - UI pubblica menu approvata;
 - pulsante WhatsApp pubblico quando il numero del locale e utilizzabile;
 - nessun QR runtime.
 
-La UI pubblica finale V1, l'azione WhatsApp pubblica e gli strumenti admin per il link pubblico sono chiusi verdi, ma il modulo Menu resta aperto per i blocchi successivi.
+La UI pubblica finale V1, l'azione WhatsApp pubblica, gli strumenti admin per il link pubblico e il link stabile pubblico sono chiusi verdi, ma il modulo Menu resta aperto per i blocchi successivi.
 
 ## Sviluppo futuro stabile: Menu Intelligence Layer / Menu del Locale V2
 ChefLogic e prodotti simili possono ispirare solo la logica di prodotto: non copiare layout, testi, naming, flussi, struttura visiva o codice. La traiettoria WePAX deve restare propria: il menu non e un gestionale QR isolato, ma un organo vivo del sistema operativo del ristorante.
