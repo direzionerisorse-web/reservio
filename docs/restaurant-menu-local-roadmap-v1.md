@@ -12,6 +12,7 @@
 - Step `N.menu.local.public.actions.1` chiuso verde: API admin check/ready/publish/pause/regenerate-token, helper pubblicazione e helper admin tenant-safe.
 - Step `N.menu.local.public.admin_ui.1` chiuso verde: UI admin `/admin/menu` con stati e azioni pubblicazione.
 - Step `N.menu.local.public.ui.2-final` chiuso verde: UI pubblica menu approvata, compatta, leggibile e coerente con una carta digitale da ristorante.
+- Step `N.menu.local.public.ui.whatsapp.1` chiuso verde: pulsante WhatsApp nella pagina pubblica quando il telefono del locale e utilizzabile.
 - Step `N.menu.local.public.admin_ui.2` chiuso verde: strumenti admin per aprire e copiare il link della carta pubblicata.
 - Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato modulo definitivamente chiuso: QR, asset pubblici, Nora Menu e ulteriori evoluzioni restano step separati.
 
@@ -27,6 +28,7 @@ Esistono gia:
 - API pubblica menu `app/api/public/menu/[token]/route.ts`;
 - pagina pubblica `app/m/[token]/page.tsx`;
 - client pubblico `app/m/[token]/PublicMenuClient.tsx`;
+- azione WhatsApp nella pagina pubblica se `restaurant.phone` e utilizzabile;
 - migration `public.restaurant_menus` con `sections` JSONB e campi pubblicazione;
 - `restaurant_files.linked_type` gia esteso a `restaurant_menu`;
 - attach del file originale al menu salvato;
@@ -75,6 +77,29 @@ Conferme funzionali:
 - niente token o dati tecnici visibili al cliente;
 - bottone `Prenota un tavolo` verso `/r/[slug]`;
 - token non valido con `Carta non disponibile`.
+
+## Step chiuso verde: N.menu.local.public.ui.whatsapp.1
+Nome blocco:
+- Azione WhatsApp nella pagina pubblica Menu del Locale.
+
+Commit noto:
+- `0dbb6a76` feat(menu): add whatsapp action to public menu
+
+File modificato:
+- `app/m/[token]/PublicMenuClient.tsx`
+
+Risultato:
+- nella pagina pubblica `/m/[token]` e stato aggiunto il pulsante `WhatsApp` accanto a `Chiama`, `Scrivici` e `Prenota un tavolo`;
+- il numero usato e `restaurant.phone`, gia presente nel payload pubblico;
+- il link WhatsApp viene costruito con numero pulito per `wa.me`;
+- se il numero non e utilizzabile, il pulsante non viene mostrato;
+- messaggio precompilato: `Buongiorno, vi scrivo dal menu online.`;
+- nessuna modifica API;
+- nessuna modifica alla pagina admin;
+- nessun QR;
+- nessuna `Copia link` nella pagina cliente;
+- nessun dato tecnico visibile al cliente;
+- UI pubblica rimane compatta e coerente.
 
 ## Step chiuso verde: N.menu.local.public.admin_ui.2
 Nome blocco:
@@ -149,14 +174,15 @@ Risultato:
 - `/m/[token]`: pagina pubblica menu tokenizzata.
 - `app/api/public/menu/[token]/route.ts`: lettura pubblica fail-closed.
 - `app/m/[token]/page.tsx`: wrapper pagina pubblica.
-- `app/m/[token]/PublicMenuClient.tsx`: UI pubblica approvata.
+- `app/m/[token]/PublicMenuClient.tsx`: UI pubblica approvata con azioni `Chiama`, `WhatsApp`, `Scrivici`, `Prenota un tavolo`.
 
 Regole vive:
 - il cliente vede solo menu pubblicati;
 - token non valido o menu non disponibile porta a pagina gentile;
 - niente QR in questa fase;
 - nessun token o dato tecnico visibile al cliente;
-- il bottone `Prenota un tavolo` porta a `/r/[slug]`.
+- il bottone `Prenota un tavolo` porta a `/r/[slug]`;
+- il pulsante WhatsApp usa solo `restaurant.phone` se utilizzabile.
 
 ## Debiti V1 Da Chiudere Prima Di Crescere
 - `sections` ora passa da normalizzatore condiviso; gli errori per casi limite possono essere rifiniti ancora, ma la route dettaglio e presente.
@@ -291,12 +317,13 @@ Card consentite:
 9. `N.menu.local.public.admin_ui.1`: chiuso verde con comandi pubblicazione in `/admin/menu`.
 10. `N.menu.local.public.runtime.1`: runtime pubblico `/m/[token]` esistente e funzionante.
 11. `N.menu.local.public.ui.2-final`: chiuso verde con UI pubblica finale V1 approvata.
-12. `N.menu.local.public.admin_ui.2`: chiuso verde con strumenti admin per aprire e copiare il link pubblico della carta pubblicata.
-13. `N.menu.local.public.qr.1`: QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
-14. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
-15. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
-16. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
-17. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
+12. `N.menu.local.public.ui.whatsapp.1`: chiuso verde con azione WhatsApp nella pagina pubblica Menu del Locale.
+13. `N.menu.local.public.admin_ui.2`: chiuso verde con strumenti admin per aprire e copiare il link pubblico della carta pubblicata.
+14. `N.menu.local.public.qr.1`: QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
+15. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
+16. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
+17. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
+18. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
 - Scegliere se aprire `N.menu.local.public.qr.1`.
