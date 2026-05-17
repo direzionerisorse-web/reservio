@@ -23,6 +23,7 @@ import {
   normalizeRestaurantMenuDraftList,
   type RestaurantMenuDraft,
 } from "@/lib/restaurant-menu/restaurant-menu-normalize";
+import { buildPublicMenuQrSvg } from "@/lib/restaurant-menu/public-menu-qr";
 import { useRestaurantStore } from "@/lib/store";
 import { EventMenuImportUploader } from "../events/menus/_components/EventMenuImportUploader";
 
@@ -362,6 +363,43 @@ export default function AdminMenuPage() {
     });
   }
 
+  function downloadStablePublicMenuQr() {
+  const url = stablePublicMenuUrl();
+
+  if (!url) {
+    setPublicationError("Link stabile non pronto: controlla il nome pubblico del locale.");
+    setPublicationNotice("");
+    return;
+  }
+
+  try {
+    const qr = buildPublicMenuQrSvg(url, {
+      filename: "qr-menu.svg",
+      title: "QR menu",
+      size: 320,
+    });
+
+    const blob = new Blob([qr.svg], {
+      type: "image/svg+xml;charset=utf-8",
+    });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = objectUrl;
+    link.download = qr.filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+
+    setPublicationNotice("QR scaricato.");
+    setPublicationError("");
+  } catch {
+    setPublicationError("Non sono riuscito a preparare il QR. Controlla il link stabile del menu.");
+    setPublicationNotice("");
+  }
+}
+
   function copyPublicMenuLink(menu: RestaurantMenuDraft) {
     const url = publicMenuUrl(menu);
     if (!url) {
@@ -608,6 +646,15 @@ export default function AdminMenuPage() {
                       const isMenuArchived = isArchivedMenu(menu);
                       const publicPath = publicMenuPath(menu);
                       const stablePath = stablePublicMenuPath(restaurantSlug);
+                      const stableUrl = stablePublicMenuUrl();
+const menuQr =
+  menu.publicationStatus === "published" && stablePath && stableUrl
+    ? buildPublicMenuQrSvg(stableUrl, {
+        filename: "qr-menu.svg",
+        title: "QR menu",
+        size: 320,
+      })
+    : null;
 
                       return (
                         <div
@@ -642,30 +689,60 @@ export default function AdminMenuPage() {
                                   {stablePath ? (
                                     <>
                                       <div className="mt-2 font-semibold text-emerald-50">
-                                        Link stabile per QR
-                                      </div>
-                                      <p className="mt-1 break-all text-emerald-100/90">{stablePath}</p>
-                                      <div className="mt-3 flex flex-wrap gap-2">
-                                        <Link
-                                          href={stablePath}
-                                          target="_blank"
-                                          rel="noreferrer"
-                                          className="inline-flex items-center rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-300"
-                                        >
-                                          Apri menu pubblico
-                                        </Link>
-                                        <button
-                                          type="button"
-                                          onClick={copyStablePublicMenuLink}
-                                          className="inline-flex items-center rounded-lg bg-[#191917] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-emerald-400/30 transition hover:bg-[#2c2b28]"
-                                        >
-                                          Copia link stabile
-                                        </button>
-                                      </div>
+  Link stabile del menu
+</div>
+<p className="mt-1 break-all text-emerald-100/90">{stablePath}</p>
+
+{menuQr ? (
+  <div className="mt-4 rounded-xl border border-emerald-400/20 bg-[#11110f] p-4">
+    <div className="grid gap-4 md:grid-cols-[160px_1fr] md:items-center">
+      <div
+        className="rounded-xl bg-white p-3"
+        aria-label="QR menu"
+        dangerouslySetInnerHTML={{ __html: menuQr.svg }}
+      />
+      <div>
+        <div className="text-sm font-semibold text-emerald-50">
+          QR menu
+        </div>
+        <p className="mt-1 text-sm leading-6 text-emerald-100/90">
+          QR pronto per la stampa.
+        </p>
+        <p className="mt-2 break-all text-xs leading-5 text-emerald-100/80">
+          {stableUrl}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link
+            href={stablePath}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-300"
+          >
+            Apri menu pubblico
+          </Link>
+          <button
+            type="button"
+            onClick={copyStablePublicMenuLink}
+            className="inline-flex items-center rounded-lg bg-[#191917] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-emerald-400/30 transition hover:bg-[#2c2b28]"
+          >
+            Copia link stabile
+          </button>
+          <button
+            type="button"
+            onClick={downloadStablePublicMenuQr}
+            className="inline-flex items-center rounded-lg bg-[#191917] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-emerald-400/30 transition hover:bg-[#2c2b28]"
+          >
+            Scarica QR SVG
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+) : null}
                                     </>
                                   ) : (
                                     <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm leading-6 text-amber-50">
-                                      Link stabile non pronto: controlla lo slug del locale.
+                                      Link stabile non pronto: controlla il nome pubblico del locale.
                                     </div>
                                   )}
                                   {publicPath ? (
@@ -683,7 +760,7 @@ export default function AdminMenuPage() {
                                 </div>
                               ) : menu.publicationStatus === "ready" || menu.publicationStatus === "paused" ? (
                                 <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm leading-6 text-amber-50">
-                                  Pubblica la carta prima di usare il link stabile per QR e materiali stampati.
+                                  Pubblica la carta prima di stampare il QR.
                                 </div>
                               ) : null}
                               {menu.publicationBlockers.length ? (
