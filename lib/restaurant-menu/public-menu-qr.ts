@@ -177,7 +177,7 @@ function drawFunctionPatterns(modules: boolean[][], isFunction: boolean[][], ver
   drawFinderPattern(modules, isFunction, size - 4, 3);
   drawFinderPattern(modules, isFunction, 3, size - 4);
 
-  for (let i = 0; i < size; i += 1) {
+  for (let i = 8; i < size - 8; i += 1) {
     setFunctionModule(modules, isFunction, 6, i, i % 2 === 0);
     setFunctionModule(modules, isFunction, i, 6, i % 2 === 0);
   }
