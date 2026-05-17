@@ -14,7 +14,7 @@
 - Repo: `MasterPro-73/reservio`, branch `main`
 - Regola madre: un menu non e mai pubblico solo perche esiste. Diventa pubblico solo dopo azione esplicita di pubblicazione e solo se la scrittura DB passa davvero.
 
-Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step futuri separati per QR, rifiniture admin, asset pubblici, Nora Menu ed evoluzioni successive.
+Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step futuri separati per QR, rifiniture admin, asset pubblici, Nora Menu, Menu Intelligence Layer / Menu del Locale V2 ed evoluzioni successive.
 
 ## Stato Reale Del Repo
 - Tabella attuale: `public.restaurant_menus`.
@@ -27,6 +27,7 @@ Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step 
 - Esistono runtime pubblico e pagina pubblica tokenizzata per menu pubblicati.
 - Esiste azione WhatsApp nella pagina pubblica quando il telefono del locale e utilizzabile.
 - Esistono strumenti admin per aprire e copiare il link della carta pubblicata.
+- Esiste il link stabile pubblico `/r/[restaurantSlug]/menu` per il futuro QR fisico del locale.
 - Non esiste ancora QR runtime.
 - Gli allegati originali in `restaurant_files` sono privati e non devono diventare pubblici automaticamente.
 
@@ -35,11 +36,14 @@ File consolidati:
 - `app/api/public/menu/[token]/route.ts`
 - `app/m/[token]/page.tsx`
 - `app/m/[token]/PublicMenuClient.tsx`
+- `app/api/public/restaurants/[slug]/menu/route.ts`
+- `app/r/[slug]/menu/page.tsx`
 
 Regole confermate:
-- pagina pubblica su `/m/[token]`;
+- pagina pubblica tokenizzata su `/m/[token]`;
+- pagina pubblica stabile su `/r/[restaurantSlug]/menu`;
 - lettura pubblica solo se la carta e pubblicata;
-- token non valido o carta non disponibile con pagina gentile `Carta non disponibile`;
+- token non valido, slug non valido o carta non disponibile con pagina gentile `Carta non disponibile`;
 - nessun allegato originale pubblico;
 - nessun token o dato tecnico visibile al cliente;
 - bottone `Prenota un tavolo` verso `/r/[slug]`;
@@ -61,6 +65,7 @@ Regole confermate:
 - `4819265e` fix(menu): align public menu header with horizontal logo
 - `6184a194` feat(menu): add admin public link tools
 - `0dbb6a76` feat(menu): add whatsapp action to public menu
+- `175c050` fix(menu): allow stable public menu slug source
 
 ## Stati Di Pubblicazione
 - `draft`: bozza interna. Visibile al cliente: no.
@@ -206,6 +211,78 @@ Risultato:
 - nessun dato tecnico visibile al cliente;
 - UI pubblica rimane compatta e coerente.
 
+## Link stabile pubblico
+Step chiuso verde: `N.menu.local.public.stable_url.1`.
+
+Nome blocco:
+- Link stabile pubblico del Menu del Locale.
+
+Commit noto:
+- `175c050` fix(menu): allow stable public menu slug source
+
+File consolidati:
+- `app/api/public/restaurants/[slug]/menu/route.ts`
+- `app/r/[slug]/menu/page.tsx`
+- `app/m/[token]/PublicMenuClient.tsx`
+
+Risultato:
+- `/r/[restaurantSlug]/menu` apre la carta pubblicata valida del ristorante;
+- se non esiste carta pubblicata valida, mostra `Carta non disponibile`;
+- il token non viene esposto nel testo visibile al cliente;
+- se il ristorante non esiste o non e pubblico, fail-closed;
+- se ci sono piu carte pubblicate, la V1 sceglie la piu recente ordinando per `published_at desc`, `updated_at desc`;
+- il futuro QR fisico deve puntare al link stabile `/r/[restaurantSlug]/menu`, non direttamente a `/m/[publicToken]`.
+
+## Sviluppo futuro stabile: Menu Intelligence Layer / Menu del Locale V2
+ChefLogic e prodotti simili possono ispirare solo la logica di prodotto: non copiare layout, testi, naming, flussi, struttura visiva o codice. La traiettoria WePAX deve restare propria: il menu non e un gestionale QR isolato, ma un organo vivo del sistema operativo del ristorante.
+
+Obiettivo futuro:
+- evolvere il Menu del Locale da semplice carta pubblica/QR a archivio operativo intelligente dei piatti;
+- collegarlo a Nora, Director, eventi, preventivi, allergeni, traduzioni, food cost, foto e pubblicazione pubblica fail-closed;
+- mantenere la formula: `WePAX decide. Nora capisce. Il modello esterno rifinisce.`
+
+Ogni piatto dovra poter diventare una scheda viva con:
+- nome piatto;
+- categoria;
+- descrizione cliente;
+- descrizione interna cucina;
+- ingredienti;
+- allergeni suggeriti;
+- allergeni confermati dal ristorante;
+- prezzo vendita;
+- food cost stimato;
+- margine stimato;
+- foto reale, foto migliorata, foto illustrativa o nessuna foto;
+- traduzioni assistite;
+- stato bozza, pronto, pubblicato o nascosto;
+- uso in carta ristorante, menu eventi, preventivi e QR pubblico.
+
+Regole future per Nora:
+- Nora potra aiutare con richieste come `aggiungimi aragosta a 120 euro`, `cambiami il prezzo del tagliere`, `nascondi questo piatto`, `aggiungi allergeni`, `aggiorna la descrizione del piatto`, `prepara un menu festa da 35 euro`;
+- ogni modifica sensibile a prezzo, pubblicazione, allergeni o visibilita cliente deve richiedere conferma operativa;
+- se la carta e pubblicata, Nora non deve aggiornare cio che vede il cliente senza conferma esplicita;
+- niente scorciatoie verso Menu Eventi quando il contenuto appartiene al Menu del Locale.
+
+Regole future per allergeni, traduzioni e foto:
+- allergeni fail-closed: Nora puo suggerire, ma il ristorante deve confermare; niente allergeni definitivi senza revisione;
+- traduzioni assistite con stato `Da controllare` o `Approvata`;
+- foto distinte tra reale, migliorata e illustrativa, evitando promesse visive ingannevoli verso il cliente.
+
+Regole future per QR e pubblicazione:
+- il QR fisico deve puntare a un link stabile, preferibilmente `/r/[restaurantSlug]/menu` o, quando servira, `/r/[restaurantSlug]/menu/[menuSlug]`;
+- link tokenizzati rigenerabili come `/m/[publicToken]` restano utili per link revocabili, ma non sono il riferimento ideale per materiali stampati;
+- bozze non visibili, allegati privati non pubblici, menu non pubblicato con pagina cliente chiara e sicura;
+- separazione netta tra admin, eventi/preventivi e pagina cliente.
+
+Regole future per Director:
+- Director potra usare food cost, margine e popolarita piatti per suggerire piatti da evidenziare, piatti da tenere solo per eventi, piatti con margine basso e menu consigliati per eventi/preventivi;
+- questi suggerimenti devono restare spiegabili, tenant-safe e basati su dati reali del locale.
+
+Nota continuita Codex:
+- quando Codex torna operativo deve leggere questo blocco prima di proporre nuove patch sul Menu;
+- non deve limitarsi alla pubblicazione QR V1;
+- deve tenere presente la traiettoria `Menu Intelligence Layer / Menu del Locale V2` come evoluzione futura, senza implementarla prematuramente.
+
 ## Checklist Pubblicazione
 Una carta puo diventare pubblica solo se supera una checklist minima.
 
@@ -234,22 +311,25 @@ Nota futura: valutare in blocco separato se prezzi mancanti e allergeni mancanti
 Link tokenizzato attivo:
 - `/m/[publicToken]`
 
-Link bello candidato futuro:
+Link stabile per QR fisico:
 - `/r/[restaurantSlug]/menu`
+
+Link bello candidato futuro per carte multiple:
 - `/r/[restaurantSlug]/menu/[menuSlug]`
 
 Regole:
 - la rotta admin non deve mai essere link pubblico;
 - la rotta eventi/preventivi non deve mai diventare link Menu del Locale;
-- il QR dovra puntare solo a una rotta pubblica menu;
+- il QR deve puntare al link stabile del menu, non al token rigenerabile;
 - `public_token` deve essere revocabile e rigenerabile;
 - `public_slug` e leggibile ma non autorizza da solo la pubblicazione.
 
 ## QR Da Fare
 - `Prepara QR` resta separato da `Pubblica`.
-- Il QR puo essere preparato solo dopo runtime pubblico.
+- Il QR puo essere preparato solo dopo runtime pubblico e link stabile.
+- Il QR fisico deve puntare a `/r/[restaurantSlug]/menu`.
 - Se il menu non e pubblicato, il QR deve aprire una pagina gentile non disponibile.
-- Rigenerare token deve invalidare il QR precedente.
+- Rigenerare token non deve rompere il QR fisico stabile.
 - Copia link e QR devono chiarire se il menu e pubblicato o no.
 
 ## Allegati Pubblici
@@ -277,13 +357,15 @@ Devono essere marcate esplicitamente per uso pubblico menu.
 
 ## Prossimi Step Implementativi
 1. `N.menu.local.public.qr.1`
-   - QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
+   - QR/link pubblico dalla UI admin, solo dopo runtime pubblico stabile.
 2. `N.menu.local.public.checklist.2`
    - valutare prezzi/allergeni come bloccanti.
 3. `N.menu.local.public.assets.1`
    - strategia immagini pubbliche piatti/cocktail/vini.
 4. `N.menu.local.nora.1`
    - Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
+5. `N.menu.local.intelligence_layer.1`
+   - progettazione Menu Intelligence Layer / Menu del Locale V2, senza implementazione prematura.
 
 ## Regole Da Non Violare
 - Nessun menu pubblico solo perche esiste.
@@ -294,4 +376,4 @@ Devono essere marcate esplicitamente per uso pubblico menu.
 - Nessun claim UI tipo pubblicato se la scrittura DB o la checklist fallisce.
 - Fail-closed sempre.
 - Nessun QR runtime prima del blocco dedicato.
-- Non dichiarare chiuso tutto il modulo Menu finche restano aperti QR, asset, Nora Menu e successive evoluzioni.
+- Non dichiarare chiuso tutto il modulo Menu finche restano aperti QR, asset, Nora Menu, Menu Intelligence Layer e successive evoluzioni.
