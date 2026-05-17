@@ -40,6 +40,14 @@ type ImportPayload = {
   } | null;
 };
 
+type AdminMenuResponse = {
+  ok?: boolean;
+  menus?: unknown;
+  restaurant?: {
+    slug?: unknown;
+  } | null;
+};
+
 type PublicationAction = "check" | "ready" | "publish" | "pause" | "regenerate-token";
 
 type PublicationActionResponse = {
@@ -187,10 +195,23 @@ function publicationActionsForMenu(menu: RestaurantMenuDraft): PublicationAction
   return ["check", "ready"];
 }
 
+function safeSlug(value: unknown) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "")
+    .slice(0, 140);
+}
+
 function publicMenuPath(menu: RestaurantMenuDraft) {
   if (menu.publicationStatus !== "published" || !menu.publicToken) return "";
 
   return `/m/${encodeURIComponent(menu.publicToken)}`;
+}
+
+function stablePublicMenuPath(restaurantSlug: string) {
+  const slug = safeSlug(restaurantSlug);
+  return slug ? `/r/${encodeURIComponent(slug)}/menu` : "";
 }
 
 export default function AdminMenuPage() {
@@ -205,6 +226,7 @@ export default function AdminMenuPage() {
   });
   const [savedDraft, setSavedDraft] = useState<RestaurantMenuDraft | null>(null);
   const [savedMenus, setSavedMenus] = useState<RestaurantMenuDraft[]>([]);
+  const [restaurantSlug, setRestaurantSlug] = useState("");
   const [lastImport, setLastImport] = useState<ImportPayload | null>(null);
   const [publicationBusyId, setPublicationBusyId] = useState<string | null>(null);
   const [publicationNotice, setPublicationNotice] = useState("");
@@ -238,14 +260,13 @@ export default function AdminMenuPage() {
             "x-restaurant-id": restaurantId,
           },
         });
-        const payload = (await res.json().catch(() => null)) as
-          | { ok?: boolean; menus?: unknown }
-          | null;
+        const payload = (await res.json().catch(() => null)) as AdminMenuResponse | null;
         const menus = normalizeRestaurantMenuDraftList(payload?.menus);
         const firstMenu = menus[0] ?? null;
 
         if (alive && res.ok && payload?.ok !== false) {
           setSavedMenus(menus);
+          setRestaurantSlug(safeSlug(payload?.restaurant?.slug));
           if (firstMenu) {
             setSavedDraft(firstMenu);
             window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(firstMenu));
@@ -296,18 +317,24 @@ export default function AdminMenuPage() {
     });
   }
 
-  function publicMenuUrl(menu: RestaurantMenuDraft) {
-    const path = publicMenuPath(menu);
+  function absoluteUrl(path: string) {
     if (!path) return "";
     if (typeof window === "undefined") return path;
 
     return `${window.location.origin}${path}`;
   }
 
-  async function copyPublicMenuLink(menu: RestaurantMenuDraft) {
-    const url = publicMenuUrl(menu);
-    if (!url) {
-      setPublicationError("Link pubblico non pronto: rigenera il link.");
+  function publicMenuUrl(menu: RestaurantMenuDraft) {
+    return absoluteUrl(publicMenuPath(menu));
+  }
+
+  function stablePublicMenuUrl() {
+    return absoluteUrl(stablePublicMenuPath(restaurantSlug));
+  }
+
+  async function copyTextToClipboard(args: { text: string; successMessage: string }) {
+    if (!args.text) {
+      setPublicationError("Link non pronto: controlla i dati del locale.");
       setPublicationNotice("");
       return;
     }
@@ -319,13 +346,34 @@ export default function AdminMenuPage() {
     }
 
     try {
-      await navigator.clipboard.writeText(url);
-      setPublicationNotice("Link pubblico copiato.");
+      await navigator.clipboard.writeText(args.text);
+      setPublicationNotice(args.successMessage);
       setPublicationError("");
     } catch {
       setPublicationError("Non sono riuscito a copiare il link. Puoi selezionarlo e copiarlo manualmente.");
       setPublicationNotice("");
     }
+  }
+
+  function copyStablePublicMenuLink() {
+    void copyTextToClipboard({
+      text: stablePublicMenuUrl(),
+      successMessage: "Link stabile copiato.",
+    });
+  }
+
+  function copyPublicMenuLink(menu: RestaurantMenuDraft) {
+    const url = publicMenuUrl(menu);
+    if (!url) {
+      setPublicationError("Link pubblico non pronto: rigenera il link.");
+      setPublicationNotice("");
+      return;
+    }
+
+    void copyTextToClipboard({
+      text: url,
+      successMessage: "Link pubblico copiato.",
+    });
   }
 
   function updateMenuInState(menu: RestaurantMenuDraft) {
@@ -559,6 +607,7 @@ export default function AdminMenuPage() {
                       const publicationActions = publicationActionsForMenu(menu);
                       const isMenuArchived = isArchivedMenu(menu);
                       const publicPath = publicMenuPath(menu);
+                      const stablePath = stablePublicMenuPath(restaurantSlug);
 
                       return (
                         <div
@@ -587,31 +636,54 @@ export default function AdminMenuPage() {
                                   Da file: {menu.sourceFileName}
                                 </p>
                               ) : null}
-                              {publicPath ? (
+                              {menu.publicationStatus === "published" ? (
                                 <div className="mt-3 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-3 text-sm leading-6 text-emerald-50">
                                   <div className="font-semibold">Carta pubblica pronta</div>
-                                  <p className="mt-1 break-all text-emerald-100/90">{publicPath}</p>
-                                  <div className="mt-3 flex flex-wrap gap-2">
-                                    <Link
-                                      href={publicPath}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="inline-flex items-center rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-300"
-                                    >
-                                      Apri carta pubblica
-                                    </Link>
-                                    <button
-                                      type="button"
-                                      onClick={() => copyPublicMenuLink(menu)}
-                                      className="inline-flex items-center rounded-lg bg-[#191917] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-emerald-400/30 transition hover:bg-[#2c2b28]"
-                                    >
-                                      Copia link
-                                    </button>
-                                  </div>
+                                  {stablePath ? (
+                                    <>
+                                      <div className="mt-2 font-semibold text-emerald-50">
+                                        Link stabile per QR
+                                      </div>
+                                      <p className="mt-1 break-all text-emerald-100/90">{stablePath}</p>
+                                      <div className="mt-3 flex flex-wrap gap-2">
+                                        <Link
+                                          href={stablePath}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="inline-flex items-center rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-300"
+                                        >
+                                          Apri menu pubblico
+                                        </Link>
+                                        <button
+                                          type="button"
+                                          onClick={copyStablePublicMenuLink}
+                                          className="inline-flex items-center rounded-lg bg-[#191917] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-emerald-400/30 transition hover:bg-[#2c2b28]"
+                                        >
+                                          Copia link stabile
+                                        </button>
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm leading-6 text-amber-50">
+                                      Link stabile non pronto: controlla lo slug del locale.
+                                    </div>
+                                  )}
+                                  {publicPath ? (
+                                    <div className="mt-3 border-t border-emerald-400/20 pt-3 text-xs leading-5 text-emerald-100/80">
+                                      Link revocabile: <span className="break-all">{publicPath}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => copyPublicMenuLink(menu)}
+                                        className="ml-2 font-semibold text-emerald-50 underline decoration-emerald-300/40 underline-offset-4 hover:text-white"
+                                      >
+                                        Copia
+                                      </button>
+                                    </div>
+                                  ) : null}
                                 </div>
-                              ) : menu.publicationStatus === "published" ? (
+                              ) : menu.publicationStatus === "ready" || menu.publicationStatus === "paused" ? (
                                 <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm leading-6 text-amber-50">
-                                  Link pubblico non pronto: rigenera il link.
+                                  Pubblica la carta prima di usare il link stabile per QR e materiali stampati.
                                 </div>
                               ) : null}
                               {menu.publicationBlockers.length ? (
