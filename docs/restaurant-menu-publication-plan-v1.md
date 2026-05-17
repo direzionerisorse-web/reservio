@@ -10,11 +10,13 @@
 - Stato UI pubblica finale V1: `N.menu.local.public.ui.2-final` chiuso verde.
 - Stato azione WhatsApp pubblica: `N.menu.local.public.ui.whatsapp.1` chiuso verde.
 - Stato strumenti admin link pubblico: `N.menu.local.public.admin_ui.2` chiuso verde.
+- Stato link stabile pubblico: `N.menu.local.public.stable_url.1` chiuso verde.
+- Stato QR menu lato admin: `N.menu.local.public.qr.1` chiuso verde.
 - Data ultimo aggiornamento: 2026-05-17
 - Repo: `MasterPro-73/reservio`, branch `main`
 - Regola madre: un menu non e mai pubblico solo perche esiste. Diventa pubblico solo dopo azione esplicita di pubblicazione e solo se la scrittura DB passa davvero.
 
-Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step futuri separati per QR, rifiniture admin, asset pubblici, Nora Menu, Menu Intelligence Layer / Menu del Locale V2 ed evoluzioni successive.
+Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step futuri separati per rifiniture admin, asset pubblici, Nora Menu, Menu Intelligence Layer / Menu del Locale V2 ed evoluzioni successive.
 
 ## Stato Reale Del Repo
 - Tabella attuale: `public.restaurant_menus`.
@@ -27,8 +29,8 @@ Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step 
 - Esistono runtime pubblico e pagina pubblica tokenizzata per menu pubblicati.
 - Esiste azione WhatsApp nella pagina pubblica quando il telefono del locale e utilizzabile.
 - Esistono strumenti admin per aprire e copiare il link della carta pubblicata.
-- Esiste il link stabile pubblico `/r/[restaurantSlug]/menu` per il futuro QR fisico del locale.
-- Non esiste ancora QR runtime.
+- Esiste il link stabile pubblico `/r/[restaurantSlug]/menu` per QR fisici e materiali stampati.
+- Esiste QR SVG lato admin, scaricabile e puntato al link stabile `/r/[restaurantSlug]/menu`.
 - Gli allegati originali in `restaurant_files` sono privati e non devono diventare pubblici automaticamente.
 
 ## Runtime pubblico esistente
@@ -47,7 +49,8 @@ Regole confermate:
 - nessun allegato originale pubblico;
 - nessun token o dato tecnico visibile al cliente;
 - bottone `Prenota un tavolo` verso `/r/[slug]`;
-- pulsante `WhatsApp` mostrato solo se il numero pubblico del locale e utilizzabile.
+- pulsante `WhatsApp` mostrato solo se il numero pubblico del locale e utilizzabile;
+- nessun QR nella pagina cliente: il QR e solo lato admin.
 
 ## Commit Rilevanti
 - `d6189a1` docs(menu): define public menu publication plan
@@ -66,6 +69,9 @@ Regole confermate:
 - `6184a194` feat(menu): add admin public link tools
 - `0dbb6a76` feat(menu): add whatsapp action to public menu
 - `175c050` fix(menu): allow stable public menu slug source
+- `a056415` feat(menu): add stable qr svg helper
+- `8c1ad96` fix(menu): keep qr function patterns intact
+- `0b916f2` feat(menu): show stable qr svg in admin menu
 
 ## Stati Di Pubblicazione
 - `draft`: bozza interna. Visibile al cliente: no.
@@ -180,7 +186,7 @@ Risultato:
 - layout mobile leggibile.
 
 Conferme funzionali:
-- niente QR;
+- niente QR nella pagina cliente;
 - niente token o dati tecnici visibili al cliente;
 - bottone `Prenota un tavolo` verso `/r/[slug]`;
 - token non valido con `Carta non disponibile`;
@@ -206,7 +212,7 @@ Risultato:
 - messaggio precompilato: `Buongiorno, vi scrivo dal menu online.`;
 - nessuna modifica API;
 - nessuna modifica alla pagina admin;
-- nessun QR;
+- nessun QR nella pagina cliente;
 - nessuna `Copia link` nella pagina cliente;
 - nessun dato tecnico visibile al cliente;
 - UI pubblica rimane compatta e coerente.
@@ -231,7 +237,35 @@ Risultato:
 - il token non viene esposto nel testo visibile al cliente;
 - se il ristorante non esiste o non e pubblico, fail-closed;
 - se ci sono piu carte pubblicate, la V1 sceglie la piu recente ordinando per `published_at desc`, `updated_at desc`;
-- il futuro QR fisico deve puntare al link stabile `/r/[restaurantSlug]/menu`, non direttamente a `/m/[publicToken]`.
+- il QR fisico punta al link stabile `/r/[restaurantSlug]/menu`, non direttamente a `/m/[publicToken]`.
+
+## QR menu lato admin
+Step chiuso verde: `N.menu.local.public.qr.1`.
+
+Nome blocco:
+- QR fisico del Menu del Locale lato admin.
+
+Commit noti:
+- `a056415` feat(menu): add stable qr svg helper
+- `8c1ad96` fix(menu): keep qr function patterns intact
+- `0b916f2` feat(menu): show stable qr svg in admin menu
+
+File consolidati:
+- `lib/restaurant-menu/public-menu-qr.ts`
+- `app/admin/menu/page.tsx`
+
+Risultato:
+- QR SVG generato solo lato admin;
+- QR visibile nella scheda della carta pubblicata;
+- QR scaricabile come SVG;
+- QR puntato sempre al link stabile `/r/[restaurantSlug]/menu`;
+- nessun uso del link tecnico/revocabile `/m/[publicToken]` come destinazione del QR fisico;
+- nessuna modifica alla pagina cliente;
+- nessuna nuova API;
+- nessuna migration;
+- nessuna dipendenza esterna;
+- deploy verificato su `app.wepax.it/admin/menu`;
+- test runtime: QR visibile, scaricabile e correttamente apribile sul Menu del Locale.
 
 ## Sviluppo futuro stabile: Menu Intelligence Layer / Menu del Locale V2
 ChefLogic e prodotti simili possono ispirare solo la logica di prodotto: non copiare layout, testi, naming, flussi, struttura visiva o codice. La traiettoria WePAX deve restare propria: il menu non e un gestionale QR isolato, ma un organo vivo del sistema operativo del ristorante.
@@ -269,7 +303,8 @@ Regole future per allergeni, traduzioni e foto:
 - foto distinte tra reale, migliorata e illustrativa, evitando promesse visive ingannevoli verso il cliente.
 
 Regole future per QR e pubblicazione:
-- il QR fisico deve puntare a un link stabile, preferibilmente `/r/[restaurantSlug]/menu` o, quando servira, `/r/[restaurantSlug]/menu/[menuSlug]`;
+- il QR fisico usa il link stabile `/r/[restaurantSlug]/menu`;
+- in futuro, per carte multiple, si potra valutare `/r/[restaurantSlug]/menu/[menuSlug]`;
 - link tokenizzati rigenerabili come `/m/[publicToken]` restano utili per link revocabili, ma non sono il riferimento ideale per materiali stampati;
 - bozze non visibili, allegati privati non pubblici, menu non pubblicato con pagina cliente chiara e sicura;
 - separazione netta tra admin, eventi/preventivi e pagina cliente.
@@ -308,7 +343,7 @@ Avvisi attuali non bloccanti:
 Nota futura: valutare in blocco separato se prezzi mancanti e allergeni mancanti debbano diventare bloccanti invece di semplici avvisi.
 
 ## Link Pubblici
-Link tokenizzato attivo:
+Link tokenizzato attivo e revocabile:
 - `/m/[publicToken]`
 
 Link stabile per QR fisico:
@@ -320,17 +355,17 @@ Link bello candidato futuro per carte multiple:
 Regole:
 - la rotta admin non deve mai essere link pubblico;
 - la rotta eventi/preventivi non deve mai diventare link Menu del Locale;
-- il QR deve puntare al link stabile del menu, non al token rigenerabile;
+- il QR punta al link stabile del menu, non al token rigenerabile;
 - `public_token` deve essere revocabile e rigenerabile;
 - `public_slug` e leggibile ma non autorizza da solo la pubblicazione.
 
-## QR Da Fare
-- `Prepara QR` resta separato da `Pubblica`.
-- Il QR puo essere preparato solo dopo runtime pubblico e link stabile.
-- Il QR fisico deve puntare a `/r/[restaurantSlug]/menu`.
-- Se il menu non e pubblicato, il QR deve aprire una pagina gentile non disponibile.
-- Rigenerare token non deve rompere il QR fisico stabile.
-- Copia link e QR devono chiarire se il menu e pubblicato o no.
+## QR lato admin
+- `Scarica QR SVG` resta separato da `Pubblica`.
+- Il QR compare solo su carta pubblicata e link stabile pronto.
+- Il QR fisico punta a `/r/[restaurantSlug]/menu`.
+- Se il menu non e pubblicato, non viene presentato come QR utilizzabile.
+- Rigenerare token non rompe il QR fisico stabile.
+- Il QR non viene mostrato nella pagina cliente.
 
 ## Allegati Pubblici
 File sorgenti privati:
@@ -356,14 +391,14 @@ Devono essere marcate esplicitamente per uso pubblico menu.
 - Non usare solo `status='published'` per decidere visibilita cliente.
 
 ## Prossimi Step Implementativi
-1. `N.menu.local.public.qr.1`
-   - QR/link pubblico dalla UI admin, solo dopo runtime pubblico stabile.
-2. `N.menu.local.public.checklist.2`
+1. `N.menu.local.public.checklist.2`
    - valutare prezzi/allergeni come bloccanti.
-3. `N.menu.local.public.assets.1`
+2. `N.menu.local.public.assets.1`
    - strategia immagini pubbliche piatti/cocktail/vini.
-4. `N.menu.local.nora.1`
+3. `N.menu.local.nora.1`
    - Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
+4. `N.menu.local.admin.usability.1`
+   - alleggerire visivamente `/admin/menu` e rendere piu chiari i blocchi operativi.
 5. `N.menu.local.intelligence_layer.1`
    - progettazione Menu Intelligence Layer / Menu del Locale V2, senza implementazione prematura.
 
@@ -375,5 +410,5 @@ Devono essere marcate esplicitamente per uso pubblico menu.
 - Nessuna rotta eventi/preventivi usata per Menu del Locale.
 - Nessun claim UI tipo pubblicato se la scrittura DB o la checklist fallisce.
 - Fail-closed sempre.
-- Nessun QR runtime prima del blocco dedicato.
-- Non dichiarare chiuso tutto il modulo Menu finche restano aperti QR, asset, Nora Menu, Menu Intelligence Layer e successive evoluzioni.
+- Nessun QR nella pagina cliente.
+- Non dichiarare chiuso tutto il modulo Menu finche restano aperti asset, Nora Menu, Menu Intelligence Layer e successive evoluzioni.
