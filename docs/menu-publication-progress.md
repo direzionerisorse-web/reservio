@@ -171,6 +171,31 @@ Conferma:
 - token non valido gestito con `Carta non disponibile`;
 - categorie cliccabili funzionanti.
 
+## Step chiuso verde: N.menu.local.public.ui.whatsapp.1
+Azione WhatsApp nella pagina pubblica Menu del Locale.
+
+### Commit noto
+- `0dbb6a76` feat(menu): add whatsapp action to public menu
+
+### File modificato
+- `app/m/[token]/PublicMenuClient.tsx`
+
+Conferma:
+- e stato toccato solo `app/m/[token]/PublicMenuClient.tsx`.
+
+### Risultato approvato
+- nella pagina pubblica `/m/[token]` e stato aggiunto il pulsante `WhatsApp` accanto a `Chiama`, `Scrivici` e `Prenota un tavolo`;
+- il numero usato e `restaurant.phone`, gia presente nel payload pubblico;
+- il link WhatsApp viene costruito con numero pulito per `wa.me`;
+- se il numero non e utilizzabile, il pulsante non viene mostrato;
+- messaggio precompilato: `Buongiorno, vi scrivo dal menu online.`;
+- nessuna modifica API;
+- nessuna modifica alla pagina admin;
+- nessun QR;
+- nessuna `Copia link` nella pagina cliente;
+- nessun dato tecnico visibile al cliente;
+- UI pubblica ancora compatta e coerente.
+
 ## Step chiuso verde: N.menu.local.public.admin_ui.2
 Strumenti admin per usare la carta pubblicata.
 
@@ -218,6 +243,7 @@ Azioni presenti:
 Nota:
 - il modulo Menu del Locale non va dichiarato chiuso definitivamente.
 - E chiusa verde la UI pubblica finale V1.
+- E chiusa verde anche l'azione WhatsApp nella pagina pubblica.
 - E chiuso verde anche lo strumento admin per aprire e copiare il link pubblico.
 - QR, rifiniture ulteriori, asset e successive evoluzioni restano blocchi separati.
 
@@ -230,9 +256,10 @@ Il Menu del Locale ora ha:
 - runtime pubblico `/m/[token]`;
 - API pubblica menu;
 - UI pubblica menu approvata;
+- pulsante WhatsApp pubblico quando il numero del locale e utilizzabile;
 - nessun QR runtime.
 
-La UI pubblica finale V1 e gli strumenti admin per il link pubblico sono chiusi verdi, ma il modulo Menu resta aperto per i blocchi successivi.
+La UI pubblica finale V1, l'azione WhatsApp pubblica e gli strumenti admin per il link pubblico sono chiusi verdi, ma il modulo Menu resta aperto per i blocchi successivi.
 
 ## Nota futura importante
 Valutare se in checklist pubblicazione prezzi mancanti e allergeni mancanti debbano diventare `Da sistemare` invece di semplici `Da controllare`.
