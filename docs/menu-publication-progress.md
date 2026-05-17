@@ -116,7 +116,6 @@ Conferma:
 - messaggi operativi: `Da sistemare`, `Da controllare`;
 - blocco carta non salvata: `Salva la carta prima di prepararla per i clienti.`;
 - blocco carta archiviata: `Carta archiviata: non può essere preparata per i clienti.`;
-- nessun pulsante `Copia link`;
 - nessun termine tecnico visibile tipo warning, blocker, payload, token, runtime, status;
 - aggiornamento UI solo dopo risposta API riuscita con menu aggiornato.
 
@@ -126,7 +125,6 @@ Conferma:
 - `Segna pronta` porta a `Pronta`;
 - `Pubblica` porta a `Pubblicata`;
 - `Pubblicata` mostra `Sospendi` / `Rigenera link`;
-- non compare `Copia link`;
 - non compaiono termini tecnici visibili;
 - l'editor import-review si apre ancora.
 
@@ -168,11 +166,33 @@ Conferma:
 
 ### Conferme funzionali
 - nessun QR;
-- nessun `Copia link`;
-- nessun token o dato tecnico visibile al cliente;
+- nessun dato tecnico visibile al cliente;
 - bottone `Prenota un tavolo` verso `/r/[slug]`;
 - token non valido gestito con `Carta non disponibile`;
 - categorie cliccabili funzionanti.
+
+## Step chiuso verde: N.menu.local.public.admin_ui.2
+Strumenti admin per usare la carta pubblicata.
+
+### Commit noto
+- `6184a194` feat(menu): add admin public link tools
+
+### File modificato
+- `app/admin/menu/page.tsx`
+
+Conferma:
+- e stato toccato solo `app/admin/menu/page.tsx`.
+
+### Risultato approvato
+- se la carta e pubblicata e ha link pronto, l'admin vede `Carta pubblica pronta`;
+- l'admin vede il percorso pubblico `/m/[token]`;
+- pulsante `Apri carta pubblica` disponibile solo lato admin;
+- pulsante `Copia link` disponibile solo lato admin;
+- se la carta e pubblicata ma il link non e pronto, compare `Link pubblico non pronto: rigenera il link.`;
+- nessun QR;
+- nessuna modifica alla pagina cliente;
+- nessuna nuova API;
+- nessun termine tecnico visibile al cliente.
 
 ## Runtime pubblico gia esistente e funzionante
 - `app/api/public/menu/[token]/route.ts`
@@ -192,25 +212,27 @@ Azioni presenti:
 - `Pubblica`
 - `Sospendi`
 - `Rigenera link`
+- `Apri carta pubblica`
+- `Copia link`
 
 Nota:
 - il modulo Menu del Locale non va dichiarato chiuso definitivamente.
 - E chiusa verde la UI pubblica finale V1.
-- QR, copia link lato admin, rifiniture admin e successive evoluzioni restano blocchi separati.
+- E chiuso verde anche lo strumento admin per aprire e copiare il link pubblico.
+- QR, rifiniture ulteriori, asset e successive evoluzioni restano blocchi separati.
 
 ## Stato consolidato attuale
 Il Menu del Locale ora ha:
 - schema pubblicazione;
 - helper pubblicazione;
 - API admin fail-closed;
-- UI admin per controllare, preparare, pubblicare, sospendere e rigenerare link;
+- UI admin per controllare, preparare, pubblicare, sospendere, rigenerare link, aprire carta pubblica e copiare link;
 - runtime pubblico `/m/[token]`;
 - API pubblica menu;
 - UI pubblica menu approvata;
-- nessun QR runtime;
-- nessun `Copia link` visibile.
+- nessun QR runtime.
 
-La UI pubblica finale V1 e chiusa verde, ma il modulo Menu resta aperto per i blocchi successivi.
+La UI pubblica finale V1 e gli strumenti admin per il link pubblico sono chiusi verdi, ma il modulo Menu resta aperto per i blocchi successivi.
 
 ## Nota futura importante
 Valutare se in checklist pubblicazione prezzi mancanti e allergeni mancanti debbano diventare `Da sistemare` invece di semplici `Da controllare`.
@@ -222,20 +244,18 @@ Prossimi blocchi possibili, ma da non iniziare senza conferma:
 
 1. `N.menu.local.public.qr.1`
    - QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
-2. `N.menu.local.public.admin_ui.2`
-   - eventuale copia link lato admin e rifinitura operativa, solo senza esporre dati tecnici.
-3. `N.menu.local.public.checklist.2`
+2. `N.menu.local.public.checklist.2`
    - rafforzare checklist, prezzi/allergeni come bloccanti se deciso.
-4. `N.menu.local.public.assets.1`
+3. `N.menu.local.public.assets.1`
    - strategia immagini pubbliche piatti/cocktail/vini.
-5. `N.menu.local.nora.1`
+4. `N.menu.local.nora.1`
    - Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
 
 ## Prossimo blocco consigliato
-`N.menu.local.public.qr.1` oppure `N.menu.local.public.admin_ui.2`, da scegliere dopo verifica operativa.
+`N.menu.local.public.qr.1`, solo se si vuole preparare il QR della carta pubblicata.
 
 Obiettivo possibile:
-- preparare QR o link condivisibile solo partendo dal runtime pubblico gia esistente;
+- preparare QR solo partendo dal runtime pubblico gia esistente;
 - mantenere separata la pubblicazione dalla preparazione del QR;
 - non mostrare dati tecnici al cliente.
 
@@ -249,4 +269,4 @@ Obiettivo possibile:
 - Non toccare `package.json`.
 - Non aprire migration senza blocco schema dedicato.
 - Non inserire runtime MCP nel progetto.
-- Non dichiarare chiuso tutto il modulo Menu finche QR, link/admin e successive evoluzioni restano aperti.
+- Non dichiarare chiuso tutto il modulo Menu finche QR, asset e successive evoluzioni restano aperti.
