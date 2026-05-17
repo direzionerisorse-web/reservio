@@ -61,6 +61,10 @@ type PublicMenuResponse = {
   error?: string;
 };
 
+type PublicMenuClientProps =
+  | { token: string; restaurantSlug?: never }
+  | { token?: never; restaurantSlug: string };
+
 type LoadState = "loading" | "ready" | "unavailable";
 
 type PublicImageProps = {
@@ -107,7 +111,7 @@ function WhatsAppIcon({ className }: { className?: string }) {
         strokeLinejoin="round"
       />
       <path
-        d="M8.93 8.35c.18-.4.36-.41.53-.41h.45c.14 0 .35.05.53.26.18.22.68.74.68 1.8 0 1.06-.72 2.08-.82 2.23-.1.15-1.4 2.37-3.45 3.23-.48.2-.86.32-1.15.4-.49.16-.92.13-1.27.08-.39-.06-1.18-.54-1.35-1.06-.17-.52-.17-.96-.12-1.06.05-.1.18-.16.38-.25.2-.1 1.18-.65 1.36-.72.18-.07.31-.1.45.1.14.2.52.72.64.86.12.15.24.16.44.06.2-.1.84-.35 1.6-1.12.59-.6.99-1.34 1.1-1.56.12-.22.01-.34-.09-.45-.09-.1-.2-.26-.3-.39-.1-.13-.14-.22-.2-.37-.07-.15-.03-.29.02-.4.05-.11.44-1.18.6-1.63Z"
+        d="M8.93 8.35c.18-.4.36-.41.53-.41h.45c.14 0 .35.05.53.26.18.22.68.74.68 1.8 0 1.06-.72 2.08-.82 2.23-.1.15-1.4 2.37-3.45 3.23-.48.2-.86.32-1.15.4-.49.16-.92.13-1.27.08-.39-.06-1.18-.54-1.35-1.06-.17-.52-.17-.96-.12-1.06.05-.1.18-.16.38-.25.2-.1 1.18-.65 1.36-.72.18-.07.31-.1.45.1.14.2.52.72.64.86.12.15.24.16.44.06.2-.10.84-.35 1.6-1.12.59-.6.99-1.34 1.1-1.56.12-.22.01-.34-.09-.45-.09-.1-.2-.26-.3-.39-.1-.13-.14-.22-.2-.37-.07-.15-.03-.29.02-.4.05-.11.44-1.18.6-1.63Z"
         fill="currentColor"
       />
     </svg>
@@ -310,7 +314,8 @@ function MenuItemCard({ item }: { item: PublicMenuItem }) {
   );
 }
 
-export default function PublicMenuClient({ token }: { token: string }) {
+export default function PublicMenuClient(props: PublicMenuClientProps) {
+  const { token, restaurantSlug } = props;
   const [state, setState] = useState<LoadState>("loading");
   const [menu, setMenu] = useState<PublicMenu | null>(null);
   const [restaurant, setRestaurant] = useState<PublicRestaurant | null>(null);
@@ -318,11 +323,24 @@ export default function PublicMenuClient({ token }: { token: string }) {
   useEffect(() => {
     let alive = true;
     const controller = new AbortController();
+    const endpoint = token
+      ? `/api/public/menu/${encodeURIComponent(token)}`
+      : restaurantSlug
+        ? `/api/public/restaurants/${encodeURIComponent(restaurantSlug)}/menu`
+        : "";
 
     async function loadMenu() {
       try {
         setState("loading");
-        const response = await fetch(`/api/public/menu/${encodeURIComponent(token)}`, {
+
+        if (!endpoint) {
+          setMenu(null);
+          setRestaurant(null);
+          setState("unavailable");
+          return;
+        }
+
+        const response = await fetch(endpoint, {
           method: "GET",
           headers: {
             accept: "application/json",
@@ -359,7 +377,7 @@ export default function PublicMenuClient({ token }: { token: string }) {
       alive = false;
       controller.abort();
     };
-  }, [token]);
+  }, [restaurantSlug, token]);
 
   const publishedDate = useMemo(
     () => formatDateItalian(menu?.publishedAt ?? null),
