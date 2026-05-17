@@ -28,6 +28,10 @@ type MenuAccess = {
   role: string;
 };
 
+type AdminMenuRestaurantPayload = {
+  slug: string | null;
+};
+
 class MenuAccessError extends Error {
   readonly status: number;
 
@@ -166,6 +170,28 @@ function menuErrorResponse(
     },
     { status: isAccessError ? error.status : 500 },
   );
+}
+
+async function readAdminMenuRestaurantPayload(
+  restaurantId: string,
+): Promise<AdminMenuRestaurantPayload> {
+  const supabase = supabaseAdmin();
+  if (!supabase) return { slug: null };
+
+  const { data, error } = await supabase
+    .from("restaurants")
+    .select("slug")
+    .eq("id", restaurantId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[GET /api/admin/menu] restaurant slug lookup", error);
+    return { slug: null };
+  }
+
+  return {
+    slug: safeText((data as { slug?: unknown } | null)?.slug, 140) || null,
+  };
 }
 
 async function attachSourceFile(args: {
@@ -322,18 +348,24 @@ export async function GET(req: NextRequest) {
           ok: false,
           error: "Archivio menu non disponibile.",
           menus: [],
+          restaurant: { slug: null },
         },
         { status: 500 },
       );
     }
 
-    const { data, error } = await supabase
-      .from("restaurant_menus")
-      .select(MENU_SELECT)
-      .eq("restaurant_id", restaurantId)
-      .neq("status", "archived")
-      .order("updated_at", { ascending: false })
-      .limit(40);
+    const [restaurant, menusResult] = await Promise.all([
+      readAdminMenuRestaurantPayload(restaurantId),
+      supabase
+        .from("restaurant_menus")
+        .select(MENU_SELECT)
+        .eq("restaurant_id", restaurantId)
+        .neq("status", "archived")
+        .order("updated_at", { ascending: false })
+        .limit(40),
+    ]);
+
+    const { data, error } = menusResult;
 
     if (error) {
       return NextResponse.json(
@@ -341,6 +373,7 @@ export async function GET(req: NextRequest) {
           ok: false,
           error: error.message || "Carte non leggibili.",
           menus: [],
+          restaurant,
         },
         { status: 500 },
       );
@@ -349,6 +382,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         ok: true,
+        restaurant,
         menus: (data || []).map((row) => normalizeRestaurantMenuDbRow(row as RestaurantMenuDbRow)),
       },
       {
@@ -360,6 +394,7 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     return menuErrorResponse(error, "Carte non disponibili.", {
       menus: [],
+      restaurant: { slug: null },
     });
   }
 }
