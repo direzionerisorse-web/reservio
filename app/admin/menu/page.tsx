@@ -187,6 +187,12 @@ function publicationActionsForMenu(menu: RestaurantMenuDraft): PublicationAction
   return ["check", "ready"];
 }
 
+function publicMenuPath(menu: RestaurantMenuDraft) {
+  if (menu.publicationStatus !== "published" || !menu.publicToken) return "";
+
+  return `/m/${encodeURIComponent(menu.publicToken)}`;
+}
+
 export default function AdminMenuPage() {
   const restaurantId = useRestaurantStore((s: any) => {
     return String(
@@ -288,6 +294,38 @@ export default function AdminMenuPage() {
       month: "short",
       year: "numeric",
     });
+  }
+
+  function publicMenuUrl(menu: RestaurantMenuDraft) {
+    const path = publicMenuPath(menu);
+    if (!path) return "";
+    if (typeof window === "undefined") return path;
+
+    return `${window.location.origin}${path}`;
+  }
+
+  async function copyPublicMenuLink(menu: RestaurantMenuDraft) {
+    const url = publicMenuUrl(menu);
+    if (!url) {
+      setPublicationError("Link pubblico non pronto: rigenera il link.");
+      setPublicationNotice("");
+      return;
+    }
+
+    if (!navigator?.clipboard?.writeText) {
+      setPublicationError("Copia non disponibile: seleziona il link e copialo manualmente.");
+      setPublicationNotice("");
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(url);
+      setPublicationNotice("Link pubblico copiato.");
+      setPublicationError("");
+    } catch {
+      setPublicationError("Non sono riuscito a copiare il link. Puoi selezionarlo e copiarlo manualmente.");
+      setPublicationNotice("");
+    }
   }
 
   function updateMenuInState(menu: RestaurantMenuDraft) {
@@ -520,6 +558,7 @@ export default function AdminMenuPage() {
                       const savedAt = formatSavedDate(menu.updatedAt || menu.savedAt);
                       const publicationActions = publicationActionsForMenu(menu);
                       const isMenuArchived = isArchivedMenu(menu);
+                      const publicPath = publicMenuPath(menu);
 
                       return (
                         <div
@@ -547,6 +586,33 @@ export default function AdminMenuPage() {
                                 <p className="mt-1 truncate text-xs text-stone-500">
                                   Da file: {menu.sourceFileName}
                                 </p>
+                              ) : null}
+                              {publicPath ? (
+                                <div className="mt-3 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-3 text-sm leading-6 text-emerald-50">
+                                  <div className="font-semibold">Carta pubblica pronta</div>
+                                  <p className="mt-1 break-all text-emerald-100/90">{publicPath}</p>
+                                  <div className="mt-3 flex flex-wrap gap-2">
+                                    <Link
+                                      href={publicPath}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex items-center rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-300"
+                                    >
+                                      Apri carta pubblica
+                                    </Link>
+                                    <button
+                                      type="button"
+                                      onClick={() => copyPublicMenuLink(menu)}
+                                      className="inline-flex items-center rounded-lg bg-[#191917] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-emerald-400/30 transition hover:bg-[#2c2b28]"
+                                    >
+                                      Copia link
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : menu.publicationStatus === "published" ? (
+                                <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm leading-6 text-amber-50">
+                                  Link pubblico non pronto: rigenera il link.
+                                </div>
                               ) : null}
                               {menu.publicationBlockers.length ? (
                                 <div className="mt-3 rounded-xl border border-rose-400/20 bg-rose-400/10 p-3 text-sm leading-6 text-rose-50">
