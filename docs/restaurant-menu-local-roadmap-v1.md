@@ -1,6 +1,6 @@
 # Menu del Locale / Admin Menu V1
 
-## Stato Reale 2026-05-16
+## Stato Reale 2026-05-17
 - Roadmap `N.menu.local.roadmap.1` aggiornata sul runtime reale del repo, non su una bozza teorica.
 - Step `N.menu.local.types.1` chiuso: tipi e normalizzatori condivisi per Menu del Locale creati e collegati a API, lista admin e review.
 - Step `N.menu.local.api.hardening.1` chiuso: route dettaglio `/api/admin/menu/[id]`, modifica parziale, archiviazione soft e guard pubblicazione tenant-safe.
@@ -12,7 +12,8 @@
 - Step `N.menu.local.public.actions.1` chiuso verde: API admin check/ready/publish/pause/regenerate-token, helper pubblicazione e helper admin tenant-safe.
 - Step `N.menu.local.public.admin_ui.1` chiuso verde: UI admin `/admin/menu` con stati e azioni pubblicazione.
 - Step `N.menu.local.public.ui.2-final` chiuso verde: UI pubblica menu approvata, compatta, leggibile e coerente con una carta digitale da ristorante.
-- Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato modulo definitivamente chiuso: QR, copia link lato admin, asset pubblici e ulteriori evoluzioni restano step separati.
+- Step `N.menu.local.public.admin_ui.2` chiuso verde: strumenti admin per aprire e copiare il link della carta pubblicata.
+- Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato modulo definitivamente chiuso: QR, asset pubblici, Nora Menu e ulteriori evoluzioni restano step separati.
 
 ## Runtime reale esistente
 Esistono gia:
@@ -21,6 +22,7 @@ Esistono gia:
 - API tenant-safe `GET /api/admin/menu` e `POST /api/admin/menu`;
 - API dettaglio `GET/PATCH/DELETE /api/admin/menu/[id]`;
 - API admin pubblicazione `check`, `ready`, `publish`, `pause`, `regenerate-token`;
+- strumenti admin per aprire e copiare il link pubblico della carta pubblicata;
 - runtime pubblico `/m/[token]`;
 - API pubblica menu `app/api/public/menu/[token]/route.ts`;
 - pagina pubblica `app/m/[token]/page.tsx`;
@@ -38,11 +40,12 @@ UI admin `/admin/menu` mostra stati `Bozza`, `Pronta`, `Pubblicata`, `Sospesa`, 
 - `Segna pronta`;
 - `Pubblica`;
 - `Sospendi`;
-- `Rigenera link`.
+- `Rigenera link`;
+- `Apri carta pubblica` quando la carta pubblicata ha link pronto;
+- `Copia link` quando la carta pubblicata ha link pronto.
 
 Non esistono ancora:
 - QR runtime;
-- copia link pubblica in UI admin;
 - modello normalizzato `restaurant_menu_items`;
 - workflow Nora completo che salva nel Menu del Locale dopo conferma.
 
@@ -69,10 +72,29 @@ Risultato:
 
 Conferme funzionali:
 - niente QR;
-- niente `Copia link`;
 - niente token o dati tecnici visibili al cliente;
 - bottone `Prenota un tavolo` verso `/r/[slug]`;
 - token non valido con `Carta non disponibile`.
+
+## Step chiuso verde: N.menu.local.public.admin_ui.2
+Nome blocco:
+- Strumenti admin per usare la carta pubblicata.
+
+Commit noto:
+- `6184a194` feat(menu): add admin public link tools
+
+File modificato:
+- `app/admin/menu/page.tsx`
+
+Risultato:
+- se la carta e pubblicata e ha link pronto, l'admin vede `Carta pubblica pronta`;
+- l'admin vede il percorso pubblico `/m/[token]`;
+- pulsante `Apri carta pubblica` disponibile solo lato admin;
+- pulsante `Copia link` disponibile solo lato admin;
+- se la carta e pubblicata ma il link non e pronto, compare `Link pubblico non pronto: rigenera il link.`;
+- nessun QR;
+- nessuna modifica alla pagina cliente;
+- nessuna nuova API.
 
 ## Decisione Architetturale V1
 - La V1 reale non deve essere rifatta subito con nuove tabelle.
@@ -81,7 +103,6 @@ Conferme funzionali:
 - `status` resta campo editoriale/archivio.
 - Prima di nuove migration serve consolidare:
 - eventuale QR dopo runtime pubblico;
-- copia link lato admin se utile;
 - gestione immagini pubbliche esplicite;
 - eventuale rafforzamento checklist prezzi/allergeni;
 - bridge Nora solo con conferma utente.
@@ -134,7 +155,6 @@ Regole vive:
 - il cliente vede solo menu pubblicati;
 - token non valido o menu non disponibile porta a pagina gentile;
 - niente QR in questa fase;
-- niente `Copia link` in questa fase;
 - nessun token o dato tecnico visibile al cliente;
 - il bottone `Prenota un tavolo` porta a `/r/[slug]`.
 
@@ -145,7 +165,7 @@ Regole vive:
 - Il localStorage della review ha ora chiave dedicata e fallback legacy: lo step futuro potra rimuovere il fallback solo dopo una finestra di stabilizzazione.
 - La pagina `/admin/menu` riusa ancora il componente uploader eventi con `context="restaurant"`, ma chiama la route dedicata Menu del Locale.
 - Valutare in step separato se prezzi mancanti e allergeni mancanti devono diventare bloccanti invece di avvisi.
-- Preparare QR e copia link lato admin solo come blocchi separati, senza mescolarli alla UI pubblica gia chiusa verde.
+- Preparare QR solo come blocco separato, senza mescolarlo alla UI pubblica o agli strumenti admin link gia chiusi verdi.
 
 ## RLS e Tenant Safety
 - `restaurant_id` obbligatorio su ogni tabella.
@@ -196,6 +216,8 @@ Regole vive:
 - pubblica;
 - sospendi;
 - rigenera link interno;
+- apri carta pubblica;
+- copia link pubblico;
 - prepara stampa;
 - usa come base per preventivo;
 - proponi articoli per riordini.
@@ -269,15 +291,15 @@ Card consentite:
 9. `N.menu.local.public.admin_ui.1`: chiuso verde con comandi pubblicazione in `/admin/menu`.
 10. `N.menu.local.public.runtime.1`: runtime pubblico `/m/[token]` esistente e funzionante.
 11. `N.menu.local.public.ui.2-final`: chiuso verde con UI pubblica finale V1 approvata.
-12. `N.menu.local.public.qr.1`: QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
-13. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
-14. `N.menu.local.public.admin_ui.2`: eventuale copia link lato admin e rifiniture operative.
+12. `N.menu.local.public.admin_ui.2`: chiuso verde con strumenti admin per aprire e copiare il link pubblico della carta pubblicata.
+13. `N.menu.local.public.qr.1`: QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
+14. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
 15. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
 16. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
 17. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- Scegliere tra `N.menu.local.public.qr.1` e `N.menu.local.public.admin_ui.2` dopo verifica operativa.
+- Scegliere se aprire `N.menu.local.public.qr.1`.
 - Non dichiarare chiuso tutto il modulo Menu.
 - Non aprire ancora invio a tutti i reparti.
 - Non toccare Nora o assistant_v7 in questo blocco.
@@ -292,4 +314,4 @@ Card consentite:
 - Nessun salvataggio dichiarato senza verifica DB reale.
 - Nessun testo tecnico nella UI.
 - Nessun QR runtime prima del blocco dedicato.
-- Non dichiarare chiuso tutto il modulo Menu finche restano aperti QR, link/admin, asset e successive evoluzioni.
+- Non dichiarare chiuso tutto il modulo Menu finche restano aperti QR, asset, Nora Menu e successive evoluzioni.
