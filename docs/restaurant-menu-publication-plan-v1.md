@@ -8,6 +8,7 @@
 - Stato UI admin: `N.menu.local.public.admin_ui.1` chiuso verde.
 - Stato runtime pubblico: esistente e funzionante.
 - Stato UI pubblica finale V1: `N.menu.local.public.ui.2-final` chiuso verde.
+- Stato azione WhatsApp pubblica: `N.menu.local.public.ui.whatsapp.1` chiuso verde.
 - Stato strumenti admin link pubblico: `N.menu.local.public.admin_ui.2` chiuso verde.
 - Data ultimo aggiornamento: 2026-05-17
 - Repo: `MasterPro-73/reservio`, branch `main`
@@ -24,6 +25,7 @@ Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step 
 - Esistono API admin per controllo, preparazione, pubblicazione, sospensione e rigenerazione link.
 - Esiste UI admin in `/admin/menu` per usare le azioni di pubblicazione.
 - Esistono runtime pubblico e pagina pubblica tokenizzata per menu pubblicati.
+- Esiste azione WhatsApp nella pagina pubblica quando il telefono del locale e utilizzabile.
 - Esistono strumenti admin per aprire e copiare il link della carta pubblicata.
 - Non esiste ancora QR runtime.
 - Gli allegati originali in `restaurant_files` sono privati e non devono diventare pubblici automaticamente.
@@ -40,7 +42,8 @@ Regole confermate:
 - token non valido o carta non disponibile con pagina gentile `Carta non disponibile`;
 - nessun allegato originale pubblico;
 - nessun token o dato tecnico visibile al cliente;
-- bottone `Prenota un tavolo` verso `/r/[slug]`.
+- bottone `Prenota un tavolo` verso `/r/[slug]`;
+- pulsante `WhatsApp` mostrato solo se il numero pubblico del locale e utilizzabile.
 
 ## Commit Rilevanti
 - `d6189a1` docs(menu): define public menu publication plan
@@ -57,6 +60,7 @@ Regole confermate:
 - `15adac4` feat(menu): add admin publication controls
 - `4819265e` fix(menu): align public menu header with horizontal logo
 - `6184a194` feat(menu): add admin public link tools
+- `0dbb6a76` feat(menu): add whatsapp action to public menu
 
 ## Stati Di Pubblicazione
 - `draft`: bozza interna. Visibile al cliente: no.
@@ -176,6 +180,31 @@ Conferme funzionali:
 - bottone `Prenota un tavolo` verso `/r/[slug]`;
 - token non valido con `Carta non disponibile`;
 - categorie cliccabili funzionanti.
+
+## Azione WhatsApp pagina pubblica
+Step chiuso verde: `N.menu.local.public.ui.whatsapp.1`.
+
+Nome blocco:
+- Azione WhatsApp nella pagina pubblica Menu del Locale.
+
+Commit noto:
+- `0dbb6a76` feat(menu): add whatsapp action to public menu
+
+File modificato:
+- `app/m/[token]/PublicMenuClient.tsx`
+
+Risultato:
+- nella pagina pubblica `/m/[token]` e stato aggiunto il pulsante `WhatsApp` accanto a `Chiama`, `Scrivici` e `Prenota un tavolo`;
+- il numero usato e `restaurant.phone`, gia presente nel payload pubblico;
+- il link WhatsApp viene costruito con numero pulito per `wa.me`;
+- se il numero non e utilizzabile, il pulsante non viene mostrato;
+- messaggio precompilato: `Buongiorno, vi scrivo dal menu online.`;
+- nessuna modifica API;
+- nessuna modifica alla pagina admin;
+- nessun QR;
+- nessuna `Copia link` nella pagina cliente;
+- nessun dato tecnico visibile al cliente;
+- UI pubblica rimane compatta e coerente.
 
 ## Checklist Pubblicazione
 Una carta puo diventare pubblica solo se supera una checklist minima.
