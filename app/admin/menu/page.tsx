@@ -449,7 +449,6 @@ export default function AdminMenuPage() {
                     itemsCount={itemsCount(menu)}
                     savedAt={formatSavedDate(menu.updatedAt || menu.savedAt)}
                     stablePath={stablePath}
-                    stableUrl={stableUrl}
                     publicPath={publicMenuPath(menu)}
                     qrSvg={qr?.svg ?? ""}
                     publicationActions={publicationActionsForMenu(menu)}
