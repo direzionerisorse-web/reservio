@@ -261,6 +261,56 @@ Il Menu del Locale ora ha:
 
 La UI pubblica finale V1, l'azione WhatsApp pubblica e gli strumenti admin per il link pubblico sono chiusi verdi, ma il modulo Menu resta aperto per i blocchi successivi.
 
+## Sviluppo futuro stabile: Menu Intelligence Layer / Menu del Locale V2
+ChefLogic e prodotti simili possono ispirare solo la logica di prodotto: non copiare layout, testi, naming, flussi, struttura visiva o codice. La traiettoria WePAX deve restare propria: il menu non e un gestionale QR isolato, ma un organo vivo del sistema operativo del ristorante.
+
+Obiettivo futuro:
+- evolvere il Menu del Locale da semplice carta pubblica/QR a archivio operativo intelligente dei piatti;
+- collegarlo a Nora, Director, eventi, preventivi, allergeni, traduzioni, food cost, foto e pubblicazione pubblica fail-closed;
+- mantenere la formula: `WePAX decide. Nora capisce. Il modello esterno rifinisce.`
+
+Ogni piatto dovra poter diventare una scheda viva con:
+- nome piatto;
+- categoria;
+- descrizione cliente;
+- descrizione interna cucina;
+- ingredienti;
+- allergeni suggeriti;
+- allergeni confermati dal ristorante;
+- prezzo vendita;
+- food cost stimato;
+- margine stimato;
+- foto reale, foto migliorata, foto illustrativa o nessuna foto;
+- traduzioni assistite;
+- stato bozza, pronto, pubblicato o nascosto;
+- uso in carta ristorante, menu eventi, preventivi e QR pubblico.
+
+Regole future per Nora:
+- Nora potra aiutare con richieste come `aggiungimi aragosta a 120 euro`, `cambiami il prezzo del tagliere`, `nascondi questo piatto`, `aggiungi allergeni`, `aggiorna la descrizione del piatto`, `prepara un menu festa da 35 euro`;
+- ogni modifica sensibile a prezzo, pubblicazione, allergeni o visibilita cliente deve richiedere conferma operativa;
+- se la carta e pubblicata, Nora non deve aggiornare cio che vede il cliente senza conferma esplicita;
+- niente scorciatoie verso Menu Eventi quando il contenuto appartiene al Menu del Locale.
+
+Regole future per allergeni, traduzioni e foto:
+- allergeni fail-closed: Nora puo suggerire, ma il ristorante deve confermare; niente allergeni definitivi senza revisione;
+- traduzioni assistite con stato `Da controllare` o `Approvata`;
+- foto distinte tra reale, migliorata e illustrativa, evitando promesse visive ingannevoli verso il cliente.
+
+Regole future per QR e pubblicazione:
+- il QR fisico deve puntare a un link stabile, preferibilmente `/r/[restaurantSlug]/menu` o, quando servira, `/r/[restaurantSlug]/menu/[menuSlug]`;
+- link tokenizzati rigenerabili come `/m/[publicToken]` restano utili per link revocabili, ma non sono il riferimento ideale per materiali stampati;
+- bozze non visibili, allegati privati non pubblici, menu non pubblicato con pagina cliente chiara e sicura;
+- separazione netta tra admin, eventi/preventivi e pagina cliente.
+
+Regole future per Director:
+- Director potra usare food cost, margine e popolarita piatti per suggerire piatti da evidenziare, piatti da tenere solo per eventi, piatti con margine basso e menu consigliati per eventi/preventivi;
+- questi suggerimenti devono restare spiegabili, tenant-safe e basati su dati reali del locale.
+
+Nota continuita Codex:
+- quando Codex torna operativo deve leggere questo blocco prima di proporre nuove patch sul Menu;
+- non deve limitarsi alla pubblicazione QR V1;
+- deve tenere presente la traiettoria `Menu Intelligence Layer / Menu del Locale V2` come evoluzione futura, senza implementarla prematuramente.
+
 ## Nota futura importante
 Valutare se in checklist pubblicazione prezzi mancanti e allergeni mancanti debbano diventare `Da sistemare` invece di semplici `Da controllare`.
 
@@ -270,19 +320,21 @@ Per ora non modificare questo punto senza nuovo blocco separato.
 Prossimi blocchi possibili, ma da non iniziare senza conferma:
 
 1. `N.menu.local.public.qr.1`
-   - QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
+   - QR/link pubblico dalla UI admin, solo dopo runtime pubblico e puntando al link stabile del menu.
 2. `N.menu.local.public.checklist.2`
    - rafforzare checklist, prezzi/allergeni come bloccanti se deciso.
 3. `N.menu.local.public.assets.1`
    - strategia immagini pubbliche piatti/cocktail/vini.
 4. `N.menu.local.nora.1`
    - Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
+5. `N.menu.local.intelligence_layer.1`
+   - progettazione Menu Intelligence Layer / Menu del Locale V2, solo come fase futura dopo consolidamento V1.
 
 ## Prossimo blocco consigliato
 `N.menu.local.public.qr.1`, solo se si vuole preparare il QR della carta pubblicata.
 
 Obiettivo possibile:
-- preparare QR solo partendo dal runtime pubblico gia esistente;
+- preparare QR solo partendo dal runtime pubblico gia esistente e dal link stabile del menu;
 - mantenere separata la pubblicazione dalla preparazione del QR;
 - non mostrare dati tecnici al cliente.
 
