@@ -8,11 +8,12 @@
 - Stato UI admin: `N.menu.local.public.admin_ui.1` chiuso verde.
 - Stato runtime pubblico: esistente e funzionante.
 - Stato UI pubblica finale V1: `N.menu.local.public.ui.2-final` chiuso verde.
-- Data ultimo aggiornamento: 2026-05-16
+- Stato strumenti admin link pubblico: `N.menu.local.public.admin_ui.2` chiuso verde.
+- Data ultimo aggiornamento: 2026-05-17
 - Repo: `MasterPro-73/reservio`, branch `main`
 - Regola madre: un menu non e mai pubblico solo perche esiste. Diventa pubblico solo dopo azione esplicita di pubblicazione e solo se la scrittura DB passa davvero.
 
-Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step futuri separati per QR, eventuale copia link lato admin, rifiniture admin, asset pubblici ed evoluzioni successive.
+Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step futuri separati per QR, rifiniture admin, asset pubblici, Nora Menu ed evoluzioni successive.
 
 ## Stato Reale Del Repo
 - Tabella attuale: `public.restaurant_menus`.
@@ -23,7 +24,8 @@ Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step 
 - Esistono API admin per controllo, preparazione, pubblicazione, sospensione e rigenerazione link.
 - Esiste UI admin in `/admin/menu` per usare le azioni di pubblicazione.
 - Esistono runtime pubblico e pagina pubblica tokenizzata per menu pubblicati.
-- Non esistono ancora QR runtime o copia link pubblica in UI admin.
+- Esistono strumenti admin per aprire e copiare il link della carta pubblicata.
+- Non esiste ancora QR runtime.
 - Gli allegati originali in `restaurant_files` sono privati e non devono diventare pubblici automaticamente.
 
 ## Runtime pubblico esistente
@@ -54,6 +56,7 @@ Regole confermate:
 - `12b0ebb` feat(menu): add publication token regeneration action
 - `15adac4` feat(menu): add admin publication controls
 - `4819265e` fix(menu): align public menu header with horizontal logo
+- `6184a194` feat(menu): add admin public link tools
 
 ## Stati Di Pubblicazione
 - `draft`: bozza interna. Visibile al cliente: no.
@@ -119,9 +122,30 @@ Aggiunto nella UI admin `/admin/menu`:
 - messaggi operativi: `Da sistemare`, `Da controllare`;
 - blocco carta non salvata: `Salva la carta prima di prepararla per i clienti.`;
 - blocco carta archiviata: `Carta archiviata: non può essere preparata per i clienti.`;
-- nessun pulsante `Copia link` in questa fase;
 - nessun termine tecnico visibile tipo warning/blocker/payload/token/runtime/status;
 - aggiornamento UI solo dopo risposta API riuscita con menu aggiornato.
+
+## Strumenti admin carta pubblicata
+Step chiuso verde: `N.menu.local.public.admin_ui.2`.
+
+Nome blocco:
+- Strumenti admin per usare la carta pubblicata.
+
+Commit noto:
+- `6184a194` feat(menu): add admin public link tools
+
+File modificato:
+- `app/admin/menu/page.tsx`
+
+Risultato:
+- quando la carta e pubblicata e ha link pronto, l'admin vede `Carta pubblica pronta`;
+- l'admin vede il percorso pubblico `/m/[token]`;
+- pulsante `Apri carta pubblica` solo lato admin;
+- pulsante `Copia link` solo lato admin;
+- se la carta e pubblicata ma manca il link, compare `Link pubblico non pronto: rigenera il link.`;
+- nessun QR in questo step;
+- nessuna modifica alla pagina cliente;
+- nessuna nuova API.
 
 ## UI pubblica finale V1
 Step chiuso verde: `N.menu.local.public.ui.2-final`.
@@ -148,7 +172,6 @@ Risultato:
 
 Conferme funzionali:
 - niente QR;
-- niente `Copia link`;
 - niente token o dati tecnici visibili al cliente;
 - bottone `Prenota un tavolo` verso `/r/[slug]`;
 - token non valido con `Carta non disponibile`;
@@ -226,13 +249,11 @@ Devono essere marcate esplicitamente per uso pubblico menu.
 ## Prossimi Step Implementativi
 1. `N.menu.local.public.qr.1`
    - QR/link pubblico dalla UI admin, solo dopo runtime pubblico.
-2. `N.menu.local.public.admin_ui.2`
-   - eventuale copia link lato admin e rifinitura UI.
-3. `N.menu.local.public.checklist.2`
+2. `N.menu.local.public.checklist.2`
    - valutare prezzi/allergeni come bloccanti.
-4. `N.menu.local.public.assets.1`
+3. `N.menu.local.public.assets.1`
    - strategia immagini pubbliche piatti/cocktail/vini.
-5. `N.menu.local.nora.1`
+4. `N.menu.local.nora.1`
    - Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
 
 ## Regole Da Non Violare
@@ -244,4 +265,4 @@ Devono essere marcate esplicitamente per uso pubblico menu.
 - Nessun claim UI tipo pubblicato se la scrittura DB o la checklist fallisce.
 - Fail-closed sempre.
 - Nessun QR runtime prima del blocco dedicato.
-- Non dichiarare chiuso tutto il modulo Menu finche restano aperti QR, link/admin, asset e successive evoluzioni.
+- Non dichiarare chiuso tutto il modulo Menu finche restano aperti QR, asset, Nora Menu e successive evoluzioni.
