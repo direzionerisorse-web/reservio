@@ -90,6 +90,30 @@ function sectionAnchor(section: PublicMenuSection, index: number) {
   return title || `sezione-${index + 1}`;
 }
 
+function WhatsAppIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M12 3.25a8.67 8.67 0 0 0-7.46 13.1l-.86 3.2 3.29-.86A8.69 8.69 0 1 0 12 3.25Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8.93 8.35c.18-.4.36-.41.53-.41h.45c.14 0 .35.05.53.26.18.22.68.74.68 1.8 0 1.06-.72 2.08-.82 2.23-.1.15-1.4 2.37-3.45 3.23-.48.2-.86.32-1.15.4-.49.16-.92.13-1.27.08-.39-.06-1.18-.54-1.35-1.06-.17-.52-.17-.96-.12-1.06.05-.1.18-.16.38-.25.2-.1 1.18-.65 1.36-.72.18-.07.31-.1.45.1.14.2.52.72.64.86.12.15.24.16.44.06.2-.1.84-.35 1.6-1.12.59-.6.99-1.34 1.1-1.56.12-.22.01-.34-.09-.45-.09-.1-.2-.26-.3-.39-.1-.13-.14-.22-.2-.37-.07-.15-.03-.29.02-.4.05-.11.44-1.18.6-1.63Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 function PublicImage({
   src,
   alt,
@@ -169,6 +193,14 @@ function phoneHref(phone: string | null) {
   const digits = raw.replace(/\D+/g, "");
   if (!digits) return "";
   return `tel:${hasPlus ? "+" : ""}${digits}`;
+}
+
+function whatsappHref(phone: string | null) {
+  const digits = safeOneLine(phone).replace(/\D+/g, "");
+  if (digits.length < 8) return "";
+
+  const message = encodeURIComponent("Buongiorno, vi scrivo dal menu online.");
+  return `https://wa.me/${digits}?text=${message}`;
 }
 
 function UnavailableState() {
@@ -334,6 +366,7 @@ export default function PublicMenuClient({ token }: { token: string }) {
     [menu?.publishedAt],
   );
   const contactPhone = phoneHref(restaurant?.phone ?? null);
+  const whatsappLink = whatsappHref(restaurant?.phone ?? null);
   const sectionLinks = useMemo(
     () =>
       menu?.sections.map((section, index) => ({
@@ -400,6 +433,17 @@ export default function PublicMenuClient({ token }: { token: string }) {
               >
                 <Phone className="h-4 w-4" aria-hidden="true" />
                 Chiama
+              </a>
+            ) : null}
+            {whatsappLink ? (
+              <a
+                href={whatsappLink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-full border border-white/18 bg-transparent px-5 py-2.5 text-sm font-semibold text-stone-300 transition hover:border-[#c89b34]/70 hover:text-[#e0b54c]"
+              >
+                <WhatsAppIcon className="h-4 w-4" />
+                WhatsApp
               </a>
             ) : null}
             {restaurant.email ? (
