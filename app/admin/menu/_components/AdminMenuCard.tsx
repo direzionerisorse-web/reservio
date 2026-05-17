@@ -7,7 +7,6 @@ import {
   ExternalLink,
   MoreHorizontal,
   PauseCircle,
-  QrCode,
   RefreshCw,
   Send,
 } from "lucide-react";
@@ -21,7 +20,6 @@ type AdminMenuCardProps = {
   itemsCount: number;
   savedAt: string;
   stablePath: string;
-  stableUrl: string;
   publicPath: string;
   qrSvg: string;
   publicationActions: PublicationAction[];
@@ -78,7 +76,6 @@ export function AdminMenuCard({
   itemsCount,
   savedAt,
   stablePath,
-  stableUrl,
   publicPath,
   qrSvg,
   publicationActions,
