@@ -98,6 +98,36 @@ Le voci saranno aggiunte automaticamente alla carta pubblica
 
 finche `N.menu.local.import.append-section.1` non e chiuso davvero.
 
+### 1b. N.menu.local.import.readable-preview.1
+Preview leggibile dopo upload file nel Menu del Locale.
+
+Stato:
+- implementata e verificata in produzione con PDF pizze reale `SOLST MENU PIZZE.pdf`;
+- non e parser PDF definitivo, ma rende la bozza finalmente lavorabile dal ristoratore.
+
+Commit:
+- `b4b1d3a` fix(menu): show readable import preview
+- `5786d77` fix(menu): improve readable import preview
+- `d3dfd30` fix(menu): improve pizza pdf line extraction
+- `886a827` fix(menu): import all readable menu sections
+- `d01faac` fix(menu): preserve ingredients in import review
+- `1d208f6` fix(menu): infer allergens in import review
+
+Comportamento attuale:
+- card upload con `File letto`, voci/sezioni lette e azioni prudenti;
+- review con tutte le sezioni candidate, non solo la prima;
+- separazione migliore tra nome voce, prezzo e descrizione ingredienti;
+- inferenza allergeni solo prudente e da controllare.
+
+Limiti noti:
+- PDF grafici a colonne possono ancora produrre sezioni non ideali, categorie laterali importate come sezioni o righe non perfettamente ordinate;
+- gli allergeni suggeriti non sono conferme ufficiali;
+- serve sempre revisione manuale prima di salvare o pubblicare.
+
+Prossimo step consigliato:
+- `N.menu.local.import.pdf-layout-hardening.1` se si vuole migliorare ancora la lettura di PDF grafici;
+- poi tornare a `N.menu.local.import.append-section.1` per salvare le voci lette dentro una sezione esistente della carta pubblica o bozza.
+
 ### 2. N.menu.local.import.append-section.1
 Aggiunta reale delle voci importate dentro una sezione della carta esistente.
 

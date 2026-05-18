@@ -203,6 +203,37 @@ Le voci saranno aggiunte automaticamente alla carta pubblica
 
 finche `N.menu.local.import.append-section.1` non e chiuso davvero.
 
+### 1b. N.menu.local.import.readable-preview.1
+Preview leggibile dopo upload Menu del Locale.
+
+Commit principali:
+- `b4b1d3a` fix(menu): show readable import preview
+- `5786d77` fix(menu): improve readable import preview
+- `d3dfd30` fix(menu): improve pizza pdf line extraction
+- `886a827` fix(menu): import all readable menu sections
+- `d01faac` fix(menu): preserve ingredients in import review
+- `1d208f6` fix(menu): infer allergens in import review
+
+Risultato reale:
+- dopo upload in contesto Menu del Locale, la UI non deve piu mostrare come informazione principale `Documento da controllare` o `affidabilita bassa`;
+- la card mostra `File letto`, prime voci lette, sezioni individuate e azioni prudenti;
+- la pagina `/admin/menu/import-review` usa tutte le sezioni/candidate lette, non solo la prima;
+- nomi, prezzi e ingredienti vengono separati meglio quando il PDF contiene righe menu leggibili;
+- gli allergeni vengono suggeriti in modo prudente da ingredienti evidenti, restando da controllare dal ristoratore.
+
+Stato reale:
+- chiuso come miglioramento operativo utile, ma non come parser PDF definitivo;
+- su PDF grafici a colonne/categorie laterali, la lettura puo ancora creare sezioni improprie o non leggere tutto perfettamente;
+- il ristoratore deve sempre controllare voci, prezzi, descrizioni e allergeni prima di salvare o pubblicare.
+
+Regola:
+- non promettere archivio piatti aggiornato, merge automatico, pubblicazione o allergeni definitivi;
+- non dichiarare `N.menu.local.import.readable-preview.1` come parser perfetto;
+- se il browser mostra una vecchia revisione, pulire localStorage o rifare upload: la review usa il payload salvato al momento dell'upload.
+
+Prossimo hardening tecnico consigliato, separato:
+- `N.menu.local.import.pdf-layout-hardening.1`: migliorare lettura PDF grafici a coordinate, colonne, categorie laterali, nomi in grassetto e ingredienti/prezzi separati.
+
 ### 2. N.menu.local.import.append-section.1
 Aggiunta reale delle voci importate dentro una sezione della carta esistente.
 

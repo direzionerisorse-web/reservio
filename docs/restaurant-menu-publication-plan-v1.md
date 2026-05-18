@@ -26,6 +26,7 @@ Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step 
 - Esiste UI admin in `/admin/menu` per usare le azioni di pubblicazione.
 - Esistono runtime pubblico tokenizzato `/m/[publicToken]` e runtime pubblico stabile `/r/[restaurantSlug]/menu`.
 - Esiste QR SVG lato admin, scaricabile e puntato al link stabile `/r/[restaurantSlug]/menu`.
+- Esiste import Menu del Locale con scelta guidata e preview leggibile: utile su PDF reali, ma non ancora parser PDF definitivo per layout grafici complessi.
 - Gli allegati originali in `restaurant_files` sono privati e non devono diventare pubblici automaticamente.
 
 ## Runtime pubblico esistente
@@ -150,6 +151,20 @@ Le voci saranno aggiunte automaticamente alla carta pubblica
 ```
 
 finche `N.menu.local.import.append-section.1` non e chiuso davvero.
+
+### 1b. N.menu.local.import.readable-preview.1
+Preview leggibile dopo upload, con review lavorabile.
+
+Stato reale:
+- upload Menu del Locale mostra voci/sezioni lette invece di una classificazione tecnica;
+- review separa meglio nomi, prezzi e descrizioni;
+- allergeni solo suggeriti e sempre da controllare;
+- limite noto sui PDF grafici a colonne: lettura buona ma non perfetta.
+
+Regola:
+- non considerare la lettura PDF come fonte definitiva;
+- non pubblicare o aggiornare la carta cliente senza revisione e conferma;
+- non promettere merge automatico finche `N.menu.local.import.append-section.1` non e chiuso.
 
 ### 2. N.menu.local.import.append-section.1
 Aggiunta reale delle voci importate dentro una sezione della carta esistente.
