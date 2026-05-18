@@ -309,9 +309,19 @@ Scelta:
 
 Migration:
 - `supabase/migrations/202630012055_restaurant_menu_items_v1.sql`;
+- `supabase/migrations/202630012056_restaurant_menu_items_pipeline_alignment.sql`;
 - solo DB schema/RLS;
 - nessuna API runtime ancora;
 - nessuna modifica alla pubblicazione esistente.
+
+Allineamento Pipeline Menu V1:
+- `menu_cards` del documento storico corrisponde concettualmente a `restaurant_menus`;
+- `menu_items` del documento storico corrisponde concettualmente a `restaurant_menu_items`, ma non alla vecchia tabella storica `menu_items`;
+- allergeni EU in jsonb object boolean, non array libero;
+- disponibilita separata da pubblicazione e archiviazione;
+- eventi collegati via usages;
+- stampa briefing servizio come futuro step a bassa priorita dopo A-C;
+- pattern API futuro: errori operativi puliti, niente stack trace in produzione.
 
 Perche non basta la vecchia `menu_items`:
 - non ha descrizione cliente/interna;

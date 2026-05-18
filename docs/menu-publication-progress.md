@@ -384,9 +384,19 @@ Tabelle proposte:
 
 Migration:
 - `supabase/migrations/202630012055_restaurant_menu_items_v1.sql`;
+- `supabase/migrations/202630012056_restaurant_menu_items_pipeline_alignment.sql`;
 - crea solo schema, RLS, indici e commenti;
 - non cambia runtime pubblico;
 - non modifica `restaurant_menus.sections`.
+
+Integrazione da `WePAX_Modulo_Menu_Pipeline_V1.docx`:
+- non adottare i nomi generici `menu_cards/menu_items`: il repo reale usa `restaurant_menus` e `restaurant_menu_items`;
+- allergeni come oggetto jsonb con i 14 codici EU: `gluten`, `crustaceans`, `eggs`, `fish`, `peanuts`, `soybeans`, `milk`, `nuts`, `celery`, `mustard`, `sesame`, `sulphites`, `lupin`, `molluscs`;
+- disponibilita operativa separata dallo stato editoriale: `available`, `unavailable`, `sold_out`, `seasonal`;
+- soft delete/archiviazione come default operativo;
+- briefing stampabile servizio come step futuro;
+- collegamento eventi tramite `restaurant_menu_item_usages`, non tabella parallela non integrata;
+- Nora non certifica allergeni: comunica dati inseriti/confermati dal gestore e invita alla verifica cucina per allergie gravi.
 
 Campi chiave `restaurant_menu_items`:
 - `id`, `restaurant_id`;

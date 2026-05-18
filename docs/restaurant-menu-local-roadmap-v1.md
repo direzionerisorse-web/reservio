@@ -298,9 +298,19 @@ Repo facts:
 
 Migration:
 - `supabase/migrations/202630012055_restaurant_menu_items_v1.sql`;
+- `supabase/migrations/202630012056_restaurant_menu_items_pipeline_alignment.sql`;
 - crea `restaurant_menu_items`, `restaurant_menu_item_usages`, `restaurant_menu_item_audit_logs`;
 - include RLS tenant-first, indici, vincoli e commenti;
 - non applica backfill e non cambia il runtime Menu del Locale.
+
+Integrazione da `WePAX_Modulo_Menu_Pipeline_V1.docx`:
+- A1 schema DB: gia coperto dal nuovo schema, ma con naming WePAX reale;
+- A2 API CRUD: prossimo step dopo push Supabase, con response UI-safe e soft delete/archiviazione;
+- B1/B2 UI carte e scheda piatto: coerente con pagina dedicata Archivio piatti e scelta da archivio dentro `Aggiungi voce`;
+- B3 food cost leggero: gia previsto come `food_cost_amount`, `margin_amount`, `margin_percent`, da presentare come orientativo e non certificato;
+- C1 Nora real-time: Nora legge DB reale, non documenti statici; modifiche sensibili sempre confermate;
+- C2 Evento link: coperto architetturalmente da `restaurant_menu_item_usages`;
+- D1 briefing servizio stampabile: step futuro utile, ma dopo DB/API/UI base.
 
 Architettura proposta:
 
