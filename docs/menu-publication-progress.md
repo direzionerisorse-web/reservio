@@ -188,20 +188,14 @@ Azioni:
 - Tieni solo come bozza;
 - Scarta file.
 
-Regola:
-non promettere ancora merge automatico se non e stato implementato. Usare copy prudente tipo:
+Regola storica:
+prima della chiusura di `N.menu.local.import.append-section.1`, non promettere merge automatico. Usare copy prudente tipo:
 
 ```txt
 Apri revisione per controllare le voci e prepararle per la carta.
 ```
 
-Non usare:
-
-```txt
-Le voci saranno aggiunte automaticamente alla carta pubblica
-```
-
-finche `N.menu.local.import.append-section.1` non e chiuso davvero.
+Ora che `N.menu.local.import.append-section.1` e chiuso, il copy puo dire che le voci vengono preparate nella carta esistente solo dopo revisione e salvataggio, senza promettere parsing perfetto, allergeni definitivi o pubblicazione automatica.
 
 ### 1b. N.menu.local.import.readable-preview.1
 Preview leggibile dopo upload Menu del Locale.
@@ -227,7 +221,7 @@ Stato reale:
 - il ristoratore deve sempre controllare voci, prezzi, descrizioni e allergeni prima di salvare o pubblicare.
 
 Regola:
-- non promettere archivio piatti aggiornato, merge automatico, pubblicazione o allergeni definitivi;
+- non promettere archivio piatti aggiornato, pubblicazione automatica o allergeni definitivi;
 - non dichiarare `N.menu.local.import.readable-preview.1` come parser perfetto;
 - se il browser mostra una vecchia revisione, pulire localStorage o rifare upload: la review usa il payload salvato al momento dell'upload.
 
@@ -237,6 +231,9 @@ Prossimo hardening tecnico consigliato, separato:
 ### 2. N.menu.local.import.append-section.1
 Aggiunta reale delle voci importate dentro una sezione della carta esistente.
 
+Commit:
+- `431f443` fix(menu): append imports to existing menu
+
 Caso reale:
 
 ```txt
@@ -244,17 +241,30 @@ PDF Pizze caricato
 ↓
 scelta carta pubblica esistente
 ↓
-scelta sezione Pizze
+review con merge prudente sulla carta esistente
 ↓
 revisione voci
 ↓
 PATCH carta esistente se sufficiente
 ↓
-Voci salvate nella sezione Pizze. La carta pubblica e aggiornata.
+Voci salvate nella carta esistente dopo conferma.
 ```
 
+Risultato reale:
+- la review riconosce `destination=public-card`;
+- se possibile carica la carta esistente tramite `menuId`;
+- in assenza di `menuId`, usa una carta pubblicata/food come target prudente;
+- unisce le sezioni importate con quelle gia presenti, accodando le voci su sezioni compatibili come Pizze/Pizzeria;
+- salva via `PATCH /api/admin/menu/[id]`;
+- non introduce nuove API, DB, migration o dipendenze;
+- mantiene revisione manuale prima del salvataggio.
+
 Regola:
-prima verificare se basta la PATCH esistente di `/api/admin/menu/[id]`. Non creare nuove API se non servono. Non fingere merge se non e reale.
+- lo step e chiuso come merge operativo V1 su `restaurant_menus.sections`;
+- non e ancora Archivio piatti;
+- non promettere allergeni definitivi o parsing PDF perfetto;
+- se la carta e pubblicata, le modifiche salvate aggiornano la carta esistente, ma restano da controllare con il flusso pubblicazione/checklist esistente;
+- per selezione manuale avanzata della sezione o deduplica forte, aprire step separato.
 
 ### 3. N.menu.local.items-library.1
 Archivio piatti / Archivio voci menu.
@@ -360,7 +370,7 @@ Regole future:
 
 ## Prossimi blocchi possibili
 1. `N.menu.local.import.guided-destination.1` - flusso guidato prudente dopo upload file.
-2. `N.menu.local.import.append-section.1` - aggiunta reale delle voci importate dentro una sezione della carta esistente, se tecnicamente possibile con PATCH esistente.
+2. `N.menu.local.import.pdf-layout-hardening.1` - migliorare lettura di PDF grafici/colonne se resta prioritario.
 3. `N.menu.local.items-library.1` - Archivio piatti / Archivio voci menu come base strutturale futura.
 4. `N.menu.local.items-library.nora-read.1` - Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
 5. `N.menu.local.public.checklist.2` - valutare prezzi/allergeni come bloccanti.
@@ -368,3 +378,9 @@ Regole future:
 7. `N.menu.local.nora.1` - Nora salva/modifica il Menu del Locale con conferma.
 8. `N.menu.local.intelligence_layer.1` - progettazione V2 futura.
 9. `N.menu.local.admin.usability.1` - alleggerire visivamente `/admin/menu`.
+
+## Fonti esterne riallineate
+Materiali storici consultati e da usare solo se coerenti con il repo reale:
+- `wepax_nora_file_intelligence_pipeline_2026-05-13_AGGIORNATA.md`: utile per File Intelligence, distinzione Menu Eventi/Menu Locale, splitter DOCX e principio "non tutto cio che contiene menu va negli eventi";
+- `wepax_nora_documento_unico_codex_2026-05-12.md`: utile per regole Nora, linguaggio operativo e continuita, ma precedente al consolidamento Menu del Locale;
+- `WePAX_Menu_Locale_Architecture_V1.docx`: utile come ispirazione V2 su schede piatto, allergeni, disponibilita, foto e Nora; non va applicato come schema V1 immediato perche il repo ha scelto V1 su `restaurant_menus.sections` JSONB.
