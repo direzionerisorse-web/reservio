@@ -369,7 +369,7 @@ Output atteso dello step:
 ### 3b. N.menu.local.items-db.1
 Archivio voci multi-tenant vero.
 
-Stato: proposta schema da confermare prima di migration.
+Stato: migration preparata, da applicare con push Supabase.
 
 Decisione tecnica proposta:
 - non riusare la vecchia tabella `menu_items`;
@@ -381,6 +381,12 @@ Tabelle proposte:
 - `restaurant_menu_items`: scheda viva della voce;
 - `restaurant_menu_item_usages`: dove quella voce viene usata;
 - `restaurant_menu_item_audit_logs`: audit per azioni sensibili e future azioni Nora.
+
+Migration:
+- `supabase/migrations/202630012055_restaurant_menu_items_v1.sql`;
+- crea solo schema, RLS, indici e commenti;
+- non cambia runtime pubblico;
+- non modifica `restaurant_menus.sections`.
 
 Campi chiave `restaurant_menu_items`:
 - `id`, `restaurant_id`;

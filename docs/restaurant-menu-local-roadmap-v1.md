@@ -288,13 +288,19 @@ UX minima futura:
 ### 3b. N.menu.local.items-db.1
 Archivio voci multi-tenant vero.
 
-Stato: proposta schema da confermare prima di migration.
+Stato: migration preparata, da applicare con push Supabase.
 
 Repo facts:
 - `restaurant_menus.sections` e il modello V1 reale della carta;
 - `restaurant_reorder_item_candidates` non e archivio piatti, ma ponte verso riordini;
 - `menu_items` storico e insufficiente e non va promosso senza audit;
 - serve un archivio DB proprio per WePAX SaaS, Nora e Director.
+
+Migration:
+- `supabase/migrations/202630012055_restaurant_menu_items_v1.sql`;
+- crea `restaurant_menu_items`, `restaurant_menu_item_usages`, `restaurant_menu_item_audit_logs`;
+- include RLS tenant-first, indici, vincoli e commenti;
+- non applica backfill e non cambia il runtime Menu del Locale.
 
 Architettura proposta:
 

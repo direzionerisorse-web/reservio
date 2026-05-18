@@ -299,13 +299,19 @@ Regole future:
 ### 3b. N.menu.local.items-db.1
 Archivio voci multi-tenant vero.
 
-Stato: schema proposto, migration da fare solo dopo conferma.
+Stato: migration preparata, da applicare con push Supabase.
 
 Scelta:
 - `restaurant_menus.sections` resta lo snapshot della carta;
 - `restaurant_menu_items` diventa la fonte riutilizzabile delle schede vive;
 - `restaurant_menu_item_usages` collega una voce a carta, evento, preventivo o QR;
 - `restaurant_menu_item_audit_logs` registra modifiche sensibili e future azioni Nora.
+
+Migration:
+- `supabase/migrations/202630012055_restaurant_menu_items_v1.sql`;
+- solo DB schema/RLS;
+- nessuna API runtime ancora;
+- nessuna modifica alla pubblicazione esistente.
 
 Perche non basta la vecchia `menu_items`:
 - non ha descrizione cliente/interna;
