@@ -64,6 +64,8 @@ export function AdminMenuCard({
 }: AdminMenuCardProps) {
   const archived = isArchivedMenu(menu);
   const editHref = `/admin/menu/import-review?saved=1${menu.id ? `&menuId=${encodeURIComponent(menu.id)}` : ""}`;
+  const addSectionHref = `${editHref}${editHref.includes("?") ? "&" : "?"}addSection=1`;
+  const importMoreHref = `/admin/menu/import-review?mode=manual${menu.id ? `&menuId=${encodeURIComponent(menu.id)}` : ""}&intent=import-more`;
   const meta = [`${itemsCount} ${itemsCount === 1 ? "voce" : "voci"}`, savedAt].filter(Boolean);
   const isPublished = menu.publicationStatus === "published";
   const showQr = isPublished && stablePath && qrSvg;
@@ -72,7 +74,7 @@ export function AdminMenuCard({
 
   return (
     <article className={`rounded-3xl border p-5 shadow-sm ${cardTone(menu)}`}>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_132px] lg:items-start">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_136px] xl:items-start">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-2xl font-semibold tracking-tight text-stone-50">
@@ -102,17 +104,27 @@ export function AdminMenuCard({
             ) : null}
           </div>
 
+          <div className="mt-3 rounded-2xl bg-indigo-300/[0.08] p-4 ring-1 ring-indigo-300/20">
+            <div className="text-base font-semibold text-indigo-50">Costruisci questa carta</div>
+            <p className="mt-1 text-sm leading-6 text-indigo-50/80">
+              Aggiungi altre sezioni alla stessa carta: pizze, cocktail, menu del giorno, vini o degustazione.
+            </p>
+            <p className="mt-2 text-xs leading-5 text-indigo-100/70">
+              Dopo l’import potrai controllare le sezioni e sistemarle nella carta.
+            </p>
+          </div>
+
           {menu.sourceFileName ? (
             <p className="mt-3 truncate text-xs text-stone-500">Da file: {menu.sourceFileName}</p>
           ) : null}
         </div>
 
         {showQr ? (
-          <div className="rounded-2xl bg-white p-2 shadow-sm" aria-label="QR menu">
-            <div className="mx-auto max-w-[116px]" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+          <div className="w-full max-w-[136px] overflow-hidden rounded-2xl bg-white p-2 shadow-sm xl:justify-self-end" aria-label="QR menu">
+            <div className="mx-auto h-[120px] w-[120px] overflow-hidden [&_svg]:!h-full [&_svg]:!w-full" dangerouslySetInnerHTML={{ __html: qrSvg }} />
           </div>
         ) : (
-          <div className="hidden rounded-2xl border border-dashed border-white/12 p-4 text-center text-xs text-stone-400 lg:block">
+          <div className="hidden rounded-2xl border border-dashed border-white/12 p-4 text-center text-xs text-stone-400 xl:block">
             QR dopo la pubblicazione
           </div>
         )}
@@ -161,6 +173,22 @@ export function AdminMenuCard({
           className="inline-flex items-center justify-center rounded-xl bg-indigo-300 px-4 py-2.5 text-sm font-bold text-indigo-950 transition hover:bg-indigo-200"
         >
           Modifica carta
+        </Link>
+
+        <Link
+          href={addSectionHref}
+          onClick={() => onActivate(menu)}
+          className="inline-flex items-center justify-center rounded-xl bg-sky-300 px-4 py-2.5 text-sm font-bold text-sky-950 transition hover:bg-sky-200"
+        >
+          Aggiungi sezione
+        </Link>
+
+        <Link
+          href={importMoreHref}
+          onClick={() => onActivate(menu)}
+          className="inline-flex items-center justify-center rounded-xl bg-[#202a44] px-4 py-2.5 text-sm font-semibold text-indigo-50 ring-1 ring-indigo-300/25 transition hover:bg-[#263553]"
+        >
+          Importa altre voci
         </Link>
 
         {isPublished && stablePath ? (
