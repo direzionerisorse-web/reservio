@@ -915,6 +915,37 @@ function allergenIconsFromLabels(labels: string[]): string {
   ).join("");
 }
 
+function descriptionFromMenuRaw(args: {
+  raw: string;
+  name: string;
+  price: number | null;
+}): string {
+  let description = safeText(args.raw, 700);
+  const name = safeText(args.name, 120);
+
+  if (name) {
+    description = description.replace(
+      new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "i"),
+      "",
+    );
+  }
+
+  if (args.price != null) {
+    const price = args.price.toFixed(2).replace(".", ",");
+    description = description
+      .replace(new RegExp(`\\b${price.replace(",", "[,.]")}\\s*(?:€|euro|eur)?\\b`, "i"), "")
+      .replace(new RegExp(`\\b${String(args.price).replace(".", "[,.]")}\\s*(?:€|euro|eur)?\\b`, "i"), "");
+  }
+
+  return description
+    .replace(/\b(le classiche|le semplici|di terra|di mare|le nostre proposte|pizzeria|pizze)\b/gi, "")
+    .replace(/\s*(?:[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]\s*)+$/gu, "")
+    .replace(/\s+\*+$/g, "")
+    .replace(/^[\s,;:·–—-]+|[\s,;:·–—-]+$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 function normalizeMenuLineForSplit(value: unknown): string {
   return safeText(value, 1200)
     .replace(/[ \t]+/g, " ")
@@ -1312,7 +1343,17 @@ function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
         menuLine.price != null
           ? `${menuLine.price.toFixed(2).replace(".", ",")} €`
           : "";
-      const item = [cleanMenuItemLine(menuLine.name), price, allergenIcons]
+      const description = descriptionFromMenuRaw({
+        raw: menuLine.raw,
+        name: menuLine.name,
+        price: menuLine.price,
+      });
+      const item = [
+        cleanMenuItemLine(menuLine.name),
+        description ? `- ${description}` : "",
+        price,
+        allergenIcons,
+      ]
         .filter(Boolean)
         .join(" ");
       if (item) section.items.push(item);

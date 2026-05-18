@@ -438,6 +438,7 @@ function findLastSectionHint(value: unknown): {
 function collectAllergens(value: unknown): string[] {
   const raw = safeText(repairCompactMenuText(value), 900);
   const allergens = new Set<string>();
+  const normalized = normalizeForSearch(raw);
 
   for (const char of Array.from(raw)) {
     const mapped = ALLERGEN_EMOJI_MAP[char];
@@ -446,6 +447,44 @@ function collectAllergens(value: unknown): string[] {
 
   for (const item of ALLERGEN_WORDS) {
     if (item.pattern.test(raw)) allergens.add(item.label);
+  }
+
+  if (
+    /\b(pasta sfoglia|farina|impasto|pizza|focaccia|pinsa|pane|panino|glutine)\b/i.test(
+      normalized,
+    )
+  ) {
+    allergens.add("glutine");
+  }
+
+  if (
+    /\b(mozzarella|bufala|gorgonzola|provolone|grana|parmigiano|pecorino|ovinfort?h|casizolu|formaggio|ricotta|panna|latte)\b/i.test(
+      normalized,
+    )
+  ) {
+    allergens.add("latte");
+  }
+
+  if (/\b(uovo|uova)\b/i.test(normalized)) {
+    allergens.add("uova");
+  }
+
+  if (
+    /\b(acciughe?|tonno|salmone|spada|bottarga|pesce)\b/i.test(normalized)
+  ) {
+    allergens.add("pesce");
+  }
+
+  if (/\b(gamberetti?|granchio|crostace[io])\b/i.test(normalized)) {
+    allergens.add("crostacei");
+  }
+
+  if (/\b(frutti di mare|riccio|mollusch[io])\b/i.test(normalized)) {
+    allergens.add("molluschi");
+  }
+
+  if (/\b(noci|frutta a guscio|frutta secca)\b/i.test(normalized)) {
+    allergens.add("frutta a guscio");
   }
 
   return Array.from(allergens);
