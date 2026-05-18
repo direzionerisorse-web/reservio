@@ -6,28 +6,28 @@ import { Eye, Printer, Save, Send, Trash2 } from "lucide-react";
 type MenuImportBottomBarProps = {
   view: "editor" | "preview";
   saveBusy: boolean;
-  publishBusy: boolean;
-  publishMessage: string;
-  publishActionLabel: string;
-  canRunPublishAction: boolean;
-  showPublishAction: boolean;
-  showBackToMenus: boolean;
+  publishBusy?: boolean;
+  publishMessage?: string;
+  publishActionLabel?: string;
+  canRunPublishAction?: boolean;
+  showPublishAction?: boolean;
+  showBackToMenus?: boolean;
   onToggleView: () => void;
   onSave: () => void;
   onCancel: () => void;
   onPrint: () => void;
-  onPublishAction: () => void;
+  onPublishAction?: () => void;
 };
 
 export function MenuImportBottomBar({
   view,
   saveBusy,
-  publishBusy,
-  publishMessage,
-  publishActionLabel,
-  canRunPublishAction,
-  showPublishAction,
-  showBackToMenus,
+  publishBusy = false,
+  publishMessage = "Salva la carta prima di pubblicarla.",
+  publishActionLabel = "Prepara pubblicazione",
+  canRunPublishAction = false,
+  showPublishAction = false,
+  showBackToMenus = false,
   onToggleView,
   onSave,
   onCancel,
@@ -89,7 +89,7 @@ export function MenuImportBottomBar({
               <button
                 type="button"
                 onClick={onPublishAction}
-                disabled={!canRunPublishAction || saveBusy || publishBusy}
+                disabled={!canRunPublishAction || saveBusy || publishBusy || !onPublishAction}
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-300 px-4 py-2 text-sm font-bold text-emerald-950 hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Send className="h-4 w-4" />
