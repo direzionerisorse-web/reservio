@@ -43,8 +43,8 @@ function primaryActionForMenu(menu: RestaurantMenuDraft): PublicationAction {
 
 function primaryActionLabel(menu: RestaurantMenuDraft) {
   if (menu.publicationStatus === "published") return "Controlla pubblicazione";
-  if (menu.publicationStatus === "ready" || menu.publicationStatus === "paused") return "Pubblica carta";
-  return "Prepara pubblicazione";
+  if (menu.publicationStatus === "ready" || menu.publicationStatus === "paused") return "PUBBLICA CARTA";
+  return "PREPARA PUBBLICAZIONE";
 }
 
 export function AdminMenuCard({
@@ -74,6 +74,27 @@ export function AdminMenuCard({
 
   return (
     <article className={`rounded-3xl border p-5 shadow-sm ${cardTone(menu)}`}>
+      {!isPublished && !archived ? (
+        <div className="mb-4 rounded-2xl border border-amber-200/60 bg-amber-300 px-4 py-3 text-amber-950 shadow-lg shadow-black/20">
+          <div className="text-xs font-black uppercase tracking-[0.14em]">Prossimo passaggio</div>
+          <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-semibold">
+              {menu.publicationStatus === "ready" || menu.publicationStatus === "paused"
+                ? "La carta è pronta: pubblicala per renderla visibile ai clienti."
+                : "Prepara la pubblicazione quando hai controllato voci, prezzi e allergeni."}
+            </p>
+            <button
+              type="button"
+              onClick={() => onRunPublicationAction(menu, primaryAction)}
+              disabled={!canRunPrimaryAction || Boolean(publicationBusyId)}
+              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-700 px-5 py-3 text-sm font-black uppercase tracking-[0.08em] text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {publicationBusyId ? "Aggiorno..." : primaryActionLabel(menu)}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_136px] xl:items-start">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -94,7 +115,7 @@ export function AdminMenuCard({
             <p className="mt-1 text-sm leading-6 text-stone-300">
               {isPublished
                 ? "I clienti lo aprono dal QR del locale."
-                : "Completa la carta e prepara la pubblicazione quando è pronta."}
+                : "Completa la carta e usa il pulsante grande in alto per pubblicarla quando è pronta."}
             </p>
             {isPublished && stablePath ? (
               <div className="mt-3 rounded-xl bg-emerald-950/35 px-3 py-2 text-xs leading-5 text-emerald-100 ring-1 ring-emerald-300/18">
@@ -220,17 +241,6 @@ export function AdminMenuCard({
             className="inline-flex items-center rounded-xl bg-[#193326] px-4 py-2.5 text-sm font-semibold text-emerald-50 ring-1 ring-emerald-300/25 transition hover:bg-[#234431]"
           >
             Scarica QR
-          </button>
-        ) : null}
-
-        {!isPublished && !archived ? (
-          <button
-            type="button"
-            onClick={() => onRunPublicationAction(menu, primaryAction)}
-            disabled={!canRunPrimaryAction || Boolean(publicationBusyId)}
-            className="inline-flex items-center rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-bold text-amber-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {publicationBusyId ? "Aggiorno..." : primaryActionLabel(menu)}
           </button>
         ) : null}
 
