@@ -166,6 +166,157 @@ Regole:
 - `Copia link stabile`
 - `Scarica QR SVG`
 
+## Nuova sequenza operativa Menu del Locale
+
+### 1. N.menu.local.import.guided-destination.1
+Flusso guidato prudente dopo upload file.
+
+Obiettivo:
+quando il ristoratore carica un PDF, Word, Excel, foto o vecchio listino, WePAX deve chiedere cosa vuole farne.
+
+Esempio UI futura:
+
+```txt
+Hai caricato: PIZZE.pdf
+
+Cosa vuoi farne?
+```
+
+Azioni:
+- Aggiungi alla carta pubblica;
+- Crea una nuova carta;
+- Tieni solo come bozza;
+- Scarta file.
+
+Regola:
+non promettere ancora merge automatico se non e stato implementato. Usare copy prudente tipo:
+
+```txt
+Apri revisione per controllare le voci e prepararle per la carta.
+```
+
+Non usare:
+
+```txt
+Le voci saranno aggiunte automaticamente alla carta pubblica
+```
+
+finche `N.menu.local.import.append-section.1` non e chiuso davvero.
+
+### 2. N.menu.local.import.append-section.1
+Aggiunta reale delle voci importate dentro una sezione della carta esistente.
+
+Caso reale:
+
+```txt
+PDF Pizze caricato
+↓
+scelta carta pubblica esistente
+↓
+scelta sezione Pizze
+↓
+revisione voci
+↓
+PATCH carta esistente se sufficiente
+↓
+Voci salvate nella sezione Pizze. La carta pubblica e aggiornata.
+```
+
+Regola:
+prima verificare se basta la PATCH esistente di `/api/admin/menu/[id]`. Non creare nuove API se non servono. Non fingere merge se non e reale.
+
+### 3. N.menu.local.items-library.1
+Archivio piatti / Archivio voci menu.
+
+Idea:
+WePAX non deve trattare ogni vecchio PDF, Word, Excel o foto come una nuova carta. Deve poter trasformare le singole voci in elementi riutilizzabili.
+
+Esempio:
+
+```txt
+Carico PDF Pizze
+↓
+WePAX legge le pizze
+↓
+le voci finiscono in Archivio piatti, categoria Pizze
+↓
+poi il ristoratore puo usarle in carta pubblica, menu eventi, preventivi, menu del giorno o degustazione
+```
+
+Linguaggio UI futuro:
+- Archivio piatti;
+- Archivio voci menu;
+- Aggiungi alla carta;
+- Aggiungi alla sezione;
+- Usa in menu del giorno;
+- Usa in menu eventi;
+- Da controllare;
+- Pronta;
+- Pubblicata.
+
+Funzioni future:
+- elenco voci per categoria;
+- filtri per categoria;
+- ricerca piatto;
+- aggiunta manuale voce;
+- import da file verso archivio;
+- selezione multipla;
+- aggiungi alla carta pubblica;
+- aggiungi a menu eventi/preventivi;
+- drag semplice o checkbox;
+- stato voce: da controllare / pronta / pubblicata;
+- prezzi e allergeni sempre controllabili prima della pubblicazione.
+
+Decisione operativa:
+questo step e strutturale futuro e non va infilato ora se richiede DB, API o migration.
+
+### 4. N.menu.local.items-library.nora-read.1
+Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
+
+Nora dovra consultare:
+- nome voce;
+- categoria;
+- descrizione cliente;
+- descrizione interna;
+- prezzo;
+- allergeni suggeriti;
+- allergeni confermati;
+- stato voce: da controllare / pronta / pubblicata;
+- uso: carta pubblica / eventi / preventivi / menu del giorno / degustazione;
+- criticita: prezzo mancante, allergeni non confermati, descrizione assente.
+
+Casi d'uso futuri:
+- `Nora, aggiungimi le pizze alla carta pubblica`;
+- `Nora, prepara un menu del giorno`;
+- `Nora, crea un menu festa da 35 euro`;
+- `Nora, controlla quali voci non hanno prezzo`;
+- `Nora, quali piatti posso usare per un menu bambini?`;
+- `Nora, nascondi questo piatto dalla carta`;
+- `Nora, cambia il prezzo del tagliere`.
+
+Regola fail-closed:
+Nora puo leggere, proporre e preparare. Per azioni sensibili deve chiedere conferma operativa:
+- prezzo;
+- allergeni;
+- pubblicazione;
+- visibilita cliente;
+- eliminazione/nascondi voce;
+- aggiunta alla carta pubblica;
+- uso in preventivi/eventi.
+
+Decisione operativa:
+prima si chiude il binario principale:
+
+```txt
+N.menu.local.import.guided-destination.1
+↓
+N.menu.local.import.append-section.1
+↓
+poi Archivio piatti
+↓
+poi Nora legge Archivio piatti
+```
+
 ## Sviluppo futuro stabile: Menu Intelligence Layer / Menu del Locale V2
 Il menu dovra evolvere da semplice carta pubblica a archivio operativo intelligente dei piatti, collegato a Nora, Director, eventi, preventivi, allergeni, traduzioni, food cost, foto e pubblicazione fail-closed.
 
@@ -177,8 +328,12 @@ Regole future:
 - Director potra usare food cost, margine e popolarita per suggerimenti spiegabili e tenant-safe.
 
 ## Prossimi blocchi possibili
-1. `N.menu.local.public.checklist.2` - valutare prezzi/allergeni come bloccanti.
-2. `N.menu.local.public.assets.1` - strategia immagini pubbliche piatti/cocktail/vini.
-3. `N.menu.local.nora.1` - Nora salva/modifica il Menu del Locale con conferma.
-4. `N.menu.local.intelligence_layer.1` - progettazione V2 futura.
-5. `N.menu.local.admin.usability.1` - alleggerire visivamente `/admin/menu`.
+1. `N.menu.local.import.guided-destination.1` - flusso guidato prudente dopo upload file.
+2. `N.menu.local.import.append-section.1` - aggiunta reale delle voci importate dentro una sezione della carta esistente, se tecnicamente possibile con PATCH esistente.
+3. `N.menu.local.items-library.1` - Archivio piatti / Archivio voci menu come base strutturale futura.
+4. `N.menu.local.items-library.nora-read.1` - Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
+5. `N.menu.local.public.checklist.2` - valutare prezzi/allergeni come bloccanti.
+6. `N.menu.local.public.assets.1` - strategia immagini pubbliche piatti/cocktail/vini.
+7. `N.menu.local.nora.1` - Nora salva/modifica il Menu del Locale con conferma.
+8. `N.menu.local.intelligence_layer.1` - progettazione V2 futura.
+9. `N.menu.local.admin.usability.1` - alleggerire visivamente `/admin/menu`.
