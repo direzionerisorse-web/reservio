@@ -696,7 +696,7 @@ export default function RestaurantMenuImportReviewPage() {
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-800 pb-4">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-100 text-sm font-semibold text-stone-950">{sectionIndex + 1}</div>
-                      <input value={section.title} onChange={(event) => updateSection(section.id, event.target.value)} className={`min-w-0 flex-1 text-base ${FIELD_STRONG_CLASS}`} aria-label="Nome sezione" />
+                      <input value={section.title} onChange={(event) => updateSection(section.id, event.target.value)} className={`min-w-0 flex-1 text-base ${FIELD_STRONG_CLASS}`} aria-label={sectionLabel} />
                     </div>
                     <div className="flex gap-2">
                       <button type="button" onClick={() => openAddItem(section.id)} className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"><Plus className="h-4 w-4" />{itemLabel}</button>
