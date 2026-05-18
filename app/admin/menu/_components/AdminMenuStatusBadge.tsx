@@ -16,24 +16,18 @@ export function adminMenuPublicationLabel(menu: RestaurantMenuDraft) {
 }
 
 export function adminMenuPublicationTone(menu: RestaurantMenuDraft) {
-  if (isArchivedMenu(menu)) return "bg-stone-700/70 text-stone-200 ring-stone-600";
-  if (menu.publicationStatus === "published") {
-    return "bg-emerald-500/15 text-emerald-100 ring-emerald-400/30";
-  }
-  if (menu.publicationStatus === "ready") {
-    return "bg-sky-500/15 text-sky-100 ring-sky-400/30";
-  }
-  if (menu.publicationStatus === "paused") {
-    return "bg-amber-500/15 text-amber-100 ring-amber-400/30";
-  }
+  if (isArchivedMenu(menu)) return "bg-stone-700 text-stone-100 ring-stone-500";
+  if (menu.publicationStatus === "published") return "bg-emerald-300 text-emerald-950 ring-emerald-200";
+  if (menu.publicationStatus === "ready") return "bg-sky-300 text-sky-950 ring-sky-200";
+  if (menu.publicationStatus === "paused") return "bg-amber-300 text-amber-950 ring-amber-200";
 
-  return "bg-stone-800/80 text-stone-200 ring-stone-600";
+  return "bg-amber-200 text-amber-950 ring-amber-100";
 }
 
 export function AdminMenuStatusBadge({ menu }: { menu: RestaurantMenuDraft }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${adminMenuPublicationTone(
+      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold uppercase tracking-[0.08em] ring-1 ${adminMenuPublicationTone(
         menu,
       )}`}
     >
