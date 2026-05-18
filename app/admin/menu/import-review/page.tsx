@@ -438,6 +438,90 @@ function allergenIconsFromText(value: unknown) {
   return Array.from(icons);
 }
 
+function normalizedSectionKey(value: unknown) {
+  const text = normalizeForSearch(value);
+  if (["pizza", "pizze", "pizzeria"].includes(text)) return "pizze";
+  if (["dolce", "dolci", "dessert"].includes(text)) return "dessert";
+  if (["taglieri", "taglieri condivisione", "taglieri e condivisione"].includes(text)) {
+    return "taglieri";
+  }
+  return text;
+}
+
+function uniqueTexts(values: string[], max = 40) {
+  const seen = new Set<string>();
+  const output: string[] = [];
+
+  for (const value of values) {
+    const item = safeText(value, 180);
+    const key = normalizeForSearch(item);
+    if (!item || seen.has(key)) continue;
+    seen.add(key);
+    output.push(item);
+    if (output.length >= max) break;
+  }
+
+  return output;
+}
+
+function mergeImportedDraftIntoMenu(base: MenuDraft, imported: MenuDraft): MenuDraft {
+  const sections = base.sections.map((section) => ({
+    ...section,
+    items: section.items.map((item) => ({ ...item })),
+  }));
+  let addedItems = 0;
+
+  for (const importedSection of imported.sections) {
+    const importedItems = importedSection.items.map((item) => ({ ...item }));
+    if (!importedItems.length) continue;
+    addedItems += importedItems.length;
+
+    const importedKey = normalizedSectionKey(importedSection.title);
+    const existingIndex = sections.findIndex(
+      (section) => normalizedSectionKey(section.title) === importedKey,
+    );
+
+    if (existingIndex >= 0) {
+      sections[existingIndex] = {
+        ...sections[existingIndex],
+        items: [...sections[existingIndex].items, ...importedItems],
+      };
+      continue;
+    }
+
+    sections.push({
+      ...importedSection,
+      items: importedItems,
+    });
+  }
+
+  return {
+    ...base,
+    sections,
+    sourceFileName: imported.sourceFileName || base.sourceFileName,
+    sourceFileId: imported.sourceFileId || base.sourceFileId,
+    savedAt: null,
+    importFindings: uniqueTexts([
+      addedItems ? `${addedItems} voci importate da controllare` : "",
+      ...imported.importFindings,
+      ...base.importFindings,
+    ]),
+    importWarnings: uniqueTexts([
+      ...imported.importWarnings,
+      ...base.importWarnings,
+    ]),
+  };
+}
+
+function pickPrimaryMenu(menus: MenuDraft[]) {
+  return (
+    menus.find((menu) => menu.publicationStatus === "published") ||
+    menus.find((menu) => menu.kind === "food") ||
+    menus[0] ||
+    null
+  );
+}
+
 type ExtraFieldKey = "producer" | "vintage" | "region";
 
 function extraFieldsForKind(kind: MenuKind) {
@@ -479,19 +563,21 @@ export default function RestaurantMenuImportReviewPage() {
   const [newSectionTitle, setNewSectionTitle] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
     const search = new URLSearchParams(window.location.search);
+    const menuId = safeText(search.get("menuId"), 120);
+    const destination = safeText(search.get("destination"), 40);
     const savedDraft = readSavedDraft();
     const importPayload = readImportPayload();
     const nextManualMode = search.get("mode") === "manual";
-    const forceSavedDraft = search.get("saved") === "1" || Boolean(search.get("menuId"));
+    const forceSavedDraft = search.get("saved") === "1" || Boolean(menuId);
     const requestedKind = menuKindFromParam(search.get("kind"));
-    const nextDraft =
-      savedDraft && (forceSavedDraft || !importPayload)
-        ? savedDraft
-        : buildDraftFromPayload(nextManualMode ? null : importPayload);
+    const importedDraft = buildDraftFromPayload(nextManualMode ? null : importPayload);
 
-    if (requestedKind) {
-      setDraft({
+    function applyRequestedKind(nextDraft: MenuDraft) {
+      if (!requestedKind) return nextDraft;
+
+      return {
         ...nextDraft,
         kind: requestedKind,
         sections: nextDraft.sections.map((section) =>
@@ -499,11 +585,84 @@ export default function RestaurantMenuImportReviewPage() {
             ? { ...section, title: defaultSectionTitle(requestedKind) }
             : section,
         ),
-      });
-      return;
+      };
     }
-    setDraft(nextDraft);
-  }, []);
+
+    async function loadMenuById(id: string) {
+      if (!restaurantId || !id) return null;
+      const res = await fetch(`/api/admin/menu/${encodeURIComponent(id)}`, {
+        method: "GET",
+        cache: "no-store",
+        headers: { "x-restaurant-id": restaurantId },
+      });
+      const payload = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        menu?: unknown;
+      } | null;
+      if (!res.ok || payload?.ok === false || !payload?.menu) return null;
+      return normalizeRestaurantMenuDraft(payload.menu);
+    }
+
+    async function loadPrimaryMenu() {
+      if (!restaurantId) return null;
+      const res = await fetch("/api/admin/menu", {
+        method: "GET",
+        cache: "no-store",
+        headers: { "x-restaurant-id": restaurantId },
+      });
+      const payload = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        menus?: unknown[];
+      } | null;
+      if (!res.ok || payload?.ok === false || !Array.isArray(payload?.menus)) return null;
+      return pickPrimaryMenu(
+        payload.menus
+          .map((menu) => normalizeRestaurantMenuDraft(menu))
+          .filter((menu): menu is MenuDraft => Boolean(menu)),
+      );
+    }
+
+    async function prepareDraft() {
+      if (destination === "public-card" && importPayload) {
+        const targetMenu =
+          (menuId ? await loadMenuById(menuId) : null) ||
+          (savedDraft?.id ? savedDraft : null) ||
+          (await loadPrimaryMenu());
+
+        if (cancelled) return;
+
+        if (targetMenu?.id) {
+          setDraft(applyRequestedKind(mergeImportedDraftIntoMenu(targetMenu, importedDraft)));
+          setNotice("Ho aggiunto le voci lette alla carta esistente. Controllale prima di salvare.");
+          return;
+        }
+
+        setDraft(applyRequestedKind(importedDraft));
+        setNotice("Non ho trovato una carta pubblica da aggiornare: ho preparato una nuova bozza.");
+        return;
+      }
+
+      if (menuId && !importPayload) {
+        const menu = await loadMenuById(menuId);
+        if (cancelled) return;
+        setDraft(applyRequestedKind(menu || savedDraft || importedDraft));
+        return;
+      }
+
+      const nextDraft =
+        savedDraft && (forceSavedDraft || !importPayload)
+          ? savedDraft
+          : importedDraft;
+
+      if (!cancelled) setDraft(applyRequestedKind(nextDraft));
+    }
+
+    void prepareDraft();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId]);
 
   const extraFields = extraFieldsForKind(draft.kind);
   const itemLabel = itemLabelForKind(draft.kind);
