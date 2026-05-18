@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { FileText, Plus, UtensilsCrossed } from "lucide-react";
+import { CalendarDays, FileText, Plus, UtensilsCrossed } from "lucide-react";
 import {
   normalizeRestaurantMenuDraft,
   normalizeRestaurantMenuDraftList,
@@ -162,6 +162,14 @@ export default function AdminMenuPage() {
     lastImport?.candidates?.[0]?.title ||
     "";
   const visibleMenus = savedMenus.length ? savedMenus : savedDraft ? [savedDraft] : [];
+  const firstMenu = visibleMenus[0] ?? null;
+  const firstMenuEditHref = `/admin/menu/import-review?saved=1${
+    firstMenu?.id ? `&menuId=${encodeURIComponent(firstMenu.id)}` : ""
+  }`;
+  const mainStablePath = stablePublicMenuPath(restaurantSlug);
+  const canOpenPublicMenu = Boolean(
+    firstMenu?.publicationStatus === "published" && mainStablePath,
+  );
 
   function itemsCount(menu: RestaurantMenuDraft) {
     return (
@@ -229,7 +237,7 @@ export default function AdminMenuPage() {
   function copyStablePublicMenuLink() {
     void copyTextToClipboard({
       text: stablePublicMenuUrl(),
-      successMessage: "Link stabile copiato.",
+      successMessage: "Link del menu copiato.",
     });
   }
 
@@ -237,7 +245,7 @@ export default function AdminMenuPage() {
     const url = stablePublicMenuUrl();
 
     if (!url) {
-      setPublicationError("Link stabile non pronto: controlla il nome pubblico del locale.");
+      setPublicationError("Link del menu non pronto: controlla il nome pubblico del locale.");
       setPublicationNotice("");
       return;
     }
@@ -265,7 +273,7 @@ export default function AdminMenuPage() {
       setPublicationNotice("QR scaricato.");
       setPublicationError("");
     } catch {
-      setPublicationError("Non sono riuscito a preparare il QR. Controlla il link stabile del menu.");
+      setPublicationError("Non sono riuscito a preparare il QR. Controlla il link del menu.");
       setPublicationNotice("");
     }
   }
@@ -273,7 +281,7 @@ export default function AdminMenuPage() {
   function copyPublicMenuLink(menu: RestaurantMenuDraft) {
     const url = publicMenuUrl(menu);
     if (!url) {
-      setPublicationError("Link pubblico non pronto: prepara di nuovo il link.");
+      setPublicationError("Link non pronto: prepara di nuovo il link.");
       setPublicationNotice("");
       return;
     }
@@ -344,27 +352,29 @@ export default function AdminMenuPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#0b0c0a] px-4 py-5 text-stone-100 md:px-8">
+    <main className="min-h-screen bg-[#080906] px-4 py-5 text-stone-100 md:px-8">
       <div className="mx-auto max-w-6xl">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/admin"
-            className="inline-flex items-center rounded-lg bg-[#20201d] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#2c2b28]"
-          >
-            ← Menu
-          </Link>
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight text-stone-50 md:text-4xl">
+              Le mie carte
+            </h1>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-300">
+              Gestisci la carta del locale, il menu pubblico e le carte per eventi e preventivi.
+            </p>
+          </div>
 
           <div className="flex flex-wrap gap-2">
             <Link
               href="#importa-file"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-4 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-300 px-4 py-2 text-sm font-bold text-indigo-950 shadow-sm shadow-indigo-950/20 hover:bg-indigo-200"
             >
               <FileText className="h-4 w-4" />
               Importa file
             </Link>
             <Link
               href="/admin/menu/import-review?mode=manual"
-              className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 hover:bg-white"
+              className="inline-flex items-center gap-2 rounded-xl bg-stone-100 px-4 py-2 text-sm font-bold text-stone-950 hover:bg-white"
             >
               <Plus className="h-4 w-4" />
               Nuova carta
@@ -372,22 +382,88 @@ export default function AdminMenuPage() {
           </div>
         </div>
 
-        <section className="mb-5 rounded-2xl border border-stone-800 bg-[#151512] p-5">
-          <div className="flex flex-col gap-2">
-            <div className="inline-flex w-fit items-center gap-2 rounded-full bg-[#23231f] px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-stone-400 ring-1 ring-stone-700">
+        <section className="mb-5 grid gap-4 lg:grid-cols-2">
+          <article className="rounded-3xl border border-emerald-400/35 bg-[#0d2017] p-5 shadow-sm">
+            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-300 px-3 py-1 text-xs font-bold uppercase tracking-[0.08em] text-emerald-950">
               <UtensilsCrossed className="h-3.5 w-3.5" />
               Menu del locale
             </div>
-            <h1 className="text-3xl font-semibold tracking-tight text-stone-50 md:text-4xl">
-              Le mie carte
-            </h1>
-            <p className="max-w-3xl text-sm leading-6 text-stone-400">
-              Gestisci le carte del locale, prepara il QR stabile e tieni separati i menu per eventi e preventivi.
+            <h2 className="mt-4 text-2xl font-semibold text-stone-50">
+              Carta pubblica del ristorante
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-emerald-50/85">
+              La carta che i clienti vedono dal QR e dal link pubblico.
             </p>
-          </div>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {firstMenu ? (
+                <Link
+                  href={firstMenuEditHref}
+                  onClick={() => activateMenu(firstMenu)}
+                  className="inline-flex rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
+                >
+                  Gestisci carta
+                </Link>
+              ) : (
+                <Link
+                  href="/admin/menu/import-review?mode=manual&kind=food"
+                  className="inline-flex rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
+                >
+                  Crea carta
+                </Link>
+              )}
+              {canOpenPublicMenu ? (
+                <Link
+                  href={mainStablePath}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex rounded-xl bg-[#163324] px-4 py-2.5 text-sm font-semibold text-emerald-50 ring-1 ring-emerald-300/25 hover:bg-[#214632]"
+                >
+                  Apri menu pubblico
+                </Link>
+              ) : null}
+            </div>
+          </article>
+
+          <article className="rounded-3xl border border-violet-400/35 bg-[#171326] p-5 shadow-sm">
+            <div className="inline-flex items-center gap-2 rounded-full bg-violet-300 px-3 py-1 text-xs font-bold uppercase tracking-[0.08em] text-violet-950">
+              <CalendarDays className="h-3.5 w-3.5" />
+              Menu eventi e preventivi
+            </div>
+            <h2 className="mt-4 text-2xl font-semibold text-stone-50">
+              Carte per feste e proposte
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-violet-50/85">
+              Carte separate per feste, compleanni, cerimonie e proposte ai clienti.
+            </p>
+            <Link
+              href="/admin/events/menus"
+              className="mt-5 inline-flex rounded-xl bg-violet-300 px-4 py-2.5 text-sm font-bold text-violet-950 hover:bg-violet-200"
+            >
+              Vai ai menu eventi
+            </Link>
+          </article>
         </section>
 
-        <section id="importa-file" className="mb-5 scroll-mt-6">
+        <section
+          id="importa-file"
+          className="mb-5 scroll-mt-6 rounded-3xl border border-indigo-400/25 bg-[#101426] p-4"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-[0.12em] text-indigo-200">
+                Importa una carta
+              </div>
+              <p className="mt-1 text-sm leading-6 text-stone-300">
+                Carica un file e controlla le voci prima di salvarle tra le carte del locale.
+              </p>
+            </div>
+            <Link
+              href="/admin/menu/import-review?mode=manual"
+              className="inline-flex rounded-xl bg-indigo-300 px-4 py-2 text-sm font-bold text-indigo-950 hover:bg-indigo-200"
+            >
+              Scrivi a mano
+            </Link>
+          </div>
           {restaurantId ? (
             <EventMenuImportUploader restaurantId={restaurantId} context="restaurant" />
           ) : (
@@ -397,23 +473,37 @@ export default function AdminMenuPage() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-stone-800 bg-[#11110f] p-4">
+        <section className="rounded-3xl border border-stone-800 bg-[#11110f] p-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <div className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-500">
-                Carte attive
+              <div className="text-xs font-bold uppercase tracking-[0.12em] text-stone-500">
+                Carte del locale
               </div>
-              <h2 className="mt-1 text-xl font-semibold text-stone-50">
-                {visibleMenus.length ? "Carte del locale" : "Nessuna carta salvata"}
+              <h2 className="mt-1 text-2xl font-semibold text-stone-50">
+                {visibleMenus.length ? "Scegli la carta da gestire" : "Nessuna carta salvata"}
               </h2>
             </div>
-            <Link
-              href="/admin/menu/import-review?mode=manual"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
-            >
-              <Plus className="h-4 w-4" />
-              Aggiungi carta
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/admin/menu/import-review?mode=manual&kind=daily"
+                className="inline-flex items-center gap-2 rounded-xl bg-sky-300 px-3 py-2 text-sm font-bold text-sky-950 hover:bg-sky-200"
+              >
+                Menu del giorno
+              </Link>
+              <Link
+                href="/admin/menu/import-review?mode=manual&kind=tasting"
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-300 px-3 py-2 text-sm font-bold text-amber-950 hover:bg-amber-200"
+              >
+                Menu degustazione
+              </Link>
+              <Link
+                href="/admin/menu/import-review?mode=manual"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+              >
+                <Plus className="h-4 w-4" />
+                Aggiungi carta
+              </Link>
+            </div>
           </div>
 
           {publicationNotice ? (
@@ -429,7 +519,7 @@ export default function AdminMenuPage() {
           ) : null}
 
           {visibleMenus.length ? (
-            <div className="mt-4 grid gap-3 xl:grid-cols-2">
+            <div className="mt-4 grid gap-4 xl:grid-cols-2">
               {visibleMenus.map((menu, index) => {
                 const stablePath = stablePublicMenuPath(restaurantSlug);
                 const stableUrl = stablePublicMenuUrl();
@@ -463,7 +553,7 @@ export default function AdminMenuPage() {
               })}
             </div>
           ) : (
-            <div className="mt-4 rounded-xl border border-dashed border-stone-700 bg-[#171714] p-5 text-sm leading-6 text-stone-400">
+            <div className="mt-4 rounded-2xl border border-dashed border-stone-700 bg-[#171714] p-5 text-sm leading-6 text-stone-400">
               Importa un file o crea una carta a mano. Le carte eventi restano separate.
             </div>
           )}
