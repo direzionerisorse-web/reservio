@@ -31,6 +31,7 @@ import { MenuImportSidebar } from "./_components/MenuImportSidebar";
 import { MenuImportStepBar } from "./_components/MenuImportStepBar";
 
 type ReviewCandidate = {
+  id?: string;
   title?: string;
   subtitle?: string;
   target?: string;
@@ -229,13 +230,13 @@ function parseMenuLine(value: string): MenuItem {
   );
   const priceMatch =
     raw.match(/€\s*(\d{1,4}(?:[,.]\d{1,2})?)/) ||
-    raw.match(/\b(\d{1,4}(?:[,.]\d{1,2})?)\s*€\b/) ||
+    raw.match(/\b(\d{1,4}(?:[,.]\d{1,2})?)\s*€/u) ||
     raw.match(/\b(\d{1,4}(?:[,.]\d{1,2})?)\b(?=\s*(?:[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]|$))/u);
   const price = priceMatch?.[1]?.replace(".", ",") ?? "";
   const withoutPriceAndAllergens = raw
     .replace(/[🐙🥔🍋🦪🐚🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱🥜🫘🥬🟡🧂🫛]/gu, "")
     .replace(/€\s*\d{1,4}(?:[,.]\d{1,2})?/g, "")
-    .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\s*€\b/g, "")
+    .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\s*€/gu, "")
     .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\b(?=\s*$)/g, "")
     .replace(/\s+\*+$/g, "")
     .replace(/\s{2,}/g, " ")
@@ -278,6 +279,31 @@ function buildSectionsFromRows(rows: string[], kind: MenuKind = "food"): MenuSec
     : [{ id: uid("section"), title: defaultSectionTitle(kind), items: [parseMenuLine(newItemTitleForKind(kind))] }];
 }
 
+function buildSectionsFromCandidates(
+  candidates: ReviewCandidate[],
+  kind: MenuKind = "food",
+): MenuSection[] {
+  const sections = candidates
+    .map((candidate) => {
+      const rows = (candidate.previewItems ?? [])
+        .map((item) => safeText(item, 260))
+        .filter(Boolean);
+
+      if (!rows.length) return null;
+
+      return {
+        id: uid("section"),
+        title: safeText(candidate.title, 120) || defaultSectionTitle(kind),
+        items: rows.map((row) => parseMenuLine(row)),
+      } satisfies MenuSection;
+    })
+    .filter((section): section is MenuSection => Boolean(section));
+
+  if (sections.length) return sections;
+
+  return buildSectionsFromRows([], kind);
+}
+
 function readImportPayload(): ImportReviewPayload | null {
   if (typeof window === "undefined") return null;
   try {
@@ -311,20 +337,48 @@ function readSavedDraft(): MenuDraft | null {
 }
 
 function buildDraftFromPayload(payload: ImportReviewPayload | null): MenuDraft {
-  const candidate = payload?.candidates?.[0] ?? null;
-  const sourceText = [payload?.title, payload?.subtitle, payload?.fileName, candidate?.title, candidate?.subtitle, candidate?.target].join(" ");
-  const rows = (candidate?.previewItems ?? []).map((item) => safeText(item, 260)).filter(Boolean);
-  const importFindings = [candidate?.subtitle, rows.length ? `${rows.length} voci lette` : ""].map((item) => safeText(item, 180)).filter(Boolean);
-  const importWarnings = [...(candidate?.missingFields ?? []), ...(candidate?.warnings ?? [])].map((item) => safeText(item, 180)).filter(Boolean);
+  const candidates = payload?.candidates ?? [];
+  const firstCandidate = candidates[0] ?? null;
+  const sourceText = [
+    payload?.title,
+    payload?.subtitle,
+    payload?.fileName,
+    ...candidates.flatMap((candidate) => [
+      candidate.title,
+      candidate.subtitle,
+      candidate.target,
+    ]),
+  ].join(" ");
+  const rowsCount = candidates.reduce(
+    (total, candidate) => total + (candidate.previewItems?.length ?? 0),
+    0,
+  );
+  const importFindings = [
+    candidates.length ? `${candidates.length} sezioni lette` : "",
+    rowsCount ? `${rowsCount} voci lette` : "",
+  ]
+    .map((item) => safeText(item, 180))
+    .filter(Boolean);
+  const importWarnings = candidates
+    .flatMap((candidate) => [
+      ...(candidate.missingFields ?? []),
+      ...(candidate.warnings ?? []),
+    ])
+    .map((item) => safeText(item, 180))
+    .filter(Boolean);
   const kind = inferMenuKind(sourceText);
   return {
-    name: safeText(candidate?.title, 120) || safeText(payload?.fileName, 120).replace(/\.[^.]+$/, "") || "Nuova carta",
+    name:
+      safeText(payload?.title, 120) ||
+      safeText(payload?.fileName, 120).replace(/\.[^.]+$/, "") ||
+      safeText(firstCandidate?.title, 120) ||
+      "Nuova carta",
     kind,
     logoText: "",
     logoImage: "",
     season: "",
     note: "Controlla voci, prezzi e allergeni prima di usare questa carta.",
-    sections: buildSectionsFromRows(rows, kind),
+    sections: buildSectionsFromCandidates(candidates, kind),
     sourceFileName: safeText(payload?.sourceFile?.originalFileName, 180) || safeText(payload?.fileName, 180),
     sourceFileId: safeText(payload?.sourceFile?.id, 120) || null,
     status: "draft",
