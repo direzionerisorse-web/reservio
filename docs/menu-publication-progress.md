@@ -339,7 +339,13 @@ Prima implementazione prudente:
 - mostra piatti, prezzi, descrizioni, allergeni suggeriti, impasti, aggiunte, servizio e informazioni allergeni;
 - include ricerca e filtro per sezione;
 - apre la carta sorgente per la modifica;
+- resta chiusa di default per non appesantire la pagina principale;
 - non crea ancora una tabella archivio dedicata.
+
+Esito UX:
+- la vista derivata e utile come prova, ma se aperta sulla pagina principale diventa troppo rumorosa;
+- il prodotto reale deve spostare l'archivio in un punto dedicato o dentro il flusso `Aggiungi voce`;
+- per una SaaS multi-tenant e per Nora serve un DB dedicato, non solo una lista derivata dal JSON della carta.
 
 Decisione operativa:
 questo step resta strutturale e va evoluto con progettazione V1.1 prima di ogni migration.
@@ -349,6 +355,7 @@ Ricognizione utile:
 - non riusare `menu_items` senza audit separato;
 - V1 resta `restaurant_menus.sections` JSONB;
 - Archivio piatti futuro dovra essere tenant-first, fail-closed e collegabile a `restaurant_files`, `restaurant_menus`, Menu Eventi, preventivi e riordini.
+- riferimento prodotto: ChefLogic/ChefLog resta solo ispirazione concettuale; WePAX deve restare proprio, collegato a Nora, Director e workflow del ristorante.
 
 Output atteso dello step:
 - V1 runtime derivata dalle carte esistenti;

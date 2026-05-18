@@ -273,7 +273,13 @@ Prima implementazione prudente:
 - filtro per sezione;
 - prezzo, note e allergeni visibili quando presenti;
 - impasti, aggiunte, servizio/coperto e legenda allergeni restano recuperabili come informazioni;
-- link alla carta sorgente per correggere la voce.
+- link alla carta sorgente per correggere la voce;
+- chiusa di default per non appesantire la pagina principale.
+
+Esito UX:
+- la vista derivata non deve restare come elenco grande sempre visibile;
+- la direzione migliore e una pagina/sezione dedicata oppure una selezione dentro `Aggiungi voce`;
+- il modello serio richiede archivio DB multi-tenant, cosi Nora potra leggere, proporre e preparare modifiche senza manipolare direttamente JSON di carta.
 
 Decisione operativa:
 questo step e strutturale e va progettato prima di aprire uno schema dedicato.
@@ -282,6 +288,7 @@ Nota repo:
 - la vecchia tabella `menu_items` non e automaticamente il nuovo Archivio piatti;
 - il modello V1 reale resta `restaurant_menus.sections` JSONB;
 - l'Archivio piatti futuro dovra essere separato, tenant-first e collegabile alle carte esistenti senza duplicare logica pubblicazione.
+- ChefLogic/ChefLog e prodotti simili restano solo ispirazione di logica prodotto, non fonte di layout, testi o struttura WePAX.
 
 Regole future:
 - gli allergeni suggeriti non sono allergeni confermati;

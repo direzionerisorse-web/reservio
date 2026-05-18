@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import type {
   RestaurantMenuDraft,
   RestaurantMenuItem,
@@ -94,6 +94,7 @@ export function AdminMenuItemsLibrary({
 }: AdminMenuItemsLibraryProps) {
   const entries = buildEntries(menus);
   const categories = Array.from(new Set(entries.map((entry) => entry.sectionTitle))).slice(0, 18);
+  const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const normalizedQuery = normalize(query);
@@ -104,23 +105,32 @@ export function AdminMenuItemsLibrary({
 
   return (
     <section className="mt-5 rounded-3xl border border-stone-800 bg-[#11110f] p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-xs font-bold uppercase tracking-[0.12em] text-stone-500">
             Archivio voci
           </div>
-          <h2 className="mt-1 text-2xl font-semibold text-stone-50">
-            Piatti e informazioni già letti
+          <h2 className="mt-1 text-xl font-semibold text-stone-50">
+            Piatti e informazioni già salvati
           </h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-400">
-            Raccoglie le voci presenti nelle carte salvate: piatti, impasti, aggiunte, servizio e note allergeni.
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-stone-400">
+            Una libreria veloce dalle carte del locale. Aprila solo quando devi cercare o riusare una voce.
           </p>
         </div>
-        <div className="rounded-2xl bg-emerald-300/[0.08] px-4 py-3 text-sm font-semibold text-emerald-50 ring-1 ring-emerald-300/20">
+        <button
+          type="button"
+          onClick={() => setIsOpen((value) => !value)}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#242421] px-4 py-2.5 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+          aria-expanded={isOpen}
+        >
           {entries.length} {entries.length === 1 ? "voce" : "voci"}
-        </div>
+          <span className="text-stone-400">{isOpen ? "Chiudi" : "Apri archivio"}</span>
+          <ChevronDown className={`h-4 w-4 transition ${isOpen ? "rotate-180" : ""}`} />
+        </button>
       </div>
 
+      {!isOpen ? null : (
+        <>
       <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_240px]">
         <label className="flex min-w-0 items-center gap-2 rounded-2xl border border-stone-700 bg-[#1b1b18] px-3 py-2 text-sm text-stone-100">
           <Search className="h-4 w-4 shrink-0 text-stone-500" />
@@ -235,6 +245,8 @@ export function AdminMenuItemsLibrary({
           Mostro le prime {visible.length} voci. Usa ricerca o sezione per restringere l'elenco.
         </p>
       ) : null}
+        </>
+      )}
     </section>
   );
 }

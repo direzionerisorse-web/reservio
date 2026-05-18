@@ -243,13 +243,21 @@ Prima implementazione prudente:
 - ricerca testuale;
 - filtro per sezione;
 - card voce con nome, prezzo, note, allergeni suggeriti e link alla carta sorgente;
-- righe informative come impasti, aggiunte, servizio/coperto e legenda allergeni sono visibili come informazioni, non come errori di prezzo.
+- righe informative come impasti, aggiunte, servizio/coperto e legenda allergeni sono visibili come informazioni, non come errori di prezzo;
+- chiusa di default per non invadere la pagina `Le mie carte`.
+
+Esito UX:
+- la lista grande dentro `/admin/menu` crea rumore operativo;
+- la V1 derivata va trattata come ponte, non come destinazione finale;
+- il ristoratore dovrebbe trovare le voci quando aggiunge una voce a una carta/sezione, oppure in una pagina archivio dedicata con tipologie a sinistra e voci a destra;
+- per WePAX SaaS multi-tenant e per Nora serve una tabella archivio dedicata, tenant-first e auditabile.
 
 Principio V1.1 consigliato:
 - non toccare subito `restaurant_menus.sections`;
 - non riusare `menu_items` come archivio piatti senza audit/migration dedicata;
 - progettare una tabella futura tenant-first, per esempio `restaurant_menu_items`, solo quando si decide lo step schema;
 - import da file deve poter alimentare prima la review carta, poi in futuro l'Archivio piatti dopo conferma.
+- Nora potra aggiungere, modificare, nascondere o cambiare prezzi solo tramite strumenti controllati, con conferma quando l'azione modifica dati reali o pubblicazione.
 
 Campi minimi futuri candidati:
 - `id`;
