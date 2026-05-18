@@ -116,7 +116,20 @@ const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
   },
   {
     title: "Pizzeria",
-    hints: ["pizzeria", "pizze", "pizza", "pinse", "pinsa", "focacce", "focaccia"],
+    hints: [
+      "pizzeria",
+      "pizze",
+      "pizza",
+      "pinse",
+      "pinsa",
+      "focacce",
+      "focaccia",
+      "le classiche",
+      "le semplici",
+      "di terra",
+      "di mare",
+      "le nostre proposte",
+    ],
   },
   {
     title: "Burger e Street Food",
@@ -487,6 +500,86 @@ function looksLikeMenuName(value: unknown, sectionTitle: string, price: number |
   ].includes(sectionTitle);
 }
 
+function titleFromFollowingMenuRow(value: unknown): {
+  name: string;
+  sectionTitle?: string;
+} | null {
+  const raw = safeText(repairCompactMenuText(value), 120);
+  const normalized = normalizeForSearch(raw);
+
+  if (!raw || !normalized || parseMenuPrice(raw) != null) return null;
+  if (ignoredReasonForLine(raw)) return null;
+
+  const directSection = detectSectionTitle(raw);
+  if (directSection) return null;
+
+  const embeddedSection = findLastSectionHint(raw);
+  const sectionTitle = embeddedSection?.title;
+  const nameSource = embeddedSection
+    ? safeText(raw.slice(embeddedSection.index + embeddedSection.length), 90)
+    : raw;
+  const name = cleanName(nameSource);
+  const words = normalizeForSearch(name).split(" ").filter(Boolean);
+
+  if (!name || !/\p{L}/u.test(name)) return null;
+  if (name.includes(",") || words.length > 5 || name.length > 60) return null;
+
+  return { name, sectionTitle };
+}
+
+function titleFromLeadingMenuDetails(value: unknown): string {
+  const raw = safeText(repairCompactMenuText(value), 180);
+  if (!raw || parseMenuPrice(raw) != null || !raw.includes(",")) return "";
+
+  const match = raw.match(
+    /^(.{2,60}?)\s+(?=(?:pomodoro|mozzarella|bufala|pasta\s+sfoglia)\b)/iu,
+  );
+  const name = cleanName(match?.[1] || "");
+  const words = normalizeForSearch(name).split(" ").filter(Boolean);
+
+  if (!name || !/\p{L}/u.test(name)) return "";
+  if (name.includes(",") || words.length > 5 || name.length > 60) return "";
+
+  return name;
+}
+
+function normalizePairedMenuRows(args: {
+  detailRow: string;
+  titleRow: string;
+  currentSectionTitle: string;
+}): { item: RestaurantMenuLineItem | null; sectionTitle: string } {
+  const title = titleFromFollowingMenuRow(args.titleRow);
+  const embeddedSection = findLastSectionHint(args.detailRow);
+  const leadingName = title ? "" : titleFromLeadingMenuDetails(args.titleRow);
+  const price = parseMenuPrice(args.detailRow);
+
+  if ((!title && !leadingName) || price == null) {
+    return { item: null, sectionTitle: args.currentSectionTitle };
+  }
+
+  const sectionTitle =
+    title?.sectionTitle || embeddedSection?.title || args.currentSectionTitle;
+  const name = title?.name || leadingName;
+
+  if (!looksLikeMenuName(name, sectionTitle, price)) {
+    return { item: null, sectionTitle };
+  }
+
+  return {
+    item: {
+      sectionTitle,
+      name,
+      price,
+      allergens: collectAllergens(args.detailRow),
+      frozen:
+        /\*/.test(args.detailRow) ||
+        /\bsurgelat[oi]\b|\bcongelat[oi]\b/i.test(args.detailRow),
+      raw: safeText(`${args.titleRow} ${args.detailRow}`, 900),
+    },
+    sectionTitle,
+  };
+}
+
 function splitIntoCandidateSegments(value: unknown): string[] {
   const line = safeText(repairCompactMenuText(value), 1800);
   if (!line) return [];
@@ -624,7 +717,8 @@ export function extractRestaurantMenuLineDetailsFromText(
   const seen = new Set<string>();
   let sectionTitle = "Portate";
 
-  for (const row of rows) {
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+    const row = rows[rowIndex];
     const ignoredReason = ignoredReasonForLine(row);
     if (ignoredReason) {
       ignored.push({ reason: ignoredReason, raw: safeText(row, 400) });
@@ -639,6 +733,36 @@ export function extractRestaurantMenuLineDetailsFromText(
       sectionTitle = rowSection;
       if (rowSection === "Condizioni") pushUniqueNote(notes, safeText(row, 300));
       continue;
+    }
+
+    const nextRow = rows[rowIndex + 1];
+    if (nextRow && parseMenuPrice(row) != null) {
+      const paired = normalizePairedMenuRows({
+        detailRow: row,
+        titleRow: nextRow,
+        currentSectionTitle: sectionTitle,
+      });
+
+      if (paired.item) {
+        sectionTitle = paired.sectionTitle;
+
+        const key = `${normalizeForSearch(paired.item.sectionTitle)}|${normalizeForSearch(
+          paired.item.name,
+        )}`;
+
+        if (!seen.has(key)) {
+          seen.add(key);
+          items.push(paired.item);
+        }
+
+        rowIndex += 1;
+
+        if (items.length >= MAX_MENU_LINES) {
+          return { items, notes, ignored };
+        }
+
+        continue;
+      }
     }
 
     for (const segment of splitIntoCandidateSegments(row)) {
