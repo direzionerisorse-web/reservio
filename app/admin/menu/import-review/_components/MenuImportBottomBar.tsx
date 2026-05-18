@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, Printer, Save, Send, Trash2 } from "lucide-react";
 import {
   normalizeRestaurantMenuDraft,
@@ -106,7 +106,6 @@ export function MenuImportBottomBar({
   const effectiveCanRunPublishAction =
     canRunPublishAction ?? Boolean(storedDraft?.id && storedDraft.publicationStatus !== "published");
   const effectiveBusy = publishBusy || internalBusy;
-  const action = useMemo(() => actionForDraft(storedDraft), [storedDraft]);
 
   async function handleSave() {
     onSave();
