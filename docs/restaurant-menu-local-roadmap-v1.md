@@ -186,7 +186,7 @@ Limiti:
 ### 3. N.menu.local.items-library.1
 Archivio piatti / Archivio voci menu.
 
-Stato: prossimo step progettuale da aprire, senza migration immediata.
+Stato: aperto in V1 prudente, senza migration immediata.
 
 Idea:
 WePAX non deve trattare ogni vecchio PDF, Word, Excel o foto come una nuova carta. Deve poter trasformare le singole voci in elementi riutilizzabili.
@@ -235,6 +235,15 @@ Ricognizione repo 2026-05-18:
 - `menu_items` non e sufficiente come Archivio piatti moderno: mancano sorgente file, descrizione cliente/interna, allergeni suggeriti/confermati, stato revisione, uso in carte/eventi, immagini, audit e collegamento a `restaurant_menus`;
 - il Menu del Locale V1 reale continua a usare `restaurant_menus.sections` JSONB;
 - il bridge riordini reale esistente e `restaurant_reorder_item_candidates`, generato dalle sezioni della carta.
+
+Prima implementazione prudente:
+- sezione admin `Archivio voci` dentro `/admin/menu`;
+- derivata dalle carte gia salvate in `restaurant_menus.sections`;
+- nessun DB nuovo, nessuna migration, nessun riuso automatico della vecchia `menu_items`;
+- ricerca testuale;
+- filtro per sezione;
+- card voce con nome, prezzo, note, allergeni suggeriti e link alla carta sorgente;
+- righe informative come impasti, aggiunte, servizio/coperto e legenda allergeni sono visibili come informazioni, non come errori di prezzo.
 
 Principio V1.1 consigliato:
 - non toccare subito `restaurant_menus.sections`;

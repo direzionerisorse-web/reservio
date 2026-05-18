@@ -292,7 +292,7 @@ Regola:
 ### 3. N.menu.local.items-library.1
 Archivio piatti / Archivio voci menu.
 
-Stato: prossimo step progettuale, non ancora implementazione runtime.
+Stato: aperto in V1 prudente.
 
 Idea:
 WePAX non deve trattare ogni vecchio PDF, Word, Excel o foto come una nuova carta. Deve poter trasformare le singole voci in elementi riutilizzabili.
@@ -333,8 +333,16 @@ Funzioni future:
 - stato voce: da controllare / pronta / pubblicata;
 - prezzi e allergeni sempre controllabili prima della pubblicazione.
 
+Prima implementazione prudente:
+- sezione admin `Archivio voci` dentro `/admin/menu`;
+- derivata dalle carte gia salvate in `restaurant_menus.sections`;
+- mostra piatti, prezzi, descrizioni, allergeni suggeriti, impasti, aggiunte, servizio e informazioni allergeni;
+- include ricerca e filtro per sezione;
+- apre la carta sorgente per la modifica;
+- non crea ancora una tabella archivio dedicata.
+
 Decisione operativa:
-questo step e strutturale e va aperto con progettazione V1.1 prima di ogni migration.
+questo step resta strutturale e va evoluto con progettazione V1.1 prima di ogni migration.
 
 Ricognizione utile:
 - esiste `menu_items` nello schema storico, ma e troppo povera per l'Archivio piatti moderno;
@@ -343,6 +351,7 @@ Ricognizione utile:
 - Archivio piatti futuro dovra essere tenant-first, fail-closed e collegabile a `restaurant_files`, `restaurant_menus`, Menu Eventi, preventivi e riordini.
 
 Output atteso dello step:
+- V1 runtime derivata dalle carte esistenti;
 - decisione schema V1.1;
 - confine con `restaurant_menus.sections`;
 - flusso "dalla review alla libreria";

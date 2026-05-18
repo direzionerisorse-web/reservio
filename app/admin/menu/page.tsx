@@ -13,6 +13,7 @@ import { useRestaurantStore } from "@/lib/store";
 import { EventMenuImportUploader } from "../events/menus/_components/EventMenuImportUploader";
 import { AdminMenuCard } from "./_components/AdminMenuCard";
 import { AdminMenuFooterPanels } from "./_components/AdminMenuFooterPanels";
+import { AdminMenuItemsLibrary } from "./_components/AdminMenuItemsLibrary";
 
 const IMPORT_STORAGE_KEY = "wepax:restaurant-menu-import-review:v1";
 const LEGACY_IMPORT_STORAGE_KEY = "wepax:event-menu-import-review:v1";
@@ -558,6 +559,8 @@ export default function AdminMenuPage() {
             </div>
           )}
         </section>
+
+        <AdminMenuItemsLibrary menus={visibleMenus} onActivate={activateMenu} />
 
         <AdminMenuFooterPanels importTitle={importTitle} />
       </div>
