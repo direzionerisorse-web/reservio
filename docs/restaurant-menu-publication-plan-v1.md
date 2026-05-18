@@ -375,11 +375,50 @@ Obiettivo futuro:
 - collegarlo a Nora, Director, eventi, preventivi, allergeni, traduzioni, food cost, foto e pubblicazione pubblica fail-closed;
 - mantenere la formula: `WePAX decide. Nora capisce. Il modello esterno rifinisce.`
 
+Principio prodotto:
+- ChefLogic/ChefLog e prodotti simili sono forti sul menu come contenuto gastronomico;
+- WePAX deve essere piu forte perche collega il menu al sistema ristorante: prenotazioni, eventi, preventivi, sala, QR, Nora, Director, clienti, allergeni, marginalita e operativita;
+- non copiare layout, copy, naming o flussi: prendere il principio e renderlo WePAX.
+
+Scheda viva piatto futura:
+- nome piatto;
+- categoria;
+- descrizione breve cliente;
+- descrizione interna cucina;
+- ingredienti;
+- allergeni suggeriti da Nora;
+- allergeni confermati dal ristorante;
+- ultimo controllo allergeni e responsabile revisione;
+- prezzo vendita;
+- food cost stimato;
+- margine stimato;
+- foto reale, foto migliorata, foto illustrativa o nessuna foto;
+- traduzioni assistite con stato da controllare o approvata;
+- stato bozza, pronto, pubblicato o nascosto;
+- uso in carta ristorante, menu eventi, preventivi e QR pubblico.
+
 Regole future per Nora:
 - Nora potra aiutare con richieste come `aggiungimi aragosta a 120 euro`, `cambiami il prezzo del tagliere`, `nascondi questo piatto`, `aggiungi allergeni`, `aggiorna la descrizione del piatto`, `prepara un menu festa da 35 euro`;
 - ogni modifica sensibile a prezzo, pubblicazione, allergeni o visibilita cliente deve richiedere conferma operativa;
 - se la carta e pubblicata, Nora non deve aggiornare cio che vede il cliente senza conferma esplicita;
 - niente scorciatoie verso Menu Eventi quando il contenuto appartiene al Menu del Locale.
+
+Regole future per allergeni:
+- Nora puo suggerire allergeni, ma non dichiararli definitivi;
+- il ristorante deve confermare gli allergeni prima dell'uso pubblico;
+- mantenere separati allergeni suggeriti e allergeni confermati;
+- tracciare ultima revisione e responsabile quando il dato diventa operativo.
+
+Regole future per traduzioni e foto:
+- lingua madre italiana;
+- inglese, francese, tedesco, spagnolo e portoghese possono essere generate o rifinite da Nora;
+- ogni traduzione resta `da controllare` finche non viene approvata;
+- foto reale, foto migliorata e foto illustrativa devono essere distinguibili;
+- evitare promesse visive ingannevoli verso il cliente.
+
+Regole future per Director:
+- Director potra usare food cost, margine e popolarita piatti per suggerire piatti da evidenziare, piatti da tenere solo per eventi, piatti con margine basso e menu consigliati per eventi/preventivi;
+- ogni suggerimento deve essere spiegabile, tenant-safe e basato su dati reali.
 
 ## Prossimi Step Implementativi
 1. `N.menu.local.import.guided-destination.1` - flusso guidato prudente dopo upload file.

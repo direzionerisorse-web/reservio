@@ -343,19 +343,27 @@ Obiettivo futuro:
 - collegarlo a Nora, Director, eventi, preventivi, allergeni, traduzioni, food cost, foto e pubblicazione pubblica fail-closed;
 - mantenere la formula: `WePAX decide. Nora capisce. Il modello esterno rifinisce.`
 
+Lettura prodotto:
+- ChefLogic/ChefLog mostra una direzione utile: menu AI, ricette, food cost, allergeni, foto, traduzioni e QR;
+- WePAX non deve diventare un altro QR menu verticale;
+- WePAX deve collegare il menu a prenotazioni, eventi, preventivi, sala, clienti, Nora, Director, marginalita e operativita quotidiana;
+- il vantaggio WePAX nasce dal sistema, non dalla sola scheda piatto.
+
 Ogni piatto dovra poter diventare una scheda viva con:
 - nome piatto;
 - categoria;
-- descrizione cliente;
+- descrizione breve cliente;
 - descrizione interna cucina;
 - ingredienti;
-- allergeni suggeriti;
+- allergeni suggeriti da Nora;
 - allergeni confermati dal ristorante;
+- ultimo controllo allergeni;
+- responsabile revisione allergeni;
 - prezzo vendita;
 - food cost stimato;
 - margine stimato;
 - foto reale, foto migliorata, foto illustrativa o nessuna foto;
-- traduzioni assistite;
+- traduzioni assistite con stato da controllare o approvata;
 - stato bozza, pronto, pubblicato o nascosto;
 - uso in carta ristorante, menu eventi, preventivi e QR pubblico.
 
@@ -367,7 +375,9 @@ Regole future per Nora:
 
 Regole future per allergeni, traduzioni e foto:
 - allergeni fail-closed: Nora puo suggerire, ma il ristorante deve confermare; niente allergeni definitivi senza revisione;
+- mantenere separati allergeni suggeriti, confermati, ultima revisione e responsabile revisione;
 - traduzioni assistite con stato `Da controllare` o `Approvata`;
+- traduzioni non fredde: Nora deve proporre testi da ristoratore, non traduzioni letterali fuori contesto;
 - foto distinte tra reale, migliorata e illustrativa, evitando promesse visive ingannevoli verso il cliente.
 
 Regole future per QR e pubblicazione:

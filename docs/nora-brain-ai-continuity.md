@@ -91,6 +91,7 @@
 - Da verificare/correggere: `N.nora.voice.human_cleanup.1`; quando si torna al blocco memoria/Nora Brain serve bonifica della voce esposta: risposte brevi, umane, normali, operative, senza formule innaturali o frasi tipo "presenze finte", e con apertura immediata di pagina/card quando l'azione esiste.
 - WePAX AI Guardians ora canonici: Nora Voice Guardian, Tenant Safety Guardian, Refactor Architect, UI Noise Reducer, Runtime Truth Checker, Test Commander.
 - Menu del Locale e sviluppo stabile: percorso admin reale `/admin/menu`; API admin base, dettaglio, import e review polish presenti; separare menu del locale, menu eventi, menu personalizzati, preventivi, listini e allegati; modello V1 reale `restaurant_menus.sections` JSONB con normalizzatore condiviso; V2 futura possibile con `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`, `restaurant_menu_publications`.
+- Menu Intelligence Layer futuro: ogni piatto dovra diventare scheda viva con descrizione cliente/interna, ingredienti, allergeni suggeriti e confermati, prezzo, food cost, margine, foto, traduzioni e uso in carte/eventi/preventivi. Nora puo proporre e preparare modifiche, ma prezzo, allergeni, pubblicazione e visibilita cliente restano fail-closed e richiedono conferma.
 
 ## Mappa Operativa
 - Obiettivo del blocco: far perdere meno spesso il filo operativo a Nora tra uno scambio e il successivo

@@ -416,12 +416,37 @@ poi Nora legge Archivio piatti
 ## Sviluppo futuro stabile: Menu Intelligence Layer / Menu del Locale V2
 Il menu dovra evolvere da semplice carta pubblica a archivio operativo intelligente dei piatti, collegato a Nora, Director, eventi, preventivi, allergeni, traduzioni, food cost, foto e pubblicazione fail-closed.
 
+Principio prodotto:
+- ChefLogic/ChefLog e prodotti simili confermano che il mercato si muove verso menu AI, allergeni, traduzioni, foto e food cost;
+- WePAX non deve copiarli: deve collegare queste logiche a prenotazioni, eventi, preventivi, sala, QR, Nora, Director, clienti, allergeni, marginalita e operativita;
+- il menu non e un gestionale QR isolato, ma un organo vivo del sistema operativo del ristorante.
+
+Ogni piatto dovra poter diventare una scheda viva con:
+- nome piatto;
+- categoria;
+- descrizione breve cliente;
+- descrizione interna cucina;
+- ingredienti;
+- allergeni suggeriti da Nora;
+- allergeni confermati dal ristorante;
+- ultimo controllo allergeni e responsabile revisione;
+- prezzo vendita;
+- food cost stimato;
+- margine stimato;
+- foto reale, foto migliorata, foto illustrativa o nessuna foto;
+- traduzioni assistite con stato da controllare o approvata;
+- stato bozza, pronto, pubblicato o nascosto;
+- uso in carta ristorante, menu eventi, preventivi e QR pubblico.
+
 Regole future:
-- Nora potra aiutare con richieste come `aggiungimi aragosta a 120 euro`, `cambiami il prezzo del tagliere`, `nascondi questo piatto`, `aggiungi allergeni`, ma con conferma per prezzo, pubblicazione, allergeni e visibilita cliente;
+- Nora potra aiutare con richieste come `aggiungimi aragosta a 120 euro`, `cambiami il prezzo del tagliere`, `nascondi questo piatto`, `aggiungi allergeni`, `prepara un menu festa da 35 euro`, ma con conferma per prezzo, pubblicazione, allergeni e visibilita cliente;
 - allergeni fail-closed: Nora puo suggerire, il ristorante conferma;
-- traduzioni con stato da controllare o approvata;
-- foto distinte tra reale, migliorata e illustrativa;
+- traduzioni assistite, non fredde, con stato da controllare o approvata;
+- foto distinte tra reale, migliorata e illustrativa, evitando promesse visive ingannevoli verso il cliente;
 - Director potra usare food cost, margine e popolarita per suggerimenti spiegabili e tenant-safe.
+
+Regola guida:
+`WePAX decide. Nora capisce. Il modello esterno rifinisce.`
 
 ## Prossimi blocchi possibili
 1. `N.menu.local.import.guided-destination.1` - flusso guidato prudente dopo upload file.
