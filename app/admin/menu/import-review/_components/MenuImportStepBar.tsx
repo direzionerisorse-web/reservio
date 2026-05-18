@@ -4,6 +4,7 @@ type MenuImportStep = {
   title: string;
   text: string;
   active: boolean;
+  actionLabel?: string;
 };
 
 export function MenuImportStepBar({ steps }: { steps: MenuImportStep[] }) {
@@ -34,6 +35,11 @@ export function MenuImportStepBar({ steps }: { steps: MenuImportStep[] }) {
           </div>
           <h2 className="mt-3 text-sm font-semibold text-stone-50">{step.title}</h2>
           <p className="mt-1 text-sm leading-5 text-stone-400">{step.text}</p>
+          {step.actionLabel ? (
+            <div className="mt-3 inline-flex rounded-full bg-emerald-300 px-3 py-1 text-xs font-bold text-emerald-950">
+              {step.actionLabel}
+            </div>
+          ) : null}
         </div>
       ))}
     </section>
