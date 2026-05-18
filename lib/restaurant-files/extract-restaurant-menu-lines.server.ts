@@ -132,6 +132,22 @@ const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
     ],
   },
   {
+    title: "Impasti e aggiunte",
+    hints: [
+      "impasti aggiunte",
+      "impasti",
+      "aggiunte",
+      "extras",
+      "services",
+      "supplementi",
+      "extra",
+    ],
+  },
+  {
+    title: "Servizio e informazioni",
+    hints: ["servizio", "coperto", "servizio e coperto"],
+  },
+  {
     title: "Burger e Street Food",
     hints: ["burger", "hamburger", "panini", "panino", "sandwich", "street food"],
   },
@@ -760,6 +776,47 @@ function pushUniqueNote(notes: string[], note: string) {
   notes.push(clean);
 }
 
+function isPriceOnlyLine(value: unknown) {
+  return /^\s*\d{1,3}(?:[,.]\d{1,2})?\s*(?:€|euro|eur)?\s*$/i.test(
+    safeText(value, 40),
+  );
+}
+
+function pushUniqueItem(
+  items: RestaurantMenuLineItem[],
+  seen: Set<string>,
+  item: RestaurantMenuLineItem,
+) {
+  const key = `${normalizeForSearch(item.sectionTitle)}|${normalizeForSearch(
+    item.name,
+  )}`;
+
+  if (seen.has(key)) return false;
+
+  seen.add(key);
+  items.push(item);
+  return true;
+}
+
+function allergenLegendRawRows(rows: string[], startIndex: number) {
+  const output = [rows[startIndex]];
+
+  for (let index = startIndex + 1; index < rows.length; index += 1) {
+    const row = rows[index];
+    const normalized = normalizeForSearch(row);
+    if (!normalized || parseMenuPrice(row) != null) break;
+
+    const allergenCount = ALLERGEN_WORDS.filter((item) =>
+      item.pattern.test(row),
+    ).length;
+    if (allergenCount < 2 || normalized.length > 160) break;
+
+    output.push(row);
+  }
+
+  return output;
+}
+
 export function extractRestaurantMenuLineDetailsFromText(
   text: string,
 ): RestaurantMenuLineExtraction {
@@ -778,6 +835,52 @@ export function extractRestaurantMenuLineDetailsFromText(
 
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
     const row = rows[rowIndex];
+    const nextRow = rows[rowIndex + 1];
+
+    if (isCoverChargeLine(row)) {
+      const priceFromRow = parseMenuPrice(row);
+      const priceFromNext =
+        nextRow && isPriceOnlyLine(nextRow) ? parseMenuPrice(nextRow) : null;
+      const price = priceFromRow ?? priceFromNext;
+      const raw = safeText(
+        priceFromNext != null ? `${row} ${nextRow}` : row,
+        900,
+      );
+
+      pushUniqueItem(items, seen, {
+        sectionTitle: "Servizio e informazioni",
+        name: "Servizio e coperto",
+        price,
+        allergens: [],
+        frozen: false,
+        raw,
+      });
+      pushUniqueNote(notes, raw);
+
+      if (priceFromNext != null) rowIndex += 1;
+      if (items.length >= MAX_MENU_LINES) return { items, notes, ignored };
+      continue;
+    }
+
+    if (isAllergenLegendLine(row)) {
+      const legendRows = allergenLegendRawRows(rows, rowIndex);
+      const raw = safeText(legendRows.join(" "), 900);
+
+      pushUniqueItem(items, seen, {
+        sectionTitle: "Informazioni allergeni",
+        name: "Legenda allergeni",
+        price: null,
+        allergens: collectAllergens(raw),
+        frozen: false,
+        raw,
+      });
+      pushUniqueNote(notes, raw);
+
+      rowIndex += legendRows.length - 1;
+      if (items.length >= MAX_MENU_LINES) return { items, notes, ignored };
+      continue;
+    }
+
     const ignoredReason = ignoredReasonForLine(row);
     if (ignoredReason) {
       ignored.push({ reason: ignoredReason, raw: safeText(row, 400) });
@@ -794,7 +897,6 @@ export function extractRestaurantMenuLineDetailsFromText(
       continue;
     }
 
-    const nextRow = rows[rowIndex + 1];
     if (nextRow && parseMenuPrice(row) != null) {
       const paired = normalizePairedMenuRows({
         detailRow: row,
@@ -805,14 +907,7 @@ export function extractRestaurantMenuLineDetailsFromText(
       if (paired.item) {
         sectionTitle = paired.sectionTitle;
 
-        const key = `${normalizeForSearch(paired.item.sectionTitle)}|${normalizeForSearch(
-          paired.item.name,
-        )}`;
-
-        if (!seen.has(key)) {
-          seen.add(key);
-          items.push(paired.item);
-        }
+        pushUniqueItem(items, seen, paired.item);
 
         rowIndex += 1;
 
@@ -830,14 +925,7 @@ export function extractRestaurantMenuLineDetailsFromText(
 
       if (!normalized.item) continue;
 
-      const key = `${normalizeForSearch(normalized.item.sectionTitle)}|${normalizeForSearch(
-        normalized.item.name,
-      )}`;
-
-      if (seen.has(key)) continue;
-
-      seen.add(key);
-      items.push(normalized.item);
+      pushUniqueItem(items, seen, normalized.item);
 
       if (items.length >= MAX_MENU_LINES) {
         return { items, notes, ignored };
