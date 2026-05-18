@@ -501,14 +501,25 @@ export async function POST(req: NextRequest) {
       parsedFile,
       excelResult,
     });
+    const draftClassification =
+      parsedFile.ok && classification.kind === "unknown"
+        ? ({
+            ...classification,
+            kind: "generic_restaurant_doc" as const,
+            warnings: [
+              ...classification.warnings,
+              "File da controllare prima di usarlo nel Menu del Locale.",
+            ],
+          })
+        : classification;
     const draftResult = extractEventMenuDraft({
       parsedFile,
-      classification,
+      classification: draftClassification,
       excelResult,
     });
     const review = buildEventMenuImportReview({
       parsedFile,
-      classification,
+      classification: draftClassification,
       draftResult,
       excelResult,
       tone,

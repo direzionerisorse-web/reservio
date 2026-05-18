@@ -427,7 +427,7 @@ function RestaurantMenuImportDestinationCard({
 
       {!canOpenReview ? (
         <div className="mt-4 rounded-lg border border-amber-300/16 bg-amber-300/[0.055] p-3 text-sm text-amber-50">
-          Revisione non pronta. Riprova a leggere il file.
+          Ho letto il file, ma la revisione non e ancora pronta. Prova con un PDF piu pulito, un Excel o una foto piu nitida.
         </div>
       ) : null}
     </div>
@@ -992,11 +992,15 @@ export function EventMenuImportUploader({
         </div>
       ) : null}
 
-      {restaurantContext && result && restaurantReviewInstruction ? (
+      {restaurantContext && result ? (
         <RestaurantMenuImportDestinationCard
           fileName={safeText(result.parsed?.fileName) || safeText(selectedFile?.name)}
           preview={buildRestaurantReadablePreview(result)}
-          instruction={restaurantReviewInstruction}
+          instruction={
+            restaurantReviewInstruction ||
+            result.reviewPage?.instruction ||
+            {}
+          }
           onOpenReview={openRestaurantReview}
           onKeepDraft={() => openRestaurantReview("draft-only")}
           onDiscard={resetImportState}
