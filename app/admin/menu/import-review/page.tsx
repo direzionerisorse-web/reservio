@@ -245,11 +245,12 @@ function parseMenuLine(value: string): MenuItem {
     .split(/\s+[–—-]\s+|\s+·\s+/)
     .map((part) => safeText(part, 180))
     .filter(Boolean);
+  const inferredAllergens = allergenIconsFromText(withoutPriceAndAllergens);
   return {
     id: uid("item"),
     name: nameParts[0] || withoutPriceAndAllergens || "Voce da completare",
     price,
-    allergens,
+    allergens: Array.from(new Set([...allergens, ...inferredAllergens])),
     note: nameParts.slice(1).join(" · ") || (raw.includes("*") ? "Possibile prodotto surgelato" : ""),
     producer: "",
     vintage: "",
@@ -404,6 +405,37 @@ function kindLabel(kind: MenuKind) {
 
 function allergenLabel(icon: string) {
   return ALLERGENS.find((item) => item.icon === icon)?.label ?? icon;
+}
+
+function allergenIconsFromText(value: unknown) {
+  const text = normalizeForSearch(value);
+  const icons = new Set<string>();
+
+  if (
+    /\b(pasta sfoglia|farina|impasto|pizza|focaccia|pinsa|pane|panino|glutine)\b/i.test(
+      text,
+    )
+  ) {
+    icons.add("🌾");
+  }
+
+  if (
+    /\b(mozzarella|bufala|gorgonzola|provolone|grana|parmigiano|pecorino|ovinforth|ovinfort|casizolu|formaggio|ricotta|panna|latte)\b/i.test(
+      text,
+    )
+  ) {
+    icons.add("🥛");
+  }
+
+  if (/\b(uovo|uova)\b/i.test(text)) icons.add("🥚");
+  if (/\b(acciughe?|tonno|salmone|spada|bottarga|pesce)\b/i.test(text)) {
+    icons.add("🐟");
+  }
+  if (/\b(gamberetti?|granchio|crostace[io])\b/i.test(text)) icons.add("🦐");
+  if (/\b(frutti di mare|riccio|mollusch[io])\b/i.test(text)) icons.add("🐚");
+  if (/\b(noci|frutta a guscio|frutta secca)\b/i.test(text)) icons.add("🌰");
+
+  return Array.from(icons);
 }
 
 type ExtraFieldKey = "producer" | "vintage" | "region";
