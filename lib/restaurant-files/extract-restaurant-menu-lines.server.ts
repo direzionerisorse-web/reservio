@@ -582,6 +582,18 @@ function titleFromLeadingMenuDetails(value: unknown): string {
   return name;
 }
 
+function looksLikePizzaDetailRow(value: unknown): boolean {
+  return /\b(pasta sfoglia|pomodoro|mozzarella|bufala|impasto|pizzeria|pizza|pizze)\b/i.test(
+    normalizeForSearch(value),
+  );
+}
+
+function looksLikeSweetPizzaRow(value: unknown): boolean {
+  return /\b(nutella|cioccolato|crema|dolce pizza|pizza dolce)\b/i.test(
+    normalizeForSearch(value),
+  );
+}
+
 function normalizePairedMenuRows(args: {
   detailRow: string;
   titleRow: string;
@@ -596,9 +608,17 @@ function normalizePairedMenuRows(args: {
     return { item: null, sectionTitle: args.currentSectionTitle };
   }
 
-  const sectionTitle =
-    title?.sectionTitle || embeddedSection?.title || args.currentSectionTitle;
   const name = title?.name || leadingName;
+  const pizzaContext =
+    args.currentSectionTitle === "Pizzeria" ||
+    title?.sectionTitle === "Pizzeria" ||
+    looksLikePizzaDetailRow(args.detailRow);
+  const sweetPizza = looksLikeSweetPizzaRow(`${name} ${args.detailRow}`);
+  const sectionTitle = sweetPizza
+    ? "Dessert"
+    : pizzaContext
+      ? "Pizzeria"
+      : title?.sectionTitle || embeddedSection?.title || args.currentSectionTitle;
 
   if (!looksLikeMenuName(name, sectionTitle, price)) {
     return { item: null, sectionTitle };
