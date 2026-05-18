@@ -50,6 +50,11 @@ function messageForDraft(draft: RestaurantMenuDraft | null) {
   return "La carta è salvata. Puoi prepararla per la pubblicazione.";
 }
 
+function saveLabelForDraft(draft: RestaurantMenuDraft | null) {
+  if (draft?.publicationStatus === "published") return "Salva modifiche";
+  return "Salva bozza";
+}
+
 function actionLabelForDraft(draft: RestaurantMenuDraft | null) {
   if (draft?.publicationStatus === "ready" || draft?.publicationStatus === "paused") {
     return "Pubblica carta";
@@ -100,6 +105,7 @@ export function MenuImportBottomBar({
 
   const effectiveMessage = publishMessage || internalMessage || messageForDraft(storedDraft);
   const effectiveActionLabel = publishActionLabel || actionLabelForDraft(storedDraft);
+  const effectiveSaveLabel = saveLabelForDraft(storedDraft);
   const effectiveShowBackToMenus = showBackToMenus ?? storedDraft?.publicationStatus === "published";
   const effectiveShowPublishAction =
     showPublishAction ?? Boolean(storedDraft?.id && storedDraft.publicationStatus !== "published");
@@ -229,7 +235,7 @@ export function MenuImportBottomBar({
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
-              {saveBusy ? "Salvo..." : "Salva bozza"}
+              {saveBusy ? "Salvo..." : effectiveSaveLabel}
             </button>
             {effectiveShowPublishAction ? (
               <button
