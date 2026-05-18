@@ -50,6 +50,10 @@ type EventMenuImportDraft = {
   missingFields?: string[];
   warnings?: string[];
   items?: string[];
+  sections?: Array<{
+    title?: string;
+    items?: string[];
+  }>;
 };
 
 type EventMenuReviewPageInstruction = {
@@ -111,6 +115,23 @@ type EventMenuImportUploaderProps = {
 
 type RestaurantMenuImportDestination = "public-card" | "new-card" | "draft-only";
 
+type RestaurantMenuReadablePreviewSection = {
+  title: string;
+  items: string[];
+};
+
+type RestaurantMenuReviewCandidate = {
+  title?: string;
+  previewItems?: unknown[];
+  missingFields?: unknown[];
+  warnings?: unknown[];
+};
+
+type RestaurantMenuReviewPayload = {
+  candidates?: RestaurantMenuReviewCandidate[];
+  warnings?: unknown[];
+};
+
 function safeText(value: unknown) {
   return String(value || "").trim();
 }
@@ -156,14 +177,109 @@ function confidenceLabel(value: unknown) {
   return "da verificare";
 }
 
+function readRestaurantReviewPayload(value: unknown): RestaurantMenuReviewPayload | null {
+  if (!value || typeof value !== "object") return null;
+  const payload = value as RestaurantMenuReviewPayload;
+  return Array.isArray(payload.candidates) || Array.isArray(payload.warnings)
+    ? payload
+    : null;
+}
+
+function uniquePreviewItems(values: unknown[], max = 14) {
+  const seen = new Set<string>();
+  const output: string[] = [];
+
+  for (const value of values) {
+    const item = safeText(value);
+    const key = item.toLowerCase();
+    if (!item || seen.has(key)) continue;
+    seen.add(key);
+    output.push(item);
+    if (output.length >= max) break;
+  }
+
+  return output;
+}
+
+function buildRestaurantReadablePreview(
+  result: EventMenuImportApiResponse,
+): {
+  sections: RestaurantMenuReadablePreviewSection[];
+  missing: string[];
+  warnings: string[];
+  shouldShowCheckNote: boolean;
+} {
+  const draft = result.draft ?? null;
+  const payload = readRestaurantReviewPayload(result.reviewPage?.payload);
+  const sectionsFromDraft = Array.isArray(draft?.sections)
+    ? draft.sections
+        .map((section) => ({
+          title: safeText(section.title) || "Voci lette",
+          items: uniquePreviewItems(section.items ?? [], 8),
+        }))
+        .filter((section) => section.items.length > 0)
+        .slice(0, 4)
+    : [];
+
+  const sectionsFromPayload =
+    !sectionsFromDraft.length && Array.isArray(payload?.candidates)
+      ? payload.candidates
+          .map((candidate) => ({
+            title: safeText(candidate.title) || "Voci lette",
+            items: uniquePreviewItems(candidate.previewItems ?? [], 8),
+          }))
+          .filter((section) => section.items.length > 0)
+          .slice(0, 4)
+      : [];
+
+  const fallbackItems =
+    !sectionsFromDraft.length && !sectionsFromPayload.length
+      ? uniquePreviewItems(draft?.items ?? [], 12)
+      : [];
+
+  const sections = sectionsFromDraft.length
+    ? sectionsFromDraft
+    : sectionsFromPayload.length
+      ? sectionsFromPayload
+      : fallbackItems.length
+        ? [{ title: "Voci lette", items: fallbackItems }]
+        : [];
+
+  const candidateMissing =
+    payload?.candidates?.flatMap((candidate) => candidate.missingFields ?? []) ?? [];
+  const candidateWarnings =
+    payload?.candidates?.flatMap((candidate) => candidate.warnings ?? []) ?? [];
+  const missing = uniquePreviewItems(
+    [...(draft?.missingFields ?? []), ...candidateMissing],
+    6,
+  );
+  const warnings = uniquePreviewItems(
+    [
+      ...(draft?.warnings ?? []),
+      ...(result.review?.warnings ?? []),
+      ...(payload?.warnings ?? []),
+      ...candidateWarnings,
+    ],
+    6,
+  );
+  const shouldShowCheckNote =
+    result.classification?.confidence === "low" ||
+    missing.length > 0 ||
+    warnings.length > 0;
+
+  return { sections, missing, warnings, shouldShowCheckNote };
+}
+
 function RestaurantMenuImportDestinationCard({
   fileName,
+  preview,
   instruction,
   onOpenReview,
   onKeepDraft,
   onDiscard,
 }: {
   fileName: string;
+  preview: ReturnType<typeof buildRestaurantReadablePreview>;
   instruction: EventMenuReviewPageInstruction;
   onOpenReview: (destination: RestaurantMenuImportDestination) => void;
   onKeepDraft: () => void;
@@ -187,11 +303,61 @@ function RestaurantMenuImportDestinationCard({
           </h3>
 
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-            Ho preparato una bozza da controllare. Prima di salvarla o usarla
-            nella carta, scegli cosa vuoi farne.
+            {preview.sections.length
+              ? "Ho trovato queste voci da controllare."
+              : "Non ho trovato voci menu leggibili. Prova con un PDF più pulito, un Excel o una foto più nitida."}
           </p>
         </div>
       </div>
+
+      {preview.sections.length ? (
+        <div className="mt-4 rounded-xl border border-white/[0.08] bg-black/18 p-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-sm font-semibold text-slate-100">
+              Prime voci lette
+            </div>
+            {preview.shouldShowCheckNote ? (
+              <div className="inline-flex w-fit rounded-full bg-amber-300/10 px-2.5 py-1 text-xs font-semibold text-amber-100 ring-1 ring-amber-300/16">
+                Da ricontrollare
+              </div>
+            ) : null}
+          </div>
+
+          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+            {preview.sections.map((section) => (
+              <div
+                key={`${section.title}:${section.items.slice(0, 2).join("|")}`}
+                className="rounded-lg border border-white/[0.07] bg-white/[0.025] p-3"
+              >
+                <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                  {section.title}
+                </div>
+                <ul className="mt-2 space-y-1.5 text-sm text-slate-300">
+                  {section.items.slice(0, 6).map((item, index) => (
+                    <li key={`${item}:${index}`} className="flex gap-2">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-200/80" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          {preview.missing.length ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {preview.missing.slice(0, 5).map((field) => (
+                <span
+                  key={field}
+                  className="rounded-full bg-amber-200/10 px-2.5 py-1 text-xs text-amber-50 ring-1 ring-amber-200/15"
+                >
+                  {field}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         <button
@@ -829,6 +995,7 @@ export function EventMenuImportUploader({
       {restaurantContext && result && restaurantReviewInstruction ? (
         <RestaurantMenuImportDestinationCard
           fileName={safeText(result.parsed?.fileName) || safeText(selectedFile?.name)}
+          preview={buildRestaurantReadablePreview(result)}
           instruction={restaurantReviewInstruction}
           onOpenReview={openRestaurantReview}
           onKeepDraft={() => openRestaurantReview("draft-only")}
