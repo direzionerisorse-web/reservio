@@ -72,15 +72,15 @@ const ALLERGENS = [
 ];
 
 const KIND_OPTIONS: Array<{ value: MenuKind; label: string; icon: typeof UtensilsCrossed }> = [
-  { value: "food", label: "Del locale", icon: UtensilsCrossed },
-  { value: "tasting", label: "Degustazione", icon: Star },
-  { value: "daily", label: "Del giorno", icon: CalendarDays },
+  { value: "food", label: "Carta principale", icon: UtensilsCrossed },
+  { value: "tasting", label: "Menu degustazione", icon: Star },
+  { value: "daily", label: "Menu del giorno", icon: CalendarDays },
   { value: "wine", label: "Carta vini", icon: Wine },
   { value: "cocktail", label: "Cocktail", icon: GlassWater },
   { value: "beverage", label: "Bevande", icon: GlassWater },
   { value: "dessert", label: "Dessert", icon: FileText },
   { value: "price_list", label: "Listino", icon: ClipboardList },
-  { value: "custom", label: "Personalizzato", icon: PenLine },
+  { value: "custom", label: "Sezione personalizzata", icon: PenLine },
 ];
 
 const EMPTY_ITEM: Omit<MenuItem, "id"> = {
@@ -670,16 +670,22 @@ export default function RestaurantMenuImportReviewPage() {
                     {draft.logoImage ? <button type="button" onClick={() => updateDraft({ logoImage: "" })} className="mt-2 text-xs font-semibold text-stone-400 underline decoration-stone-600 underline-offset-4 hover:text-stone-100">Rimuovi logo</button> : null}
                   </div>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {KIND_OPTIONS.map((option) => {
-                    const Icon = option.icon;
-                    const active = draft.kind === option.value;
-                    return (
-                      <button key={option.value} type="button" onClick={() => changeKind(option.value)} className={["inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition", active ? "bg-stone-100 text-stone-950 ring-stone-100" : "bg-[#242421] text-stone-300 ring-stone-700 hover:bg-[#302f2b]"].join(" ")}>
-                        <Icon className="h-3.5 w-3.5" />{option.label}
-                      </button>
-                    );
-                  })}
+                <div className="mt-4 rounded-2xl border border-indigo-300/20 bg-indigo-300/[0.07] p-4">
+                  <div className="text-sm font-bold text-indigo-50">Cosa stai aggiungendo?</div>
+                  <p className="mt-1 text-sm leading-6 text-indigo-50/80">
+                    Scegli se queste voci fanno parte della carta principale o di una sezione specifica.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {KIND_OPTIONS.map((option) => {
+                      const Icon = option.icon;
+                      const active = draft.kind === option.value;
+                      return (
+                        <button key={option.value} type="button" onClick={() => changeKind(option.value)} className={["inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition", active ? "bg-indigo-200 text-indigo-950 ring-indigo-100" : "bg-[#242421] text-stone-300 ring-stone-700 hover:bg-[#302f2b]"].join(" ")}>
+                          <Icon className="h-3.5 w-3.5" />{option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </section>
 
@@ -690,7 +696,7 @@ export default function RestaurantMenuImportReviewPage() {
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-800 pb-4">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-100 text-sm font-semibold text-stone-950">{sectionIndex + 1}</div>
-                      <input value={section.title} onChange={(event) => updateSection(section.id, event.target.value)} className={`min-w-0 flex-1 text-base ${FIELD_STRONG_CLASS}`} aria-label={sectionLabel} />
+                      <input value={section.title} onChange={(event) => updateSection(section.id, event.target.value)} className={`min-w-0 flex-1 text-base ${FIELD_STRONG_CLASS}`} aria-label="Nome sezione" />
                     </div>
                     <div className="flex gap-2">
                       <button type="button" onClick={() => openAddItem(section.id)} className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"><Plus className="h-4 w-4" />{itemLabel}</button>
@@ -708,9 +714,10 @@ export default function RestaurantMenuImportReviewPage() {
 
               {showSectionForm ? (
                 <section className="rounded-2xl border border-stone-800 bg-[#151512] p-4">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <input value={newSectionTitle} onChange={(event) => setNewSectionTitle(event.target.value)} placeholder={`${sectionLabel}: ${defaultSectionTitle(draft.kind)}`} className={`min-w-0 flex-1 ${FIELD_STRONG_CLASS}`} />
-                    <button type="button" onClick={addSection} className="rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 hover:bg-white">Aggiungi</button>
+                  <label className="block text-sm font-semibold text-stone-300">Nome sezione</label>
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <input value={newSectionTitle} onChange={(event) => setNewSectionTitle(event.target.value)} placeholder="Esempio: Pizze, Cocktail, Menu del giorno" className={`min-w-0 flex-1 ${FIELD_STRONG_CLASS}`} />
+                    <button type="button" onClick={addSection} className="rounded-lg bg-sky-300 px-4 py-2 text-sm font-bold text-sky-950 hover:bg-sky-200">Aggiungi sezione</button>
                     <button type="button" onClick={() => { setShowSectionForm(false); setNewSectionTitle(""); }} className="rounded-lg bg-[#242421] px-4 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]">Annulla</button>
                   </div>
                 </section>
