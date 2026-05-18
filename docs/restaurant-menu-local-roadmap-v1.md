@@ -129,6 +129,7 @@ Stato: chiuso operativo V1.
 
 Commit:
 - `229feed` fix(menu): keep pizza import service rows
+- `9b44a6e` fix(menu): treat import info rows as informational
 
 Comportamento:
 - righe informative dei PDF pizze non vengono confuse con pizze;
@@ -136,6 +137,9 @@ Comportamento:
 - servizio/coperto resta in `Servizio e informazioni`;
 - legenda allergeni resta in `Informazioni allergeni`;
 - tutto resta modificabile in review come contenuto di carta.
+- le sezioni informative non pesano come voci senza prezzo/allergeni/descrizione;
+- la UI della review mostra `Info` sulle righe informative senza prezzo;
+- gli hint troppo generici sono stati ridotti per non spostare ingredienti in sezioni sbagliate.
 
 Confine:
 - non e Archivio piatti;
@@ -182,6 +186,8 @@ Limiti:
 ### 3. N.menu.local.items-library.1
 Archivio piatti / Archivio voci menu.
 
+Stato: prossimo step progettuale da aprire, senza migration immediata.
+
 Idea:
 WePAX non deve trattare ogni vecchio PDF, Word, Excel o foto come una nuova carta. Deve poter trasformare le singole voci in elementi riutilizzabili.
 
@@ -222,7 +228,45 @@ Funzioni future:
 - prezzi e allergeni sempre controllabili prima della pubblicazione.
 
 Decisione operativa:
-questo step e strutturale futuro e non va infilato ora se richiede DB, API o migration.
+questo step e strutturale e va aperto prima come disegno V1.1, non come migration immediata.
+
+Ricognizione repo 2026-05-18:
+- esiste una vecchia tabella `menu_items` nei tipi Supabase, con campi essenziali `name`, `category`, `price`, `difficulty`, `prep_time_minutes`, `restaurant_id`;
+- `menu_items` non e sufficiente come Archivio piatti moderno: mancano sorgente file, descrizione cliente/interna, allergeni suggeriti/confermati, stato revisione, uso in carte/eventi, immagini, audit e collegamento a `restaurant_menus`;
+- il Menu del Locale V1 reale continua a usare `restaurant_menus.sections` JSONB;
+- il bridge riordini reale esistente e `restaurant_reorder_item_candidates`, generato dalle sezioni della carta.
+
+Principio V1.1 consigliato:
+- non toccare subito `restaurant_menus.sections`;
+- non riusare `menu_items` come archivio piatti senza audit/migration dedicata;
+- progettare una tabella futura tenant-first, per esempio `restaurant_menu_items`, solo quando si decide lo step schema;
+- import da file deve poter alimentare prima la review carta, poi in futuro l'Archivio piatti dopo conferma.
+
+Campi minimi futuri candidati:
+- `id`;
+- `restaurant_id`;
+- `name`;
+- `category`;
+- `description_customer`;
+- `description_internal`;
+- `price_label` o `price_amount`;
+- `allergens_suggested`;
+- `allergens_confirmed`;
+- `status`: `to_review`, `ready`, `published`, `hidden`, `archived`;
+- `source_file_id`;
+- `source_menu_id`;
+- `source_section_title`;
+- `uses`: carta pubblica, eventi, preventivi, menu del giorno, degustazione;
+- `image_url` o collegamento futuro a `restaurant_files`;
+- `created_by`, `created_at`, `updated_at`, `archived_at`.
+
+UX minima futura:
+- vista "Archivio piatti" dentro `/admin/menu`;
+- filtri per categoria/stato;
+- ricerca voce;
+- selezione multipla;
+- azioni: aggiungi alla carta pubblica, aggiungi a sezione, usa in menu eventi/preventivo;
+- ogni prezzo/allergene resta controllabile prima della pubblicazione.
 
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.

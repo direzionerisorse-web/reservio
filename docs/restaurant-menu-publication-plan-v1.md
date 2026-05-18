@@ -167,6 +167,7 @@ Stato: chiuso operativo V1.
 
 Commit:
 - `229feed` fix(menu): keep pizza import service rows
+- `9b44a6e` fix(menu): treat import info rows as informational
 
 Risultato:
 - supplementi, impasti e aggiunte non vengono persi;
@@ -174,6 +175,9 @@ Risultato:
 - servizio/coperto viene raccolto in `Servizio e informazioni`;
 - legenda allergeni viene raccolta in `Informazioni allergeni`;
 - queste informazioni restano modificabili nella review;
+- la review tratta queste sezioni come contenuto informativo, non come voci vendibili con prezzo mancante;
+- la checklist pubblicazione non usa le sezioni informative per segnalare prezzi/allergeni/descrizioni mancanti;
+- gli hint di sezione sono stati ristretti per non scambiare ingredienti per categorie;
 - nessuna nuova API, migration o dipendenza.
 
 Limiti:
@@ -221,6 +225,8 @@ Limiti:
 ### 3. N.menu.local.items-library.1
 Archivio piatti / Archivio voci menu.
 
+Stato: prossimo step progettuale, senza migration immediata.
+
 Idea:
 WePAX non deve trattare ogni vecchio PDF, Word, Excel o foto come una nuova carta. Deve poter trasformare le singole voci in elementi riutilizzabili.
 
@@ -261,7 +267,18 @@ Funzioni future:
 - prezzi e allergeni sempre controllabili prima della pubblicazione.
 
 Decisione operativa:
-questo step e strutturale futuro e non va infilato ora se richiede DB, API o migration.
+questo step e strutturale e va progettato prima di aprire schema o runtime.
+
+Nota repo:
+- la vecchia tabella `menu_items` non e automaticamente il nuovo Archivio piatti;
+- il modello V1 reale resta `restaurant_menus.sections` JSONB;
+- l'Archivio piatti futuro dovra essere separato, tenant-first e collegabile alle carte esistenti senza duplicare logica pubblicazione.
+
+Regole future:
+- gli allergeni suggeriti non sono allergeni confermati;
+- una voce importata non diventa pubblica senza revisione;
+- una voce in Archivio non implica presenza nella carta pubblica;
+- ogni uso in carta, evento o preventivo deve essere tracciabile.
 
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.

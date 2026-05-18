@@ -233,6 +233,7 @@ Hardening leggero della lettura PDF grafici.
 
 Commit:
 - `229feed` fix(menu): keep pizza import service rows
+- `9b44a6e` fix(menu): treat import info rows as informational
 
 Risultato reale:
 - le righe informative dei PDF pizze non vengono confuse con pizze;
@@ -240,6 +241,9 @@ Risultato reale:
 - servizio e coperto restano recuperabili nella sezione `Servizio e informazioni`;
 - la legenda allergeni resta recuperabile nella sezione `Informazioni allergeni`;
 - le voci principali restano separate dalle righe informative;
+- le sezioni informative non vengono piu contate come voci problematiche senza prezzo/allergeni/descrizione;
+- la review mostra le righe informative senza badge forte `Prezzo mancante`;
+- gli hint troppo larghi come `formaggi` o `dolce` non spostano piu ingredienti dentro sezioni sbagliate;
 - nessuna nuova API, DB, migration o dipendenza.
 
 Regola:
@@ -288,6 +292,8 @@ Regola:
 ### 3. N.menu.local.items-library.1
 Archivio piatti / Archivio voci menu.
 
+Stato: prossimo step progettuale, non ancora implementazione runtime.
+
 Idea:
 WePAX non deve trattare ogni vecchio PDF, Word, Excel o foto come una nuova carta. Deve poter trasformare le singole voci in elementi riutilizzabili.
 
@@ -328,7 +334,21 @@ Funzioni future:
 - prezzi e allergeni sempre controllabili prima della pubblicazione.
 
 Decisione operativa:
-questo step e strutturale futuro e non va infilato ora se richiede DB, API o migration.
+questo step e strutturale e va aperto con progettazione V1.1 prima di ogni migration.
+
+Ricognizione utile:
+- esiste `menu_items` nello schema storico, ma e troppo povera per l'Archivio piatti moderno;
+- non riusare `menu_items` senza audit separato;
+- V1 resta `restaurant_menus.sections` JSONB;
+- Archivio piatti futuro dovra essere tenant-first, fail-closed e collegabile a `restaurant_files`, `restaurant_menus`, Menu Eventi, preventivi e riordini.
+
+Output atteso dello step:
+- decisione schema V1.1;
+- confine con `restaurant_menus.sections`;
+- flusso "dalla review alla libreria";
+- regole allergeni suggeriti vs confermati;
+- UX minima admin;
+- nessuna migration finche lo schema non e approvato.
 
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
