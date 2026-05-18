@@ -1,6 +1,6 @@
 # Menu del Locale / Admin Menu V1
 
-## Stato Reale 2026-05-17
+## Stato Reale 2026-05-18
 - Roadmap `N.menu.local.roadmap.1` aggiornata sul runtime reale del repo, non su una bozza teorica.
 - Step `N.menu.local.types.1` chiuso: tipi e normalizzatori condivisi per Menu del Locale creati e collegati a API, lista admin e review.
 - Step `N.menu.local.api.hardening.1` chiuso: route dettaglio `/api/admin/menu/[id]`, modifica parziale, archiviazione soft e guard pubblicazione tenant-safe.
@@ -17,6 +17,7 @@
 - Step `N.menu.local.public.stable_url.1` chiuso verde: link stabile `/r/[restaurantSlug]/menu` per QR fisici e materiali stampati.
 - Step `N.menu.local.public.qr.1` chiuso verde: QR SVG solo lato admin, scaricabile e puntato al link stabile `/r/[restaurantSlug]/menu`.
 - Sviluppo futuro stabile aggiunto: `N.menu.local.intelligence_layer.1`, Menu Intelligence Layer / Menu del Locale V2, solo roadmap e non implementazione.
+- Nuova sequenza futura stabile aggiunta: guided import, append-section, Archivio piatti / Archivio voci menu e lettura tenant-safe da Nora.
 - Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato modulo definitivamente chiuso: asset pubblici, Nora Menu, Menu Intelligence Layer e ulteriori evoluzioni restano step separati.
 
 ## Runtime reale esistente
@@ -57,123 +58,159 @@ UI admin `/admin/menu` mostra stati `Bozza`, `Pronta`, `Pubblicata`, `Sospesa`, 
 
 Non esistono ancora:
 - modello normalizzato `restaurant_menu_items`;
-- workflow Nora completo che salva nel Menu del Locale dopo conferma.
+- workflow Nora completo che salva nel Menu del Locale dopo conferma;
+- append/merge guidato e dimostrato da file importato verso sezione di una carta esistente.
 
-## Step chiuso verde: N.menu.local.public.ui.2-final
-Nome blocco:
-- Public menu final visual polish.
+## Nuova sequenza operativa Menu del Locale
 
-Commit noto:
-- `4819265e` fix(menu): align public menu header with horizontal logo
+### 1. N.menu.local.import.guided-destination.1
+Flusso guidato prudente dopo upload file.
 
-File modificato:
-- `app/m/[token]/PublicMenuClient.tsx`
+Obiettivo:
+quando il ristoratore carica un PDF, Word, Excel, foto o vecchio listino, WePAX deve chiedere cosa vuole farne.
 
-Risultato:
-- UI pubblica menu approvata;
-- header compatto;
-- logo orizzontale in alto e nome locale proporzionato;
-- barra categorie cliccabile e sticky;
-- corpo menu leggibile;
-- menu visibile subito;
-- stile ristorante contemporaneo;
-- layout mobile leggibile;
-- categorie cliccabili funzionanti.
+Esempio UI futura:
 
-Conferme funzionali:
-- niente QR nella pagina cliente;
-- niente token o dati tecnici visibili al cliente;
-- bottone `Prenota un tavolo` verso `/r/[slug]`;
-- token non valido con `Carta non disponibile`.
+```txt
+Hai caricato: PIZZE.pdf
 
-## Step chiuso verde: N.menu.local.public.ui.whatsapp.1
-Nome blocco:
-- Azione WhatsApp nella pagina pubblica Menu del Locale.
+Cosa vuoi farne?
+```
 
-Commit noto:
-- `0dbb6a76` feat(menu): add whatsapp action to public menu
+Azioni:
+- Aggiungi alla carta pubblica;
+- Crea una nuova carta;
+- Tieni solo come bozza;
+- Scarta file.
 
-File modificato:
-- `app/m/[token]/PublicMenuClient.tsx`
+Regola:
+non promettere ancora merge automatico se non e stato implementato. Usare copy prudente tipo:
 
-Risultato:
-- nella pagina pubblica `/m/[token]` e stato aggiunto il pulsante `WhatsApp` accanto a `Chiama`, `Scrivici` e `Prenota un tavolo`;
-- il numero usato e `restaurant.phone`, gia presente nel payload pubblico;
-- il link WhatsApp viene costruito con numero pulito per `wa.me`;
-- se il numero non e utilizzabile, il pulsante non viene mostrato;
-- messaggio precompilato: `Buongiorno, vi scrivo dal menu online.`;
-- nessuna modifica API;
-- nessuna modifica alla pagina admin;
-- nessun QR nella pagina cliente;
-- nessuna `Copia link` nella pagina cliente;
-- nessun dato tecnico visibile al cliente;
-- UI pubblica rimane compatta e coerente.
+```txt
+Apri revisione per controllare le voci e prepararle per la carta.
+```
 
-## Step chiuso verde: N.menu.local.public.admin_ui.2
-Nome blocco:
-- Strumenti admin per usare la carta pubblicata.
+Non usare:
 
-Commit noto:
-- `6184a194` feat(menu): add admin public link tools
+```txt
+Le voci saranno aggiunte automaticamente alla carta pubblica
+```
 
-File modificato:
-- `app/admin/menu/page.tsx`
+finche `N.menu.local.import.append-section.1` non e chiuso davvero.
 
-Risultato:
-- se la carta e pubblicata e ha link pronto, l'admin vede `Carta pubblica pronta`;
-- l'admin vede il percorso pubblico `/m/[token]`;
-- pulsante `Apri carta pubblica` disponibile solo lato admin;
-- pulsante `Copia link` disponibile solo lato admin;
-- se la carta e pubblicata ma il link non e pronto, compare `Link pubblico non pronto: rigenera il link.`;
-- nessun QR in questo step;
-- nessuna modifica alla pagina cliente;
-- nessuna nuova API.
+### 2. N.menu.local.import.append-section.1
+Aggiunta reale delle voci importate dentro una sezione della carta esistente.
 
-## Step chiuso verde: N.menu.local.public.stable_url.1
-Nome blocco:
-- Link stabile pubblico del Menu del Locale.
+Caso reale:
 
-Commit noto:
-- `175c050` fix(menu): allow stable public menu slug source
+```txt
+PDF Pizze caricato
+↓
+scelta carta pubblica esistente
+↓
+scelta sezione Pizze
+↓
+revisione voci
+↓
+PATCH carta esistente se sufficiente
+↓
+Voci salvate nella sezione Pizze. La carta pubblica e aggiornata.
+```
 
-File consolidati:
-- `app/api/public/restaurants/[slug]/menu/route.ts`;
-- `app/r/[slug]/menu/page.tsx`;
-- `app/m/[token]/PublicMenuClient.tsx`.
+Regola:
+prima verificare se basta la PATCH esistente di `/api/admin/menu/[id]`. Non creare nuove API se non servono. Non fingere merge se non e reale.
 
-Risultato:
-- `/r/[restaurantSlug]/menu` apre la carta pubblicata valida del ristorante;
-- se non esiste carta pubblicata valida, mostra `Carta non disponibile`;
-- il token non viene esposto nel testo visibile al cliente;
-- se il ristorante non esiste o non e pubblico, fail-closed;
-- se ci sono piu carte pubblicate, la V1 sceglie la piu recente ordinando per `published_at desc`, `updated_at desc`;
-- il QR fisico punta al link stabile `/r/[restaurantSlug]/menu`, non direttamente a `/m/[publicToken]`.
+### 3. N.menu.local.items-library.1
+Archivio piatti / Archivio voci menu.
 
-## Step chiuso verde: N.menu.local.public.qr.1
-Nome blocco:
-- QR fisico del Menu del Locale lato admin.
+Idea:
+WePAX non deve trattare ogni vecchio PDF, Word, Excel o foto come una nuova carta. Deve poter trasformare le singole voci in elementi riutilizzabili.
 
-Commit noti:
-- `a056415` feat(menu): add stable qr svg helper
-- `8c1ad96` fix(menu): keep qr function patterns intact
-- `0b916f2` feat(menu): show stable qr svg in admin menu
+Esempio:
 
-File consolidati:
-- `lib/restaurant-menu/public-menu-qr.ts`;
-- `app/admin/menu/page.tsx`.
+```txt
+Carico PDF Pizze
+↓
+WePAX legge le pizze
+↓
+le voci finiscono in Archivio piatti, categoria Pizze
+↓
+poi il ristoratore puo usarle in carta pubblica, menu eventi, preventivi, menu del giorno o degustazione
+```
 
-Risultato:
-- QR SVG generato solo lato admin;
-- QR visibile nella scheda della carta pubblicata;
-- QR scaricabile come SVG;
-- QR puntato sempre al link stabile `/r/[restaurantSlug]/menu`;
-- nessun uso del link tecnico/revocabile `/m/[publicToken]` come destinazione del QR fisico;
-- nessuna modifica alla pagina cliente;
-- nessuna nuova API;
-- nessuna migration;
-- nessuna dipendenza esterna;
-- deploy verificato su `app.wepax.it/admin/menu`;
-- test runtime: QR visibile, scaricabile e correttamente apribile sul Menu del Locale.
+Linguaggio UI futuro:
+- Archivio piatti;
+- Archivio voci menu;
+- Aggiungi alla carta;
+- Aggiungi alla sezione;
+- Usa in menu del giorno;
+- Usa in menu eventi;
+- Da controllare;
+- Pronta;
+- Pubblicata.
+
+Funzioni future:
+- elenco voci per categoria;
+- filtri per categoria;
+- ricerca piatto;
+- aggiunta manuale voce;
+- import da file verso archivio;
+- selezione multipla;
+- aggiungi alla carta pubblica;
+- aggiungi a menu eventi/preventivi;
+- drag semplice o checkbox;
+- stato voce: da controllare / pronta / pubblicata;
+- prezzi e allergeni sempre controllabili prima della pubblicazione.
+
+Decisione operativa:
+questo step e strutturale futuro e non va infilato ora se richiede DB, API o migration.
+
+### 4. N.menu.local.items-library.nora-read.1
+Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
+
+Nora dovra consultare:
+- nome voce;
+- categoria;
+- descrizione cliente;
+- descrizione interna;
+- prezzo;
+- allergeni suggeriti;
+- allergeni confermati;
+- stato voce: da controllare / pronta / pubblicata;
+- uso: carta pubblica / eventi / preventivi / menu del giorno / degustazione;
+- criticita: prezzo mancante, allergeni non confermati, descrizione assente.
+
+Casi d'uso futuri:
+- `Nora, aggiungimi le pizze alla carta pubblica`;
+- `Nora, prepara un menu del giorno`;
+- `Nora, crea un menu festa da 35 euro`;
+- `Nora, controlla quali voci non hanno prezzo`;
+- `Nora, quali piatti posso usare per un menu bambini?`;
+- `Nora, nascondi questo piatto dalla carta`;
+- `Nora, cambia il prezzo del tagliere`.
+
+Regola fail-closed:
+Nora puo leggere, proporre e preparare. Per azioni sensibili deve chiedere conferma operativa:
+- prezzo;
+- allergeni;
+- pubblicazione;
+- visibilita cliente;
+- eliminazione/nascondi voce;
+- aggiunta alla carta pubblica;
+- uso in preventivi/eventi.
+
+Decisione operativa:
+prima si chiude il binario principale:
+
+```txt
+N.menu.local.import.guided-destination.1
+↓
+N.menu.local.import.append-section.1
+↓
+poi Archivio piatti
+↓
+poi Nora legge Archivio piatti
+```
 
 ## Sviluppo futuro stabile: N.menu.local.intelligence_layer.1
 Nome indicativo:
@@ -328,123 +365,6 @@ Regole vive:
 - Nora non deve dire "salvato" se il salvataggio o l'attach falliscono.
 - Il runtime pubblico non deve esporre `source_file_id`, `source_file_name`, signed URL admin o path storage privati.
 
-## Modello V2 Candidato
-- `restaurant_menu_collections`: collezione/carta del locale.
-- `restaurant_menu_sections`: sezioni ordinate della carta.
-- `restaurant_menu_items`: voci menu e schede piatto vive.
-- `restaurant_menu_item_prices`: prezzi multipli per voce, formato, taglia, calice/bottiglia, pranzo/cena.
-- `restaurant_menu_item_allergens`: allergeni suggeriti e confermati, con stato revisione.
-- `restaurant_menu_item_translations`: traduzioni assistite con stato da controllare/approvata.
-- `restaurant_menu_item_media`: foto reale, migliorata, illustrativa o nessuna foto.
-- `restaurant_menu_item_costs`: food cost stimato, margine stimato e dati utili a Director.
-- `restaurant_menu_imports`: tracciamento import, review, fonte file e stato conferma.
-- `restaurant_menu_publications`: slug, QR, stato pubblicazione, lingue e visibilita.
-- La V2 non deve essere aperta finche la V1 non ha runtime pubblico, QR/link stabile e strategia asset stabili.
-
-## Pubblico Futuro
-- Guida canonica: `docs/restaurant-menu-publication-plan-v1.md`.
-- Link breve tokenizzato e revocabile: `/m/[publicToken]`.
-- Link stabile per QR fisico: `/r/[restaurantSlug]/menu`.
-- Link bello candidato per carte multiple: `/r/[restaurantSlug]/menu/[menuSlug]`.
-- Il pubblico deve vedere solo menu con `publication_status='published'`, niente admin, niente allegati privati, niente bozze.
-- QR fisico gia supportato lato admin sul link stabile; in futuro si potra estendere a carte multiple solo con nuovo step dedicato.
-- Se token/slug inesistente, menu sospeso, non pubblicato o senza voci pubblicabili: fail-closed con pagina gentile e nessun errore tecnico.
-- La rotta admin non deve mai essere link pubblico.
-- La rotta eventi/preventivi non deve mai diventare link Menu del Locale.
-- File sorgenti privati, DOCX, Excel, PDF importati e allegati Nora non diventano mai pubblici automaticamente.
-
-## UI Admin
-- Linguaggio visibile da ristoratore, senza parole tecniche come runtime, payload, parser, debug, canonici, builder, warning, blocker, token o status.
-- Azioni principali consolidate:
-  - importa file;
-  - controlla carta;
-  - salva nella carta del locale;
-  - segna pronta;
-  - pubblica;
-  - sospendi;
-  - rigenera link interno;
-  - apri menu pubblico;
-  - copia link stabile;
-  - scarica QR SVG;
-  - prepara stampa;
-  - usa come base per preventivo;
-  - proponi articoli per riordini.
-- Non mettere funzioni pubbliche finte: distinguere bozza salvata, pronta, pubblicata e sospesa.
-- Stati pubblicazione visibili: Bozza, Pronta, Pubblicata, Sospesa, Archiviata.
-- QR solo lato admin, sulla carta pubblicata con link stabile pronto.
-
-## Flusso Nora
-```txt
-Nora legge file
-↓
-classifica come menu del locale / carta vini / cocktail / eventi / preventivo
-↓
-se menu del locale:
-  propone la revisione in /admin/menu/import-review
-  chiede conferma prima di salvare
-  salva in restaurant_menus
-  collega restaurant_files
-  prepara eventuali candidati riordino
-↓
-se menu eventi:
-  apre /admin/events/menus/import-review
-  salva in restaurant_event_menus
-↓
-se preventivo:
-  apre builder preventivo/event inquiry
-```
-
-Frase Nora ammessa:
-
-```txt
-Questo non sembra un menu eventi: sembra la carta del locale.
-Ti propongo di salvarla nel Menu del Locale.
-```
-
-Card consentite:
-- Apri Menu del Locale
-- Controlla carta
-- Salva nella carta del locale
-- Tieni come listino
-- Usa per preventivo evento
-- Annulla
-
-## Nora Menu V2 futuro
-Richieste future da supportare dentro `N.menu.local.nora.1` e poi nel Menu Intelligence Layer:
-- `Nora, aggiungimi aragosta a 120 euro nel menu`;
-- `Nora, cambiami il prezzo del tagliere`;
-- `Nora, nascondi questo piatto`;
-- `Nora, aggiungi allergeni`;
-- `Nora, aggiorna la descrizione del piatto`;
-- `Nora, prepara un menu festa da 35 euro`.
-
-Regole:
-- non e implementato oggi;
-- non dichiararlo chiuso;
-- non creare step paralleli se basta `N.menu.local.nora.1`;
-- ogni modifica importante al Menu del Locale deve richiedere conferma;
-- se la carta e pubblicata, Nora non deve aggiornare cio che vede il cliente senza conferma esplicita;
-- linguaggio da ristoratore;
-- niente shortcut verso Menu Eventi.
-
-## Interazione Con Eventi E Preventivi
-- Un menu del locale puo essere usato come base per un preventivo evento, ma non diventa automaticamente menu eventi.
-- Un menu eventi puo derivare da una carta del locale, ma deve avere target, condizioni e prezzi coerenti con evento o gruppo.
-- Preventivo cliente e menu operativo restano oggetti diversi.
-- Il bridge quote deve copiare una proposta controllabile, non collegare in modo opaco dati vivi della carta.
-
-## Interazione Con Riordini E Acquisti
-- Il bridge V1 con `restaurant_reorder_item_candidates` e avviato.
-- Le voci riconosciute dalla carta possono diventare candidati per riordino reparto solo dopo conferma/ignora.
-- Non inventare FK verso riordini finche il modello reale dei riordini non viene letto nello step dedicato.
-- Futuro `N.reorders.department_referents.bulk_dispatch.1`: invio/preparazione link a tutti i reparti con referente configurabile. Resta fuori da questo step; utile, ma da fare dopo i blocchi Menu/Nora piu seri.
-
-## Benchmark Prodotto Futuro
-- `N.menu.local.product_benchmark.1`: benchmark Menu Digitale moderno per WePAX.
-- Menumal, ChefLogic e prodotti simili possono ispirare solo pattern e logiche di prodotto: non copiare UI, testi, brand, codice, naming, flussi o struttura visiva.
-- Pattern da considerare: menu aggiornabile in tempo reale, QR menu stabile, link condivisibile, scheda piatto, foto piatti, allergeni strutturati, lingue/traduzioni, sezioni multiple, disponibilita piatti, nascondi/mostra voce, prezzi multipli, varianti, menu stampabile, stagionalita, pranzo/cena/asporto, carta vini, carta cocktail, caffetteria, dessert, menu bambini, food cost, margini e suggerimenti Director.
-- Nora deve poter aiutare con modifiche rapide in linguaggio naturale: cambiare prezzo, nascondere una voce, aggiungere allergeni, proporre traduzione, preparare stampa, aggiornare pubblicazione o QR.
-
 ## Piano V1 Aggiornato
 1. `N.menu.local.roadmap.1`: chiuso con questa roadmap aggiornata sul runtime reale.
 2. `N.menu.local.types.1`: chiuso con tipi e normalizzatori condivisi per `restaurant_menus.sections`.
@@ -461,14 +381,18 @@ Regole:
 13. `N.menu.local.public.admin_ui.2`: chiuso verde con strumenti admin per aprire e copiare il link pubblico della carta pubblicata.
 14. `N.menu.local.public.stable_url.1`: chiuso verde con link stabile `/r/[restaurantSlug]/menu` per QR fisici.
 15. `N.menu.local.public.qr.1`: chiuso verde con QR SVG admin puntato al link stabile.
-16. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
-17. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
-18. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
-19. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
-20. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
+16. `N.menu.local.import.guided-destination.1`: prossimo step consigliato, flusso guidato prudente dopo upload file.
+17. `N.menu.local.import.append-section.1`: aggiunta reale delle voci importate dentro una sezione della carta esistente, se tecnicamente possibile con PATCH esistente.
+18. `N.menu.local.items-library.1`: Archivio piatti / Archivio voci menu come base strutturale futura.
+19. `N.menu.local.items-library.nora-read.1`: Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
+20. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
+21. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
+22. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
+23. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
+24. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- Scegliere tra `N.menu.local.admin.usability.1`, `N.menu.local.public.checklist.2` o `N.menu.local.public.assets.1`.
+- `N.menu.local.import.guided-destination.1`.
 - Non dichiarare chiuso tutto il modulo Menu.
 - Non aprire ancora invio a tutti i reparti.
 - Non toccare Nora o assistant_v7 senza step dedicato.
