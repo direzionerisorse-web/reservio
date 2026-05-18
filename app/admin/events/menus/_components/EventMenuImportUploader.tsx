@@ -109,6 +109,8 @@ type EventMenuImportUploaderProps = {
   context?: "event" | "restaurant";
 };
 
+type RestaurantMenuImportDestination = "public-card" | "new-card" | "draft-only";
+
 function safeText(value: unknown) {
   return String(value || "").trim();
 }
@@ -152,6 +154,118 @@ function confidenceLabel(value: unknown) {
   if (value === "medium") return "media";
   if (value === "low") return "bassa";
   return "da verificare";
+}
+
+function RestaurantMenuImportDestinationCard({
+  fileName,
+  instruction,
+  onOpenReview,
+  onKeepDraft,
+  onDiscard,
+}: {
+  fileName: string;
+  instruction: EventMenuReviewPageInstruction;
+  onOpenReview: (destination: RestaurantMenuImportDestination) => void;
+  onKeepDraft: () => void;
+  onDiscard: () => void;
+}) {
+  const canOpenReview = Boolean(
+    instruction.href && instruction.localStorageKey && instruction.localStorageValue,
+  );
+
+  return (
+    <div className="mt-4 rounded-xl border border-emerald-300/18 bg-emerald-300/[0.055] p-4">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div className="min-w-0">
+          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-100 ring-1 ring-emerald-300/20">
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            File letto
+          </div>
+
+          <h3 className="mt-3 text-lg font-semibold text-slate-50">
+            {fileName || "File importato"}
+          </h3>
+
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+            Ho preparato una bozza da controllare. Prima di salvarla o usarla
+            nella carta, scegli cosa vuoi farne.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        <button
+          type="button"
+          disabled={!canOpenReview}
+          onClick={() => onOpenReview("public-card")}
+          className="rounded-xl border border-emerald-300/18 bg-black/18 p-4 text-left transition hover:bg-emerald-300/[0.08] disabled:cursor-not-allowed disabled:opacity-55"
+        >
+          <div className="text-sm font-semibold text-emerald-100">
+            Aggiungi alla carta pubblica
+          </div>
+          <p className="mt-1 text-xs leading-5 text-slate-400">
+            Apri revisione per controllare le voci e prepararle per la carta.
+          </p>
+        </button>
+
+        <button
+          type="button"
+          disabled={!canOpenReview}
+          onClick={() => onOpenReview("new-card")}
+          className="rounded-xl border border-cyan-300/18 bg-black/18 p-4 text-left transition hover:bg-cyan-300/[0.08] disabled:cursor-not-allowed disabled:opacity-55"
+        >
+          <div className="text-sm font-semibold text-cyan-100">
+            Crea una nuova carta
+          </div>
+          <p className="mt-1 text-xs leading-5 text-slate-400">
+            Apri revisione e salvala come nuova carta.
+          </p>
+        </button>
+
+        <div className="rounded-xl border border-amber-300/18 bg-black/18 p-4">
+          <div className="text-sm font-semibold text-amber-100">
+            Tieni solo come bozza
+          </div>
+          <p className="mt-1 text-xs leading-5 text-slate-400">
+            Tengo questa lettura pronta per la revisione. Puoi aprirla ora
+            oppure scartarla.
+          </p>
+
+          <button
+            type="button"
+            disabled={!canOpenReview}
+            onClick={onKeepDraft}
+            className="mt-3 inline-flex rounded-lg bg-amber-300/12 px-3 py-2 text-xs font-semibold text-amber-100 ring-1 ring-amber-300/22 transition hover:bg-amber-300/18 disabled:cursor-not-allowed disabled:opacity-55"
+          >
+            Apri revisione
+          </button>
+        </div>
+
+        <div className="rounded-xl border border-rose-300/18 bg-black/18 p-4">
+          <div className="text-sm font-semibold text-rose-100">
+            Scarta file
+          </div>
+          <p className="mt-1 text-xs leading-5 text-slate-400">
+            Elimina questa lettura dalla schermata e scegli un altro file.
+          </p>
+
+          <button
+            type="button"
+            onClick={onDiscard}
+            className="mt-3 inline-flex rounded-lg bg-rose-300/12 px-3 py-2 text-xs font-semibold text-rose-100 ring-1 ring-rose-300/22 transition hover:bg-rose-300/18"
+          >
+            Scarta file
+          </button>
+        </div>
+      </div>
+
+      {!canOpenReview ? (
+        <div className="mt-4 rounded-lg border border-amber-300/16 bg-amber-300/[0.055] p-3 text-sm text-amber-50">
+          Revisione non pronta. Riprova a leggere il file.
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function ImportResultCard({
@@ -497,7 +611,53 @@ export function EventMenuImportUploader({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<EventMenuImportApiResponse | null>(null);
+  const [restaurantReviewInstruction, setRestaurantReviewInstruction] =
+    useState<EventMenuReviewPageInstruction | null>(null);
   const restaurantContext = context === "restaurant";
+
+    function resetImportState() {
+    setSelectedFile(null);
+    setResult(null);
+    setRestaurantReviewInstruction(null);
+    setError("");
+    if (inputRef.current) inputRef.current.value = "";
+  }
+
+  function saveReviewInstruction(instruction: EventMenuReviewPageInstruction) {
+    if (
+      !instruction.href ||
+      !instruction.localStorageKey ||
+      !instruction.localStorageValue
+    ) {
+      setError("Revisione non pronta. Riprova a leggere il file.");
+      return false;
+    }
+
+    window.localStorage.setItem(
+      instruction.localStorageKey,
+      instruction.localStorageValue,
+    );
+
+    return true;
+  }
+
+  function openRestaurantReview(destination: RestaurantMenuImportDestination) {
+  const instruction = restaurantReviewInstruction;
+
+  if (!instruction || !saveReviewInstruction(instruction)) return;
+
+  const reviewHref = instruction.href;
+
+  if (!reviewHref) {
+    setError("Revisione non pronta. Riprova a leggere il file.");
+    return;
+  }
+
+  const href = new URL(reviewHref, window.location.origin);
+  href.searchParams.set("destination", destination);
+
+  window.location.href = `${href.pathname}${href.search}`;
+}
 
   async function uploadFile() {
     if (!restaurantId || busy) return;
@@ -510,6 +670,7 @@ export function EventMenuImportUploader({
     setBusy(true);
     setError("");
     setResult(null);
+    setRestaurantReviewInstruction(null);
 
     try {
       const qp = new URLSearchParams();
@@ -554,6 +715,12 @@ export function EventMenuImportUploader({
         instruction.localStorageKey &&
         instruction.localStorageValue
       ) {
+        if (restaurantContext) {
+          setRestaurantReviewInstruction(instruction);
+          setResult(payload);
+          return;
+        }
+
         window.localStorage.setItem(
           instruction.localStorageKey,
           instruction.localStorageValue,
@@ -608,6 +775,7 @@ export function EventMenuImportUploader({
               setSelectedFile(file);
               setError("");
               setResult(null);
+              setRestaurantReviewInstruction(null);
             }}
           />
 
@@ -632,7 +800,7 @@ export function EventMenuImportUploader({
             ) : (
               <ExternalLink className="h-4 w-4" />
             )}
-            {busy ? "Lettura..." : restaurantContext ? "Apri revisione" : "Leggi file"}
+                        {busy ? "Lettura..." : "Leggi file"}
           </button>
         </div>
       </div>
@@ -658,16 +826,20 @@ export function EventMenuImportUploader({
         </div>
       ) : null}
 
-      {result ? (
+      {restaurantContext && result && restaurantReviewInstruction ? (
+        <RestaurantMenuImportDestinationCard
+          fileName={safeText(result.parsed?.fileName) || safeText(selectedFile?.name)}
+          instruction={restaurantReviewInstruction}
+          onOpenReview={openRestaurantReview}
+          onKeepDraft={() => openRestaurantReview("draft-only")}
+          onDiscard={resetImportState}
+        />
+      ) : result ? (
         <ImportResultCard
           result={result}
           restaurantId={restaurantId}
           allowEventSave={!restaurantContext}
-          onSaved={() => {
-            setSelectedFile(null);
-            setResult(null);
-            if (inputRef.current) inputRef.current.value = "";
-          }}
+          onSaved={resetImportState}
         />
       ) : null}
     </section>
