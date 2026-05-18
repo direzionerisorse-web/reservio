@@ -228,6 +228,25 @@ Regola:
 Prossimo hardening tecnico consigliato, separato:
 - `N.menu.local.import.pdf-layout-hardening.1`: migliorare lettura PDF grafici a coordinate, colonne, categorie laterali, nomi in grassetto e ingredienti/prezzi separati.
 
+### 1c. N.menu.local.import.pdf-layout-hardening.1
+Hardening leggero della lettura PDF grafici.
+
+Commit:
+- `229feed` fix(menu): keep pizza import service rows
+
+Risultato reale:
+- le righe informative dei PDF pizze non vengono confuse con pizze;
+- righe come impasti, aggiunte, integrale, multicereale, premium o affumicati restano recuperabili nella sezione `Impasti e aggiunte`;
+- servizio e coperto restano recuperabili nella sezione `Servizio e informazioni`;
+- la legenda allergeni resta recuperabile nella sezione `Informazioni allergeni`;
+- le voci principali restano separate dalle righe informative;
+- nessuna nuova API, DB, migration o dipendenza.
+
+Regola:
+- queste righe non sono rumore da buttare, ma contenuto informativo modificabile dal ristoratore;
+- non sono ancora Archivio piatti o schede voce normalizzate;
+- restano da controllare manualmente prima di salvare/pubblicare.
+
 ### 2. N.menu.local.import.append-section.1
 Aggiunta reale delle voci importate dentro una sezione della carta esistente.
 
@@ -370,14 +389,13 @@ Regole future:
 
 ## Prossimi blocchi possibili
 1. `N.menu.local.import.guided-destination.1` - flusso guidato prudente dopo upload file.
-2. `N.menu.local.import.pdf-layout-hardening.1` - migliorare lettura di PDF grafici/colonne se resta prioritario.
-3. `N.menu.local.items-library.1` - Archivio piatti / Archivio voci menu come base strutturale futura.
-4. `N.menu.local.items-library.nora-read.1` - Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
-5. `N.menu.local.public.checklist.2` - valutare prezzi/allergeni come bloccanti.
-6. `N.menu.local.public.assets.1` - strategia immagini pubbliche piatti/cocktail/vini.
-7. `N.menu.local.nora.1` - Nora salva/modifica il Menu del Locale con conferma.
-8. `N.menu.local.intelligence_layer.1` - progettazione V2 futura.
-9. `N.menu.local.admin.usability.1` - alleggerire visivamente `/admin/menu`.
+2. `N.menu.local.items-library.1` - Archivio piatti / Archivio voci menu come base strutturale futura.
+3. `N.menu.local.items-library.nora-read.1` - Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
+4. `N.menu.local.public.checklist.2` - valutare prezzi/allergeni come bloccanti.
+5. `N.menu.local.public.assets.1` - strategia immagini pubbliche piatti/cocktail/vini.
+6. `N.menu.local.nora.1` - Nora salva/modifica il Menu del Locale con conferma.
+7. `N.menu.local.intelligence_layer.1` - progettazione V2 futura.
+8. `N.menu.local.admin.usability.1` - alleggerire visivamente `/admin/menu`.
 
 ## Fonti esterne riallineate
 Materiali storici consultati e da usare solo se coerenti con il repo reale:

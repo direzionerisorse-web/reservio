@@ -17,7 +17,7 @@
 - Step `N.menu.local.public.stable_url.1` chiuso verde: link stabile `/r/[restaurantSlug]/menu` per QR fisici e materiali stampati.
 - Step `N.menu.local.public.qr.1` chiuso verde: QR SVG solo lato admin, scaricabile e puntato al link stabile `/r/[restaurantSlug]/menu`.
 - Sviluppo futuro stabile aggiunto: `N.menu.local.intelligence_layer.1`, Menu Intelligence Layer / Menu del Locale V2, solo roadmap e non implementazione.
-- Nuova sequenza stabile aggiornata: guided import e append-section chiusi; restano Archivio piatti / Archivio voci menu, lettura tenant-safe da Nora e hardening PDF se prioritario.
+- Nuova sequenza stabile aggiornata: guided import, append-section e primo hardening PDF chiusi; restano Archivio piatti / Archivio voci menu e lettura tenant-safe da Nora.
 - Il Menu del Locale e separato dai Menu Eventi, ma non va ancora dichiarato modulo definitivamente chiuso: asset pubblici, Nora Menu, Menu Intelligence Layer e ulteriori evoluzioni restano step separati.
 
 ## Runtime reale esistente
@@ -119,8 +119,29 @@ Limiti noti:
 - serve sempre revisione manuale prima di salvare o pubblicare.
 
 Prossimo step consigliato:
-- `N.menu.local.import.pdf-layout-hardening.1` se si vuole migliorare ancora la lettura di PDF grafici;
-- oppure passare ad Archivio piatti se la priorita diventa riuso strutturale delle voci.
+- passare ad Archivio piatti se la priorita diventa riuso strutturale delle voci;
+- aprire ulteriori hardening PDF solo davanti a casi reali nuovi e ben circoscritti.
+
+### 1c. N.menu.local.import.pdf-layout-hardening.1
+Hardening leggero della lettura PDF grafici.
+
+Stato: chiuso operativo V1.
+
+Commit:
+- `229feed` fix(menu): keep pizza import service rows
+
+Comportamento:
+- righe informative dei PDF pizze non vengono confuse con pizze;
+- impasti, aggiunte e supplementi restano in `Impasti e aggiunte`;
+- servizio/coperto resta in `Servizio e informazioni`;
+- legenda allergeni resta in `Informazioni allergeni`;
+- tutto resta modificabile in review come contenuto di carta.
+
+Confine:
+- non e Archivio piatti;
+- non e normalizzazione allergeni V2;
+- non introduce schema nuovo;
+- non promette parsing perfetto su tutti i PDF grafici.
 
 ### 2. N.menu.local.import.append-section.1
 Aggiunta reale delle voci importate dentro una sezione della carta esistente.
@@ -422,7 +443,7 @@ Regole vive:
 15. `N.menu.local.public.qr.1`: chiuso verde con QR SVG admin puntato al link stabile.
 16. `N.menu.local.import.guided-destination.1`: prossimo step consigliato, flusso guidato prudente dopo upload file.
 17. `N.menu.local.import.append-section.1`: chiuso operativo V1 con merge su carta esistente via `PATCH /api/admin/menu/[id]`.
-18. `N.menu.local.import.pdf-layout-hardening.1`: opzionale/prioritario se si vuole migliorare ancora PDF grafici a colonne.
+18. `N.menu.local.import.pdf-layout-hardening.1`: chiuso operativo V1 con sezioni informative per impasti, aggiunte, coperto e legenda allergeni.
 19. `N.menu.local.items-library.1`: Archivio piatti / Archivio voci menu come base strutturale futura.
 20. `N.menu.local.items-library.nora-read.1`: Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
 21. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
@@ -432,7 +453,8 @@ Regole vive:
 25. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- scegliere tra `N.menu.local.import.pdf-layout-hardening.1` se il problema principale resta la lettura dei PDF grafici, oppure `N.menu.local.items-library.1` se il problema principale diventa riusare le voci come archivio piatti.
+- `N.menu.local.items-library.1`, se vogliamo trasformare le voci menu in archivio riutilizzabile.
+- Aprire altri hardening PDF solo su casi reali nuovi, senza allargare il parser a tentativi generici.
 - Non dichiarare chiuso tutto il modulo Menu.
 - Non aprire ancora invio a tutti i reparti.
 - Non toccare Nora o assistant_v7 senza step dedicato.
