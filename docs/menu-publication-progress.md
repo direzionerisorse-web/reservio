@@ -442,6 +442,14 @@ Primo uso runtime consigliato:
 - quando si usa una voce in una carta V1, copiarla nello snapshot `restaurant_menus.sections` e registrare anche l'uso in `restaurant_menu_item_usages`;
 - non cambiare automaticamente carte pubblicate senza conferma.
 
+Primo runtime read-only:
+- `GET /api/admin/menu/items`;
+- usa accesso admin Menu tenant-safe;
+- legge solo `restaurant_menu_items` del `restaurant_id` corrente;
+- supporta filtri `q`, `category`, `status`, `availability`, `limit`;
+- output normalizzato e UI-safe;
+- nessuna write action, nessuna pubblicazione, nessuna modifica a `restaurant_menus.sections`.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

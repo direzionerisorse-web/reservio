@@ -344,6 +344,12 @@ Uso V1:
 - import file puo creare voci `to_review`;
 - aggiunta a una carta copia uno snapshot dentro `restaurant_menus.sections` e registra usage.
 
+Runtime read-only V1:
+- `GET /api/admin/menu/items` e la prima API di lettura Archivio piatti;
+- non espone UUID tecnici inutili lato UI oltre agli id necessari per azioni future;
+- non consente modifiche;
+- filtra sempre per tenant via accesso admin Menu.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

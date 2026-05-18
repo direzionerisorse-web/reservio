@@ -381,6 +381,13 @@ Primo runtime consigliato dopo migration:
 - import file crea o propone voci `to_review`;
 - salvataggio in carta crea snapshot e usage.
 
+Primo runtime implementato:
+- `GET /api/admin/menu/items`;
+- normalizzatore `lib/restaurant-menu/restaurant-menu-items-normalize.ts`;
+- route read-only tenant-safe;
+- filtri iniziali: query testuale, categoria, stato, disponibilita e limite;
+- nessuna scrittura e nessuna azione Nora ancora.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 
