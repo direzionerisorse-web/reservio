@@ -6,6 +6,7 @@ import type { RestaurantMenuItem } from "@/lib/restaurant-menu/restaurant-menu-n
 
 type MenuImportItemRowProps = {
   item: RestaurantMenuItem;
+  informational?: boolean;
   allergenLabel: (icon: string) => string;
   onEdit: () => void;
   onRemove: () => void;
@@ -13,11 +14,12 @@ type MenuImportItemRowProps = {
 
 export function MenuImportItemRow({
   item,
+  informational = false,
   allergenLabel,
   onEdit,
   onRemove,
 }: MenuImportItemRowProps) {
-  const hasIssue = !item.price;
+  const hasIssue = !informational && !item.price;
 
   return (
     <div
@@ -62,10 +64,14 @@ export function MenuImportItemRow({
       <div
         className={[
           "whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold",
-          hasIssue ? "bg-amber-100 text-amber-950" : "bg-stone-800 text-stone-100",
+          hasIssue
+            ? "bg-amber-100 text-amber-950"
+            : informational && !item.price
+              ? "bg-emerald-300/10 text-emerald-50"
+              : "bg-stone-800 text-stone-100",
         ].join(" ")}
       >
-        {item.price ? `${item.price} €` : "Prezzo mancante"}
+        {item.price ? `${item.price} €` : informational ? "Info" : "Prezzo mancante"}
       </div>
 
       <div className="ml-auto flex shrink-0 gap-2">

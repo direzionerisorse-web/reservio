@@ -87,6 +87,23 @@ function sectionHasReadableTitle(section: RestaurantMenuSection) {
   return Boolean(restaurantMenuSafeText(section.title, 140));
 }
 
+function isInformationalSection(section: RestaurantMenuSection) {
+  const title = restaurantMenuSafeText(section.title, 140)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return [
+    "impasti e aggiunte",
+    "servizio e informazioni",
+    "informazioni allergeni",
+    "condizioni",
+  ].includes(title);
+}
+
 function buildWarningSummary(menu: RestaurantMenuDraft, sections: RestaurantMenuSection[]) {
   const warnings: string[] = [];
 
@@ -100,12 +117,14 @@ function buildWarningSummary(menu: RestaurantMenuDraft, sections: RestaurantMenu
   let missingPrices = 0;
 
   for (const section of sections) {
+    const informational = isInformationalSection(section);
+
     for (const item of section.items) {
       if (!hasReadableItemName(item)) continue;
-      if (!item.allergens.length) missingAllergens += 1;
+      if (!informational && !item.allergens.length) missingAllergens += 1;
       if (!restaurantMenuSafeText(item.image, 800)) missingPhotos += 1;
-      if (!restaurantMenuSafeText(item.note, 500)) missingDescriptions += 1;
-      if (!restaurantMenuSafeText(item.price, 80)) missingPrices += 1;
+      if (!informational && !restaurantMenuSafeText(item.note, 500)) missingDescriptions += 1;
+      if (!informational && !restaurantMenuSafeText(item.price, 80)) missingPrices += 1;
     }
   }
 

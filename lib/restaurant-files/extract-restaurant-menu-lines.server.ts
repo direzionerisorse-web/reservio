@@ -49,8 +49,6 @@ const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
     hints: [
       "taglieri",
       "tagliere",
-      "salumi",
-      "formaggi",
       "sharing",
       "condivisione",
       "da condividere",
@@ -93,7 +91,7 @@ const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
   },
   {
     title: "Dessert",
-    hints: ["frutta e dessert della casa", "dessert", "dolci", "dolce"],
+    hints: ["frutta e dessert della casa", "dessert", "dolci"],
   },
   {
     title: "Vini",

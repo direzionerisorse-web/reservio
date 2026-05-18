@@ -448,6 +448,15 @@ function normalizedSectionKey(value: unknown) {
   return text;
 }
 
+function isInformationalSectionTitle(value: unknown) {
+  return [
+    "impasti e aggiunte",
+    "servizio e informazioni",
+    "informazioni allergeni",
+    "condizioni",
+  ].includes(normalizeForSearch(value));
+}
+
 function uniqueTexts(values: string[], max = 40) {
   const seen = new Set<string>();
   const output: string[] = [];
@@ -669,7 +678,10 @@ export default function RestaurantMenuImportReviewPage() {
   const sectionLabel = sectionLabelForKind(draft.kind);
   const totalItems = draft.sections.reduce((sum, section) => sum + section.items.length, 0);
   const missingPriceCount = draft.sections.reduce(
-    (sum, section) => sum + section.items.filter((item) => !item.price).length,
+    (sum, section) =>
+      isInformationalSectionTitle(section.title)
+        ? sum
+        : sum + section.items.filter((item) => !item.price).length,
     0,
   );
   const reviewSteps = [
@@ -950,7 +962,7 @@ export default function RestaurantMenuImportReviewPage() {
                   </div>
                   <div className="mt-4 space-y-2">
                     {section.items.map((item) => (
-                      <MenuImportItemRow key={item.id} item={item} allergenLabel={allergenLabel} onEdit={() => openEditItem(section.id, item)} onRemove={() => removeItem(section.id, item.id)} />
+                      <MenuImportItemRow key={item.id} item={item} informational={isInformationalSectionTitle(section.title)} allergenLabel={allergenLabel} onEdit={() => openEditItem(section.id, item)} onRemove={() => removeItem(section.id, item.id)} />
                     ))}
                     <button type="button" onClick={() => openAddItem(section.id)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-stone-700 bg-[#1c1c19] px-3 py-4 text-sm font-semibold text-stone-100 transition hover:bg-[#242421]"><Plus className="h-4 w-4" />Aggiungi {itemLabel}</button>
                   </div>
