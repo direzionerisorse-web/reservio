@@ -296,6 +296,38 @@ Regole future:
 - una voce in Archivio non implica presenza nella carta pubblica;
 - ogni uso in carta, evento o preventivo deve essere tracciabile.
 
+### 3b. N.menu.local.items-db.1
+Archivio voci multi-tenant vero.
+
+Stato: schema proposto, migration da fare solo dopo conferma.
+
+Scelta:
+- `restaurant_menus.sections` resta lo snapshot della carta;
+- `restaurant_menu_items` diventa la fonte riutilizzabile delle schede vive;
+- `restaurant_menu_item_usages` collega una voce a carta, evento, preventivo o QR;
+- `restaurant_menu_item_audit_logs` registra modifiche sensibili e future azioni Nora.
+
+Perche non basta la vecchia `menu_items`:
+- non ha descrizione cliente/interna;
+- non separa allergeni suggeriti e confermati;
+- non traccia fonte file/carta/sezione;
+- non supporta traduzioni, foto, stato revisione, food cost, usi o audit;
+- non e adatta al Menu Intelligence Layer.
+
+Regole schema:
+- ogni tabella ha `restaurant_id`;
+- RLS tenant-first;
+- scrittura limitata a owner/admin/manager;
+- niente shell, SQL libero o azioni Nora senza conferma;
+- output UI sempre da ristoratore;
+- dati pubblici solo da snapshot pubblicati e approvati.
+
+Uso V1:
+- `Aggiungi voce` deve poter aprire una scelta da archivio;
+- pagina dedicata Archivio piatti con tipologie a sinistra e voci a destra;
+- import file puo creare voci `to_review`;
+- aggiunta a una carta copia uno snapshot dentro `restaurant_menus.sections` e registra usage.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

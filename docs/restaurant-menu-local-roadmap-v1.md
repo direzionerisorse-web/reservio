@@ -285,6 +285,86 @@ UX minima futura:
 - azioni: aggiungi alla carta pubblica, aggiungi a sezione, usa in menu eventi/preventivo;
 - ogni prezzo/allergene resta controllabile prima della pubblicazione.
 
+### 3b. N.menu.local.items-db.1
+Archivio voci multi-tenant vero.
+
+Stato: proposta schema da confermare prima di migration.
+
+Repo facts:
+- `restaurant_menus.sections` e il modello V1 reale della carta;
+- `restaurant_reorder_item_candidates` non e archivio piatti, ma ponte verso riordini;
+- `menu_items` storico e insufficiente e non va promosso senza audit;
+- serve un archivio DB proprio per WePAX SaaS, Nora e Director.
+
+Architettura proposta:
+
+```txt
+restaurant_menu_items
+  scheda viva voce/piatto
+
+restaurant_menu_item_usages
+  collega la voce a carte, eventi, preventivi, QR o menu del giorno
+
+restaurant_menu_item_audit_logs
+  registra cambi prezzo, allergeni, pubblicazione, visibilita e future azioni Nora
+
+restaurant_menus.sections
+  resta snapshot editoriale/pubblicabile V1
+```
+
+`restaurant_menu_items` deve contenere almeno:
+- identita: `id`, `restaurant_id`, `name`, `category`, `kind`;
+- descrizioni: `description_customer`, `description_internal`;
+- dati cucina: `ingredients`, `food_cost_amount`;
+- dati cliente: `price_label`, `price_amount`, `currency`;
+- allergeni: `allergens_suggested`, `allergens_confirmed`, `allergens_reviewed_at`, `allergens_reviewed_by`;
+- margini: `margin_amount`, `margin_percent`;
+- media: `photo_mode`, `image_file_id`;
+- workflow: `status`, `source_file_id`, `source_menu_id`, `source_section_title`, `source_item_id`;
+- internazionalizzazione: `translations`;
+- audit base: `created_by`, `updated_by`, `created_at`, `updated_at`, `archived_at`;
+- estensioni: `meta`.
+
+`restaurant_menu_item_usages` deve contenere almeno:
+- `id`, `restaurant_id`, `item_id`;
+- `target_type`, `target_id`;
+- `restaurant_menu_id` se l'uso e in una carta V1;
+- `section_id`, `section_title`, `position`;
+- `visibility`;
+- `snapshot` jsonb della voce usata;
+- audit base.
+
+`restaurant_menu_item_audit_logs` deve contenere almeno:
+- `id`, `restaurant_id`, `item_id`;
+- `action`;
+- `field_name`;
+- `before_value`, `after_value`;
+- `reason`;
+- `created_by`, `created_at`;
+- `source`: `admin`, `import`, `nora`, `director`;
+- `meta`.
+
+Regole tenant/sicurezza:
+- `restaurant_id` obbligatorio su tutte le tabelle;
+- RLS con membership `restaurant_members`;
+- select a membri del ristorante;
+- insert/update/delete solo owner/admin/manager;
+- service_role solo backend controllato;
+- no cross-tenant, no dati pubblici da bozze, fail-closed se manca tenant o permesso.
+
+Regole prodotto:
+- una voce in archivio non e automaticamente pubblica;
+- una voce usata in carta pubblicata non cambia lato cliente senza conferma;
+- allergeni suggeriti non sono allergeni confermati;
+- Nora legge e prepara; prezzo, allergeni, pubblicazione e visibilita cliente richiedono conferma e audit.
+
+Primo runtime consigliato dopo migration:
+- API admin read-only archivio;
+- pagina/tab dedicata `Archivio piatti`;
+- dentro `Aggiungi voce`, azione `Scegli da archivio`;
+- import file crea o propone voci `to_review`;
+- salvataggio in carta crea snapshot e usage.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

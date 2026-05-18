@@ -366,6 +366,66 @@ Output atteso dello step:
 - UX minima admin;
 - nessuna migration finche lo schema non e approvato.
 
+### 3b. N.menu.local.items-db.1
+Archivio voci multi-tenant vero.
+
+Stato: proposta schema da confermare prima di migration.
+
+Decisione tecnica proposta:
+- non riusare la vecchia tabella `menu_items`;
+- mantenere `restaurant_menus.sections` come snapshot editoriale/pubblicabile della carta;
+- creare un archivio DB dedicato per le schede vive;
+- usare una tabella separata per gli utilizzi della voce nelle carte, eventi e preventivi.
+
+Tabelle proposte:
+- `restaurant_menu_items`: scheda viva della voce;
+- `restaurant_menu_item_usages`: dove quella voce viene usata;
+- `restaurant_menu_item_audit_logs`: audit per azioni sensibili e future azioni Nora.
+
+Campi chiave `restaurant_menu_items`:
+- `id`, `restaurant_id`;
+- `name`, `category`, `kind`;
+- `description_customer`, `description_internal`;
+- `ingredients` jsonb;
+- `allergens_suggested` jsonb;
+- `allergens_confirmed` jsonb;
+- `allergens_reviewed_at`, `allergens_reviewed_by`;
+- `price_label`, `price_amount`, `currency`;
+- `food_cost_amount`, `margin_amount`, `margin_percent`;
+- `photo_mode`: `none`, `real`, `enhanced`, `illustrative`;
+- `image_file_id`;
+- `status`: `to_review`, `ready`, `published`, `hidden`, `archived`;
+- `source_file_id`, `source_menu_id`, `source_section_title`, `source_item_id`;
+- `translations` jsonb;
+- `meta` jsonb;
+- `created_by`, `updated_by`, `created_at`, `updated_at`, `archived_at`.
+
+Campi chiave `restaurant_menu_item_usages`:
+- `id`, `restaurant_id`, `item_id`;
+- `target_type`: `restaurant_menu`, `event_menu`, `event_quote`, `daily_menu`, `tasting_menu`, `public_qr`;
+- `target_id`;
+- `restaurant_menu_id`;
+- `section_id`, `section_title`;
+- `position`;
+- `visibility`: `draft`, `visible`, `hidden`, `archived`;
+- `snapshot` jsonb per conservare cosa e stato pubblicato/usato in quel momento;
+- audit base.
+
+Regole:
+- `restaurant_id` obbligatorio ovunque;
+- RLS per membership tenant;
+- scrittura solo owner/admin/manager;
+- nessun accesso cross-tenant;
+- allergeni suggeriti e confermati sempre separati;
+- prezzo, allergeni, pubblicazione e visibilita cliente richiedono audit;
+- Nora puo leggere e preparare, ma le modifiche reali passano da conferma.
+
+Primo uso runtime consigliato:
+- pagina o tab dedicata Archivio piatti, non elenco enorme in `/admin/menu`;
+- dentro `Aggiungi voce`, permettere `Scegli da archivio`;
+- quando si usa una voce in una carta V1, copiarla nello snapshot `restaurant_menus.sections` e registrare anche l'uso in `restaurant_menu_item_usages`;
+- non cambiare automaticamente carte pubblicate senza conferma.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 
