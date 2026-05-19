@@ -369,6 +369,13 @@ Rifinitura UX archivio:
 - distingue allergeni suggeriti da allergeni confermati;
 - il linguaggio resta operativo da ristoratore.
 
+API voce archivio:
+- endpoint dettaglio/modifica `GET/PATCH /api/admin/menu/items/[id]`;
+- patch tenant-safe e solo per ruoli autorizzati;
+- audit per campi sensibili;
+- non aggiorna automaticamente `restaurant_menus.sections`;
+- non implica pubblicazione.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

@@ -471,6 +471,13 @@ Rifinitura lettura archivio:
 - badge separati per allergeni confermati e allergeni suggeriti;
 - prezzo mancante mostrato come dato da controllare, non come errore tecnico.
 
+API dettaglio/modifica voce:
+- `GET /api/admin/menu/items/[id]`;
+- `PATCH /api/admin/menu/items/[id]`;
+- modifica solo la scheda archivio, non le carte pubblicate;
+- audit automatico per prezzo, allergeni, stato e disponibilita;
+- resta vietato usare questa API per pubblicare o cambiare visibilita cliente senza step dedicato.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

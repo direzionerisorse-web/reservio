@@ -408,6 +408,13 @@ Rifinitura UI implementata:
 - prezzo mancante evidenziato come controllo operativo;
 - nessuna azione di modifica ancora.
 
+API modifica voce implementata:
+- `GET /api/admin/menu/items/[id]`;
+- `PATCH /api/admin/menu/items/[id]`;
+- aggiorna campi della scheda archivio;
+- registra audit per prezzo, allergeni, stato e disponibilita;
+- non propaga la modifica alle carte: serve step usage/snapshot separato.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 
