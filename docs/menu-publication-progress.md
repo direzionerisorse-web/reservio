@@ -519,6 +519,8 @@ Rifinitura carta vini:
 - non riscrivere o cancellare dati gia salvati senza uno step esplicito di ricostruzione archivio.
 - il rebuild non puo correggere bene una carta gia salvata con righe sporche: prima va migliorata la lettura import PDF;
 - il parser `wine_list` deve scartare righe che sono solo abbinamenti e tagliare frasi di abbinamento prima del nome.
+- per `wine_list` usare un estrattore dedicato: le righe con prezzo sono voci, le righe senza prezzo sono continuazioni/dettagli o rumore;
+- non usare il parser food generico per creare voci vino da frasi di abbinamento.
 
 Regola:
 - Archivio piatti e carta pubblicabile restano separati;

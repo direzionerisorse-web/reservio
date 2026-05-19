@@ -666,6 +666,142 @@ function shouldSkipWineSegment(value: unknown, name: string) {
   return startsAsPairing && !hasProducer && !hasWineStart;
 }
 
+function stripWinePrice(value: unknown) {
+  return safeText(value, 700)
+    .replace(/€\.?\s*\d{1,4}(?:[,.]\d{1,2})?/giu, "")
+    .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\s*(?:€|euro|eur)\b/giu, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function winePairingStartIndex(value: unknown) {
+  const text = safeText(value, 700);
+  const match = text.match(
+    /\b(?:dall['’]?\s*aperitivo|l['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento|compagno\s+perfetto|destinato|favoloso|sublime|eccezionale|predilige|esalta|consigliato|apprezzato|trova\s+il\s+giusto|carni|salumi|minestre|primi|secondi|antipasti|aperitivi)\b/iu,
+  );
+  return match?.index ?? -1;
+}
+
+function wineDesignationSuffix(value: unknown) {
+  const text = cleanWinePairing(value);
+  const match = text.match(
+    /\b(?:docg?\s*(?:superiore|riserva)?|igt|dop|prosecco\s+superiore|prosecco\s+di\s+cartizze|brut\s+ros[èe]|brut\s+metodo\s+classico|metodo\s+classico|brut|extra\s+dry|champagne|cuv[èe]e)\b[\s\S]*$/iu,
+  );
+  return match && match.index != null
+    ? {
+        name: cleanWinePairing(text.slice(0, match.index)),
+        detail: cleanWinePairing(text.slice(match.index)),
+      }
+    : { name: text, detail: "" };
+}
+
+function normalizeWinePricedRow(row: string, sectionTitle: string): RestaurantMenuLineItem | null {
+  const price = parseMenuPrice(row);
+  if (price == null) return null;
+
+  const withoutPrice = stripWinePrice(row);
+  if (!withoutPrice) return null;
+
+  const pairingIndex = winePairingStartIndex(withoutPrice);
+  const beforePairing = cleanWinePairing(
+    pairingIndex >= 0 ? withoutPrice.slice(0, pairingIndex) : withoutPrice,
+  );
+  const pairing = cleanWinePairing(pairingIndex >= 0 ? withoutPrice.slice(pairingIndex) : "");
+  const producer = wineProducerMatch(beforePairing);
+  const beforeProducer = producer
+    ? cleanWinePairing(beforePairing.slice(0, producer.index))
+    : beforePairing;
+  const afterProducer = producer
+    ? cleanWinePairing(beforePairing.slice(producer.index + producer.length))
+    : "";
+  const nameParts = wineDesignationSuffix(beforeProducer);
+  const name = normalizeWineName(nameParts.name || beforeProducer);
+
+  if (!name || shouldSkipWineSegment(row, name)) return null;
+
+  const details = [
+    producer?.producer ? `Cantina: ${producer.producer}` : "",
+    nameParts.detail ? `Dettagli: ${nameParts.detail}` : "",
+    afterProducer ? `Uvaggio/zona: ${afterProducer}` : "",
+    pairing ? `Abbinamento: ${pairing}` : "",
+  ].filter(Boolean);
+  const raw = safeText(
+    [name, details.length ? `- ${details.join("; ")}` : "", `${price.toFixed(2).replace(".", ",")} €`]
+      .filter(Boolean)
+      .join(" "),
+    900,
+  );
+
+  return {
+    sectionTitle,
+    name,
+    price,
+    allergens: collectAllergens(row),
+    frozen: false,
+    raw,
+  };
+}
+
+function looksLikeWineContinuation(row: string) {
+  const text = normalizeForSearch(row);
+  if (!text || parseMenuPrice(row) != null || detectSectionTitle(row, { documentKind: "wine_list" })) {
+    return false;
+  }
+
+  return (
+    /^(con|per|dall|all|ai|alle|agli|ottimo|ottima|indicato|indicata|ideale|si abbina|si sposa|carni|salumi|minestre|primi|secondi|antipasti|aperitivi|formaggi|grigliate|pesce|aragosta|crostacei)\b/i.test(
+      text,
+    ) ||
+    text.split(" ").length <= 5
+  );
+}
+
+function extractWineListLineDetailsFromRows(
+  rows: string[],
+): RestaurantMenuLineExtraction {
+  const items: RestaurantMenuLineItem[] = [];
+  const notes: string[] = [];
+  const ignored: RestaurantMenuLineExtraction["ignored"] = [];
+  const seen = new Set<string>();
+  let sectionTitle = "Carta vini";
+
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+    const row = rows[rowIndex];
+    const rowSection = detectSectionTitle(row, { documentKind: "wine_list" });
+
+    if (rowSection && parseMenuPrice(row) == null) {
+      sectionTitle = rowSection;
+      continue;
+    }
+
+    if (parseMenuPrice(row) == null) {
+      ignored.push({ reason: "noise", raw: safeText(row, 400) });
+      continue;
+    }
+
+    const continuationRows: string[] = [];
+    for (let nextIndex = rowIndex + 1; nextIndex < rows.length; nextIndex += 1) {
+      const nextRow = rows[nextIndex];
+      if (!looksLikeWineContinuation(nextRow)) break;
+      continuationRows.push(nextRow);
+      rowIndex = nextIndex;
+    }
+
+    const combinedRow = safeText([row, ...continuationRows].join(" "), 1200);
+    const item = normalizeWinePricedRow(combinedRow, sectionTitle);
+
+    if (!item) {
+      ignored.push({ reason: "noise", raw: safeText(combinedRow, 400) });
+      continue;
+    }
+
+    pushUniqueItem(items, seen, item);
+    if (items.length >= MAX_MENU_LINES) break;
+  }
+
+  return { items, notes, ignored };
+}
+
 function looksLikeMenuName(value: unknown, sectionTitle: string, price: number | null): boolean {
   const name = safeText(value, 280);
   const normalized = normalizeForSearch(name);
@@ -988,6 +1124,10 @@ export function extractRestaurantMenuLineDetailsFromText(
     .split("\n")
     .map((line) => safeText(line, 1800))
     .filter(Boolean);
+
+  if (options.documentKind === "wine_list") {
+    return extractWineListLineDetailsFromRows(rows);
+  }
 
   const items: RestaurantMenuLineItem[] = [];
   const notes: string[] = [];
