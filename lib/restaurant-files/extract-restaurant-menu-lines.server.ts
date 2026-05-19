@@ -701,6 +701,9 @@ function winePairingStartIndex(value: unknown) {
 }
 
 function normalizeWinePricedRow(row: string, sectionTitle: string): RestaurantMenuLineItem | null {
+  const tableItem = normalizeWineTableRow(row, sectionTitle);
+  if (tableItem) return tableItem;
+
   const price = parseMenuPrice(row);
   if (price == null) return null;
 
@@ -724,6 +727,52 @@ function normalizeWinePricedRow(row: string, sectionTitle: string): RestaurantMe
   if (!name || shouldSkipWineSegment(row, name)) return null;
 
   const details = [producer?.producer || "", afterProducer, pairing].filter(Boolean);
+  const raw = safeText(
+    [name, details.length ? `- ${details.join(" - ")}` : "", `${price.toFixed(2).replace(".", ",")} €`]
+      .filter(Boolean)
+      .join(" "),
+    900,
+  );
+
+  return {
+    sectionTitle,
+    name,
+    price,
+    allergens: collectAllergens(row),
+    frozen: false,
+    raw,
+  };
+}
+
+function normalizeWineTableRow(row: string, sectionTitle: string): RestaurantMenuLineItem | null {
+  if (!row.includes("|")) return null;
+
+  const price = parseMenuPrice(row);
+  if (price == null) return null;
+
+  const columns = row
+    .split("|")
+    .map((column) => cleanWinePairing(stripWinePrice(column)))
+    .filter(Boolean);
+  if (columns.length < 3) return null;
+
+  const producerColumnIndex = columns.findIndex((column) => wineProducerMatch(column));
+  const producerColumn =
+    producerColumnIndex >= 0 ? columns[producerColumnIndex] : "";
+  const producer = wineProducerMatch(producerColumn);
+  const nameColumns =
+    producerColumnIndex > 0 ? columns.slice(0, producerColumnIndex) : columns.slice(0, 1);
+  const detailColumns =
+    producerColumnIndex >= 0
+      ? columns.slice(producerColumnIndex + 1)
+      : columns.slice(nameColumns.length);
+  const name = normalizeWineItemName(nameColumns.join(" "));
+  if (!name || shouldSkipWineSegment(row, name)) return null;
+
+  const details = [
+    producer?.producer || "",
+    ...detailColumns.filter((column) => normalizeForSearch(column) !== normalizeForSearch(name)),
+  ].filter(Boolean);
   const raw = safeText(
     [name, details.length ? `- ${details.join(" - ")}` : "", `${price.toFixed(2).replace(".", ",")} €`]
       .filter(Boolean)

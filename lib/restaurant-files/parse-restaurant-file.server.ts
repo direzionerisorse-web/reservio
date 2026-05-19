@@ -214,14 +214,32 @@ function buildPdfPageText(fragments: PdfTextFragment[]): string {
 
   return rows
     .map((row) => {
-      const line = row
-        .sort((a, b) => a.x - b.x)
-        .map((fragment) => fragment.text)
+      const sortedRow = row.sort((a, b) => a.x - b.x);
+      const rowHasPrice = sortedRow.some((fragment) =>
+        /(?:€|eur|euro|\d{1,4}[,.]\d{2})/iu.test(fragment.text),
+      );
+      const rowSpan =
+        sortedRow.length > 1 ? sortedRow[sortedRow.length - 1].x - sortedRow[0].x : 0;
+      const line = sortedRow
+        .reduce<string[]>((parts, fragment, index) => {
+          const previous = sortedRow[index - 1];
+          if (
+            rowHasPrice &&
+            previous &&
+            rowSpan > 10 &&
+            fragment.x - previous.x > 1.45
+          ) {
+            parts.push("|");
+          }
+          parts.push(fragment.text);
+          return parts;
+        }, [])
         .join(" ")
         .replace(/\s+([,.;:/])/g, "$1")
         .replace(/(\d)\s+(?=\d(?:[,.;]|$))/g, "$1")
         .replace(/(\d)\s*,\s*(\d{2})/g, "$1,$2")
         .replace(/([€])\s+/g, "$1")
+        .replace(/\s*\|\s*/g, " | ")
         .replace(/\s{2,}/g, " ")
         .trim();
 
