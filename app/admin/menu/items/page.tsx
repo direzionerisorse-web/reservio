@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, RefreshCw, Search } from "lucide-react";
 import type {
   RestaurantMenuAllergenCode,
   RestaurantMenuArchiveItem,
@@ -14,8 +14,11 @@ import { useRestaurantStore } from "@/lib/store";
 type ItemsResponse = {
   ok?: boolean;
   error?: string;
+  message?: string;
   items?: RestaurantMenuArchiveItem[];
   categories?: string[];
+  createdItems?: number;
+  skippedItems?: number;
 };
 
 const ALLERGEN_LABELS: Record<RestaurantMenuAllergenCode, string> = {
@@ -85,7 +88,10 @@ export default function AdminMenuItemsPage() {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<RestaurantMenuItemStatus | "">("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -136,7 +142,7 @@ export default function AdminMenuItemsPage() {
     return () => {
       alive = false;
     };
-  }, [restaurantId, selectedCategory, query, status]);
+  }, [restaurantId, selectedCategory, query, status, reloadKey]);
 
   const visibleCategories = useMemo(() => {
     const fromItems = Array.from(new Set(items.map((item) => item.category).filter(Boolean)));
@@ -144,6 +150,46 @@ export default function AdminMenuItemsPage() {
       a.localeCompare(b, "it"),
     );
   }, [categories, items]);
+
+  async function syncFromMenus() {
+    if (!restaurantId || syncing) return;
+
+    setSyncing(true);
+    setNotice("");
+    setError("");
+
+    try {
+      const qp = new URLSearchParams();
+      qp.set("restaurantId", restaurantId);
+      qp.set("action", "sync-from-menus");
+
+      const res = await fetch(`/api/admin/menu/items?${qp.toString()}`, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "x-restaurant-id": restaurantId,
+        },
+      });
+      const payload = (await res.json().catch(() => null)) as ItemsResponse | null;
+
+      if (!res.ok || payload?.ok === false) {
+        throw new Error(payload?.error || "Archivio piatti non aggiornato.");
+      }
+
+      setNotice(
+        payload?.message ||
+          `${payload?.createdItems || 0} voci aggiunte all'archivio piatti.`,
+      );
+      setSelectedCategory("");
+      setQuery("");
+      setStatus("");
+      setReloadKey((value) => value + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Archivio piatti non aggiornato.");
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[#080906] px-4 py-5 text-stone-100 md:px-8">
@@ -161,12 +207,23 @@ export default function AdminMenuItemsPage() {
               Archivio piatti
             </h1>
           </div>
-          <Link
-            href="/admin/menu/import-review?mode=manual"
-            className="inline-flex rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
-          >
-            Nuova voce
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={syncFromMenus}
+              disabled={!restaurantId || syncing}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#242421] px-4 py-2.5 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+              {syncing ? "Aggiorno..." : "Aggiorna da carte"}
+            </button>
+            <Link
+              href="/admin/menu/import-review?mode=manual"
+              className="inline-flex rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
+            >
+              Nuova voce
+            </Link>
+          </div>
         </div>
 
         <section className="rounded-3xl border border-stone-800 bg-[#11110f] p-4">
@@ -204,6 +261,12 @@ export default function AdminMenuItemsPage() {
           {error ? (
             <div className="mt-4 rounded-2xl border border-rose-300/20 bg-rose-300/[0.08] p-5 text-sm leading-6 text-rose-50">
               {error}
+            </div>
+          ) : null}
+
+          {notice ? (
+            <div className="mt-4 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.08] p-5 text-sm leading-6 text-emerald-50">
+              {notice}
             </div>
           ) : null}
 

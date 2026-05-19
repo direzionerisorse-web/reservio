@@ -395,6 +395,13 @@ Prima UI implementata:
 - categorie laterali e lista voci;
 - read-only finche non viene aperto uno step write/usage confermato.
 
+Primo write controllato implementato:
+- `POST /api/admin/menu/items?action=sync-from-menus`;
+- crea voci archivio dalle carte esistenti;
+- crea usage collegato alla carta sorgente;
+- mantiene le voci in stato `to_review`;
+- non modifica carte pubblicate e non conferma allergeni automaticamente.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

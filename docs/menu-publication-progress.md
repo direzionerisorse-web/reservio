@@ -457,6 +457,15 @@ Prima UI dedicata:
 - ricerca, filtro stato e lettura allergeni/prezzo/disponibilita;
 - read-only: nessuna modifica DB in questo step.
 
+Primo popolamento controllato:
+- `POST /api/admin/menu/items?action=sync-from-menus`;
+- pulsante `Aggiorna da carte` in `/admin/menu/items`;
+- legge `restaurant_menus.sections` esistenti e crea voci `to_review` in `restaurant_menu_items`;
+- registra usage `restaurant_menu` in `restaurant_menu_item_usages`;
+- non modifica le carte esistenti;
+- non pubblica nulla;
+- allergeni dedotti finiscono in `allergens_suggested`, non in `allergens_confirmed`.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

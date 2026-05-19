@@ -6,6 +6,12 @@ import {
   restaurantMenuAdminSafeText,
 } from "@/lib/restaurant-menu/restaurant-menu-admin-access";
 import {
+  normalizeRestaurantMenuDbRow,
+  type RestaurantMenuItem,
+  type RestaurantMenuSection,
+  type RestaurantMenuDbRow,
+} from "@/lib/restaurant-menu/restaurant-menu-normalize";
+import {
   RESTAURANT_MENU_ITEM_AVAILABILITY_STATUSES,
   RESTAURANT_MENU_ITEM_STATUSES,
   normalizeRestaurantMenuArchiveItem,
@@ -19,6 +25,8 @@ export const revalidate = 0;
 
 const ITEM_SELECT =
   "id,restaurant_id,name,category,kind,description_customer,description_internal,ingredients,allergens_suggested,allergens_confirmed,allergens_reviewed_at,price_label,price_amount,currency,food_cost_amount,margin_amount,margin_percent,photo_mode,status,availability_status,source_file_id,source_menu_id,source_section_title,created_at,updated_at";
+const MENU_SELECT =
+  "id,restaurant_id,name,kind,logo_text,logo_image,season,note,sections,source_file_name,source_file_id,status,publication_status,public_slug,public_token,published_at,unpublished_at,last_publication_check_at,publication_warnings,publication_blockers,public_version,source,created_at,updated_at";
 
 const STATUS_SET = new Set<string>(RESTAURANT_MENU_ITEM_STATUSES);
 const AVAILABILITY_SET = new Set<string>(RESTAURANT_MENU_ITEM_AVAILABILITY_STATUSES);
@@ -40,6 +48,58 @@ function normalizeSearchQuery(value: unknown) {
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
+}
+
+function normalizeForAllergen(value: unknown) {
+  return restaurantMenuAdminSafeText(value, 100)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function allergenMapFromMenuItem(item: RestaurantMenuItem) {
+  const out: Record<string, true> = {};
+  const source = [...item.allergens, item.note, item.name].map(normalizeForAllergen).join(" ");
+  const rules: Array<[string, string[]]> = [
+    ["gluten", ["glutine", "farina", "pasta", "pane", "pizza", "sfoglia"]],
+    ["crustaceans", ["crostacei", "gamber", "scampi", "aragosta", "astice"]],
+    ["eggs", ["uova", "uovo", "maionese"]],
+    ["fish", ["pesce", "acciug", "salmone", "tonno", "baccala"]],
+    ["peanuts", ["arachidi"]],
+    ["soybeans", ["soia"]],
+    ["milk", ["latte", "mozzarella", "bufala", "formaggio", "pecorino", "parmigiano", "gorgonzola"]],
+    ["nuts", ["frutta a guscio", "noci", "mandorle", "nocciole", "pistacchi"]],
+    ["celery", ["sedano"]],
+    ["mustard", ["senape"]],
+    ["sesame", ["sesamo"]],
+    ["sulphites", ["solfiti", "sulphites", "vino"]],
+    ["lupin", ["lupini"]],
+    ["molluscs", ["molluschi", "cozze", "vongole", "ostriche", "calamari", "polpo"]],
+  ];
+
+  for (const [code, hints] of rules) {
+    if (hints.some((hint) => source.includes(hint))) {
+      out[code] = true;
+    }
+  }
+
+  return out;
+}
+
+function priceAmountFromLabel(value: unknown) {
+  const text = restaurantMenuAdminSafeText(value, 80).replace(/\./g, "").replace(",", ".");
+  const match = text.match(/\d+(?:\.\d{1,2})?/);
+  if (!match) return null;
+
+  const parsed = Number(match[0]);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function archiveSourceItemId(section: RestaurantMenuSection, item: RestaurantMenuItem) {
+  return `${section.id || section.title}:${item.id || item.name}`.slice(0, 220);
 }
 
 export async function GET(req: NextRequest) {
@@ -138,6 +198,244 @@ export async function GET(req: NextRequest) {
     return restaurantMenuAdminErrorResponse(error, "Archivio piatti non disponibile.", {
       items: [],
       categories: [],
+    });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const { restaurantId, userId } = await assertRestaurantMenuAdminAccess(req, "write");
+    const supabase = supabaseAdmin();
+
+    if (!supabase) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Archivio piatti non disponibile.",
+          createdItems: 0,
+          createdUsages: 0,
+          skippedItems: 0,
+        },
+        { status: 500 },
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    const action = restaurantMenuAdminSafeText(searchParams.get("action"), 80);
+
+    if (action !== "sync-from-menus") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Azione archivio non riconosciuta.",
+          createdItems: 0,
+          createdUsages: 0,
+          skippedItems: 0,
+        },
+        { status: 400 },
+      );
+    }
+
+    const { data: menuRows, error: menusError } = await supabase
+      .from("restaurant_menus")
+      .select(MENU_SELECT)
+      .eq("restaurant_id", restaurantId)
+      .neq("status", "archived")
+      .order("updated_at", { ascending: false })
+      .limit(80);
+
+    if (menusError) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Carte non leggibili per aggiornare l'archivio.",
+          createdItems: 0,
+          createdUsages: 0,
+          skippedItems: 0,
+        },
+        { status: 500 },
+      );
+    }
+
+    const menus = (menuRows || [])
+      .map((row) => normalizeRestaurantMenuDbRow(row as RestaurantMenuDbRow))
+      .filter((menu) => menu.sections.length);
+    const menuIds = menus.map((menu) => menu.id).filter(Boolean) as string[];
+    let existingKeys = new Set<string>();
+
+    if (menuIds.length) {
+      const { data: existingRows } = await supabase
+        .from("restaurant_menu_items")
+        .select("source_menu_id,source_item_id")
+        .eq("restaurant_id", restaurantId)
+        .in("source_menu_id", menuIds);
+
+      existingKeys = new Set(
+        (existingRows || []).map((row: { source_menu_id?: string; source_item_id?: string }) =>
+          `${row.source_menu_id || ""}:${row.source_item_id || ""}`,
+        ),
+      );
+    }
+
+    const itemRows: Array<Record<string, unknown>> = [];
+    const itemSourceMeta: Array<{
+      sourceKey: string;
+      menuId: string;
+      sectionId: string;
+      sectionTitle: string;
+      position: number;
+      snapshot: Record<string, unknown>;
+    }> = [];
+    let skippedItems = 0;
+
+    for (const menu of menus) {
+      if (!menu.id) continue;
+
+      for (const section of menu.sections) {
+        for (const [position, item] of section.items.entries()) {
+          const name = restaurantMenuAdminSafeText(item.name, 180);
+          if (!name) continue;
+
+          const sourceItemId = archiveSourceItemId(section, item);
+          const sourceKey = `${menu.id}:${sourceItemId}`;
+          if (existingKeys.has(sourceKey)) {
+            skippedItems += 1;
+            continue;
+          }
+
+          const priceLabel = restaurantMenuAdminSafeText(item.price, 80);
+          const allergensSuggested = allergenMapFromMenuItem(item);
+
+          itemRows.push({
+            restaurant_id: restaurantId,
+            name,
+            category: restaurantMenuAdminSafeText(section.title, 140),
+            kind: "dish",
+            description_customer: restaurantMenuAdminSafeText(item.note, 800),
+            description_internal: "",
+            ingredients: item.note
+              ? item.note
+                  .split(",")
+                  .map((part) => restaurantMenuAdminSafeText(part, 120))
+                  .filter(Boolean)
+                  .slice(0, 40)
+              : [],
+            allergens_suggested: allergensSuggested,
+            allergens_confirmed: {},
+            price_label: priceLabel,
+            price_amount: priceAmountFromLabel(priceLabel),
+            currency: "EUR",
+            photo_mode: item.image ? "real" : "none",
+            status: "to_review",
+            availability_status: "available",
+            source_file_id: menu.sourceFileId,
+            source_menu_id: menu.id,
+            source_section_title: restaurantMenuAdminSafeText(section.title, 140),
+            source_item_id: sourceItemId,
+            created_by: userId,
+            updated_by: userId,
+            meta: {
+              source: "restaurant_menus.sections",
+              source_menu_name: menu.name,
+            },
+          });
+          itemSourceMeta.push({
+            sourceKey,
+            menuId: menu.id,
+            sectionId: section.id,
+            sectionTitle: section.title,
+            position,
+            snapshot: {
+              name,
+              price: priceLabel,
+              note: item.note,
+              allergens_suggested: allergensSuggested,
+            },
+          });
+        }
+      }
+    }
+
+    if (!itemRows.length) {
+      return NextResponse.json({
+        ok: true,
+        message: "Archivio già aggiornato dalle carte salvate.",
+        createdItems: 0,
+        createdUsages: 0,
+        skippedItems,
+      });
+    }
+
+    const { data: insertedItems, error: insertError } = await supabase
+      .from("restaurant_menu_items")
+      .insert(itemRows)
+      .select("id,source_menu_id,source_item_id");
+
+    if (insertError || !insertedItems) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Non sono riuscito ad aggiornare l'archivio piatti.",
+          createdItems: 0,
+          createdUsages: 0,
+          skippedItems,
+        },
+        { status: 500 },
+      );
+    }
+
+    const insertedBySource = new Map(
+      insertedItems.map((item: { id: string; source_menu_id?: string; source_item_id?: string }) => [
+        `${item.source_menu_id || ""}:${item.source_item_id || ""}`,
+        item.id,
+      ]),
+    );
+    const usageRows = itemSourceMeta
+      .map((meta) => {
+        const itemId = insertedBySource.get(meta.sourceKey);
+        if (!itemId) return null;
+
+        return {
+          restaurant_id: restaurantId,
+          item_id: itemId,
+          target_type: "restaurant_menu",
+          target_id: meta.menuId,
+          restaurant_menu_id: meta.menuId,
+          section_id: meta.sectionId,
+          section_title: meta.sectionTitle,
+          position: meta.position,
+          visibility: "draft",
+          snapshot: meta.snapshot,
+          created_by: userId,
+          updated_by: userId,
+          meta: {
+            source: "sync-from-menus",
+          },
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null);
+
+    let createdUsages = 0;
+    if (usageRows.length) {
+      const { data: insertedUsages } = await supabase
+        .from("restaurant_menu_item_usages")
+        .insert(usageRows)
+        .select("id");
+      createdUsages = insertedUsages?.length || 0;
+    }
+
+    return NextResponse.json({
+      ok: true,
+      message: "Archivio aggiornato dalle carte salvate.",
+      createdItems: insertedItems.length,
+      createdUsages,
+      skippedItems,
+    });
+  } catch (error) {
+    return restaurantMenuAdminErrorResponse(error, "Archivio piatti non aggiornato.", {
+      createdItems: 0,
+      createdUsages: 0,
+      skippedItems: 0,
     });
   }
 }

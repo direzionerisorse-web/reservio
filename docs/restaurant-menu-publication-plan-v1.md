@@ -356,6 +356,13 @@ UI read-only V1:
 - lista dedicata, non incorporata nella pagina principale;
 - nessuna promessa di modifica o pubblicazione.
 
+Popolamento iniziale:
+- `Aggiorna da carte` crea archivio dalle carte gia salvate;
+- e una write action controllata, visibile e richiesta dall'utente;
+- non cambia `restaurant_menus.sections`;
+- non rende pubblica nessuna voce;
+- i dati importati restano `Da controllare`.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 
