@@ -387,6 +387,12 @@ function parseMenuLine(value: string, kind: MenuKind = "food"): MenuItem {
   const inferredAllergens = allergenIconsFromText(withoutPriceAndAllergens);
   const wineParts = kind === "wine" ? parseWineTextParts(withoutPriceAndAllergens) : null;
   const winePairingTag = wineParts?.pairing ? `Abbinamento: ${wineParts.pairing}` : "";
+  const itemNote =
+    kind === "wine"
+      ? safeText(wineParts?.description, 260)
+      : safeText(wineParts?.description, 260) ||
+        nameParts.slice(1).join(" · ") ||
+        (raw.includes("*") ? "Possibile prodotto surgelato" : "");
 
   return {
     id: uid("item"),
@@ -397,10 +403,7 @@ function parseMenuLine(value: string, kind: MenuKind = "food"): MenuItem {
       "Voce da completare",
     price,
     allergens: Array.from(new Set([...allergens, ...inferredAllergens])),
-    note:
-      safeText(wineParts?.description, 260) ||
-      nameParts.slice(1).join(" · ") ||
-      (raw.includes("*") ? "Possibile prodotto surgelato" : ""),
+    note: itemNote,
     producer: safeText(wineParts?.producer, 120),
     vintage: safeText(wineParts?.vintage, 40),
     region: "",

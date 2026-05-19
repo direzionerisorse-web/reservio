@@ -149,6 +149,18 @@ function cleanWineArchiveText(value: unknown, max = 260) {
     .trim();
 }
 
+function cleanWineArchiveDescription(value: unknown, name: string) {
+  const nameKey = cleanWineArchiveText(name, 180).toLowerCase();
+  return cleanWineArchiveText(value, 800)
+    .replace(/\bAbbinamento:\s*/giu, "")
+    .split(" · ")
+    .map((part) => cleanWineArchiveText(part, 220))
+    .filter((part) => part && part.toLowerCase() !== nameKey)
+    .join(" · ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 function wineArchiveNameBeforeLabels(value: unknown) {
   const raw = restaurantMenuAdminSafeText(value, 320);
   const marker = raw.search(
@@ -207,7 +219,7 @@ function normalizeWineMenuItemForArchive(item: RestaurantMenuItem) {
     producer: cleanWineArchiveText(item.producer || explicitProducer || producerMatch?.[0] || "", 120),
     vintage: cleanWineArchiveText(item.vintage, 40),
     region: cleanWineArchiveText(item.region, 120),
-    description: cleanWineArchiveText(explicitDetails || item.note, 800),
+    description: cleanWineArchiveDescription(explicitDetails || item.note, name),
     pairing: cleanWineArchiveText(pairingMatch?.[0] || item.tags.join(", "), 260),
   };
 }

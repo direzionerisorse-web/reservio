@@ -27,7 +27,15 @@ export function MenuImportItemRow({
     item.note,
     ...item.tags.slice(0, 3),
     ...item.allergens.slice(0, 3).map(allergenLabel),
-  ].filter(Boolean);
+  ].filter((value, index, list) => {
+    if (!value) return false;
+    const key = value.toLowerCase().replace(/^abbinamento:\s*/i, "").trim();
+    return (
+      list.findIndex(
+        (item) => item.toLowerCase().replace(/^abbinamento:\s*/i, "").trim() === key,
+      ) === index
+    );
+  });
 
   return (
     <div

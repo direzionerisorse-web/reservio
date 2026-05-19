@@ -422,6 +422,8 @@ Rifinitura carta vini:
 - per i PDF vini tabellari, la priorita e mantenere le colonne durante l'estrazione PDF e non ricostruire i campi da una frase appiattita;
 - le righe senza prezzo immediatamente prima di una riga vino con prezzo possono essere prefissi del nome, quindi vanno fuse con la riga tabellare se coerenti;
 - il riconoscimento prezzo deve leggere abbastanza testo da raggiungere il prezzo finale nelle righe vino lunghe;
+- per i vini, non usare il fallback descrizione food per popolare la nota: nome, cantina, uvaggio/zona e abbinamento devono restare distinti;
+- l'Archivio deve mostrare una lettura pulita dei vini, senza duplicare abbinamento o cantina nella descrizione.
 - `Informazioni allergeni`, legende e condizioni sono contenuto informativo della carta, non prodotti da sincronizzare nell'Archivio piatti;
 - la ricostruzione archivio deve operare solo sulle voci collegate alle carte del tenant e restare fail-closed.
 

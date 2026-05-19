@@ -86,6 +86,7 @@ function cleanWineText(value: unknown, max = 260) {
     .split(String.fromCharCode(0))
     .join("")
     .replace(/[€]+/g, "")
+    .replace(/\bAbbinamento:\s*/giu, "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, Math.max(0, max));
@@ -139,7 +140,16 @@ function normalizeWineArchiveText(item: RestaurantMenuArchiveItem) {
   const fallbackDescription = cleanWineText(
     item.descriptionCustomer || item.descriptionInternal,
     260,
-  );
+  )
+    .split(" · ")
+    .map((part) => cleanWineText(part, 120))
+    .filter(
+      (part) =>
+        part &&
+        part.toLowerCase() !== name.toLowerCase() &&
+        part.toLowerCase() !== producer.toLowerCase(),
+    )
+    .join(" · ");
 
   return {
     name: name || item.name,
