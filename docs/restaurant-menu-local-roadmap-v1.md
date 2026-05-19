@@ -457,6 +457,7 @@ Rifinitura carta vini implementata:
 - il parser import `wine_list` deve essere la fonte della qualita: il rebuild non corregge da solo una carta gia salvata male;
 - righe composte solo da abbinamenti devono essere scartate o trasformate in nota, non in nome voce.
 - per carte vini, usare estrazione tabellare dedicata invece del parser food: riga con prezzo = voce, riga senza prezzo = dettaglio/continuazione o rumore.
+- il ramo `wine_list` deve essere forzato da segnali testuali forti, non solo dalla classificazione iniziale.
 
 Confine:
 - non e ancora builder V2 completo;

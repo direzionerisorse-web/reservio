@@ -415,6 +415,7 @@ Rifinitura carta vini:
 - lo storico gia sincronizzato male non va cancellato o riscritto senza conferma: serve eventualmente uno step dedicato `rebuild archive`.
 - se la carta salvata e gia sporca, il rebuild riproduce lo sporco: il fix prioritario e nel parser import `wine_list`.
 - il parser `wine_list` deve essere dedicato e tabellare: creare voci solo da righe con prezzo, usando le righe senza prezzo come continuazioni o dettagli.
+- l'import deve forzare il ramo `wine_list` quando trova sezioni vino + denominazioni/vitigni + prezzi, anche se il classificatore resta incerto.
 
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.

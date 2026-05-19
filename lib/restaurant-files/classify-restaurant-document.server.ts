@@ -390,6 +390,15 @@ function bestKindFromScores(args: {
   }
 
   if (
+    detectedPrices &&
+    scores.wineScore >= 4 &&
+    scores.wineScore >= scores.beverageScore &&
+    !detectedAdultChildPrices
+  ) {
+    return "wine_list";
+  }
+
+  if (
     scores.beverageScore >= 6 &&
     scores.beverageScore > scores.wineScore &&
     scores.beverageScore >= scores.menuScore

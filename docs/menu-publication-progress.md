@@ -521,6 +521,7 @@ Rifinitura carta vini:
 - il parser `wine_list` deve scartare righe che sono solo abbinamenti e tagliare frasi di abbinamento prima del nome.
 - per `wine_list` usare un estrattore dedicato: le righe con prezzo sono voci, le righe senza prezzo sono continuazioni/dettagli o rumore;
 - non usare il parser food generico per creare voci vino da frasi di abbinamento.
+- se il classificatore non assegna `wine_list` ma il testo contiene sezioni vino, denominazioni/vitigni e prezzi, l'estrazione deve comunque usare il ramo `wine_list`.
 
 Regola:
 - Archivio piatti e carta pubblicabile restano separati;

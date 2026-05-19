@@ -1318,14 +1318,42 @@ function looksLikeUsefulItemInSection(line: string, sectionTitle: string): boole
   ].includes(sectionTitle);
 }
 
+function looksLikeWineListText(value: unknown): boolean {
+  const text = normalizeForSearch(value);
+  if (!text) return false;
+
+  const hasWineSections =
+    text.includes("le bollicine") ||
+    text.includes("bianchi di sardegna") ||
+    text.includes("bianchi nazionali") ||
+    text.includes("rossi di sardegna") ||
+    text.includes("rossi nazionali") ||
+    text.includes("rosati");
+  const hasWineTerms =
+    text.includes("vermentino") ||
+    text.includes("cannonau") ||
+    text.includes("prosecco") ||
+    text.includes("champagne") ||
+    text.includes("docg") ||
+    text.includes(" doc ") ||
+    text.includes(" igt ");
+  const hasPrices = parsePriceValue(text) != null || /€\s*\d{1,4}/u.test(String(value ?? ""));
+
+  return hasPrices && hasWineSections && hasWineTerms;
+}
+
 function extractSectionsFromText(
   text: string,
   documentKind?: RestaurantDocumentClassification["kind"],
 ): ExtractedEventMenuSection[] {
   const sections: ExtractedEventMenuSection[] = [];
   let currentSection: ExtractedEventMenuSection | null = null;
+  const effectiveDocumentKind =
+    documentKind === "wine_list" || looksLikeWineListText(text)
+      ? "wine_list"
+      : documentKind;
   const structuredLines = extractRestaurantMenuLineDetailsFromText(text, {
-    documentKind,
+    documentKind: effectiveDocumentKind,
   }).items;
 
   for (const menuLine of structuredLines) {

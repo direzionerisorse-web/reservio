@@ -674,6 +674,14 @@ function stripWinePrice(value: unknown) {
     .trim();
 }
 
+function cleanWinePairing(value: unknown) {
+  return safeText(value, 700)
+    .replace(/[€]+/g, "")
+    .replace(/^[\s,;:·–—.-]+|[\s,;:·–—.-]+$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 function winePairingStartIndex(value: unknown) {
   const text = safeText(value, 700);
   const match = text.match(
