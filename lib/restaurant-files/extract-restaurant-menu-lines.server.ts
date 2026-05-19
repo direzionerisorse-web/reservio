@@ -790,6 +790,32 @@ function normalizeWineTableRow(row: string, sectionTitle: string): RestaurantMen
   };
 }
 
+function mergeWinePrefixWithTableRow(prefix: string, row: string) {
+  const cleanPrefix = normalizeWineItemName(prefix);
+  if (!cleanPrefix || !row.includes("|")) return row;
+
+  const columns = row.split("|");
+  const firstColumn = cleanWinePairing(columns[0]);
+  const mergedFirstColumn = [cleanPrefix, firstColumn]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  return [mergedFirstColumn, ...columns.slice(1)].join(" | ");
+}
+
+function looksLikeWineNamePrefix(row: string, nextRow: string | undefined) {
+  const text = normalizeForSearch(row);
+  if (!text || row.includes("|") || parseMenuPrice(row) != null) return false;
+  if (!nextRow || !nextRow.includes("|") || parseMenuPrice(nextRow) == null) return false;
+  if (detectSectionTitle(row, { documentKind: "wine_list" })) return false;
+  if (/^(con|per|dall|all|ai|alle|agli|ottimo|ottima|si abbina|si sposa)\b/i.test(text)) {
+    return false;
+  }
+  return text.split(" ").filter(Boolean).length <= 5;
+}
+
 function looksLikeWineContinuation(row: string) {
   const text = normalizeForSearch(row);
   if (!text || parseMenuPrice(row) != null || detectSectionTitle(row, { documentKind: "wine_list" })) {
@@ -812,19 +838,30 @@ function extractWineListLineDetailsFromRows(
   const ignored: RestaurantMenuLineExtraction["ignored"] = [];
   const seen = new Set<string>();
   let sectionTitle = "Carta vini";
+  let pendingNamePrefix = "";
 
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
-    const row = rows[rowIndex];
+    let row = rows[rowIndex];
     const rowSection = detectSectionTitle(row, { documentKind: "wine_list" });
 
     if (rowSection && parseMenuPrice(row) == null) {
       sectionTitle = rowSection;
+      pendingNamePrefix = "";
       continue;
     }
 
     if (parseMenuPrice(row) == null) {
+      if (looksLikeWineNamePrefix(row, rows[rowIndex + 1])) {
+        pendingNamePrefix = row;
+        continue;
+      }
       ignored.push({ reason: "noise", raw: safeText(row, 400) });
       continue;
+    }
+
+    if (pendingNamePrefix) {
+      row = mergeWinePrefixWithTableRow(pendingNamePrefix, row);
+      pendingNamePrefix = "";
     }
 
     const continuationRows: string[] = [];
