@@ -186,6 +186,23 @@ Limiti:
 - non rende definitiva la lettura di tutti i PDF grafici;
 - il ristoratore deve comunque controllare prima di salvare o pubblicare.
 
+### 1d. N.menu.local.import.wine-layout-hardening.1
+Hardening mirato per carta vini.
+
+Stato: previsto come fix operativo su caso reale.
+
+Risultato atteso:
+- se il documento e classificato come `wine_list`, la lettura usa sezioni da carta vini e non categorie food;
+- `Bollicine`, `Bianchi di Sardegna`, `Bianchi nazionali`, `Rossi di Sardegna`, `Rossi nazionali`, `Rosati` e `Vini dolci` devono restare sezioni principali quando presenti;
+- termini dentro le descrizioni di abbinamento, come aperitivo, primi piatti, mare, pasticceria o dessert, non devono creare sezioni `Antipasti`, `Primi`, `Pizzeria` o `Dessert`;
+- preview uploader e pagina di review devono ricevere la stessa struttura coerente;
+- nessuna modifica DB, migration, API pubblica o dipendenza.
+
+Regola:
+- la carta vini importata resta una bozza controllabile;
+- Nora/WePAX non promettono prezzi o categorie definitivi senza conferma del ristoratore;
+- non usare copy tecnico in UI.
+
 ### 2. N.menu.local.import.append-section.1
 Aggiunta reale delle voci importate dentro una sezione della carta esistente.
 

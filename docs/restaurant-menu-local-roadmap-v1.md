@@ -147,6 +147,23 @@ Confine:
 - non introduce schema nuovo;
 - non promette parsing perfetto su tutti i PDF grafici.
 
+### 1d. N.menu.local.import.wine-layout-hardening.1
+Hardening mirato per carta vini.
+
+Stato: fix operativo da caso reale.
+
+Comportamento:
+- quando la classificazione e `wine_list`, il parser usa hint di sezione specifici per vini;
+- le sezioni della carta vini non devono essere contaminate da categorie food lette negli abbinamenti;
+- parole come aperitivo, primi piatti, mare, pasticceria o dessert dentro la descrizione di una bottiglia restano testo della voce, non categorie;
+- preview e review devono mostrare la carta come carta vini, con sezioni vino quando riconoscibili;
+- nessuna nuova tabella, API pubblica, migration o dipendenza.
+
+Confine:
+- non e catalogo vini V2;
+- non normalizza cantine, annate, vitigni o denominazioni in campi dedicati;
+- il ristoratore deve sempre controllare voci, prezzi e sezioni prima di salvare/pubblicare.
+
 ### 2. N.menu.local.import.append-section.1
 Aggiunta reale delle voci importate dentro una sezione della carta esistente.
 

@@ -16,8 +16,43 @@ export type RestaurantMenuLineExtraction = {
   }>;
 };
 
+export type RestaurantMenuLineExtractionOptions = {
+  documentKind?: "wine_list" | string;
+};
+
 const MAX_TEXT_CHARS = 80_000;
 const MAX_MENU_LINES = 240;
+
+const WINE_SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
+  {
+    title: "Bollicine",
+    hints: ["le bollicine", "bollicine", "vini spumanti"],
+  },
+  {
+    title: "Bianchi di Sardegna",
+    hints: ["bianchi di sardegna", "vini bianchi di sardegna"],
+  },
+  {
+    title: "Bianchi nazionali",
+    hints: ["bianchi nazionali", "vini bianchi nazionali"],
+  },
+  {
+    title: "Rossi di Sardegna",
+    hints: ["rossi di sardegna", "vini rossi di sardegna"],
+  },
+  {
+    title: "Rossi nazionali",
+    hints: ["rossi nazionali", "vini rossi nazionali"],
+  },
+  {
+    title: "Rosati",
+    hints: ["rosati", "vini rosati", "rose", "rosè", "rose wines"],
+  },
+  {
+    title: "Vini dolci",
+    hints: ["vini dolci", "passiti", "moscati", "dessert wines"],
+  },
+];
 
 const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
   {
@@ -318,6 +353,10 @@ function hasAnyHint(value: unknown, hints: string[]): boolean {
   });
 }
 
+function sectionHintsForOptions(options?: RestaurantMenuLineExtractionOptions) {
+  return options?.documentKind === "wine_list" ? WINE_SECTION_HINTS : SECTION_HINTS;
+}
+
 function parseMenuPrice(value: unknown): number | null {
   const raw = safeText(value, 80);
   const match =
@@ -399,11 +438,14 @@ function ignoredReasonForLine(
   return null;
 }
 
-function detectSectionTitle(value: unknown): string | null {
+function detectSectionTitle(
+  value: unknown,
+  options?: RestaurantMenuLineExtractionOptions,
+): string | null {
   const normalized = normalizeForSearch(repairCompactMenuText(value));
   if (!normalized) return null;
 
-  for (const section of SECTION_HINTS) {
+  for (const section of sectionHintsForOptions(options)) {
     for (const hint of section.hints) {
       const normalizedHint = normalizeForSearch(hint);
       if (!normalizedHint) continue;
@@ -417,7 +459,10 @@ function detectSectionTitle(value: unknown): string | null {
   return null;
 }
 
-function findLastSectionHint(value: unknown): {
+function findLastSectionHint(
+  value: unknown,
+  options?: RestaurantMenuLineExtractionOptions,
+): {
   title: string;
   index: number;
   length: number;
@@ -427,7 +472,7 @@ function findLastSectionHint(value: unknown): {
 
   let best: { title: string; index: number; length: number } | null = null;
 
-  for (const section of SECTION_HINTS) {
+  for (const section of sectionHintsForOptions(options)) {
     for (const hint of section.hints) {
       const escapedHint = hint.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const matches = Array.from(
@@ -553,7 +598,10 @@ function looksLikeMenuName(value: unknown, sectionTitle: string, price: number |
   ].includes(sectionTitle);
 }
 
-function titleFromFollowingMenuRow(value: unknown): {
+function titleFromFollowingMenuRow(
+  value: unknown,
+  options?: RestaurantMenuLineExtractionOptions,
+): {
   name: string;
   sectionTitle?: string;
 } | null {
@@ -563,10 +611,10 @@ function titleFromFollowingMenuRow(value: unknown): {
   if (!raw || !normalized || parseMenuPrice(raw) != null) return null;
   if (ignoredReasonForLine(raw)) return null;
 
-  const directSection = detectSectionTitle(raw);
+  const directSection = detectSectionTitle(raw, options);
   if (directSection) return null;
 
-  const embeddedSection = findLastSectionHint(raw);
+  const embeddedSection = findLastSectionHint(raw, options);
   const sectionTitle = embeddedSection?.title;
   const nameSource = embeddedSection
     ? safeText(raw.slice(embeddedSection.index + embeddedSection.length), 90)
@@ -612,9 +660,10 @@ function normalizePairedMenuRows(args: {
   detailRow: string;
   titleRow: string;
   currentSectionTitle: string;
+  options?: RestaurantMenuLineExtractionOptions;
 }): { item: RestaurantMenuLineItem | null; sectionTitle: string } {
-  const title = titleFromFollowingMenuRow(args.titleRow);
-  const embeddedSection = findLastSectionHint(args.detailRow);
+  const title = titleFromFollowingMenuRow(args.titleRow, args.options);
+  const embeddedSection = findLastSectionHint(args.detailRow, args.options);
   const leadingName = title ? "" : titleFromLeadingMenuDetails(args.titleRow);
   const price = parseMenuPrice(args.detailRow);
 
@@ -653,7 +702,10 @@ function normalizePairedMenuRows(args: {
   };
 }
 
-function splitIntoCandidateSegments(value: unknown): string[] {
+function splitIntoCandidateSegments(
+  value: unknown,
+  options?: RestaurantMenuLineExtractionOptions,
+): string[] {
   const line = safeText(repairCompactMenuText(value), 1800);
   if (!line) return [];
 
@@ -668,7 +720,7 @@ function splitIntoCandidateSegments(value: unknown): string[] {
 
     for (const part of explicitParts) {
       const next = pending ? `${pending} ${part}` : part;
-      if (parseMenuPrice(next) != null || detectSectionTitle(next)) {
+      if (parseMenuPrice(next) != null || detectSectionTitle(next, options)) {
         rebuilt.push(next);
         pending = "";
       } else {
@@ -724,19 +776,20 @@ function splitIntoCandidateSegments(value: unknown): string[] {
 function normalizeSegment(
   segment: string,
   currentSectionTitle: string,
+  options?: RestaurantMenuLineExtractionOptions,
 ): { item: RestaurantMenuLineItem | null; sectionTitle: string } {
   if (ignoredReasonForLine(segment)) {
     return { item: null, sectionTitle: currentSectionTitle };
   }
 
-  const directSection = detectSectionTitle(segment);
+  const directSection = detectSectionTitle(segment, options);
   if (directSection && parseMenuPrice(segment) == null) {
     return { item: null, sectionTitle: directSection };
   }
 
   let sectionTitle = currentSectionTitle;
   let rawName = segment;
-  const embeddedSection = findLastSectionHint(segment);
+  const embeddedSection = findLastSectionHint(segment, options);
 
   if (embeddedSection) {
     sectionTitle = embeddedSection.title;
@@ -817,6 +870,7 @@ function allergenLegendRawRows(rows: string[], startIndex: number) {
 
 export function extractRestaurantMenuLineDetailsFromText(
   text: string,
+  options: RestaurantMenuLineExtractionOptions = {},
 ): RestaurantMenuLineExtraction {
   const rows = repairCompactMenuText(String(text || ""))
     .slice(0, MAX_TEXT_CHARS)
@@ -829,7 +883,7 @@ export function extractRestaurantMenuLineDetailsFromText(
   const notes: string[] = [];
   const ignored: RestaurantMenuLineExtraction["ignored"] = [];
   const seen = new Set<string>();
-  let sectionTitle = "Portate";
+  let sectionTitle = options.documentKind === "wine_list" ? "Carta vini" : "Portate";
 
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
     const row = rows[rowIndex];
@@ -888,7 +942,7 @@ export function extractRestaurantMenuLineDetailsFromText(
       continue;
     }
 
-    const rowSection = detectSectionTitle(row);
+    const rowSection = detectSectionTitle(row, options);
     if (rowSection && parseMenuPrice(row) == null) {
       sectionTitle = rowSection;
       if (rowSection === "Condizioni") pushUniqueNote(notes, safeText(row, 300));
@@ -900,6 +954,7 @@ export function extractRestaurantMenuLineDetailsFromText(
         detailRow: row,
         titleRow: nextRow,
         currentSectionTitle: sectionTitle,
+        options,
       });
 
       if (paired.item) {
@@ -917,8 +972,8 @@ export function extractRestaurantMenuLineDetailsFromText(
       }
     }
 
-    for (const segment of splitIntoCandidateSegments(row)) {
-      const normalized = normalizeSegment(segment, sectionTitle);
+    for (const segment of splitIntoCandidateSegments(row, options)) {
+      const normalized = normalizeSegment(segment, sectionTitle, options);
       sectionTitle = normalized.sectionTitle;
 
       if (!normalized.item) continue;

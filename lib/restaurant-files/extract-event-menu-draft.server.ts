@@ -1318,10 +1318,15 @@ function looksLikeUsefulItemInSection(line: string, sectionTitle: string): boole
   ].includes(sectionTitle);
 }
 
-function extractSectionsFromText(text: string): ExtractedEventMenuSection[] {
+function extractSectionsFromText(
+  text: string,
+  documentKind?: RestaurantDocumentClassification["kind"],
+): ExtractedEventMenuSection[] {
   const sections: ExtractedEventMenuSection[] = [];
   let currentSection: ExtractedEventMenuSection | null = null;
-  const structuredLines = extractRestaurantMenuLineDetailsFromText(text).items;
+  const structuredLines = extractRestaurantMenuLineDetailsFromText(text, {
+    documentKind,
+  }).items;
 
   for (const menuLine of structuredLines) {
     const title = safeText(menuLine.sectionTitle, 80) || "Portate";
@@ -1617,7 +1622,9 @@ function buildNotes(args: {
   sections: ExtractedEventMenuSection[];
 }): string {
   const notes: string[] = [];
-  const menuLineDetails = extractRestaurantMenuLineDetailsFromText(args.text);
+  const menuLineDetails = extractRestaurantMenuLineDetailsFromText(args.text, {
+    documentKind: args.classification.kind,
+  });
 
   notes.push(args.classification.reason);
 
@@ -1837,7 +1844,7 @@ export function extractEventMenuDraft(args: {
   const text = safeBodyText(parsedFile.text, MAX_TEXT_CHARS);
   const excelCandidates = excelResult?.ok ? excelResult.candidates : [];
 
-  const textSections = extractSectionsFromText(text);
+  const textSections = extractSectionsFromText(text, classification.kind);
   const excelSections = excelCandidates.flatMap((candidate) =>
     extractSectionsFromExcelCandidate(candidate),
   );

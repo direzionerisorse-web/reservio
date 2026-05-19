@@ -251,6 +251,21 @@ Regola:
 - non sono ancora Archivio piatti o schede voce normalizzate;
 - restano da controllare manualmente prima di salvare/pubblicare.
 
+### 1d. N.menu.local.import.wine-layout-hardening.1
+Hardening mirato per carta vini.
+
+Risultato:
+- quando il file viene classificato come `wine_list`, il parser usa sezioni dedicate alla carta vini;
+- intestazioni come `Bollicine`, `Bianchi di Sardegna`, `Bianchi nazionali`, `Rossi di Sardegna`, `Rossi nazionali`, `Rosati` e `Vini dolci` restano sezioni vino;
+- parole presenti negli abbinamenti, come aperitivo, primi piatti, mare, pasticceria o dessert, non devono spostare le bottiglie in categorie food;
+- preview e review devono restare coerenti con la natura della carta caricata;
+- nessuna nuova API, DB, migration o dipendenza.
+
+Regola:
+- la lettura della carta vini resta una bozza da controllare;
+- non promettere categorizzazione perfetta o pubblicazione automatica;
+- mantenere linguaggio da ristoratore e niente dettagli tecnici in UI.
+
 ### 2. N.menu.local.import.append-section.1
 Aggiunta reale delle voci importate dentro una sezione della carta esistente.
 
