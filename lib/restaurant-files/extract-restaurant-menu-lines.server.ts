@@ -382,7 +382,7 @@ function sectionHintsForOptions(options?: RestaurantMenuLineExtractionOptions) {
 }
 
 function parseMenuPrice(value: unknown): number | null {
-  const raw = safeText(value, 80);
+  const raw = safeText(value, 700);
   const match =
     raw.match(/€\s*(\d{1,4}(?:[,.]\d{1,2})?)/i) ||
     raw.match(/\b(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:€|euro|eur)\b/i) ||

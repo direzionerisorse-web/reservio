@@ -463,6 +463,7 @@ Rifinitura carta vini implementata:
 - la preview import deve ripulire le etichette interne del parser e mostrare voci leggibili, senza trasformarsi in output tecnico;
 - se la carta vini arriva da PDF a colonne, il parser deve usare la riga tabellare e non una frase appiattita: nome/stile, cantina, uvaggio-zona, abbinamento e prezzo restano campi distinguibili;
 - il parser `wine_list` deve gestire i nomi spezzati su due righe, fondendo la riga senza prezzo precedente con la riga tabellare successiva quando e plausibile;
+- per carte vini, non troncare la riga prima del prezzo: abbinamenti e descrizioni possono essere lunghi e il prezzo resta spesso in fondo;
 - le sezioni informative come legenda allergeni e condizioni non sono prodotti e non devono entrare nell'Archivio piatti;
 - `rebuild-from-menus` resta tenant-first: ricostruisce solo da carte del tenant e archivia le vecchie voci collegate prima di reinserire snapshot puliti.
 

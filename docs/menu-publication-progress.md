@@ -527,6 +527,7 @@ Rifinitura carta vini:
 - la preview uploader deve mostrare testo leggibile da ristoratore e non etichette tecniche interne come `Cantina:` o `Abbinamento:`;
 - quando un PDF vini espone vere colonne, l'estrazione PDF deve preservare separatori di colonna e il parser `wine_list` deve leggere nome/stile, cantina, uvaggio-zona, abbinamento e prezzo dalla riga tabellare;
 - se il PDF spezza il nome del vino su una riga senza prezzo prima della riga tabellare, quella riga va usata come prefisso del nome e non scartata;
+- la ricerca prezzo non deve troncare le righe vini lunghe prima del prezzo finale: molte carte vini hanno abbinamenti lunghi e prezzo in fondo riga;
 - `Informazioni allergeni`, legende e condizioni non devono diventare voci prodotto nell'Archivio piatti durante sync o rebuild;
 - `rebuild-from-menus` deve ricostruire solo da voci collegate alle carte del tenant, senza filtri JSON fragili e senza accesso cross-tenant.
 
