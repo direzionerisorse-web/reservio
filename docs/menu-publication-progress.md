@@ -493,6 +493,18 @@ API dettaglio/modifica voce:
 - audit automatico per prezzo, allergeni, stato e disponibilita;
 - resta vietato usare questa API per pubblicare o cambiare visibilita cliente senza step dedicato.
 
+Ponte review carta/archivio:
+- nella pagina `/admin/menu/import-review`, il modale `Aggiungi voce` puo cercare nell'Archivio piatti;
+- la voce scelta viene copiata come snapshot nella sezione corrente di `restaurant_menus.sections`;
+- prezzo, descrizione e allergeni restano da controllare prima del salvataggio;
+- la review offre ingressi rapidi a `Carica file` e `Archivio piatti`;
+- nessuna modifica DB, migration o pubblicazione automatica.
+
+Regola:
+- Archivio piatti e carta pubblicabile restano separati;
+- aggiungere da archivio non aggiorna automaticamente il cliente finale;
+- la propagazione bidirezionale archivio/carte resta uno step futuro dedicato.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

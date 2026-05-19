@@ -393,6 +393,13 @@ API voce archivio:
 - non aggiorna automaticamente `restaurant_menus.sections`;
 - non implica pubblicazione.
 
+Ponte review carta/archivio:
+- in `/admin/menu/import-review`, `Aggiungi voce` deve permettere `Scegli da archivio`;
+- la voce d'archivio viene copiata nella carta come snapshot, non collegata live;
+- il ristoratore deve controllare prezzo, descrizione e allergeni prima di salvare;
+- la pagina deve offrire un ingresso chiaro a `Carica file`, senza duplicare l'uploader se non serve;
+- nessuna pubblicazione automatica.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

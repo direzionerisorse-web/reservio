@@ -432,6 +432,18 @@ API modifica voce implementata:
 - registra audit per prezzo, allergeni, stato e disponibilita;
 - non propaga la modifica alle carte: serve step usage/snapshot separato.
 
+Ponte review carta/archivio implementato:
+- in `/admin/menu/import-review`, il modale `Aggiungi voce` permette di cercare e aggiungere voci dall'Archivio piatti;
+- l'aggiunta copia uno snapshot nella sezione corrente della carta;
+- non modifica la scheda archivio originale;
+- non pubblica nulla;
+- la review espone collegamenti rapidi a import file e Archivio piatti.
+
+Confine:
+- non e ancora builder V2 completo;
+- non crea relazione live tra voce archivio e voce nella carta;
+- non sostituisce la futura UI con tipologie a sinistra e voci sotto ogni tipologia.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

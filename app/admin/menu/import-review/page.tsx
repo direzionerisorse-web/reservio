@@ -10,6 +10,7 @@ import {
   GlassWater,
   PenLine,
   Plus,
+  Search,
   Star,
   Trash2,
   UtensilsCrossed,
@@ -23,6 +24,10 @@ import {
   type RestaurantMenuKind as MenuKind,
   type RestaurantMenuSection as MenuSection,
 } from "@/lib/restaurant-menu/restaurant-menu-normalize";
+import type {
+  RestaurantMenuAllergenCode,
+  RestaurantMenuArchiveItem,
+} from "@/lib/restaurant-menu/restaurant-menu-items-normalize";
 import { useRestaurantStore } from "@/lib/store";
 import { MenuImportBottomBar } from "./_components/MenuImportBottomBar";
 import { MenuImportItemRow } from "./_components/MenuImportItemRow";
@@ -71,6 +76,23 @@ const ALLERGENS = [
   { icon: "🍏", label: "Mele" },
   { icon: "🍇", label: "Vino o derivati" },
 ];
+
+const ARCHIVE_ALLERGEN_ICONS: Record<RestaurantMenuAllergenCode, string> = {
+  gluten: "🌾",
+  crustaceans: "🦐",
+  eggs: "🥚",
+  fish: "🐟",
+  peanuts: "🥜",
+  soybeans: "🫘",
+  milk: "🥛",
+  nuts: "🌰",
+  celery: "🥬",
+  mustard: "🟡",
+  sesame: "🌱",
+  sulphites: "🧂",
+  lupin: "🫛",
+  molluscs: "🐚",
+};
 
 const KIND_OPTIONS: Array<{ value: MenuKind; label: string; icon: typeof UtensilsCrossed }> = [
   { value: "food", label: "Carta principale", icon: UtensilsCrossed },
@@ -438,6 +460,52 @@ function allergenIconsFromText(value: unknown) {
   return Array.from(icons);
 }
 
+function archiveItemPrice(item: RestaurantMenuArchiveItem) {
+  if (item.priceLabel) return safeText(item.priceLabel.replace(/[€]/g, ""), 40);
+  if (typeof item.priceAmount === "number") {
+    return item.priceAmount.toLocaleString("it-IT", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+
+  return "";
+}
+
+function archiveItemAllergenIcons(item: RestaurantMenuArchiveItem) {
+  return Object.entries(item.allergensConfirmed)
+    .filter(([, enabled]) => enabled)
+    .map(([key]) => ARCHIVE_ALLERGEN_ICONS[key as RestaurantMenuAllergenCode])
+    .filter(Boolean);
+}
+
+function archiveItemToMenuItem(item: RestaurantMenuArchiveItem): MenuItem {
+  const note =
+    safeText(item.descriptionCustomer, 260) ||
+    safeText(item.ingredients.join(", "), 260) ||
+    safeText(item.descriptionInternal, 260);
+  const tags = [
+    item.kind === "wine" ? "Vino" : "",
+    item.kind === "cocktail" ? "Cocktail" : "",
+    item.kind === "drink" ? "Bevanda" : "",
+    item.kind === "dessert" ? "Dessert" : "",
+    item.status === "to_review" ? "Da controllare" : "",
+  ];
+
+  return {
+    id: uid("item"),
+    name: item.name,
+    price: archiveItemPrice(item),
+    allergens: archiveItemAllergenIcons(item),
+    note,
+    producer: "",
+    vintage: "",
+    region: safeText(item.category, 120),
+    tags: tags.map((tag) => safeText(tag, 40)).filter(Boolean),
+    image: "",
+  };
+}
+
 function normalizedSectionKey(value: unknown) {
   const text = normalizeForSearch(value);
   if (["pizza", "pizze", "pizzeria"].includes(text)) return "pizze";
@@ -570,6 +638,10 @@ export default function RestaurantMenuImportReviewPage() {
   const [newItem, setNewItem] = useState<Omit<MenuItem, "id">>(EMPTY_ITEM);
   const [showSectionForm, setShowSectionForm] = useState(false);
   const [newSectionTitle, setNewSectionTitle] = useState("");
+  const [archiveItems, setArchiveItems] = useState<RestaurantMenuArchiveItem[]>([]);
+  const [archiveQuery, setArchiveQuery] = useState("");
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [archiveError, setArchiveError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -673,6 +745,60 @@ export default function RestaurantMenuImportReviewPage() {
     };
   }, [restaurantId]);
 
+  useEffect(() => {
+    if (!restaurantId || !addSectionId || editingItem) {
+      setArchiveItems([]);
+      setArchiveError("");
+      setArchiveLoading(false);
+      return;
+    }
+
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      const qp = new URLSearchParams();
+      qp.set("restaurantId", restaurantId);
+      qp.set("limit", "10");
+      if (archiveQuery.trim()) qp.set("q", archiveQuery.trim());
+
+      async function loadArchiveItems() {
+        setArchiveLoading(true);
+        setArchiveError("");
+
+        try {
+          const res = await fetch(`/api/admin/menu/items?${qp.toString()}`, {
+            cache: "no-store",
+            headers: { "x-restaurant-id": restaurantId },
+          });
+          const payload = (await res.json().catch(() => null)) as {
+            ok?: boolean;
+            error?: string;
+            items?: RestaurantMenuArchiveItem[];
+          } | null;
+
+          if (!res.ok || payload?.ok === false) {
+            throw new Error(payload?.error || "Archivio piatti non leggibile.");
+          }
+
+          if (!alive) return;
+          setArchiveItems(Array.isArray(payload?.items) ? payload.items : []);
+        } catch (error) {
+          if (!alive) return;
+          setArchiveItems([]);
+          setArchiveError(error instanceof Error ? error.message : "Archivio piatti non leggibile.");
+        } finally {
+          if (alive) setArchiveLoading(false);
+        }
+      }
+
+      void loadArchiveItems();
+    }, 180);
+
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [restaurantId, addSectionId, editingItem, archiveQuery]);
+
   const extraFields = extraFieldsForKind(draft.kind);
   const itemLabel = itemLabelForKind(draft.kind);
   const sectionLabel = sectionLabelForKind(draft.kind);
@@ -773,6 +899,8 @@ export default function RestaurantMenuImportReviewPage() {
     setAddSectionId(null);
     setEditingItem(null);
     setNewItem(EMPTY_ITEM);
+    setArchiveQuery("");
+    setArchiveError("");
   }
 
   function addItemFromModal() {
@@ -804,6 +932,21 @@ export default function RestaurantMenuImportReviewPage() {
         ),
       });
     }
+    closeAddItem();
+  }
+
+  function addArchiveItemToSection(item: RestaurantMenuArchiveItem) {
+    if (!addSectionId) return;
+
+    const menuItem = archiveItemToMenuItem(item);
+    updateDraft({
+      sections: draft.sections.map((section) =>
+        section.id === addSectionId
+          ? { ...section, items: [...section.items, menuItem] }
+          : section,
+      ),
+    });
+    setNotice(`${item.name} aggiunto alla carta. Controlla prezzo, descrizione e allergeni prima di salvare.`);
     closeAddItem();
   }
 
@@ -882,7 +1025,21 @@ export default function RestaurantMenuImportReviewPage() {
             <Link href="/admin/menu" className="inline-flex items-center rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]">
               ← Le mie carte
             </Link>
-            <div className="text-sm text-stone-400">{draft.savedAt ? "Carta salvata" : "Carta da salvare"}</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/admin/menu#importa-file"
+                className="inline-flex rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+              >
+                Carica file
+              </Link>
+              <Link
+                href="/admin/menu/items"
+                className="inline-flex rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+              >
+                Archivio piatti
+              </Link>
+              <div className="text-sm text-stone-400">{draft.savedAt ? "Carta salvata" : "Carta da salvare"}</div>
+            </div>
           </div>
           <section className="rounded-2xl border border-stone-800 bg-[#151512] p-5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -1028,6 +1185,105 @@ export default function RestaurantMenuImportReviewPage() {
                 <button type="button" onClick={closeAddItem} className="rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]">Chiudi</button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+                {!editingItem ? (
+                  <section className="mb-5 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] p-4">
+                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                      <div>
+                        <div className="text-sm font-bold text-emerald-50">Voci già salvate</div>
+                        <p className="mt-1 text-xs leading-5 text-emerald-50/75">
+                          Aggiungi una voce dall'archivio e poi controllala dentro questa carta.
+                        </p>
+                      </div>
+                      <Link
+                        href="/admin/menu/items"
+                        className="inline-flex shrink-0 rounded-lg bg-[#193326] px-3 py-2 text-xs font-semibold text-emerald-50 ring-1 ring-emerald-300/25 hover:bg-[#234431]"
+                      >
+                        Apri archivio
+                      </Link>
+                    </div>
+                    <label className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-300/20 bg-[#101d15] px-3 py-2 text-sm text-emerald-50">
+                      <Search className="h-4 w-4 shrink-0 text-emerald-200" />
+                      <input
+                        value={archiveQuery}
+                        onChange={(event) => setArchiveQuery(event.target.value)}
+                        placeholder="Cerca piatto, vino, bevanda..."
+                        className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-emerald-100/40"
+                      />
+                    </label>
+                    <div className="mt-3 space-y-2">
+                      {archiveLoading ? (
+                        <div className="rounded-xl border border-emerald-300/15 bg-black/10 px-3 py-3 text-sm text-emerald-50/75">
+                          Cerco nell'archivio...
+                        </div>
+                      ) : archiveError ? (
+                        <div className="rounded-xl border border-rose-400/20 bg-rose-400/10 px-3 py-3 text-sm text-rose-50">
+                          {archiveError}
+                        </div>
+                      ) : archiveItems.length ? (
+                        archiveItems.map((item) => {
+                          const price = archiveItemPrice(item);
+                          const description =
+                            item.descriptionCustomer ||
+                            item.ingredients.join(", ") ||
+                            item.descriptionInternal;
+                          const allergens = archiveItemAllergenIcons(item);
+
+                          return (
+                            <div
+                              key={`archive:${item.id}`}
+                              className="flex flex-col gap-3 rounded-xl border border-emerald-300/15 bg-[#151f18] px-3 py-3 md:flex-row md:items-center md:justify-between"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <div className="truncate text-sm font-semibold text-stone-50">
+                                    {item.name}
+                                  </div>
+                                  {price ? (
+                                    <span className="rounded-full bg-stone-950/40 px-2 py-0.5 text-xs font-semibold text-stone-100">
+                                      {price} €
+                                    </span>
+                                  ) : null}
+                                  {item.status === "to_review" ? (
+                                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-950">
+                                      Da controllare
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <div className="mt-1 text-xs leading-5 text-stone-400">
+                                  {[item.category, safeText(description, 120)].filter(Boolean).join(" · ") ||
+                                    "Voce salvata in archivio"}
+                                </div>
+                                {allergens.length ? (
+                                  <div className="mt-2 flex flex-wrap gap-1">
+                                    {allergens.map((icon) => (
+                                      <span
+                                        key={`archive:${item.id}:${icon}`}
+                                        className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-950"
+                                      >
+                                        {icon}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : null}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => addArchiveItemToSection(item)}
+                                className="inline-flex shrink-0 justify-center rounded-lg bg-emerald-300 px-3 py-2 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
+                              >
+                                Aggiungi
+                              </button>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <div className="rounded-xl border border-emerald-300/15 bg-black/10 px-3 py-3 text-sm text-emerald-50/75">
+                          Nessuna voce trovata. Puoi crearla qui sotto.
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                ) : null}
                 <div className="grid gap-4 md:grid-cols-[1fr_140px]">
                   <label className="text-sm font-semibold text-stone-300">Nome {itemLabel}<input value={newItem.name} onChange={(event) => setNewItem((current) => ({ ...current, name: event.target.value }))} placeholder={itemPlaceholderForKind(draft.kind)} className={`mt-2 w-full ${FIELD_CLASS}`} /></label>
                   <label className="text-sm font-semibold text-stone-300">Prezzo<input value={newItem.price} onChange={(event) => setNewItem((current) => ({ ...current, price: event.target.value }))} placeholder="18,00" className={`mt-2 w-full ${FIELD_CLASS}`} /></label>
