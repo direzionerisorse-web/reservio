@@ -450,6 +450,13 @@ Primo runtime read-only:
 - output normalizzato e UI-safe;
 - nessuna write action, nessuna pubblicazione, nessuna modifica a `restaurant_menus.sections`.
 
+Prima UI dedicata:
+- `/admin/menu/items`;
+- pagina separata da `Le mie carte`, per non appesantire la gestione carte;
+- categorie a sinistra, voci a destra;
+- ricerca, filtro stato e lettura allergeni/prezzo/disponibilita;
+- read-only: nessuna modifica DB in questo step.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

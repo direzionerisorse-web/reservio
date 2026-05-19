@@ -350,6 +350,12 @@ Runtime read-only V1:
 - non consente modifiche;
 - filtra sempre per tenant via accesso admin Menu.
 
+UI read-only V1:
+- `/admin/menu/items`;
+- accessibile da `/admin/menu` tramite `Archivio piatti`;
+- lista dedicata, non incorporata nella pagina principale;
+- nessuna promessa di modifica o pubblicazione.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

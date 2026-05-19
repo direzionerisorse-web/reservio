@@ -1,0 +1,332 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Search } from "lucide-react";
+import type {
+  RestaurantMenuAllergenCode,
+  RestaurantMenuArchiveItem,
+  RestaurantMenuItemAvailabilityStatus,
+  RestaurantMenuItemStatus,
+} from "@/lib/restaurant-menu/restaurant-menu-items-normalize";
+import { useRestaurantStore } from "@/lib/store";
+
+type ItemsResponse = {
+  ok?: boolean;
+  error?: string;
+  items?: RestaurantMenuArchiveItem[];
+  categories?: string[];
+};
+
+const ALLERGEN_LABELS: Record<RestaurantMenuAllergenCode, string> = {
+  gluten: "Glutine",
+  crustaceans: "Crostacei",
+  eggs: "Uova",
+  fish: "Pesce",
+  peanuts: "Arachidi",
+  soybeans: "Soia",
+  milk: "Latte",
+  nuts: "Frutta a guscio",
+  celery: "Sedano",
+  mustard: "Senape",
+  sesame: "Sesamo",
+  sulphites: "Solfiti",
+  lupin: "Lupini",
+  molluscs: "Molluschi",
+};
+
+const STATUS_LABELS: Record<RestaurantMenuItemStatus, string> = {
+  to_review: "Da controllare",
+  ready: "Pronta",
+  published: "Pubblicata",
+  hidden: "Nascosta",
+  archived: "Archiviata",
+};
+
+const AVAILABILITY_LABELS: Record<RestaurantMenuItemAvailabilityStatus, string> = {
+  available: "Disponibile",
+  unavailable: "Non disponibile",
+  sold_out: "Terminata",
+  seasonal: "Stagionale",
+};
+
+function confirmedAllergenLabels(item: RestaurantMenuArchiveItem) {
+  return Object.entries(item.allergensConfirmed)
+    .filter(([, enabled]) => enabled)
+    .map(([key]) => ALLERGEN_LABELS[key as RestaurantMenuAllergenCode])
+    .filter(Boolean)
+    .slice(0, 6);
+}
+
+function priceLabel(item: RestaurantMenuArchiveItem) {
+  if (item.priceLabel) return item.priceLabel;
+  if (typeof item.priceAmount === "number") {
+    return `${item.priceAmount.toLocaleString("it-IT", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })} €`;
+  }
+
+  return "";
+}
+
+export default function AdminMenuItemsPage() {
+  const restaurantId = useRestaurantStore((s: any) => {
+    return String(
+      s?.restaurantId ||
+        s?.restaurant_id ||
+        s?.selectedRestaurantId ||
+        s?.selectedRestaurant?.id ||
+        "",
+    ).trim();
+  });
+  const [items, setItems] = useState<RestaurantMenuArchiveItem[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<RestaurantMenuItemStatus | "">("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!restaurantId) return;
+
+    let alive = true;
+    const qp = new URLSearchParams();
+    qp.set("restaurantId", restaurantId);
+    qp.set("limit", "120");
+    if (selectedCategory) qp.set("category", selectedCategory);
+    if (query.trim()) qp.set("q", query.trim());
+    if (status) qp.set("status", status);
+
+    async function loadItems() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const res = await fetch(`/api/admin/menu/items?${qp.toString()}`, {
+          cache: "no-store",
+          headers: {
+            "x-restaurant-id": restaurantId,
+          },
+        });
+        const payload = (await res.json().catch(() => null)) as ItemsResponse | null;
+
+        if (!res.ok || payload?.ok === false) {
+          throw new Error(payload?.error || "Archivio piatti non leggibile.");
+        }
+
+        if (!alive) return;
+        setItems(Array.isArray(payload?.items) ? payload.items : []);
+        if (!selectedCategory && !query.trim() && !status) {
+          setCategories(Array.isArray(payload?.categories) ? payload.categories : []);
+        }
+      } catch (err) {
+        if (!alive) return;
+        setItems([]);
+        setCategories([]);
+        setError(err instanceof Error ? err.message : "Archivio piatti non leggibile.");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    }
+
+    void loadItems();
+
+    return () => {
+      alive = false;
+    };
+  }, [restaurantId, selectedCategory, query, status]);
+
+  const visibleCategories = useMemo(() => {
+    const fromItems = Array.from(new Set(items.map((item) => item.category).filter(Boolean)));
+    return Array.from(new Set([...categories, ...fromItems])).sort((a, b) =>
+      a.localeCompare(b, "it"),
+    );
+  }, [categories, items]);
+
+  return (
+    <main className="min-h-screen bg-[#080906] px-4 py-5 text-stone-100 md:px-8">
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <Link
+              href="/admin/menu"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#1f1f1b] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#2b2a25]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Le mie carte
+            </Link>
+            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-stone-50 md:text-4xl">
+              Archivio piatti
+            </h1>
+          </div>
+          <Link
+            href="/admin/menu/import-review?mode=manual"
+            className="inline-flex rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
+          >
+            Nuova voce
+          </Link>
+        </div>
+
+        <section className="rounded-3xl border border-stone-800 bg-[#11110f] p-4">
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px]">
+            <label className="flex min-w-0 items-center gap-2 rounded-2xl border border-stone-700 bg-[#1b1b18] px-3 py-2 text-sm text-stone-100">
+              <Search className="h-4 w-4 shrink-0 text-stone-500" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Cerca piatto, ingrediente o nota"
+                className="min-w-0 flex-1 bg-transparent py-1 text-sm text-stone-50 placeholder:text-stone-500 outline-none"
+              />
+            </label>
+            <select
+              value={status}
+              onChange={(event) => setStatus(event.target.value as RestaurantMenuItemStatus | "")}
+              className="rounded-2xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm font-semibold text-stone-100 outline-none"
+            >
+              <option value="">Tutti gli stati</option>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {!restaurantId ? (
+            <div className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-amber-50">
+              Seleziona il ristorante prima di aprire l'archivio piatti.
+            </div>
+          ) : null}
+
+          {error ? (
+            <div className="mt-4 rounded-2xl border border-rose-300/20 bg-rose-300/[0.08] p-5 text-sm leading-6 text-rose-50">
+              {error}
+            </div>
+          ) : null}
+
+          <div className="mt-4 grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+            <aside className="rounded-2xl border border-stone-800 bg-[#171714] p-3">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory("")}
+                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold ${
+                  selectedCategory ? "text-stone-300 hover:bg-white/5" : "bg-emerald-300 text-emerald-950"
+                }`}
+              >
+                Tutte
+                <span>{items.length}</span>
+              </button>
+              <div className="mt-2 space-y-1">
+                {visibleCategories.map((category) => (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() => setSelectedCategory(category)}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold ${
+                      selectedCategory === category
+                        ? "bg-emerald-300 text-emerald-950"
+                        : "text-stone-300 hover:bg-white/5"
+                    }`}
+                  >
+                    <span className="truncate">{category}</span>
+                  </button>
+                ))}
+              </div>
+            </aside>
+
+            <section className="min-w-0">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-sm font-semibold text-stone-300">
+                  {loading ? "Carico..." : `${items.length} ${items.length === 1 ? "voce" : "voci"}`}
+                </div>
+                <div className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-500">
+                  Lettura archivio
+                </div>
+              </div>
+
+              {items.length ? (
+                <div className="grid gap-3">
+                  {items.map((item) => {
+                    const price = priceLabel(item);
+                    const allergens = confirmedAllergenLabels(item);
+
+                    return (
+                      <article
+                        key={item.id}
+                        className="rounded-2xl border border-stone-800 bg-[#1b1b18] p-4"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-200/70">
+                              {item.category || "Senza categoria"}
+                            </div>
+                            <h2 className="mt-1 text-lg font-semibold text-stone-50">
+                              {item.name}
+                            </h2>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <span className="rounded-full bg-stone-900 px-3 py-1 text-xs font-bold text-stone-100 ring-1 ring-stone-700">
+                              {STATUS_LABELS[item.status]}
+                            </span>
+                            <span className="rounded-full bg-sky-200 px-3 py-1 text-xs font-bold text-sky-950">
+                              {AVAILABILITY_LABELS[item.availabilityStatus]}
+                            </span>
+                            {price ? (
+                              <span className="rounded-full bg-emerald-300 px-3 py-1 text-xs font-black text-emerald-950">
+                                {price}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {item.descriptionCustomer ? (
+                          <p className="mt-2 text-sm leading-6 text-stone-300">
+                            {item.descriptionCustomer}
+                          </p>
+                        ) : item.descriptionInternal ? (
+                          <p className="mt-2 text-sm leading-6 text-stone-400">
+                            {item.descriptionInternal}
+                          </p>
+                        ) : (
+                          <p className="mt-2 text-sm leading-6 text-stone-500">Nessuna descrizione</p>
+                        )}
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {allergens.map((allergen) => (
+                            <span
+                              key={allergen}
+                              className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-950"
+                            >
+                              {allergen}
+                            </span>
+                          ))}
+                          {!allergens.length ? (
+                            <span className="rounded-full bg-stone-700 px-2.5 py-1 text-xs font-semibold text-stone-100">
+                              Allergeni da controllare
+                            </span>
+                          ) : null}
+                          {typeof item.marginPercent === "number" ? (
+                            <span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-bold text-violet-950">
+                              Margine {item.marginPercent.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%
+                            </span>
+                          ) : null}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-stone-700 bg-[#171714] p-5 text-sm leading-6 text-stone-400">
+                  {loading ? "Caricamento archivio..." : "Nessuna voce in archivio."}
+                </div>
+              )}
+            </section>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}

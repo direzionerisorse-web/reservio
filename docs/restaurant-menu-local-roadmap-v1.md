@@ -388,6 +388,13 @@ Primo runtime implementato:
 - filtri iniziali: query testuale, categoria, stato, disponibilita e limite;
 - nessuna scrittura e nessuna azione Nora ancora.
 
+Prima UI implementata:
+- `/admin/menu/items`;
+- pagina dedicata Archivio piatti;
+- link da `/admin/menu`;
+- categorie laterali e lista voci;
+- read-only finche non viene aperto uno step write/usage confermato.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CalendarDays, FileText, Plus, UtensilsCrossed } from "lucide-react";
+import { BookOpen, CalendarDays, FileText, Plus, UtensilsCrossed } from "lucide-react";
 import {
   normalizeRestaurantMenuDraft,
   normalizeRestaurantMenuDraftList,
@@ -13,7 +13,6 @@ import { useRestaurantStore } from "@/lib/store";
 import { EventMenuImportUploader } from "../events/menus/_components/EventMenuImportUploader";
 import { AdminMenuCard } from "./_components/AdminMenuCard";
 import { AdminMenuFooterPanels } from "./_components/AdminMenuFooterPanels";
-import { AdminMenuItemsLibrary } from "./_components/AdminMenuItemsLibrary";
 
 const IMPORT_STORAGE_KEY = "wepax:restaurant-menu-import-review:v1";
 const LEGACY_IMPORT_STORAGE_KEY = "wepax:event-menu-import-review:v1";
@@ -367,6 +366,13 @@ export default function AdminMenuPage() {
 
           <div className="flex flex-wrap gap-2">
             <Link
+              href="/admin/menu/items"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#242421] px-4 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+            >
+              <BookOpen className="h-4 w-4" />
+              Archivio piatti
+            </Link>
+            <Link
               href="#importa-file"
               className="inline-flex items-center gap-2 rounded-xl bg-indigo-300 px-4 py-2 text-sm font-bold text-indigo-950 shadow-sm shadow-indigo-950/20 hover:bg-indigo-200"
             >
@@ -559,8 +565,6 @@ export default function AdminMenuPage() {
             </div>
           )}
         </section>
-
-        <AdminMenuItemsLibrary menus={visibleMenus} onActivate={activateMenu} />
 
         <AdminMenuFooterPanels importTitle={importTitle} />
       </div>
