@@ -591,12 +591,15 @@ function archiveItemAllergenIcons(item: RestaurantMenuArchiveItem) {
 }
 
 function archiveItemToMenuItem(item: RestaurantMenuArchiveItem): MenuItem {
+  const looksLikeWineCategory = /\b(vini|bollicine|bianchi|rossi|rosati|cantina)\b/i.test(
+    item.category,
+  );
   const internalParts = item.descriptionInternal
     .split("·")
     .map((part) => safeText(part, 120))
     .filter(Boolean);
   const wineParts =
-    item.kind === "wine"
+    item.kind === "wine" || looksLikeWineCategory
       ? parseWineTextParts(
           [item.name, item.descriptionCustomer, item.descriptionInternal]
             .filter(Boolean)

@@ -108,7 +108,15 @@ function archiveKindFromMenuItem(
   section: RestaurantMenuSection,
 ) {
   const source = `${menu.kind || ""} ${section.title || ""}`.toLowerCase();
-  if (source.includes("wine") || source.includes("vini") || source.includes("bollicine")) {
+  if (
+    source.includes("wine") ||
+    source.includes("vini") ||
+    source.includes("bollicine") ||
+    source.includes("bianchi") ||
+    source.includes("rossi") ||
+    source.includes("rosati") ||
+    source.includes("cantina")
+  ) {
     return "wine";
   }
   if (source.includes("cocktail")) return "cocktail";
@@ -137,12 +145,12 @@ function normalizeWineMenuItemForArchive(item: RestaurantMenuItem) {
   const pairingMatch = raw.match(
     /\b(?:dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento|abbinamento:)\b[\s\S]*$/iu,
   );
-  const producerMatch = raw.match(
-    /\b(Astoria|Villa Rinaldi|Sella\s*&\s*Mosca|Alois Lageder|Santadi|Argiolas|Cherchi|Mogoro|Pala|Mesa|Planeta|Antinori|Maculan|Jermann|Frescobaldi)\b/iu,
-  );
   const beforePairing = cleanWineArchiveText(
     pairingMatch?.index != null ? raw.slice(0, pairingMatch.index) : item.name,
     260,
+  );
+  const producerMatch = beforePairing.match(
+    /\b(Astoria|Villa Rinaldi|Sella\s*&\s*Mosca|Alois Lageder|Santadi|Argiolas|Cherchi|Mogoro|Pala|Mesa|Planeta|Antinori|Maculan|Jermann|Frescobaldi)\b/iu,
   );
   const name = cleanWineArchiveText(
     producerMatch?.index != null && producerMatch.index > 0
@@ -161,6 +169,14 @@ function normalizeWineMenuItemForArchive(item: RestaurantMenuItem) {
     description: cleanWineArchiveText(item.note, 800),
     pairing: cleanWineArchiveText(pairingMatch?.[0] || item.tags.join(", "), 260),
   };
+}
+
+function shouldSkipWineArchiveItem(item: RestaurantMenuItem, normalizedName: string) {
+  const name = cleanWineArchiveText(normalizedName || item.name, 180).toLowerCase();
+  if (!name) return true;
+  if (/^(con|per|dall['’]?|all['’]?|ai|alle|agli)\b/u.test(name)) return true;
+  if (name.length < 3) return true;
+  return false;
 }
 
 export async function GET(req: NextRequest) {
@@ -451,6 +467,11 @@ export async function POST(req: NextRequest) {
                 .filter(Boolean)
                 .join(" · ")
             : "";
+
+          if (wineArchive && shouldSkipWineArchiveItem(item, archiveName)) {
+            skippedItems += 1;
+            continue;
+          }
 
           itemRows.push({
             restaurant_id: restaurantId,

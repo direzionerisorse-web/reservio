@@ -92,7 +92,11 @@ function cleanWineText(value: unknown, max = 260) {
 }
 
 function normalizeWineArchiveText(item: RestaurantMenuArchiveItem) {
-  if (item.kind !== "wine") {
+  const looksLikeWineCategory = /\b(vini|bollicine|bianchi|rossi|rosati|cantina)\b/i.test(
+    item.category,
+  );
+
+  if (item.kind !== "wine" && !looksLikeWineCategory) {
     return {
       name: item.name,
       description: item.descriptionCustomer || item.descriptionInternal,
