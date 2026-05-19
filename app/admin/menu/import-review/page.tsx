@@ -94,6 +94,28 @@ const ARCHIVE_ALLERGEN_ICONS: Record<RestaurantMenuAllergenCode, string> = {
   molluscs: "🐚",
 };
 
+const WINE_PRODUCER_HINTS = [
+  "Villa Rinaldi",
+  "Sella & Mosca",
+  "Alois Lageder",
+  "Santadi",
+  "Argiolas",
+  "Astoria",
+  "Cherchi",
+  "Mogoro",
+  "Pala",
+  "Mesa",
+  "Planeta",
+  "Antinori",
+  "Marchesi",
+  "Cacciagrande",
+  "Caccia Grande",
+  "Domini Veneti",
+  "Maculan",
+  "Jermann",
+  "Frescobaldi",
+];
+
 const KIND_OPTIONS: Array<{ value: MenuKind; label: string; icon: typeof UtensilsCrossed }> = [
   { value: "food", label: "Carta principale", icon: UtensilsCrossed },
   { value: "tasting", label: "Menu degustazione", icon: Star },
@@ -229,6 +251,26 @@ function itemPlaceholderForKind(kind: MenuKind) {
   return "Es. Fregola allo scoglio";
 }
 
+function itemDescriptionLabelForKind(kind: MenuKind) {
+  return kind === "wine" ? "Uvaggio o descrizione" : "Descrizione";
+}
+
+function itemDescriptionPlaceholderForKind(kind: MenuKind) {
+  return kind === "wine"
+    ? "Es. Vermentino, note di freschezza, denominazione..."
+    : "Ingredienti, provenienza, note di abbinamento...";
+}
+
+function itemTagsLabelForKind(kind: MenuKind) {
+  return kind === "wine" ? "Abbinamento" : "Caratteristiche";
+}
+
+function itemTagsPlaceholderForKind(kind: MenuKind) {
+  return kind === "wine"
+    ? "Es. Aperitivo, pesce, formaggi delicati..."
+    : "Pesce, piccante, vegano, senza glutine...";
+}
+
 function isSectionTitle(value: string) {
   const text = safeText(value, 120);
   const normalized = normalizeForSearch(text);
@@ -240,7 +282,56 @@ function isSectionTitle(value: string) {
   );
 }
 
-function parseMenuLine(value: string): MenuItem {
+function cleanWinePairing(value: unknown) {
+  return safeText(value, 220)
+    .replace(/^[\s,;:·–—-]+|[\s,;:·–—-.]+$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function parseWineTextParts(value: unknown) {
+  const raw = safeText(value, 320);
+  const vintageMatch = raw.match(/\b(19\d{2}|20\d{2})\b/u);
+  const vintage = vintageMatch?.[1] || "";
+  const pairingMatch = raw.match(
+    /\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b[\s\S]*$/iu,
+  );
+  const pairing = cleanWinePairing(pairingMatch?.[0] || "");
+  const beforePairing = cleanWinePairing(
+    (pairingMatch?.index != null ? raw.slice(0, pairingMatch.index) : raw).replace(
+      /\b(19\d{2}|20\d{2})\b/u,
+      "",
+    ),
+  );
+  const producerMatch = WINE_PRODUCER_HINTS.map((producer) => {
+    const match = beforePairing.match(
+      new RegExp(`\\b${producer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "iu"),
+    );
+    return match && match.index != null
+      ? { producer, index: match.index, length: match[0].length }
+      : null;
+  })
+    .filter((match): match is { producer: string; index: number; length: number } => Boolean(match))
+    .sort((a, b) => a.index - b.index)[0];
+
+  const name = producerMatch
+    ? cleanWinePairing(beforePairing.slice(0, producerMatch.index))
+    : beforePairing;
+  const producer = producerMatch?.producer || "";
+  const description = producerMatch
+    ? cleanWinePairing(beforePairing.slice(producerMatch.index + producerMatch.length))
+    : "";
+
+  return {
+    name: name || beforePairing,
+    producer,
+    vintage,
+    description,
+    pairing,
+  };
+}
+
+function parseMenuLine(value: string, kind: MenuKind = "food"): MenuItem {
   const raw = safeText(value, 260);
   const allergens = Array.from(
     new Set(
@@ -268,16 +359,26 @@ function parseMenuLine(value: string): MenuItem {
     .map((part) => safeText(part, 180))
     .filter(Boolean);
   const inferredAllergens = allergenIconsFromText(withoutPriceAndAllergens);
+  const wineParts = kind === "wine" ? parseWineTextParts(withoutPriceAndAllergens) : null;
+  const winePairingTag = wineParts?.pairing ? `Abbinamento: ${wineParts.pairing}` : "";
+
   return {
     id: uid("item"),
-    name: nameParts[0] || withoutPriceAndAllergens || "Voce da completare",
+    name:
+      safeText(wineParts?.name, 180) ||
+      nameParts[0] ||
+      withoutPriceAndAllergens ||
+      "Voce da completare",
     price,
     allergens: Array.from(new Set([...allergens, ...inferredAllergens])),
-    note: nameParts.slice(1).join(" · ") || (raw.includes("*") ? "Possibile prodotto surgelato" : ""),
-    producer: "",
-    vintage: "",
+    note:
+      safeText(wineParts?.description, 260) ||
+      nameParts.slice(1).join(" · ") ||
+      (raw.includes("*") ? "Possibile prodotto surgelato" : ""),
+    producer: safeText(wineParts?.producer, 120),
+    vintage: safeText(wineParts?.vintage, 40),
     region: "",
-    tags: [],
+    tags: winePairingTag ? [winePairingTag] : [],
     image: "",
   };
 }
@@ -295,11 +396,11 @@ function buildSectionsFromRows(rows: string[], kind: MenuKind = "food"): MenuSec
       current = { id: uid("section"), title: defaultSectionTitle(kind), items: [] };
       sections.push(current);
     }
-    current.items.push(parseMenuLine(row));
+    current.items.push(parseMenuLine(row, kind));
   }
   return sections.length
     ? sections
-    : [{ id: uid("section"), title: defaultSectionTitle(kind), items: [parseMenuLine(newItemTitleForKind(kind))] }];
+    : [{ id: uid("section"), title: defaultSectionTitle(kind), items: [parseMenuLine(newItemTitleForKind(kind), kind)] }];
 }
 
 function buildSectionsFromCandidates(
@@ -317,7 +418,7 @@ function buildSectionsFromCandidates(
       return {
         id: uid("section"),
         title: safeText(candidate.title, 120) || defaultSectionTitle(kind),
-        items: rows.map((row) => parseMenuLine(row)),
+        items: rows.map((row) => parseMenuLine(row, kind)),
       } satisfies MenuSection;
     })
     .filter((section): section is MenuSection => Boolean(section));
@@ -480,6 +581,10 @@ function archiveItemAllergenIcons(item: RestaurantMenuArchiveItem) {
 }
 
 function archiveItemToMenuItem(item: RestaurantMenuArchiveItem): MenuItem {
+  const internalParts = item.descriptionInternal
+    .split("·")
+    .map((part) => safeText(part, 120))
+    .filter(Boolean);
   const note =
     safeText(item.descriptionCustomer, 260) ||
     safeText(item.ingredients.join(", "), 260) ||
@@ -498,9 +603,9 @@ function archiveItemToMenuItem(item: RestaurantMenuArchiveItem): MenuItem {
     price: archiveItemPrice(item),
     allergens: archiveItemAllergenIcons(item),
     note,
-    producer: "",
-    vintage: "",
-    region: safeText(item.category, 120),
+    producer: internalParts[0] || "",
+    vintage: internalParts[1] || "",
+    region: internalParts[2] || safeText(item.category, 120),
     tags: tags.map((tag) => safeText(tag, 40)).filter(Boolean),
     image: "",
   };
@@ -918,7 +1023,7 @@ export default function RestaurantMenuImportReviewPage() {
       producer: safeText(newItem.producer, 120),
       vintage: safeText(newItem.vintage, 40),
       region: safeText(newItem.region, 120),
-      tags: newItem.tags.map((tag) => safeText(tag, 40)).filter(Boolean),
+      tags: newItem.tags.map((tag) => safeText(tag, draft.kind === "wine" ? 120 : 40)).filter(Boolean),
       image: safeText(newItem.image, 500_000),
     };
     if (editingItem) {
@@ -1288,13 +1393,13 @@ export default function RestaurantMenuImportReviewPage() {
                   <label className="text-sm font-semibold text-stone-300">Nome {itemLabel}<input value={newItem.name} onChange={(event) => setNewItem((current) => ({ ...current, name: event.target.value }))} placeholder={itemPlaceholderForKind(draft.kind)} className={`mt-2 w-full ${FIELD_CLASS}`} /></label>
                   <label className="text-sm font-semibold text-stone-300">Prezzo<input value={newItem.price} onChange={(event) => setNewItem((current) => ({ ...current, price: event.target.value }))} placeholder="18,00" className={`mt-2 w-full ${FIELD_CLASS}`} /></label>
                 </div>
-                <label className="mt-4 block text-sm font-semibold text-stone-300">Descrizione<textarea value={newItem.note} onChange={(event) => setNewItem((current) => ({ ...current, note: event.target.value }))} rows={3} placeholder="Ingredienti, provenienza, note di abbinamento..." className={`mt-2 w-full resize-none ${FIELD_CLASS}`} /></label>
+                <label className="mt-4 block text-sm font-semibold text-stone-300">{itemDescriptionLabelForKind(draft.kind)}<textarea value={newItem.note} onChange={(event) => setNewItem((current) => ({ ...current, note: event.target.value }))} rows={3} placeholder={itemDescriptionPlaceholderForKind(draft.kind)} className={`mt-2 w-full resize-none ${FIELD_CLASS}`} /></label>
                 <div className="mt-4 rounded-xl border border-stone-800 bg-[#242421] p-3">
                   <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between"><div><div className="text-sm font-semibold text-stone-100">Foto</div><div className="mt-1 text-xs text-stone-400">Facoltativa, utile per stampa e condivisione.</div></div><label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 hover:bg-white">Scegli foto<input type="file" accept="image/*" onChange={(event) => uploadItemImage(event.target.files?.[0] ?? null)} className="sr-only" /></label></div>
                   {newItem.image ? <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-[#30302d] p-3 ring-1 ring-stone-700"><Image src={newItem.image} alt={newItem.name || itemLabel} width={96} height={72} unoptimized className="h-[72px] w-24 rounded-md object-cover" /><button type="button" onClick={() => setNewItem((current) => ({ ...current, image: "" }))} className="rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]">Rimuovi</button></div> : null}
                 </div>
                 {extraFields.length ? <div className="mt-4 grid gap-3 md:grid-cols-3">{extraFields.map(([key, label, placeholder]) => <label key={`modal:${key}`} className="text-sm font-semibold text-stone-300">{label}<input value={newItem[key]} onChange={(event) => updateNewItemExtraField(key, event.target.value)} placeholder={placeholder} className={`mt-2 w-full ${FIELD_CLASS}`} /></label>)}</div> : null}
-                <label className="mt-4 block text-sm font-semibold text-stone-300">Caratteristiche<input value={newItem.tags.join(", ")} onChange={(event) => setNewItem((current) => ({ ...current, tags: event.target.value.split(",").map((tag) => safeText(tag, 40)).filter(Boolean) }))} placeholder="Pesce, piccante, vegano, senza glutine..." className={`mt-2 w-full ${FIELD_CLASS}`} /></label>
+                <label className="mt-4 block text-sm font-semibold text-stone-300">{itemTagsLabelForKind(draft.kind)}<input value={newItem.tags.join(", ")} onChange={(event) => setNewItem((current) => ({ ...current, tags: event.target.value.split(",").map((tag) => safeText(tag, 80)).filter(Boolean) }))} placeholder={itemTagsPlaceholderForKind(draft.kind)} className={`mt-2 w-full ${FIELD_CLASS}`} /></label>
                 <div className="mt-4 grid grid-cols-4 gap-2">{ALLERGENS.map((allergen) => { const active = newItem.allergens.includes(allergen.icon); return <button key={`modal:${allergen.icon}`} type="button" title={allergen.label} aria-label={allergen.label} onClick={() => toggleNewItemAllergen(allergen.icon)} className={["flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-center ring-1 transition", active ? "bg-amber-100 text-amber-950 ring-amber-300" : "bg-[#242421] text-stone-300 ring-stone-700 hover:bg-[#302f2b]"].join(" ")}><span className="text-lg leading-none">{allergen.icon}</span><span className="max-w-full truncate text-[11px] font-semibold leading-tight">{allergen.label}</span></button>; })}</div>
               </div>
               <div className="flex shrink-0 justify-end gap-2 border-t border-stone-800 bg-[#171714] px-4 py-4 sm:px-6"><button type="button" onClick={closeAddItem} className="rounded-lg bg-[#242421] px-4 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]">Annulla</button><button type="button" onClick={addItemFromModal} className="rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-950 hover:bg-white">{editingItem ? "Salva modifiche" : "Aggiungi"}</button></div>

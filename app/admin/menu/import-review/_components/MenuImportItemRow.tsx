@@ -20,6 +20,14 @@ export function MenuImportItemRow({
   onRemove,
 }: MenuImportItemRowProps) {
   const hasIssue = !informational && !item.price;
+  const details = [
+    item.producer,
+    item.vintage,
+    item.region,
+    item.note,
+    ...item.tags.slice(0, 3),
+    ...item.allergens.slice(0, 3).map(allergenLabel),
+  ].filter(Boolean);
 
   return (
     <div
@@ -44,9 +52,7 @@ export function MenuImportItemRow({
           {item.name || "Voce da completare"}
         </span>
         <span className="mt-1 block truncate text-xs text-stone-400">
-          {[item.note, ...item.tags.slice(0, 3), ...item.allergens.slice(0, 3).map(allergenLabel)]
-            .filter(Boolean)
-            .join(" · ") || "Nessuna nota"}
+          {details.join(" · ") || "Nessuna nota"}
         </span>
       </button>
 

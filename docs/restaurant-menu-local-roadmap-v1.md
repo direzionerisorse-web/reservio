@@ -439,6 +439,12 @@ Ponte review carta/archivio implementato:
 - non pubblica nulla;
 - la review espone collegamenti rapidi a import file e Archivio piatti.
 
+Rifinitura carta vini implementata:
+- la review prova a separare nome vino, cantina, annata, uvaggio/descrizione, abbinamento e prezzo;
+- gli abbinamenti non restano nel nome quando sono riconoscibili;
+- cantina e annata vengono compilate solo quando il testo le rende abbastanza chiare;
+- il sync da carte verso Archivio piatti conserva le voci vino come `wine` e porta nello snapshot i dettagli disponibili.
+
 Confine:
 - non e ancora builder V2 completo;
 - non crea relazione live tra voce archivio e voce nella carta;

@@ -500,6 +500,12 @@ Ponte review carta/archivio:
 - la review offre ingressi rapidi a `Carica file` e `Archivio piatti`;
 - nessuna modifica DB, migration o pubblicazione automatica.
 
+Rifinitura carta vini:
+- in creazione/review carta vini, gli abbinamenti letti dal file non devono restare attaccati al nome del vino;
+- campi vino da mantenere separati quando riconoscibili: nome, cantina, annata, uvaggio/descrizione, abbinamento e prezzo;
+- se il PDF non espone uvaggio, cantina o annata in modo chiaro, lasciare il campo da completare manualmente invece di inventare;
+- nel sync verso Archivio piatti, le carte vini alimentano voci `wine` e conservano i dettagli vino nello snapshot.
+
 Regola:
 - Archivio piatti e carta pubblicabile restano separati;
 - aggiungere da archivio non aggiorna automaticamente il cliente finale;

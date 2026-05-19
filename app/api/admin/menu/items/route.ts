@@ -102,6 +102,23 @@ function archiveSourceItemId(section: RestaurantMenuSection, item: RestaurantMen
   return `${section.id || section.title}:${item.id || item.name}`.slice(0, 220);
 }
 
+function archiveKindFromMenuItem(
+  menu: { kind?: unknown },
+  section: RestaurantMenuSection,
+) {
+  const source = `${menu.kind || ""} ${section.title || ""}`.toLowerCase();
+  if (source.includes("wine") || source.includes("vini") || source.includes("bollicine")) {
+    return "wine";
+  }
+  if (source.includes("cocktail")) return "cocktail";
+  if (source.includes("beverage") || source.includes("bevande")) return "drink";
+  if (source.includes("dessert") || source.includes("dolci")) return "dessert";
+  if (source.includes("servizio") || source.includes("coperto")) return "service";
+  if (source.includes("impasti") || source.includes("aggiunte")) return "supplement";
+  if (source.includes("informazioni") || source.includes("condizioni")) return "info";
+  return "dish";
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { restaurantId } = await assertRestaurantMenuAdminAccess(req, "read");
@@ -310,9 +327,12 @@ export async function POST(req: NextRequest) {
             restaurant_id: restaurantId,
             name,
             category: restaurantMenuAdminSafeText(section.title, 140),
-            kind: "dish",
+            kind: archiveKindFromMenuItem(menu, section),
             description_customer: restaurantMenuAdminSafeText(item.note, 800),
-            description_internal: "",
+            description_internal: restaurantMenuAdminSafeText(
+              [item.producer, item.vintage, item.region].filter(Boolean).join(" · "),
+              800,
+            ),
             ingredients: item.note
               ? item.note
                   .split(",")
@@ -349,6 +369,10 @@ export async function POST(req: NextRequest) {
               name,
               price: priceLabel,
               note: item.note,
+              producer: item.producer,
+              vintage: item.vintage,
+              region: item.region,
+              tags: item.tags,
               allergens_suggested: allergensSuggested,
             },
           });

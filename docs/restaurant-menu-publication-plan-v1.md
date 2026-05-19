@@ -400,6 +400,13 @@ Ponte review carta/archivio:
 - la pagina deve offrire un ingresso chiaro a `Carica file`, senza duplicare l'uploader se non serve;
 - nessuna pubblicazione automatica.
 
+Rifinitura carta vini:
+- la review deve trattare i vini come voci con campi propri: nome, cantina, annata, uvaggio/descrizione, abbinamento e prezzo;
+- abbinamenti come "ottimo con", "si sposa bene con", "ideale per" non devono far parte del nome;
+- la descrizione del vino puo contenere uvaggio o denominazione, non deve essere riempita forzatamente con l'abbinamento;
+- se cantina, annata o uvaggio non sono leggibili, restano da compilare;
+- lo step non introduce nuova tabella vini dedicata.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 
