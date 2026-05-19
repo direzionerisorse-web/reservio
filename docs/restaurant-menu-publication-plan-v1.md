@@ -363,6 +363,12 @@ Popolamento iniziale:
 - non rende pubblica nessuna voce;
 - i dati importati restano `Da controllare`.
 
+Rifinitura UX archivio:
+- la pagina evidenzia quante voci sono da controllare;
+- mostra prezzi mancanti;
+- distingue allergeni suggeriti da allergeni confermati;
+- il linguaggio resta operativo da ristoratore.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

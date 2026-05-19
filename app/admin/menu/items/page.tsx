@@ -61,6 +61,14 @@ function confirmedAllergenLabels(item: RestaurantMenuArchiveItem) {
     .slice(0, 6);
 }
 
+function suggestedAllergenLabels(item: RestaurantMenuArchiveItem) {
+  return Object.entries(item.allergensSuggested)
+    .filter(([key, enabled]) => enabled && !item.allergensConfirmed[key as RestaurantMenuAllergenCode])
+    .map(([key]) => ALLERGEN_LABELS[key as RestaurantMenuAllergenCode])
+    .filter(Boolean)
+    .slice(0, 6);
+}
+
 function priceLabel(item: RestaurantMenuArchiveItem) {
   if (item.priceLabel) return item.priceLabel;
   if (typeof item.priceAmount === "number") {
@@ -150,6 +158,11 @@ export default function AdminMenuItemsPage() {
       a.localeCompare(b, "it"),
     );
   }, [categories, items]);
+  const reviewCount = items.filter((item) => item.status === "to_review").length;
+  const missingPriceCount = items.filter((item) => !priceLabel(item)).length;
+  const missingConfirmedAllergensCount = items.filter(
+    (item) => confirmedAllergenLabels(item).length === 0,
+  ).length;
 
   async function syncFromMenus() {
     if (!restaurantId || syncing) return;
@@ -227,6 +240,23 @@ export default function AdminMenuItemsPage() {
         </div>
 
         <section className="rounded-3xl border border-stone-800 bg-[#11110f] p-4">
+          <div className="mb-4 grid gap-3 md:grid-cols-3">
+            <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.08] p-4">
+              <div className="text-2xl font-semibold text-amber-50">{reviewCount}</div>
+              <div className="mt-1 text-sm text-amber-100/80">Da controllare</div>
+            </div>
+            <div className="rounded-2xl border border-stone-700 bg-[#171714] p-4">
+              <div className="text-2xl font-semibold text-stone-50">{missingPriceCount}</div>
+              <div className="mt-1 text-sm text-stone-400">Senza prezzo</div>
+            </div>
+            <div className="rounded-2xl border border-stone-700 bg-[#171714] p-4">
+              <div className="text-2xl font-semibold text-stone-50">
+                {missingConfirmedAllergensCount}
+              </div>
+              <div className="mt-1 text-sm text-stone-400">Allergeni da confermare</div>
+            </div>
+          </div>
+
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px]">
             <label className="flex min-w-0 items-center gap-2 rounded-2xl border border-stone-700 bg-[#1b1b18] px-3 py-2 text-sm text-stone-100">
               <Search className="h-4 w-4 shrink-0 text-stone-500" />
@@ -315,6 +345,7 @@ export default function AdminMenuItemsPage() {
                   {items.map((item) => {
                     const price = priceLabel(item);
                     const allergens = confirmedAllergenLabels(item);
+                    const suggestedAllergens = suggestedAllergenLabels(item);
 
                     return (
                       <article
@@ -366,9 +397,22 @@ export default function AdminMenuItemsPage() {
                               {allergen}
                             </span>
                           ))}
+                          {suggestedAllergens.map((allergen) => (
+                            <span
+                              key={`suggested-${allergen}`}
+                              className="rounded-full bg-amber-300/[0.14] px-2.5 py-1 text-xs font-semibold text-amber-100 ring-1 ring-amber-200/20"
+                            >
+                              Suggerito: {allergen}
+                            </span>
+                          ))}
                           {!allergens.length ? (
                             <span className="rounded-full bg-stone-700 px-2.5 py-1 text-xs font-semibold text-stone-100">
                               Allergeni da controllare
+                            </span>
+                          ) : null}
+                          {!price ? (
+                            <span className="rounded-full bg-rose-300/[0.14] px-2.5 py-1 text-xs font-semibold text-rose-100 ring-1 ring-rose-200/20">
+                              Prezzo da controllare
                             </span>
                           ) : null}
                           {typeof item.marginPercent === "number" ? (

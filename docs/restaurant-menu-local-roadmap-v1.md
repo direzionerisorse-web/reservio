@@ -402,6 +402,12 @@ Primo write controllato implementato:
 - mantiene le voci in stato `to_review`;
 - non modifica carte pubblicate e non conferma allergeni automaticamente.
 
+Rifinitura UI implementata:
+- contatori rapidi in `/admin/menu/items`;
+- allergeni suggeriti mostrati separati dai confermati;
+- prezzo mancante evidenziato come controllo operativo;
+- nessuna azione di modifica ancora.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 

@@ -466,6 +466,11 @@ Primo popolamento controllato:
 - non pubblica nulla;
 - allergeni dedotti finiscono in `allergens_suggested`, non in `allergens_confirmed`.
 
+Rifinitura lettura archivio:
+- contatori `Da controllare`, `Senza prezzo`, `Allergeni da confermare`;
+- badge separati per allergeni confermati e allergeni suggeriti;
+- prezzo mancante mostrato come dato da controllare, non come errore tecnico.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 
