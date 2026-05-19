@@ -149,6 +149,17 @@ function cleanWineArchiveText(value: unknown, max = 260) {
     .trim();
 }
 
+function wineArchiveNameBeforeLabels(value: unknown) {
+  const raw = restaurantMenuAdminSafeText(value, 320);
+  const marker = raw.search(
+    /\s[-–—]\s*(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\b(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):/iu,
+  );
+  return cleanWineArchiveText(marker >= 0 ? raw.slice(0, marker) : raw, 180)
+    .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")
+    .replace(/\b(?:docg?\s*(?:superiore|riserva)?|igt|dop)\b\s*$/iu, "")
+    .trim();
+}
+
 function normalizeWineMenuItemForArchive(item: RestaurantMenuItem) {
   const raw = cleanWineArchiveText(
     [item.name, item.note, item.producer, item.vintage, item.region, ...item.tags]
@@ -178,8 +189,12 @@ function normalizeWineMenuItemForArchive(item: RestaurantMenuItem) {
   const producerMatch = beforePairing.match(
     /\b(Astoria|Villa Rinaldi|Sella\s*&\s*Mosca|Alois Lageder|Santadi|Argiolas|Cherchi|Mogoro|Pala|Mesa|Planeta|Antinori|Maculan|Jermann|Frescobaldi)\b/iu,
   );
+  const explicitName = wineArchiveNameBeforeLabels(item.name);
   const name = cleanWineArchiveText(
-    producerMatch?.index != null && producerMatch.index > 0 ? beforePairing.slice(0, producerMatch.index) : nameSource || beforePairing,
+    explicitName ||
+      (producerMatch?.index != null && producerMatch.index > 0
+        ? beforePairing.slice(0, producerMatch.index)
+        : nameSource || beforePairing),
     180,
   )
     .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")

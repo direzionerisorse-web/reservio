@@ -109,8 +109,15 @@ function normalizeWineArchiveText(item: RestaurantMenuArchiveItem) {
       .join(" "),
     520,
   );
+  const explicitNameMarker = item.name.search(
+    /\s[-–—]\s*(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\b(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):/iu,
+  );
+  const explicitName = cleanWineText(
+    explicitNameMarker >= 0 ? item.name.slice(0, explicitNameMarker) : "",
+    180,
+  );
   const pairingMatch = raw.match(
-    /\b(?:dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b[\s\S]*$/iu,
+    /\b(?:abbinamento:|dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b[\s\S]*$/iu,
   );
   const beforePairing = cleanWineText(
     pairingMatch?.index != null ? raw.slice(0, pairingMatch.index) : item.name,
@@ -120,13 +127,15 @@ function normalizeWineArchiveText(item: RestaurantMenuArchiveItem) {
     /\b(Astoria|Villa Rinaldi|Sella\s*&\s*Mosca|Alois Lageder|Santadi|Argiolas|Cherchi|Mogoro|Pala|Mesa|Planeta|Antinori|Maculan|Jermann|Frescobaldi)\b/iu,
   );
   const name = cleanWineText(
-    producerMatch?.index != null ? beforePairing.slice(0, producerMatch.index) : beforePairing,
+    explicitName ||
+      (producerMatch?.index != null ? beforePairing.slice(0, producerMatch.index) : beforePairing),
     180,
   )
     .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")
+    .replace(/\b(?:docg?\s*(?:superiore|riserva)?|igt|dop)\b\s*$/iu, "")
     .trim();
   const producer = cleanWineText(producerMatch?.[0] || "", 120);
-  const pairing = cleanWineText(pairingMatch?.[0] || "", 220);
+  const pairing = cleanWineText((pairingMatch?.[0] || "").replace(/^abbinamento:\s*/iu, ""), 220);
   const fallbackDescription = cleanWineText(
     item.descriptionCustomer || item.descriptionInternal,
     260,

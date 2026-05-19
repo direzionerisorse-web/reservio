@@ -300,8 +300,17 @@ function cleanWineName(value: unknown) {
     .trim();
 }
 
+function wineNameBeforeLabels(value: unknown) {
+  const raw = safeText(value, 320);
+  const marker = raw.search(
+    /\s[-–—]\s*(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\b(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):/iu,
+  );
+  return cleanWineName(marker >= 0 ? raw.slice(0, marker) : raw);
+}
+
 function parseWineTextParts(value: unknown) {
   const raw = safeText(value, 320);
+  const explicitName = wineNameBeforeLabels(raw);
   const explicitProducer = raw.match(/\bCantina:\s*([^;]+)/iu)?.[1] || "";
   const explicitDetails =
     raw.match(/\b(?:Uvaggio\/zona|Dettagli):\s*([^;]+)/iu)?.[1] || "";
@@ -333,9 +342,9 @@ function parseWineTextParts(value: unknown) {
     .filter((match): match is { producer: string; index: number; length: number } => Boolean(match))
     .sort((a, b) => a.index - b.index)[0];
 
-  const name = producerMatch
+  const name = explicitName || (producerMatch
     ? cleanWineName(beforePairing.slice(0, producerMatch.index))
-    : cleanWineName(beforePairing);
+    : cleanWineName(beforePairing));
   const producer = cleanWinePairing(explicitProducer || producerMatch?.producer || "");
   const description = cleanWinePairing(explicitDetails);
 

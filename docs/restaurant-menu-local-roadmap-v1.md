@@ -459,6 +459,7 @@ Rifinitura carta vini implementata:
 - per carte vini, usare estrazione tabellare dedicata invece del parser food: riga con prezzo = voce, riga senza prezzo = dettaglio/continuazione o rumore.
 - il ramo `wine_list` deve essere forzato da segnali testuali forti, non solo dalla classificazione iniziale.
 - la normalizzazione vini deve tenere separati nome, cantina, uvaggio/zona e abbinamento per evitare voci duplicate o descrizioni copiate nel nome;
+- le righe vino gia etichettate devono essere rilette partendo dal nome prima di `Cantina:`, `Uvaggio/zona:`, `Dettagli:` o `Abbinamento:`;
 - le sezioni informative come legenda allergeni e condizioni non sono prodotti e non devono entrare nell'Archivio piatti;
 - `rebuild-from-menus` resta tenant-first: ricostruisce solo da carte del tenant e archivia le vecchie voci collegate prima di reinserire snapshot puliti.
 

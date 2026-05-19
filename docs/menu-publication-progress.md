@@ -523,6 +523,7 @@ Rifinitura carta vini:
 - non usare il parser food generico per creare voci vino da frasi di abbinamento.
 - se il classificatore non assegna `wine_list` ma il testo contiene sezioni vino, denominazioni/vitigni e prezzi, l'estrazione deve comunque usare il ramo `wine_list`.
 - la normalizzazione vini deve evitare ripetizioni tra nome, cantina, dettagli e abbinamento: lo stile del vino resta nel nome quando serve, mentre cantina, uvaggio/zona e abbinamento restano campi/note separati;
+- quando una riga vino arriva gia etichettata (`Cantina:`, `Uvaggio/zona:`, `Dettagli:`, `Abbinamento:`), la review e l'Archivio devono tagliare il nome prima dell'etichetta invece di riusare indici calcolati sulla stringa sporca;
 - `Informazioni allergeni`, legende e condizioni non devono diventare voci prodotto nell'Archivio piatti durante sync o rebuild;
 - `rebuild-from-menus` deve ricostruire solo da voci collegate alle carte del tenant, senza filtri JSON fragili e senza accesso cross-tenant.
 
