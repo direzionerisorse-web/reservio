@@ -128,9 +128,23 @@ function archiveKindFromMenuItem(
   return "dish";
 }
 
+function shouldSkipArchiveSection(section: RestaurantMenuSection) {
+  const title = restaurantMenuAdminSafeText(section.title, 140)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  return (
+    title.includes("informazioni allergeni") ||
+    title.includes("legenda allergeni") ||
+    title === "condizioni"
+  );
+}
+
 function cleanWineArchiveText(value: unknown, max = 260) {
   return restaurantMenuAdminSafeText(value, max)
     .replace(/[€]+/g, "")
+    .replace(/^abbinamento:\s*/iu, "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -142,31 +156,42 @@ function normalizeWineMenuItemForArchive(item: RestaurantMenuItem) {
       .join(" "),
     700,
   );
+  const explicitProducer = raw.match(/\bCantina:\s*([^;]+)/iu)?.[1] || "";
+  const explicitDetails =
+    raw.match(/\b(?:Uvaggio\/zona|Dettagli):\s*([^;]+)/iu)?.[1] || "";
   const pairingMatch = raw.match(
-    /\b(?:dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento|abbinamento:)\b[\s\S]*$/iu,
+    /\b(?:abbinamento:|dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b[\s\S]*$/iu,
   );
-  const beforePairing = cleanWineArchiveText(
-    pairingMatch?.index != null ? raw.slice(0, pairingMatch.index) : item.name,
+  const nameSource = cleanWineArchiveText(
+    item.name
+      .replace(/\s*[-–—]?\s*\bCantina:\s*[^;]+;?/giu, " ")
+      .replace(/\s*;?\s*\b(?:Uvaggio\/zona|Dettagli):\s*[^;]+/giu, " ")
+      .replace(/\b(?:abbinamento:|dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa)\b[\s\S]*$/iu, ""),
     260,
   );
+  const beforePairing = cleanWineArchiveText(
+    pairingMatch?.index != null ? raw.slice(0, pairingMatch.index) : nameSource,
+    260,
+  )
+    .replace(/\s*[-–—]?\s*\bCantina:\s*[^;]+;?/giu, " ")
+    .replace(/\s*;?\s*\b(?:Uvaggio\/zona|Dettagli):\s*[^;]+/giu, " ");
   const producerMatch = beforePairing.match(
     /\b(Astoria|Villa Rinaldi|Sella\s*&\s*Mosca|Alois Lageder|Santadi|Argiolas|Cherchi|Mogoro|Pala|Mesa|Planeta|Antinori|Maculan|Jermann|Frescobaldi)\b/iu,
   );
   const name = cleanWineArchiveText(
-    producerMatch?.index != null && producerMatch.index > 0
-      ? beforePairing.slice(0, producerMatch.index)
-      : beforePairing,
+    producerMatch?.index != null && producerMatch.index > 0 ? beforePairing.slice(0, producerMatch.index) : nameSource || beforePairing,
     180,
   )
     .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")
+    .replace(/\b(?:docg?\s*(?:superiore|riserva)?|igt|dop)\b\s*$/iu, "")
     .trim();
 
   return {
     name: name || cleanWineArchiveText(item.name, 180),
-    producer: cleanWineArchiveText(item.producer || producerMatch?.[0] || "", 120),
+    producer: cleanWineArchiveText(item.producer || explicitProducer || producerMatch?.[0] || "", 120),
     vintage: cleanWineArchiveText(item.vintage, 40),
     region: cleanWineArchiveText(item.region, 120),
-    description: cleanWineArchiveText(item.note, 800),
+    description: cleanWineArchiveText(explicitDetails || item.note, 800),
     pairing: cleanWineArchiveText(pairingMatch?.[0] || item.tags.join(", "), 260),
   };
 }
@@ -342,11 +367,13 @@ export async function POST(req: NextRequest) {
     let existingKeys = new Set<string>();
 
     if (rebuild) {
-      const { data: existingArchiveRows, error: existingArchiveError } = await supabase
+      const existingArchiveQuery = supabase
         .from("restaurant_menu_items")
         .select("id")
-        .eq("restaurant_id", restaurantId)
-        .eq("meta->>source", ARCHIVE_SYNC_SOURCE);
+        .eq("restaurant_id", restaurantId);
+      const { data: existingArchiveRows, error: existingArchiveError } = menuIds.length
+        ? await existingArchiveQuery.in("source_menu_id", menuIds)
+        : { data: [], error: null };
 
       if (existingArchiveError) {
         return NextResponse.json(
@@ -443,6 +470,8 @@ export async function POST(req: NextRequest) {
       if (!menu.id) continue;
 
       for (const section of menu.sections) {
+        if (shouldSkipArchiveSection(section)) continue;
+
         for (const [position, item] of section.items.entries()) {
           const name = restaurantMenuAdminSafeText(item.name, 180);
           if (!name) continue;

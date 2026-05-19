@@ -652,6 +652,16 @@ function normalizeWineName(value: unknown) {
     .trim();
 }
 
+function normalizeWineItemName(value: unknown) {
+  return cleanWinePairing(value)
+    .replace(/\b(?:docg?\s*(?:superiore|riserva)?|igt|dop)\b\s*$/iu, "")
+    .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")
+    .replace(/\b(?:si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b.*$/iu, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s,;:·–—.-]+|[\s,;:·–—.-]+$/g, "")
+    .trim();
+}
+
 function shouldSkipWineSegment(value: unknown, name: string) {
   const normalizedName = normalizeForSearch(name);
   if (!normalizedName || normalizedName.length < 3) return true;
@@ -690,19 +700,6 @@ function winePairingStartIndex(value: unknown) {
   return match?.index ?? -1;
 }
 
-function wineDesignationSuffix(value: unknown) {
-  const text = cleanWinePairing(value);
-  const match = text.match(
-    /\b(?:docg?\s*(?:superiore|riserva)?|igt|dop|prosecco\s+superiore|prosecco\s+di\s+cartizze|brut\s+ros[èe]|brut\s+metodo\s+classico|metodo\s+classico|brut|extra\s+dry|champagne|cuv[èe]e)\b[\s\S]*$/iu,
-  );
-  return match && match.index != null
-    ? {
-        name: cleanWinePairing(text.slice(0, match.index)),
-        detail: cleanWinePairing(text.slice(match.index)),
-      }
-    : { name: text, detail: "" };
-}
-
 function normalizeWinePricedRow(row: string, sectionTitle: string): RestaurantMenuLineItem | null {
   const price = parseMenuPrice(row);
   if (price == null) return null;
@@ -722,14 +719,12 @@ function normalizeWinePricedRow(row: string, sectionTitle: string): RestaurantMe
   const afterProducer = producer
     ? cleanWinePairing(beforePairing.slice(producer.index + producer.length))
     : "";
-  const nameParts = wineDesignationSuffix(beforeProducer);
-  const name = normalizeWineName(nameParts.name || beforeProducer);
+  const name = normalizeWineItemName(beforeProducer);
 
   if (!name || shouldSkipWineSegment(row, name)) return null;
 
   const details = [
     producer?.producer ? `Cantina: ${producer.producer}` : "",
-    nameParts.detail ? `Dettagli: ${nameParts.detail}` : "",
     afterProducer ? `Uvaggio/zona: ${afterProducer}` : "",
     pairing ? `Abbinamento: ${pairing}` : "",
   ].filter(Boolean);

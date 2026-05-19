@@ -416,6 +416,9 @@ Rifinitura carta vini:
 - se la carta salvata e gia sporca, il rebuild riproduce lo sporco: il fix prioritario e nel parser import `wine_list`.
 - il parser `wine_list` deve essere dedicato e tabellare: creare voci solo da righe con prezzo, usando le righe senza prezzo come continuazioni o dettagli.
 - l'import deve forzare il ramo `wine_list` quando trova sezioni vino + denominazioni/vitigni + prezzi, anche se il classificatore resta incerto.
+- la normalizzazione vini deve ridurre le ripetizioni: lo stile commerciale puo restare nel nome, ma cantina, uvaggio/zona e abbinamento non devono essere duplicati come nome voce;
+- `Informazioni allergeni`, legende e condizioni sono contenuto informativo della carta, non prodotti da sincronizzare nell'Archivio piatti;
+- la ricostruzione archivio deve operare solo sulle voci collegate alle carte del tenant e restare fail-closed.
 
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.

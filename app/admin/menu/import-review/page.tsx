@@ -292,29 +292,38 @@ function cleanWinePairing(value: unknown) {
 
 function cleanWineName(value: unknown) {
   return cleanWinePairing(value)
-    .replace(/\b(?:prosecco|champagne|spumante|brut|extra\s+dry|metodo\s+classico)\s*$/giu, "")
+    .replace(/\b(?:docg?\s*(?:superiore|riserva)?|igt|dop)\b\s*$/iu, "")
     .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")
     .replace(/\b(?:si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b.*$/iu, "")
+    .replace(/\s*[-–—]?\s*\bCantina:\s*$/iu, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
 
 function parseWineTextParts(value: unknown) {
   const raw = safeText(value, 320);
+  const explicitProducer = raw.match(/\bCantina:\s*([^;]+)/iu)?.[1] || "";
+  const explicitDetails =
+    raw.match(/\b(?:Uvaggio\/zona|Dettagli):\s*([^;]+)/iu)?.[1] || "";
   const vintageMatch = raw.match(/\b(19\d{2}|20\d{2})\b/u);
   const vintage = vintageMatch?.[1] || "";
   const pairingMatch = raw.match(
-    /\b(?:dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b[\s\S]*$/iu,
+    /\b(?:abbinamento:|dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b[\s\S]*$/iu,
   );
-  const pairing = cleanWinePairing(pairingMatch?.[0] || "");
-  const beforePairing = cleanWinePairing(
+  const pairing = cleanWinePairing((pairingMatch?.[0] || "").replace(/^abbinamento:\s*/iu, ""));
+  const beforePairingRaw = cleanWinePairing(
     (pairingMatch?.index != null ? raw.slice(0, pairingMatch.index) : raw).replace(
       /\b(19\d{2}|20\d{2})\b/u,
       "",
     ),
   );
+  const beforePairing = cleanWinePairing(
+    beforePairingRaw
+      .replace(/\s*[-–—]?\s*\bCantina:\s*[^;]+;?/giu, " ")
+      .replace(/\s*;?\s*\b(?:Uvaggio\/zona|Dettagli):\s*[^;]+/giu, " "),
+  );
   const producerMatch = WINE_PRODUCER_HINTS.map((producer) => {
-    const match = beforePairing.match(
+    const match = beforePairingRaw.match(
       new RegExp(`\\b${producer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "iu"),
     );
     return match && match.index != null
@@ -327,10 +336,8 @@ function parseWineTextParts(value: unknown) {
   const name = producerMatch
     ? cleanWineName(beforePairing.slice(0, producerMatch.index))
     : cleanWineName(beforePairing);
-  const producer = producerMatch?.producer || "";
-  const description = producerMatch
-    ? cleanWinePairing(beforePairing.slice(producerMatch.index + producerMatch.length))
-    : "";
+  const producer = cleanWinePairing(explicitProducer || producerMatch?.producer || "");
+  const description = cleanWinePairing(explicitDetails);
 
   return {
     name: name || beforePairing,
