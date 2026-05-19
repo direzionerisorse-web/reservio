@@ -723,13 +723,9 @@ function normalizeWinePricedRow(row: string, sectionTitle: string): RestaurantMe
 
   if (!name || shouldSkipWineSegment(row, name)) return null;
 
-  const details = [
-    producer?.producer ? `Cantina: ${producer.producer}` : "",
-    afterProducer ? `Uvaggio/zona: ${afterProducer}` : "",
-    pairing ? `Abbinamento: ${pairing}` : "",
-  ].filter(Boolean);
+  const details = [producer?.producer || "", afterProducer, pairing].filter(Boolean);
   const raw = safeText(
-    [name, details.length ? `- ${details.join("; ")}` : "", `${price.toFixed(2).replace(".", ",")} €`]
+    [name, details.length ? `- ${details.join(" - ")}` : "", `${price.toFixed(2).replace(".", ",")} €`]
       .filter(Boolean)
       .join(" "),
     900,

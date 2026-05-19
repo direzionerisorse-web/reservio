@@ -152,9 +152,10 @@ function cleanWineArchiveText(value: unknown, max = 260) {
 function wineArchiveNameBeforeLabels(value: unknown) {
   const raw = restaurantMenuAdminSafeText(value, 320);
   const marker = raw.search(
-    /\s[-–—]\s*(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\b(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):/iu,
+    /\s[-–—]\s*(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\b(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\bAbbinamento\s+Cantina\b/iu,
   );
-  return cleanWineArchiveText(marker >= 0 ? raw.slice(0, marker) : raw, 180)
+  if (marker < 0) return "";
+  return cleanWineArchiveText(raw.slice(0, marker), 180)
     .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")
     .replace(/\b(?:docg?\s*(?:superiore|riserva)?|igt|dop)\b\s*$/iu, "")
     .trim();
@@ -391,10 +392,16 @@ export async function POST(req: NextRequest) {
         : { data: [], error: null };
 
       if (existingArchiveError) {
+        console.error("menu-items rebuild existing archive failed", {
+          restaurantId,
+          code: existingArchiveError.code,
+          message: existingArchiveError.message,
+        });
         return NextResponse.json(
           {
             ok: false,
             error: "Archivio non ricostruibile in modo sicuro.",
+            errorCode: existingArchiveError.code,
             createdItems: 0,
             createdUsages: 0,
             skippedItems: 0,
@@ -419,10 +426,16 @@ export async function POST(req: NextRequest) {
           .in("item_id", existingArchiveIds);
 
         if (usageArchiveError) {
+          console.error("menu-items rebuild usage archive failed", {
+            restaurantId,
+            code: usageArchiveError.code,
+            message: usageArchiveError.message,
+          });
           return NextResponse.json(
             {
               ok: false,
               error: "Usi archivio non ricostruibili in modo sicuro.",
+              errorCode: usageArchiveError.code,
               createdItems: 0,
               createdUsages: 0,
               skippedItems: 0,
@@ -442,10 +455,16 @@ export async function POST(req: NextRequest) {
           .in("id", existingArchiveIds);
 
         if (itemArchiveError) {
+          console.error("menu-items rebuild item archive failed", {
+            restaurantId,
+            code: itemArchiveError.code,
+            message: itemArchiveError.message,
+          });
           return NextResponse.json(
             {
               ok: false,
               error: "Archivio non ricostruibile in modo sicuro.",
+              errorCode: itemArchiveError.code,
               createdItems: 0,
               createdUsages: 0,
               skippedItems: 0,

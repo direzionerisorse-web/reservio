@@ -110,12 +110,12 @@ function normalizeWineArchiveText(item: RestaurantMenuArchiveItem) {
     520,
   );
   const explicitNameMarker = item.name.search(
-    /\s[-–—]\s*(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\b(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):/iu,
+    /\s[-–—]\s*(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\b(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\bAbbinamento\s+Cantina\b/iu,
   );
   const explicitName = cleanWineText(
     explicitNameMarker >= 0 ? item.name.slice(0, explicitNameMarker) : "",
     180,
-  );
+  ).replace(/\b(?:docg?\s*(?:superiore|riserva)?|igt|dop)\b\s*$/iu, "");
   const pairingMatch = raw.match(
     /\b(?:abbinamento:|dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b[\s\S]*$/iu,
   );

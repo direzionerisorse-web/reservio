@@ -190,7 +190,7 @@ function uniquePreviewItems(values: unknown[], max = 14) {
   const output: string[] = [];
 
   for (const value of values) {
-    const item = safeText(value);
+    const item = readableRestaurantPreviewItem(value);
     const key = item.toLowerCase();
     if (!item || seen.has(key)) continue;
     seen.add(key);
@@ -199,6 +199,21 @@ function uniquePreviewItems(values: unknown[], max = 14) {
   }
 
   return output;
+}
+
+function readableRestaurantPreviewItem(value: unknown) {
+  return safeText(value)
+    .slice(0, 260)
+    .replace(/\s*[-–—]\s*Cantina:\s*/giu, " - ")
+    .replace(/\s*;\s*(?:Uvaggio\/zona|Dettagli):\s*/giu, " - ")
+    .replace(/\s*;\s*Abbinamento:\s*/giu, " - ")
+    .replace(/\bAbbinamento:\s*/giu, "")
+    .replace(/\bCantina:\s*/giu, "")
+    .replace(/\b(?:Uvaggio\/zona|Dettagli):\s*/giu, "")
+    .replace(/\s*;\s*/g, " - ")
+    .replace(/\s+-\s+-\s+/g, " - ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 function buildRestaurantReadablePreview(

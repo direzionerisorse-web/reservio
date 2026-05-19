@@ -418,6 +418,7 @@ Rifinitura carta vini:
 - l'import deve forzare il ramo `wine_list` quando trova sezioni vino + denominazioni/vitigni + prezzi, anche se il classificatore resta incerto.
 - la normalizzazione vini deve ridurre le ripetizioni: lo stile commerciale puo restare nel nome, ma cantina, uvaggio/zona e abbinamento non devono essere duplicati come nome voce;
 - se una voce vino contiene gia etichette come `Cantina:` o `Abbinamento:`, la normalizzazione deve prendere il nome prima dell'etichetta e non ricomporlo con parti descrittive;
+- la card preview dopo upload non deve mostrare etichette tecniche interne: deve restare una lettura semplice della carta per il ristoratore;
 - `Informazioni allergeni`, legende e condizioni sono contenuto informativo della carta, non prodotti da sincronizzare nell'Archivio piatti;
 - la ricostruzione archivio deve operare solo sulle voci collegate alle carte del tenant e restare fail-closed.
 

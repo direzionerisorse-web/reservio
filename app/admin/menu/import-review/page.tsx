@@ -303,9 +303,9 @@ function cleanWineName(value: unknown) {
 function wineNameBeforeLabels(value: unknown) {
   const raw = safeText(value, 320);
   const marker = raw.search(
-    /\s[-–—]\s*(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\b(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):/iu,
+    /\s[-–—]\s*(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\b(?:Cantina|Uvaggio\/zona|Dettagli|Abbinamento):|\bAbbinamento\s+Cantina\b/iu,
   );
-  return cleanWineName(marker >= 0 ? raw.slice(0, marker) : raw);
+  return marker >= 0 ? cleanWineName(raw.slice(0, marker)) : "";
 }
 
 function parseWineTextParts(value: unknown) {
