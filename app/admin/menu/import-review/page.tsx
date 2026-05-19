@@ -285,7 +285,7 @@ function isSectionTitle(value: string) {
 function cleanWinePairing(value: unknown) {
   return safeText(value, 220)
     .replace(/[€]+/g, "")
-    .replace(/^[\s,;:·–—-]+|[\s,;:·–—-.]+$/g, "")
+    .replace(/^[\s,;:·–—.-]+|[\s,;:·–—.-]+$/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
