@@ -284,7 +284,17 @@ function isSectionTitle(value: string) {
 
 function cleanWinePairing(value: unknown) {
   return safeText(value, 220)
+    .replace(/[€]+/g, "")
     .replace(/^[\s,;:·–—-]+|[\s,;:·–—-.]+$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function cleanWineName(value: unknown) {
+  return cleanWinePairing(value)
+    .replace(/\b(?:prosecco|champagne|spumante|brut|extra\s+dry|metodo\s+classico)\s*$/giu, "")
+    .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")
+    .replace(/\b(?:si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b.*$/iu, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -294,7 +304,7 @@ function parseWineTextParts(value: unknown) {
   const vintageMatch = raw.match(/\b(19\d{2}|20\d{2})\b/u);
   const vintage = vintageMatch?.[1] || "";
   const pairingMatch = raw.match(
-    /\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b[\s\S]*$/iu,
+    /\b(?:dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b[\s\S]*$/iu,
   );
   const pairing = cleanWinePairing(pairingMatch?.[0] || "");
   const beforePairing = cleanWinePairing(
@@ -315,8 +325,8 @@ function parseWineTextParts(value: unknown) {
     .sort((a, b) => a.index - b.index)[0];
 
   const name = producerMatch
-    ? cleanWinePairing(beforePairing.slice(0, producerMatch.index))
-    : beforePairing;
+    ? cleanWineName(beforePairing.slice(0, producerMatch.index))
+    : cleanWineName(beforePairing);
   const producer = producerMatch?.producer || "";
   const description = producerMatch
     ? cleanWinePairing(beforePairing.slice(producerMatch.index + producerMatch.length))
@@ -585,12 +595,22 @@ function archiveItemToMenuItem(item: RestaurantMenuArchiveItem): MenuItem {
     .split("·")
     .map((part) => safeText(part, 120))
     .filter(Boolean);
+  const wineParts =
+    item.kind === "wine"
+      ? parseWineTextParts(
+          [item.name, item.descriptionCustomer, item.descriptionInternal]
+            .filter(Boolean)
+            .join(" "),
+        )
+      : null;
   const note =
+    safeText(wineParts?.description, 260) ||
     safeText(item.descriptionCustomer, 260) ||
     safeText(item.ingredients.join(", "), 260) ||
     safeText(item.descriptionInternal, 260);
   const tags = [
     item.kind === "wine" ? "Vino" : "",
+    wineParts?.pairing ? `Abbinamento: ${wineParts.pairing}` : "",
     item.kind === "cocktail" ? "Cocktail" : "",
     item.kind === "drink" ? "Bevanda" : "",
     item.kind === "dessert" ? "Dessert" : "",
@@ -599,12 +619,12 @@ function archiveItemToMenuItem(item: RestaurantMenuArchiveItem): MenuItem {
 
   return {
     id: uid("item"),
-    name: item.name,
+    name: safeText(wineParts?.name, 180) || item.name,
     price: archiveItemPrice(item),
     allergens: archiveItemAllergenIcons(item),
     note,
-    producer: internalParts[0] || "",
-    vintage: internalParts[1] || "",
+    producer: safeText(wineParts?.producer, 120) || internalParts[0] || "",
+    vintage: safeText(wineParts?.vintage, 40) || internalParts[1] || "",
     region: internalParts[2] || safeText(item.category, 120),
     tags: tags.map((tag) => safeText(tag, 40)).filter(Boolean),
     image: "",
@@ -1326,8 +1346,10 @@ export default function RestaurantMenuImportReviewPage() {
                         </div>
                       ) : archiveItems.length ? (
                         archiveItems.map((item) => {
+                          const normalizedArchiveItem = archiveItemToMenuItem(item);
                           const price = archiveItemPrice(item);
                           const description =
+                            normalizedArchiveItem.note ||
                             item.descriptionCustomer ||
                             item.ingredients.join(", ") ||
                             item.descriptionInternal;
@@ -1341,7 +1363,7 @@ export default function RestaurantMenuImportReviewPage() {
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <div className="truncate text-sm font-semibold text-stone-50">
-                                    {item.name}
+                                    {normalizedArchiveItem.name || item.name}
                                   </div>
                                   {price ? (
                                     <span className="rounded-full bg-stone-950/40 px-2 py-0.5 text-xs font-semibold text-stone-100">
@@ -1355,7 +1377,12 @@ export default function RestaurantMenuImportReviewPage() {
                                   ) : null}
                                 </div>
                                 <div className="mt-1 text-xs leading-5 text-stone-400">
-                                  {[item.category, safeText(description, 120)].filter(Boolean).join(" · ") ||
+                                  {[
+                                    item.category,
+                                    normalizedArchiveItem.producer,
+                                    normalizedArchiveItem.vintage,
+                                    safeText(description, 120),
+                                  ].filter(Boolean).join(" · ") ||
                                     "Voce salvata in archivio"}
                                 </div>
                                 {allergens.length ? (

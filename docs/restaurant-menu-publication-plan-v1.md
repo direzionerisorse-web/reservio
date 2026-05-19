@@ -380,6 +380,12 @@ Popolamento iniziale:
 - non rende pubblica nessuna voce;
 - i dati importati restano `Da controllare`.
 
+Ricostruzione controllata:
+- `Ricostruisci da carte` deve richiedere conferma esplicita;
+- archivia le voci archivio generate da carte per il tenant corrente;
+- ricrea le voci da `restaurant_menus.sections` con la logica di parsing piu recente;
+- non cancella carte, non pubblica nulla, non tocca voci manuali/future non derivate da carte.
+
 Rifinitura UX archivio:
 - la pagina evidenzia quante voci sono da controllare;
 - mostra prezzi mancanti;
@@ -406,6 +412,7 @@ Rifinitura carta vini:
 - la descrizione del vino puo contenere uvaggio o denominazione, non deve essere riempita forzatamente con l'abbinamento;
 - se cantina, annata o uvaggio non sono leggibili, restano da compilare;
 - lo step non introduce nuova tabella vini dedicata.
+- lo storico gia sincronizzato male non va cancellato o riscritto senza conferma: serve eventualmente uno step dedicato `rebuild archive`.
 
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.

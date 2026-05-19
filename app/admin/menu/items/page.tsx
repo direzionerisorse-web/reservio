@@ -81,6 +81,59 @@ function priceLabel(item: RestaurantMenuArchiveItem) {
   return "";
 }
 
+function cleanWineText(value: unknown, max = 260) {
+  return String(value ?? "")
+    .split(String.fromCharCode(0))
+    .join("")
+    .replace(/[€]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, Math.max(0, max));
+}
+
+function normalizeWineArchiveText(item: RestaurantMenuArchiveItem) {
+  if (item.kind !== "wine") {
+    return {
+      name: item.name,
+      description: item.descriptionCustomer || item.descriptionInternal,
+    };
+  }
+
+  const raw = cleanWineText(
+    [item.name, item.descriptionCustomer, item.descriptionInternal]
+      .filter(Boolean)
+      .join(" "),
+    520,
+  );
+  const pairingMatch = raw.match(
+    /\b(?:dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b[\s\S]*$/iu,
+  );
+  const beforePairing = cleanWineText(
+    pairingMatch?.index != null ? raw.slice(0, pairingMatch.index) : item.name,
+    260,
+  );
+  const producerMatch = beforePairing.match(
+    /\b(Astoria|Villa Rinaldi|Sella\s*&\s*Mosca|Alois Lageder|Santadi|Argiolas|Cherchi|Mogoro|Pala|Mesa|Planeta|Antinori|Maculan|Jermann|Frescobaldi)\b/iu,
+  );
+  const name = cleanWineText(
+    producerMatch?.index != null ? beforePairing.slice(0, producerMatch.index) : beforePairing,
+    180,
+  )
+    .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")
+    .trim();
+  const producer = cleanWineText(producerMatch?.[0] || "", 120);
+  const pairing = cleanWineText(pairingMatch?.[0] || "", 220);
+  const fallbackDescription = cleanWineText(
+    item.descriptionCustomer || item.descriptionInternal,
+    260,
+  );
+
+  return {
+    name: name || item.name,
+    description: [producer, pairing || fallbackDescription].filter(Boolean).join(" · "),
+  };
+}
+
 export default function AdminMenuItemsPage() {
   const restaurantId = useRestaurantStore((s: any) => {
     return String(
@@ -99,6 +152,7 @@ export default function AdminMenuItemsPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [rebuilding, setRebuilding] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -204,6 +258,47 @@ export default function AdminMenuItemsPage() {
     }
   }
 
+  async function rebuildFromMenus() {
+    if (!restaurantId || rebuilding) return;
+    const confirmed = window.confirm(
+      "Ricostruire l'archivio dalle carte salvate? Le voci generate da carte verranno archiviate e ricreate. Le carte pubblicate non vengono modificate.",
+    );
+    if (!confirmed) return;
+
+    setRebuilding(true);
+    setNotice("");
+    setError("");
+
+    try {
+      const qp = new URLSearchParams();
+      qp.set("restaurantId", restaurantId);
+      qp.set("action", "rebuild-from-menus");
+
+      const res = await fetch(`/api/admin/menu/items?${qp.toString()}`, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "x-restaurant-id": restaurantId,
+        },
+      });
+      const payload = (await res.json().catch(() => null)) as ItemsResponse | null;
+
+      if (!res.ok || payload?.ok === false) {
+        throw new Error(payload?.error || "Archivio piatti non ricostruito.");
+      }
+
+      setNotice(payload?.message || "Archivio ricostruito dalle carte salvate.");
+      setSelectedCategory("");
+      setQuery("");
+      setStatus("");
+      setReloadKey((value) => value + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Archivio piatti non ricostruito.");
+    } finally {
+      setRebuilding(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#080906] px-4 py-5 text-stone-100 md:px-8">
       <div className="mx-auto max-w-6xl">
@@ -223,8 +318,17 @@ export default function AdminMenuItemsPage() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              onClick={rebuildFromMenus}
+              disabled={!restaurantId || syncing || rebuilding}
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-300/12 px-4 py-2.5 text-sm font-semibold text-amber-50 ring-1 ring-amber-300/30 hover:bg-amber-300/18 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RefreshCw className={`h-4 w-4 ${rebuilding ? "animate-spin" : ""}`} />
+              {rebuilding ? "Ricostruisco..." : "Ricostruisci da carte"}
+            </button>
+            <button
+              type="button"
               onClick={syncFromMenus}
-              disabled={!restaurantId || syncing}
+              disabled={!restaurantId || syncing || rebuilding}
               className="inline-flex items-center gap-2 rounded-xl bg-[#242421] px-4 py-2.5 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
@@ -346,6 +450,7 @@ export default function AdminMenuItemsPage() {
                     const price = priceLabel(item);
                     const allergens = confirmedAllergenLabels(item);
                     const suggestedAllergens = suggestedAllergenLabels(item);
+                    const display = normalizeWineArchiveText(item);
 
                     return (
                       <article
@@ -358,7 +463,7 @@ export default function AdminMenuItemsPage() {
                               {item.category || "Senza categoria"}
                             </div>
                             <h2 className="mt-1 text-lg font-semibold text-stone-50">
-                              {item.name}
+                              {display.name}
                             </h2>
                           </div>
                           <div className="flex flex-wrap gap-2">
@@ -376,13 +481,9 @@ export default function AdminMenuItemsPage() {
                           </div>
                         </div>
 
-                        {item.descriptionCustomer ? (
+                        {display.description ? (
                           <p className="mt-2 text-sm leading-6 text-stone-300">
-                            {item.descriptionCustomer}
-                          </p>
-                        ) : item.descriptionInternal ? (
-                          <p className="mt-2 text-sm leading-6 text-stone-400">
-                            {item.descriptionInternal}
+                            {display.description}
                           </p>
                         ) : (
                           <p className="mt-2 text-sm leading-6 text-stone-500">Nessuna descrizione</p>

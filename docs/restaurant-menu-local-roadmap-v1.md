@@ -432,6 +432,14 @@ API modifica voce implementata:
 - registra audit per prezzo, allergeni, stato e disponibilita;
 - non propaga la modifica alle carte: serve step usage/snapshot separato.
 
+Ricostruzione archivio implementata:
+- `POST /api/admin/menu/items?action=rebuild-from-menus`;
+- UI `Ricostruisci da carte` in `/admin/menu/items`;
+- richiede conferma utente;
+- archivia solo voci e usage derivati da `restaurant_menus.sections`;
+- ricrea le voci dalle carte salvate;
+- non modifica le carte, non pubblica nulla, non tocca fonti manuali/future diverse.
+
 Ponte review carta/archivio implementato:
 - in `/admin/menu/import-review`, il modale `Aggiungi voce` permette di cercare e aggiungere voci dall'Archivio piatti;
 - l'aggiunta copia uno snapshot nella sezione corrente della carta;
@@ -444,6 +452,8 @@ Rifinitura carta vini implementata:
 - gli abbinamenti non restano nel nome quando sono riconoscibili;
 - cantina e annata vengono compilate solo quando il testo le rende abbastanza chiare;
 - il sync da carte verso Archivio piatti conserva le voci vino come `wine` e porta nello snapshot i dettagli disponibili.
+- la UI Archivio applica una pulizia di lettura sulle voci vino gia presenti, senza modificare il DB;
+- la riscrittura delle voci archivio sporche richiede uno step separato con conferma esplicita.
 
 Confine:
 - non e ancora builder V2 completo;

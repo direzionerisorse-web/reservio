@@ -30,6 +30,7 @@ const MENU_SELECT =
 
 const STATUS_SET = new Set<string>(RESTAURANT_MENU_ITEM_STATUSES);
 const AVAILABILITY_SET = new Set<string>(RESTAURANT_MENU_ITEM_AVAILABILITY_STATUSES);
+const ARCHIVE_SYNC_SOURCE = "restaurant_menus.sections";
 
 function readLimit(value: unknown) {
   const parsed = Number(value);
@@ -117,6 +118,49 @@ function archiveKindFromMenuItem(
   if (source.includes("impasti") || source.includes("aggiunte")) return "supplement";
   if (source.includes("informazioni") || source.includes("condizioni")) return "info";
   return "dish";
+}
+
+function cleanWineArchiveText(value: unknown, max = 260) {
+  return restaurantMenuAdminSafeText(value, max)
+    .replace(/[€]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeWineMenuItemForArchive(item: RestaurantMenuItem) {
+  const raw = cleanWineArchiveText(
+    [item.name, item.note, item.producer, item.vintage, item.region, ...item.tags]
+      .filter(Boolean)
+      .join(" "),
+    700,
+  );
+  const pairingMatch = raw.match(
+    /\b(?:dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento|abbinamento:)\b[\s\S]*$/iu,
+  );
+  const producerMatch = raw.match(
+    /\b(Astoria|Villa Rinaldi|Sella\s*&\s*Mosca|Alois Lageder|Santadi|Argiolas|Cherchi|Mogoro|Pala|Mesa|Planeta|Antinori|Maculan|Jermann|Frescobaldi)\b/iu,
+  );
+  const beforePairing = cleanWineArchiveText(
+    pairingMatch?.index != null ? raw.slice(0, pairingMatch.index) : item.name,
+    260,
+  );
+  const name = cleanWineArchiveText(
+    producerMatch?.index != null && producerMatch.index > 0
+      ? beforePairing.slice(0, producerMatch.index)
+      : beforePairing,
+    180,
+  )
+    .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")
+    .trim();
+
+  return {
+    name: name || cleanWineArchiveText(item.name, 180),
+    producer: cleanWineArchiveText(item.producer || producerMatch?.[0] || "", 120),
+    vintage: cleanWineArchiveText(item.vintage, 40),
+    region: cleanWineArchiveText(item.region, 120),
+    description: cleanWineArchiveText(item.note, 800),
+    pairing: cleanWineArchiveText(pairingMatch?.[0] || item.tags.join(", "), 260),
+  };
 }
 
 export async function GET(req: NextRequest) {
@@ -240,7 +284,7 @@ export async function POST(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const action = restaurantMenuAdminSafeText(searchParams.get("action"), 80);
 
-    if (action !== "sync-from-menus") {
+    if (action !== "sync-from-menus" && action !== "rebuild-from-menus") {
       return NextResponse.json(
         {
           ok: false,
@@ -278,13 +322,87 @@ export async function POST(req: NextRequest) {
       .map((row) => normalizeRestaurantMenuDbRow(row as RestaurantMenuDbRow))
       .filter((menu) => menu.sections.length);
     const menuIds = menus.map((menu) => menu.id).filter(Boolean) as string[];
+    const rebuild = action === "rebuild-from-menus";
     let existingKeys = new Set<string>();
 
-    if (menuIds.length) {
+    if (rebuild) {
+      const { data: existingArchiveRows, error: existingArchiveError } = await supabase
+        .from("restaurant_menu_items")
+        .select("id")
+        .eq("restaurant_id", restaurantId)
+        .eq("meta->>source", ARCHIVE_SYNC_SOURCE);
+
+      if (existingArchiveError) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Archivio non ricostruibile in modo sicuro.",
+            createdItems: 0,
+            createdUsages: 0,
+            skippedItems: 0,
+            archivedItems: 0,
+          },
+          { status: 500 },
+        );
+      }
+
+      const existingArchiveIds = (existingArchiveRows || [])
+        .map((row: { id?: string }) => row.id)
+        .filter(Boolean) as string[];
+
+      if (existingArchiveIds.length) {
+        const { error: usageArchiveError } = await supabase
+          .from("restaurant_menu_item_usages")
+          .update({
+            visibility: "archived",
+            updated_by: userId,
+          })
+          .eq("restaurant_id", restaurantId)
+          .in("item_id", existingArchiveIds);
+
+        if (usageArchiveError) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: "Usi archivio non ricostruibili in modo sicuro.",
+              createdItems: 0,
+              createdUsages: 0,
+              skippedItems: 0,
+              archivedItems: 0,
+            },
+            { status: 500 },
+          );
+        }
+
+        const { error: itemArchiveError } = await supabase
+          .from("restaurant_menu_items")
+          .update({
+            status: "archived",
+            updated_by: userId,
+          })
+          .eq("restaurant_id", restaurantId)
+          .in("id", existingArchiveIds);
+
+        if (itemArchiveError) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: "Archivio non ricostruibile in modo sicuro.",
+              createdItems: 0,
+              createdUsages: 0,
+              skippedItems: 0,
+              archivedItems: 0,
+            },
+            { status: 500 },
+          );
+        }
+      }
+    } else if (menuIds.length) {
       const { data: existingRows } = await supabase
         .from("restaurant_menu_items")
         .select("source_menu_id,source_item_id")
         .eq("restaurant_id", restaurantId)
+        .neq("status", "archived")
         .in("source_menu_id", menuIds);
 
       existingKeys = new Set(
@@ -322,19 +440,30 @@ export async function POST(req: NextRequest) {
 
           const priceLabel = restaurantMenuAdminSafeText(item.price, 80);
           const allergensSuggested = allergenMapFromMenuItem(item);
+          const archiveKind = archiveKindFromMenuItem(menu, section);
+          const wineArchive =
+            archiveKind === "wine" ? normalizeWineMenuItemForArchive(item) : null;
+          const archiveName = wineArchive?.name || name;
+          const archiveDescription =
+            wineArchive?.description || restaurantMenuAdminSafeText(item.note, 800);
+          const archiveInternal = wineArchive
+            ? [wineArchive.producer, wineArchive.vintage, wineArchive.region, wineArchive.pairing]
+                .filter(Boolean)
+                .join(" · ")
+            : "";
 
           itemRows.push({
             restaurant_id: restaurantId,
-            name,
+            name: archiveName,
             category: restaurantMenuAdminSafeText(section.title, 140),
-            kind: archiveKindFromMenuItem(menu, section),
-            description_customer: restaurantMenuAdminSafeText(item.note, 800),
+            kind: archiveKind,
+            description_customer: archiveDescription,
             description_internal: restaurantMenuAdminSafeText(
-              [item.producer, item.vintage, item.region].filter(Boolean).join(" · "),
+              archiveInternal || [item.producer, item.vintage, item.region].filter(Boolean).join(" · "),
               800,
             ),
-            ingredients: item.note
-              ? item.note
+            ingredients: archiveDescription
+              ? archiveDescription
                   .split(",")
                   .map((part) => restaurantMenuAdminSafeText(part, 120))
                   .filter(Boolean)
@@ -355,7 +484,7 @@ export async function POST(req: NextRequest) {
             created_by: userId,
             updated_by: userId,
             meta: {
-              source: "restaurant_menus.sections",
+              source: ARCHIVE_SYNC_SOURCE,
               source_menu_name: menu.name,
             },
           });
@@ -366,9 +495,9 @@ export async function POST(req: NextRequest) {
             sectionTitle: section.title,
             position,
             snapshot: {
-              name,
+              name: archiveName,
               price: priceLabel,
-              note: item.note,
+              note: archiveDescription,
               producer: item.producer,
               vintage: item.vintage,
               region: item.region,
@@ -383,7 +512,9 @@ export async function POST(req: NextRequest) {
     if (!itemRows.length) {
       return NextResponse.json({
         ok: true,
-        message: "Archivio già aggiornato dalle carte salvate.",
+        message: rebuild
+          ? "Archivio ricostruito: nessuna voce trovata nelle carte salvate."
+          : "Archivio già aggiornato dalle carte salvate.",
         createdItems: 0,
         createdUsages: 0,
         skippedItems,
@@ -450,7 +581,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      message: "Archivio aggiornato dalle carte salvate.",
+      message: rebuild
+        ? "Archivio ricostruito dalle carte salvate."
+        : "Archivio aggiornato dalle carte salvate.",
       createdItems: insertedItems.length,
       createdUsages,
       skippedItems,

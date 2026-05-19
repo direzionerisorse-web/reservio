@@ -481,6 +481,16 @@ Primo popolamento controllato:
 - non pubblica nulla;
 - allergeni dedotti finiscono in `allergens_suggested`, non in `allergens_confirmed`.
 
+Ricostruzione controllata archivio:
+- `POST /api/admin/menu/items?action=rebuild-from-menus`;
+- pulsante `Ricostruisci da carte` con conferma esplicita;
+- archivia solo le voci archivio generate da `restaurant_menus.sections` del tenant corrente;
+- archivia i relativi usage;
+- ricrea l'archivio dalle carte salvate usando i normalizzatori correnti;
+- non modifica `restaurant_menus.sections`;
+- non tocca voci create manualmente o da fonti future diverse;
+- non pubblica nulla.
+
 Rifinitura lettura archivio:
 - contatori `Da controllare`, `Senza prezzo`, `Allergeni da confermare`;
 - badge separati per allergeni confermati e allergeni suggeriti;
@@ -505,6 +515,8 @@ Rifinitura carta vini:
 - campi vino da mantenere separati quando riconoscibili: nome, cantina, annata, uvaggio/descrizione, abbinamento e prezzo;
 - se il PDF non espone uvaggio, cantina o annata in modo chiaro, lasciare il campo da completare manualmente invece di inventare;
 - nel sync verso Archivio piatti, le carte vini alimentano voci `wine` e conservano i dettagli vino nello snapshot.
+- l'Archivio deve mostrare le voci vino in modo leggibile anche se alcune voci sincronizzate in precedenza contengono ancora testo sporco;
+- non riscrivere o cancellare dati gia salvati senza uno step esplicito di ricostruzione archivio.
 
 Regola:
 - Archivio piatti e carta pubblicabile restano separati;
