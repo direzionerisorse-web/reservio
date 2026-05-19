@@ -54,6 +54,30 @@ const WINE_SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
   },
 ];
 
+const WINE_PRODUCER_HINTS = [
+  "Astoria",
+  "Villa Rinaldi",
+  "Sella & Mosca",
+  "Alois Lageder",
+  "Santadi",
+  "Argiolas",
+  "Cherchi",
+  "Mogoro",
+  "Pala",
+  "Mesa",
+  "Planeta",
+  "Antinori",
+  "Maculan",
+  "Jermann",
+  "Frescobaldi",
+  "Domini Veneti",
+  "La Tunella",
+  "Piper Heidsieck",
+];
+
+const WINE_NAME_START_HINT =
+  /\b(?:lounge|valdobbiadene|cartizze|crem[èe]|brut|champagne|prosecco|chardonnay|pinot|nero|rosso|bianco|vermentino|cannonau|gewurztraminer|gewürztraminer|sauvignon|torbato|karmis|pariglia|nepente|terre|costamolino|carignano|barolo|chianti|nebbiolo|montepulciano|amarone|muller|riesling|moscato)\b/iu;
+
 const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
   {
     title: "Cucina di Mare",
@@ -573,6 +597,75 @@ function cleanName(value: unknown): string {
     .trim();
 }
 
+function wineProducerMatch(value: string) {
+  return WINE_PRODUCER_HINTS.map((producer) => {
+    const match = value.match(
+      new RegExp(`\\b${producer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "iu"),
+    );
+    return match && match.index != null
+      ? { producer, index: match.index, length: match[0].length }
+      : null;
+  })
+    .filter((match): match is { producer: string; index: number; length: number } => Boolean(match))
+    .sort((a, b) => a.index - b.index)[0] ?? null;
+}
+
+function stripLeadingWinePairingNoise(value: string) {
+  const text = safeText(value, 500);
+  const startMatch = text.match(WINE_NAME_START_HINT);
+  if (!startMatch || startMatch.index == null || startMatch.index <= 0) {
+    return text;
+  }
+
+  const leading = normalizeForSearch(text.slice(0, startMatch.index));
+  if (
+    /^(per|con|dall|dall aperitivo|all aperitivo|ottimo|ottima|indicato|indicata|ideale|si abbina|si sposa)/i.test(
+      leading,
+    )
+  ) {
+    return safeText(text.slice(startMatch.index), 500);
+  }
+
+  return text;
+}
+
+function normalizeWineName(value: unknown) {
+  let text = cleanName(value)
+    .replace(/[€]+/g, "")
+    .replace(
+      /\b(?:dall['’]?\s*aperitivo|per\s+i\s+palati|ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale|si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b[\s\S]*$/iu,
+      "",
+    )
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  text = stripLeadingWinePairingNoise(text);
+
+  const producer = wineProducerMatch(text);
+  if (producer && producer.index > 0) {
+    text = safeText(text.slice(0, producer.index), 180);
+  }
+
+  return cleanName(text)
+    .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")
+    .replace(/^[\s,;:·–—.-]+|[\s,;:·–—.-]+$/g, "")
+    .trim();
+}
+
+function shouldSkipWineSegment(value: unknown, name: string) {
+  const normalizedName = normalizeForSearch(name);
+  if (!normalizedName || normalizedName.length < 3) return true;
+  if (/^(con|per|dall|all|ai|alle|agli)\b/i.test(normalizedName)) return true;
+
+  const text = normalizeForSearch(value);
+  const hasProducer = Boolean(wineProducerMatch(safeText(value, 500)));
+  const hasWineStart = WINE_NAME_START_HINT.test(safeText(value, 500));
+  const startsAsPairing =
+    /^(con|per|dall|all|ai|alle|agli|ottimo|ottima|indicato|indicata|ideale)\b/i.test(text);
+
+  return startsAsPairing && !hasProducer && !hasWineStart;
+}
+
 function looksLikeMenuName(value: unknown, sectionTitle: string, price: number | null): boolean {
   const name = safeText(value, 280);
   const normalized = normalizeForSearch(name);
@@ -672,6 +765,16 @@ function normalizePairedMenuRows(args: {
   }
 
   const name = title?.name || leadingName;
+  const normalizedWineName =
+    args.options?.documentKind === "wine_list" ? normalizeWineName(name) : name;
+
+  if (
+    args.options?.documentKind === "wine_list" &&
+    shouldSkipWineSegment(`${args.titleRow} ${args.detailRow}`, normalizedWineName)
+  ) {
+    return { item: null, sectionTitle: args.currentSectionTitle };
+  }
+
   const pizzaContext =
     args.currentSectionTitle === "Pizzeria" ||
     title?.sectionTitle === "Pizzeria" ||
@@ -683,14 +786,14 @@ function normalizePairedMenuRows(args: {
       ? "Pizzeria"
       : title?.sectionTitle || embeddedSection?.title || args.currentSectionTitle;
 
-  if (!looksLikeMenuName(name, sectionTitle, price)) {
+  if (!looksLikeMenuName(normalizedWineName, sectionTitle, price)) {
     return { item: null, sectionTitle };
   }
 
   return {
     item: {
       sectionTitle,
-      name,
+      name: normalizedWineName,
       price,
       allergens: collectAllergens(args.detailRow),
       frozen:
@@ -800,7 +903,14 @@ function normalizeSegment(
   }
 
   const price = parseMenuPrice(segment);
-  const name = cleanName(rawName);
+  const name =
+    options?.documentKind === "wine_list"
+      ? normalizeWineName(rawName)
+      : cleanName(rawName);
+
+  if (options?.documentKind === "wine_list" && shouldSkipWineSegment(segment, name)) {
+    return { item: null, sectionTitle };
+  }
 
   if (!looksLikeMenuName(name, sectionTitle, price)) {
     return { item: null, sectionTitle };

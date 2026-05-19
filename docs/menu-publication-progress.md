@@ -517,6 +517,8 @@ Rifinitura carta vini:
 - nel sync verso Archivio piatti, le carte vini alimentano voci `wine` e conservano i dettagli vino nello snapshot.
 - l'Archivio deve mostrare le voci vino in modo leggibile anche se alcune voci sincronizzate in precedenza contengono ancora testo sporco;
 - non riscrivere o cancellare dati gia salvati senza uno step esplicito di ricostruzione archivio.
+- il rebuild non puo correggere bene una carta gia salvata con righe sporche: prima va migliorata la lettura import PDF;
+- il parser `wine_list` deve scartare righe che sono solo abbinamenti e tagliare frasi di abbinamento prima del nome.
 
 Regola:
 - Archivio piatti e carta pubblicabile restano separati;

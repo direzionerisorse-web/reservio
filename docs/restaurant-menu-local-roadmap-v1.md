@@ -454,6 +454,8 @@ Rifinitura carta vini implementata:
 - il sync da carte verso Archivio piatti conserva le voci vino come `wine` e porta nello snapshot i dettagli disponibili.
 - la UI Archivio applica una pulizia di lettura sulle voci vino gia presenti, senza modificare il DB;
 - la riscrittura delle voci archivio sporche richiede uno step separato con conferma esplicita.
+- il parser import `wine_list` deve essere la fonte della qualita: il rebuild non corregge da solo una carta gia salvata male;
+- righe composte solo da abbinamenti devono essere scartate o trasformate in nota, non in nome voce.
 
 Confine:
 - non e ancora builder V2 completo;

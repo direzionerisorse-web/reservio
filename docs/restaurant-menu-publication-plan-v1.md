@@ -413,6 +413,7 @@ Rifinitura carta vini:
 - se cantina, annata o uvaggio non sono leggibili, restano da compilare;
 - lo step non introduce nuova tabella vini dedicata.
 - lo storico gia sincronizzato male non va cancellato o riscritto senza conferma: serve eventualmente uno step dedicato `rebuild archive`.
+- se la carta salvata e gia sporca, il rebuild riproduce lo sporco: il fix prioritario e nel parser import `wine_list`.
 
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
