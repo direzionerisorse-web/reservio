@@ -66,7 +66,7 @@ export function AdminMenuCard({
 }: AdminMenuCardProps) {
   const archived = isArchivedMenu(menu);
   const editHref = `/admin/menu/import-review?saved=1${menu.id ? `&menuId=${encodeURIComponent(menu.id)}` : ""}`;
-  const addSectionHref = `${editHref}${editHref.includes("?") ? "&" : "?"}addSection=1`;
+  const addSectionHref = `${editHref}${editHref.includes("?") ? "&" : "?"}addBlock=1`;
   const importMoreHref = `/admin/menu/import-review?mode=manual${menu.id ? `&menuId=${encodeURIComponent(menu.id)}` : ""}&intent=import-more`;
   const meta = [`${itemsCount} ${itemsCount === 1 ? "voce" : "voci"}`, savedAt].filter(Boolean);
   const isPublished = menu.publicationStatus === "published";
@@ -203,7 +203,7 @@ export function AdminMenuCard({
           onClick={() => onActivate(menu)}
           className="inline-flex items-center justify-center rounded-xl bg-sky-300 px-4 py-2.5 text-sm font-bold text-sky-950 transition hover:bg-sky-200"
         >
-          Aggiungi sezione
+          Aggiungi blocco
         </Link>
 
         <Link

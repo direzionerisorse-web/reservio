@@ -804,8 +804,18 @@ export default function RestaurantMenuImportReviewPage() {
     const importPayload = readImportPayload();
     const nextManualMode = search.get("mode") === "manual";
     const forceSavedDraft = search.get("saved") === "1" || Boolean(menuId);
+    const shouldOpenSectionBuilder =
+      search.get("addSection") === "1" ||
+      search.get("addBlock") === "1" ||
+      search.get("intent") === "add-section";
     const requestedKind = menuKindFromParam(search.get("kind"));
     const importedDraft = buildDraftFromPayload(nextManualMode ? null : importPayload);
+
+    function openRequestedSectionBuilder() {
+      if (!shouldOpenSectionBuilder || cancelled) return;
+      setShowArchiveSectionPicker(true);
+      setNotice("Scegli un blocco dall'archivio o crea una sezione vuota per completare questa carta.");
+    }
 
     function applyRequestedKind(nextDraft: MenuDraft) {
       if (!requestedKind) return nextDraft;
@@ -867,11 +877,13 @@ export default function RestaurantMenuImportReviewPage() {
         if (targetMenu?.id) {
           setDraft(applyRequestedKind(mergeImportedDraftIntoMenu(targetMenu, importedDraft)));
           setNotice("Ho aggiunto le voci lette alla carta esistente. Controllale prima di salvare.");
+          openRequestedSectionBuilder();
           return;
         }
 
         setDraft(applyRequestedKind(importedDraft));
         setNotice("Non ho trovato una carta pubblica da aggiornare: ho preparato una nuova bozza.");
+        openRequestedSectionBuilder();
         return;
       }
 
@@ -879,6 +891,7 @@ export default function RestaurantMenuImportReviewPage() {
         const menu = await loadMenuById(menuId);
         if (cancelled) return;
         setDraft(applyRequestedKind(menu || savedDraft || importedDraft));
+        openRequestedSectionBuilder();
         return;
       }
 
@@ -888,6 +901,7 @@ export default function RestaurantMenuImportReviewPage() {
           : importedDraft;
 
       if (!cancelled) setDraft(applyRequestedKind(nextDraft));
+      openRequestedSectionBuilder();
     }
 
     void prepareDraft();
@@ -1028,8 +1042,8 @@ export default function RestaurantMenuImportReviewPage() {
     totalItems === 0
       ? {
           title: "Costruisci la carta",
-          text: "Aggiungi una sezione dall'archivio o crea una sezione vuota. Puoi salvare solo quando ci sono voci da controllare.",
-          primary: "Aggiungi sezione da archivio",
+          text: "Aggiungi un blocco intero dall'archivio, per esempio Pizze, Cocktail, Vini o Dessert. Puoi anche partire da una sezione vuota.",
+          primary: "Aggiungi blocco dall'archivio",
         }
       : missingPriceCount > 0
         ? {
@@ -1421,9 +1435,15 @@ export default function RestaurantMenuImportReviewPage() {
               <section className="rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] p-4">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div>
-                    <div className="text-sm font-bold text-emerald-50">Prossimo passo</div>
+                    <div className="text-sm font-bold text-emerald-50">Guida rapida</div>
                     <h2 className="mt-1 text-lg font-semibold text-emerald-50">{guide.title}</h2>
                     <p className="mt-1 max-w-3xl text-sm leading-6 text-emerald-50/75">{guide.text}</p>
+                    <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-emerald-50/70">
+                      <span>1. Aggiungi blocchi</span>
+                      <span>2. Controlla prezzi e allergeni</span>
+                      <span>3. Salva bozza</span>
+                      <span>4. Prepara pubblicazione</span>
+                    </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {guideChecks.map((item) => (
                         <span
@@ -1447,7 +1467,7 @@ export default function RestaurantMenuImportReviewPage() {
                       className="inline-flex items-center gap-2 rounded-lg bg-emerald-300 px-3 py-2 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
                     >
                       <Plus className="h-4 w-4" />
-                      {guide.primary === "Aggiungi sezione da archivio" ? guide.primary : "Sezione da archivio"}
+                      Aggiungi blocco dall'archivio
                     </button>
                     <button
                       type="button"
@@ -1455,7 +1475,7 @@ export default function RestaurantMenuImportReviewPage() {
                       className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
                     >
                       <Plus className="h-4 w-4" />
-                      Sezione vuota
+                      Crea sezione vuota
                     </button>
                     {guide.primary === "Salva bozza" ? (
                       <button
@@ -1559,9 +1579,9 @@ export default function RestaurantMenuImportReviewPage() {
             <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-[#171714] shadow-2xl ring-1 ring-stone-700 md:max-h-[calc(100vh-4rem)]">
               <div className="flex shrink-0 items-start justify-between gap-4 border-b border-stone-800 px-4 py-4 sm:px-6">
                 <div>
-                  <h2 className="text-xl font-semibold text-stone-50">Aggiungi sezione da archivio</h2>
+                  <h2 className="text-xl font-semibold text-stone-50">Scegli un blocco da aggiungere</h2>
                   <p className="mt-1 text-sm leading-6 text-stone-400">
-                    Scegli una categoria già salvata e aggiungila tutta alla carta. Le voci restano da controllare prima della pubblicazione.
+                    Scegli una categoria gia salvata, per esempio Pizze, Cocktail, Dessert o Vini. La aggiungo tutta alla carta come bozza da controllare.
                   </p>
                 </div>
                 <button type="button" onClick={closeArchiveSectionPicker} className="rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]">Chiudi</button>
@@ -1595,7 +1615,7 @@ export default function RestaurantMenuImportReviewPage() {
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <div className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-200/70">
-                                Sezione archivio
+                                Blocco archivio
                               </div>
                               <h3 className="mt-1 truncate text-base font-semibold text-stone-50">{title}</h3>
                               <p className="mt-1 text-xs text-stone-400">

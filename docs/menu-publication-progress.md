@@ -91,6 +91,16 @@ Runtime V1 avviato:
 - propone azioni rapide: sezione da archivio, sezione vuota, salva bozza, anteprima;
 - resta prudente: non promette pubblicazione, allergeni confermati o aggiornamento del menu pubblico.
 
+### N.menu.local.guided-publishing-flow.1-fix
+Rendere il flusso guidato percepibile come percorso operativo, non come bottone nascosto.
+
+Decisioni:
+- dalla lista carte, `Aggiungi blocco` apre la review e mostra subito il selettore dei blocchi da archivio;
+- nella review il box diventa `Guida rapida` con percorso esplicito: aggiungi blocchi, controlla prezzi/allergeni, salva bozza, prepara pubblicazione;
+- copy principale: `Aggiungi blocco dall'archivio` e `Crea sezione vuota`;
+- il selettore parla di blocchi interi come Pizze, Cocktail, Dessert o Vini;
+- nessuna pubblicazione automatica e nessuna modifica di schema.
+
 ### N.menu.local.admin.archive-card.1
 Azione admin per togliere una carta salvata dalla lista operativa.
 
