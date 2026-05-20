@@ -18,6 +18,7 @@
 - Orientamento generale: le pagine Menu devono mostrare micro-istruzioni operative brevi, coerenti con Nora e con la pubblicazione fail-closed.
 - Composizione veloce: la sidebar review deve offrire `Aggiungi blocco pronto`, mentre le sezioni devono offrire `Voce singola`.
 - Quality pass import: le righe di primi, secondi, dessert, pizzeria, impasti e servizio possono correggere la sezione corrente quando il PDF e ambiguo.
+- Quality pass fix: se la sezione corrente e Pizzeria, ingredienti tipici o formaggi non devono spostare la voce in Secondi/Dessert.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde: archiviazione soft con conferma e rimozione dalla lista operativa.
 

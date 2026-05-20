@@ -1080,6 +1080,16 @@ function inferSectionFromPricedText(value: unknown, currentSectionTitle: string)
   const text = normalizeForSearch(value);
   if (!text) return currentSectionTitle;
 
+  const looksLikePizzaIngredients =
+    currentSectionTitle === "Pizzeria" &&
+    /\b(pomodoro|mozzarella|bufala|gorgonzola|pecorino|ovinfort?h|macomer|capperi|acciughe?|radicchio|pesto|rucola|friarielli|porcini|carciofini|salmone affumicato|tonno affumicato)\b/i.test(
+      text,
+    );
+
+  if (looksLikePizzaIngredients) {
+    return looksLikeSweetPizzaRow(text) ? "Dessert" : "Pizzeria";
+  }
+
   if (/\b(schiacciata|marinara|margherita|napoli|capricciosa|diavola|pizza|pizze|pizzeria)\b/i.test(text)) {
     return looksLikeSweetPizzaRow(text) ? "Dessert" : "Pizzeria";
   }
@@ -1093,14 +1103,14 @@ function inferSectionFromPricedText(value: unknown, currentSectionTitle: string)
   }
 
   if (
-    /\b(frittura|calamari|tagliata|costata|filetto|pollo|agnello|manzo|cavallo|tonno|salmone|branzino|orata|arrosto|grigliata)\b/i.test(
+    /\b(frittura|calamari|tagliata|costata|filetto|pollo|agnello|manzo|cavallo|arrosto|grigliata)\b/i.test(
       text,
     )
   ) {
     return "Secondi";
   }
 
-  if (/\b(tiramisu|tiramisù|panna cotta|cheesecake|dolce|dessert|macomer|ovinfort?h)\b/i.test(text)) {
+  if (/\b(tiramisu|tiramisù|panna cotta|cheesecake|dolce|dessert)\b/i.test(text)) {
     return "Dessert";
   }
 

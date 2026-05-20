@@ -17,6 +17,7 @@
 - Orientamento Menu V1: la UI deve spiegare il percorso minimo anche a chi non ha seguito la costruzione del modulo.
 - Composizione veloce Menu V1: distinguere sempre blocco intero da voce singola, per ridurre confusione e click inutili.
 - Import quality pass: usare il contenuto della riga per correggere sezioni evidenti e ridurre duplicati, senza promettere parsing perfetto.
+- Import quality pass fix: in contesto Pizzeria, ingredienti come tonno, salmone, macomer e ovinforth non devono spostare la voce fuori sezione.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde in produzione: `Archivia carta` usa soft archive e rimuove la carta dalla lista operativa.
 

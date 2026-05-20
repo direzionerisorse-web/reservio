@@ -65,6 +65,11 @@ Regole:
 - patch minima sul parser condiviso;
 - nessuna nuova dipendenza.
 
+Fix successivo:
+- nelle carte pizza, ingredienti come tonno, salmone, macomer e ovinforth non devono spostare la voce in Secondi o Dessert se la sezione corrente e Pizzeria;
+- `tonno` e `salmone` da soli non bastano piu per classificare una riga come Secondi;
+- `macomer` e `ovinforth` sono trattati come ingredienti/formaggi, non come prova di Dessert.
+
 ### N.menu.local.compose.sections-from-archive.1
 Composizione veloce della carta usando blocchi interi dall'Archivio piatti.
 
