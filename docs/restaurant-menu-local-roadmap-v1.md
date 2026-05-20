@@ -5,6 +5,8 @@
 - Separare nome, descrizione/dettagli, prezzo e informazioni specifiche per vini, bevande, cocktail, pietanze, dessert e listini.
 - Gli hint di sezione devono restare prudenti: evitare classificazioni sbagliate da parole generiche come `di mare` o `di terra`.
 - Pulire separatori grafici, pipe, stelle e parole allergeni dal testo principale visibile.
+- `N.menu.local.compose.sections-from-archive.1`: aggiungere una sezione intera dall'Archivio piatti alla carta, per rendere veloce la composizione.
+- `N.menu.local.guided-publishing-flow.1`: introdurre una guida/tutor in pagina, base futura per Nora, che accompagni da import a pubblicazione.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde in produzione: `Archivia carta` usa soft archive e rimuove la carta dalla lista operativa.
 

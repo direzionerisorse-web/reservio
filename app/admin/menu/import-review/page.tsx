@@ -789,6 +789,11 @@ export default function RestaurantMenuImportReviewPage() {
   const [archiveQuery, setArchiveQuery] = useState("");
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [archiveError, setArchiveError] = useState("");
+  const [showArchiveSectionPicker, setShowArchiveSectionPicker] = useState(false);
+  const [archiveSectionItems, setArchiveSectionItems] = useState<RestaurantMenuArchiveItem[]>([]);
+  const [archiveSectionQuery, setArchiveSectionQuery] = useState("");
+  const [archiveSectionLoading, setArchiveSectionLoading] = useState(false);
+  const [archiveSectionError, setArchiveSectionError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -946,6 +951,60 @@ export default function RestaurantMenuImportReviewPage() {
     };
   }, [restaurantId, addSectionId, editingItem, archiveQuery]);
 
+  useEffect(() => {
+    if (!restaurantId || !showArchiveSectionPicker) {
+      setArchiveSectionItems([]);
+      setArchiveSectionError("");
+      setArchiveSectionLoading(false);
+      return;
+    }
+
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      const qp = new URLSearchParams();
+      qp.set("restaurantId", restaurantId);
+      qp.set("limit", "200");
+      if (archiveSectionQuery.trim()) qp.set("q", archiveSectionQuery.trim());
+
+      async function loadArchiveSections() {
+        setArchiveSectionLoading(true);
+        setArchiveSectionError("");
+
+        try {
+          const res = await fetch(`/api/admin/menu/items?${qp.toString()}`, {
+            cache: "no-store",
+            headers: { "x-restaurant-id": restaurantId },
+          });
+          const payload = (await res.json().catch(() => null)) as {
+            ok?: boolean;
+            error?: string;
+            items?: RestaurantMenuArchiveItem[];
+          } | null;
+
+          if (!res.ok || payload?.ok === false) {
+            throw new Error(payload?.error || "Archivio piatti non leggibile.");
+          }
+
+          if (!alive) return;
+          setArchiveSectionItems(Array.isArray(payload?.items) ? payload.items : []);
+        } catch (error) {
+          if (!alive) return;
+          setArchiveSectionItems([]);
+          setArchiveSectionError(error instanceof Error ? error.message : "Archivio piatti non leggibile.");
+        } finally {
+          if (alive) setArchiveSectionLoading(false);
+        }
+      }
+
+      void loadArchiveSections();
+    }, 180);
+
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [restaurantId, showArchiveSectionPicker, archiveSectionQuery]);
+
   const extraFields = extraFieldsForKind(draft.kind);
   const itemLabel = itemLabelForKind(draft.kind);
   const sectionLabel = sectionLabelForKind(draft.kind);
@@ -963,6 +1022,15 @@ export default function RestaurantMenuImportReviewPage() {
     { title: "Salva", text: draft.savedAt ? "Modifiche salvate" : "Da salvare", active: Boolean(draft.savedAt) },
     { title: "Pubblica", text: "Pronta per il passaggio finale", active: totalItems > 0 && missingPriceCount === 0 },
   ];
+  const archiveSectionGroups = Array.from(
+    archiveSectionItems.reduce((groups, item) => {
+      const title = safeText(item.category, 120) || "Archivio";
+      const current = groups.get(title) ?? [];
+      current.push(item);
+      groups.set(title, current);
+      return groups;
+    }, new Map<string, RestaurantMenuArchiveItem[]>()),
+  ).sort(([a], [b]) => a.localeCompare(b, "it"));
 
   function updateDraft(patch: Partial<MenuDraft>) {
     setDraft((current) => ({ ...current, ...patch }));
@@ -1010,6 +1078,50 @@ export default function RestaurantMenuImportReviewPage() {
     updateDraft({ sections: [...draft.sections, { id: uid("section"), title, items: [] }] });
     setNewSectionTitle("");
     setShowSectionForm(false);
+  }
+
+  function closeArchiveSectionPicker() {
+    setShowArchiveSectionPicker(false);
+    setArchiveSectionQuery("");
+    setArchiveSectionError("");
+  }
+
+  function addArchiveSectionToDraft(sectionTitle: string, items: RestaurantMenuArchiveItem[]) {
+    const menuItems = items.slice(0, 120).map((item) => archiveItemToMenuItem(item));
+    if (!menuItems.length) {
+      setNotice("Non ci sono voci utilizzabili in questa sezione.");
+      return;
+    }
+
+    const sectionKey = normalizedSectionKey(sectionTitle);
+    const existingIndex = draft.sections.findIndex(
+      (section) => normalizedSectionKey(section.title) === sectionKey,
+    );
+    const nextSections =
+      existingIndex >= 0
+        ? draft.sections.map((section, index) =>
+            index === existingIndex
+              ? { ...section, items: [...section.items, ...menuItems] }
+              : section,
+          )
+        : [
+            ...draft.sections,
+            {
+              id: uid("section"),
+              title: sectionTitle,
+              items: menuItems,
+            },
+          ];
+
+    updateDraft({
+      sections: nextSections,
+      importFindings: uniqueTexts([
+        `${menuItems.length} voci aggiunte da ${sectionTitle}`,
+        ...draft.importFindings,
+      ]),
+    });
+    setNotice(`${sectionTitle}: ${menuItems.length} voci aggiunte alla carta. Controlla prezzi, descrizioni e allergeni prima di salvare.`);
+    closeArchiveSectionPicker();
   }
 
   function removeSection(sectionId: string) {
@@ -1250,6 +1362,35 @@ export default function RestaurantMenuImportReviewPage() {
                 </div>
               </section>
 
+              <section className="rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] p-4">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <div>
+                    <div className="text-sm font-bold text-emerald-50">Prossimo passo</div>
+                    <p className="mt-1 text-sm leading-6 text-emerald-50/75">
+                      Per fare veloce puoi aggiungere una sezione intera dall'archivio: pizze, cocktail, vini, dessert o altre categorie già lette.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowArchiveSectionPicker(true)}
+                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-300 px-3 py-2 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Sezione da archivio
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSectionForm(true)}
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Sezione vuota
+                    </button>
+                  </div>
+                </div>
+              </section>
+
               <MenuImportNoraSummary findings={draft.importFindings} warnings={[...draft.importWarnings, ...(missingPriceCount ? [`${missingPriceCount} voci senza prezzo`] : [])]} totalItems={totalItems} />
 
               {draft.sections.map((section, sectionIndex) => (
@@ -1323,6 +1464,86 @@ export default function RestaurantMenuImportReviewPage() {
         )}
 
         <MenuImportBottomBar view={view} saveBusy={saveBusy} onToggleView={() => setView(view === "editor" ? "preview" : "editor")} onSave={saveLocalDraft} onCancel={cancelDraft} onPrint={printDraft} />
+
+        {showArchiveSectionPicker ? (
+          <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 px-3 py-4 print:hidden sm:px-4 md:py-8">
+            <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-[#171714] shadow-2xl ring-1 ring-stone-700 md:max-h-[calc(100vh-4rem)]">
+              <div className="flex shrink-0 items-start justify-between gap-4 border-b border-stone-800 px-4 py-4 sm:px-6">
+                <div>
+                  <h2 className="text-xl font-semibold text-stone-50">Aggiungi sezione da archivio</h2>
+                  <p className="mt-1 text-sm leading-6 text-stone-400">
+                    Scegli una categoria già salvata e aggiungila tutta alla carta. Le voci restano da controllare prima della pubblicazione.
+                  </p>
+                </div>
+                <button type="button" onClick={closeArchiveSectionPicker} className="rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]">Chiudi</button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+                <label className="flex items-center gap-2 rounded-xl border border-emerald-300/20 bg-[#101d15] px-3 py-2 text-sm text-emerald-50">
+                  <Search className="h-4 w-4 shrink-0 text-emerald-200" />
+                  <input
+                    value={archiveSectionQuery}
+                    onChange={(event) => setArchiveSectionQuery(event.target.value)}
+                    placeholder="Cerca categoria, piatto, vino, cocktail..."
+                    className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-emerald-100/40"
+                  />
+                </label>
+
+                {archiveSectionLoading ? (
+                  <div className="mt-4 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.06] px-4 py-5 text-sm text-emerald-50/80">
+                    Leggo le sezioni salvate...
+                  </div>
+                ) : archiveSectionError ? (
+                  <div className="mt-4 rounded-xl border border-rose-400/20 bg-rose-400/10 px-4 py-5 text-sm text-rose-50">
+                    {archiveSectionError}
+                  </div>
+                ) : archiveSectionGroups.length ? (
+                  <div className="mt-4 grid gap-3 md:grid-cols-2">
+                    {archiveSectionGroups.map(([title, items]) => {
+                      const previewItems = items.slice(0, 4);
+                      const missingPrice = items.filter((item) => !archiveItemPrice(item)).length;
+                      return (
+                        <article key={`archive-section:${title}`} className="rounded-2xl border border-stone-800 bg-[#1c1c19] p-4">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-200/70">
+                                Sezione archivio
+                              </div>
+                              <h3 className="mt-1 truncate text-base font-semibold text-stone-50">{title}</h3>
+                              <p className="mt-1 text-xs text-stone-400">
+                                {items.length} {items.length === 1 ? "voce" : "voci"}{missingPrice ? ` · ${missingPrice} senza prezzo` : ""}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => addArchiveSectionToDraft(title, items)}
+                              className="shrink-0 rounded-lg bg-emerald-300 px-3 py-2 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
+                            >
+                              Aggiungi
+                            </button>
+                          </div>
+                          <ul className="mt-3 space-y-1.5 text-xs leading-5 text-stone-400">
+                            {previewItems.map((item) => (
+                              <li key={`archive-section:${title}:${item.id}`} className="truncate">
+                                {item.name || "Voce da completare"}{archiveItemPrice(item) ? ` · ${archiveItemPrice(item)} €` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="mt-4 rounded-xl border border-dashed border-stone-700 bg-[#1c1c19] px-4 py-5 text-sm leading-6 text-stone-400">
+                    Nessuna sezione trovata in archivio. Prima salva o ricostruisci l'archivio dalle carte.
+                  </div>
+                )}
+              </div>
+              <div className="flex shrink-0 justify-end border-t border-stone-800 bg-[#171714] px-4 py-4 sm:px-6">
+                <button type="button" onClick={closeArchiveSectionPicker} className="rounded-lg bg-[#242421] px-4 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]">Annulla</button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {addSectionId ? (
           <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 px-3 py-4 print:hidden sm:px-4 md:py-8">

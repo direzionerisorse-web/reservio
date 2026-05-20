@@ -7,6 +7,8 @@
 - Pietanze/cocktail/bevande: nome corto e ingredienti o composizione in descrizione.
 - Le sezioni devono essere riconosciute con prudenza: parole generiche come `di mare` o `di terra` non devono spostare una voce in Pizzeria.
 - Il testo visibile deve essere ripulito da pipe, stelle, separatori grafici e parole allergeni duplicate.
+- `N.menu.local.compose.sections-from-archive.1`: la carta deve poter essere composta velocemente aggiungendo blocchi interi dall'Archivio piatti.
+- `N.menu.local.guided-publishing-flow.1`: la pagina deve avere una guida operativa che indica il prossimo passo, anche prima dell'integrazione piena con Nora.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde: archiviazione soft con conferma e rimozione dalla lista operativa.
 

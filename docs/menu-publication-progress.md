@@ -49,6 +49,36 @@ Regole:
 - nessun dato letto dal file e considerato definitivo senza revisione manuale;
 - nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 
+### N.menu.local.compose.sections-from-archive.1
+Composizione veloce della carta usando blocchi interi dall'Archivio piatti.
+
+Obiettivo:
+- il ristoratore non deve aggiungere sempre una voce alla volta;
+- deve poter aggiungere una sezione intera gia salvata, per esempio Pizzeria, Cocktail, Bollicine, Dessert, Impasti e aggiunte;
+- la sezione aggiunta resta nella carta come bozza da controllare prima di salvare/pubblicare;
+- se una sezione compatibile esiste gia, le voci vengono accodate invece di creare confusione con sezioni duplicate.
+
+Regole:
+- nessuna pubblicazione automatica;
+- prezzi, descrizioni e allergeni restano da controllare;
+- nessuna nuova tabella o migration nello step V1;
+- usare solo archivio tenant-safe gia disponibile.
+
+### N.menu.local.guided-publishing-flow.1
+Tutor operativo nella pagina Menu del Locale, da costruire come evoluzione successiva.
+
+Obiettivo:
+- guidare dall'importazione alla pubblicazione senza trasformare la pagina in un pannello complicato;
+- mostrare il prossimo passo consigliato;
+- aiutare a scegliere tra caricare file, creare sezione, aggiungere blocco da archivio, controllare prezzi/allergeni, preparare pubblicazione;
+- preparare il terreno per Nora, ma funzionare anche senza chat AI.
+
+Copy guida:
+- linguaggio da ristoratore;
+- niente termini tecnici;
+- niente promesse di pubblicazione automatica;
+- fail-closed quando mancano prezzi, allergeni, tenant o conferme.
+
 ### N.menu.local.admin.archive-card.1
 Azione admin per togliere una carta salvata dalla lista operativa.
 
