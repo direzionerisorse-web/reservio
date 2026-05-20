@@ -138,6 +138,11 @@ Regole:
 - parsing ancora bozza da controllare, non verita definitiva;
 - fallback invariato per PDF non riconosciuti come tabella vini a colonne.
 
+Fix successivo:
+- il blocco `Righe non importate` non deve riproporre righe gia importate nella carta principale;
+- quando il PDF produce righe di recupero sporche ma il vino e gia presente, la riga va nascosta dal recupero;
+- il recupero resta solo rete di sicurezza per voci realmente escluse.
+
 ### N.menu.local.compose.sections-from-archive.1
 Composizione veloce della carta usando blocchi interi dall'Archivio piatti.
 

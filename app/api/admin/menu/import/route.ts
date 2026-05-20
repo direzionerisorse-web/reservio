@@ -367,19 +367,59 @@ function buildCandidateId(value: unknown, index: number) {
   return `${base || "carta"}-${index + 1}`;
 }
 
+function comparableImportText(value: unknown) {
+  return safeText(value, 260)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function draftItemText(value: unknown) {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object") {
+    const item = value as Record<string, unknown>;
+    return safeText(item.name || item.title || item.raw || item.text, 260);
+  }
+  return safeText(value, 260);
+}
+
+function draftItemDuplicateKeys(items: unknown[]) {
+  const keys = new Set<string>();
+
+  for (const item of items) {
+    const text = draftItemText(item);
+    const mainName = safeText(text.split(";")[0]?.split(" - ")[0], 120);
+    const key = comparableImportText(mainName);
+    const words = key.split(" ").filter(Boolean);
+
+    if (key.length >= 6 && words.length <= 8) {
+      keys.add(key);
+    }
+  }
+
+  return keys;
+}
+
+function looksAlreadyImported(row: string, itemKeys: Set<string>) {
+  const comparableRow = comparableImportText(row);
+  if (!comparableRow) return false;
+
+  for (const key of itemKeys) {
+    if (comparableRow.includes(key)) return true;
+  }
+
+  return false;
+}
+
 function buildRestaurantReviewPayload(args: {
   parsedFile: Awaited<ReturnType<typeof parseRestaurantFile>>;
   draft: NonNullable<ReturnType<typeof extractEventMenuDraft>["draft"]>;
   sourceFile: StoredImportFile;
   warnings: string[];
 }) {
-  const recoveryRows = extractRestaurantMenuLineDetailsFromText(args.parsedFile.text, {
-    documentKind: args.draft.sourceKind,
-  }).ignored
-    .filter((item) => item.reason === "noise")
-    .map((item) => safeText(item.raw, 260))
-    .filter((row) => /\p{L}/u.test(row) && /€|\b\d{1,4}(?:[,.]\d{1,2})?\b/u.test(row))
-    .slice(0, 30);
   const sections = args.draft.sections.length
     ? args.draft.sections
     : [
@@ -388,6 +428,15 @@ function buildRestaurantReviewPayload(args: {
           items: args.draft.items,
         },
       ];
+  const importedItemKeys = draftItemDuplicateKeys(sections.flatMap((section) => section.items));
+  const recoveryRows = extractRestaurantMenuLineDetailsFromText(args.parsedFile.text, {
+    documentKind: args.draft.sourceKind,
+  }).ignored
+    .filter((item) => item.reason === "noise")
+    .map((item) => safeText(item.raw, 260))
+    .filter((row) => /\p{L}/u.test(row) && /€|\b\d{1,4}(?:[,.]\d{1,2})?\b/u.test(row))
+    .filter((row) => !looksAlreadyImported(row, importedItemKeys))
+    .slice(0, 30);
   const candidates = sections.slice(0, 24).map((section, index) => ({
     id: buildCandidateId(section.title, index),
     title: safeText(section.title, 180) || safeText(args.draft.name, 180) || "Carta importata",
