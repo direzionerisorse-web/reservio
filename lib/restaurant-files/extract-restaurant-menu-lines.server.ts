@@ -810,6 +810,11 @@ function validWinePrice(price: number | null) {
   return price != null && price >= 4;
 }
 
+function parseValidWinePrice(value: unknown): number | null {
+  const price = parseMenuPrice(value);
+  return validWinePrice(price) ? price : null;
+}
+
 function winePairingStartIndex(value: unknown) {
   const text = safeText(value, 700);
   const match = text.match(
@@ -822,8 +827,8 @@ function normalizeWinePricedRow(row: string, sectionTitle: string): RestaurantMe
   const tableItem = normalizeWineTableRow(row, sectionTitle);
   if (tableItem) return tableItem;
 
-  const price = parseMenuPrice(row);
-  if (!validWinePrice(price)) return null;
+  const price = parseValidWinePrice(row);
+  if (price == null) return null;
 
   const withoutPrice = stripWinePrice(row);
   if (!withoutPrice) return null;
@@ -870,8 +875,8 @@ function normalizeWinePricedRow(row: string, sectionTitle: string): RestaurantMe
 function normalizeWineTableRow(row: string, sectionTitle: string): RestaurantMenuLineItem | null {
   if (!row.includes("|")) return null;
 
-  const price = parseMenuPrice(row);
-  if (!validWinePrice(price)) return null;
+  const price = parseValidWinePrice(row);
+  if (price == null) return null;
 
   const columns = row
     .split("|")
