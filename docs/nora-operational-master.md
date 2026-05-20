@@ -71,6 +71,18 @@
 - Pattern obbligatorio per eventuali tool WePAX: `DBRaw -> normalize -> UI safe`.
 - Primo step reale: nessun runtime MCP Nora adesso; consolidare canonici e poi valutare GitHub MCP, Vercel MCP, MCP interno per canonici/documentazione, solo dopo read-only WePAX.
 
+## WePAX Guided Operations Layer V1
+- Guida canonica dedicata: `docs/wepax-guided-operations-layer-v1.md`.
+- Scopo: ogni pagina importante deve spiegare al ristoratore dove si trova, cosa puo fare, cosa manca, qual e il prossimo passo e quali azioni richiedono conferma.
+- Il layer non e un chatbot e non e manualistica tecnica: e una mappa operativa condivisa tra UI, Nora, Director e futuri tool controllati.
+- Ogni pagina guidata dovrebbe avere, dove utile: box `Prossimo passo`, mini checklist, stato leggibile, azione principale consigliata, azioni secondarie, blocchi fail-closed e copy da ristoratore.
+- Nora deve conoscere la stessa mappa della pagina: obiettivo modulo, stato corrente, prossima azione, dati mancanti, azioni sicure, azioni sensibili, cosa non promettere e quando chiedere conferma.
+- Azioni sicure: aprire pagine, mostrare guida, preparare bozze, filtrare dati tenant-safe, suggerire controlli, aggiungere contenuti a bozze non pubbliche quando il flusso lo rende chiaro.
+- Azioni sensibili: pubblicare, cambiare prezzi, confermare allergeni, inviare messaggi, creare record operativi reali, archiviare, modificare standard o memoria persistente. Richiedono conferma e fail-closed.
+- Menu del Locale e primo pilota: carica file, controlla voci, aggiungi sezione da archivio, crea sezione vuota, controlla prezzi/allergeni, salva bozza, prepara pubblicazione, pubblica con QR stabile.
+- Nora non deve dire che ha pubblicato, confermato allergeni, salvato memoria o aggiornato dati cliente se il sistema non lo ha fatto davvero.
+- Primo step reale: canonici, poi applicazione progressiva al Menu del Locale; niente framework trasversale runtime in tutta l'app senza analisi separata.
+
 ## WePAX AI Guardians
 - Questi guardiani sono lenti obbligatorie di revisione per ogni patch, refactor o nuova funzione WePAX. Non sono slogan: devono guidare il comportamento operativo di Codex.
 - Nora Voice Guardian: Nora parla naturale, diretta, da ristoratore. Niente frasi da chatbot, niente aperture generiche tipo "Certo", "Ti seguo", "Posso aiutarti"; apertura sul merito, tono operativo umano e deciso, lessico da ristorante, spiegazioni brevi sotto pressione, piu guida pratica e meno teoria, una sola domanda mirata quando serve, nessuna invenzione.

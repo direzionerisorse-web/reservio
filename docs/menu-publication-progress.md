@@ -79,6 +79,12 @@ Copy guida:
 - niente promesse di pubblicazione automatica;
 - fail-closed quando mancano prezzi, allergeni, tenant o conferme.
 
+Collegamento trasversale:
+- guida generale: `docs/wepax-guided-operations-layer-v1.md`;
+- il Menu del Locale e il primo pilota del Guided Operations Layer;
+- la stessa mappa deve essere comprensibile dalla UI e da Nora;
+- Nora deve poter spiegare cosa fare nella pagina senza promettere salvataggi, pubblicazioni o conferme non avvenute.
+
 ### N.menu.local.admin.archive-card.1
 Azione admin per togliere una carta salvata dalla lista operativa.
 
