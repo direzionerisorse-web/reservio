@@ -96,6 +96,22 @@ Obiettivo:
 - nessuna nuova tabella, migration o API;
 - resta bozza da controllare prima di pubblicazione.
 
+### N.menu.local.import.recovery-rows.1
+Recupero controllato delle righe scartate dal parser.
+
+Obiettivo:
+- mostrare in review le righe non importate ma potenzialmente utili;
+- non inserirle automaticamente nella carta;
+- permettere al ristoratore di scegliere la sezione e aggiungerle come voce;
+- permettere di ignorarle;
+- conservare approccio fail-closed.
+
+Regole:
+- solo righe UI-safe e limitate;
+- nessuna pubblicazione automatica;
+- nessuna nuova API pubblica, schema o dipendenza;
+- una riga recuperata resta da controllare prima di salvare o pubblicare.
+
 ### N.menu.local.compose.sections-from-archive.1
 Composizione veloce della carta usando blocchi interi dall'Archivio piatti.
 

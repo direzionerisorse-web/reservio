@@ -22,6 +22,7 @@
 - Import quality pass fix: in contesto Pizzeria, ingredienti come tonno, salmone, macomer e ovinforth non devono spostare la voce fuori sezione.
 - Wine quality pass: nelle carte vini ignorare prezzi probabilmente rumorosi sotto 4 euro e migliorare separazione nome/cantina/dettagli/abbinamento.
 - Wine review fields: la UI deve aiutare a correggere il vino senza aprire ogni voce al buio.
+- `N.menu.local.import.recovery-rows.1`: le righe scartate dal parser ma potenzialmente utili devono comparire in review come recupero manuale, senza entrare automaticamente nella carta.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde in produzione: `Archivia carta` usa soft archive e rimuove la carta dalla lista operativa.
 

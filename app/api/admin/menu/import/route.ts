@@ -5,6 +5,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { buildEventMenuImportReview } from "@/lib/restaurant-files/build-event-menu-import-review.server";
 import { classifyRestaurantDocument } from "@/lib/restaurant-files/classify-restaurant-document.server";
 import { extractEventMenuDraft } from "@/lib/restaurant-files/extract-event-menu-draft.server";
+import { extractRestaurantMenuLineDetailsFromText } from "@/lib/restaurant-files/extract-restaurant-menu-lines.server";
 import { normalizeRestaurantExcel } from "@/lib/restaurant-files/normalize-restaurant-excel.server";
 import { parseRestaurantFile } from "@/lib/restaurant-files/parse-restaurant-file.server";
 import { splitExcelEventMenus } from "@/lib/restaurant-files/split-excel-event-menus.server";
@@ -372,6 +373,13 @@ function buildRestaurantReviewPayload(args: {
   sourceFile: StoredImportFile;
   warnings: string[];
 }) {
+  const recoveryRows = extractRestaurantMenuLineDetailsFromText(args.parsedFile.text, {
+    documentKind: args.draft.sourceKind,
+  }).ignored
+    .filter((item) => item.reason === "noise")
+    .map((item) => safeText(item.raw, 260))
+    .filter((row) => /\p{L}/u.test(row) && /€|\b\d{1,4}(?:[,.]\d{1,2})?\b/u.test(row))
+    .slice(0, 30);
   const sections = args.draft.sections.length
     ? args.draft.sections
     : [
@@ -418,6 +426,7 @@ function buildRestaurantReviewPayload(args: {
     strategy: "review_manually",
     destination: "restaurant_menu",
     candidates,
+    recoveryRows,
     warnings: args.warnings.map((item) => safeText(item, 220)).filter(Boolean).slice(0, 12),
     actions: ["review_manually", "keep_as_price_list", "cancel"],
     primaryAction: "review_manually",

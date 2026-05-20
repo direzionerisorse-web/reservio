@@ -23,6 +23,7 @@
 - Quality pass fix: se la sezione corrente e Pizzeria, ingredienti tipici o formaggi non devono spostare la voce in Secondi/Dessert.
 - Wine quality pass: sotto 4 euro in carta vini e probabile rumore; il vino resta bozza con nome/cantina/dettagli da verificare.
 - Wine review fields: cantina, annata, zona, dettagli e abbinamento devono essere visibili nella riga quando disponibili.
+- Recovery rows: le righe scartate dal parser possono essere recuperate manualmente in review scegliendo la sezione, ma non vengono mai aggiunte automaticamente.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde: archiviazione soft con conferma e rimozione dalla lista operativa.
 

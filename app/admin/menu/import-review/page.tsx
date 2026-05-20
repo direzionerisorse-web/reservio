@@ -50,6 +50,7 @@ type ImportReviewPayload = {
   subtitle?: string;
   fileName?: string;
   candidates?: ReviewCandidate[];
+  recoveryRows?: string[];
   sourceFile?: { id?: string; originalFileName?: string } | null;
 };
 
@@ -653,6 +654,27 @@ function archiveItemToMenuItem(item: RestaurantMenuArchiveItem): MenuItem {
   };
 }
 
+function normalizeRecoveryRows(payload: ImportReviewPayload | null): string[] {
+  const seen = new Set<string>();
+  const rows = Array.isArray(payload?.recoveryRows) ? payload.recoveryRows : [];
+  const output: string[] = [];
+
+  for (const row of rows) {
+    const text = safeText(row, 260);
+    const key = normalizeForSearch(text);
+    if (!text || !key || seen.has(key)) continue;
+    seen.add(key);
+    output.push(text);
+    if (output.length >= 40) break;
+  }
+
+  return output;
+}
+
+function recoveryRowKey(value: unknown) {
+  return normalizeForSearch(value).slice(0, 140);
+}
+
 function normalizedSectionKey(value: unknown) {
   const text = normalizeForSearch(value);
   if (["pizza", "pizze", "pizzeria"].includes(text)) return "pizze";
@@ -777,6 +799,10 @@ export default function RestaurantMenuImportReviewPage() {
     ).trim();
   });
   const [draft, setDraft] = useState<MenuDraft>(() => buildDraftFromPayload(null));
+  const [recoveryRows, setRecoveryRows] = useState<string[]>(() =>
+    normalizeRecoveryRows(readImportPayload()),
+  );
+  const [recoveryTargets, setRecoveryTargets] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
   const [saveBusy, setSaveBusy] = useState(false);
   const [view, setView] = useState<"editor" | "preview">("editor");
@@ -802,6 +828,8 @@ export default function RestaurantMenuImportReviewPage() {
     const destination = safeText(search.get("destination"), 40);
     const savedDraft = readSavedDraft();
     const importPayload = readImportPayload();
+    setRecoveryRows(normalizeRecoveryRows(importPayload));
+    setRecoveryTargets({});
     const nextManualMode = search.get("mode") === "manual";
     const forceSavedDraft = search.get("saved") === "1" || Boolean(menuId);
     const shouldOpenSectionBuilder =
@@ -1279,6 +1307,48 @@ export default function RestaurantMenuImportReviewPage() {
     closeAddItem();
   }
 
+  function targetSectionIdForRecovery(row: string) {
+    const key = recoveryRowKey(row);
+    return recoveryTargets[key] || draft.sections[0]?.id || "";
+  }
+
+  function addRecoveryRow(row: string) {
+    const clean = safeText(row, 260);
+    if (!clean) return;
+
+    const item = parseMenuLine(clean, draft.kind);
+    const targetSectionId = targetSectionIdForRecovery(clean);
+    const nextItem = { ...item, id: uid("item") };
+    const nextSections = targetSectionId
+      ? draft.sections.map((section) =>
+          section.id === targetSectionId
+            ? { ...section, items: [...section.items, nextItem] }
+            : section,
+        )
+      : [
+          ...draft.sections,
+          {
+            id: uid("section"),
+            title: defaultSectionTitle(draft.kind),
+            items: [nextItem],
+          },
+        ];
+
+    updateDraft({
+      sections: nextSections,
+      importFindings: uniqueTexts([`Voce recuperata: ${nextItem.name}`, ...draft.importFindings]),
+    });
+    setRecoveryRows((rows) =>
+      rows.filter((candidate) => recoveryRowKey(candidate) !== recoveryRowKey(clean)),
+    );
+    setNotice(`${nextItem.name} aggiunta alla carta. Controlla prezzo, descrizione e allergeni.`);
+  }
+
+  function ignoreRecoveryRow(row: string) {
+    const key = recoveryRowKey(row);
+    setRecoveryRows((rows) => rows.filter((candidate) => recoveryRowKey(candidate) !== key));
+  }
+
   function removeItem(sectionId: string, itemId: string) {
     updateDraft({
       sections: draft.sections.map((section) =>
@@ -1338,7 +1408,10 @@ export default function RestaurantMenuImportReviewPage() {
   function cancelDraft() {
     if (!window.confirm("Ricominciare questa revisione?")) return;
     window.localStorage.removeItem(DRAFT_STORAGE_KEY);
-    setDraft(buildDraftFromPayload(readImportPayload()));
+    const importPayload = readImportPayload();
+    setDraft(buildDraftFromPayload(importPayload));
+    setRecoveryRows(normalizeRecoveryRows(importPayload));
+    setRecoveryTargets({});
     setNotice("Revisione ricominciata. Non ho salvato modifiche.");
   }
 
@@ -1533,6 +1606,70 @@ export default function RestaurantMenuImportReviewPage() {
                   </div>
                 </section>
               ))}
+
+              {recoveryRows.length ? (
+                <section className="rounded-2xl border border-amber-300/25 bg-amber-300/[0.055] p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-amber-50">Righe non importate</div>
+                      <p className="mt-1 max-w-2xl text-sm leading-6 text-amber-50/75">
+                        Le ho tenute fuori dalla carta per prudenza. Se sono voci reali, scegli la sezione e aggiungile a mano.
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-bold text-amber-950">
+                      {recoveryRows.length} da valutare
+                    </span>
+                  </div>
+                  <div className="mt-4 space-y-2">
+                    {recoveryRows.slice(0, 12).map((row) => {
+                      const key = recoveryRowKey(row);
+                      const selectedSectionId = recoveryTargets[key] || draft.sections[0]?.id || "";
+                      return (
+                        <div key={key} className="flex flex-col gap-3 rounded-xl border border-amber-300/18 bg-[#1c1a12] p-3 md:flex-row md:items-center">
+                          <div className="min-w-0 flex-1 text-sm font-semibold leading-6 text-amber-50">
+                            {row}
+                          </div>
+                          {draft.sections.length ? (
+                            <select
+                              value={selectedSectionId}
+                              onChange={(event) =>
+                                setRecoveryTargets((current) => ({
+                                  ...current,
+                                  [key]: event.target.value,
+                                }))
+                              }
+                              className="min-w-0 rounded-lg border border-amber-300/20 bg-[#12120f] px-3 py-2 text-sm font-semibold text-amber-50 outline-none"
+                              aria-label="Sezione di destinazione"
+                            >
+                              {draft.sections.map((section) => (
+                                <option key={section.id} value={section.id}>
+                                  {section.title}
+                                </option>
+                              ))}
+                            </select>
+                          ) : null}
+                          <div className="flex shrink-0 flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => addRecoveryRow(row)}
+                              className="rounded-lg bg-amber-200 px-3 py-2 text-sm font-bold text-amber-950 hover:bg-amber-100"
+                            >
+                              Aggiungi
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => ignoreRecoveryRow(row)}
+                              className="rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+                            >
+                              Ignora
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : null}
 
               {showSectionForm ? (
                 <section className="rounded-2xl border border-stone-800 bg-[#151512] p-4">
