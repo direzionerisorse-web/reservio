@@ -1527,7 +1527,7 @@ export default function RestaurantMenuImportReviewPage() {
                   </div>
                   <div className="mt-4 space-y-2">
                     {section.items.map((item) => (
-                      <MenuImportItemRow key={item.id} item={item} informational={isInformationalSectionTitle(section.title)} allergenLabel={allergenLabel} onEdit={() => openEditItem(section.id, item)} onRemove={() => removeItem(section.id, item.id)} />
+                      <MenuImportItemRow key={item.id} item={item} kind={draft.kind} informational={isInformationalSectionTitle(section.title)} allergenLabel={allergenLabel} onEdit={() => openEditItem(section.id, item)} onRemove={() => removeItem(section.id, item.id)} />
                     ))}
                     <button type="button" onClick={() => openAddItem(section.id)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-stone-700 bg-[#1c1c19] px-3 py-4 text-sm font-semibold text-stone-100 transition hover:bg-[#242421]"><Plus className="h-4 w-4" />Aggiungi voce singola</button>
                   </div>

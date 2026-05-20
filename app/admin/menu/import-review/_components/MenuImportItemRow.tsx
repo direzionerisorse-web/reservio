@@ -2,10 +2,14 @@
 
 import Image from "next/image";
 import { Trash2 } from "lucide-react";
-import type { RestaurantMenuItem } from "@/lib/restaurant-menu/restaurant-menu-normalize";
+import type {
+  RestaurantMenuItem,
+  RestaurantMenuKind,
+} from "@/lib/restaurant-menu/restaurant-menu-normalize";
 
 type MenuImportItemRowProps = {
   item: RestaurantMenuItem;
+  kind?: RestaurantMenuKind;
   informational?: boolean;
   allergenLabel: (icon: string) => string;
   onEdit: () => void;
@@ -14,12 +18,16 @@ type MenuImportItemRowProps = {
 
 export function MenuImportItemRow({
   item,
+  kind = "food",
   informational = false,
   allergenLabel,
   onEdit,
   onRemove,
 }: MenuImportItemRowProps) {
   const hasIssue = !informational && !item.price;
+  const isWine = kind === "wine";
+  const pairingTag = item.tags.find((tag) => /^abbinamento:/i.test(tag));
+  const pairing = pairingTag?.replace(/^abbinamento:\s*/i, "").trim() || "";
   const details = [
     item.producer,
     item.vintage,
@@ -36,6 +44,13 @@ export function MenuImportItemRow({
       ) === index
     );
   });
+  const wineDetails = [
+    item.producer ? ["Cantina", item.producer] : null,
+    item.vintage ? ["Annata", item.vintage] : null,
+    item.region ? ["Zona", item.region] : null,
+    item.note ? ["Dettagli", item.note] : null,
+    pairing ? ["Abbinamento", pairing] : null,
+  ].filter((value): value is string[] => Boolean(value && value[1]));
 
   return (
     <div
@@ -59,9 +74,20 @@ export function MenuImportItemRow({
         <span className="block truncate text-sm font-semibold text-stone-50">
           {item.name || "Voce da completare"}
         </span>
-        <span className="mt-1 block truncate text-xs text-stone-400">
-          {details.join(" · ") || "Nessuna nota"}
-        </span>
+        {isWine && wineDetails.length ? (
+          <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs leading-5 text-stone-400">
+            {wineDetails.slice(0, 4).map(([label, value]) => (
+              <span key={`${item.id}:${label}`} className="min-w-0">
+                <span className="font-semibold text-stone-300">{label}: </span>
+                <span>{value}</span>
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="mt-1 block truncate text-xs text-stone-400">
+            {details.join(" · ") || "Nessuna nota"}
+          </span>
+        )}
       </button>
 
       <div className="flex flex-wrap gap-1.5">

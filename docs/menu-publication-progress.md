@@ -86,6 +86,16 @@ Regole:
 - prezzo vino sotto 4 euro viene ignorato come probabile rumore;
 - deduplica e parsing restano prudenti.
 
+### N.menu.local.review.wine-fields.1
+Rendere la review della Carta vini piu leggibile senza cambiare il parser.
+
+Obiettivo:
+- quando la carta e di tipo `Carta vini`, ogni riga deve mostrare nome vino, prezzo e dettagli separati;
+- cantina, annata, zona, dettagli e abbinamento devono essere leggibili sotto il nome;
+- il ristoratore deve capire cosa correggere senza aprire ogni voce al buio;
+- nessuna nuova tabella, migration o API;
+- resta bozza da controllare prima di pubblicazione.
+
 ### N.menu.local.compose.sections-from-archive.1
 Composizione veloce della carta usando blocchi interi dall'Archivio piatti.
 

@@ -4,6 +4,7 @@
 - `N.menu.local.import.structured-items.1`: evolvere l'import verso voci strutturate leggibili, non solo verso fix speciali per carta vini.
 - `N.menu.local.import.quality-pass.1`: migliorare sezioni e deduplica sugli import reali prima di crescere ancora con archivio/UI.
 - `N.menu.local.import.wine-quality-pass.2`: pass dedicato alle carte vini per prezzo minimo prudente, cantine reali e abbinamenti fuori dal nome.
+- `N.menu.local.review.wine-fields.1`: nella review Carta vini mostrare cantina, annata, zona, dettagli e abbinamento in modo leggibile sotto il nome.
 - Separare nome, descrizione/dettagli, prezzo e informazioni specifiche per vini, bevande, cocktail, pietanze, dessert e listini.
 - Gli hint di sezione devono restare prudenti: evitare classificazioni sbagliate da parole generiche come `di mare` o `di terra`.
 - Pulire separatori grafici, pipe, stelle e parole allergeni dal testo principale visibile.
@@ -20,6 +21,7 @@
 - Import quality pass: usare il contenuto della riga per correggere sezioni evidenti e ridurre duplicati, senza promettere parsing perfetto.
 - Import quality pass fix: in contesto Pizzeria, ingredienti come tonno, salmone, macomer e ovinforth non devono spostare la voce fuori sezione.
 - Wine quality pass: nelle carte vini ignorare prezzi probabilmente rumorosi sotto 4 euro e migliorare separazione nome/cantina/dettagli/abbinamento.
+- Wine review fields: la UI deve aiutare a correggere il vino senza aprire ogni voce al buio.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde in produzione: `Archivia carta` usa soft archive e rimuove la carta dalla lista operativa.
 
