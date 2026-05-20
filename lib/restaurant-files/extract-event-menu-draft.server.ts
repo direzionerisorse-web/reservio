@@ -939,9 +939,14 @@ function descriptionFromMenuRaw(args: {
 
   return description
     .replace(/\b(le classiche|le semplici|di terra|di mare|le nostre proposte|pizzeria|pizze)\b/gi, "")
+    .replace(/[|]+/g, " ")
+    .replace(
+      /\s*(?:glutine|latte|lattosio|uova?|pesce|crostacei|molluschi|frutta a guscio|frutta secca|sedano|soia|senape|sesamo|solfiti|lupini|arachidi|agrumi)(?:\s*[,;/]\s*(?:glutine|latte|lattosio|uova?|pesce|crostacei|molluschi|frutta a guscio|frutta secca|sedano|soia|senape|sesamo|solfiti|lupini|arachidi|agrumi))*\s*$/i,
+      "",
+    )
     .replace(/\s*(?:[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]\s*)+$/gu, "")
     .replace(/\s+\*+$/g, "")
-    .replace(/^[\s,;:·–—-]+|[\s,;:·–—-]+$/g, "")
+    .replace(/^[\s,;:·–—.-]+|[\s,;:·–—.-]+$/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 }

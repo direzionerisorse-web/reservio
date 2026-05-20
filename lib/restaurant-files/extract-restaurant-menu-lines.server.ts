@@ -183,9 +183,6 @@ const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
       "focaccia",
       "le classiche",
       "le semplici",
-      "di terra",
-      "di mare",
-      "le nostre proposte",
     ],
   },
   {
@@ -601,7 +598,9 @@ function stripMenuPrice(value: unknown) {
   return safeText(value, 700)
     .replace(/€\.?\s*\d{1,4}(?:[,.]\d{1,2})?/giu, "")
     .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\s*(?:€|euro|eur)\b/giu, "")
-    .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\b\s*$/giu, "")
+    .replace(/\b\d{1,3}(?:[,.]\d{1,2})?\b\s*$/giu, "")
+    .replace(/[|]+/g, " ")
+    .replace(/\s+[*]+\s*$/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -618,6 +617,11 @@ function cleanMenuDescription(value: unknown, name = "") {
   }
 
   return text
+    .replace(/[|]+/g, " ")
+    .replace(
+      /\s*(?:glutine|latte|lattosio|uova?|pesce|crostacei|molluschi|frutta a guscio|frutta secca|sedano|soia|senape|sesamo|solfiti|lupini|arachidi|agrumi)(?:\s*[,;/]\s*(?:glutine|latte|lattosio|uova?|pesce|crostacei|molluschi|frutta a guscio|frutta secca|sedano|soia|senape|sesamo|solfiti|lupini|arachidi|agrumi))*\s*$/i,
+      "",
+    )
     .replace(/^[\s,;:·–—.-]+|[\s,;:·–—.-]+$/g, "")
     .replace(/\s*(?:[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]\s*)+$/gu, "")
     .replace(/\s+\*+$/g, "")

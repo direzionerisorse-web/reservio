@@ -44,6 +44,8 @@ Regole:
 - deve valere anche per bevande, cocktail, pietanze, dessert e listini;
 - il nome della voce deve restare corto e leggibile;
 - ingredienti, uvaggi, cantina, abbinamenti e dettagli devono stare in descrizione, tag o campi dedicati quando disponibili;
+- gli hint di sezione non devono essere troppo larghi: parole come `di mare` o `di terra` non bastano per classificare una voce come pizzeria;
+- separatori grafici, pipe, stelle e parole allergeni non devono sporcare il testo principale della voce;
 - nessun dato letto dal file e considerato definitivo senza revisione manuale;
 - nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 
