@@ -36,6 +36,17 @@ Il modulo Menu del Locale non e chiuso definitivamente: restano asset pubblici, 
 
 ## Step chiusi principali
 
+### N.menu.local.import.structured-items.1
+Normalizzazione import piu generale per distinguere meglio nome voce, descrizione/dettagli, prezzo e informazioni specifiche.
+
+Regole:
+- non deve essere un fix solo per vini;
+- deve valere anche per bevande, cocktail, pietanze, dessert e listini;
+- il nome della voce deve restare corto e leggibile;
+- ingredienti, uvaggi, cantina, abbinamenti e dettagli devono stare in descrizione, tag o campi dedicati quando disponibili;
+- nessun dato letto dal file e considerato definitivo senza revisione manuale;
+- nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
+
 ### N.menu.local.admin.archive-card.1
 Azione admin per togliere una carta salvata dalla lista operativa.
 

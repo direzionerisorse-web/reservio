@@ -1,11 +1,12 @@
 # Menu del Locale / Piano Pubblicazione V1
 
-## Aggiornamento operativo: archiviazione carta
-- `N.menu.local.admin.archive-card.1`: aggiungere azione UI `Archivia carta` su lista carte e review.
-- Archiviare significa soft archive (`status=archived`, `publication_status=archived`), non delete fisico.
-- Richiedere conferma utente.
-- Non confondere `Ricomincia` con archiviazione: `Ricomincia` riguarda la revisione corrente.
-- La carta archiviata non deve restare nella lista operativa.
+## Aggiornamento operativo: import voci strutturate
+- `N.menu.local.import.structured-items.1`: la lettura file deve provare a separare nome voce, descrizione/dettagli, prezzo e informazioni specifiche.
+- Il principio vale per vini, bevande, cocktail, pietanze, dessert e listini: niente parser pensati solo per un singolo PDF.
+- Vini: nome vino corto, cantina/dettagli/abbinamento separati quando leggibili.
+- Pietanze/cocktail/bevande: nome corto e ingredienti o composizione in descrizione.
+- Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
+- `N.menu.local.admin.archive-card.1` chiuso verde: archiviazione soft con conferma e rimozione dalla lista operativa.
 
 ## Stato
 - Step base: `N.menu.local.public.plan.1` chiuso.

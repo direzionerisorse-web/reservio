@@ -597,6 +597,102 @@ function cleanName(value: unknown): string {
     .trim();
 }
 
+function stripMenuPrice(value: unknown) {
+  return safeText(value, 700)
+    .replace(/€\.?\s*\d{1,4}(?:[,.]\d{1,2})?/giu, "")
+    .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\s*(?:€|euro|eur)\b/giu, "")
+    .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\b\s*$/giu, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function cleanMenuDescription(value: unknown, name = "") {
+  let text = safeText(value, 700);
+  const cleanItemName = safeText(name, 180);
+
+  if (cleanItemName) {
+    text = text.replace(
+      new RegExp(`^\\s*${cleanItemName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "iu"),
+      "",
+    );
+  }
+
+  return text
+    .replace(/^[\s,;:·–—.-]+|[\s,;:·–—.-]+$/g, "")
+    .replace(/\s*(?:[🐙🥔🍋🦪🌾🐟🍊🦑🦐🦞🥛🥚🌰🍏🍇🌱]\s*)+$/gu, "")
+    .replace(/\s+\*+$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function splitMenuNameAndDescription(value: unknown, sectionTitle: string) {
+  const withoutPrice = stripMenuPrice(value);
+  const explicitParts = withoutPrice
+    .split(/\s+[–—-]\s+|\s+·\s+/)
+    .map((part) => cleanMenuDescription(part))
+    .filter(Boolean);
+
+  if (explicitParts.length > 1) {
+    return {
+      name: cleanName(explicitParts[0]),
+      description: cleanMenuDescription(explicitParts.slice(1).join(" · ")),
+    };
+  }
+
+  const ingredientStart = withoutPrice.match(
+    /\s+(?=(?:pomodoro|mozzarella|bufala|pasta\s+sfoglia|gin|vodka|rum|tequila|mezcal|whisky|vermouth|bitter|tonica|soda|succo|lime|limone|menta|basilico|sciroppo|caff[eè]|latte|acqua|birra)\b)/iu,
+  );
+
+  if (ingredientStart?.index != null) {
+    const possibleName = cleanName(withoutPrice.slice(0, ingredientStart.index));
+    const description = cleanMenuDescription(withoutPrice.slice(ingredientStart.index), possibleName);
+    const words = normalizeForSearch(possibleName).split(" ").filter(Boolean);
+
+    if (possibleName && words.length <= 6 && possibleName.length <= 80) {
+      return { name: possibleName, description };
+    }
+  }
+
+  const name = cleanName(withoutPrice);
+  const isInformational = ["Servizio e informazioni", "Informazioni allergeni", "Condizioni"].includes(
+    sectionTitle,
+  );
+
+  return {
+    name,
+    description: isInformational ? cleanMenuDescription(withoutPrice, name) : "",
+  };
+}
+
+function normalizeGeneralPricedRow(row: string, sectionTitle: string): RestaurantMenuLineItem | null {
+  const price = parseMenuPrice(row);
+  const parts = splitMenuNameAndDescription(row, sectionTitle);
+
+  if (!looksLikeMenuName(parts.name, sectionTitle, price)) {
+    return null;
+  }
+
+  const raw = safeText(
+    [
+      parts.name,
+      parts.description ? `- ${parts.description}` : "",
+      price != null ? `${price.toFixed(2).replace(".", ",")} €` : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    900,
+  );
+
+  return {
+    sectionTitle,
+    name: parts.name,
+    price,
+    allergens: collectAllergens(row),
+    frozen: /\*/.test(row) || /\bsurgelat[oi]\b|\bcongelat[oi]\b/i.test(row),
+    raw,
+  };
+}
+
 function wineProducerMatch(value: string) {
   return WINE_PRODUCER_HINTS.map((producer) => {
     const match = value.match(
@@ -677,11 +773,7 @@ function shouldSkipWineSegment(value: unknown, name: string) {
 }
 
 function stripWinePrice(value: unknown) {
-  return safeText(value, 700)
-    .replace(/€\.?\s*\d{1,4}(?:[,.]\d{1,2})?/giu, "")
-    .replace(/\b\d{1,4}(?:[,.]\d{1,2})?\s*(?:€|euro|eur)\b/giu, "")
-    .replace(/\s{2,}/g, " ")
-    .trim();
+  return stripMenuPrice(value);
 }
 
 function cleanWinePairing(value: unknown) {
@@ -726,11 +818,16 @@ function normalizeWinePricedRow(row: string, sectionTitle: string): RestaurantMe
 
   if (!name || shouldSkipWineSegment(row, name)) return null;
 
-  const details = [producer?.producer || "", afterProducer, pairing].filter(Boolean);
   const raw = safeText(
-    [name, details.length ? `- ${details.join(" - ")}` : "", `${price.toFixed(2).replace(".", ",")} €`]
+    [
+      name,
+      producer?.producer ? `Cantina: ${producer.producer}` : "",
+      afterProducer ? `Dettagli: ${afterProducer}` : "",
+      pairing ? `Abbinamento: ${pairing}` : "",
+      `${price.toFixed(2).replace(".", ",")} €`,
+    ]
       .filter(Boolean)
-      .join(" "),
+      .join("; "),
     900,
   );
 
@@ -769,14 +866,19 @@ function normalizeWineTableRow(row: string, sectionTitle: string): RestaurantMen
   const name = normalizeWineItemName(nameColumns.join(" "));
   if (!name || shouldSkipWineSegment(row, name)) return null;
 
-  const details = [
-    producer?.producer || "",
-    ...detailColumns.filter((column) => normalizeForSearch(column) !== normalizeForSearch(name)),
-  ].filter(Boolean);
+  const [firstDetail = "", ...otherDetails] = detailColumns.filter(
+    (column) => normalizeForSearch(column) !== normalizeForSearch(name),
+  );
   const raw = safeText(
-    [name, details.length ? `- ${details.join(" - ")}` : "", `${price.toFixed(2).replace(".", ",")} €`]
+    [
+      name,
+      producer?.producer ? `Cantina: ${producer.producer}` : "",
+      firstDetail ? `Dettagli: ${firstDetail}` : "",
+      otherDetails.length ? `Abbinamento: ${otherDetails.join(" - ")}` : "",
+      `${price.toFixed(2).replace(".", ",")} €`,
+    ]
       .filter(Boolean)
-      .join(" "),
+      .join("; "),
     900,
   );
 
@@ -1020,7 +1122,13 @@ function normalizePairedMenuRows(args: {
       frozen:
         /\*/.test(args.detailRow) ||
         /\bsurgelat[oi]\b|\bcongelat[oi]\b/i.test(args.detailRow),
-      raw: safeText(`${args.titleRow} ${args.detailRow}`, 900),
+      raw:
+        args.options?.documentKind === "wine_list"
+          ? safeText(`${args.titleRow} ${args.detailRow}`, 900)
+          : normalizeGeneralPricedRow(
+              `${name} - ${cleanMenuDescription(args.detailRow, name)}`,
+              sectionTitle,
+            )?.raw || safeText(`${args.titleRow} ${args.detailRow}`, 900),
     },
     sectionTitle,
   };
@@ -1124,6 +1232,12 @@ function normalizeSegment(
   }
 
   const price = parseMenuPrice(segment);
+
+  if (options?.documentKind !== "wine_list") {
+    const item = normalizeGeneralPricedRow(rawName, sectionTitle);
+    return { item, sectionTitle };
+  }
+
   const name =
     options?.documentKind === "wine_list"
       ? normalizeWineName(rawName)

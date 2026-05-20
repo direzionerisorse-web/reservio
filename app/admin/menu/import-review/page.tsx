@@ -358,7 +358,7 @@ function parseWineTextParts(value: unknown) {
 }
 
 function parseMenuLine(value: string, kind: MenuKind = "food"): MenuItem {
-  const raw = safeText(value, 260);
+  const raw = safeText(value, 700);
   const allergens = Array.from(
     new Set(
       Array.from(
@@ -415,7 +415,7 @@ function parseMenuLine(value: string, kind: MenuKind = "food"): MenuItem {
 function buildSectionsFromRows(rows: string[], kind: MenuKind = "food"): MenuSection[] {
   const sections: MenuSection[] = [];
   let current: MenuSection | null = null;
-  for (const row of rows.map((item) => safeText(item, 260)).filter(Boolean)) {
+  for (const row of rows.map((item) => safeText(item, 700)).filter(Boolean)) {
     if (isSectionTitle(row)) {
       current = { id: uid("section"), title: row.replace(/[🍴📋]/gu, "").trim(), items: [] };
       sections.push(current);
@@ -439,7 +439,7 @@ function buildSectionsFromCandidates(
   const sections = candidates
     .map((candidate) => {
       const rows = (candidate.previewItems ?? [])
-        .map((item) => safeText(item, 260))
+        .map((item) => safeText(item, 700))
         .filter(Boolean);
 
       if (!rows.length) return null;

@@ -1,9 +1,10 @@
 # Menu del Locale / Admin Menu V1
 
 ## Aggiornamento corrente
-- `N.menu.local.admin.archive-card.1`: introdurre azione `Archivia carta` per rimuovere una carta salvata dalla lista operativa con soft archive e conferma.
-- Nessuna cancellazione fisica DB.
-- `Ricomincia` resta una funzione diversa: reset della revisione locale.
+- `N.menu.local.import.structured-items.1`: evolvere l'import verso voci strutturate leggibili, non solo verso fix speciali per carta vini.
+- Separare nome, descrizione/dettagli, prezzo e informazioni specifiche per vini, bevande, cocktail, pietanze, dessert e listini.
+- Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
+- `N.menu.local.admin.archive-card.1` chiuso verde in produzione: `Archivia carta` usa soft archive e rimuove la carta dalla lista operativa.
 
 ## Stato Reale 2026-05-18
 - Roadmap `N.menu.local.roadmap.1` aggiornata sul runtime reale del repo, non su una bozza teorica.
