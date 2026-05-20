@@ -82,10 +82,16 @@ const WINE_PRODUCER_HINTS = [
   "Capichera",
   "Korem",
   "Bovale",
+  "Contini",
+  "Masciarelli",
+  "Castello di Volpaia",
+  "Sardus Pater",
+  "Masone Mannu",
+  "Tondini",
 ];
 
 const WINE_NAME_START_HINT =
-  /\b(?:lounge|valdobbiadene|cartizze|crem[èe]|brut|champagne|prosecco|chardonnay|pinot|nero|rosso|bianco|vermentino|cannonau|gewurztraminer|gewürztraminer|sauvignon|torbato|karmis|pariglia|nepente|terre|costamolino|carignano|barolo|chianti|nebbiolo|montepulciano|amarone|muller|riesling|moscato)\b/iu;
+  /\b(?:lounge|valdobbiadene|cartizze|crem[èe]|brut|champagne|prosecco|chardonnay|pinot|nero|rosso|bianco|vermentino|cannonau|gewurztraminer|gewürztraminer|sauvignon|torbato|karmis|pariglia|nepente|terre|costamolino|carignano|barolo|chianti|nebbiolo|montepulciano|amarone|muller|riesling|moscato|vigna|vendemmia|parallelo|cala|sciala|branu|iselis|argiolas|turriga|korem|barriu|puisteris|petrizza|karagnany|chio|rocca|ballu|mamuthone|villa|tiernu|sabadi|san\s+bernardino)\b/iu;
 
 const SECTION_HINTS: Array<{ title: string; hints: string[] }> = [
   {

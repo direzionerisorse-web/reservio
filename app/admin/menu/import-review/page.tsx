@@ -96,25 +96,34 @@ const ARCHIVE_ALLERGEN_ICONS: Record<RestaurantMenuAllergenCode, string> = {
 };
 
 const WINE_PRODUCER_HINTS = [
+  "Astoria",
   "Villa Rinaldi",
   "Sella & Mosca",
   "Alois Lageder",
   "Santadi",
   "Argiolas",
-  "Astoria",
   "Cherchi",
   "Mogoro",
   "Pala",
   "Mesa",
   "Planeta",
   "Antinori",
-  "Marchesi",
-  "Cacciagrande",
-  "Caccia Grande",
-  "Domini Veneti",
-  "Maculan",
-  "Jermann",
-  "Frescobaldi",
+  "La Tunella",
+  "Damilano",
+  "Casanova di Neri",
+  "Cusumano",
+  "Surrau",
+  "Sedilesu",
+  "Siddura",
+  "Capichera",
+  "Korem",
+  "Contini",
+  "Piper Heidsieck",
+  "Masciarelli",
+  "Castello di Volpaia",
+  "Sardus Pater",
+  "Masone Mannu",
+  "Tondini",
 ];
 
 const KIND_OPTIONS: Array<{ value: MenuKind; label: string; icon: typeof UtensilsCrossed }> = [
@@ -698,19 +707,33 @@ function normalizedSectionKey(value: unknown) {
 function suggestedRecoverySectionId(row: string, sections: MenuSection[]) {
   const text = normalizeForSearch(row);
   const wanted = (() => {
-    if (/\b(champagne|bollicine|brut|prosecco|valdobbiadene|cuvee|ros[eè])\b/i.test(text)) {
-      return "bollicine";
+    const hasSardinianWhiteProducer =
+      /\b(sella\s+mosca|capichera|contini|argiolas|surrau|mogoro|masone\s+mannu|tondini)\b/i.test(text);
+    const hasSardinianRedProducer =
+      /\b(santadi|cherchi|sedilesu|surrau|argiolas|mogoro|sardus\s+pater)\b/i.test(text);
+    const hasSardinianWhiteGrape =
+      /\b(vermentino|torbato|nasco|vernaccia|semidano|souvignon|sauvignon)\b/i.test(text);
+    const hasSardinianRedGrape =
+      /\b(cannonau|carignano|bovale|monica|cagnulari)\b/i.test(text);
+    const hasSparklingSignal =
+      /\b(champagne|brut|prosecco|valdobbiadene|cuvee|cuv[eè]e|cartizze|spumante|ros[eè])\b/i.test(text);
+
+    if (hasSardinianRedGrape || (hasSardinianRedProducer && /\b(rosso|rossi|riserva|barricato|carni|arrosti)\b/i.test(text))) {
+      return "rossi di sardegna";
     }
-    if (/\b(vermentino|chardonnay|sauvignon|bianco|bianchi)\b/i.test(text)) {
-      return text.includes("sardegna") || text.includes("sella") || text.includes("capichera")
+    if (hasSardinianWhiteGrape || hasSardinianWhiteProducer) {
+      return hasSardinianWhiteProducer || text.includes("sardegna")
         ? "bianchi di sardegna"
         : "bianchi nazionali";
     }
-    if (/\b(cannonau|carignano|surrau|sedilesu|argiolas|mogoro|barricato|barrio|barriju|turriga|korem|chio)\b/i.test(text)) {
-      return "rossi di sardegna";
+    if (hasSparklingSignal) {
+      return "bollicine";
     }
     if (/\b(rosso|rossi|barbera|dolcetto|montalcino|amarone|nero d avola|cusumano|damilano|casanova)\b/i.test(text)) {
       return "rossi nazionali";
+    }
+    if (/\b(chardonnay|gewurztraminer|gewürztraminer|sauvignon|trebbiano|arneis|friuli|alto adige|abruzzo)\b/i.test(text)) {
+      return "bianchi nazionali";
     }
     if (/\b(pizza|margherita|marinara|mozzarella|pomodoro|pizzeria)\b/i.test(text)) return "pizze";
     if (/\b(cocktail|gin|vodka|spritz|negroni)\b/i.test(text)) return "cocktail";

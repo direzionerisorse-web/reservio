@@ -117,6 +117,12 @@ Fix successivo:
 - la sezione suggerita deve usare il contenuto della riga quando possibile, senza partire sempre dalla prima sezione;
 - la scelta resta comunque manuale e modificabile dal ristoratore.
 
+Nota carta vini reale:
+- cantine come Contini, Sella & Mosca, Argiolas e Capichera non sono nomi vino;
+- Vermentino, Torbato, Nasco, Vernaccia e Semidano orientano verso bianchi sardi quando il produttore e sardo;
+- Cannonau, Carignano, Bovale, Monica e Cagnulari orientano verso rossi sardi;
+- Bollicine deve restare per segnali forti come Prosecco, Champagne, Brut, Cuvee, Cartizze o Valdobbiadene, non come fallback generale.
+
 ### N.menu.local.compose.sections-from-archive.1
 Composizione veloce della carta usando blocchi interi dall'Archivio piatti.
 
