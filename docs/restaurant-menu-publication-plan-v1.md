@@ -10,6 +10,7 @@
 - `N.menu.local.compose.sections-from-archive.1`: la carta deve poter essere composta velocemente aggiungendo blocchi interi dall'Archivio piatti.
 - `N.menu.local.guided-publishing-flow.1`: la pagina deve avere una guida operativa che indica il prossimo passo, anche prima dell'integrazione piena con Nora.
 - `N.wepax.guided-operations-layer.1`: il Menu del Locale e il primo pilota del layer guida trasversale, con mappa pagina condivisa con Nora.
+- Primo runtime guida: nella review, il box `Prossimo passo` deve mostrare stato, checklist e azioni rapide senza rumore tecnico.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde: archiviazione soft con conferma e rimozione dalla lista operativa.
 

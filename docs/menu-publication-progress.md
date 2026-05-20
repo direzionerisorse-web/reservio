@@ -85,6 +85,12 @@ Collegamento trasversale:
 - la stessa mappa deve essere comprensibile dalla UI e da Nora;
 - Nora deve poter spiegare cosa fare nella pagina senza promettere salvataggi, pubblicazioni o conferme non avvenute.
 
+Runtime V1 avviato:
+- nella review Menu del Locale il box `Prossimo passo` non e piu statico;
+- legge numero voci, prezzi mancanti, allergeni da controllare e stato salvataggio;
+- propone azioni rapide: sezione da archivio, sezione vuota, salva bozza, anteprima;
+- resta prudente: non promette pubblicazione, allergeni confermati o aggiornamento del menu pubblico.
+
 ### N.menu.local.admin.archive-card.1
 Azione admin per togliere una carta salvata dalla lista operativa.
 

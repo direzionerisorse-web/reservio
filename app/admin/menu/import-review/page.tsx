@@ -1016,6 +1016,62 @@ export default function RestaurantMenuImportReviewPage() {
         : sum + section.items.filter((item) => !item.price).length,
     0,
   );
+  const missingAllergensCount = draft.sections.reduce(
+    (sum, section) =>
+      isInformationalSectionTitle(section.title)
+        ? sum
+        : sum + section.items.filter((item) => !item.allergens.length).length,
+    0,
+  );
+  const hasSavedDraft = Boolean(draft.savedAt);
+  const guide =
+    totalItems === 0
+      ? {
+          title: "Costruisci la carta",
+          text: "Aggiungi una sezione dall'archivio o crea una sezione vuota. Puoi salvare solo quando ci sono voci da controllare.",
+          primary: "Aggiungi sezione da archivio",
+        }
+      : missingPriceCount > 0
+        ? {
+            title: "Controlla i prezzi",
+            text: `${missingPriceCount} ${missingPriceCount === 1 ? "voce non ha" : "voci non hanno"} ancora il prezzo. Sistemali prima di preparare la pubblicazione.`,
+            primary: "Vai alle sezioni",
+          }
+        : missingAllergensCount > 0
+          ? {
+              title: "Controlla allergeni e descrizioni",
+              text: `${missingAllergensCount} ${missingAllergensCount === 1 ? "voce va controllata" : "voci vanno controllate"} sugli allergeni. Le puoi salvare, ma non considerarle definitive senza revisione.`,
+              primary: hasSavedDraft ? "Prepara pubblicazione" : "Salva bozza",
+            }
+          : hasSavedDraft
+            ? {
+                title: "Carta pronta per il passaggio finale",
+                text: "La bozza è salvata. Puoi vedere l'anteprima o preparare la pubblicazione quando hai finito i controlli.",
+                primary: "Anteprima",
+              }
+            : {
+                title: "Salva la bozza",
+                text: "Le voci ci sono e i prezzi principali sono presenti. Salva la bozza prima di preparare la pubblicazione.",
+                primary: "Salva bozza",
+              };
+  const guideChecks = [
+    {
+      label: totalItems ? `${totalItems} ${totalItems === 1 ? "voce" : "voci"}` : "Nessuna voce",
+      done: totalItems > 0,
+    },
+    {
+      label: missingPriceCount ? `${missingPriceCount} senza prezzo` : "Prezzi presenti",
+      done: totalItems > 0 && missingPriceCount === 0,
+    },
+    {
+      label: missingAllergensCount ? "Allergeni da controllare" : "Allergeni controllati",
+      done: totalItems > 0 && missingAllergensCount === 0,
+    },
+    {
+      label: hasSavedDraft ? "Bozza salvata" : "Da salvare",
+      done: hasSavedDraft,
+    },
+  ];
   const reviewSteps = [
     { title: "Leggi file", text: draft.sourceFileName || "Carta creata a mano", active: Boolean(draft.sourceFileName) },
     { title: "Controlla", text: `${draft.sections.length} sezioni · ${totalItems} voci`, active: true },
@@ -1363,12 +1419,26 @@ export default function RestaurantMenuImportReviewPage() {
               </section>
 
               <section className="rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] p-4">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="text-sm font-bold text-emerald-50">Prossimo passo</div>
-                    <p className="mt-1 text-sm leading-6 text-emerald-50/75">
-                      Per fare veloce puoi aggiungere una sezione intera dall'archivio: pizze, cocktail, vini, dessert o altre categorie già lette.
-                    </p>
+                    <h2 className="mt-1 text-lg font-semibold text-emerald-50">{guide.title}</h2>
+                    <p className="mt-1 max-w-3xl text-sm leading-6 text-emerald-50/75">{guide.text}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {guideChecks.map((item) => (
+                        <span
+                          key={item.label}
+                          className={[
+                            "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1",
+                            item.done
+                              ? "bg-emerald-300/10 text-emerald-50 ring-emerald-300/20"
+                              : "bg-amber-300/10 text-amber-50 ring-amber-300/20",
+                          ].join(" ")}
+                        >
+                          {item.label}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -1377,7 +1447,7 @@ export default function RestaurantMenuImportReviewPage() {
                       className="inline-flex items-center gap-2 rounded-lg bg-emerald-300 px-3 py-2 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
                     >
                       <Plus className="h-4 w-4" />
-                      Sezione da archivio
+                      {guide.primary === "Aggiungi sezione da archivio" ? guide.primary : "Sezione da archivio"}
                     </button>
                     <button
                       type="button"
@@ -1387,6 +1457,25 @@ export default function RestaurantMenuImportReviewPage() {
                       <Plus className="h-4 w-4" />
                       Sezione vuota
                     </button>
+                    {guide.primary === "Salva bozza" ? (
+                      <button
+                        type="button"
+                        onClick={saveLocalDraft}
+                        disabled={saveBusy || totalItems === 0}
+                        className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-3 py-2 text-sm font-bold text-stone-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        Salva bozza
+                      </button>
+                    ) : null}
+                    {guide.primary === "Anteprima" ? (
+                      <button
+                        type="button"
+                        onClick={() => setView("preview")}
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+                      >
+                        Anteprima
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               </section>
