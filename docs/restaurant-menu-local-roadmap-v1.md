@@ -27,6 +27,7 @@
 - Wine recovery fix: Contini, Sella & Mosca, Argiolas e Capichera sono cantine; Vermentino/Torbato/Nasco/Vernaccia/Semidano guidano bianchi sardi, Cannonau/Carignano/Bovale/Monica/Cagnulari guidano rossi sardi.
 - `N.menu.local.import.wine-table-parser.1`: per PDF vini a colonne, ricostruire il testo colonna per colonna prima del parser per evitare righe mischiate.
 - Wine recovery dedupe: le righe non importate devono escludere doppioni gia presenti nella carta principale, anche se arrivano dal PDF con testo sporco.
+- `N.menu.local.import.recovery-collapse.1`: le righe dubbie restano chiuse di default, apribili solo se manca qualcosa dalla carta.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde in produzione: `Archivia carta` usa soft archive e rimuove la carta dalla lista operativa.
 

@@ -864,6 +864,7 @@ export default function RestaurantMenuImportReviewPage() {
     normalizeRecoveryRows(readImportPayload()),
   );
   const [recoveryTargets, setRecoveryTargets] = useState<Record<string, string>>({});
+  const [showRecoveryRows, setShowRecoveryRows] = useState(false);
   const [notice, setNotice] = useState("");
   const [saveBusy, setSaveBusy] = useState(false);
   const [view, setView] = useState<"editor" | "preview">("editor");
@@ -891,6 +892,7 @@ export default function RestaurantMenuImportReviewPage() {
     const importPayload = readImportPayload();
     setRecoveryRows(normalizeRecoveryRows(importPayload));
     setRecoveryTargets({});
+    setShowRecoveryRows(false);
     const nextManualMode = search.get("mode") === "manual";
     const forceSavedDraft = search.get("saved") === "1" || Boolean(menuId);
     const shouldOpenSectionBuilder =
@@ -1478,6 +1480,7 @@ export default function RestaurantMenuImportReviewPage() {
     setDraft(buildDraftFromPayload(importPayload));
     setRecoveryRows(normalizeRecoveryRows(importPayload));
     setRecoveryTargets({});
+    setShowRecoveryRows(false);
     setNotice("Revisione ricominciata. Non ho salvato modifiche.");
   }
 
@@ -1677,15 +1680,25 @@ export default function RestaurantMenuImportReviewPage() {
                 <section className="rounded-2xl border border-amber-300/25 bg-amber-300/[0.055] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-sm font-bold text-amber-50">Righe non importate</div>
+                      <div className="text-sm font-bold text-amber-50">Righe dubbie tenute fuori</div>
                       <p className="mt-1 max-w-2xl text-sm leading-6 text-amber-50/75">
-                        Le ho tenute fuori dalla carta per prudenza. Se sono voci reali, scegli la sezione e aggiungile a mano.
+                        La carta sopra resta il lavoro principale. Apri queste righe solo se noti che manca qualcosa.
                       </p>
                     </div>
-                    <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-bold text-amber-950">
-                      {recoveryRows.length} da valutare
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-bold text-amber-950">
+                        {recoveryRows.length} da valutare
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowRecoveryRows((current) => !current)}
+                        className="rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+                      >
+                        {showRecoveryRows ? "Nascondi righe dubbie" : "Mostra righe dubbie"}
+                      </button>
+                    </div>
                   </div>
+                  {showRecoveryRows ? (
                   <div className="mt-4 space-y-2">
                     {recoveryRows.slice(0, 12).map((row) => {
                       const key = recoveryRowKey(row);
@@ -1735,6 +1748,7 @@ export default function RestaurantMenuImportReviewPage() {
                       );
                     })}
                   </div>
+                  ) : null}
                 </section>
               ) : null}
 

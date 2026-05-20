@@ -143,6 +143,20 @@ Fix successivo:
 - quando il PDF produce righe di recupero sporche ma il vino e gia presente, la riga va nascosta dal recupero;
 - il recupero resta solo rete di sicurezza per voci realmente escluse.
 
+### N.menu.local.import.recovery-collapse.1
+Il recupero manuale delle righe dubbie non deve sporcare la review principale.
+
+Obiettivo:
+- mostrare la carta importata come contenuto principale;
+- tenere le righe dubbie chiuse di default;
+- aprire il dettaglio solo con azione esplicita del ristoratore;
+- usare copy chiaro: `Righe dubbie tenute fuori`, non linguaggio tecnico.
+
+Regole:
+- nessuna riga dubbia entra automaticamente nella carta;
+- il recupero resta disponibile se manca qualcosa;
+- niente nuove API, schema o dipendenze.
+
 ### N.menu.local.compose.sections-from-archive.1
 Composizione veloce della carta usando blocchi interi dall'Archivio piatti.
 
