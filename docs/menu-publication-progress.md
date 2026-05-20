@@ -111,6 +111,17 @@ Decisioni:
 - la guida deve restare UI-safe, breve e in linguaggio da ristoratore;
 - Nora dovra in futuro conoscere lo stesso percorso per spiegare la pagina senza inventare azioni o promettere pubblicazioni.
 
+### N.menu.local.quick-compose.1
+Composizione piu veloce della carta dalla review.
+
+Decisioni:
+- la colonna sinistra della review deve avere una sezione `Composizione veloce`;
+- l'azione primaria e `Aggiungi blocco pronto`, cioe una categoria intera dall'Archivio piatti;
+- `Crea sezione vuota` resta disponibile, ma come scelta secondaria;
+- dentro ogni sezione il comando deve dire `Voce singola`, per distinguere la riga singola dal blocco intero;
+- la guida rapida usa azioni piu grandi e descrittive: blocco dall'archivio oppure sezione vuota;
+- nessuna nuova API, schema o pubblicazione automatica.
+
 ### N.menu.local.admin.archive-card.1
 Azione admin per togliere una carta salvata dalla lista operativa.
 

@@ -11,9 +11,10 @@ type MenuImportSidebarSection = {
 type MenuImportSidebarProps = {
   sections: MenuImportSidebarSection[];
   onAddSection: () => void;
+  onAddArchiveBlock: () => void;
 };
 
-export function MenuImportSidebar({ sections, onAddSection }: MenuImportSidebarProps) {
+export function MenuImportSidebar({ sections, onAddSection, onAddArchiveBlock }: MenuImportSidebarProps) {
   return (
     <aside className="min-w-0 rounded-2xl border border-stone-800 bg-[#171714] p-4 xl:sticky xl:top-4 xl:h-fit">
       <div className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-500">
@@ -22,6 +23,20 @@ export function MenuImportSidebar({ sections, onAddSection }: MenuImportSidebarP
       <p className="mt-2 text-sm leading-6 text-stone-400">
         Una carta può contenere più parti: Pizze, Cocktail, Menu del giorno, Carta vini, Dessert o Degustazione.
       </p>
+      <div className="mt-4 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] p-3">
+        <div className="text-sm font-bold text-emerald-50">Composizione veloce</div>
+        <p className="mt-1 text-xs leading-5 text-emerald-50/72">
+          Aggiungi un blocco intero gia salvato, poi controlla le voci nella carta.
+        </p>
+        <button
+          type="button"
+          onClick={onAddArchiveBlock}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-300 px-3 py-3 text-sm font-bold text-emerald-950 transition hover:bg-emerald-200"
+        >
+          <Plus className="h-4 w-4" />
+          Aggiungi blocco pronto
+        </button>
+      </div>
       <div className="mt-4 space-y-2">
         {sections.map((section) => (
           <button
@@ -45,10 +60,10 @@ export function MenuImportSidebar({ sections, onAddSection }: MenuImportSidebarP
         <button
           type="button"
           onClick={onAddSection}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-300 px-3 py-3 text-sm font-bold text-sky-950 transition hover:bg-sky-200"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#242421] px-3 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#302f2b]"
         >
           <Plus className="h-4 w-4" />
-          Aggiungi sezione
+          Crea sezione vuota
         </button>
       </div>
     </aside>

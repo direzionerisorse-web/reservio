@@ -1394,6 +1394,7 @@ export default function RestaurantMenuImportReviewPage() {
             <MenuImportSidebar
               sections={draft.sections.map((section) => ({ id: section.id, title: section.title, count: section.items.length }))}
               onAddSection={() => setShowSectionForm(true)}
+              onAddArchiveBlock={() => setShowArchiveSectionPicker(true)}
             />
             <div className="min-w-0 space-y-4">
               <section className="rounded-2xl border border-stone-800 bg-[#151512] p-4">
@@ -1433,7 +1434,7 @@ export default function RestaurantMenuImportReviewPage() {
               </section>
 
               <section className="rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] p-4">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="text-sm font-bold text-emerald-50">Guida rapida</div>
                     <h2 className="mt-1 text-lg font-semibold text-emerald-50">{guide.title}</h2>
@@ -1460,29 +1461,39 @@ export default function RestaurantMenuImportReviewPage() {
                       ))}
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid gap-2 sm:grid-cols-2 lg:w-[440px]">
                     <button
                       type="button"
                       onClick={() => setShowArchiveSectionPicker(true)}
-                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-300 px-3 py-2 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
+                      className="rounded-xl bg-emerald-300 p-3 text-left text-emerald-950 hover:bg-emerald-200"
                     >
-                      <Plus className="h-4 w-4" />
-                      Aggiungi blocco dall'archivio
+                      <span className="inline-flex items-center gap-2 text-sm font-black">
+                        <Plus className="h-4 w-4" />
+                        Aggiungi blocco
+                      </span>
+                      <span className="mt-1 block text-xs font-semibold leading-5 text-emerald-950/75">
+                        Pizze, vini, cocktail o dessert gia salvati.
+                      </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowSectionForm(true)}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+                      className="rounded-xl bg-[#242421] p-3 text-left text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
                     >
-                      <Plus className="h-4 w-4" />
-                      Crea sezione vuota
+                      <span className="inline-flex items-center gap-2 text-sm font-bold">
+                        <Plus className="h-4 w-4" />
+                        Sezione vuota
+                      </span>
+                      <span className="mt-1 block text-xs font-semibold leading-5 text-stone-400">
+                        Parti da zero e aggiungi le voci una alla volta.
+                      </span>
                     </button>
                     {guide.primary === "Salva bozza" ? (
                       <button
                         type="button"
                         onClick={saveLocalDraft}
                         disabled={saveBusy || totalItems === 0}
-                        className="inline-flex items-center gap-2 rounded-lg bg-stone-100 px-3 py-2 text-sm font-bold text-stone-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                        className="rounded-xl bg-stone-100 p-3 text-sm font-bold text-stone-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Salva bozza
                       </button>
@@ -1491,7 +1502,7 @@ export default function RestaurantMenuImportReviewPage() {
                       <button
                         type="button"
                         onClick={() => setView("preview")}
-                        className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+                        className="rounded-xl bg-[#242421] p-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
                       >
                         Anteprima
                       </button>
@@ -1510,7 +1521,7 @@ export default function RestaurantMenuImportReviewPage() {
                       <input value={section.title} onChange={(event) => updateSection(section.id, event.target.value)} className={`min-w-0 flex-1 text-base ${FIELD_STRONG_CLASS}`} aria-label={sectionLabel} />
                     </div>
                     <div className="flex gap-2">
-                      <button type="button" onClick={() => openAddItem(section.id)} className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"><Plus className="h-4 w-4" />{itemLabel}</button>
+                      <button type="button" onClick={() => openAddItem(section.id)} className="inline-flex items-center gap-2 rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"><Plus className="h-4 w-4" />Voce singola</button>
                       <button type="button" onClick={() => removeSection(section.id)} className="inline-flex items-center gap-2 rounded-lg bg-rose-400/10 px-3 py-2 text-sm font-semibold text-rose-200 ring-1 ring-rose-400/20 hover:bg-rose-400/16" aria-label="Rimuovi sezione"><Trash2 className="h-4 w-4" /></button>
                     </div>
                   </div>
@@ -1518,7 +1529,7 @@ export default function RestaurantMenuImportReviewPage() {
                     {section.items.map((item) => (
                       <MenuImportItemRow key={item.id} item={item} informational={isInformationalSectionTitle(section.title)} allergenLabel={allergenLabel} onEdit={() => openEditItem(section.id, item)} onRemove={() => removeItem(section.id, item.id)} />
                     ))}
-                    <button type="button" onClick={() => openAddItem(section.id)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-stone-700 bg-[#1c1c19] px-3 py-4 text-sm font-semibold text-stone-100 transition hover:bg-[#242421]"><Plus className="h-4 w-4" />Aggiungi {itemLabel}</button>
+                    <button type="button" onClick={() => openAddItem(section.id)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-stone-700 bg-[#1c1c19] px-3 py-4 text-sm font-semibold text-stone-100 transition hover:bg-[#242421]"><Plus className="h-4 w-4" />Aggiungi voce singola</button>
                   </div>
                 </section>
               ))}
