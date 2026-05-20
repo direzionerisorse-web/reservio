@@ -73,6 +73,15 @@ const WINE_PRODUCER_HINTS = [
   "Domini Veneti",
   "La Tunella",
   "Piper Heidsieck",
+  "Casanova di Neri",
+  "Cusumano",
+  "Damilano",
+  "Surrau",
+  "Sedilesu",
+  "Siddura",
+  "Capichera",
+  "Korem",
+  "Bovale",
 ];
 
 const WINE_NAME_START_HINT =
@@ -754,7 +763,8 @@ function normalizeWineName(value: unknown) {
 
 function normalizeWineItemName(value: unknown) {
   return cleanWinePairing(value)
-    .replace(/\b(?:docg?\s*(?:superiore|riserva)?|igt|dop)\b\s*$/iu, "")
+    .replace(/\b(?:docg?\s*(?:superiore|riserva)?|igt|dop)\b(?:\s+vino\s+da)?\s*$/iu, "")
+    .replace(/\b(?:vino\s+da|si\s+abbina|si\s+sposa)\b[\s\S]*$/iu, "")
     .replace(/\b(?:ottimo|ottima|perfetto|perfetta|indicato|indicata|ideale)\b.*$/iu, "")
     .replace(/\b(?:si\s+abbina|si\s+sposa|da\s+abbinare|in\s+abbinamento|in\s+accompagnamento)\b.*$/iu, "")
     .replace(/\s{2,}/g, " ")
@@ -783,9 +793,21 @@ function stripWinePrice(value: unknown) {
 function cleanWinePairing(value: unknown) {
   return safeText(value, 700)
     .replace(/[€]+/g, "")
+    .replace(/\b(?:docg?|igt|dop)\b\s+(?=superiore|riserva)/giu, "$&")
     .replace(/^[\s,;:·–—.-]+|[\s,;:·–—.-]+$/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();
+}
+
+function cleanWineDetail(value: unknown) {
+  return cleanWinePairing(value)
+    .replace(/\b(?:si\s+abbina|si\s+sposa|ottimo|ottima|indicato|indicata|ideale|favoloso|sublime|eccezionale|esalta)\b[\s\S]*$/iu, "")
+    .replace(/^[\s,;:·–—.-]+|[\s,;:·–—.-]+$/g, "")
+    .trim();
+}
+
+function validWinePrice(price: number | null) {
+  return price != null && price >= 4;
 }
 
 function winePairingStartIndex(value: unknown) {
@@ -801,7 +823,7 @@ function normalizeWinePricedRow(row: string, sectionTitle: string): RestaurantMe
   if (tableItem) return tableItem;
 
   const price = parseMenuPrice(row);
-  if (price == null) return null;
+  if (!validWinePrice(price)) return null;
 
   const withoutPrice = stripWinePrice(row);
   if (!withoutPrice) return null;
@@ -816,7 +838,7 @@ function normalizeWinePricedRow(row: string, sectionTitle: string): RestaurantMe
     ? cleanWinePairing(beforePairing.slice(0, producer.index))
     : beforePairing;
   const afterProducer = producer
-    ? cleanWinePairing(beforePairing.slice(producer.index + producer.length))
+    ? cleanWineDetail(beforePairing.slice(producer.index + producer.length))
     : "";
   const name = normalizeWineItemName(beforeProducer);
 
@@ -849,7 +871,7 @@ function normalizeWineTableRow(row: string, sectionTitle: string): RestaurantMen
   if (!row.includes("|")) return null;
 
   const price = parseMenuPrice(row);
-  if (price == null) return null;
+  if (!validWinePrice(price)) return null;
 
   const columns = row
     .split("|")
@@ -870,7 +892,7 @@ function normalizeWineTableRow(row: string, sectionTitle: string): RestaurantMen
   const name = normalizeWineItemName(nameColumns.join(" "));
   if (!name || shouldSkipWineSegment(row, name)) return null;
 
-  const [firstDetail = "", ...otherDetails] = detailColumns.filter(
+  const [firstDetail = "", ...otherDetails] = detailColumns.map((column) => cleanWineDetail(column)).filter(
     (column) => normalizeForSearch(column) !== normalizeForSearch(name),
   );
   const raw = safeText(

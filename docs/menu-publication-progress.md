@@ -70,6 +70,22 @@ Fix successivo:
 - `tonno` e `salmone` da soli non bastano piu per classificare una riga come Secondi;
 - `macomer` e `ovinforth` sono trattati come ingredienti/formaggi, non come prova di Dessert.
 
+### N.menu.local.import.wine-quality-pass.2
+Pass dedicato alla carta vini.
+
+Obiettivo:
+- ridurre prezzi falsi letti come `1,00 euro` nelle carte vini;
+- ampliare le cantine riconosciute dai PDF reali;
+- separare meglio nome vino, cantina, dettagli e abbinamento;
+- tenere gli abbinamenti fuori dal nome della voce;
+- ripulire denominazioni e frammenti tipo `vino da` quando restano appesi al nome;
+- non dichiarare la lettura vini definitiva: resta bozza da controllare.
+
+Regole:
+- niente nuove API o schema;
+- prezzo vino sotto 4 euro viene ignorato come probabile rumore;
+- deduplica e parsing restano prudenti.
+
 ### N.menu.local.compose.sections-from-archive.1
 Composizione veloce della carta usando blocchi interi dall'Archivio piatti.
 

@@ -3,6 +3,7 @@
 ## Aggiornamento operativo: import voci strutturate
 - `N.menu.local.import.structured-items.1`: la lettura file deve provare a separare nome voce, descrizione/dettagli, prezzo e informazioni specifiche.
 - `N.menu.local.import.quality-pass.1`: la lettura deve correggere sezioni evidenti e ridurre duplicati quando nome/prezzo indicano la stessa voce.
+- `N.menu.local.import.wine-quality-pass.2`: pass vini per prezzo minimo prudente, cantine riconosciute e abbinamenti fuori dal nome.
 - Il principio vale per vini, bevande, cocktail, pietanze, dessert e listini: niente parser pensati solo per un singolo PDF.
 - Vini: nome vino corto, cantina/dettagli/abbinamento separati quando leggibili.
 - Pietanze/cocktail/bevande: nome corto e ingredienti o composizione in descrizione.
@@ -19,6 +20,7 @@
 - Composizione veloce: la sidebar review deve offrire `Aggiungi blocco pronto`, mentre le sezioni devono offrire `Voce singola`.
 - Quality pass import: le righe di primi, secondi, dessert, pizzeria, impasti e servizio possono correggere la sezione corrente quando il PDF e ambiguo.
 - Quality pass fix: se la sezione corrente e Pizzeria, ingredienti tipici o formaggi non devono spostare la voce in Secondi/Dessert.
+- Wine quality pass: sotto 4 euro in carta vini e probabile rumore; il vino resta bozza con nome/cantina/dettagli da verificare.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde: archiviazione soft con conferma e rimozione dalla lista operativa.
 
