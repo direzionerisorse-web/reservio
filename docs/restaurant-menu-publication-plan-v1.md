@@ -26,6 +26,7 @@
 - Recovery rows: le righe scartate dal parser possono essere recuperate manualmente in review scegliendo la sezione, ma non vengono mai aggiunte automaticamente.
 - Recovery rows fix: il recupero deve mostrare testo leggibile e proporre la sezione piu probabile, senza togliere controllo al ristoratore.
 - Wine recovery fix: cantine sarde e vitigni devono guidare la sezione suggerita senza confondere produttore, nome vino e abbinamento.
+- Wine table parser: se il PDF vini ha intestazioni parallele, la lettura deve raggruppare per colonna prima del parser, con fallback prudente.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde: archiviazione soft con conferma e rimozione dalla lista operativa.
 

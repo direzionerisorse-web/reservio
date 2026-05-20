@@ -25,6 +25,7 @@
 - `N.menu.local.import.recovery-rows.1`: le righe scartate dal parser ma potenzialmente utili devono comparire in review come recupero manuale, senza entrare automaticamente nella carta.
 - Recovery rows fix: righe recuperate ripulite dai separatori PDF e sezione suggerita dal contenuto, sempre modificabile manualmente.
 - Wine recovery fix: Contini, Sella & Mosca, Argiolas e Capichera sono cantine; Vermentino/Torbato/Nasco/Vernaccia/Semidano guidano bianchi sardi, Cannonau/Carignano/Bovale/Monica/Cagnulari guidano rossi sardi.
+- `N.menu.local.import.wine-table-parser.1`: per PDF vini a colonne, ricostruire il testo colonna per colonna prima del parser per evitare righe mischiate.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde in produzione: `Archivia carta` usa soft archive e rimuove la carta dalla lista operativa.
 

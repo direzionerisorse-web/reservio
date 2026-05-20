@@ -123,6 +123,21 @@ Nota carta vini reale:
 - Cannonau, Carignano, Bovale, Monica e Cagnulari orientano verso rossi sardi;
 - Bollicine deve restare per segnali forti come Prosecco, Champagne, Brut, Cuvee, Cartizze o Valdobbiadene, non come fallback generale.
 
+### N.menu.local.import.wine-table-parser.1
+Lettura PDF carta vini per colonne quando la pagina contiene intestazioni parallele.
+
+Obiettivo:
+- evitare che una riga orizzontale mescoli Bollicine, Bianchi di Sardegna, Bianchi nazionali, Rossi di Sardegna e Rossi nazionali;
+- ricostruire il testo colonna per colonna prima del parser vini;
+- mantenere nomi vino, cantine, uvaggi/zone, abbinamenti e prezzi nella sezione corretta;
+- ridurre la necessita di recupero manuale delle righe non importate.
+
+Regole:
+- nessuna nuova dipendenza;
+- nessuna API pubblica o schema;
+- parsing ancora bozza da controllare, non verita definitiva;
+- fallback invariato per PDF non riconosciuti come tabella vini a colonne.
+
 ### N.menu.local.compose.sections-from-archive.1
 Composizione veloce della carta usando blocchi interi dall'Archivio piatti.
 

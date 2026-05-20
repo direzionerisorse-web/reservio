@@ -189,6 +189,110 @@ function failResult(args: {
   };
 }
 
+function pdfRowToLine(row: PdfTextFragment[]): string {
+  const sortedRow = row.sort((a, b) => a.x - b.x);
+  const rowHasPrice = sortedRow.some((fragment) =>
+    /(?:€|eur|euro|\d{1,4}[,.]\d{2})/iu.test(fragment.text),
+  );
+  const rowSpan =
+    sortedRow.length > 1 ? sortedRow[sortedRow.length - 1].x - sortedRow[0].x : 0;
+  const line = sortedRow
+    .reduce<string[]>((parts, fragment, index) => {
+      const previous = sortedRow[index - 1];
+      if (
+        rowHasPrice &&
+        previous &&
+        rowSpan > 10 &&
+        fragment.x - previous.x > 1.45
+      ) {
+        parts.push("|");
+      }
+      parts.push(fragment.text);
+      return parts;
+    }, [])
+    .join(" ")
+    .replace(/\s+([,.;:/])/g, "$1")
+    .replace(/(\d)\s+(?=\d(?:[,.;]|$))/g, "$1")
+    .replace(/(\d)\s*,\s*(\d{2})/g, "$1,$2")
+    .replace(/([€])\s+/g, "$1")
+    .replace(/\s*\|\s*/g, " | ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  return repairPdfMenuLine(line);
+}
+
+const WINE_COLUMN_HEADERS = [
+  { title: "Bianchi di Sardegna", pattern: /\bbianchi\s+di\s+sardegna\b/i },
+  { title: "Bianchi nazionali", pattern: /\bbianchi\s+nazionali\b/i },
+  { title: "Rossi di Sardegna", pattern: /\brossi\s+di\s+sardegna\b/i },
+  { title: "Rossi nazionali", pattern: /\brossi\s+nazionali\b/i },
+  { title: "Bollicine", pattern: /\b(?:le\s+)?bollicine\b/i },
+];
+
+function wineColumnHeaderTitle(value: unknown): string {
+  const text = compactLine(value, 120);
+  return WINE_COLUMN_HEADERS.find((header) => header.pattern.test(text))?.title || "";
+}
+
+function buildWineColumnPageText(rows: PdfTextFragment[][]): string | null {
+  const headerIndex = rows.findIndex((row) => {
+    const rowText = compactLine(row.map((fragment) => fragment.text).join(" "), 800);
+    const matches = WINE_COLUMN_HEADERS.filter((header) => header.pattern.test(rowText));
+    return matches.length >= 3;
+  });
+  if (headerIndex < 0) return null;
+
+  const headerColumns = rows[headerIndex]
+    .map((fragment) => ({
+      title: wineColumnHeaderTitle(fragment.text),
+      x: fragment.x,
+    }))
+    .filter((column) => column.title)
+    .sort((a, b) => a.x - b.x);
+
+  const uniqueHeaderColumns = headerColumns.filter(
+    (column, index, list) =>
+      list.findIndex((candidate) => candidate.title === column.title) === index,
+  );
+  if (uniqueHeaderColumns.length < 3) return null;
+
+  const bands = uniqueHeaderColumns.map((column, index, list) => {
+    const previous = list[index - 1];
+    const next = list[index + 1];
+    return {
+      title: column.title,
+      minX: previous ? (previous.x + column.x) / 2 : -Infinity,
+      maxX: next ? (column.x + next.x) / 2 : Infinity,
+    };
+  });
+
+  const sectionLines = new Map<string, string[]>(
+    bands.map((band) => [band.title, []]),
+  );
+
+  for (const row of rows.slice(headerIndex + 1)) {
+    for (const band of bands) {
+      const bandFragments = row.filter(
+        (fragment) =>
+          fragment.x >= band.minX &&
+          fragment.x < band.maxX &&
+          !wineColumnHeaderTitle(fragment.text),
+      );
+      const line = pdfRowToLine(bandFragments);
+      if (line) sectionLines.get(band.title)?.push(line);
+    }
+  }
+
+  return bands
+    .map((band) => {
+      const lines = sectionLines.get(band.title)?.filter(Boolean) ?? [];
+      return lines.length ? [band.title, ...lines].join("\n") : "";
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
 function buildPdfPageText(fragments: PdfTextFragment[]): string {
   const usefulFragments = fragments
     .filter((fragment) => compactLine(fragment.text, 120))
@@ -212,39 +316,11 @@ function buildPdfPageText(fragments: PdfTextFragment[]): string {
     previousRow.push(fragment);
   }
 
-  return rows
-    .map((row) => {
-      const sortedRow = row.sort((a, b) => a.x - b.x);
-      const rowHasPrice = sortedRow.some((fragment) =>
-        /(?:€|eur|euro|\d{1,4}[,.]\d{2})/iu.test(fragment.text),
-      );
-      const rowSpan =
-        sortedRow.length > 1 ? sortedRow[sortedRow.length - 1].x - sortedRow[0].x : 0;
-      const line = sortedRow
-        .reduce<string[]>((parts, fragment, index) => {
-          const previous = sortedRow[index - 1];
-          if (
-            rowHasPrice &&
-            previous &&
-            rowSpan > 10 &&
-            fragment.x - previous.x > 1.45
-          ) {
-            parts.push("|");
-          }
-          parts.push(fragment.text);
-          return parts;
-        }, [])
-        .join(" ")
-        .replace(/\s+([,.;:/])/g, "$1")
-        .replace(/(\d)\s+(?=\d(?:[,.;]|$))/g, "$1")
-        .replace(/(\d)\s*,\s*(\d{2})/g, "$1,$2")
-        .replace(/([€])\s+/g, "$1")
-        .replace(/\s*\|\s*/g, " | ")
-        .replace(/\s{2,}/g, " ")
-        .trim();
+  const wineColumnText = buildWineColumnPageText(rows);
+  if (wineColumnText) return wineColumnText;
 
-      return repairPdfMenuLine(line);
-    })
+  return rows
+    .map((row) => pdfRowToLine(row))
     .filter(Boolean)
     .join("\n");
 }
