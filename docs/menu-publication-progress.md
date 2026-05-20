@@ -101,6 +101,16 @@ Decisioni:
 - il selettore parla di blocchi interi come Pizze, Cocktail, Dessert o Vini;
 - nessuna pubblicazione automatica e nessuna modifica di schema.
 
+### N.menu.local.guided-menu-orientation.1
+Orientamento visibile nelle pagine Menu per chi non conosce il flusso.
+
+Decisioni:
+- la pagina `Le mie carte` deve spiegare in modo breve il percorso: carica/crea, controlla, completa con archivio, pubblica;
+- l'Archivio piatti deve spiegare ricostruisci, controlla e riusa;
+- il popup `Nuova voce` deve chiarire che la prima scelta e cercare nell'archivio, poi creare a mano solo se la voce non esiste;
+- la guida deve restare UI-safe, breve e in linguaggio da ristoratore;
+- Nora dovra in futuro conoscere lo stesso percorso per spiegare la pagina senza inventare azioni o promettere pubblicazioni.
+
 ### N.menu.local.admin.archive-card.1
 Azione admin per togliere una carta salvata dalla lista operativa.
 

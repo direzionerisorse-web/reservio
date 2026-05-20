@@ -8,9 +8,11 @@
 - `N.menu.local.compose.sections-from-archive.1`: aggiungere una sezione intera dall'Archivio piatti alla carta, per rendere veloce la composizione.
 - `N.menu.local.guided-publishing-flow.1`: introdurre una guida/tutor in pagina, base futura per Nora, che accompagni da import a pubblicazione.
 - `N.menu.local.guided-publishing-flow.1-fix`: il flusso deve essere visibile e diretto; da `Aggiungi blocco` si apre subito il selettore archivio nella review.
+- `N.menu.local.guided-menu-orientation.1`: aggiungere indicazioni visibili anche in `Le mie carte`, Archivio piatti e popup `Nuova voce`.
 - `N.wepax.guided-operations-layer.1`: il tutor Menu deve diventare primo pilota del layer trasversale WePAX, dove UI e Nora condividono la stessa mappa operativa.
 - Runtime tutor Menu V1 avviato nella review: `Prossimo passo` cambia in base a voci presenti, prezzi mancanti, allergeni da controllare e salvataggio bozza.
 - Runtime tutor Menu V1 corretto: copy `Guida rapida`, percorso operativo esplicito e CTA `Aggiungi blocco dall'archivio` / `Crea sezione vuota`.
+- Orientamento Menu V1: la UI deve spiegare il percorso minimo anche a chi non ha seguito la costruzione del modulo.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde in produzione: `Archivia carta` usa soft archive e rimuove la carta dalla lista operativa.
 

@@ -510,6 +510,28 @@ export default function AdminMenuPage() {
           </article>
         </section>
 
+        <section className="mb-5 rounded-3xl border border-emerald-300/20 bg-emerald-300/[0.06] p-4">
+          <div className="text-sm font-bold text-emerald-50">Come usare questa pagina</div>
+          <div className="mt-3 grid gap-3 md:grid-cols-4">
+            {[
+              ["1", "Carica o crea", "Importa un file, scrivi una carta a mano oppure apri una carta gia salvata."],
+              ["2", "Controlla", "Sistema sezioni, nomi, prezzi, descrizioni e allergeni prima di usarla con i clienti."],
+              ["3", "Completa", "Aggiungi blocchi dall'archivio, per esempio Pizze, Vini, Cocktail o Dessert."],
+              ["4", "Pubblica", "Quando e pronta, prepara la pubblicazione e rendila visibile dal QR."],
+            ].map(([number, title, text]) => (
+              <div key={number} className="rounded-2xl border border-emerald-300/15 bg-[#101a13] p-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-300 text-xs font-black text-emerald-950">
+                    {number}
+                  </span>
+                  <div className="text-sm font-bold text-emerald-50">{title}</div>
+                </div>
+                <p className="mt-2 text-xs leading-5 text-emerald-50/72">{text}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <section
           id="importa-file"
           className="mb-5 scroll-mt-6 rounded-3xl border border-indigo-400/25 bg-[#101426] p-4"

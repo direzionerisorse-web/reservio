@@ -1658,7 +1658,7 @@ export default function RestaurantMenuImportReviewPage() {
           <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 px-3 py-4 print:hidden sm:px-4 md:py-8">
             <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-[#171714] shadow-2xl ring-1 ring-stone-700 md:max-h-[calc(100vh-4rem)]">
               <div className="flex shrink-0 items-start justify-between gap-4 border-b border-stone-800 px-4 py-4 sm:px-6">
-                <div><h2 className="text-xl font-semibold text-stone-50">{editingItem ? `Modifica ${itemLabel}` : newItemTitleForKind(draft.kind)}</h2><p className="mt-1 text-sm text-stone-400">Modifica nome, prezzo, note e allergeni.</p></div>
+                <div><h2 className="text-xl font-semibold text-stone-50">{editingItem ? `Modifica ${itemLabel}` : newItemTitleForKind(draft.kind)}</h2><p className="mt-1 text-sm text-stone-400">Cerca una voce gia salvata oppure compila i campi sotto.</p></div>
                 <button type="button" onClick={closeAddItem} className="rounded-lg bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]">Chiudi</button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
@@ -1666,9 +1666,9 @@ export default function RestaurantMenuImportReviewPage() {
                   <section className="mb-5 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] p-4">
                     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                       <div>
-                        <div className="text-sm font-bold text-emerald-50">Voci già salvate</div>
+                        <div className="text-sm font-bold text-emerald-50">Prima scelta: usa l'archivio</div>
                         <p className="mt-1 text-xs leading-5 text-emerald-50/75">
-                          Aggiungi una voce dall'archivio e poi controllala dentro questa carta.
+                          Cerca una voce gia letta o salvata, premi `Aggiungi`, poi controlla prezzo, descrizione e allergeni nella carta.
                         </p>
                       </div>
                       <Link
@@ -1687,6 +1687,9 @@ export default function RestaurantMenuImportReviewPage() {
                         className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-emerald-100/40"
                       />
                     </label>
+                    <div className="mt-3 rounded-xl border border-emerald-300/15 bg-black/10 px-3 py-3 text-xs leading-5 text-emerald-50/72">
+                      Se non trovi la voce, scorri sotto e creala a mano. L'archivio serve per riusare piatti, vini, bevande e cocktail senza riscriverli ogni volta.
+                    </div>
                     <div className="mt-3 space-y-2">
                       {archiveLoading ? (
                         <div className="rounded-xl border border-emerald-300/15 bg-black/10 px-3 py-3 text-sm text-emerald-50/75">

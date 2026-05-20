@@ -367,6 +367,30 @@ export default function AdminMenuItemsPage() {
         </div>
 
         <section className="rounded-3xl border border-stone-800 bg-[#11110f] p-4">
+          <div className="mb-4 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] p-4">
+            <div className="text-sm font-bold text-emerald-50">Come usare l'archivio</div>
+            <div className="mt-3 grid gap-3 md:grid-cols-3">
+              <div className="rounded-xl border border-emerald-300/15 bg-[#101a13] p-3">
+                <div className="text-sm font-bold text-emerald-50">1. Ricostruisci</div>
+                <p className="mt-1 text-xs leading-5 text-emerald-50/72">
+                  Usa le carte salvate per creare l'elenco riutilizzabile di piatti, vini, bevande e cocktail.
+                </p>
+              </div>
+              <div className="rounded-xl border border-emerald-300/15 bg-[#101a13] p-3">
+                <div className="text-sm font-bold text-emerald-50">2. Controlla</div>
+                <p className="mt-1 text-xs leading-5 text-emerald-50/72">
+                  Cerca le voci, correggi nomi e prezzi, e conferma gli allergeni prima di usarle nei menu.
+                </p>
+              </div>
+              <div className="rounded-xl border border-emerald-300/15 bg-[#101a13] p-3">
+                <div className="text-sm font-bold text-emerald-50">3. Riusa</div>
+                <p className="mt-1 text-xs leading-5 text-emerald-50/72">
+                  Dalla carta puoi aggiungere una voce singola o un blocco intero gia pronto.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="mb-4 grid gap-3 md:grid-cols-3">
             <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.08] p-4">
               <div className="text-2xl font-semibold text-amber-50">{reviewCount}</div>
