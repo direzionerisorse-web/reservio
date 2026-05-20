@@ -1076,6 +1076,45 @@ function looksLikeSweetPizzaRow(value: unknown): boolean {
   );
 }
 
+function inferSectionFromPricedText(value: unknown, currentSectionTitle: string) {
+  const text = normalizeForSearch(value);
+  if (!text) return currentSectionTitle;
+
+  if (/\b(schiacciata|marinara|margherita|napoli|capricciosa|diavola|pizza|pizze|pizzeria)\b/i.test(text)) {
+    return looksLikeSweetPizzaRow(text) ? "Dessert" : "Pizzeria";
+  }
+
+  if (
+    /\b(spaghetti|linguine|fregola|trofie|ravioli|gnocchi|risotto|lasagn|tagliatell|paccheri|orecchiette)\b/i.test(
+      text,
+    )
+  ) {
+    return "Primi";
+  }
+
+  if (
+    /\b(frittura|calamari|tagliata|costata|filetto|pollo|agnello|manzo|cavallo|tonno|salmone|branzino|orata|arrosto|grigliata)\b/i.test(
+      text,
+    )
+  ) {
+    return "Secondi";
+  }
+
+  if (/\b(tiramisu|tiramisù|panna cotta|cheesecake|dolce|dessert|macomer|ovinfort?h)\b/i.test(text)) {
+    return "Dessert";
+  }
+
+  if (/\b(integrale|multicereale|sem(p|pl)ici|premium|affumicati|carbon vegetale|mozzarella ad|aggiunt[ae]|impast[io])\b/i.test(text)) {
+    return "Impasti e aggiunte";
+  }
+
+  if (/\b(servizio|coperto)\b/i.test(text)) {
+    return "Servizio e informazioni";
+  }
+
+  return currentSectionTitle;
+}
+
 function normalizePairedMenuRows(args: {
   detailRow: string;
   titleRow: string;
@@ -1107,11 +1146,15 @@ function normalizePairedMenuRows(args: {
     title?.sectionTitle === "Pizzeria" ||
     looksLikePizzaDetailRow(args.detailRow);
   const sweetPizza = looksLikeSweetPizzaRow(`${name} ${args.detailRow}`);
-  const sectionTitle = sweetPizza
+  const baseSectionTitle = sweetPizza
     ? "Dessert"
     : pizzaContext
       ? "Pizzeria"
       : title?.sectionTitle || embeddedSection?.title || args.currentSectionTitle;
+  const sectionTitle =
+    args.options?.documentKind === "wine_list"
+      ? baseSectionTitle
+      : inferSectionFromPricedText(`${name} ${args.detailRow}`, baseSectionTitle);
 
   if (!looksLikeMenuName(normalizedWineName, sectionTitle, price)) {
     return { item: null, sectionTitle };
@@ -1238,6 +1281,7 @@ function normalizeSegment(
   const price = parseMenuPrice(segment);
 
   if (options?.documentKind !== "wine_list") {
+    sectionTitle = inferSectionFromPricedText(rawName, sectionTitle);
     const item = normalizeGeneralPricedRow(rawName, sectionTitle);
     return { item, sectionTitle };
   }
@@ -1282,6 +1326,34 @@ function isPriceOnlyLine(value: unknown) {
   );
 }
 
+function comparableItemName(value: unknown) {
+  return normalizeForSearch(value)
+    .replace(/\b(?:docg?|igt|dop|superiore|riserva|brut|rose|rose|rosato|champagne|prosecco|vino|cantina|abbinamento|dettagli)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function sameMenuItem(a: RestaurantMenuLineItem, b: RestaurantMenuLineItem) {
+  if (normalizeForSearch(a.sectionTitle) !== normalizeForSearch(b.sectionTitle)) return false;
+
+  const aName = comparableItemName(a.name);
+  const bName = comparableItemName(b.name);
+  if (!aName || !bName) return false;
+
+  const samePrice =
+    a.price == null ||
+    b.price == null ||
+    Math.abs(Number(a.price) - Number(b.price)) < 0.01;
+
+  if (!samePrice) return false;
+  if (aName === bName) return true;
+
+  const shorter = aName.length <= bName.length ? aName : bName;
+  const longer = aName.length > bName.length ? aName : bName;
+
+  return shorter.length >= 6 && longer.includes(shorter);
+}
+
 function pushUniqueItem(
   items: RestaurantMenuLineItem[],
   seen: Set<string>,
@@ -1292,6 +1364,7 @@ function pushUniqueItem(
   )}`;
 
   if (seen.has(key)) return false;
+  if (items.some((existing) => sameMenuItem(existing, item))) return false;
 
   seen.add(key);
   items.push(item);

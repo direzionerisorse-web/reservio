@@ -49,6 +49,22 @@ Regole:
 - nessun dato letto dal file e considerato definitivo senza revisione manuale;
 - nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 
+### N.menu.local.import.quality-pass.1
+Pass di qualita sugli import reali prima di crescere ancora con UI e archivio.
+
+Obiettivo:
+- ridurre sezioni sbagliate quando il PDF mette una voce nel blocco precedente;
+- riconoscere meglio primi, secondi, dessert, pizzeria, impasti e servizio a partire dal testo della riga;
+- mantenere le pizze con ingredienti come `pasta sfoglia` in Pizzeria, non in Primi;
+- deduplicare voci quasi uguali nella stessa sezione quando nome e prezzo coincidono o una voce contiene l'altra;
+- migliorare l'archivio a monte senza cambiare schema, API pubbliche o promesse di lettura perfetta.
+
+Regole:
+- l'import resta una bozza da controllare;
+- nessun allergene o prezzo diventa definitivo senza revisione;
+- patch minima sul parser condiviso;
+- nessuna nuova dipendenza.
+
 ### N.menu.local.compose.sections-from-archive.1
 Composizione veloce della carta usando blocchi interi dall'Archivio piatti.
 

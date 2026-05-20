@@ -2,6 +2,7 @@
 
 ## Aggiornamento operativo: import voci strutturate
 - `N.menu.local.import.structured-items.1`: la lettura file deve provare a separare nome voce, descrizione/dettagli, prezzo e informazioni specifiche.
+- `N.menu.local.import.quality-pass.1`: la lettura deve correggere sezioni evidenti e ridurre duplicati quando nome/prezzo indicano la stessa voce.
 - Il principio vale per vini, bevande, cocktail, pietanze, dessert e listini: niente parser pensati solo per un singolo PDF.
 - Vini: nome vino corto, cantina/dettagli/abbinamento separati quando leggibili.
 - Pietanze/cocktail/bevande: nome corto e ingredienti o composizione in descrizione.
@@ -16,6 +17,7 @@
 - Primo runtime guida: nella review, il box `Guida rapida` deve mostrare stato, percorso, checklist e azioni rapide senza rumore tecnico.
 - Orientamento generale: le pagine Menu devono mostrare micro-istruzioni operative brevi, coerenti con Nora e con la pubblicazione fail-closed.
 - Composizione veloce: la sidebar review deve offrire `Aggiungi blocco pronto`, mentre le sezioni devono offrire `Voce singola`.
+- Quality pass import: le righe di primi, secondi, dessert, pizzeria, impasti e servizio possono correggere la sezione corrente quando il PDF e ambiguo.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde: archiviazione soft con conferma e rimozione dalla lista operativa.
 

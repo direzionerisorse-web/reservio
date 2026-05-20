@@ -2,6 +2,7 @@
 
 ## Aggiornamento corrente
 - `N.menu.local.import.structured-items.1`: evolvere l'import verso voci strutturate leggibili, non solo verso fix speciali per carta vini.
+- `N.menu.local.import.quality-pass.1`: migliorare sezioni e deduplica sugli import reali prima di crescere ancora con archivio/UI.
 - Separare nome, descrizione/dettagli, prezzo e informazioni specifiche per vini, bevande, cocktail, pietanze, dessert e listini.
 - Gli hint di sezione devono restare prudenti: evitare classificazioni sbagliate da parole generiche come `di mare` o `di terra`.
 - Pulire separatori grafici, pipe, stelle e parole allergeni dal testo principale visibile.
@@ -15,6 +16,7 @@
 - Runtime tutor Menu V1 corretto: copy `Guida rapida`, percorso operativo esplicito e CTA `Aggiungi blocco dall'archivio` / `Crea sezione vuota`.
 - Orientamento Menu V1: la UI deve spiegare il percorso minimo anche a chi non ha seguito la costruzione del modulo.
 - Composizione veloce Menu V1: distinguere sempre blocco intero da voce singola, per ridurre confusione e click inutili.
+- Import quality pass: usare il contenuto della riga per correggere sezioni evidenti e ridurre duplicati, senza promettere parsing perfetto.
 - Nessuna nuova tabella, migration, API pubblica o dipendenza in questo step.
 - `N.menu.local.admin.archive-card.1` chiuso verde in produzione: `Archivia carta` usa soft archive e rimuove la carta dalla lista operativa.
 
