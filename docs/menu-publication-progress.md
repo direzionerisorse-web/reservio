@@ -112,6 +112,11 @@ Regole:
 - nessuna nuova API pubblica, schema o dipendenza;
 - una riga recuperata resta da controllare prima di salvare o pubblicare.
 
+Fix successivo:
+- le righe recuperate devono essere mostrate con testo ripulito dai separatori del PDF;
+- la sezione suggerita deve usare il contenuto della riga quando possibile, senza partire sempre dalla prima sezione;
+- la scelta resta comunque manuale e modificabile dal ristoratore.
+
 ### N.menu.local.compose.sections-from-archive.1
 Composizione veloce della carta usando blocchi interi dall'Archivio piatti.
 

@@ -675,6 +675,16 @@ function recoveryRowKey(value: unknown) {
   return normalizeForSearch(value).slice(0, 140);
 }
 
+function recoveryRowDisplay(value: unknown) {
+  const text = safeText(value, 260);
+  const parts = text
+    .split("|")
+    .map((part) => safeText(part, 90))
+    .filter(Boolean);
+
+  return safeText((parts.length >= 2 ? parts.join(" - ") : text).replace(/\s{2,}/g, " "), 260);
+}
+
 function normalizedSectionKey(value: unknown) {
   const text = normalizeForSearch(value);
   if (["pizza", "pizze", "pizzeria"].includes(text)) return "pizze";
@@ -683,6 +693,34 @@ function normalizedSectionKey(value: unknown) {
     return "taglieri";
   }
   return text;
+}
+
+function suggestedRecoverySectionId(row: string, sections: MenuSection[]) {
+  const text = normalizeForSearch(row);
+  const wanted = (() => {
+    if (/\b(champagne|bollicine|brut|prosecco|valdobbiadene|cuvee|ros[eè])\b/i.test(text)) {
+      return "bollicine";
+    }
+    if (/\b(vermentino|chardonnay|sauvignon|bianco|bianchi)\b/i.test(text)) {
+      return text.includes("sardegna") || text.includes("sella") || text.includes("capichera")
+        ? "bianchi di sardegna"
+        : "bianchi nazionali";
+    }
+    if (/\b(cannonau|carignano|surrau|sedilesu|argiolas|mogoro|barricato|barrio|barriju|turriga|korem|chio)\b/i.test(text)) {
+      return "rossi di sardegna";
+    }
+    if (/\b(rosso|rossi|barbera|dolcetto|montalcino|amarone|nero d avola|cusumano|damilano|casanova)\b/i.test(text)) {
+      return "rossi nazionali";
+    }
+    if (/\b(pizza|margherita|marinara|mozzarella|pomodoro|pizzeria)\b/i.test(text)) return "pizze";
+    if (/\b(cocktail|gin|vodka|spritz|negroni)\b/i.test(text)) return "cocktail";
+    if (/\b(birra|bevanda|acqua|bibita|cola|succo)\b/i.test(text)) return "bevande";
+    if (/\b(dolce|dessert|tiramisu|torta|gelato)\b/i.test(text)) return "dessert";
+    return "";
+  })();
+  if (!wanted) return "";
+  const wantedKey = normalizedSectionKey(wanted);
+  return sections.find((section) => normalizedSectionKey(section.title) === wantedKey)?.id || "";
 }
 
 function isInformationalSectionTitle(value: unknown) {
@@ -1309,14 +1347,19 @@ export default function RestaurantMenuImportReviewPage() {
 
   function targetSectionIdForRecovery(row: string) {
     const key = recoveryRowKey(row);
-    return recoveryTargets[key] || draft.sections[0]?.id || "";
+    return (
+      recoveryTargets[key] ||
+      suggestedRecoverySectionId(row, draft.sections) ||
+      draft.sections[0]?.id ||
+      ""
+    );
   }
 
   function addRecoveryRow(row: string) {
     const clean = safeText(row, 260);
     if (!clean) return;
 
-    const item = parseMenuLine(clean, draft.kind);
+    const item = parseMenuLine(recoveryRowDisplay(clean), draft.kind);
     const targetSectionId = targetSectionIdForRecovery(clean);
     const nextItem = { ...item, id: uid("item") };
     const nextSections = targetSectionId
@@ -1623,11 +1666,12 @@ export default function RestaurantMenuImportReviewPage() {
                   <div className="mt-4 space-y-2">
                     {recoveryRows.slice(0, 12).map((row) => {
                       const key = recoveryRowKey(row);
-                      const selectedSectionId = recoveryTargets[key] || draft.sections[0]?.id || "";
+                      const selectedSectionId = targetSectionIdForRecovery(row);
+                      const displayRow = recoveryRowDisplay(row);
                       return (
                         <div key={key} className="flex flex-col gap-3 rounded-xl border border-amber-300/18 bg-[#1c1a12] p-3 md:flex-row md:items-center">
                           <div className="min-w-0 flex-1 text-sm font-semibold leading-6 text-amber-50">
-                            {row}
+                            {displayRow}
                           </div>
                           {draft.sections.length ? (
                             <select
