@@ -45,6 +45,12 @@ type PublicationActionResponse = {
   menu?: unknown;
 };
 
+type MenuArchiveResponse = {
+  ok?: boolean;
+  error?: string;
+  menu?: unknown;
+};
+
 function isArchivedMenu(menu: RestaurantMenuDraft) {
   return menu.status === "archived" || menu.publicationStatus === "archived";
 }
@@ -302,6 +308,59 @@ export default function AdminMenuPage() {
     window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(menu));
   }
 
+  async function archiveMenu(menu: RestaurantMenuDraft) {
+    if (!restaurantId) {
+      setPublicationError("Seleziona il ristorante prima di continuare.");
+      setPublicationNotice("");
+      return;
+    }
+
+    if (!menu.id) {
+      setPublicationError("Carta non selezionata.");
+      setPublicationNotice("");
+      return;
+    }
+
+    if (!window.confirm(`Archiviare "${menu.name || "questa carta"}"? Non sarà più nella lista operativa.`)) {
+      return;
+    }
+
+    const busyId = `${menu.id}:archive`;
+    setPublicationBusyId(busyId);
+    setPublicationNotice("");
+    setPublicationError("");
+
+    try {
+      const res = await fetch(`/api/admin/menu/${encodeURIComponent(menu.id)}`, {
+        method: "DELETE",
+        cache: "no-store",
+        headers: {
+          "x-restaurant-id": restaurantId,
+        },
+      });
+      const response = (await res.json().catch(() => null)) as MenuArchiveResponse | null;
+
+      if (!res.ok || response?.ok === false) {
+        throw new Error(response?.error || "Carta non archiviata.");
+      }
+
+      setSavedMenus((current) => current.filter((item) => item.id !== menu.id));
+      setSavedDraft((current) => (current?.id === menu.id ? null : current));
+      const stored = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (stored) {
+        const storedDraft = normalizeRestaurantMenuDraft(JSON.parse(stored));
+        if (storedDraft?.id === menu.id) {
+          window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+        }
+      }
+      setPublicationNotice("Carta archiviata.");
+    } catch (error) {
+      setPublicationError(error instanceof Error ? error.message : "Carta non archiviata.");
+    } finally {
+      setPublicationBusyId(null);
+    }
+  }
+
   async function runPublicationAction(menu: RestaurantMenuDraft, action: PublicationAction) {
     if (!restaurantId) {
       setPublicationError("Seleziona il ristorante prima di continuare.");
@@ -555,6 +614,7 @@ export default function AdminMenuPage() {
                     onCopyStableLink={copyStablePublicMenuLink}
                     onDownloadStableQr={downloadStablePublicMenuQr}
                     onCopyPublicLink={copyPublicMenuLink}
+                    onArchive={archiveMenu}
                   />
                 );
               })}

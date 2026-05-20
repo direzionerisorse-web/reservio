@@ -36,6 +36,17 @@ Il modulo Menu del Locale non e chiuso definitivamente: restano asset pubblici, 
 
 ## Step chiusi principali
 
+### N.menu.local.admin.archive-card.1
+Azione admin per togliere una carta salvata dalla lista operativa.
+
+Regole:
+- usare archiviazione soft, non cancellazione fisica;
+- azione visibile come `Archivia carta`;
+- conferma utente obbligatoria;
+- `restaurant_id` obbligatorio via guard API;
+- dopo archiviazione la carta non resta nella lista delle carte operative;
+- `Ricomincia` resta distinto: pulisce la revisione locale, non archivia una carta salvata.
+
 ### N.menu.local.public.actions.1
 API admin pubblicazione chiuse verdi.
 

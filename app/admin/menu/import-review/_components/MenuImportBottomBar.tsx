@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Eye, Printer, Save, Send, Trash2 } from "lucide-react";
+import { Archive, Eye, Printer, Save, Send, Trash2 } from "lucide-react";
 import {
   normalizeRestaurantMenuDraft,
   type RestaurantMenuDraft,
@@ -186,6 +186,57 @@ export function MenuImportBottomBar({
     }
   }
 
+  async function handleArchive() {
+    const currentDraft = readStoredDraft();
+    setStoredDraft(currentDraft);
+
+    if (!currentDraft?.id) {
+      setInternalMessage("Salva la carta prima di archiviarla.");
+      return;
+    }
+
+    if (!restaurantId) {
+      setInternalMessage("Seleziona il ristorante prima di continuare.");
+      return;
+    }
+
+    if (!window.confirm(`Archiviare "${currentDraft.name || "questa carta"}"? Non sarà più nella lista operativa.`)) {
+      return;
+    }
+
+    setInternalBusy(true);
+    setInternalMessage("");
+
+    try {
+      const res = await fetch(`/api/admin/menu/${encodeURIComponent(currentDraft.id)}`, {
+        method: "DELETE",
+        cache: "no-store",
+        headers: {
+          "x-restaurant-id": restaurantId,
+        },
+      });
+      const payload = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+
+      if (!res.ok || payload?.ok === false) {
+        throw new Error(payload?.error || "Carta non archiviata.");
+      }
+
+      window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      setStoredDraft(null);
+      setInternalMessage("Carta archiviata.");
+      window.setTimeout(() => {
+        window.location.href = "/admin/menu";
+      }, 350);
+    } catch (error) {
+      setInternalMessage(error instanceof Error ? error.message : "Carta non archiviata.");
+    } finally {
+      setInternalBusy(false);
+    }
+  }
+
   return (
     <div className="sticky bottom-3 z-30 mt-6 rounded-2xl border border-stone-700 bg-[#171714]/95 p-3 shadow-2xl backdrop-blur print:hidden">
       <div className="flex flex-col gap-3">
@@ -209,6 +260,17 @@ export function MenuImportBottomBar({
               <Trash2 className="h-4 w-4" />
               Ricomincia
             </button>
+            {storedDraft?.id ? (
+              <button
+                type="button"
+                onClick={handleArchive}
+                disabled={saveBusy || effectiveBusy}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-rose-400/10 px-4 py-2 text-sm font-semibold text-rose-200 ring-1 ring-rose-400/20 hover:bg-rose-400/16 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Archive className="h-4 w-4" />
+                Archivia carta
+              </button>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap gap-2">

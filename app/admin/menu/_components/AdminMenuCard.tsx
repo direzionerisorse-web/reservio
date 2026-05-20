@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ExternalLink } from "lucide-react";
+import { AlertTriangle, Archive, ExternalLink } from "lucide-react";
 import type { RestaurantMenuDraft } from "@/lib/restaurant-menu/restaurant-menu-normalize";
 import { AdminMenuStatusBadge } from "./AdminMenuStatusBadge";
 
@@ -21,6 +21,7 @@ type AdminMenuCardProps = {
   onCopyStableLink: () => void;
   onDownloadStableQr: () => void;
   onCopyPublicLink: (menu: RestaurantMenuDraft) => void;
+  onArchive: (menu: RestaurantMenuDraft) => void;
 };
 
 function isArchivedMenu(menu: RestaurantMenuDraft) {
@@ -61,6 +62,7 @@ export function AdminMenuCard({
   onCopyStableLink,
   onDownloadStableQr,
   onCopyPublicLink,
+  onArchive,
 }: AdminMenuCardProps) {
   const archived = isArchivedMenu(menu);
   const editHref = `/admin/menu/import-review?saved=1${menu.id ? `&menuId=${encodeURIComponent(menu.id)}` : ""}`;
@@ -251,6 +253,17 @@ export function AdminMenuCard({
             className="inline-flex items-center rounded-xl bg-black/18 px-4 py-2.5 text-sm font-semibold text-stone-200 ring-1 ring-white/10 transition hover:bg-black/28"
           >
             Altre opzioni
+          </button>
+        ) : null}
+
+        {menu.id && !archived ? (
+          <button
+            type="button"
+            onClick={() => onArchive(menu)}
+            className="inline-flex items-center gap-2 rounded-xl bg-rose-400/10 px-4 py-2.5 text-sm font-semibold text-rose-100 ring-1 ring-rose-400/20 transition hover:bg-rose-400/16"
+          >
+            <Archive className="h-4 w-4" />
+            Archivia carta
           </button>
         ) : null}
       </div>

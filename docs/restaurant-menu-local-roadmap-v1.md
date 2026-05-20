@@ -1,5 +1,10 @@
 # Menu del Locale / Admin Menu V1
 
+## Aggiornamento corrente
+- `N.menu.local.admin.archive-card.1`: introdurre azione `Archivia carta` per rimuovere una carta salvata dalla lista operativa con soft archive e conferma.
+- Nessuna cancellazione fisica DB.
+- `Ricomincia` resta una funzione diversa: reset della revisione locale.
+
 ## Stato Reale 2026-05-18
 - Roadmap `N.menu.local.roadmap.1` aggiornata sul runtime reale del repo, non su una bozza teorica.
 - Step `N.menu.local.types.1` chiuso: tipi e normalizzatori condivisi per Menu del Locale creati e collegati a API, lista admin e review.

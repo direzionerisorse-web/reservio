@@ -1,5 +1,12 @@
 # Menu del Locale / Piano Pubblicazione V1
 
+## Aggiornamento operativo: archiviazione carta
+- `N.menu.local.admin.archive-card.1`: aggiungere azione UI `Archivia carta` su lista carte e review.
+- Archiviare significa soft archive (`status=archived`, `publication_status=archived`), non delete fisico.
+- Richiedere conferma utente.
+- Non confondere `Ricomincia` con archiviazione: `Ricomincia` riguarda la revisione corrente.
+- La carta archiviata non deve restare nella lista operativa.
+
 ## Stato
 - Step base: `N.menu.local.public.plan.1` chiuso.
 - Stato schema: `N.menu.local.public.schema.1` chiuso.
