@@ -96,8 +96,18 @@ function detectPreparedActionKind(message: string): PreparedActionKind | null {
   if (!text) return null;
 
   if (
-    hasAny(text, ["prezzo", "costo", "porta a", "metti a"]) &&
-    hasAny(text, ["cambia", "modifica", "aggiorna", "metti", "porta"])
+    (hasAny(text, ["prezzo", "costo", "costa", "porta a", "metti a"]) ||
+      extractPrice(message)) &&
+    hasAny(text, [
+      "cambia",
+      "modifica",
+      "aggiorna",
+      "metti",
+      "porta",
+      "aumenta",
+      "abbassa",
+      "costa",
+    ])
   ) {
     return "change_price";
   }
@@ -168,7 +178,7 @@ function shouldHandleMenuPreparedAction(message: string) {
 
   if (domain && kind !== null) return true;
 
-  if (kind === "set_availability" || kind === "hide_item") {
+  if (kind === "change_price" || kind === "set_availability" || kind === "hide_item") {
     const hint = searchHint(message);
     return hint.length >= 3;
   }
@@ -223,12 +233,15 @@ function searchHint(message: string) {
     "dolce",
     "prezzo",
     "costo",
+    "costa",
     "euro",
     "cambia",
     "modifica",
     "aggiorna",
     "metti",
     "porta",
+    "aumenta",
+    "abbassa",
     "segna",
     "aggiungi",
     "allergene",
@@ -251,6 +264,7 @@ function searchHint(message: string) {
     "rimasti",
     "fino",
     "domani",
+    "oggi",
     "stasera",
     "servizio",
     "dalla",
@@ -680,7 +694,9 @@ export async function handleMenuPrepareActionReply(args: {
               ? "Ti porto sulla scheda appena creata. Da li puoi controllarla o usarla in carta."
               : "Modifica applicata in Archivio. Se la voce e' collegata alla carta pubblica, prezzo e disponibilita' sono aggiornati; non ho pubblicato nuove carte.",
             compactText(actionRecord.temporaryWindow, 80)
-              ? `Nota: non ho programmato un ripristino automatico ${compactText(actionRecord.temporaryWindow, 80)}. Quando torna disponibile, dimmi di riattivarla.`
+              ? kind === "change_price"
+                ? `Nota: non ho programmato un ripristino automatico del prezzo ${compactText(actionRecord.temporaryWindow, 80)}. Quando vuoi tornare al prezzo precedente, dimmelo.`
+                : `Nota: non ho programmato un ripristino automatico ${compactText(actionRecord.temporaryWindow, 80)}. Quando torna disponibile, dimmi di riattivarla.`
               : "",
           ]
             .filter(Boolean)
@@ -1097,7 +1113,9 @@ export async function handleMenuPrepareActionReply(args: {
         `Voce: ${itemLine(item)}.`,
         `Proposta: ${details}`,
         temporaryWindow
-          ? `Nota: applico lo stato adesso, ma il ripristino automatico ${temporaryWindow} richiede un comando di riattivazione o uno scheduler dedicato.`
+          ? kind === "change_price"
+            ? `Nota: applico il prezzo adesso, ma il ripristino automatico ${temporaryWindow} richiede un comando successivo o uno scheduler dedicato.`
+            : `Nota: applico lo stato adesso, ma il ripristino automatico ${temporaryWindow} richiede un comando di riattivazione o uno scheduler dedicato.`
           : "",
         "",
         missingRequired

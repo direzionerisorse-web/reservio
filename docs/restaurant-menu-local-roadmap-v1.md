@@ -615,6 +615,21 @@ Comportamento:
 - se la voce non esiste, chiede nome preciso o rimanda alla creazione voce;
 - non pubblica automaticamente carte e non programma ancora riattivazioni temporanee automatiche.
 
+### 3f-ter. N.menu.local.price.do-first.1
+Nora gestisce cambi prezzo con linguaggio da ristoratore.
+
+Stato: chiuso operativo V1.
+
+Comportamento:
+- Nora intercetta frasi naturali come "porta la margherita a 8 euro", "il calice di vermentino oggi costa 6 euro", "aumenta il tiramisu a 7,50";
+- non serve citare menu, carta o archivio quando il cambio prezzo e chiaro;
+- cerca la voce in `restaurant_menu_items` del locale attivo;
+- se la voce e unica, prepara una proposta e chiede conferma;
+- dopo conferma, aggiorna davvero `price_label`/`price_amount` e mantiene audit;
+- se la voce e ambigua, chiede quale usare;
+- se manca il prezzo o la voce non esiste, non scrive nulla;
+- non pubblica automaticamente carte e non programma ancora ripristini prezzo temporanei.
+
 ### 3g. N.menu.local.event-quote-bridge.1
 Archivio/Menu come base controllata per preventivi e menu evento.
 

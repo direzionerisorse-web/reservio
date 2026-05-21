@@ -839,6 +839,20 @@ Decisioni:
 - richieste temporanee come "per stasera" o "fino a domani" vengono dichiarate correttamente: lo stato cambia subito, ma il ripristino automatico richiede comando successivo o scheduler dedicato;
 - nessuna nuova migration, nessun parser PDF, nessuna pubblicazione automatica e nessuna dipendenza toccati.
 
+### N.menu.local.price.do-first.1
+Nora intercetta cambi prezzo Menu/Archivio in linguaggio da ristoratore.
+
+Decisioni:
+- Nora capisce frasi come "porta la margherita a 8 euro", "il calice di vermentino oggi costa 6 euro" o "aumenta il tiramisu a 7,50";
+- non serve citare esplicitamente menu, carta o archivio se la frase contiene una modifica prezzo chiara;
+- Nora cerca la voce in `restaurant_menu_items` con filtro `restaurant_id`;
+- se trova una sola voce sicura, prepara la modifica `price_label`/`price_amount` e chiede conferma;
+- dopo conferma, applica davvero il prezzo in Archivio e scrive audit tramite il flusso gia esistente;
+- se trova piu candidate, chiede quale usare;
+- se manca il prezzo o la voce non e sicura, non scrive nulla;
+- richieste temporanee come "oggi" o "per stasera" vengono applicate come prezzo immediato, con nota che il ripristino automatico richiede scheduler o comando successivo;
+- nessuna nuova migration, nessun parser PDF, nessuna pubblicazione automatica e nessuna dipendenza toccati.
+
 ### N.menu.local.event-quote-bridge.1
 Archivio/Menu del Locale come base controllata per preventivi e menu evento.
 

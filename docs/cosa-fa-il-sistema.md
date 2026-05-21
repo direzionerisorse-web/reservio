@@ -221,12 +221,15 @@ Cosa puo chiedere a Nora:
 - "Nora, segna la bistecca terminata";
 - "Nora, rimetti disponibile la margherita";
 - "Nora, nascondi il tiramisu dalla carta";
-- "Nora, metti il vino X non disponibile per stasera".
+- "Nora, metti il vino X non disponibile per stasera";
+- "Nora, porta la margherita a 8 euro";
+- "Nora, il calice di vermentino oggi costa 6 euro";
+- "Nora, aumenta il tiramisu a 7,50".
 
 Cosa fa Nora adesso:
 - capisce anche frasi operative senza dire per forza "menu" o "archivio";
 - cerca la voce nell'Archivio del locale attivo;
-- prepara la modifica di disponibilita o visibilita;
+- prepara la modifica di prezzo, disponibilita o visibilita;
 - chiede conferma breve;
 - dopo conferma, aggiorna davvero la scheda archivio e registra audit;
 - non pubblica automaticamente una nuova carta.
@@ -234,7 +237,7 @@ Cosa fa Nora adesso:
 Regole importanti:
 - se trova piu voci possibili, Nora chiede quale usare;
 - se non trova la voce, chiede il nome preciso o apre la creazione voce;
-- una richiesta temporanea come "per stasera" cambia lo stato adesso, ma il ripristino automatico richiede un comando successivo o uno scheduler dedicato.
+- una richiesta temporanea come "per stasera" cambia lo stato o il prezzo adesso, ma il ripristino automatico richiede un comando successivo o uno scheduler dedicato.
 
 ### Carta pubblica cliente
 
