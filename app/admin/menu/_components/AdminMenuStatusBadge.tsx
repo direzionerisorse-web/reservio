@@ -21,7 +21,7 @@ export function adminMenuPublicationTone(menu: RestaurantMenuDraft) {
   if (menu.publicationStatus === "ready") return "bg-sky-300 text-sky-950 ring-sky-200";
   if (menu.publicationStatus === "paused") return "bg-amber-300 text-amber-950 ring-amber-200";
 
-  return "bg-amber-200 text-amber-950 ring-amber-100";
+  return "bg-stone-200 text-stone-900 ring-stone-100";
 }
 
 export function AdminMenuStatusBadge({ menu }: { menu: RestaurantMenuDraft }) {

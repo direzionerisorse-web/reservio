@@ -20,6 +20,7 @@
 - Orientamento generale: le pagine Menu devono mostrare micro-istruzioni operative brevi, coerenti con Nora e con la pubblicazione fail-closed.
 - Composizione veloce: la sidebar review deve offrire `Aggiungi blocco pronto`, mentre le sezioni devono offrire `Voce singola`.
 - Review final usability pass: `Guida rapida` porta in alto blocco pronto, salvataggio e preparazione pubblicazione; il riepilogo lettura file resta chiuso come dettaglio.
+- Cards list cleanup: in `Le mie carte` le bozze restano normali, la carta pubblicata e piu chiara e i banner di prossimo passaggio non appesantiscono ogni card.
 - Quality pass import: le righe di primi, secondi, dessert, pizzeria, impasti e servizio possono correggere la sezione corrente quando il PDF e ambiguo.
 - Quality pass fix: se la sezione corrente e Pizzeria, ingredienti tipici o formaggi non devono spostare la voce in Secondi/Dessert.
 - Wine quality pass: sotto 4 euro in carta vini e probabile rumore; il vino resta bozza con nome/cantina/dettagli da verificare.
@@ -282,6 +283,18 @@ Risultato:
 - il ristoratore distingue blocco intero da archivio e voce singola dentro la sezione;
 - il riepilogo lettura file e note import resta apribile, ma non occupa la parte principale della review;
 - le righe dubbie restano chiuse di default;
+- nessuna modifica a parser, DB, migration, API pubblica o dipendenza.
+
+### 2c. N.menu.local.cards-list.cleanup.1
+Lista `Le mie carte` piu leggibile.
+
+Stato: chiuso operativo V1.
+
+Risultato:
+- le bozze restano leggere e non vengono trattate come problema;
+- la carta pubblicata ha tono piu riconoscibile e link pubblico leggibile;
+- il prossimo passaggio e integrato nello stato della card, senza banner gialli ripetuti;
+- archiviazione invariata;
 - nessuna modifica a parser, DB, migration, API pubblica o dipendenza.
 
 ### 3. N.menu.local.items-library.1

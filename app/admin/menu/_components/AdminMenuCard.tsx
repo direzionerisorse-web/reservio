@@ -30,10 +30,10 @@ function isArchivedMenu(menu: RestaurantMenuDraft) {
 
 function cardTone(menu: RestaurantMenuDraft) {
   if (isArchivedMenu(menu)) return "border-stone-700 bg-[#171714]";
-  if (menu.publicationStatus === "published") return "border-emerald-400/45 bg-[#0e2118]";
+  if (menu.publicationStatus === "published") return "border-emerald-300/70 bg-[#0e2118] shadow-emerald-950/20";
   if (menu.publicationStatus === "ready") return "border-sky-400/45 bg-[#0d1b2a]";
   if (menu.publicationStatus === "paused") return "border-amber-400/45 bg-[#261f0e]";
-  return "border-amber-300/35 bg-[#211b0f]";
+  return "border-stone-800 bg-[#171714]";
 }
 
 function primaryActionForMenu(menu: RestaurantMenuDraft): PublicationAction {
@@ -44,8 +44,28 @@ function primaryActionForMenu(menu: RestaurantMenuDraft): PublicationAction {
 
 function primaryActionLabel(menu: RestaurantMenuDraft) {
   if (menu.publicationStatus === "published") return "Controlla pubblicazione";
-  if (menu.publicationStatus === "ready" || menu.publicationStatus === "paused") return "PUBBLICA CARTA";
-  return "PREPARA PUBBLICAZIONE";
+  if (menu.publicationStatus === "ready" || menu.publicationStatus === "paused") return "Pubblica carta";
+  return "Prepara pubblicazione";
+}
+
+function statusTitle(menu: RestaurantMenuDraft) {
+  if (menu.publicationStatus === "published") return "Pubblicata";
+  if (menu.publicationStatus === "ready") return "Pronta per il cliente";
+  if (menu.publicationStatus === "paused") return "Sospesa";
+  return "Bozza salvata";
+}
+
+function statusText(menu: RestaurantMenuDraft) {
+  if (menu.publicationStatus === "published") {
+    return "I clienti la aprono dal QR e dal link pubblico.";
+  }
+  if (menu.publicationStatus === "ready") {
+    return "Puoi pubblicarla quando vuoi renderla visibile ai clienti.";
+  }
+  if (menu.publicationStatus === "paused") {
+    return "La carta non è visibile: puoi ripubblicarla quando serve.";
+  }
+  return "Resta interna finché non prepari e pubblichi la carta.";
 }
 
 export function AdminMenuCard({
@@ -76,27 +96,6 @@ export function AdminMenuCard({
 
   return (
     <article className={`rounded-3xl border p-5 shadow-sm ${cardTone(menu)}`}>
-      {!isPublished && !archived ? (
-        <div className="mb-4 rounded-2xl border border-amber-200/60 bg-amber-300 px-4 py-3 text-amber-950 shadow-lg shadow-black/20">
-          <div className="text-xs font-black uppercase tracking-[0.14em]">Prossimo passaggio</div>
-          <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-semibold">
-              {menu.publicationStatus === "ready" || menu.publicationStatus === "paused"
-                ? "La carta è pronta: pubblicala per renderla visibile ai clienti."
-                : "Prepara la pubblicazione quando hai controllato voci, prezzi e allergeni."}
-            </p>
-            <button
-              type="button"
-              onClick={() => onRunPublicationAction(menu, primaryAction)}
-              disabled={!canRunPrimaryAction || Boolean(publicationBusyId)}
-              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-700 px-5 py-3 text-sm font-black uppercase tracking-[0.08em] text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {publicationBusyId ? "Aggiorno..." : primaryActionLabel(menu)}
-            </button>
-          </div>
-        </div>
-      ) : null}
-
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_136px] xl:items-start">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -110,15 +109,34 @@ export function AdminMenuCard({
             {meta.length ? meta.join(" · ") : "Carta del locale"}
           </p>
 
-          <div className="mt-4 rounded-2xl bg-black/18 p-4 ring-1 ring-white/8">
-            <div className="text-base font-semibold text-stone-50">
-              {isPublished ? "Questo menu è pubblico" : "Non è ancora visibile ai clienti"}
+          <div
+            className={[
+              "mt-4 rounded-2xl p-4 ring-1",
+              isPublished
+                ? "bg-emerald-300/[0.09] ring-emerald-300/25"
+                : "bg-black/14 ring-white/8",
+            ].join(" ")}
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <div className="text-base font-semibold text-stone-50">
+                  {statusTitle(menu)}
+                </div>
+                <p className="mt-1 text-sm leading-6 text-stone-300">
+                  {statusText(menu)}
+                </p>
+              </div>
+              {!isPublished && !archived ? (
+                <button
+                  type="button"
+                  onClick={() => onRunPublicationAction(menu, primaryAction)}
+                  disabled={!canRunPrimaryAction || Boolean(publicationBusyId)}
+                  className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 transition hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {publicationBusyId ? "Aggiorno..." : primaryActionLabel(menu)}
+                </button>
+              ) : null}
             </div>
-            <p className="mt-1 text-sm leading-6 text-stone-300">
-              {isPublished
-                ? "I clienti lo aprono dal QR del locale."
-                : "Completa la carta e usa il pulsante grande in alto per pubblicarla quando è pronta."}
-            </p>
             {isPublished && stablePath ? (
               <div className="mt-3 rounded-xl bg-emerald-950/35 px-3 py-2 text-xs leading-5 text-emerald-100 ring-1 ring-emerald-300/18">
                 <span className="font-semibold text-emerald-50">Link del menu pubblico: </span>
@@ -127,13 +145,10 @@ export function AdminMenuCard({
             ) : null}
           </div>
 
-          <div className="mt-3 rounded-2xl bg-indigo-300/[0.08] p-4 ring-1 ring-indigo-300/20">
-            <div className="text-base font-semibold text-indigo-50">Costruisci questa carta</div>
-            <p className="mt-1 text-sm leading-6 text-indigo-50/80">
-              Aggiungi altre sezioni alla stessa carta: pizze, cocktail, menu del giorno, vini o degustazione.
-            </p>
-            <p className="mt-2 text-xs leading-5 text-indigo-100/70">
-              Dopo l’import potrai controllare le sezioni e sistemarle nella carta.
+          <div className="mt-3 rounded-2xl bg-black/12 px-4 py-3 ring-1 ring-white/8">
+            <div className="text-sm font-semibold text-stone-100">Completa la carta</div>
+            <p className="mt-1 text-xs leading-5 text-stone-400">
+              Usa Aggiungi blocco per inserire una sezione intera dall'archivio, oppure modifica la carta per aggiungere una voce singola.
             </p>
           </div>
 

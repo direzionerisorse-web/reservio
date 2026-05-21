@@ -241,6 +241,17 @@ Decisioni:
 - le righe dubbie restano chiuse di default e funzionano solo come rete di sicurezza;
 - nessun parser, DB, migration, API pubblica o dipendenza toccati.
 
+### N.menu.local.cards-list.cleanup.1
+Pulizia leggera della lista `Le mie carte`.
+
+Decisioni:
+- non cambiare il comportamento delle bozze: una bozza e normale e non va trattata come errore;
+- non cambiare l'archiviazione, gia sufficiente per questo passaggio;
+- rendere la carta pubblicata piu distinguibile senza aggiungere rumore;
+- spostare il prossimo passaggio dentro lo stato della card, evitando banner gialli pesanti su ogni bozza;
+- mantenere azioni semplici: modifica carta, aggiungi blocco, importa altre voci, link/QR quando pubblicata;
+- nessun parser, DB, migration, API pubblica o dipendenza toccati.
+
 ### N.menu.local.admin.archive-card.1
 Azione admin per togliere una carta salvata dalla lista operativa.
 
