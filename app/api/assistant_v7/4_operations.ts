@@ -81,6 +81,7 @@ import { handleMenuEventQuoteBridgeReply } from "./assistant_menu_event_quote_br
 import { handleMenuItemsArchiveReadReply } from "./assistant_menu_items_archive_read";
 import { handleMenuPrepareActionReply } from "./assistant_menu_prepare_actions";
 import { handleMenuReorderBridgeReply } from "./assistant_menu_reorder_bridge";
+import { handleServiceOrderPrepareActionReply } from "./assistant_service_order_prepare_actions";
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
 import {
@@ -4028,6 +4029,58 @@ export async function runAssistantOperatorV7(
     currentActiveFlow?.data && typeof currentActiveFlow.data === "object"
       ? (currentActiveFlow.data as Record<string, unknown>)
       : null;
+
+  const serviceOrderPrepareActionReply = await handleServiceOrderPrepareActionReply({
+    message: normalizedUserMessage,
+    activeFlowData: activeOperatingContextData,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (serviceOrderPrepareActionReply) {
+    const reply = buildReply(
+      serviceOrderPrepareActionReply.answer,
+      serviceOrderPrepareActionReply.action || { type: "none" },
+      {
+        intent: localParsed,
+        ...serviceOrderPrepareActionReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof serviceOrderPrepareActionReply.flowData.operatingContextStep ===
+            "number"
+              ? serviceOrderPrepareActionReply.flowData.operatingContextStep
+              : 3,
+          data: serviceOrderPrepareActionReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof serviceOrderPrepareActionReply.flowData.operatingContextStep ===
+          "number"
+            ? serviceOrderPrepareActionReply.flowData.operatingContextStep
+            : 3,
+        data: serviceOrderPrepareActionReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
 
   const customerDirectoryReply = await handleCustomerDirectoryChoice({
     message: normalizedUserMessage,

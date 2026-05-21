@@ -121,11 +121,14 @@ Negli Ordini di servizio la direzione do-first e avviata:
 - distingue lista ufficiale e compilazione per reparti;
 - se la richiesta cita sala, cucina, bar o reparti, porta al flusso reparti del giorno;
 - mostra azioni rapide per compilare, aprire lista, inviare/stampare dal modulo o dettare note;
+- quando il ristoratore scrive gia le consegne, Nora prepara una bozza strutturata, evidenzia criticita operative e chiede conferma;
+- dopo conferma esplicita, Nora salva davvero un ordine in `ops_service_orders` per il locale attivo e apre la scheda salvata;
 - non dichiara un ordine salvato se non e stato scritto davvero.
 
 Confine attuale:
-- manca ancora il tool server dedicato per scrivere dalla chat un ordine completo tenant-safe;
-- il prossimo passo e permettere a Nora di trasformare note in bozza ordine, riepilogare criticita, chiedere conferma e salvare davvero prima di eventuali invii esterni.
+- Nora salva la bozza confermata, ma non invia ancora link o messaggi allo staff senza passaggio separato;
+- il tool usa il locale attivo lato server e non accetta `restaurant_id` dal testo del ristoratore;
+- l'audit utente puntuale resta da rafforzare quando il contesto assistant espone anche l'actor auth server-side.
 
 ## Regola di crescita
 Ogni nuova automazione deve dichiarare:

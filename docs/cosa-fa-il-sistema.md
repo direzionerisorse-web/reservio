@@ -520,12 +520,20 @@ Cosa fa Nora adesso:
 - quando il ristoratore chiede un ordine di servizio, Nora apre il punto operativo reale invece di rispondere con una spiegazione lunga;
 - se la richiesta riguarda sala, cucina, bar o altri reparti, Nora apre gli ordini di servizio per reparti sul giorno corretto;
 - mostra azioni rapide per compilare reparti, aprire la lista ufficiale o dettare note;
-- se il contenuto non e ancora chiaro, chiede le note operative da trasformare.
+- se il contenuto non e ancora chiaro, chiede le note operative da trasformare;
+- se il ristoratore scrive gia le note, Nora prepara la bozza dell'ordine, indica eventuali criticita e chiede una conferma breve;
+- dopo conferma esplicita, Nora salva davvero l'ordine di servizio e apre la scheda salvata.
+
+Come arrivarci e dove cliccare:
+- dal menu laterale: Staff > Ordini di servizio, oppure Gestione > Staff quando previsto dal layout;
+- dalla chat Nora: scrivere "Nora, prepara un ordine di servizio per la sala: ..." con le consegne operative;
+- se Nora apre la scheda salvata, da li si puo rifinire il testo, stampare o inviare secondo le funzioni presenti nella pagina.
 
 Regole importanti:
 - Nora non invia link o messaggi allo staff senza controllo;
 - Nora non dichiara un ordine salvato se non e stato salvato davvero;
-- la scrittura completa dell'ordine dalla chat richiede un passaggio successivo dedicato con conferma e audit.
+- la scrittura dalla chat richiede conferma del ristoratore;
+- l'invio allo staff resta separato dal salvataggio dell'ordine.
 
 ## Documenti e file
 
