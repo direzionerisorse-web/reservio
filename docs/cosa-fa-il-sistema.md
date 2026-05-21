@@ -1,0 +1,576 @@
+# Cosa fa il sistema
+
+Questo file e il vademecum prodotto di WePAX/Reservio.
+
+Serve a spiegare, con linguaggio da ristoratore, che cosa puo fare il sistema, pagina per pagina, e che cosa si puo chiedere a Nora. Non contiene note di sviluppo, nomi tecnici interni o dettagli di codice.
+
+Regola viva:
+- a ogni nuova implementazione chiusa e verificata, aggiornare questo file;
+- descrivere solo funzioni realmente disponibili o visibili al ristoratore;
+- distinguere sempre tra cosa il sistema fa da solo, cosa Nora puo preparare e cosa richiede conferma;
+- non promettere automazioni future finche non sono operative.
+
+## Pagina pubblica del locale
+
+La pagina pubblica e il punto di ingresso del cliente.
+
+Cosa vede il cliente:
+- informazioni del locale;
+- disponibilita per prenotare;
+- scelta di giorno, orario e persone;
+- eventuali aree disponibili;
+- conferma della richiesta o della prenotazione;
+- link a privacy e termini;
+- accesso alla carta pubblica se attiva.
+
+Cosa serve al ristoratore:
+- ricevere prenotazioni ordinate;
+- evitare richieste fuori disponibilita;
+- dare al cliente un percorso chiaro da telefono;
+- mantenere separata la pagina cliente dalle pagine admin.
+
+Cosa puo chiedere a Nora:
+- "Nora, spiegami cosa vede il cliente quando prenota";
+- "Nora, aiutami a migliorare il messaggio pubblico del locale";
+- "Nora, controlla se il menu pubblico e coerente con la pagina del locale".
+
+## Prenotazioni
+
+La gestione prenotazioni serve a controllare richieste, tavoli, clienti, orari e note operative.
+
+Cosa puo fare il ristoratore:
+- vedere prenotazioni del giorno;
+- consultare lo storico;
+- aprire il dettaglio di una prenotazione;
+- creare o modificare prenotazioni;
+- gestire nome, telefono, persone, data, orario e note;
+- leggere note speciali, richieste cliente e informazioni utili per la sala;
+- seguire lo stato operativo della prenotazione;
+- usare link cliente per gestione o aggiornamenti quando disponibili.
+
+Cosa puo chiedere a Nora:
+- "Nora, che prenotazioni ho stasera?";
+- "Nora, riassumimi le note importanti di oggi";
+- "Nora, aiutami a modificare questa prenotazione";
+- "Nora, prepara un messaggio per confermare al cliente";
+- "Nora, quali tavoli possono creare problemi stasera?";
+
+Regole importanti:
+- Nora non deve confermare al cliente se il sistema non ha salvato davvero;
+- le modifiche importanti richiedono controllo;
+- il ristoratore deve poter capire sempre cosa e stato registrato e cosa e solo proposto.
+
+## Calendario e disponibilita
+
+Il calendario aiuta a leggere giorni, carico, fasce orarie e andamento delle prenotazioni.
+
+Cosa puo fare:
+- vedere prenotazioni distribuite nel tempo;
+- controllare giorni pieni o scarichi;
+- individuare fasce orarie delicate;
+- passare dal quadro calendario al dettaglio operativo;
+- aiutare il ristoratore a decidere se accettare, spostare o distribuire meglio le prenotazioni.
+
+Cosa puo chiedere a Nora:
+- "Nora, com'e messa la settimana?";
+- "Nora, quali giorni sono piu carichi?";
+- "Nora, dove posso spostare una prenotazione?";
+- "Nora, ci sono fasce orarie da proteggere?".
+
+## Tavoli, aree e piantina
+
+La gestione tavoli serve a trasformare le prenotazioni in sala reale.
+
+Cosa puo fare il ristoratore:
+- configurare aree del locale;
+- gestire tavoli, posti e disposizione;
+- leggere la piantina o la mappa operativa;
+- assegnare prenotazioni ai tavoli;
+- capire tavoli liberi, occupati o da controllare;
+- ragionare su unione tavoli, capienza e area giusta;
+- aprire pagine avanzate per gestione sala.
+
+Cosa puo chiedere a Nora:
+- "Nora, dove metto questa prenotazione?";
+- "Nora, controlla i tavoli liberi per le 20:30";
+- "Nora, aiutami a sistemare un tavolo da 8";
+- "Nora, ho il tavolo 8 nervoso: cosa faccio adesso?";
+
+Regole importanti:
+- Nora deve ragionare come supporto sala, non liberare o cambiare tavoli alla cieca;
+- se manca un dato certo, deve chiedere conferma o proporre una mossa prudente.
+
+## Check-in e accoglienza
+
+Il check-in serve a gestire l'arrivo del cliente e il passaggio tra prenotazione e servizio.
+
+Cosa puo fare:
+- cercare o aprire una prenotazione;
+- segnare l'arrivo;
+- aiutare a riconoscere il cliente;
+- ridurre confusione all'ingresso;
+- collegare presenza reale e gestione sala.
+
+Cosa puo chiedere a Nora:
+- "Nora, e arrivato il cliente delle 20:00";
+- "Nora, aiutami a trovare questa prenotazione";
+- "Nora, cosa devo controllare al check-in?".
+
+## Centro di controllo e live cockpit
+
+Il centro di controllo e la vista per capire cosa sta succedendo nel locale.
+
+Cosa puo fare:
+- dare una lettura rapida del servizio;
+- mostrare segnali operativi importanti;
+- aiutare a decidere priorita;
+- collegare prenotazioni, sala, servizio, criticita e prossime mosse;
+- offrire una vista live quando il locale e in movimento.
+
+Cosa puo chiedere a Nora:
+- "Nora, dammi il quadro del servizio";
+- "Nora, qual e la priorita adesso?";
+- "Nora, cosa rischio stasera?";
+- "Nora, fammi un briefing veloce prima del turno";
+- "Nora, fammi un debrief a fine servizio".
+
+## Clienti
+
+L'area clienti serve a riconoscere persone, contatti e storico utile.
+
+Cosa puo fare:
+- cercare clienti;
+- consultare dati di contatto;
+- collegare prenotazioni e storico;
+- aiutare a capire preferenze o note operative quando presenti;
+- supportare messaggi e relazione con il cliente.
+
+Cosa puo chiedere a Nora:
+- "Nora, cercami questo cliente";
+- "Nora, prepara un messaggio gentile per questo cliente";
+- "Nora, riassumimi cosa devo ricordare prima di chiamarlo".
+
+Regole importanti:
+- Nora non deve inventare ricordi cliente;
+- se una memoria non esiste o non e pertinente, deve restare prudente.
+
+## Menu del Locale
+
+### Le mie carte
+
+La pagina raccoglie le carte del locale e permette al ristoratore di gestire il menu pubblico.
+
+Cosa puo fare il ristoratore:
+- vedere le carte salvate;
+- distinguere carte in bozza, pronte, pubblicate, sospese o archiviate;
+- aprire una carta per modificarla;
+- importare nuove voci da file;
+- aggiungere blocchi o voci dall'Archivio piatti;
+- preparare la pubblicazione;
+- pubblicare o sospendere una carta;
+- aprire il link pubblico della carta pubblicata;
+- usare un link stabile pensato per QR fisici;
+- generare il QR della carta dal lato admin;
+- archiviare una carta senza cancellarla definitivamente.
+
+Cosa vede il cliente:
+- solo carte pubblicate;
+- nessuna bozza;
+- nessun file privato originale;
+- nessuna rotta admin;
+- nessun QR dentro la pagina cliente.
+
+### Import e revisione carta
+
+La review serve a trasformare un file caricato in una carta controllabile.
+
+Cosa puo fare il ristoratore:
+- caricare un file menu;
+- leggere una preview comprensibile delle sezioni e delle voci trovate;
+- controllare nome, prezzo, descrizione, allergeni e foto;
+- correggere le righe importate;
+- aggiungere una voce manuale;
+- aggiungere una sezione nuova;
+- aggiungere una voce singola dall'Archivio piatti;
+- aggiungere un blocco intero dall'Archivio piatti;
+- salvare una nuova bozza;
+- aggiungere voci importate a una carta esistente;
+- preparare la carta per la pubblicazione.
+
+Regole importanti:
+- la lettura PDF e una bozza da controllare, non una verita definitiva;
+- pizze e vini sono letti meglio rispetto all'inizio, ma il ristoratore deve comunque revisionare;
+- le righe dubbie restano chiuse in un'area separata;
+- allergeni e prezzi non diventano definitivi senza controllo;
+- una voce aggiunta dall'Archivio entra in carta come copia da controllare, non come legame live di modifica testo.
+
+### Carta pubblica cliente
+
+La carta pubblica e la pagina che puo essere aperta dal cliente con link o QR.
+
+Cosa fa:
+- mostra nome carta, note, sezioni e voci pubblicate;
+- mostra prezzi, descrizioni, allergeni, tag e immagini se presenti e sicure;
+- nasconde riferimenti a file privati o immagini non pubbliche;
+- offre una pagina pulita per lettura da telefono;
+- puo aprirsi da link stabile del locale.
+
+Regole importanti:
+- una bozza non e visibile al cliente;
+- una carta sospesa o archiviata non viene mostrata;
+- se tutte le voci utili spariscono, la carta non viene esposta come vuota.
+
+## Archivio piatti
+
+L'Archivio piatti e il catalogo operativo interno delle voci del locale.
+
+Cosa puo fare il ristoratore:
+- ricostruire l'Archivio dalle carte salvate;
+- aggiornare l'Archivio con nuove voci dalle carte;
+- cercare piatti, vini, bevande e altre voci;
+- filtrare per categoria e stato;
+- vedere voci da controllare;
+- vedere prezzi mancanti;
+- vedere allergeni da confermare;
+- vedere possibili doppioni senza unirli automaticamente;
+- creare una nuova voce direttamente in Archivio;
+- modificare nome, categoria, descrizione, prezzo, stato, disponibilita e allergeni;
+- indicare lo stato foto della scheda: nessuna foto, foto reale, foto migliorata o immagine illustrativa;
+- usare una voce o un blocco dell'Archivio per comporre una carta.
+
+Stati utili:
+- Da controllare: voce presente ma da rivedere;
+- Pronta: voce sistemata per uso operativo;
+- Pubblicata: voce considerata pubblicabile;
+- Nascosta: voce da non mostrare;
+- Archiviata: voce non piu operativa.
+
+Disponibilita utili:
+- Disponibile;
+- Non disponibile;
+- Terminata;
+- Stagionale.
+
+Regole importanti:
+- modificare l'Archivio non riscrive automaticamente il testo di una carta gia salvata;
+- prezzo e disponibilita delle voci collegate possono pero influire sulla carta pubblica;
+- se una voce collegata e terminata o non disponibile, la carta pubblica la nasconde;
+- se una voce collegata cambia prezzo in Archivio, la carta pubblica usa il prezzo aggiornato;
+- ogni modifica sensibile resta tracciabile.
+
+## Nora nel Menu
+
+Nora puo aiutare il ristoratore a leggere, controllare e modificare il Menu del Locale.
+
+Cosa si puo chiedere a Nora:
+- "Nora, controlla quali voci non hanno prezzo";
+- "Nora, quali piatti hanno allergeni da confermare?";
+- "Nora, cercami le pizze in Archivio";
+- "Nora, cambia il prezzo del tagliere a 18 euro";
+- "Nora, segna la bistecca di cavallo come terminata";
+- "Nora, rimetti disponibile la Margherita";
+- "Nora, nascondi questo piatto";
+- "Nora, aggiungi glutine e latte agli allergeni confermati";
+- "Nora, prepara una base per menu evento partendo dall'Archivio";
+- "Nora, prepara il controllo riordino partendo da menu e listini".
+
+Cosa Nora puo applicare dopo conferma:
+- cambio prezzo in Archivio;
+- allergeni confermati;
+- voce nascosta o non disponibile;
+- disponibilita della voce: disponibile, terminata, non disponibile, stagionale.
+
+Cosa Nora non fa automaticamente:
+- non pubblica una carta senza conferma;
+- non crea preventivi definitivi da sola;
+- non invia messaggi al cliente dal Menu;
+- non manda ordini ai fornitori;
+- non certifica allergeni;
+- non modifica una voce ambigua;
+- non inventa voci che non trova.
+
+Regola pratica:
+Nora puo leggere, proporre e preparare. Quando l'azione cambia prezzo, allergeni, visibilita o disponibilita, chiede conferma prima di applicare.
+
+## Menu e disponibilita prodotto
+
+Il sistema inizia a trattare il menu come uno strumento operativo, non solo come una pagina da leggere.
+
+Esempi pratici:
+- se un piatto e terminato, puo essere nascosto dalla carta pubblica;
+- se il piatto torna disponibile, puo riapparire;
+- se un prezzo cambia in Archivio, la carta pubblica collegata puo usare il nuovo prezzo;
+- se Nora riceve conferma, puo aggiornare la disponibilita in Archivio.
+
+Questo prepara il futuro collegamento con la cassa:
+- impostare quantita disponibili a inizio servizio;
+- scalare le vendite dal POS;
+- nascondere automaticamente una voce quando arriva a zero;
+- riattivare una voce al servizio successivo o dopo riacquisto.
+
+Nota: il contatore automatico da cassa non e ancora operativo. Oggi e operativo il ponte disponibilita/prezzo tra Archivio, Nora e carta pubblica collegata.
+
+## Riordini
+
+La pagina Riordini aiuta il ristoratore a trasformare menu e listini in controlli operativi.
+
+Cosa puo fare:
+- leggere articoli proposti da menu e listini;
+- raggrupparli per reparto;
+- confermare articoli candidati;
+- indicare quantita;
+- assegnare un reparto;
+- aggiungere articoli a una lista di riordino;
+- ignorare candidati non utili.
+
+Cosa puo chiedere a Nora:
+- "Nora, prepara il controllo riordino dalla carta";
+- "Nora, mostrami gli articoli da menu e listini";
+- "Nora, cosa posso portare in riordino dalle pizze?";
+
+Regole importanti:
+- Nora non crea ordini automatici;
+- Nora non invia nulla ai fornitori;
+- il ristoratore conferma articolo, quantita e reparto.
+
+## Menu Eventi e preventivi
+
+Il sistema mantiene separati Menu del Locale, Menu Eventi e preventivi.
+
+Cosa puo fare:
+- usare l'Archivio piatti come base per preparare una bozza evento;
+- portare voci selezionate nel builder Eventi;
+- mantenere note di controllo su prezzo, servizio, allergeni e condizioni;
+- evitare che una carta pubblica del locale diventi automaticamente un menu evento.
+
+Cosa puo chiedere a Nora:
+- "Nora, prepara una base per un menu evento partendo dall'Archivio piatti";
+- "Nora, usa le pizze come base per una proposta evento";
+- "Nora, cerca i dessert in Archivio per un preventivo".
+
+Regole importanti:
+- Nora prepara una base, non crea un preventivo definitivo;
+- il ristoratore controlla prezzi, quantita, servizio e condizioni;
+- nessuna bozza evento diventa visibile al cliente senza conferma.
+
+## Eventi
+
+L'area Eventi serve a gestire richieste, menu, file, proposte e organizzazione di banchetti o servizi speciali.
+
+Cosa puo fare il ristoratore:
+- vedere richieste evento;
+- creare un nuovo evento;
+- gestire evento e dati principali;
+- lavorare su menu evento;
+- importare file e listini evento;
+- preparare basi menu nel builder;
+- stampare o consultare menu evento;
+- tenere separati eventi, preventivi e carta pubblica del locale.
+
+Cosa puo chiedere a Nora:
+- "Nora, prepara una base menu per questo evento";
+- "Nora, leggi questo listino e dimmi come lo useresti";
+- "Nora, aiutami a costruire un menu da 35 euro";
+- "Nora, quali voci dell'Archivio posso usare per questo evento?";
+
+Regole importanti:
+- un menu evento non e automaticamente una carta pubblica;
+- un preventivo non e automaticamente un menu definitivo;
+- Nora deve preparare e spiegare, non inviare o pubblicare senza conferma.
+
+## Staff
+
+L'area Staff serve a organizzare persone, presenze, turni, reparti e ordini di servizio.
+
+Cosa puo fare il ristoratore:
+- vedere il quadro staff;
+- configurare persone, ruoli e reparti;
+- gestire disponibilita e preset;
+- preparare pianificazione turni;
+- consultare il giorno staff;
+- stampare o condividere prospetti quando disponibili;
+- leggere presenze mensili;
+- gestire ordini di servizio per lo staff;
+- distinguere reparti, mansioni e coperture.
+
+Cosa puo chiedere a Nora:
+- "Nora, aiutami a coprire il turno di sabato";
+- "Nora, chi mi manca per il servizio di stasera?";
+- "Nora, prepara un ordine di servizio per la sala";
+- "Nora, dammi un quadro staff per domani";
+- "Nora, segnala i reparti scoperti".
+
+Regole importanti:
+- Nora puo aiutare a costruire bozze e letture operative;
+- decisioni su persone, contratti, paghe o regole delicate devono restare controllate;
+- Nora non deve inventare disponibilita o competenze non presenti.
+
+## Servizio: apertura, briefing e chiusura
+
+Le pagine di servizio aiutano a preparare, seguire e chiudere il turno.
+
+Cosa puo fare:
+- preparare un briefing pre-servizio;
+- raccogliere priorita prima dell'apertura;
+- leggere elementi importanti per sala, cucina e gestione;
+- supportare il debrief di fine servizio;
+- raccogliere cose da sistemare dopo il turno;
+- aiutare a trasformare problemi ripetuti in azioni.
+
+Cosa puo chiedere a Nora:
+- "Nora, fammi il briefing di oggi";
+- "Nora, cosa devo dire alla squadra prima del servizio?";
+- "Nora, fammi il debrief di fine serata";
+- "Nora, quali problemi devo segnare per domani?".
+
+## HACCP e controlli operativi
+
+L'area HACCP supporta controlli, temperature, checklist e invii ai reparti.
+
+Cosa puo fare il ristoratore:
+- leggere stato giornaliero;
+- controllare temperature e asset;
+- usare checklist per reparti;
+- inviare richieste o controlli tramite link operativo quando disponibili;
+- leggere risposte strutturate;
+- vedere controlli recenti;
+- individuare criticita prima che diventino problemi.
+
+Cosa puo chiedere a Nora:
+- "Nora, che controlli HACCP mancano oggi?";
+- "Nora, c'e un asset fuori range?";
+- "Nora, cosa faccio se un frigo e fuori temperatura?";
+- "Nora, preparami una consegna chiara al reparto".
+
+Regole importanti:
+- sui temi regolati Nora deve restare prudente;
+- Nora puo indicare presidio immediato e cosa registrare;
+- non sostituisce consulente, responsabile HACCP o verifica ufficiale.
+
+## Riordini e acquisti
+
+La pagina Riordini aiuta il ristoratore a trasformare menu, listini e bisogni di reparto in liste operative.
+
+Cosa puo fare:
+- gestire aggiunte manuali;
+- leggere candidati da menu e listini;
+- confermare articoli proposti;
+- indicare quantita;
+- assegnare reparti;
+- stampare liste quando serve;
+- usare link operativi per raccolta o acquisto quando disponibili;
+- mantenere separati suggerimento e ordine reale.
+
+Cosa puo chiedere a Nora:
+- "Nora, prepara il controllo riordino dalla carta";
+- "Nora, mostrami cosa manca per la pizzeria";
+- "Nora, aiutami a trasformare questi articoli in lista";
+- "Nora, quali prodotti sono collegati al menu?".
+
+Regole importanti:
+- Nora non invia ordini ai fornitori;
+- il ristoratore conferma articolo, quantita e reparto;
+- il futuro ponte con cassa/POS potra scalare vendite e disponibilita, ma solo quando integrato davvero.
+
+## Ordini di servizio
+
+Gli ordini di servizio servono a dare istruzioni operative ai reparti o allo staff.
+
+Cosa puo fare:
+- creare consegne operative;
+- consultare ordini esistenti;
+- aprire dettaglio ordine;
+- inviare o stampare quando previsto;
+- collegare consegne a servizio, staff o reparti.
+
+Cosa puo chiedere a Nora:
+- "Nora, prepara un ordine di servizio per la sala";
+- "Nora, trasforma queste note in consegna operativa";
+- "Nora, rendilo chiaro per lo staff".
+
+## Documenti e file
+
+L'area documenti/file serve a raccogliere allegati operativi.
+
+Cosa puo fare:
+- caricare file utili al locale;
+- collegare file a menu, eventi o altri flussi;
+- leggere contenuti quando il sistema li importa;
+- evitare che file privati diventino pubblici per errore.
+
+Cosa puo chiedere a Nora:
+- "Nora, leggi questo file e dimmi dove va usato";
+- "Nora, questo e un menu del locale o un menu evento?";
+- "Nora, estrai le cose utili da questo documento".
+
+## Analytics, storico e Director
+
+Le aree Analytics e Director servono a leggere andamento, storico e decisioni operative.
+
+Cosa puo fare:
+- consultare dati e storico;
+- leggere segnali utili sul locale;
+- usare Director come supporto di regia;
+- distinguere tra dato reale, suggerimento e decisione da prendere.
+
+Cosa puo chiedere a Nora:
+- "Nora, che cosa sta andando meglio?";
+- "Nora, quali segnali devo guardare oggi?";
+- "Nora, aiutami a leggere questo andamento";
+- "Nora, dammi una prossima mossa da titolare".
+
+## Configurazione
+
+La configurazione serve a impostare il locale.
+
+Cosa puo fare il ristoratore:
+- selezionare il ristorante;
+- gestire impostazioni generali;
+- configurare aree;
+- configurare tavoli e sale;
+- impostare fasce orarie;
+- configurare staff e ruoli;
+- preparare le basi su cui prenotazioni, sala, staff e pubblico lavorano.
+
+Cosa puo chiedere a Nora:
+- "Nora, cosa devo configurare prima di aprire le prenotazioni?";
+- "Nora, aiutami a controllare aree e tavoli";
+- "Nora, quali impostazioni possono bloccare le prenotazioni?".
+
+Regole importanti:
+- se la configurazione e incompleta, il sistema deve evitare promesse al cliente;
+- Nora deve spiegare cosa manca in modo pratico.
+
+## Login, selezione locale e permessi
+
+Le aree di accesso proteggono il lavoro del ristorante.
+
+Cosa fanno:
+- permettono accesso admin;
+- consentono di selezionare il locale corretto;
+- separano dati tra ristoranti;
+- impediscono che un utente lavori su dati di un altro locale.
+
+Regola importante:
+ogni funzione operativa deve essere collegata al ristorante giusto.
+
+## Nora trasversale
+
+Nora e il sistema lavorano su tutto il contesto operativo del locale, non solo sul Menu.
+
+Cosa puo aiutare a fare:
+- gestire prenotazioni;
+- ragionare su tavoli e sala;
+- preparare messaggi cliente;
+- aiutare il titolare a decidere una prossima mossa operativa;
+- leggere il contesto del locale quando disponibile;
+- preparare briefing e debrief;
+- aiutare su eventi, riordini, HACCP, staff e documenti;
+- rispondere con linguaggio pratico, non tecnico.
+
+Regola importante:
+Nora non deve dire che ha salvato, inviato o ricordato qualcosa se il sistema non lo ha confermato davvero.
+
+## Come spiegare WePAX in una frase
+
+WePAX non e solo un gestionale di prenotazioni o un QR menu: e un sistema operativo per il ristorante, dove menu, sala, eventi, riordini, clienti e Nora lavorano insieme, con conferme quando l'azione tocca il cliente, il prezzo, gli allergeni o la disponibilita.

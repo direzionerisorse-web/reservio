@@ -18,6 +18,7 @@ Questo file allinea il lavoro reale fatto sul Menu del Locale. Non e un prompt r
 - niente termini tecnici visibili in UI;
 - niente dipendenze nuove se non richieste;
 - non toccare `assistant_v7`, `package.json`, migration o runtime non richiesti.
+- ogni funzione operativa chiusa deve aggiornare `docs/cosa-fa-il-sistema.md`, spiegando cosa fa per il ristoratore, come arrivarci, dove cliccare e cosa si puo chiedere a Nora quando rilevante.
 
 ## Stato consolidato Menu Pubblico V1
 Il Menu del Locale ora ha:

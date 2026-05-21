@@ -48,6 +48,7 @@
 - Data ultimo aggiornamento: 2026-05-21.
 - Repo: `MasterPro-73/reservio`, branch `main`.
 - Regola madre: un menu non e mai pubblico solo perche esiste. Diventa pubblico solo dopo azione esplicita di pubblicazione e solo se la scrittura DB passa davvero.
+- Regola vademecum: ogni funzione operativa chiusa deve aggiornare `docs/cosa-fa-il-sistema.md`, descrivendo cosa fa per il ristoratore, come arrivarci, dove cliccare e cosa si puo chiedere a Nora quando rilevante.
 
 Il modulo Menu del Locale non e dichiarato definitivamente chiuso: restano step futuri separati per rifiniture admin, asset pubblici, Nora Menu, Menu Intelligence Layer / Menu del Locale V2 ed evoluzioni successive.
 

@@ -882,4 +882,5 @@ Regole vive:
 - Nessun testo tecnico nella UI.
 - QR solo lato admin, non nella pagina cliente.
 - Non copiare layout/testi/naming/flussi da prodotti esterni.
+- Ogni funzione operativa chiusa deve aggiornare `docs/cosa-fa-il-sistema.md` con: cosa fa, come arrivarci, dove cliccare, cosa puo chiedere il ristoratore a Nora e quali conferme servono.
 - Non dichiarare chiuso tutto il modulo Menu finche restano aperti asset, Nora Menu, Menu Intelligence Layer e successive evoluzioni.
