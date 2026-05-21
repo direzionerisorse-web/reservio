@@ -858,7 +858,8 @@ Regole vive:
 26. `N.menu.local.event-quote-bridge.1`: chiuso operativo V1; usa Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
 27. `N.menu.local.reorder-bridge.2`: chiuso operativo V1; collegamento menu -> ingredienti/listini/riordino tramite candidati gia generati da carte/listini, Nora read-only e apertura Riordini per conferme operative su articolo, quantita e reparto; nessun ordine automatico e nessun invio a fornitori.
 28. `N.menu.local.public.assets.1`: chiuso operativo V1 prudente; Archivio piatti espone lo stato foto della scheda (`nessuna foto`, `foto reale`, `foto migliorata`, `immagine illustrativa`), salvato via API item detail; la carta pubblica mostra solo immagini gia presenti nelle sezioni della carta, senza upload strutturato nuovo, senza migration e senza promesse visive automatiche.
-29. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
+29. `N.menu.local.nora.apply-confirmed-actions.1`: chiuso operativo V1; Nora applica dopo conferma esplicita cambio prezzo, allergeni confermati, voce nascosta/non disponibile e disponibilita in Archivio piatti; la carta pubblica applica override tenant-safe sulle voci collegate senza nuova pubblicazione.
+30. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
 
 ## Prossimo Step Consigliato
 - Definire il prossimo micro-step Menu solo dopo controlli verdi: possibili strade sono checklist pubblica V2, asset storage reale, oppure Menu Intelligence Layer V2, ma nessuna va aperta automaticamente.
@@ -867,6 +868,7 @@ Regole vive:
 - Non aprire ancora invio a tutti i reparti.
 - Non trasformare il ponte Riordini in ordine automatico o invio a fornitori.
 - Non trasformare `photo_mode` in promessa visuale: senza immagine sicura nella carta pubblica non si mostra nulla al cliente.
+- Il ponte disponibilita e prezzo vale solo per voci collegate tra carta e Archivio; se il mapping manca, Nora deve fermarsi o chiedere conferma operativa.
 - Non aprire Menu Intelligence Layer come runtime finche non viene deciso uno step V2 dedicato.
 
 ## Vincoli Vivi

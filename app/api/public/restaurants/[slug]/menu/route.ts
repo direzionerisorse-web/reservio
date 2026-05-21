@@ -8,6 +8,11 @@ import {
   type RestaurantMenuItem,
   type RestaurantMenuSection,
 } from "@/lib/restaurant-menu/restaurant-menu-normalize";
+import {
+  loadPublicMenuItemOverrides,
+  publicMenuSourceItemId,
+  type PublicMenuItemOverrideMap,
+} from "@/lib/restaurant-menu/restaurant-menu-public-availability";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const runtime = "nodejs";
@@ -77,11 +82,18 @@ function hasPrivateImageReference(value: unknown) {
   return PRIVATE_IMAGE_MARKERS.some((marker) => image.includes(marker));
 }
 
-function buildPublicItem(item: RestaurantMenuItem) {
+function buildPublicItem(
+  section: RestaurantMenuSection,
+  item: RestaurantMenuItem,
+  overrides: PublicMenuItemOverrideMap,
+) {
+  const override = overrides.get(publicMenuSourceItemId(section, item));
+  if (override?.hidden) return null;
+
   return {
     id: safeText(item.id, 120),
     name: safeText(item.name, 180),
-    price: safeText(item.price, 80),
+    price: override?.price || safeText(item.price, 80),
     allergens: item.allergens.map((entry) => safeText(entry, 80)).filter(Boolean),
     note: safeText(item.note, 500),
     producer: safeText(item.producer, 120),
@@ -92,15 +104,17 @@ function buildPublicItem(item: RestaurantMenuItem) {
   };
 }
 
-function buildPublicSection(section: RestaurantMenuSection) {
+function buildPublicSection(section: RestaurantMenuSection, overrides: PublicMenuItemOverrideMap) {
   return {
     id: safeText(section.id, 120),
     title: safeText(section.title, 140),
-    items: section.items.map(buildPublicItem).filter((item) => item.name),
+    items: section.items
+      .map((item) => buildPublicItem(section, item, overrides))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item?.name)),
   };
 }
 
-function buildPublicMenu(menu: RestaurantMenuDraft) {
+function buildPublicMenu(menu: RestaurantMenuDraft, overrides: PublicMenuItemOverrideMap) {
   return {
     name: safeText(menu.name, 160),
     kind: menu.kind,
@@ -111,7 +125,7 @@ function buildPublicMenu(menu: RestaurantMenuDraft) {
     season: safeText(menu.season, 120),
     note: safeText(menu.note, 800),
     sections: menu.sections
-      .map(buildPublicSection)
+      .map((section) => buildPublicSection(section, overrides))
       .filter((section) => section.title && section.items.length),
     publishedAt: menu.publishedAt,
     publicVersion: menu.publicVersion,
@@ -203,7 +217,12 @@ export async function GET(
       return jsonUnavailable(404);
     }
 
-    const publicMenu = buildPublicMenu(menu);
+    const overrides = await loadPublicMenuItemOverrides({
+      db: supabase,
+      restaurantId: menu.restaurantId || "",
+      menuId: menu.id || "",
+    });
+    const publicMenu = buildPublicMenu(menu, overrides);
 
     if (!publicMenu.name || !publicMenu.sections.length) {
       return jsonUnavailable(404);

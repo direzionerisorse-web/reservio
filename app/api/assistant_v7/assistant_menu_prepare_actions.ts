@@ -8,10 +8,18 @@ type PreparedActionKind =
   | "change_price"
   | "confirm_allergens"
   | "hide_item"
-  | "add_to_card";
+  | "add_to_card"
+  | "set_availability";
 
 const ITEM_SELECT =
   "id,name,category,kind,description_customer,description_internal,allergens_suggested,allergens_confirmed,price_label,price_amount,status,availability_status,updated_at";
+
+const AVAILABILITY_LABELS: Record<string, string> = {
+  available: "Disponibile",
+  unavailable: "Non disponibile",
+  sold_out: "Terminata",
+  seasonal: "Stagionale",
+};
 
 const ALLERGEN_LABELS: Record<string, string> = {
   gluten: "Glutine",
@@ -104,6 +112,22 @@ function detectPreparedActionKind(message: string): PreparedActionKind | null {
   }
 
   if (
+    hasAny(text, [
+      "terminata",
+      "terminato",
+      "esaurita",
+      "esaurito",
+      "non disponibile",
+      "disponibile",
+      "riattiva",
+      "rimetti",
+      "stagionale",
+    ])
+  ) {
+    return "set_availability";
+  }
+
+  if (
     hasAny(text, ["aggiungi", "metti", "porta"]) &&
     hasAny(text, ["alla carta", "in carta", "menu pubblico", "carta pubblica"])
   ) {
@@ -174,8 +198,17 @@ function searchHint(message: string) {
     "allergene",
     "allergeni",
     "conferma",
+    "segna",
     "nascondi",
     "togli",
+    "terminata",
+    "terminato",
+    "esaurita",
+    "esaurito",
+    "disponibile",
+    "riattiva",
+    "rimetti",
+    "stagionale",
     "dalla",
     "alla",
     "nella",
@@ -199,6 +232,8 @@ function actionLabel(kind: PreparedActionKind) {
       return "Nascondi voce";
     case "add_to_card":
       return "Aggiungi alla carta";
+    case "set_availability":
+      return "Disponibilità";
   }
 }
 
@@ -214,6 +249,7 @@ function preparedActionDetails(args: {
   item: Record<string, unknown>;
   price: string;
   allergens: Record<string, true>;
+  availability: string;
 }) {
   const name = compactText(args.item.name, 120) || "voce selezionata";
 
@@ -234,7 +270,145 @@ function preparedActionDetails(args: {
     return `Preparare ${name} come voce nascosta/non disponibile.`;
   }
 
+  if (args.kind === "set_availability") {
+    const label = AVAILABILITY_LABELS[args.availability] || "disponibilita' da controllare";
+    return `Portare ${name} a: ${label}.`;
+  }
+
   return `Aggiungere ${name} a una carta come copia da controllare.`;
+}
+
+function priceAmountFromLabel(value: string) {
+  const text = compactText(value, 80).replace(/\./g, "").replace(",", ".");
+  const match = text.match(/\d+(?:\.\d{1,2})?/);
+  if (!match) return null;
+  const parsed = Number(match[0]);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function extractAvailability(message: string) {
+  const text = normalizeText(message);
+  if (hasAny(text, ["riattiva", "rimetti", "torna disponibile", "disponibile di nuovo"])) {
+    return "available";
+  }
+  if (hasAny(text, ["terminata", "terminato", "esaurita", "esaurito", "finite", "finiti"])) {
+    return "sold_out";
+  }
+  if (hasAny(text, ["non disponibile", "non mostrar", "togli dalla carta"])) {
+    return "unavailable";
+  }
+  if (hasAny(text, ["stagionale", "di stagione"])) {
+    return "seasonal";
+  }
+  if (hasAny(text, ["disponibile"])) {
+    return "available";
+  }
+  return "";
+}
+
+function actionPatch(action: Record<string, unknown>) {
+  const kind = compactText(action.kind, 60);
+  if (kind === "change_price") {
+    const price = compactText(action.price, 80);
+    if (!price) return null;
+    return {
+      price_label: price,
+      price_amount: priceAmountFromLabel(price),
+    };
+  }
+
+  if (kind === "confirm_allergens") {
+    const allergens =
+      action.allergens && typeof action.allergens === "object" && !Array.isArray(action.allergens)
+        ? (action.allergens as Record<string, unknown>)
+        : {};
+    if (!Object.keys(allergens).length) return null;
+    return {
+      allergens_confirmed: allergens,
+      allergens_reviewed_at: new Date().toISOString(),
+    };
+  }
+
+  if (kind === "hide_item") {
+    return {
+      status: "hidden",
+      availability_status: "unavailable",
+    };
+  }
+
+  if (kind === "set_availability") {
+    const availability = compactText(action.availability, 40);
+    if (!AVAILABILITY_LABELS[availability]) return null;
+    return {
+      availability_status: availability,
+      status: availability === "available" || availability === "seasonal" ? "ready" : "hidden",
+    };
+  }
+
+  return null;
+}
+
+function auditActionForField(field: string) {
+  if (field === "price_label" || field === "price_amount") return "price_change";
+  if (field === "allergens_confirmed") return "allergens_change";
+  if (field === "status" || field === "availability_status") return "visibility_change";
+  return "update";
+}
+
+async function applyPreparedAction(args: {
+  db: any | null;
+  restaurantId: string;
+  action: Record<string, unknown>;
+}) {
+  if (!args.db) throw new Error("missing_db");
+
+  const itemId = compactText(args.action.itemId, 120);
+  const restaurantId = compactText(args.restaurantId, 120);
+  const patch = actionPatch(args.action);
+  if (!itemId || !restaurantId || !patch) throw new Error("invalid_action");
+
+  const { data: before, error: beforeError } = await args.db
+    .from("restaurant_menu_items")
+    .select(ITEM_SELECT)
+    .eq("id", itemId)
+    .eq("restaurant_id", restaurantId)
+    .maybeSingle();
+
+  if (beforeError || !before) throw new Error(beforeError?.message || "item_not_found");
+
+  const { data, error } = await args.db
+    .from("restaurant_menu_items")
+    .update(patch)
+    .eq("id", itemId)
+    .eq("restaurant_id", restaurantId)
+    .select(ITEM_SELECT)
+    .maybeSingle();
+
+  if (error || !data) throw new Error(error?.message || "item_not_updated");
+
+  const auditRows = Object.entries(patch).map(([field, after]) => ({
+    restaurant_id: restaurantId,
+    item_id: itemId,
+    action: auditActionForField(field),
+    field_name: field,
+    before_value:
+      (before as Record<string, unknown>)[field] == null
+        ? null
+        : JSON.parse(JSON.stringify((before as Record<string, unknown>)[field])),
+    after_value: after == null ? null : JSON.parse(JSON.stringify(after)),
+    reason: "Modifica confermata da Nora",
+    source: "nora",
+    created_by: null,
+    meta: {
+      menu_action_kind: compactText(args.action.kind, 60),
+    },
+  }));
+
+  if (auditRows.length) {
+    await args.db.from("restaurant_menu_item_audit_logs").insert(auditRows);
+  }
+
+  return data as Record<string, unknown>;
 }
 
 export async function handleMenuPrepareActionReply(args: {
@@ -253,9 +427,88 @@ export async function handleMenuPrepareActionReply(args: {
     pending &&
     hasAny(text, ["si", "sì", "confermo", "ok", "procedi", "va bene", "applica"])
   ) {
+    const action = (args.activeFlowData as Record<string, unknown>).menuPreparedAction;
+    const actionRecord =
+      action && typeof action === "object" && !Array.isArray(action)
+        ? (action as Record<string, unknown>)
+        : null;
+    const kind = compactText(actionRecord?.kind, 60);
+    const canApply = ["change_price", "confirm_allergens", "hide_item", "set_availability"].includes(
+      kind,
+    );
+
+    if (actionRecord && canApply) {
+      try {
+        const updated = await applyPreparedAction({
+          db: args.db,
+          restaurantId: compactText(actionRecord.restaurantId || args.restaurantId, 120),
+          action: actionRecord,
+        });
+        const name = compactText(updated.name, 120) || compactText(actionRecord.itemName, 120);
+        const availability = compactText(updated.availability_status, 40);
+        const availabilityLine = availability
+          ? `Disponibilita': ${AVAILABILITY_LABELS[availability] || availability}.`
+          : "";
+
+        return {
+          answer: [
+            "Fatto, ho applicato la modifica confermata in Archivio piatti.",
+            "",
+            `Voce: ${name}.`,
+            priceLabel(updated) ? `Prezzo: ${priceLabel(updated)}.` : "",
+            availabilityLine,
+            "",
+            "Se questa voce e' collegata a una carta pubblicata, la carta cliente usa subito prezzo e disponibilita' aggiornati. Non ho pubblicato nuove carte e non ho inviato nulla al cliente.",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          flowData: {
+            ...(args.activeFlowData || {}),
+            topic: "operating_context",
+            operatingContextDomain: "menu",
+            operatingContextStep: 4,
+            menuPreparedActionApplied: true,
+          },
+          meta: {
+            menuPrepareAction: {
+              attempted: true,
+              ok: true,
+              confirmationReceived: true,
+              applied: true,
+              kind,
+              itemId: compactText(actionRecord.itemId, 120),
+            },
+          },
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "apply_failed";
+        console.warn("[nora menu prepare action] apply failed", message);
+
+        return {
+          answer:
+            "Ho ricevuto la conferma, ma non sono riuscita ad applicare la modifica in modo sicuro. Non ho cambiato il Menu.",
+          flowData: {
+            ...(args.activeFlowData || {}),
+            topic: "operating_context",
+            operatingContextDomain: "menu",
+            operatingContextStep: 3,
+          },
+          meta: {
+            menuPrepareAction: {
+              attempted: true,
+              ok: false,
+              confirmationReceived: true,
+              applied: false,
+              reason: "apply_failed",
+            },
+          },
+        };
+      }
+    }
+
     return {
       answer:
-        "Ho ricevuto la conferma, ma in questo passaggio non applico ancora modifiche al Menu o all'Archivio. Tengo separati i passaggi: leggere, proporre, confermare, applicare. Per ora la modifica resta preparata e non ho scritto nulla.",
+        "Ho ricevuto la conferma, ma questa azione richiede ancora un passaggio guidato nella pagina Menu. Non ho scritto nulla.",
       flowData: {
         ...(args.activeFlowData || {}),
         topic: "operating_context",
@@ -323,6 +576,7 @@ export async function handleMenuPrepareActionReply(args: {
   const hint = searchHint(args.message);
   const price = extractPrice(args.message);
   const allergens = extractAllergens(args.message);
+  const availability = extractAvailability(args.message);
 
   try {
     let query = args.db
@@ -410,10 +664,11 @@ export async function handleMenuPrepareActionReply(args: {
     }
 
     const item = rows[0];
-    const details = preparedActionDetails({ kind, item, price, allergens });
+    const details = preparedActionDetails({ kind, item, price, allergens, availability });
     const missingRequired =
       (kind === "change_price" && !price) ||
-      (kind === "confirm_allergens" && !Object.keys(allergens).length);
+      (kind === "confirm_allergens" && !Object.keys(allergens).length) ||
+      (kind === "set_availability" && !availability);
     const pendingAction = {
       kind,
       restaurantId,
@@ -422,8 +677,13 @@ export async function handleMenuPrepareActionReply(args: {
       itemCategory: compactText(item.category, 80),
       price,
       allergens,
+      availability,
       requiresConfirmation: true,
-      canApplyInThisStep: false,
+      canApplyInThisStep:
+        kind === "change_price" ||
+        kind === "confirm_allergens" ||
+        kind === "hide_item" ||
+        kind === "set_availability",
     };
 
     return {
@@ -436,7 +696,7 @@ export async function handleMenuPrepareActionReply(args: {
         "",
         missingRequired
           ? "Mi manca un dato prima della conferma operativa. Dimmi il valore corretto e preparo la proposta completa."
-          : "Per andare avanti serve conferma esplicita. In questo step preparo soltanto: l'applicazione reale resta separata e controllata.",
+          : "Per applicarla serve conferma esplicita. Se confermi, aggiorno l'Archivio piatti e la disponibilita' collegata alla carta pubblica.",
       ].join("\n"),
       flowData: {
         topic: "operating_context",

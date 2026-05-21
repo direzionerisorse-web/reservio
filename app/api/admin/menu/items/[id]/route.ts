@@ -159,7 +159,7 @@ function auditRows(args: {
     allergens_confirmed: "allergens_change",
     status: "publication_change",
     availability_status: "visibility_change",
-    photo_mode: "photo_mode_change",
+    photo_mode: "visibility_change",
   };
 
   for (const [field, action] of Object.entries(sensitiveFields)) {

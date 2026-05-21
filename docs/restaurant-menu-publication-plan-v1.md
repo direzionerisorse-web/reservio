@@ -696,6 +696,7 @@ Regole future per Director:
 4. `N.menu.local.event-quote-bridge.1` - chiuso operativo V1: usare Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
 5. `N.menu.local.reorder-bridge.2` - chiuso operativo V1: collegamento menu -> ingredienti/listini/riordino tramite candidati gia generati da carte/listini, lettura Nora tenant-safe, apertura Riordini per conferma manuale di articolo, quantita e reparto; nessun ordine automatico e nessun invio a fornitori.
 6. `N.menu.local.public.assets.1` - chiuso operativo V1 prudente: Archivio piatti espone lo stato foto della scheda (`nessuna foto`, `foto reale`, `foto migliorata`, `immagine illustrativa`), salvato via API item detail; la carta pubblica continua a mostrare solo immagini gia presenti nelle sezioni della carta, senza upload strutturato nuovo, senza migration e senza promesse visive automatiche.
+7. `N.menu.local.nora.apply-confirmed-actions.1` - chiuso operativo V1: Nora applica dopo conferma esplicita cambio prezzo, allergeni confermati, voce nascosta/non disponibile e disponibilita della voce in Archivio piatti; le route pubbliche applicano gli override tenant-safe delle voci collegate alla carta, quindi prezzo e disponibilita aggiornati non richiedono una nuova pubblicazione della carta. Nessuna pubblicazione automatica, nessun invio cliente e nessun ordine fornitore.
 
 Nota:
 - `N.menu.local.public.checklist.2` resta possibile, ma non guida la prossima sequenza finche il flusso Archivio/Nora/bridge non e consolidato.
