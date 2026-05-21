@@ -829,6 +829,40 @@ function pickPrimaryMenu(menus: MenuDraft[]) {
   );
 }
 
+function addArchiveItemToDraftSnapshot(draft: MenuDraft, item: RestaurantMenuArchiveItem) {
+  const menuItem = archiveItemToMenuItem(item);
+  const sectionTitle = safeText(item.category, 120) || defaultSectionTitle(draft.kind);
+  const sectionKey = normalizedSectionKey(sectionTitle);
+  const existingIndex = draft.sections.findIndex(
+    (section) => normalizedSectionKey(section.title) === sectionKey,
+  );
+
+  const sections =
+    existingIndex >= 0
+      ? draft.sections.map((section, index) =>
+          index === existingIndex
+            ? { ...section, items: [...section.items, menuItem] }
+            : section,
+        )
+      : [
+          ...draft.sections,
+          {
+            id: uid("section"),
+            title: sectionTitle,
+            items: [menuItem],
+          },
+        ];
+
+  return {
+    ...draft,
+    sections,
+    importFindings: uniqueTexts([
+      `${item.name || "Voce"} aggiunta da Archivio piatti`,
+      ...draft.importFindings,
+    ]),
+  };
+}
+
 type ExtraFieldKey = "producer" | "vintage" | "region";
 
 function extraFieldsForKind(kind: MenuKind) {
@@ -901,8 +935,29 @@ export default function RestaurantMenuImportReviewPage() {
       search.get("addSection") === "1" ||
       search.get("addBlock") === "1" ||
       search.get("intent") === "add-section";
+    const archiveItemId = safeText(search.get("archiveItemId"), 120);
     const requestedKind = menuKindFromParam(search.get("kind"));
     const importedDraft = buildDraftFromPayload(nextManualMode ? null : importPayload);
+
+    async function loadRequestedArchiveItem() {
+      if (!archiveItemId || !restaurantId) return null;
+
+      try {
+        const res = await fetch(`/api/admin/menu/items/${archiveItemId}`, {
+          cache: "no-store",
+          headers: { "x-restaurant-id": restaurantId },
+        });
+        const payload = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          item?: RestaurantMenuArchiveItem | null;
+        } | null;
+
+        if (!res.ok || payload?.ok === false || !payload?.item) return null;
+        return payload.item;
+      } catch {
+        return null;
+      }
+    }
 
     function openRequestedSectionBuilder() {
       if (!shouldOpenSectionBuilder || cancelled) return;
@@ -959,7 +1014,7 @@ export default function RestaurantMenuImportReviewPage() {
     }
 
     async function prepareDraft() {
-      if (destination === "public-card" && importPayload) {
+      if (destination === "public-card" && (importPayload || archiveItemId)) {
         const targetMenu =
           (menuId ? await loadMenuById(menuId) : null) ||
           (savedDraft?.id ? savedDraft : null) ||
@@ -968,13 +1023,29 @@ export default function RestaurantMenuImportReviewPage() {
         if (cancelled) return;
 
         if (targetMenu?.id) {
-          setDraft(applyRequestedKind(mergeImportedDraftIntoMenu(targetMenu, importedDraft)));
-          setNotice("Ho aggiunto le voci lette alla carta esistente. Controllale prima di salvare.");
+          let nextDraft = applyRequestedKind(
+            importPayload ? mergeImportedDraftIntoMenu(targetMenu, importedDraft) : targetMenu,
+          );
+          const archiveItem = await loadRequestedArchiveItem();
+          if (archiveItem) {
+            nextDraft = addArchiveItemToDraftSnapshot(nextDraft, archiveItem);
+          }
+          setDraft(nextDraft);
+          setNotice(
+            archiveItem
+              ? `${archiveItem.name} aggiunto alla carta come copia da controllare. Salva la bozza prima di preparare la pubblicazione.`
+              : "Ho aggiunto le voci lette alla carta esistente. Controllale prima di salvare.",
+          );
           openRequestedSectionBuilder();
           return;
         }
 
-        setDraft(applyRequestedKind(importedDraft));
+        let nextDraft = applyRequestedKind(importedDraft);
+        const archiveItem = await loadRequestedArchiveItem();
+        if (archiveItem) {
+          nextDraft = addArchiveItemToDraftSnapshot(nextDraft, archiveItem);
+        }
+        setDraft(nextDraft);
         setNotice("Non ho trovato una carta pubblica da aggiornare: ho preparato una nuova bozza.");
         openRequestedSectionBuilder();
         return;
@@ -983,17 +1054,39 @@ export default function RestaurantMenuImportReviewPage() {
       if (menuId && !importPayload) {
         const menu = await loadMenuById(menuId);
         if (cancelled) return;
-        setDraft(applyRequestedKind(menu || savedDraft || importedDraft));
+        let nextDraft = applyRequestedKind(menu || savedDraft || importedDraft);
+        const archiveItem = await loadRequestedArchiveItem();
+        if (archiveItem) {
+          nextDraft = addArchiveItemToDraftSnapshot(nextDraft, archiveItem);
+        }
+        setDraft(nextDraft);
+        if (archiveItem) {
+          setNotice(`${archiveItem.name} aggiunto alla carta come copia da controllare. Salva la bozza prima di preparare la pubblicazione.`);
+        }
         openRequestedSectionBuilder();
         return;
       }
 
-      const nextDraft =
+      let nextDraft =
         savedDraft && (forceSavedDraft || !importPayload)
           ? savedDraft
           : importedDraft;
 
-      if (!cancelled) setDraft(applyRequestedKind(nextDraft));
+      const archiveItem = await loadRequestedArchiveItem();
+      if (archiveItem) {
+        nextDraft = addArchiveItemToDraftSnapshot(applyRequestedKind(nextDraft), archiveItem);
+      } else {
+        nextDraft = applyRequestedKind(nextDraft);
+      }
+
+      if (!cancelled) {
+        setDraft(nextDraft);
+        if (archiveItem) {
+          setNotice(`${archiveItem.name} aggiunto alla carta come copia da controllare. Salva la bozza prima di preparare la pubblicazione.`);
+        } else if (archiveItemId) {
+          setNotice("Non sono riuscito ad aprire la voce dall'Archivio. Puoi cercarla da Voce singola.");
+        }
+      }
       openRequestedSectionBuilder();
     }
 

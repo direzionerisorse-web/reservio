@@ -361,6 +361,16 @@ function archiveItemsTarget(params: Record<string, string>) {
   return query ? `/admin/menu/items?${query}` : "/admin/menu/items";
 }
 
+function menuReviewTarget(params: Record<string, string>) {
+  const qp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    const cleaned = compactText(value, 300);
+    if (cleaned) qp.set(key, cleaned);
+  }
+  const query = qp.toString();
+  return query ? `/admin/menu/import-review?${query}` : "/admin/menu/import-review";
+}
+
 function priceAmountFromLabel(value: string) {
   const text = compactText(value, 80).replace(/\./g, "").replace(",", ".");
   const match = text.match(/\d+(?:\.\d{1,2})?/);
@@ -620,6 +630,9 @@ export async function handleMenuPrepareActionReply(args: {
               });
         const name = compactText(updated.name, 120) || compactText(actionRecord.itemName, 120);
         const updatedId = compactText(updated.id || actionRecord.itemId, 120);
+        const shouldOpenCardReview =
+          kind === "create_archive_item" &&
+          compactText(actionRecord.nextSuggestedAction, 80) === "add_to_card";
         const availability = compactText(updated.availability_status, 40);
         const availabilityLine = availability
           ? `Disponibilita': ${AVAILABILITY_LABELS[availability] || availability}.`
@@ -633,14 +646,24 @@ export async function handleMenuPrepareActionReply(args: {
             priceLabel(updated) ? `Prezzo: ${priceLabel(updated)}.` : "",
             availabilityLine,
             "",
-            kind === "create_archive_item"
+            shouldOpenCardReview
+              ? "La voce e' stata creata in Archivio e ti apro la carta con quella voce gia' aggiunta come copia da controllare. Non ho pubblicato nulla."
+              : kind === "create_archive_item"
               ? "Ti porto sulla scheda appena creata, cosi puoi controllarla subito. Non e' entrata automaticamente nella carta pubblica."
               : "Se questa voce e' collegata a una carta pubblicata, la carta cliente usa subito prezzo e disponibilita' aggiornati. Non ho pubblicato nuove carte e non ho inviato nulla al cliente.",
           ]
             .filter(Boolean)
             .join("\n"),
           action: updatedId
-            ? { type: "navigate", target: archiveItemsTarget({ edit: updatedId }) }
+            ? {
+                type: "navigate",
+                target: shouldOpenCardReview
+                  ? menuReviewTarget({
+                      destination: "public-card",
+                      archiveItemId: updatedId,
+                    })
+                  : archiveItemsTarget({ edit: updatedId }),
+              }
             : { type: "navigate", target: "/admin/menu/items" },
           flowData: {
             ...(args.activeFlowData || {}),
@@ -853,6 +876,57 @@ export async function handleMenuPrepareActionReply(args: {
 
     const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
     if (!rows.length) {
+      if (kind === "add_to_card" && hint) {
+        const pendingAction = buildCreateArchiveItemAction({
+          message: args.message,
+          restaurantId,
+          name: hint,
+          price,
+          allergens,
+        });
+
+        return {
+          answer: [
+            "Non trovo questa voce in Archivio piatti.",
+            "",
+            `Voce cercata: ${hint}.`,
+            "",
+            "Ti apro la nuova scheda gia' compilata con quello che ho capito. Controllala: se confermi, la creo in Archivio come da controllare. Subito dopo potrai aggiungerla alla carta come copia da salvare.",
+          ].join("\n"),
+          action: {
+            type: "navigate",
+            target: archiveItemsTarget({
+              create: "1",
+              name: pendingAction.itemName,
+              category: pendingAction.itemCategory,
+              kind: pendingAction.itemKind,
+              price: pendingAction.price,
+            }),
+          },
+          flowData: {
+            topic: "operating_context",
+            operatingContextDomain: "menu",
+            operatingContextStep: 3,
+            menuKind: "restaurant_card",
+            menuPreparedAction: {
+              ...pendingAction,
+              nextSuggestedAction: "add_to_card",
+            },
+          },
+          meta: {
+            menuPrepareAction: {
+              attempted: true,
+              ok: true,
+              applied: false,
+              reason: "item_not_found_prepare_create_first",
+              kind,
+              nextKind: "create_archive_item",
+              hint,
+            },
+          },
+        };
+      }
+
       return {
         answer: [
           "Posso preparare la modifica, ma non ho trovato una voce sicura in Archivio.",
@@ -914,6 +988,50 @@ export async function handleMenuPrepareActionReply(args: {
     }
 
     const item = rows[0];
+    if (kind === "add_to_card") {
+      const itemId = compactText(item.id, 120);
+      return {
+        answer: [
+          "Ho trovato la voce in Archivio e ti apro la carta con quella voce gia' aggiunta come copia da controllare.",
+          "",
+          `Voce: ${itemLine(item)}.`,
+          "",
+          "Controlla prezzo, descrizione e allergeni nella review. Poi salva la bozza e prepara la pubblicazione quando e' tutto a posto.",
+        ].join("\n"),
+        action: {
+          type: "navigate",
+          target: menuReviewTarget({
+            destination: "public-card",
+            archiveItemId: itemId,
+          }),
+        },
+        flowData: {
+          topic: "operating_context",
+          operatingContextDomain: "menu",
+          operatingContextStep: 4,
+          menuKind: "restaurant_card",
+          menuPreparedAction: {
+            kind,
+            restaurantId,
+            itemId,
+            itemName: compactText(item.name, 120),
+            itemCategory: compactText(item.category, 80),
+            appliedAsDraftSnapshot: true,
+          },
+        },
+        meta: {
+          menuPrepareAction: {
+            attempted: true,
+            ok: true,
+            applied: false,
+            kind,
+            itemId,
+            openedReview: true,
+          },
+        },
+      };
+    }
+
     const details = preparedActionDetails({ kind, item, price, allergens, availability });
     const missingRequired =
       (kind === "change_price" && !price) ||
