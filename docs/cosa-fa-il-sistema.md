@@ -194,6 +194,7 @@ Cosa puo fare il ristoratore:
 - aggiungere una voce singola dall'Archivio piatti;
 - aggiungere un blocco intero dall'Archivio piatti;
 - salvare una nuova bozza;
+- ricevere da Nora una voce gia inserita nella review e, quando la carta non e pubblicata, trovarla gia salvata come bozza interna;
 - aggiungere voci importate a una carta esistente;
 - preparare la carta per la pubblicazione.
 
@@ -203,6 +204,7 @@ Regole importanti:
 - le righe dubbie restano chiuse in un'area separata;
 - allergeni e prezzi non diventano definitivi senza controllo;
 - una voce aggiunta dall'Archivio entra in carta come copia da controllare, non come legame live di modifica testo.
+- il salvataggio automatico guidato da Nora resta interno: non pubblica la carta e non rende visibile una nuova voce al cliente.
 
 ### Carta pubblica cliente
 
@@ -275,6 +277,8 @@ Cosa si puo chiedere a Nora:
 - "Nora, cercami le pizze in Archivio";
 - "Nora, crea in Archivio una Coca Cola a 3 euro";
 - "Nora, aggiungi un dolce chiamato Seadas a 7 euro in Archivio";
+- "Nora, aggiungi la Coca Cola alla carta";
+- "Nora, aggiungi le Seadas alla carta pubblica";
 - "Nora, cambia il prezzo del tagliere a 18 euro";
 - "Nora, segna la bistecca di cavallo come terminata";
 - "Nora, rimetti disponibile la Margherita";
@@ -295,6 +299,8 @@ Cosa succede nella pratica:
 - quando Nora prepara una nuova voce, apre il modulo con nome, categoria e prezzo gia compilati se li ha capiti;
 - quando il ristoratore chiede di aggiungere una voce alla carta, Nora cerca prima in Archivio e apre la review con quella voce gia inserita come copia da controllare;
 - se la voce non esiste in Archivio, Nora apre prima la nuova scheda precompilata e, dopo conferma, puo portarla nella carta come copia da salvare;
+- se la carta e una bozza interna, Nora puo far salvare automaticamente la bozza dopo aver inserito la voce nella review;
+- se la carta e gia pubblicata, Nora non autosalva modifiche che potrebbero cambiare cio che vede il cliente: lascia il controllo al ristoratore;
 - il ristoratore controlla la scheda nella pagina reale e poi puo confermare a Nora o salvare manualmente;
 - dopo una creazione confermata, Nora riapre la scheda appena creata per il controllo finale.
 

@@ -936,6 +936,7 @@ Regola guida:
 9. `N.menu.local.nora.archive-review-screen.1` - chiuso operativo V1: quando Nora prepara modifiche o nuove voci di Archivio, apre la pagina Archivio piatti sulla scheda corretta o sul modulo precompilato; dopo conferma e scrittura reale riapre la scheda creata/modificata per controllo, senza pubblicazione automatica.
 10. `N.menu.local.nora.add-archive-item-to-card.1` - chiuso operativo V1: Nora cerca la voce in Archivio e apre la review della carta pubblica con la voce aggiunta come snapshot da controllare; se la voce manca, prepara prima la creazione in Archivio e dopo conferma puo aprire la review con quella voce. Nessun salvataggio carta o pubblicazione automatica.
 11. `N.menu.local.nora.reduce-menu-action-friction.1` - chiuso operativo V1: Nora risponde in modo piu operativo e meno procedurale, apre subito la schermata corretta quando l'azione e sicura, conserva l'intenzione originale e indica il prossimo click utile; conferma obbligatoria resta per prezzo, allergeni, visibilita, disponibilita e pubblicazione.
+12. `N.menu.local.nora.save-draft-after-card-insert.1` - chiuso operativo V1: quando Nora inserisce una voce Archivio nella review e la carta non e pubblicata, la bozza viene salvata automaticamente come passaggio interno; se la carta e gia pubblicata, niente autosalvataggio per evitare modifiche cliente non confermate. Nessuna pubblicazione automatica.
 
 Nota:
 - `N.menu.local.public.checklist.2` resta possibile, ma non guida la prossima sequenza finche il flusso Archivio/Nora/bridge non e consolidato.

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   CalendarDays,
   ClipboardList,
@@ -919,6 +919,44 @@ export default function RestaurantMenuImportReviewPage() {
   const [archiveSectionLoading, setArchiveSectionLoading] = useState(false);
   const [archiveSectionError, setArchiveSectionError] = useState("");
 
+  const saveDraftToServer = useCallback(
+    async (nextDraft: MenuDraft, successMessage: string) => {
+      if (!restaurantId) {
+        setNotice("Seleziona il ristorante prima di salvare.");
+        return null;
+      }
+
+      setSaveBusy(true);
+      setNotice("");
+
+      try {
+        const draftToSave = { ...nextDraft, savedAt: new Date().toISOString() };
+        const existingMenuId = safeText(draftToSave.id, 120);
+        const endpoint = existingMenuId ? `/api/admin/menu/${encodeURIComponent(existingMenuId)}` : "/api/admin/menu";
+        const res = await fetch(endpoint, {
+          method: existingMenuId ? "PATCH" : "POST",
+          cache: "no-store",
+          headers: { "content-type": "application/json", "x-restaurant-id": restaurantId },
+          body: JSON.stringify(draftToSave),
+        });
+        const payload = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; menu?: Partial<MenuDraft> | null } | null;
+        if (!res.ok || payload?.ok === false || !payload?.menu?.id) throw new Error(payload?.error || "Carta non salvata.");
+        const savedDraft = normalizeRestaurantMenuDraft({ ...draftToSave, ...payload.menu, id: payload.menu.id, savedAt: payload.menu.savedAt || draftToSave.savedAt });
+        if (!savedDraft) throw new Error("Carta salvata, ma non leggibile.");
+        window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(savedDraft));
+        setDraft(savedDraft);
+        setNotice(successMessage);
+        return savedDraft;
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Carta non salvata.");
+        return null;
+      } finally {
+        setSaveBusy(false);
+      }
+    },
+    [restaurantId],
+  );
+
   useEffect(() => {
     let cancelled = false;
     const search = new URLSearchParams(window.location.search);
@@ -936,6 +974,7 @@ export default function RestaurantMenuImportReviewPage() {
       search.get("addBlock") === "1" ||
       search.get("intent") === "add-section";
     const archiveItemId = safeText(search.get("archiveItemId"), 120);
+    const shouldAutoSaveNoraDraft = search.get("autoSaveDraft") === "1";
     const requestedKind = menuKindFromParam(search.get("kind"));
     const importedDraft = buildDraftFromPayload(nextManualMode ? null : importPayload);
 
@@ -963,6 +1002,17 @@ export default function RestaurantMenuImportReviewPage() {
       if (!shouldOpenSectionBuilder || cancelled) return;
       setShowArchiveSectionPicker(true);
       setNotice("Scegli un blocco dall'archivio o crea una sezione vuota per completare questa carta.");
+    }
+
+    async function maybeSavePreparedDraft(nextDraft: MenuDraft, archiveItem: RestaurantMenuArchiveItem | null) {
+      if (!archiveItem || !shouldAutoSaveNoraDraft || cancelled) return false;
+      if (nextDraft.publicationStatus === "published" || nextDraft.status === "archived") return false;
+
+      const savedDraft = await saveDraftToServer(
+        nextDraft,
+        `${archiveItem.name} e' gia' nella bozza salvata. Controlla la riga, poi puoi preparare la pubblicazione.`,
+      );
+      return Boolean(savedDraft);
     }
 
     function applyRequestedKind(nextDraft: MenuDraft) {
@@ -1030,12 +1080,15 @@ export default function RestaurantMenuImportReviewPage() {
           if (archiveItem) {
             nextDraft = addArchiveItemToDraftSnapshot(nextDraft, archiveItem);
           }
-          setDraft(nextDraft);
-          setNotice(
-            archiveItem
-              ? `${archiveItem.name} e' gia' nella carta. Controlla la riga, poi usa Salva bozza.`
-              : "Ho aggiunto le voci lette alla carta esistente. Controllale prima di salvare.",
-          );
+          const saved = await maybeSavePreparedDraft(nextDraft, archiveItem);
+          if (!saved) {
+            setDraft(nextDraft);
+            setNotice(
+              archiveItem
+                ? `${archiveItem.name} e' gia' nella carta. Controlla la riga, poi usa Salva bozza.`
+                : "Ho aggiunto le voci lette alla carta esistente. Controllale prima di salvare.",
+            );
+          }
           openRequestedSectionBuilder();
           return;
         }
@@ -1045,8 +1098,11 @@ export default function RestaurantMenuImportReviewPage() {
         if (archiveItem) {
           nextDraft = addArchiveItemToDraftSnapshot(nextDraft, archiveItem);
         }
-        setDraft(nextDraft);
-        setNotice("Non ho trovato una carta pubblica da aggiornare: ho preparato una nuova bozza.");
+        const saved = await maybeSavePreparedDraft(nextDraft, archiveItem);
+        if (!saved) {
+          setDraft(nextDraft);
+          setNotice("Non ho trovato una carta pubblica da aggiornare: ho preparato una nuova bozza.");
+        }
         openRequestedSectionBuilder();
         return;
       }
@@ -1059,8 +1115,11 @@ export default function RestaurantMenuImportReviewPage() {
         if (archiveItem) {
           nextDraft = addArchiveItemToDraftSnapshot(nextDraft, archiveItem);
         }
-        setDraft(nextDraft);
-        if (archiveItem) {
+        const saved = await maybeSavePreparedDraft(nextDraft, archiveItem);
+        if (!saved) {
+          setDraft(nextDraft);
+        }
+        if (archiveItem && !saved) {
           setNotice(`${archiveItem.name} e' gia' nella carta. Controlla la riga, poi usa Salva bozza.`);
         }
         openRequestedSectionBuilder();
@@ -1080,10 +1139,13 @@ export default function RestaurantMenuImportReviewPage() {
       }
 
       if (!cancelled) {
-        setDraft(nextDraft);
-        if (archiveItem) {
+        const saved = await maybeSavePreparedDraft(nextDraft, archiveItem);
+        if (!saved) {
+          setDraft(nextDraft);
+        }
+        if (archiveItem && !saved) {
           setNotice(`${archiveItem.name} e' gia' nella carta. Controlla la riga, poi usa Salva bozza.`);
-        } else if (archiveItemId) {
+        } else if (archiveItemId && !archiveItem) {
           setNotice("Non sono riuscito ad aprire la voce dall'Archivio. Puoi cercarla da Voce singola.");
         }
       }
@@ -1095,7 +1157,7 @@ export default function RestaurantMenuImportReviewPage() {
     return () => {
       cancelled = true;
     };
-  }, [restaurantId]);
+  }, [restaurantId, saveDraftToServer]);
 
   useEffect(() => {
     if (!restaurantId || !addSectionId || editingItem) {
@@ -1539,34 +1601,10 @@ export default function RestaurantMenuImportReviewPage() {
 
   async function saveLocalDraft() {
     if (saveBusy) return;
-    if (!restaurantId) {
-      setNotice("Seleziona il ristorante prima di salvare.");
-      return;
-    }
-    const nextDraft = { ...draft, savedAt: new Date().toISOString() };
-    setSaveBusy(true);
-    setNotice("");
-    try {
-      const existingMenuId = safeText(draft.id, 120);
-      const endpoint = existingMenuId ? `/api/admin/menu/${encodeURIComponent(existingMenuId)}` : "/api/admin/menu";
-      const res = await fetch(endpoint, {
-        method: existingMenuId ? "PATCH" : "POST",
-        cache: "no-store",
-        headers: { "content-type": "application/json", "x-restaurant-id": restaurantId },
-        body: JSON.stringify(nextDraft),
-      });
-      const payload = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; menu?: Partial<MenuDraft> | null } | null;
-      if (!res.ok || payload?.ok === false || !payload?.menu?.id) throw new Error(payload?.error || "Carta non salvata.");
-      const savedDraft = normalizeRestaurantMenuDraft({ ...nextDraft, ...payload.menu, id: payload.menu.id, savedAt: payload.menu.savedAt || nextDraft.savedAt });
-      if (!savedDraft) throw new Error("Carta salvata, ma non leggibile.");
-      window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(savedDraft));
-      setDraft(savedDraft);
-      setNotice(nextDraft.sourceFileId ? "Carta salvata e file originale collegato." : "Carta salvata.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Carta non salvata.");
-    } finally {
-      setSaveBusy(false);
-    }
+    await saveDraftToServer(
+      draft,
+      draft.sourceFileId ? "Carta salvata e file originale collegato." : "Carta salvata.",
+    );
   }
 
   function publicationActionForDraft() {

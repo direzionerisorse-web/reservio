@@ -647,7 +647,7 @@ export async function handleMenuPrepareActionReply(args: {
             availabilityLine,
             "",
             shouldOpenCardReview
-              ? "Ho creato la voce in Archivio e ti apro la carta con la voce gia' dentro. Controlla e salva la bozza: non ho pubblicato nulla."
+              ? "Ho creato la voce in Archivio e ti apro la carta con la voce gia' dentro. Se e' una bozza interna la salvo gia'; non pubblico nulla."
               : kind === "create_archive_item"
               ? "Ti porto sulla scheda appena creata. Da li puoi controllarla o usarla in carta."
               : "Modifica applicata in Archivio. Se la voce e' collegata alla carta pubblica, prezzo e disponibilita' sono aggiornati; non ho pubblicato nuove carte.",
@@ -661,6 +661,7 @@ export async function handleMenuPrepareActionReply(args: {
                   ? menuReviewTarget({
                       destination: "public-card",
                       archiveItemId: updatedId,
+                      autoSaveDraft: "1",
                     })
                   : archiveItemsTarget({ edit: updatedId }),
               }
@@ -996,13 +997,14 @@ export async function handleMenuPrepareActionReply(args: {
           "",
           `Voce: ${itemLine(item)}.`,
           "",
-          "Ora controlla prezzo, descrizione e allergeni. Il prossimo click utile e' Salva bozza.",
+          "Se e' una bozza interna la salvo gia'. Se la carta e' pubblicata, controlla e usa Salva bozza: non pubblico nulla.",
         ].join("\n"),
         action: {
           type: "navigate",
           target: menuReviewTarget({
             destination: "public-card",
             archiveItemId: itemId,
+            autoSaveDraft: "1",
           }),
         },
         flowData: {
