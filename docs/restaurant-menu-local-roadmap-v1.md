@@ -807,18 +807,20 @@ Regole vive:
 21. `N.menu.local.items-library.1`: Archivio piatti / Archivio voci menu come base strutturale futura.
 22. `N.menu.local.archive.cleanup.1`: chiuso operativo V1 con archivio piatti piu leggibile, segnali doppioni e copy coerente con DB reale.
 23. `N.menu.local.archive.readiness-and-nora-read.1`: chiuso operativo V1 con lettura Nora read-only, modifica scheda archivio e checklist piu chiara.
-24. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
-25. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
-26. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
-27. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
-28. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
+24. `N.menu.local.archive.manage-and-use.1`: crea nuova voce direttamente in Archivio, aggiungi voce/blocco da Archivio alla carta, gestisci doppioni manualmente, nessun merge automatico, snapshot in carta e non legame live.
+25. `N.menu.local.nora.prepare-actions.1`: Nora prepara modifiche Menu/Archivio, propone cambi prezzo, allergeni, nascondi e aggiungi a carta, con conferma obbligatoria prima di scrivere.
+26. `N.menu.local.event-quote-bridge.1`: usa Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
+27. `N.menu.local.reorder-bridge.2`: collegamento menu -> ingredienti/listini/riordino con conferme operative.
+28. `N.menu.local.public.assets.1`: immagini/foto in standby fino a dopo Nora, preventivi e riordini.
+29. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
 
 ## Prossimo Step Consigliato
-- `N.menu.local.public.checklist.2`, se vogliamo decidere se prezzi/allergeni mancanti devono restare avvisi o diventare blocchi.
+- `N.menu.local.archive.manage-and-use.1`, per rendere l'Archivio piatti operativo: nuova voce diretta, uso in carta come snapshot e gestione manuale doppioni.
 - Aprire altri hardening PDF solo su casi reali nuovi, senza allargare il parser a tentativi generici.
 - Non dichiarare chiuso tutto il modulo Menu.
 - Non aprire ancora invio a tutti i reparti.
-- Non toccare Nora o assistant_v7 senza step dedicato.
+- Non aprire azioni Nora di scrittura prima di `N.menu.local.nora.prepare-actions.1`.
+- Tenere `N.menu.local.public.assets.1` in standby finche la scheda piatto non e davvero operativa.
 - Non aprire Menu Intelligence Layer come runtime finche non viene deciso uno step V2 dedicato.
 
 ## Vincoli Vivi

@@ -885,15 +885,16 @@ Regole future:
 Regola guida:
 `WePAX decide. Nora capisce. Il modello esterno rifinisce.`
 
-## Prossimi blocchi possibili
-1. `N.menu.local.import.guided-destination.1` - flusso guidato prudente dopo upload file.
-2. `N.menu.local.archive.cleanup.1` - chiuso operativo V1 con Archivio piatti piu leggibile e coerente con DB reale.
-3. `N.menu.local.archive.readiness-and-nora-read.1` - chiuso operativo V1 con lettura Nora read-only, checklist piu chiara e modifica controllata della scheda archivio.
-4. `N.menu.local.public.checklist.2` - valutare prezzi/allergeni come bloccanti.
-5. `N.menu.local.public.assets.1` - strategia immagini pubbliche piatti/cocktail/vini.
-6. `N.menu.local.nora.1` - Nora salva/modifica il Menu del Locale con conferma.
-7. `N.menu.local.intelligence_layer.1` - progettazione V2 futura.
-8. `N.menu.local.admin.usability.1` - alleggerire visivamente `/admin/menu`.
+## Pipeline operativa confermata
+1. `N.menu.local.archive.readiness-and-nora-read.1` - chiuso operativo V1: Nora legge l'Archivio piatti tenant-safe, checklist piu chiara, scheda dettaglio/modifica controllata, nessuna scrittura Nora e nessuna pubblicazione automatica.
+2. `N.menu.local.archive.manage-and-use.1` - prossimo step: crea nuova voce direttamente in Archivio, aggiungi voce o blocco da Archivio alla carta, gestisci doppioni manualmente, nessun merge automatico, aggiunta alla carta come snapshot e non come legame live.
+3. `N.menu.local.nora.prepare-actions.1` - Nora prepara modifiche Menu/Archivio, propone cambi prezzo, allergeni, nascondi e aggiungi a carta; conferma obbligatoria prima di scrivere; separazione netta tra leggere, proporre, confermare e applicare.
+4. `N.menu.local.event-quote-bridge.1` - usare Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
+5. `N.menu.local.reorder-bridge.2` - collegamento menu -> ingredienti/listini/riordino con conferme operative.
+6. `N.menu.local.public.assets.1` - in standby fino a dopo Nora, preventivi e riordini: immagini e foto hanno senso quando la scheda piatto e davvero operativa.
+
+Nota:
+- `N.menu.local.public.checklist.2` resta possibile, ma non guida la prossima sequenza finche il flusso Archivio/Nora/bridge non e consolidato.
 
 ## Fonti esterne riallineate
 Materiali storici consultati e da usare solo se coerenti con il repo reale:
