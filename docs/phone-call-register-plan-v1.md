@@ -1,0 +1,156 @@
+# Registro Telefonate / Nora Receptionist Telefonica V1
+
+## Contesto
+- Modulo futuro: Nora Receptionist Telefonica / Registro Telefonate.
+- Step corrente: `N.phone.step2.codex-audit-and-apply-plan.1`.
+- Stato: pacchetto Kimi letto, base non ancora applicata al repo reale.
+- Obiettivo V1: creare una base prudente per registrare chiamate, metadati, consenso, audio, trascrizione, intento rilevato, dati estratti, collegamenti prudenti e audit trail.
+
+Questo documento e canonico per il modulo telefonate. Non e un prompt runtime e non deve essere importato nel codice.
+
+## Regole stabili
+- tenant-safe;
+- fail-closed;
+- `restaurant_id` sempre obbligatorio lato DB e query;
+- nessun `restaurant_id` accettato dal client nelle API admin;
+- nessun cross-tenant leak;
+- deterministic-first;
+- nessuna creazione o modifica automatica di prenotazioni, clienti o eventi;
+- nessuna risposta telefonica Nora in questa fase;
+- nessun provider telefonico specifico in questa fase;
+- nessun URL audio esterno esposto alla UI;
+- audio accessibile solo tramite URL firmato server-side;
+- linguaggio UI/API da ristoratore, non da sviluppatore;
+- patch minima;
+- controllare sempre il repo reale prima di creare sistemi paralleli.
+
+## Pacchetti letti
+- `wepax-phone-step2.zip`: pacchetto principale con migration, tipi, helper server, webhook e API admin.
+- `wepax-phone-step2-real-repo-apply-v2.zip`: script prudente `scripts/apply-phone-to-real-repo.mjs`, usato solo come guida.
+- `wepax-phone-step2-real-repo-apply.zip`: storico, letto come riferimento ma non da usare.
+- File singoli nella cartella Kimi: usati solo per confronto, perche alcune versioni non coincidono con il pacchetto principale.
+
+## Esito audit repo reale
+
+### Supabase client
+Nel repo reale non esiste `createClient` in `@/lib/supabase/server`.
+
+Pattern reale:
+- `lib/supabase/server.ts` espone `supabaseServer()`;
+- `lib/supabaseAdmin.ts` espone `supabaseAdmin()`;
+- molte API admin usano client cookie-based per sessione utente e service role per query operative filtrate da `restaurant_id`.
+
+Decisione:
+- i file Kimi non vanno copiati senza adattare gli import;
+- gli helper DB del modulo telefono devono usare `supabaseAdmin()` per query operative server-side;
+- il contesto auth admin deve usare il pattern reale del progetto.
+
+### Membership tenant
+Il pacchetto Kimi assume `restaurant_staff(user_id, restaurant_id)`.
+
+Nel repo reale:
+- la tabella operativa e `restaurant_members`;
+- contiene `restaurant_id`, `auth_user_id`, `user_id`, `role`;
+- esiste anche funzione DB `public.is_restaurant_member(...)`, con patch che supportano `user_id` e `auth_user_id`.
+
+Decisione:
+- `restaurant_staff` non e il pattern corretto per il modulo telefono;
+- `getCurrentRestaurantId()` del pacchetto non e applicabile cosi com'e;
+- serve helper phone dedicato o riuso di un helper admin esistente, ma adattato a `restaurant_members`;
+- per scritture admin usare ruoli `owner`, `admin`, `manager`, coerente con Menu.
+
+### Tabelle referenziate
+Le tabelle richieste esistono nel repo:
+- `restaurants`;
+- `customers`;
+- `reservations`;
+- `event_inquiries`;
+- `restaurant_members`.
+
+Nota:
+- `restaurant_staff` non risulta tabella reale nelle migration;
+- le policy RLS del pacchetto devono essere riscritte.
+
+### set_updated_at
+`public.set_updated_at()` esiste gia in piu migration del repo.
+
+Decisione:
+- la migration condizionale `20260519180000_set_updated_at_conditional.sql` e tecnicamente prudente, ma non necessaria;
+- si puo evitare di aggiungerla se la migration telefonate usa la funzione gia esistente.
+
+### Signed URL storage
+Il repo usa gia URL firmati server-side per file privati in:
+- `app/api/admin/restaurant-files/download/route.ts`.
+
+Decisione:
+- `getSignedAudioUrl()` e valido come concetto;
+- va implementato con `supabaseAdmin()` e bucket privato configurabile;
+- `recording_external_url` non deve mai uscire dalle API admin.
+
+## Valutazione file pacchetto Step 2
+
+### Validi come base, ma da adattare
+- `types/phone-call.ts`: modello utile, ma contiene payload webhook con `restaurant_id`; ok per webhook, non per API admin.
+- `lib/phone/phone-call-intelligence.server.ts`: valido come deterministic-first; non chiama LLM e non crea dati automaticamente.
+- `lib/phone/phone-call-utils.ts`: valido come copy/label prudente.
+- `lib/phone/phone-call-db.server.ts`: valido come intenzione, ma import client e query vanno adattati.
+- `app/api/phone/webhook/call-ended/route.ts`: valido come flusso, ma va adattato al client reale e al service role.
+- `app/api/phone/webhook/transcription/route.ts`: valido come regola 404 se chiamata inesistente, ma va adattato al client reale.
+- `app/api/admin/phone-calls/route.ts`: valida come forma API, ma deve usare helper tenant reale.
+- `app/api/admin/phone-calls/[id]/route.ts`: valida come forma API, ma contiene placeholder `reviewed_by: null` e `created_by: null`.
+
+### Da modificare prima di applicare
+- `lib/phone/phone-call-context.server.ts`: usa `restaurant_staff`, quindi non e corretto per WePAX reale.
+- `supabase/migrations/20260519190000_phone_call_audits.sql`: le policy RLS usano `restaurant_staff`; vanno riscritte con `public.is_restaurant_member(...)` o `restaurant_members`.
+- tutti gli import `from '@/lib/supabase/server'` con `createClient`: non compatibili col repo reale.
+
+### Da non usare direttamente
+- `scripts/apply-phone-module.ts` del pacchetto Step 2.
+- `wepax-phone-step2-real-repo-apply.zip` v1.
+- script v2 come applicatore automatico, finche non e stato adattato ai pattern reali.
+
+## Piano di applicazione sicuro
+
+### N.phone.step2.integration-apply.1
+Applicare la base prudente Registro Telefonate.
+
+Azioni:
+- creare tipi `types/phone-call.ts` o path equivalente coerente col repo;
+- creare helper `lib/phone/*` adattati a `supabaseAdmin()` e `restaurant_members`;
+- creare migration unica per `phone_call_audits` e `phone_call_audit_events`;
+- usare policy RLS coerenti con `public.is_restaurant_member(...)`;
+- creare webhook `call-ended` idempotente;
+- creare webhook `transcription` che aggiorna solo chiamate esistenti;
+- creare API admin list/detail/patch tenant-safe;
+- non creare UI;
+- non creare runtime Nora telefonico;
+- non creare provider Twilio/SIP specifico;
+- non modificare clienti/prenotazioni/eventi automaticamente.
+
+Controlli:
+- typecheck;
+- lint;
+- verifica migration locale se ambiente disponibile;
+- test webhook call-ended 201 poi 200 con stesso provider/provider_call_id/restaurant_id;
+- test transcription 404 se manca la chiamata;
+- test API admin con sessione reale.
+
+## Stato applicazione
+- File codice applicati: nessuno.
+- File DB applicati: nessuno.
+- File UI applicati: nessuno.
+- Documento canonico aggiunto: `docs/phone-call-register-plan-v1.md`.
+
+Motivo:
+- il pacchetto e buono come base concettuale, ma non e sicuro copiarlo nel repo reale senza adattare auth, Supabase client e RLS.
+
+## Prossimo step consigliato
+`N.phone.step2.integration-apply.1`
+
+Applicazione manuale controllata dei file, usando il pacchetto Step 2 come sorgente ma riscrivendo:
+- contesto tenant;
+- client Supabase;
+- RLS migration;
+- placeholder `reviewed_by` / `created_by`.
+
+Solo dopo base verde si potra passare alla UI Registro Telefonate.
