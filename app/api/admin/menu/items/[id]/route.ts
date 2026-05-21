@@ -29,6 +29,7 @@ const ITEM_SELECT =
 
 const STATUS_SET = new Set<string>(RESTAURANT_MENU_ITEM_STATUSES);
 const AVAILABILITY_SET = new Set<string>(RESTAURANT_MENU_ITEM_AVAILABILITY_STATUSES);
+const PHOTO_MODE_SET = new Set(["none", "real", "enhanced", "illustrative"]);
 
 function numberOrNull(value: unknown) {
   if (value === null || value === "") return null;
@@ -135,6 +136,12 @@ function buildPatch(body: Record<string, unknown>, userId: string) {
     patch.availability_status = availability;
   }
 
+  if ("photoMode" in body || "photo_mode" in body) {
+    const photoMode = restaurantMenuAdminSafeText(body.photoMode ?? body.photo_mode, 40);
+    if (!PHOTO_MODE_SET.has(photoMode)) throw new Error("Stato foto non valido.");
+    patch.photo_mode = photoMode;
+  }
+
   return patch;
 }
 
@@ -152,6 +159,7 @@ function auditRows(args: {
     allergens_confirmed: "allergens_change",
     status: "publication_change",
     availability_status: "visibility_change",
+    photo_mode: "photo_mode_change",
   };
 
   for (const [field, action] of Object.entries(sensitiveFields)) {

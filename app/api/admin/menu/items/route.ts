@@ -33,6 +33,7 @@ const MENU_SELECT =
 const STATUS_SET = new Set<string>(RESTAURANT_MENU_ITEM_STATUSES);
 const AVAILABILITY_SET = new Set<string>(RESTAURANT_MENU_ITEM_AVAILABILITY_STATUSES);
 const KIND_SET = new Set<string>(RESTAURANT_MENU_ITEM_KINDS);
+const PHOTO_MODE_SET = new Set(["none", "real", "enhanced", "illustrative"]);
 const ARCHIVE_SYNC_SOURCE = "restaurant_menus.sections";
 
 function readLimit(value: unknown) {
@@ -49,6 +50,11 @@ function normalizeFilter(value: unknown, allowed: Set<string>) {
 function normalizeKind(value: unknown) {
   const text = restaurantMenuAdminSafeText(value, 40);
   return KIND_SET.has(text) ? text : "dish";
+}
+
+function normalizePhotoMode(value: unknown) {
+  const text = restaurantMenuAdminSafeText(value, 40);
+  return PHOTO_MODE_SET.has(text) ? text : "none";
 }
 
 function normalizeSearchQuery(value: unknown) {
@@ -427,7 +433,7 @@ export async function POST(req: NextRequest) {
         price_label: priceLabel,
         price_amount: priceAmountFromLabel(priceLabel),
         currency: "EUR",
-        photo_mode: "none",
+        photo_mode: normalizePhotoMode(body.photoMode ?? body.photo_mode),
         status: "to_review",
         availability_status: "available",
         created_by: userId,

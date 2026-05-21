@@ -34,6 +34,8 @@ type ItemResponse = {
   item?: RestaurantMenuArchiveItem | null;
 };
 
+type ArchivePhotoMode = RestaurantMenuArchiveItem["photoMode"];
+
 type ArchiveItemEditForm = {
   name: string;
   category: string;
@@ -41,6 +43,7 @@ type ArchiveItemEditForm = {
   priceLabel: string;
   status: RestaurantMenuItemStatus;
   availabilityStatus: RestaurantMenuItemAvailabilityStatus;
+  photoMode: ArchivePhotoMode;
   allergensConfirmed: RestaurantMenuAllergenMap;
 };
 
@@ -50,6 +53,7 @@ type ArchiveItemCreateForm = {
   kind: RestaurantMenuItemKind;
   descriptionCustomer: string;
   priceLabel: string;
+  photoMode: ArchivePhotoMode;
   allergensConfirmed: RestaurantMenuAllergenMap;
 };
 
@@ -98,12 +102,27 @@ const KIND_LABELS: Record<RestaurantMenuItemKind, string> = {
   other: "Altro",
 };
 
+const PHOTO_MODE_LABELS: Record<ArchivePhotoMode, string> = {
+  none: "Nessuna foto",
+  real: "Foto reale",
+  enhanced: "Foto migliorata",
+  illustrative: "Immagine illustrativa",
+};
+
+const PHOTO_MODE_HELP: Record<ArchivePhotoMode, string> = {
+  none: "Non mostrare immagini finche non c'e' una foto pronta.",
+  real: "Scatto reale del piatto servito dal locale.",
+  enhanced: "Foto reale ritoccata o migliorata, da controllare.",
+  illustrative: "Immagine indicativa: da usare solo se non crea aspettative sbagliate.",
+};
+
 const EMPTY_CREATE_FORM: ArchiveItemCreateForm = {
   name: "",
   category: "",
   kind: "dish",
   descriptionCustomer: "",
   priceLabel: "",
+  photoMode: "none",
   allergensConfirmed: {},
 };
 
@@ -321,6 +340,7 @@ export default function AdminMenuItemsPage() {
   const missingConfirmedAllergensCount = items.filter(
     (item) => confirmedAllergenLabels(item).length === 0,
   ).length;
+  const photoReadyCount = items.filter((item) => item.photoMode !== "none").length;
   const duplicateCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const item of items) {
@@ -378,6 +398,7 @@ export default function AdminMenuItemsPage() {
       priceLabel: priceLabel(item),
       status: item.status,
       availabilityStatus: item.availabilityStatus,
+      photoMode: item.photoMode,
       allergensConfirmed: { ...item.allergensConfirmed },
     });
     setEditError("");
@@ -426,6 +447,7 @@ export default function AdminMenuItemsPage() {
           priceLabel: editForm.priceLabel,
           status: editForm.status,
           availabilityStatus: editForm.availabilityStatus,
+          photoMode: editForm.photoMode,
           allergensConfirmed: editForm.allergensConfirmed,
         }),
       });
@@ -673,7 +695,7 @@ export default function AdminMenuItemsPage() {
             </div>
           </div>
 
-          <div className="mb-4 grid gap-3 md:grid-cols-3">
+          <div className="mb-4 grid gap-3 md:grid-cols-4">
             <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.08] p-4">
               <div className="text-2xl font-semibold text-amber-50">{reviewCount}</div>
               <div className="mt-1 text-sm text-amber-100/80">Da controllare</div>
@@ -688,7 +710,11 @@ export default function AdminMenuItemsPage() {
               </div>
               <div className="mt-1 text-sm text-stone-400">Allergeni da confermare</div>
             </div>
-            <div className="rounded-2xl border border-stone-700 bg-[#171714] p-4 md:col-span-3">
+            <div className="rounded-2xl border border-stone-700 bg-[#171714] p-4">
+              <div className="text-2xl font-semibold text-stone-50">{photoReadyCount}</div>
+              <div className="mt-1 text-sm text-stone-400">Con immagine indicata</div>
+            </div>
+            <div className="rounded-2xl border border-stone-700 bg-[#171714] p-4 md:col-span-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="text-2xl font-semibold text-stone-50">{duplicateItemsCount}</div>
@@ -831,6 +857,9 @@ export default function AdminMenuItemsPage() {
                             </span>
                             <span className="rounded-full bg-sky-200 px-3 py-1 text-xs font-bold text-sky-950">
                               {AVAILABILITY_LABELS[item.availabilityStatus]}
+                            </span>
+                            <span className="rounded-full bg-stone-900 px-3 py-1 text-xs font-bold text-stone-100 ring-1 ring-stone-700">
+                              {PHOTO_MODE_LABELS[item.photoMode]}
                             </span>
                             {price ? (
                               <span className="rounded-full bg-emerald-300 px-3 py-1 text-xs font-black text-emerald-950">
@@ -994,6 +1023,28 @@ export default function AdminMenuItemsPage() {
                 />
               </label>
               <label className="block text-sm font-semibold text-stone-200 md:col-span-2">
+                Foto della scheda
+                <select
+                  value={createForm.photoMode}
+                  onChange={(event) =>
+                    setCreateForm({
+                      ...createForm,
+                      photoMode: event.target.value as ArchivePhotoMode,
+                    })
+                  }
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm text-stone-50 outline-none focus:border-emerald-300"
+                >
+                  {Object.entries(PHOTO_MODE_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-2 block text-xs leading-5 text-stone-400">
+                  {PHOTO_MODE_HELP[createForm.photoMode]}
+                </span>
+              </label>
+              <label className="block text-sm font-semibold text-stone-200 md:col-span-2">
                 Descrizione per il cliente
                 <textarea
                   value={createForm.descriptionCustomer}
@@ -1155,6 +1206,28 @@ export default function AdminMenuItemsPage() {
                     </option>
                   ))}
                 </select>
+              </label>
+              <label className="block text-sm font-semibold text-stone-200 md:col-span-2">
+                Foto della scheda
+                <select
+                  value={editForm.photoMode}
+                  onChange={(event) =>
+                    setEditForm({
+                      ...editForm,
+                      photoMode: event.target.value as ArchivePhotoMode,
+                    })
+                  }
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm text-stone-50 outline-none focus:border-emerald-300"
+                >
+                  {Object.entries(PHOTO_MODE_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-2 block text-xs leading-5 text-stone-400">
+                  {PHOTO_MODE_HELP[editForm.photoMode]}
+                </span>
               </label>
             </div>
 

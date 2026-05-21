@@ -929,7 +929,7 @@ Regola guida:
 3. `N.menu.local.nora.prepare-actions.1` - chiuso operativo V1: Nora prepara modifiche Menu/Archivio, propone cambi prezzo, allergeni, nascondi e aggiungi a carta; conferma obbligatoria prima di scrivere; nessuna applicazione reale in questo step.
 4. `N.menu.local.event-quote-bridge.1` - chiuso operativo V1: usare Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
 5. `N.menu.local.reorder-bridge.2` - chiuso operativo V1: collegamento menu -> ingredienti/listini/riordino tramite candidati gia generati da carte/listini, lettura Nora tenant-safe, apertura Riordini per conferma manuale di articolo, quantita e reparto; nessun ordine automatico e nessun invio a fornitori.
-6. `N.menu.local.public.assets.1` - prossimo step possibile ma ancora prudente: immagini e foto hanno senso quando la scheda piatto e davvero operativa.
+6. `N.menu.local.public.assets.1` - chiuso operativo V1 prudente: Archivio piatti espone lo stato foto della scheda (`nessuna foto`, `foto reale`, `foto migliorata`, `immagine illustrativa`), salvato via API item detail; la carta pubblica continua a mostrare solo immagini gia presenti nelle sezioni della carta, senza upload strutturato nuovo, senza migration e senza promesse visive automatiche.
 
 Nota:
 - `N.menu.local.public.checklist.2` resta possibile, ma non guida la prossima sequenza finche il flusso Archivio/Nora/bridge non e consolidato.

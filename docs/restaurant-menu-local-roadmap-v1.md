@@ -857,15 +857,16 @@ Regole vive:
 25. `N.menu.local.nora.prepare-actions.1`: chiuso operativo V1; Nora prepara modifiche Menu/Archivio, propone cambi prezzo, allergeni, nascondi e aggiungi a carta, ma non applica scritture.
 26. `N.menu.local.event-quote-bridge.1`: chiuso operativo V1; usa Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
 27. `N.menu.local.reorder-bridge.2`: chiuso operativo V1; collegamento menu -> ingredienti/listini/riordino tramite candidati gia generati da carte/listini, Nora read-only e apertura Riordini per conferme operative su articolo, quantita e reparto; nessun ordine automatico e nessun invio a fornitori.
-28. `N.menu.local.public.assets.1`: prossimo step possibile ma ancora prudente; immagini/foto hanno senso solo quando la scheda piatto e davvero operativa.
+28. `N.menu.local.public.assets.1`: chiuso operativo V1 prudente; Archivio piatti espone lo stato foto della scheda (`nessuna foto`, `foto reale`, `foto migliorata`, `immagine illustrativa`), salvato via API item detail; la carta pubblica mostra solo immagini gia presenti nelle sezioni della carta, senza upload strutturato nuovo, senza migration e senza promesse visive automatiche.
 29. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
 
 ## Prossimo Step Consigliato
-- `N.menu.local.public.assets.1`, solo se si decide di aprire foto/immagini con scheda piatto operativa e senza promesse visive ingannevoli.
+- Definire il prossimo micro-step Menu solo dopo controlli verdi: possibili strade sono checklist pubblica V2, asset storage reale, oppure Menu Intelligence Layer V2, ma nessuna va aperta automaticamente.
 - Aprire altri hardening PDF solo su casi reali nuovi, senza allargare il parser a tentativi generici.
 - Non dichiarare chiuso tutto il modulo Menu.
 - Non aprire ancora invio a tutti i reparti.
 - Non trasformare il ponte Riordini in ordine automatico o invio a fornitori.
+- Non trasformare `photo_mode` in promessa visuale: senza immagine sicura nella carta pubblica non si mostra nulla al cliente.
 - Non aprire Menu Intelligence Layer come runtime finche non viene deciso uno step V2 dedicato.
 
 ## Vincoli Vivi
