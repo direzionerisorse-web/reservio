@@ -364,7 +364,7 @@ UX minima futura:
 ### 3b. N.menu.local.items-db.1
 Archivio voci multi-tenant vero.
 
-Stato: migration preparata, da applicare con push Supabase.
+Stato: migration applicata su Supabase remoto; archivio DB disponibile.
 
 Repo facts:
 - `restaurant_menus.sections` e il modello V1 reale della carta;
@@ -378,6 +378,13 @@ Migration:
 - crea `restaurant_menu_items`, `restaurant_menu_item_usages`, `restaurant_menu_item_audit_logs`;
 - include RLS tenant-first, indici, vincoli e commenti;
 - non applica backfill e non cambia il runtime Menu del Locale.
+
+Verifica 2026-05-21:
+- SQL remoto conferma `restaurant_menu_items`, `restaurant_menu_item_usages` e `restaurant_menu_item_audit_logs`;
+- `npx supabase migration list` conferma `202630012055` e `202630012056` allineate tra locale e remoto;
+- l'Archivio piatti usa DB dedicato reale, non solo una vista derivata da `restaurant_menus.sections`;
+- `restaurant_menus.sections` resta snapshot editoriale/pubblicabile;
+- i tipi Supabase generati non risultano ancora riallineati con queste tabelle, ma il runtime archivio non e bloccato.
 
 Integrazione da `WePAX_Modulo_Menu_Pipeline_V1.docx`:
 - A1 schema DB: gia coperto dal nuovo schema, ma con naming WePAX reale;
@@ -532,6 +539,20 @@ Confine:
 - non e ancora builder V2 completo;
 - non crea relazione live tra voce archivio e voce nella carta;
 - non sostituisce la futura UI con tipologie a sinistra e voci sotto ogni tipologia.
+
+### 3c. N.menu.local.archive.cleanup.1
+Archivio piatti piu leggibile.
+
+Stato: chiuso operativo V1.
+
+Comportamento:
+- la pagina spiega che l'archivio nasce dalle carte salvate e non cambia automaticamente la carta pubblica;
+- ricerca, filtri, contatori e categorie restano orientati al controllo operativo;
+- i possibili doppioni vengono segnalati come avvisi di lettura, senza cancellare o fondere dati;
+- `Aggiorna da carte` resta incremento controllato;
+- `Ricostruisci da carte` resta azione esplicita con conferma;
+- `Nuova voce` manuale resta collegata alla carta/review finche non esiste creazione diretta della scheda archivio;
+- nessun parser, DB, migration, API pubblica o dipendenza toccati.
 
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
@@ -766,15 +787,16 @@ Regole vive:
 19. `N.menu.local.review.final-usability-pass.1`: chiuso operativo V1 con review piu pulita, azioni principali in alto e riepilogo import chiuso.
 20. `N.menu.local.cards-list.cleanup.1`: chiuso operativo V1 con lista carte piu leggera, bozza neutra e pubblicata piu evidente.
 21. `N.menu.local.items-library.1`: Archivio piatti / Archivio voci menu come base strutturale futura.
-22. `N.menu.local.items-library.nora-read.1`: Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
-23. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
-24. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
-25. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
-26. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
-27. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
+22. `N.menu.local.archive.cleanup.1`: chiuso operativo V1 con archivio piatti piu leggibile, segnali doppioni e copy coerente con DB reale.
+23. `N.menu.local.items-library.nora-read.1`: Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
+24. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
+25. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
+26. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
+27. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
+28. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- `N.menu.local.items-library.1`, se vogliamo trasformare le voci menu in archivio riutilizzabile.
+- `N.menu.local.items-library.nora-read.1`, se vogliamo far leggere l'Archivio piatti a Nora in modo tenant-safe.
 - Aprire altri hardening PDF solo su casi reali nuovi, senza allargare il parser a tentativi generici.
 - Non dichiarare chiuso tutto il modulo Menu.
 - Non aprire ancora invio a tutti i reparti.

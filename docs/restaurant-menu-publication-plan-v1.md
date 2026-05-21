@@ -374,7 +374,7 @@ Regole future:
 ### 3b. N.menu.local.items-db.1
 Archivio voci multi-tenant vero.
 
-Stato: migration preparata, da applicare con push Supabase.
+Stato: migration applicata su Supabase remoto; archivio DB disponibile.
 
 Scelta:
 - `restaurant_menus.sections` resta lo snapshot della carta;
@@ -388,6 +388,13 @@ Migration:
 - solo DB schema/RLS;
 - nessuna API runtime ancora;
 - nessuna modifica alla pubblicazione esistente.
+
+Verifica 2026-05-21:
+- SQL remoto conferma `restaurant_menu_items`, `restaurant_menu_item_usages` e `restaurant_menu_item_audit_logs`;
+- `npx supabase migration list` conferma `202630012055` e `202630012056` allineate tra locale e remoto;
+- l'Archivio piatti usa quindi DB dedicato reale;
+- `restaurant_menus.sections` resta snapshot editoriale/pubblicabile;
+- i tipi Supabase generati non risultano ancora riallineati con queste tabelle, ma il runtime archivio non e bloccato.
 
 Allineamento Pipeline Menu V1:
 - `menu_cards` del documento storico corrisponde concettualmente a `restaurant_menus`;
@@ -484,6 +491,18 @@ Rifinitura carta vini:
 - l'Archivio deve mostrare una lettura pulita dei vini, senza duplicare abbinamento o cantina nella descrizione.
 - `Informazioni allergeni`, legende e condizioni sono contenuto informativo della carta, non prodotti da sincronizzare nell'Archivio piatti;
 - la ricostruzione archivio deve operare solo sulle voci collegate alle carte del tenant e restare fail-closed.
+
+### 3c. N.menu.local.archive.cleanup.1
+Archivio piatti piu leggibile.
+
+Stato: chiuso operativo V1.
+
+Risultato:
+- la pagina chiarisce che l'archivio e alimentato dalle carte salvate e non modifica automaticamente la carta pubblica;
+- ricerca, filtri e contatori aiutano a controllare voci, prezzi e allergeni;
+- i possibili doppioni vengono segnalati senza fondere o cancellare dati;
+- `Aggiorna da carte` e `Ricostruisci da carte` restano azioni distinte;
+- nessun parser, DB, migration, API pubblica o dipendenza toccati.
 
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
@@ -611,7 +630,7 @@ Regole future per Director:
 
 ## Prossimi Step Implementativi
 1. `N.menu.local.import.guided-destination.1` - flusso guidato prudente dopo upload file.
-2. `N.menu.local.items-library.1` - Archivio piatti / Archivio voci menu come base strutturale futura.
+2. `N.menu.local.archive.cleanup.1` - chiuso operativo V1 con Archivio piatti piu leggibile e coerente con DB reale.
 3. `N.menu.local.items-library.nora-read.1` - Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
 4. `N.menu.local.public.checklist.2` - valutare prezzi/allergeni come bloccanti.
 5. `N.menu.local.public.assets.1` - strategia immagini pubbliche piatti/cocktail/vini.

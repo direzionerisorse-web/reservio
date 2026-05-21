@@ -611,7 +611,7 @@ Output atteso dello step:
 ### 3b. N.menu.local.items-db.1
 Archivio voci multi-tenant vero.
 
-Stato: migration preparata, da applicare con push Supabase.
+Stato: migration applicata su Supabase remoto; archivio DB disponibile.
 
 Decisione tecnica proposta:
 - non riusare la vecchia tabella `menu_items`;
@@ -630,6 +630,13 @@ Migration:
 - crea solo schema, RLS, indici e commenti;
 - non cambia runtime pubblico;
 - non modifica `restaurant_menus.sections`.
+
+Verifica 2026-05-21:
+- SQL remoto conferma le tabelle `restaurant_menu_items`, `restaurant_menu_item_usages` e `restaurant_menu_item_audit_logs`;
+- `npx supabase migration list` mostra `202630012055` e `202630012056` presenti sia in locale sia in remoto;
+- l'Archivio piatti salva quindi nel DB dedicato, non solo nel JSON della carta;
+- `restaurant_menus.sections` resta lo snapshot della carta pubblicabile;
+- `lib/supabase/database.types.ts` non risulta ancora rigenerato con le nuove tabelle, ma le route archivio usano accesso Supabase non tipizzato e non sono bloccate da questo disallineamento.
 
 Integrazione da `WePAX_Modulo_Menu_Pipeline_V1.docx`:
 - non adottare i nomi generici `menu_cards/menu_items`: il repo reale usa `restaurant_menus` e `restaurant_menu_items`;
@@ -765,6 +772,22 @@ Regola:
 - aggiungere da archivio non aggiorna automaticamente il cliente finale;
 - la propagazione bidirezionale archivio/carte resta uno step futuro dedicato.
 
+### N.menu.local.archive.cleanup.1
+Pulizia operativa dell'Archivio piatti / voci.
+
+Obiettivo:
+- rendere chiaro che l'Archivio piatti e un archivio DB reale alimentato dalle carte salvate;
+- aiutare il ristoratore a cercare, filtrare, controllare prezzo/allergeni e riconoscere possibili doppioni;
+- non cancellare o fondere automaticamente voci simili;
+- mantenere distinto `Aggiorna da carte` da `Ricostruisci da carte`;
+- non promettere che la modifica dell'archivio aggiorni automaticamente la carta pubblica.
+
+Regole:
+- nessun parser, DB, migration, API pubblica o dipendenza in questo step;
+- niente cancellazioni automatiche;
+- i possibili doppioni sono solo segnali di lettura;
+- `Nuova voce` manuale resta collegata alla carta/review finche non esiste una creazione diretta della scheda archivio.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 
@@ -849,7 +872,7 @@ Regola guida:
 
 ## Prossimi blocchi possibili
 1. `N.menu.local.import.guided-destination.1` - flusso guidato prudente dopo upload file.
-2. `N.menu.local.items-library.1` - Archivio piatti / Archivio voci menu come base strutturale futura.
+2. `N.menu.local.archive.cleanup.1` - chiuso operativo V1 con Archivio piatti piu leggibile e coerente con DB reale.
 3. `N.menu.local.items-library.nora-read.1` - Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
 4. `N.menu.local.public.checklist.2` - valutare prezzi/allergeni come bloccanti.
 5. `N.menu.local.public.assets.1` - strategia immagini pubbliche piatti/cocktail/vini.

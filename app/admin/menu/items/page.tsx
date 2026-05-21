@@ -81,6 +81,24 @@ function priceLabel(item: RestaurantMenuArchiveItem) {
   return "";
 }
 
+function normalizeForArchiveKey(value: unknown) {
+  return String(value ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function duplicateKeyForItem(item: RestaurantMenuArchiveItem) {
+  return [
+    normalizeForArchiveKey(item.category),
+    normalizeForArchiveKey(item.name),
+    normalizeForArchiveKey(priceLabel(item)),
+  ].join("|");
+}
+
 function cleanWineText(value: unknown, max = 260) {
   return String(value ?? "")
     .split(String.fromCharCode(0))
@@ -240,6 +258,26 @@ export default function AdminMenuItemsPage() {
   const missingConfirmedAllergensCount = items.filter(
     (item) => confirmedAllergenLabels(item).length === 0,
   ).length;
+  const duplicateCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      const key = duplicateKeyForItem(item);
+      if (!key.replace(/\|/g, "")) continue;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return counts;
+  }, [items]);
+  const duplicateItemsCount = items.filter((item) => {
+    const key = duplicateKeyForItem(item);
+    return (duplicateCounts.get(key) || 0) > 1;
+  }).length;
+  const hasFilters = Boolean(selectedCategory || query.trim() || status);
+
+  function clearFilters() {
+    setSelectedCategory("");
+    setQuery("");
+    setStatus("");
+  }
 
   async function syncFromMenus() {
     if (!restaurantId || syncing) return;
@@ -337,6 +375,9 @@ export default function AdminMenuItemsPage() {
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-stone-50 md:text-4xl">
               Archivio piatti
             </h1>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-300">
+              Voci salvate nel DB dell'archivio, alimentate dalle carte del locale. Controllarle qui non cambia automaticamente la carta pubblica.
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -344,6 +385,7 @@ export default function AdminMenuItemsPage() {
               onClick={rebuildFromMenus}
               disabled={!restaurantId || syncing || rebuilding}
               className="inline-flex items-center gap-2 rounded-xl bg-amber-300/12 px-4 py-2.5 text-sm font-semibold text-amber-50 ring-1 ring-amber-300/30 hover:bg-amber-300/18 disabled:cursor-not-allowed disabled:opacity-60"
+              title="Archivia le voci generate dalle carte e le ricrea dalle carte salvate. Le carte non vengono modificate."
             >
               <RefreshCw className={`h-4 w-4 ${rebuilding ? "animate-spin" : ""}`} />
               {rebuilding ? "Ricostruisco..." : "Ricostruisci da carte"}
@@ -353,6 +395,7 @@ export default function AdminMenuItemsPage() {
               onClick={syncFromMenus}
               disabled={!restaurantId || syncing || rebuilding}
               className="inline-flex items-center gap-2 rounded-xl bg-[#242421] px-4 py-2.5 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b] disabled:cursor-not-allowed disabled:opacity-60"
+              title="Aggiunge all'archivio le voci delle carte salvate che non risultano ancora sincronizzate."
             >
               <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
               {syncing ? "Aggiorno..." : "Aggiorna da carte"}
@@ -361,7 +404,7 @@ export default function AdminMenuItemsPage() {
               href="/admin/menu/import-review?mode=manual"
               className="inline-flex rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
             >
-              Nuova voce
+              Nuova voce in carta
             </Link>
           </div>
         </div>
@@ -371,21 +414,21 @@ export default function AdminMenuItemsPage() {
             <div className="text-sm font-bold text-emerald-50">Come usare l'archivio</div>
             <div className="mt-3 grid gap-3 md:grid-cols-3">
               <div className="rounded-xl border border-emerald-300/15 bg-[#101a13] p-3">
-                <div className="text-sm font-bold text-emerald-50">1. Ricostruisci</div>
+                <div className="text-sm font-bold text-emerald-50">1. Aggiorna</div>
                 <p className="mt-1 text-xs leading-5 text-emerald-50/72">
-                  Usa le carte salvate per creare l'elenco riutilizzabile di piatti, vini, bevande e cocktail.
+                  Porta nell'archivio le voci delle carte salvate. Ricostruisci solo quando vuoi rifare la lettura da zero.
                 </p>
               </div>
               <div className="rounded-xl border border-emerald-300/15 bg-[#101a13] p-3">
                 <div className="text-sm font-bold text-emerald-50">2. Controlla</div>
                 <p className="mt-1 text-xs leading-5 text-emerald-50/72">
-                  Cerca le voci, correggi nomi e prezzi, e conferma gli allergeni prima di usarle nei menu.
+                  Cerca voci, prezzi mancanti, allergeni da confermare e possibili doppioni senza cancellare nulla.
                 </p>
               </div>
               <div className="rounded-xl border border-emerald-300/15 bg-[#101a13] p-3">
                 <div className="text-sm font-bold text-emerald-50">3. Riusa</div>
                 <p className="mt-1 text-xs leading-5 text-emerald-50/72">
-                  Dalla carta puoi aggiungere una voce singola o un blocco intero gia pronto.
+                  Dalla review della carta puoi aggiungere una voce singola o un blocco intero gia pronto.
                 </p>
               </div>
             </div>
@@ -406,9 +449,20 @@ export default function AdminMenuItemsPage() {
               </div>
               <div className="mt-1 text-sm text-stone-400">Allergeni da confermare</div>
             </div>
+            <div className="rounded-2xl border border-stone-700 bg-[#171714] p-4 md:col-span-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-2xl font-semibold text-stone-50">{duplicateItemsCount}</div>
+                  <div className="mt-1 text-sm text-stone-400">Possibili doppioni nei risultati</div>
+                </div>
+                <p className="max-w-2xl text-sm leading-6 text-stone-400">
+                  Li segnalo solo quando categoria, nome e prezzo coincidono. Nessuna voce viene unita o cancellata automaticamente.
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px]">
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_auto]">
             <label className="flex min-w-0 items-center gap-2 rounded-2xl border border-stone-700 bg-[#1b1b18] px-3 py-2 text-sm text-stone-100">
               <Search className="h-4 w-4 shrink-0 text-stone-500" />
               <input
@@ -429,8 +483,16 @@ export default function AdminMenuItemsPage() {
                 <option key={value} value={value}>
                   {label}
                 </option>
-              ))}
+                ))}
             </select>
+            <button
+              type="button"
+              onClick={clearFilters}
+              disabled={!hasFilters}
+              className="rounded-2xl bg-[#242421] px-4 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Pulisci filtri
+            </button>
           </div>
 
           {!restaurantId ? (
@@ -498,6 +560,7 @@ export default function AdminMenuItemsPage() {
                     const allergens = confirmedAllergenLabels(item);
                     const suggestedAllergens = suggestedAllergenLabels(item);
                     const display = normalizeWineArchiveText(item);
+                    const duplicateCount = duplicateCounts.get(duplicateKeyForItem(item)) || 0;
 
                     return (
                       <article
@@ -523,6 +586,11 @@ export default function AdminMenuItemsPage() {
                             {price ? (
                               <span className="rounded-full bg-emerald-300 px-3 py-1 text-xs font-black text-emerald-950">
                                 {price}
+                              </span>
+                            ) : null}
+                            {duplicateCount > 1 ? (
+                              <span className="rounded-full bg-violet-200 px-3 py-1 text-xs font-bold text-violet-950">
+                                Possibile doppione
                               </span>
                             ) : null}
                           </div>
