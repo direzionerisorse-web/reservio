@@ -585,6 +585,21 @@ Comportamento:
 - nessun doppione viene fuso, cancellato o unito automaticamente;
 - nessuna scrittura Nora, nessuna pubblicazione automatica, nessuna migration, nessun parser e nessuna dipendenza toccati.
 
+### 3f. N.menu.local.nora.prepare-actions.1
+Nora prepara modifiche Menu/Archivio senza scrivere.
+
+Stato: chiuso operativo V1.
+
+Comportamento:
+- Nora riconosce richieste operative su prezzo, allergeni, nascondi voce e aggiunta alla carta;
+- legge l'Archivio piatti da `restaurant_menu_items` con filtro tenant;
+- prepara una proposta sulla voce trovata e la espone in linguaggio da ristoratore;
+- se trova piu voci possibili, chiede chiarimento e non prepara modifiche ambigue;
+- se manca un dato, per esempio nuovo prezzo o allergene, chiede il valore prima della conferma;
+- una conferma utente viene riconosciuta ma non applica ancora la modifica;
+- in questo step Nora non scrive su DB, non pubblica, non nasconde, non cambia prezzi/allergeni e non aggiunge voci alle carte;
+- nessuna API pubblica, migration, parser, package o dipendenza toccati.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 
@@ -823,14 +838,14 @@ Regole vive:
 22. `N.menu.local.archive.cleanup.1`: chiuso operativo V1 con archivio piatti piu leggibile, segnali doppioni e copy coerente con DB reale.
 23. `N.menu.local.archive.readiness-and-nora-read.1`: chiuso operativo V1 con lettura Nora read-only, modifica scheda archivio e checklist piu chiara.
 24. `N.menu.local.archive.manage-and-use.1`: chiuso operativo V1 con nuova voce diretta in Archivio, uso in carta come snapshot e doppioni manuali.
-25. `N.menu.local.nora.prepare-actions.1`: prossimo step; Nora prepara modifiche Menu/Archivio, propone cambi prezzo, allergeni, nascondi e aggiungi a carta, con conferma obbligatoria prima di scrivere.
-26. `N.menu.local.event-quote-bridge.1`: usa Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
+25. `N.menu.local.nora.prepare-actions.1`: chiuso operativo V1; Nora prepara modifiche Menu/Archivio, propone cambi prezzo, allergeni, nascondi e aggiungi a carta, ma non applica scritture.
+26. `N.menu.local.event-quote-bridge.1`: prossimo step; usa Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
 27. `N.menu.local.reorder-bridge.2`: collegamento menu -> ingredienti/listini/riordino con conferme operative.
 28. `N.menu.local.public.assets.1`: immagini/foto in standby fino a dopo Nora, preventivi e riordini.
 29. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
 
 ## Prossimo Step Consigliato
-- `N.menu.local.nora.prepare-actions.1`, per far preparare a Nora modifiche Menu/Archivio senza scrivere finche il ristoratore non conferma.
+- `N.menu.local.event-quote-bridge.1`, per usare Archivio/Menu come base controllata di preventivi e menu evento senza scorciatoie tra moduli.
 - Aprire altri hardening PDF solo su casi reali nuovi, senza allargare il parser a tentativi generici.
 - Non dichiarare chiuso tutto il modulo Menu.
 - Non aprire ancora invio a tutti i reparti.
