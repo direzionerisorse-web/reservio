@@ -13,7 +13,9 @@ import {
 } from "@/lib/restaurant-menu/restaurant-menu-normalize";
 import {
   RESTAURANT_MENU_ITEM_AVAILABILITY_STATUSES,
+  RESTAURANT_MENU_ITEM_KINDS,
   RESTAURANT_MENU_ITEM_STATUSES,
+  normalizeRestaurantMenuAllergens,
   normalizeRestaurantMenuArchiveItem,
   type RestaurantMenuArchiveItemDbRow,
 } from "@/lib/restaurant-menu/restaurant-menu-items-normalize";
@@ -30,6 +32,7 @@ const MENU_SELECT =
 
 const STATUS_SET = new Set<string>(RESTAURANT_MENU_ITEM_STATUSES);
 const AVAILABILITY_SET = new Set<string>(RESTAURANT_MENU_ITEM_AVAILABILITY_STATUSES);
+const KIND_SET = new Set<string>(RESTAURANT_MENU_ITEM_KINDS);
 const ARCHIVE_SYNC_SOURCE = "restaurant_menus.sections";
 
 function readLimit(value: unknown) {
@@ -43,12 +46,34 @@ function normalizeFilter(value: unknown, allowed: Set<string>) {
   return allowed.has(text) ? text : "";
 }
 
+function normalizeKind(value: unknown) {
+  const text = restaurantMenuAdminSafeText(value, 40);
+  return KIND_SET.has(text) ? text : "dish";
+}
+
 function normalizeSearchQuery(value: unknown) {
   return restaurantMenuAdminSafeText(value, 120)
     .replace(/[%,()]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
+}
+
+function normalizeStringList(value: unknown, maxItems: number, maxText: number) {
+  const source = Array.isArray(value) ? value : [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+
+  for (const item of source) {
+    const text = restaurantMenuAdminSafeText(item, maxText);
+    const key = text.toLowerCase();
+    if (!text || seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length >= maxItems) break;
+  }
+
+  return out;
 }
 
 function normalizeForAllergen(value: unknown) {
@@ -352,6 +377,89 @@ export async function POST(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const action = restaurantMenuAdminSafeText(searchParams.get("action"), 80);
+
+    if (action === "create") {
+      const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Dati voce non validi.",
+            item: null,
+          },
+          { status: 400 },
+        );
+      }
+
+      const name = restaurantMenuAdminSafeText(body.name, 180);
+      if (!name) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Inserisci il nome della voce.",
+            item: null,
+          },
+          { status: 400 },
+        );
+      }
+
+      const priceLabel = restaurantMenuAdminSafeText(body.priceLabel ?? body.price_label, 80);
+      const row = {
+        restaurant_id: restaurantId,
+        name,
+        category: restaurantMenuAdminSafeText(body.category, 140),
+        kind: normalizeKind(body.kind),
+        description_customer: restaurantMenuAdminSafeText(
+          body.descriptionCustomer ?? body.description_customer,
+          800,
+        ),
+        description_internal: restaurantMenuAdminSafeText(
+          body.descriptionInternal ?? body.description_internal,
+          800,
+        ),
+        ingredients: normalizeStringList(body.ingredients, 80, 120),
+        allergens_suggested: normalizeRestaurantMenuAllergens(
+          body.allergensSuggested ?? body.allergens_suggested,
+        ),
+        allergens_confirmed: normalizeRestaurantMenuAllergens(
+          body.allergensConfirmed ?? body.allergens_confirmed,
+        ),
+        price_label: priceLabel,
+        price_amount: priceAmountFromLabel(priceLabel),
+        currency: "EUR",
+        photo_mode: "none",
+        status: "to_review",
+        availability_status: "available",
+        created_by: userId,
+        updated_by: userId,
+        meta: {
+          source: "manual_archive_entry",
+        },
+      };
+
+      const { data, error } = await supabase
+        .from("restaurant_menu_items")
+        .insert(row)
+        .select(ITEM_SELECT)
+        .single();
+
+      if (error || !data) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Voce archivio non creata.",
+            item: null,
+          },
+          { status: 500 },
+        );
+      }
+
+      return NextResponse.json({
+        ok: true,
+        message: "Voce creata in Archivio piatti.",
+        item: normalizeRestaurantMenuArchiveItem(data as RestaurantMenuArchiveItemDbRow),
+      });
+    }
 
     if (action !== "sync-from-menus" && action !== "rebuild-from-menus") {
       return NextResponse.json(

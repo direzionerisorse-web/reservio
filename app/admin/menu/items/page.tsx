@@ -2,13 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, RefreshCw, Search } from "lucide-react";
-import { RESTAURANT_MENU_ALLERGEN_CODES } from "@/lib/restaurant-menu/restaurant-menu-items-normalize";
+import { ArrowLeft, Plus, RefreshCw, Search } from "lucide-react";
+import {
+  RESTAURANT_MENU_ALLERGEN_CODES,
+  RESTAURANT_MENU_ITEM_KINDS,
+} from "@/lib/restaurant-menu/restaurant-menu-items-normalize";
 import type {
   RestaurantMenuAllergenCode,
   RestaurantMenuAllergenMap,
   RestaurantMenuArchiveItem,
   RestaurantMenuItemAvailabilityStatus,
+  RestaurantMenuItemKind,
   RestaurantMenuItemStatus,
 } from "@/lib/restaurant-menu/restaurant-menu-items-normalize";
 import { useRestaurantStore } from "@/lib/store";
@@ -26,6 +30,7 @@ type ItemsResponse = {
 type ItemResponse = {
   ok?: boolean;
   error?: string;
+  message?: string;
   item?: RestaurantMenuArchiveItem | null;
 };
 
@@ -36,6 +41,15 @@ type ArchiveItemEditForm = {
   priceLabel: string;
   status: RestaurantMenuItemStatus;
   availabilityStatus: RestaurantMenuItemAvailabilityStatus;
+  allergensConfirmed: RestaurantMenuAllergenMap;
+};
+
+type ArchiveItemCreateForm = {
+  name: string;
+  category: string;
+  kind: RestaurantMenuItemKind;
+  descriptionCustomer: string;
+  priceLabel: string;
   allergensConfirmed: RestaurantMenuAllergenMap;
 };
 
@@ -69,6 +83,28 @@ const AVAILABILITY_LABELS: Record<RestaurantMenuItemAvailabilityStatus, string> 
   unavailable: "Non disponibile",
   sold_out: "Terminata",
   seasonal: "Stagionale",
+};
+
+const KIND_LABELS: Record<RestaurantMenuItemKind, string> = {
+  dish: "Piatto",
+  drink: "Bevanda",
+  wine: "Vino",
+  cocktail: "Cocktail",
+  dessert: "Dolce",
+  service: "Servizio",
+  supplement: "Aggiunta",
+  info: "Informazione",
+  ingredient: "Ingrediente",
+  other: "Altro",
+};
+
+const EMPTY_CREATE_FORM: ArchiveItemCreateForm = {
+  name: "",
+  category: "",
+  kind: "dish",
+  descriptionCustomer: "",
+  priceLabel: "",
+  allergensConfirmed: {},
 };
 
 function confirmedAllergenLabels(item: RestaurantMenuArchiveItem) {
@@ -218,6 +254,11 @@ export default function AdminMenuItemsPage() {
   const [editForm, setEditForm] = useState<ArchiveItemEditForm | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState("");
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [createForm, setCreateForm] = useState<ArchiveItemCreateForm>(EMPTY_CREATE_FORM);
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [showDuplicateOnly, setShowDuplicateOnly] = useState(false);
 
   useEffect(() => {
     if (!restaurantId) return;
@@ -294,11 +335,38 @@ export default function AdminMenuItemsPage() {
     return (duplicateCounts.get(key) || 0) > 1;
   }).length;
   const hasFilters = Boolean(selectedCategory || query.trim() || status);
+  const displayedItems = showDuplicateOnly
+    ? items.filter((item) => (duplicateCounts.get(duplicateKeyForItem(item)) || 0) > 1)
+    : items;
 
   function clearFilters() {
     setSelectedCategory("");
     setQuery("");
     setStatus("");
+    setShowDuplicateOnly(false);
+  }
+
+  function openCreateForm() {
+    setCreateForm(EMPTY_CREATE_FORM);
+    setCreateError("");
+    setShowCreateForm(true);
+  }
+
+  function closeCreateForm() {
+    if (createBusy) return;
+    setShowCreateForm(false);
+    setCreateForm(EMPTY_CREATE_FORM);
+    setCreateError("");
+  }
+
+  function toggleCreateAllergen(code: RestaurantMenuAllergenCode) {
+    setCreateForm((current) => ({
+      ...current,
+      allergensConfirmed: {
+        ...current.allergensConfirmed,
+        [code]: !current.allergensConfirmed[code],
+      },
+    }));
   }
 
   function openEditItem(item: RestaurantMenuArchiveItem) {
@@ -381,6 +449,63 @@ export default function AdminMenuItemsPage() {
       setEditError(err instanceof Error ? err.message : "Voce non aggiornata.");
     } finally {
       setEditBusy(false);
+    }
+  }
+
+  async function createArchiveItem() {
+    if (!restaurantId || createBusy) return;
+
+    const name = createForm.name.trim();
+    if (!name) {
+      setCreateError("Inserisci il nome della voce.");
+      return;
+    }
+
+    setCreateBusy(true);
+    setCreateError("");
+    setNotice("");
+    setError("");
+
+    try {
+      const qp = new URLSearchParams();
+      qp.set("restaurantId", restaurantId);
+      qp.set("action", "create");
+
+      const res = await fetch(`/api/admin/menu/items?${qp.toString()}`, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "content-type": "application/json",
+          "x-restaurant-id": restaurantId,
+        },
+        body: JSON.stringify(createForm),
+      });
+      const payload = (await res.json().catch(() => null)) as ItemResponse | null;
+
+      if (!res.ok || payload?.ok === false || !payload?.item) {
+        throw new Error(payload?.error || "Voce archivio non creata.");
+      }
+
+      const createdItem = payload.item;
+      setItems((current) => [createdItem, ...current]);
+      if (createdItem.category) {
+        setCategories((current) =>
+          Array.from(new Set([createdItem.category, ...current])).sort((a, b) =>
+            a.localeCompare(b, "it"),
+          ),
+        );
+      }
+      setNotice(
+        payload.message ||
+          "Voce creata in Archivio piatti. Per mostrarla nella carta, aggiungila dalla review come copia da controllare.",
+      );
+      setShowCreateForm(false);
+      setCreateForm(EMPTY_CREATE_FORM);
+      setCreateError("");
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : "Voce archivio non creata.");
+    } finally {
+      setCreateBusy(false);
     }
   }
 
@@ -481,10 +606,19 @@ export default function AdminMenuItemsPage() {
               Archivio piatti
             </h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-300">
-              Voci salvate nel DB dell'archivio, alimentate dalle carte del locale. Controllarle qui non cambia automaticamente la carta pubblica.
+              Voci salvate nell'archivio del locale, alimentate dalle carte e dalle schede create a mano. Controllarle qui non cambia automaticamente la carta pubblica.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={openCreateForm}
+              disabled={!restaurantId}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Plus className="h-4 w-4" />
+              Nuova voce archivio
+            </button>
             <button
               type="button"
               onClick={rebuildFromMenus}
@@ -506,10 +640,10 @@ export default function AdminMenuItemsPage() {
               {syncing ? "Aggiorno..." : "Aggiorna da carte"}
             </button>
             <Link
-              href="/admin/menu/import-review?mode=manual"
-              className="inline-flex rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 hover:bg-emerald-200"
+              href="/admin/menu/import-review?saved=1&addBlock=1"
+              className="inline-flex rounded-xl bg-[#242421] px-4 py-2.5 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
             >
-              Nuova voce in carta
+              Usa in carta
             </Link>
           </div>
         </div>
@@ -531,9 +665,9 @@ export default function AdminMenuItemsPage() {
                 </p>
               </div>
               <div className="rounded-xl border border-emerald-300/15 bg-[#101a13] p-3">
-                <div className="text-sm font-bold text-emerald-50">3. Riusa</div>
+                <div className="text-sm font-bold text-emerald-50">3. Crea e riusa</div>
                 <p className="mt-1 text-xs leading-5 text-emerald-50/72">
-                  Dalla review della carta puoi aggiungere una voce singola o un blocco intero gia pronto.
+                  Crea una scheda nuova qui, poi dalla review aggiungi una voce singola o un blocco intero come copia da controllare.
                 </p>
               </div>
             </div>
@@ -563,6 +697,14 @@ export default function AdminMenuItemsPage() {
                 <p className="max-w-2xl text-sm leading-6 text-stone-400">
                   Li segnalo solo quando categoria, nome e prezzo coincidono. Nessuna voce viene unita o cancellata automaticamente.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setShowDuplicateOnly((value) => !value)}
+                  disabled={!duplicateItemsCount}
+                  className="rounded-xl bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {showDuplicateOnly ? "Mostra tutte" : "Controlla doppioni"}
+                </button>
               </div>
             </div>
           </div>
@@ -651,16 +793,18 @@ export default function AdminMenuItemsPage() {
             <section className="min-w-0">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="text-sm font-semibold text-stone-300">
-                  {loading ? "Carico..." : `${items.length} ${items.length === 1 ? "voce" : "voci"}`}
+                  {loading
+                    ? "Carico..."
+                    : `${displayedItems.length} ${displayedItems.length === 1 ? "voce" : "voci"}`}
                 </div>
                 <div className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-500">
-                  Lettura archivio
+                  {showDuplicateOnly ? "Possibili doppioni" : "Lettura archivio"}
                 </div>
               </div>
 
-              {items.length ? (
+              {displayedItems.length ? (
                 <div className="grid gap-3">
-                  {items.map((item) => {
+                  {displayedItems.map((item) => {
                     const price = priceLabel(item);
                     const allergens = confirmedAllergenLabels(item);
                     const suggestedAllergens = suggestedAllergenLabels(item);
@@ -757,13 +901,156 @@ export default function AdminMenuItemsPage() {
                 </div>
               ) : (
                 <div className="rounded-2xl border border-dashed border-stone-700 bg-[#171714] p-5 text-sm leading-6 text-stone-400">
-                  {loading ? "Caricamento archivio..." : "Nessuna voce in archivio."}
+                  {loading
+                    ? "Caricamento archivio..."
+                    : showDuplicateOnly
+                      ? "Nessun doppione nei risultati."
+                      : "Nessuna voce in archivio."}
                 </div>
               )}
             </section>
           </div>
         </section>
       </div>
+
+      {showCreateForm ? (
+        <div className="fixed inset-0 z-50 flex items-end bg-black/70 px-4 py-4 md:items-center md:justify-center">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-stone-700 bg-[#151512] p-5 shadow-2xl">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-200/70">
+                  Archivio piatti
+                </div>
+                <h2 className="mt-1 text-2xl font-semibold text-stone-50">Nuova voce archivio</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-300">
+                  Crea una scheda riutilizzabile. Non entra nella carta pubblica finche non la aggiungi dalla review.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeCreateForm}
+                disabled={createBusy}
+                className="rounded-xl bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Chiudi
+              </button>
+            </div>
+
+            {createError ? (
+              <div className="mt-4 rounded-2xl border border-rose-300/20 bg-rose-300/[0.08] p-4 text-sm leading-6 text-rose-50">
+                {createError}
+              </div>
+            ) : null}
+
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="block text-sm font-semibold text-stone-200">
+                Nome voce
+                <input
+                  value={createForm.name}
+                  onChange={(event) => setCreateForm({ ...createForm, name: event.target.value })}
+                  placeholder="Es. Margherita"
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm text-stone-50 outline-none placeholder:text-stone-500 focus:border-emerald-300"
+                />
+              </label>
+              <label className="block text-sm font-semibold text-stone-200">
+                Categoria
+                <input
+                  value={createForm.category}
+                  onChange={(event) =>
+                    setCreateForm({ ...createForm, category: event.target.value })
+                  }
+                  placeholder="Es. Pizze"
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm text-stone-50 outline-none placeholder:text-stone-500 focus:border-emerald-300"
+                />
+              </label>
+              <label className="block text-sm font-semibold text-stone-200">
+                Tipo voce
+                <select
+                  value={createForm.kind}
+                  onChange={(event) =>
+                    setCreateForm({
+                      ...createForm,
+                      kind: event.target.value as RestaurantMenuItemKind,
+                    })
+                  }
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm text-stone-50 outline-none focus:border-emerald-300"
+                >
+                  {RESTAURANT_MENU_ITEM_KINDS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {KIND_LABELS[kind]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm font-semibold text-stone-200">
+                Prezzo
+                <input
+                  value={createForm.priceLabel}
+                  onChange={(event) =>
+                    setCreateForm({ ...createForm, priceLabel: event.target.value })
+                  }
+                  placeholder="es. 12,00 euro"
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm text-stone-50 outline-none placeholder:text-stone-500 focus:border-emerald-300"
+                />
+              </label>
+              <label className="block text-sm font-semibold text-stone-200 md:col-span-2">
+                Descrizione per il cliente
+                <textarea
+                  value={createForm.descriptionCustomer}
+                  onChange={(event) =>
+                    setCreateForm({ ...createForm, descriptionCustomer: event.target.value })
+                  }
+                  rows={4}
+                  placeholder="Ingredienti o descrizione breve da controllare prima della pubblicazione."
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm leading-6 text-stone-50 outline-none placeholder:text-stone-500 focus:border-emerald-300"
+                />
+              </label>
+            </div>
+
+            <div className="mt-5">
+              <div className="text-sm font-semibold text-stone-200">Allergeni confermati</div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {RESTAURANT_MENU_ALLERGEN_CODES.map((code) => {
+                  const selected = createForm.allergensConfirmed[code] === true;
+                  return (
+                    <button
+                      key={`create:${code}`}
+                      type="button"
+                      onClick={() => toggleCreateAllergen(code)}
+                      className={`rounded-full px-3 py-2 text-xs font-bold ring-1 ${
+                        selected
+                          ? "bg-amber-100 text-amber-950 ring-amber-100"
+                          : "bg-[#242421] text-stone-200 ring-stone-700 hover:bg-[#302f2b]"
+                      }`}
+                    >
+                      {ALLERGEN_LABELS[code]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeCreateForm}
+                disabled={createBusy}
+                className="rounded-xl bg-[#242421] px-4 py-2.5 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                onClick={createArchiveItem}
+                disabled={createBusy || !createForm.name.trim()}
+                className="rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {createBusy ? "Creo..." : "Crea in archivio"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {editingItem && editForm ? (
         <div className="fixed inset-0 z-50 flex items-end bg-black/70 px-4 py-4 md:items-center md:justify-center">

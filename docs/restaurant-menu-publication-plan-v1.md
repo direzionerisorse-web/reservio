@@ -519,6 +519,21 @@ Risultato:
 - la modifica usa l'endpoint esistente `PATCH /api/admin/menu/items/[id]` e non aggiorna automaticamente le carte salvate o il menu pubblico;
 - nessuna migration, nessun parser, nessuna API pubblica e nessuna dipendenza toccati.
 
+### 3e. N.menu.local.archive.manage-and-use.1
+Archivio piatti operativo per creazione manuale e riuso controllato.
+
+Stato: chiuso operativo V1.
+
+Risultato:
+- si puo creare una nuova voce direttamente in Archivio piatti da `/admin/menu/items`;
+- la voce nuova resta `Da controllare` e non viene pubblicata o aggiunta a una carta automaticamente;
+- dalla pagina Archivio si entra nella review con `Usa in carta`;
+- nella review, voce singola e blocco da Archivio vengono copiati dentro `restaurant_menus.sections` come snapshot;
+- non esiste legame live tra scheda archivio e carta salvata;
+- i possibili doppioni sono filtrabili per controllo manuale;
+- nessun doppione viene fuso, cancellato o unito automaticamente;
+- nessuna azione Nora di scrittura, nessuna pubblicazione automatica, nessuna migration, nessun parser e nessuna dipendenza toccati.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 
@@ -647,8 +662,8 @@ Regole future per Director:
 
 ## Pipeline Operativa Confermata
 1. `N.menu.local.archive.readiness-and-nora-read.1` - chiuso operativo V1: Nora legge l'Archivio piatti tenant-safe, checklist piu chiara, scheda dettaglio/modifica controllata, nessuna scrittura Nora e nessuna pubblicazione automatica.
-2. `N.menu.local.archive.manage-and-use.1` - prossimo step: crea nuova voce direttamente in Archivio, aggiungi voce o blocco da Archivio alla carta, gestisci doppioni manualmente, nessun merge automatico, aggiunta alla carta come snapshot e non come legame live.
-3. `N.menu.local.nora.prepare-actions.1` - Nora prepara modifiche Menu/Archivio, propone cambi prezzo, allergeni, nascondi e aggiungi a carta; conferma obbligatoria prima di scrivere; separazione netta tra leggere, proporre, confermare e applicare.
+2. `N.menu.local.archive.manage-and-use.1` - chiuso operativo V1: crea nuova voce direttamente in Archivio, aggiungi voce o blocco da Archivio alla carta, gestisci doppioni manualmente, nessun merge automatico, aggiunta alla carta come snapshot e non come legame live.
+3. `N.menu.local.nora.prepare-actions.1` - prossimo step: Nora prepara modifiche Menu/Archivio, propone cambi prezzo, allergeni, nascondi e aggiungi a carta; conferma obbligatoria prima di scrivere; separazione netta tra leggere, proporre, confermare e applicare.
 4. `N.menu.local.event-quote-bridge.1` - usare Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
 5. `N.menu.local.reorder-bridge.2` - collegamento menu -> ingredienti/listini/riordino con conferme operative.
 6. `N.menu.local.public.assets.1` - in standby fino a dopo Nora, preventivi e riordini: immagini e foto hanno senso quando la scheda piatto e davvero operativa.
