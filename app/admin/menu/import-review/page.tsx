@@ -957,6 +957,57 @@ export default function RestaurantMenuImportReviewPage() {
     [restaurantId],
   );
 
+  const runPublicationCheckForDraft = useCallback(
+    async (nextDraft: MenuDraft, leadMessage: string) => {
+      if (!restaurantId || !nextDraft.id) return null;
+
+      try {
+        const res = await fetch(
+          `/api/admin/menu/${encodeURIComponent(nextDraft.id)}/publication/check`,
+          {
+            method: "POST",
+            cache: "no-store",
+            headers: { "x-restaurant-id": restaurantId },
+          },
+        );
+        const payload = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          menu?: unknown;
+          canPublish?: boolean;
+          blockers?: string[];
+          warnings?: string[];
+        } | null;
+
+        if (!res.ok || payload?.ok === false || !payload?.menu) {
+          throw new Error(payload?.error || "Controllo pubblicazione non riuscito.");
+        }
+
+        const checkedDraft = normalizeRestaurantMenuDraft(payload.menu);
+        if (!checkedDraft?.id) throw new Error("Controllo fatto, ma carta non leggibile.");
+
+        window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(checkedDraft));
+        setDraft(checkedDraft);
+
+        const blockers = Array.isArray(payload.blockers) ? payload.blockers.length : 0;
+        const warnings = Array.isArray(payload.warnings) ? payload.warnings.length : 0;
+        const statusLine = payload.canPublish
+          ? "La carta puo essere preparata per la pubblicazione."
+          : blockers
+            ? `${blockers} punti da sistemare prima del cliente.`
+            : `${warnings} controlli consigliati prima del cliente.`;
+        setPublishMessage(`${leadMessage} ${statusLine}`);
+        return checkedDraft;
+      } catch (error) {
+        setPublishMessage(
+          error instanceof Error ? error.message : "Controllo pubblicazione non riuscito.",
+        );
+        return null;
+      }
+    },
+    [restaurantId],
+  );
+
   useEffect(() => {
     let cancelled = false;
     const search = new URLSearchParams(window.location.search);
@@ -1012,6 +1063,12 @@ export default function RestaurantMenuImportReviewPage() {
         nextDraft,
         `${archiveItem.name} e' gia' nella bozza salvata. Controlla la riga, poi puoi preparare la pubblicazione.`,
       );
+      if (savedDraft) {
+        await runPublicationCheckForDraft(
+          savedDraft,
+          `${archiveItem.name} e' gia' nella bozza salvata.`,
+        );
+      }
       return Boolean(savedDraft);
     }
 
@@ -1157,7 +1214,7 @@ export default function RestaurantMenuImportReviewPage() {
     return () => {
       cancelled = true;
     };
-  }, [restaurantId, saveDraftToServer]);
+  }, [restaurantId, saveDraftToServer, runPublicationCheckForDraft]);
 
   useEffect(() => {
     if (!restaurantId || !addSectionId || editingItem) {

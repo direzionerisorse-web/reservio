@@ -703,6 +703,8 @@ Regole future per Director:
 10. `N.menu.local.nora.add-archive-item-to-card.1` - chiuso operativo V1: Nora aggiunge una voce Archivio alla review della carta come copia da controllare; se non la trova, apre prima la creazione Archivio e dopo conferma puo proseguire verso la review. Nessun salvataggio carta o pubblicazione automatica.
 11. `N.menu.local.nora.reduce-menu-action-friction.1` - chiuso operativo V1: meno passaggi e meno testo procedurale nelle azioni Menu; Nora apre subito la schermata utile e indica il prossimo click, mantenendo conferme obbligatorie per dati sensibili e pubblicazione.
 12. `N.menu.local.nora.save-draft-after-card-insert.1` - chiuso operativo V1: l'inserimento Nora di una voce Archivio in una carta non pubblicata salva gia la bozza interna; sulle carte pubblicate resta necessario controllo manuale per non cambiare il cliente senza conferma. Nessuna pubblicazione automatica.
+13. `N.system.nora-director.operational-autonomy-foundation.1` - chiuso canonico: Nora esegue, Director governa, il ristoratore decide il livello di autonomia; le azioni interne sicure possono essere automatiche, le azioni sensibili richiedono conferma o permesso esplicito.
+14. `N.menu.local.nora.autonomous-draft-and-publication-flow.1` - chiuso operativo V1 prudente: dopo salvataggio automatico di una bozza Menu non pubblicata, Nora fa partire il controllo pubblicazione e mostra subito cosa manca; pubblicazione sempre manuale/confermata.
 
 Nota:
 - `N.menu.local.public.checklist.2` resta possibile, ma non guida la prossima sequenza finche il flusso Archivio/Nora/bridge non e consolidato.

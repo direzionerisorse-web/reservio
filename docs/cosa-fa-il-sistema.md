@@ -300,6 +300,7 @@ Cosa succede nella pratica:
 - quando il ristoratore chiede di aggiungere una voce alla carta, Nora cerca prima in Archivio e apre la review con quella voce gia inserita come copia da controllare;
 - se la voce non esiste in Archivio, Nora apre prima la nuova scheda precompilata e, dopo conferma, puo portarla nella carta come copia da salvare;
 - se la carta e una bozza interna, Nora puo far salvare automaticamente la bozza dopo aver inserito la voce nella review;
+- dopo il salvataggio automatico, Nora puo lanciare il controllo pubblicazione e dire subito cosa manca prima del cliente;
 - se la carta e gia pubblicata, Nora non autosalva modifiche che potrebbero cambiare cio che vede il cliente: lascia il controllo al ristoratore;
 - il ristoratore controlla la scheda nella pagina reale e poi puo confermare a Nora o salvare manualmente;
 - dopo una creazione confermata, Nora riapre la scheda appena creata per il controllo finale.
@@ -595,9 +596,47 @@ Cosa puo aiutare a fare:
 - aiutare su eventi, riordini, HACCP, staff e documenti;
 - rispondere con linguaggio pratico, non tecnico.
 
+Cosa Nora puo fare in autonomia quando e sicuro:
+- aprire la pagina giusta;
+- compilare una bozza;
+- salvare bozze interne non pubbliche;
+- preparare controlli, briefing, debrief, bozze evento, bozze riordino e messaggi non inviati;
+- lanciare checklist interne e indicare il prossimo passo utile.
+
+Cosa richiede conferma o permesso:
+- pubblicare contenuti al cliente;
+- cambiare prezzi;
+- confermare allergeni;
+- nascondere o riattivare prodotti visibili;
+- inviare messaggi fuori WePAX;
+- creare preventivi ufficiali;
+- modificare prenotazioni delicate;
+- cancellare o archiviare dati importanti.
+
 Regola importante:
 Nora non deve dire che ha salvato, inviato o ricordato qualcosa se il sistema non lo ha confermato davvero.
 
+## Director
+
+Director e la regia di controllo del sistema.
+
+Cosa serve al ristoratore:
+- leggere priorita e rischi;
+- capire cosa sta succedendo nel locale;
+- ricevere spiegazioni sulle azioni importanti;
+- distinguere cosa Nora ha fatto da cosa resta da confermare;
+- governare nel tempo i livelli di autonomia.
+
+Cosa puo fare:
+- osservare segnali di servizio, menu, staff, eventi, clienti e riordini;
+- proporre prossime mosse;
+- evidenziare rischi o anomalie;
+- aiutare il titolare a decidere dove automatizzare e dove mantenere conferma manuale;
+- preparare spiegazioni chiare per titolare, staff, finanziatori o consulenti.
+
+Formula guida:
+`Nora esegue. Director governa. Il ristoratore decide il livello di autonomia.`
+
 ## Come spiegare WePAX in una frase
 
-WePAX non e solo un gestionale di prenotazioni o un QR menu: e un sistema operativo per il ristorante, dove menu, sala, eventi, riordini, clienti e Nora lavorano insieme, con conferme quando l'azione tocca il cliente, il prezzo, gli allergeni o la disponibilita.
+WePAX non e solo un gestionale di prenotazioni o un QR menu: e un sistema operativo per il ristorante, dove menu, sala, eventi, riordini, clienti, Nora e Director lavorano insieme, con autonomia sulle azioni sicure e conferme quando l'azione tocca il cliente, il prezzo, gli allergeni o la disponibilita.

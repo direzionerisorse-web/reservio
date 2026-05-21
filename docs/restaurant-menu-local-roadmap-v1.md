@@ -864,7 +864,9 @@ Regole vive:
 32. `N.menu.local.nora.add-archive-item-to-card.1`: chiuso operativo V1; Nora cerca una voce in Archivio e apre la review della carta con la voce gia aggiunta come snapshot da controllare; se manca, prepara prima la creazione Archivio e poi il passaggio in carta. Nessun salvataggio carta o pubblicazione automatica.
 33. `N.menu.local.nora.reduce-menu-action-friction.1`: chiuso operativo V1; Nora riduce testo e passaggi nelle azioni Menu, apre subito la schermata corretta quando e sicuro e indica un prossimo click utile, mantenendo conferme su prezzo, allergeni, visibilita, disponibilita e pubblicazione.
 34. `N.menu.local.nora.save-draft-after-card-insert.1`: chiuso operativo V1; se Nora inserisce una voce Archivio in una carta non pubblicata, la bozza viene salvata automaticamente come passaggio interno; sulle carte pubblicate non autosalva per proteggere cio che vede il cliente.
-35. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
+35. `N.system.nora-director.operational-autonomy-foundation.1`: chiuso canonico; Nora esegue, Director governa, il ristoratore decide il livello di autonomia, con azioni interne automatiche, conferme rapide su dati sensibili e permessi futuri per autonomia avanzata.
+36. `N.menu.local.nora.autonomous-draft-and-publication-flow.1`: chiuso operativo V1 prudente; dopo inserimento Nora e salvataggio automatico della bozza non pubblicata, la review lancia il controllo pubblicazione e mostra cosa manca, senza pubblicare.
+37. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
 
 ## Prossimo Step Consigliato
 - Definire il prossimo micro-step Menu solo dopo controlli verdi: possibili strade sono checklist pubblica V2, asset storage reale, oppure Menu Intelligence Layer V2, ma nessuna va aperta automaticamente.
