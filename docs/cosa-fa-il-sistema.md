@@ -206,6 +206,36 @@ Regole importanti:
 - una voce aggiunta dall'Archivio entra in carta come copia da controllare, non come legame live di modifica testo.
 - il salvataggio automatico guidato da Nora resta interno: non pubblica la carta e non rende visibile una nuova voce al cliente.
 
+### Archivio piatti e disponibilita
+
+L'Archivio piatti contiene le schede riutilizzabili di piatti, bevande, vini e voci del locale.
+
+Cosa puo fare il ristoratore:
+- cercare una voce;
+- aprire e modificare la scheda;
+- controllare prezzo, descrizione, allergeni, stato e disponibilita;
+- creare una nuova voce;
+- usare una voce o un blocco nella carta come copia da controllare.
+
+Cosa puo chiedere a Nora:
+- "Nora, segna la bistecca terminata";
+- "Nora, rimetti disponibile la margherita";
+- "Nora, nascondi il tiramisu dalla carta";
+- "Nora, metti il vino X non disponibile per stasera".
+
+Cosa fa Nora adesso:
+- capisce anche frasi operative senza dire per forza "menu" o "archivio";
+- cerca la voce nell'Archivio del locale attivo;
+- prepara la modifica di disponibilita o visibilita;
+- chiede conferma breve;
+- dopo conferma, aggiorna davvero la scheda archivio e registra audit;
+- non pubblica automaticamente una nuova carta.
+
+Regole importanti:
+- se trova piu voci possibili, Nora chiede quale usare;
+- se non trova la voce, chiede il nome preciso o apre la creazione voce;
+- una richiesta temporanea come "per stasera" cambia lo stato adesso, ma il ripristino automatico richiede un comando successivo o uno scheduler dedicato.
+
 ### Carta pubblica cliente
 
 La carta pubblica e la pagina che puo essere aperta dal cliente con link o QR.

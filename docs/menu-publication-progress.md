@@ -826,6 +826,19 @@ Decisioni:
 - se arriva una conferma, Nora registra che la conferma e ricevuta ma non applica ancora la modifica;
 - nessuna API pubblica, migration, parser, package o pubblicazione automatica toccati.
 
+### N.menu.local.availability.do-first.1
+Nora intercetta disponibilita e visibilita Menu/Archivio in linguaggio da servizio.
+
+Decisioni:
+- Nora capisce frasi come "bistecca terminata", "rimetti disponibile la margherita" o "nascondi il tiramisu" anche se il ristoratore non cita menu, carta o archivio;
+- Nora cerca la voce in `restaurant_menu_items` con filtro `restaurant_id`;
+- se trova una sola voce sicura, prepara la modifica `availability_status`/`status` e chiede conferma;
+- dopo conferma, applica davvero la modifica in Archivio e scrive audit tramite il flusso gia esistente;
+- se trova piu candidate, chiede quale usare invece di aggiornare una voce ambigua;
+- se non trova la voce, chiede il nome preciso o rimanda alla creazione voce;
+- richieste temporanee come "per stasera" o "fino a domani" vengono dichiarate correttamente: lo stato cambia subito, ma il ripristino automatico richiede comando successivo o scheduler dedicato;
+- nessuna nuova migration, nessun parser PDF, nessuna pubblicazione automatica e nessuna dipendenza toccati.
+
 ### N.menu.local.event-quote-bridge.1
 Archivio/Menu del Locale come base controllata per preventivi e menu evento.
 

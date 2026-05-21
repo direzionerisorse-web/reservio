@@ -600,6 +600,21 @@ Comportamento:
 - in questo step Nora non scrive su DB, non pubblica, non nasconde, non cambia prezzi/allergeni e non aggiunge voci alle carte;
 - nessuna API pubblica, migration, parser, package o dipendenza toccati.
 
+### 3f-bis. N.menu.local.availability.do-first.1
+Nora gestisce disponibilita e visibilita con linguaggio da servizio.
+
+Stato: chiuso operativo V1.
+
+Comportamento:
+- Nora intercetta frasi naturali come "bistecca terminata", "rimetti disponibile la margherita", "nascondi il tiramisu";
+- non serve citare menu, carta o archivio quando la disponibilita e chiara;
+- cerca la voce in `restaurant_menu_items` del locale attivo;
+- se la voce e unica, prepara una proposta e chiede conferma;
+- dopo conferma, aggiorna davvero `availability_status`/`status` e mantiene audit;
+- se la voce e ambigua, chiede quale usare;
+- se la voce non esiste, chiede nome preciso o rimanda alla creazione voce;
+- non pubblica automaticamente carte e non programma ancora riattivazioni temporanee automatiche.
+
 ### 3g. N.menu.local.event-quote-bridge.1
 Archivio/Menu come base controllata per preventivi e menu evento.
 

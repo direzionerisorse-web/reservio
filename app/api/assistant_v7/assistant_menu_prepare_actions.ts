@@ -149,6 +149,7 @@ function detectPreparedActionKind(message: string): PreparedActionKind | null {
 function shouldHandleMenuPreparedAction(message: string) {
   const text = normalizeText(message);
   if (!text) return false;
+  const kind = detectPreparedActionKind(message);
   const domain = hasAny(text, [
     "archivio",
     "piatto",
@@ -165,7 +166,14 @@ function shouldHandleMenuPreparedAction(message: string) {
     "dessert",
   ]);
 
-  return domain && detectPreparedActionKind(message) !== null;
+  if (domain && kind !== null) return true;
+
+  if (kind === "set_availability" || kind === "hide_item") {
+    const hint = searchHint(message);
+    return hint.length >= 3;
+  }
+
+  return false;
 }
 
 function extractPrice(message: string) {
@@ -221,6 +229,7 @@ function searchHint(message: string) {
     "aggiorna",
     "metti",
     "porta",
+    "segna",
     "aggiungi",
     "allergene",
     "allergeni",
@@ -236,6 +245,14 @@ function searchHint(message: string) {
     "riattiva",
     "rimetti",
     "stagionale",
+    "abbiamo",
+    "solo",
+    "rimaste",
+    "rimasti",
+    "fino",
+    "domani",
+    "stasera",
+    "servizio",
     "dalla",
     "alla",
     "nella",
@@ -396,6 +413,17 @@ function extractAvailability(message: string) {
   if (hasAny(text, ["disponibile"])) {
     return "available";
   }
+  return "";
+}
+
+function extractTemporaryWindow(message: string) {
+  const text = normalizeText(message);
+  if (hasAny(text, ["fino a domani", "per domani"])) return "fino a domani";
+  if (hasAny(text, ["per stasera", "stasera", "questo servizio", "per il servizio"])) {
+    return "per questo servizio";
+  }
+  const hoursMatch = text.match(/\b(?:per|x)\s*(\d{1,2})\s*ore\b/u);
+  if (hoursMatch) return `per ${hoursMatch[1]} ore`;
   return "";
 }
 
@@ -651,6 +679,9 @@ export async function handleMenuPrepareActionReply(args: {
               : kind === "create_archive_item"
               ? "Ti porto sulla scheda appena creata. Da li puoi controllarla o usarla in carta."
               : "Modifica applicata in Archivio. Se la voce e' collegata alla carta pubblica, prezzo e disponibilita' sono aggiornati; non ho pubblicato nuove carte.",
+            compactText(actionRecord.temporaryWindow, 80)
+              ? `Nota: non ho programmato un ripristino automatico ${compactText(actionRecord.temporaryWindow, 80)}. Quando torna disponibile, dimmi di riattivarla.`
+              : "",
           ]
             .filter(Boolean)
             .join("\n"),
@@ -781,6 +812,7 @@ export async function handleMenuPrepareActionReply(args: {
   const price = extractPrice(args.message);
   const allergens = extractAllergens(args.message);
   const availability = extractAvailability(args.message);
+  const temporaryWindow = extractTemporaryWindow(args.message);
 
   if (kind === "create_archive_item") {
     const name = hint;
@@ -1048,6 +1080,7 @@ export async function handleMenuPrepareActionReply(args: {
       price,
       allergens,
       availability,
+      temporaryWindow,
       requiresConfirmation: true,
       canApplyInThisStep:
         kind === "change_price" ||
@@ -1063,6 +1096,9 @@ export async function handleMenuPrepareActionReply(args: {
         `Azione: ${actionLabel(kind)}.`,
         `Voce: ${itemLine(item)}.`,
         `Proposta: ${details}`,
+        temporaryWindow
+          ? `Nota: applico lo stato adesso, ma il ripristino automatico ${temporaryWindow} richiede un comando di riattivazione o uno scheduler dedicato.`
+          : "",
         "",
         missingRequired
           ? "Mi manca un dato prima della conferma operativa. Dimmi il valore corretto e preparo la proposta completa."

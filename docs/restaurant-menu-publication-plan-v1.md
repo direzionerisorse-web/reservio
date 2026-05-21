@@ -549,6 +549,20 @@ Risultato:
 - in questo step non esistono scritture Nora su DB, pubblicazione automatica o aggiornamento cliente;
 - nessuna API pubblica, migration, parser, package o dipendenza toccati.
 
+### 3f-bis. N.menu.local.availability.do-first.1
+Nora gestisce disponibilita e visibilita con linguaggio operativo.
+
+Stato: chiuso operativo V1.
+
+Risultato:
+- Nora riconosce richieste naturali da servizio come "bistecca terminata", "rimetti disponibile la margherita" o "nascondi il tiramisu";
+- non serve citare esplicitamente menu, carta o archivio se la frase contiene una modifica chiara di disponibilita/visibilita;
+- cerca la voce in `restaurant_menu_items` con filtro tenant;
+- se trova una sola voce sicura, prepara la modifica e chiede conferma;
+- dopo conferma, aggiorna davvero la scheda archivio e registra audit tramite il flusso esistente;
+- non pubblica automaticamente nuove carte e non promette ripristini temporizzati;
+- richieste come "per stasera" o "fino a domani" vengono applicate come stato immediato, con nota che il ripristino automatico richiede scheduler o comando successivo.
+
 ### 3g. N.menu.local.event-quote-bridge.1
 Archivio/Menu come base per preventivi e menu evento.
 
