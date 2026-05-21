@@ -80,6 +80,7 @@ import { handleEventMenuLibraryReply } from "./assistant_event_menu_library";
 import { handleMenuEventQuoteBridgeReply } from "./assistant_menu_event_quote_bridge";
 import { handleMenuItemsArchiveReadReply } from "./assistant_menu_items_archive_read";
 import { handleMenuPrepareActionReply } from "./assistant_menu_prepare_actions";
+import { handleMenuReorderBridgeReply } from "./assistant_menu_reorder_bridge";
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
 import {
@@ -4189,6 +4190,58 @@ export async function runAssistantOperatorV7(
             ? menuEventQuoteBridgeReply.flowData.operatingContextStep
             : 3,
         data: menuEventQuoteBridgeReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const menuReorderBridgeReply = await handleMenuReorderBridgeReply({
+    message: normalizedUserMessage,
+    activeFlowData: activeOperatingContextData,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (menuReorderBridgeReply) {
+    const reply = buildReply(
+      menuReorderBridgeReply.answer,
+      menuReorderBridgeReply.action,
+      {
+        intent: localParsed,
+        ...menuReorderBridgeReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof menuReorderBridgeReply.flowData.operatingContextStep ===
+            "number"
+              ? menuReorderBridgeReply.flowData.operatingContextStep
+              : 3,
+          data: menuReorderBridgeReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof menuReorderBridgeReply.flowData.operatingContextStep ===
+          "number"
+            ? menuReorderBridgeReply.flowData.operatingContextStep
+            : 3,
+        data: menuReorderBridgeReply.flowData,
       },
       effective.restaurantId ?? null,
       effective.sessionId ?? null,

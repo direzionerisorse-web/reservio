@@ -694,8 +694,8 @@ Regole future per Director:
 2. `N.menu.local.archive.manage-and-use.1` - chiuso operativo V1: crea nuova voce direttamente in Archivio, aggiungi voce o blocco da Archivio alla carta, gestisci doppioni manualmente, nessun merge automatico, aggiunta alla carta come snapshot e non come legame live.
 3. `N.menu.local.nora.prepare-actions.1` - chiuso operativo V1: Nora prepara modifiche Menu/Archivio, propone cambi prezzo, allergeni, nascondi e aggiungi a carta; conferma obbligatoria prima di scrivere; nessuna applicazione reale in questo step.
 4. `N.menu.local.event-quote-bridge.1` - chiuso operativo V1: usare Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
-5. `N.menu.local.reorder-bridge.2` - prossimo step: collegamento menu -> ingredienti/listini/riordino con conferme operative.
-6. `N.menu.local.public.assets.1` - in standby fino a dopo Nora, preventivi e riordini: immagini e foto hanno senso quando la scheda piatto e davvero operativa.
+5. `N.menu.local.reorder-bridge.2` - chiuso operativo V1: collegamento menu -> ingredienti/listini/riordino tramite candidati gia generati da carte/listini, lettura Nora tenant-safe, apertura Riordini per conferma manuale di articolo, quantita e reparto; nessun ordine automatico e nessun invio a fornitori.
+6. `N.menu.local.public.assets.1` - prossimo step possibile ma ancora prudente: immagini e foto hanno senso quando la scheda piatto e davvero operativa.
 
 Nota:
 - `N.menu.local.public.checklist.2` resta possibile, ma non guida la prossima sequenza finche il flusso Archivio/Nora/bridge non e consolidato.
