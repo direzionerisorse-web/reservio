@@ -1033,7 +1033,7 @@ export default function RestaurantMenuImportReviewPage() {
           setDraft(nextDraft);
           setNotice(
             archiveItem
-              ? `${archiveItem.name} aggiunto alla carta come copia da controllare. Salva la bozza prima di preparare la pubblicazione.`
+              ? `${archiveItem.name} e' gia' nella carta. Controlla la riga, poi usa Salva bozza.`
               : "Ho aggiunto le voci lette alla carta esistente. Controllale prima di salvare.",
           );
           openRequestedSectionBuilder();
@@ -1061,7 +1061,7 @@ export default function RestaurantMenuImportReviewPage() {
         }
         setDraft(nextDraft);
         if (archiveItem) {
-          setNotice(`${archiveItem.name} aggiunto alla carta come copia da controllare. Salva la bozza prima di preparare la pubblicazione.`);
+          setNotice(`${archiveItem.name} e' gia' nella carta. Controlla la riga, poi usa Salva bozza.`);
         }
         openRequestedSectionBuilder();
         return;
@@ -1082,7 +1082,7 @@ export default function RestaurantMenuImportReviewPage() {
       if (!cancelled) {
         setDraft(nextDraft);
         if (archiveItem) {
-          setNotice(`${archiveItem.name} aggiunto alla carta come copia da controllare. Salva la bozza prima di preparare la pubblicazione.`);
+          setNotice(`${archiveItem.name} e' gia' nella carta. Controlla la riga, poi usa Salva bozza.`);
         } else if (archiveItemId) {
           setNotice("Non sono riuscito ad aprire la voce dall'Archivio. Puoi cercarla da Voce singola.");
         }

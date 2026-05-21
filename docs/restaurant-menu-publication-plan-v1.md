@@ -701,6 +701,7 @@ Regole future per Director:
 8. `N.menu.local.nora.create-archive-item.1` - chiuso operativo V1: Nora crea una nuova voce in Archivio piatti solo dopo conferma esplicita, con prezzo facoltativo, categoria/tipo prudente e stato `Da controllare`; la nuova voce non entra automaticamente nella carta pubblica.
 9. `N.menu.local.nora.archive-review-screen.1` - chiuso operativo V1: Nora porta il ristoratore nella schermata reale dell'Archivio piatti per controllare la scheda o la nuova voce precompilata; l'applicazione resta dopo conferma, con ritorno alla scheda creata/modificata e nessuna pubblicazione automatica.
 10. `N.menu.local.nora.add-archive-item-to-card.1` - chiuso operativo V1: Nora aggiunge una voce Archivio alla review della carta come copia da controllare; se non la trova, apre prima la creazione Archivio e dopo conferma puo proseguire verso la review. Nessun salvataggio carta o pubblicazione automatica.
+11. `N.menu.local.nora.reduce-menu-action-friction.1` - chiuso operativo V1: meno passaggi e meno testo procedurale nelle azioni Menu; Nora apre subito la schermata utile e indica il prossimo click, mantenendo conferme obbligatorie per dati sensibili e pubblicazione.
 
 Nota:
 - `N.menu.local.public.checklist.2` resta possibile, ma non guida la prossima sequenza finche il flusso Archivio/Nora/bridge non e consolidato.

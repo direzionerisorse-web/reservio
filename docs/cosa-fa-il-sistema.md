@@ -311,6 +311,7 @@ Cosa Nora non fa automaticamente:
 Regola pratica:
 Nora puo leggere, proporre e preparare. Quando l'azione cambia prezzo, allergeni, visibilita o disponibilita, chiede conferma prima di applicare.
 Quando crea una voce nuova, la mette in Archivio come scheda da controllare: il ristoratore decide poi se usarla in una carta.
+Quando l'azione e sicura, Nora deve ridurre i passaggi: apre la schermata giusta, conserva l'intenzione originale e indica un solo prossimo click utile, per esempio `Salva bozza`.
 
 ## Menu e disponibilita prodotto
 

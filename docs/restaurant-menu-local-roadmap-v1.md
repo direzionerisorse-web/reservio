@@ -862,7 +862,8 @@ Regole vive:
 30. `N.menu.local.nora.create-archive-item.1`: chiuso operativo V1; Nora crea una nuova voce in Archivio piatti solo dopo conferma esplicita, come scheda `Da controllare`, senza inserirla automaticamente nella carta pubblica.
 31. `N.menu.local.nora.archive-review-screen.1`: chiuso operativo V1; Nora apre la pagina Archivio piatti sulla scheda corretta o sul modulo nuova voce precompilato, poi dopo conferma riapre la scheda creata/modificata per controllo, senza pubblicazione automatica.
 32. `N.menu.local.nora.add-archive-item-to-card.1`: chiuso operativo V1; Nora cerca una voce in Archivio e apre la review della carta con la voce gia aggiunta come snapshot da controllare; se manca, prepara prima la creazione Archivio e poi il passaggio in carta. Nessun salvataggio carta o pubblicazione automatica.
-33. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
+33. `N.menu.local.nora.reduce-menu-action-friction.1`: chiuso operativo V1; Nora riduce testo e passaggi nelle azioni Menu, apre subito la schermata corretta quando e sicuro e indica un prossimo click utile, mantenendo conferme su prezzo, allergeni, visibilita, disponibilita e pubblicazione.
+34. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
 
 ## Prossimo Step Consigliato
 - Definire il prossimo micro-step Menu solo dopo controlli verdi: possibili strade sono checklist pubblica V2, asset storage reale, oppure Menu Intelligence Layer V2, ma nessuna va aperta automaticamente.

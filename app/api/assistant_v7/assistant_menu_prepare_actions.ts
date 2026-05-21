@@ -640,17 +640,17 @@ export async function handleMenuPrepareActionReply(args: {
 
         return {
           answer: [
-            "Fatto, ho applicato la modifica confermata in Archivio piatti.",
+            "Fatto.",
             "",
             `Voce: ${name}.`,
             priceLabel(updated) ? `Prezzo: ${priceLabel(updated)}.` : "",
             availabilityLine,
             "",
             shouldOpenCardReview
-              ? "La voce e' stata creata in Archivio e ti apro la carta con quella voce gia' aggiunta come copia da controllare. Non ho pubblicato nulla."
+              ? "Ho creato la voce in Archivio e ti apro la carta con la voce gia' dentro. Controlla e salva la bozza: non ho pubblicato nulla."
               : kind === "create_archive_item"
-              ? "Ti porto sulla scheda appena creata, cosi puoi controllarla subito. Non e' entrata automaticamente nella carta pubblica."
-              : "Se questa voce e' collegata a una carta pubblicata, la carta cliente usa subito prezzo e disponibilita' aggiornati. Non ho pubblicato nuove carte e non ho inviato nulla al cliente.",
+              ? "Ti porto sulla scheda appena creata. Da li puoi controllarla o usarla in carta."
+              : "Modifica applicata in Archivio. Se la voce e' collegata alla carta pubblica, prezzo e disponibilita' sono aggiornati; non ho pubblicato nuove carte.",
           ]
             .filter(Boolean)
             .join("\n"),
@@ -814,13 +814,13 @@ export async function handleMenuPrepareActionReply(args: {
 
     return {
       answer: [
-        "Ho preparato una nuova voce per l'Archivio piatti e ti apro la schermata di controllo.",
+        "Apro la nuova scheda in Archivio.",
         "",
         `Nome: ${pendingAction.itemName}.`,
         `Categoria: ${pendingAction.itemCategory}.`,
         pendingAction.price ? `Prezzo: ${pendingAction.price}.` : "Prezzo: da controllare.",
         "",
-        "Controlla se e' tutto corretto. Se mi confermi, la creo in Archivio come voce da controllare. Non entra automaticamente nella carta pubblica.",
+        "Controlla i dati. Se confermi, la creo come voce da controllare.",
       ].join("\n"),
       action: {
         type: "navigate",
@@ -887,11 +887,11 @@ export async function handleMenuPrepareActionReply(args: {
 
         return {
           answer: [
-            "Non trovo questa voce in Archivio piatti.",
+            "Non la trovo in Archivio.",
             "",
             `Voce cercata: ${hint}.`,
             "",
-            "Ti apro la nuova scheda gia' compilata con quello che ho capito. Controllala: se confermi, la creo in Archivio come da controllare. Subito dopo potrai aggiungerla alla carta come copia da salvare.",
+            "Ti apro la nuova scheda gia' compilata. Se confermi, la creo e poi ti apro la carta con la voce gia' dentro da controllare e salvare.",
           ].join("\n"),
           action: {
             type: "navigate",
@@ -957,11 +957,11 @@ export async function handleMenuPrepareActionReply(args: {
     if (rows.length > 1) {
       return {
         answer: [
-          "Ho trovato piu voci possibili e non preparo una modifica sulla voce sbagliata.",
+          "Ho trovato piu voci possibili.",
           "",
           ...rows.map((row, index) => `${index + 1}. ${itemLine(row)}`),
           "",
-          "Dimmi quale voce intendi, per esempio con il nome completo. Non ho scritto nulla.",
+          "Dimmi quale devo usare, anche solo con il numero. Non tocco nulla finche non e' chiaro.",
         ].join("\n"),
         flowData: {
           topic: "operating_context",
@@ -992,11 +992,11 @@ export async function handleMenuPrepareActionReply(args: {
       const itemId = compactText(item.id, 120);
       return {
         answer: [
-          "Ho trovato la voce in Archivio e ti apro la carta con quella voce gia' aggiunta come copia da controllare.",
+          "Trovata. Ti apro la carta con la voce gia' inserita.",
           "",
           `Voce: ${itemLine(item)}.`,
           "",
-          "Controlla prezzo, descrizione e allergeni nella review. Poi salva la bozza e prepara la pubblicazione quando e' tutto a posto.",
+          "Ora controlla prezzo, descrizione e allergeni. Il prossimo click utile e' Salva bozza.",
         ].join("\n"),
         action: {
           type: "navigate",
@@ -1056,7 +1056,7 @@ export async function handleMenuPrepareActionReply(args: {
 
     return {
       answer: [
-        "Ho preparato la modifica e ti apro la scheda da controllare.",
+        "Ti apro la scheda da controllare.",
         "",
         `Azione: ${actionLabel(kind)}.`,
         `Voce: ${itemLine(item)}.`,
@@ -1064,7 +1064,7 @@ export async function handleMenuPrepareActionReply(args: {
         "",
         missingRequired
           ? "Mi manca un dato prima della conferma operativa. Dimmi il valore corretto e preparo la proposta completa."
-          : "Controlla la scheda. Se confermi, aggiorno l'Archivio piatti e la disponibilita' collegata alla carta pubblica.",
+          : "Se confermi, applico subito la modifica.",
       ].join("\n"),
       action: {
         type: "navigate",
