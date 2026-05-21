@@ -4321,7 +4321,7 @@ export async function runAssistantOperatorV7(
   if (menuPrepareActionReply) {
     const reply = buildReply(
       menuPrepareActionReply.answer,
-      { type: "none" },
+      menuPrepareActionReply.action || { type: "none" },
       {
         intent: localParsed,
         ...menuPrepareActionReply.meta,

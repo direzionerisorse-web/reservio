@@ -290,6 +290,12 @@ Cosa Nora puo applicare dopo conferma:
 - voce nascosta o non disponibile;
 - disponibilita della voce: disponibile, terminata, non disponibile, stagionale.
 
+Cosa succede nella pratica:
+- quando Nora prepara una modifica, apre la schermata dell'Archivio piatti sulla scheda corretta;
+- quando Nora prepara una nuova voce, apre il modulo con nome, categoria e prezzo gia compilati se li ha capiti;
+- il ristoratore controlla la scheda nella pagina reale e poi puo confermare a Nora o salvare manualmente;
+- dopo una creazione confermata, Nora riapre la scheda appena creata per il controllo finale.
+
 Cosa Nora non fa automaticamente:
 - non pubblica una carta senza conferma;
 - non inserisce una nuova voce direttamente nella carta pubblica;

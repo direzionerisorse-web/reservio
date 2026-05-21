@@ -278,6 +278,12 @@ export default function AdminMenuItemsPage() {
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState("");
   const [showDuplicateOnly, setShowDuplicateOnly] = useState(false);
+  const [urlSearch, setUrlSearch] = useState("");
+  const [handledUrlAction, setHandledUrlAction] = useState("");
+
+  useEffect(() => {
+    setUrlSearch(window.location.search);
+  }, []);
 
   useEffect(() => {
     if (!restaurantId) return;
@@ -328,6 +334,55 @@ export default function AdminMenuItemsPage() {
       alive = false;
     };
   }, [restaurantId, selectedCategory, query, status, reloadKey]);
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(urlSearch);
+    const createRequested = searchParams.get("create") === "1";
+    const editRequested = searchParams.get("edit") || "";
+    const actionKey = searchParams.toString();
+
+    if (!actionKey || handledUrlAction === actionKey) return;
+
+    if (createRequested) {
+      const kindParam = searchParams.get("kind") as RestaurantMenuItemKind | null;
+      const kind = kindParam && RESTAURANT_MENU_ITEM_KINDS.includes(kindParam)
+        ? kindParam
+        : "dish";
+
+      setCreateForm({
+        ...EMPTY_CREATE_FORM,
+        name: searchParams.get("name") || "",
+        category: searchParams.get("category") || "",
+        kind,
+        priceLabel: searchParams.get("price") || "",
+      });
+      setCreateError("");
+      setShowCreateForm(true);
+      setNotice("Controlla la voce preparata da Nora. Se e' corretta, torna in chat e conferma: la crea Nora.");
+      setHandledUrlAction(actionKey);
+      return;
+    }
+
+    if (editRequested && items.length) {
+      const item = items.find((candidate) => candidate.id === editRequested);
+      if (item) {
+        setEditingItem(item);
+        setEditForm({
+          name: item.name,
+          category: item.category,
+          descriptionCustomer: item.descriptionCustomer,
+          priceLabel: priceLabel(item),
+          status: item.status,
+          availabilityStatus: item.availabilityStatus,
+          photoMode: item.photoMode,
+          allergensConfirmed: { ...item.allergensConfirmed },
+        });
+        setEditError("");
+        setNotice("Scheda aperta da Nora: controlla i dati prima di confermare o salvare.");
+        setHandledUrlAction(actionKey);
+      }
+    }
+  }, [handledUrlAction, items, urlSearch]);
 
   const visibleCategories = useMemo(() => {
     const fromItems = Array.from(new Set(items.map((item) => item.category).filter(Boolean)));

@@ -1,5 +1,6 @@
 type MenuPreparedActionReply = {
   answer: string;
+  action?: { type: "none" } | { type: "navigate"; target: string };
   flowData: Record<string, unknown>;
   meta: Record<string, unknown>;
 };
@@ -350,6 +351,16 @@ function buildCreateArchiveItemAction(args: {
   };
 }
 
+function archiveItemsTarget(params: Record<string, string>) {
+  const qp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    const cleaned = compactText(value, 300);
+    if (cleaned) qp.set(key, cleaned);
+  }
+  const query = qp.toString();
+  return query ? `/admin/menu/items?${query}` : "/admin/menu/items";
+}
+
 function priceAmountFromLabel(value: string) {
   const text = compactText(value, 80).replace(/\./g, "").replace(",", ".");
   const match = text.match(/\d+(?:\.\d{1,2})?/);
@@ -608,6 +619,7 @@ export async function handleMenuPrepareActionReply(args: {
                 action: actionRecord,
               });
         const name = compactText(updated.name, 120) || compactText(actionRecord.itemName, 120);
+        const updatedId = compactText(updated.id || actionRecord.itemId, 120);
         const availability = compactText(updated.availability_status, 40);
         const availabilityLine = availability
           ? `Disponibilita': ${AVAILABILITY_LABELS[availability] || availability}.`
@@ -622,11 +634,14 @@ export async function handleMenuPrepareActionReply(args: {
             availabilityLine,
             "",
             kind === "create_archive_item"
-              ? "La voce e' in Archivio come da controllare: non e' entrata automaticamente nella carta pubblica."
+              ? "Ti porto sulla scheda appena creata, cosi puoi controllarla subito. Non e' entrata automaticamente nella carta pubblica."
               : "Se questa voce e' collegata a una carta pubblicata, la carta cliente usa subito prezzo e disponibilita' aggiornati. Non ho pubblicato nuove carte e non ho inviato nulla al cliente.",
           ]
             .filter(Boolean)
             .join("\n"),
+          action: updatedId
+            ? { type: "navigate", target: archiveItemsTarget({ edit: updatedId }) }
+            : { type: "navigate", target: "/admin/menu/items" },
           flowData: {
             ...(args.activeFlowData || {}),
             topic: "operating_context",
@@ -776,14 +791,24 @@ export async function handleMenuPrepareActionReply(args: {
 
     return {
       answer: [
-        "Ho preparato una nuova voce per l'Archivio piatti, ma non l'ho ancora creata.",
+        "Ho preparato una nuova voce per l'Archivio piatti e ti apro la schermata di controllo.",
         "",
         `Nome: ${pendingAction.itemName}.`,
         `Categoria: ${pendingAction.itemCategory}.`,
         pendingAction.price ? `Prezzo: ${pendingAction.price}.` : "Prezzo: da controllare.",
         "",
-        "Se confermi, la creo in Archivio come voce da controllare. Non entra automaticamente nella carta pubblica.",
+        "Controlla se e' tutto corretto. Se mi confermi, la creo in Archivio come voce da controllare. Non entra automaticamente nella carta pubblica.",
       ].join("\n"),
+      action: {
+        type: "navigate",
+        target: archiveItemsTarget({
+          create: "1",
+          name: pendingAction.itemName,
+          category: pendingAction.itemCategory,
+          kind: pendingAction.itemKind,
+          price: pendingAction.price,
+        }),
+      },
       flowData: {
         topic: "operating_context",
         operatingContextDomain: "menu",
@@ -913,7 +938,7 @@ export async function handleMenuPrepareActionReply(args: {
 
     return {
       answer: [
-        "Ho preparato la modifica, ma non ho scritto nulla.",
+        "Ho preparato la modifica e ti apro la scheda da controllare.",
         "",
         `Azione: ${actionLabel(kind)}.`,
         `Voce: ${itemLine(item)}.`,
@@ -921,8 +946,12 @@ export async function handleMenuPrepareActionReply(args: {
         "",
         missingRequired
           ? "Mi manca un dato prima della conferma operativa. Dimmi il valore corretto e preparo la proposta completa."
-          : "Per applicarla serve conferma esplicita. Se confermi, aggiorno l'Archivio piatti e la disponibilita' collegata alla carta pubblica.",
+          : "Controlla la scheda. Se confermi, aggiorno l'Archivio piatti e la disponibilita' collegata alla carta pubblica.",
       ].join("\n"),
+      action: {
+        type: "navigate",
+        target: archiveItemsTarget({ edit: pendingAction.itemId }),
+      },
       flowData: {
         topic: "operating_context",
         operatingContextDomain: "menu",

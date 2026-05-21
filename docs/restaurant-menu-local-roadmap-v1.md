@@ -860,7 +860,8 @@ Regole vive:
 28. `N.menu.local.public.assets.1`: chiuso operativo V1 prudente; Archivio piatti espone lo stato foto della scheda (`nessuna foto`, `foto reale`, `foto migliorata`, `immagine illustrativa`), salvato via API item detail; la carta pubblica mostra solo immagini gia presenti nelle sezioni della carta, senza upload strutturato nuovo, senza migration e senza promesse visive automatiche.
 29. `N.menu.local.nora.apply-confirmed-actions.1`: chiuso operativo V1; Nora applica dopo conferma esplicita cambio prezzo, allergeni confermati, voce nascosta/non disponibile e disponibilita in Archivio piatti; la carta pubblica applica override tenant-safe sulle voci collegate senza nuova pubblicazione.
 30. `N.menu.local.nora.create-archive-item.1`: chiuso operativo V1; Nora crea una nuova voce in Archivio piatti solo dopo conferma esplicita, come scheda `Da controllare`, senza inserirla automaticamente nella carta pubblica.
-31. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
+31. `N.menu.local.nora.archive-review-screen.1`: chiuso operativo V1; Nora apre la pagina Archivio piatti sulla scheda corretta o sul modulo nuova voce precompilato, poi dopo conferma riapre la scheda creata/modificata per controllo, senza pubblicazione automatica.
+32. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
 
 ## Prossimo Step Consigliato
 - Definire il prossimo micro-step Menu solo dopo controlli verdi: possibili strade sono checklist pubblica V2, asset storage reale, oppure Menu Intelligence Layer V2, ma nessuna va aperta automaticamente.
