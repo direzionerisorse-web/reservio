@@ -17,6 +17,10 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 ### Direzione vera del ramo
 - Nora deve diventare AI proprietaria di WePAX e del singolo ristorante
 - Nora non deve sembrare un chatbot generico
+- Nora e AI nativa proprietaria: deve vivere dentro pagine, dati, azioni, memoria, procedure e moduli WePAX, non sopra il sistema come widget separato
+- Director e il direttore digitale: governa priorita, rischi, audit, livelli di autonomia, spiegazioni e prossime mosse
+- WePAX deve puntare a postura enterprise futura: interfaccia pulita, azioni rapide, moduli collegati, autonomia configurabile e conoscenza verticale della ristorazione
+- Il guardrail serve a proteggere azioni reali sensibili; non deve diventare freno alle azioni interne sicure
 - Nora deve dire la verita: usare dati reali del sistema, del ristorante, memoria/procedure tenant o fonti reali; se manca la base, non inventa e indica come recuperarla
 - Nora deve conoscere sempre meglio:
 - WePAX come sistema operativo del ristorante
@@ -31,6 +35,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Enterprise 2030: stabilita, sicurezza, multi-tenant rigoroso, moduli operativi reali, Assistant contestuale, Docs vive e base Director-ready
 - Director 2050: memoria operativa, previsione, suggerimenti intelligenti, explainability, action queue e automazioni controllate
 - Nora Brain AI deve diventare direttrice operativa digitale del singolo ristorante: pensa, ragiona, consiglia, agisce, ricorda, prevede, anticipa e crea, ma sempre tenant-safe, deterministic-first e fontata dove serve
+- Nora deve conoscere e usare mestiere ristorativo reale: sala, cucina, accoglienza, bon ton, mise en place, tipologie di servizio, menu, food cost, riordini, staff, eventi, clienti, procedure interne e fonti governate quando la materia e regolata
+- Ordine conoscenza Nora: dato reale WePAX del tenant, procedura/memoria del ristorante, fonte governata, sapere ristorativo generale, domanda mirata per dato mancante
+- Autonomia corretta: aprire schermate, preparare, precompilare, salvare bozze interne e lanciare controlli senza passaggi inutili; chiedere conferma solo quando si toccano cliente, prezzo, allergeni, disponibilita, pubblicazione, invii esterni, cancellazioni o dati sensibili
 - Dopo la fase Nora proprietaria, non aprire feature isolate: riprendere la roadmap globale in ordine operativo
 - Front of House: unificazione prenotazioni/reservations e riduzione duplicazioni UI/naming
 - Operations/Service/HACCP: lettura Director di apertura/chiusura, payload strutturati, controlli persistiti, stampa, pulizie/sanificazioni, etichette/scadenze e registro mensile

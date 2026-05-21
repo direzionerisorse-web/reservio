@@ -14,6 +14,10 @@ Il Guided Operations Layer e il livello canonico che collega:
 Non e un chatbot e non e una guida tecnica.
 E una mappa operativa condivisa tra UI, Nora, Director e futuri tool controllati.
 
+La mappa non serve a rallentare Nora. Serve a farla agire meglio: meno spiegazioni generiche, meno passaggi inutili, piu schermate aperte al momento giusto, dati gia preparati, conferme solo dove servono e applicazione reale quando il sistema puo farlo in sicurezza.
+
+WePAX deve mantenere una UI enterprise, non una somma di pannelli vecchi: ogni pagina deve essere chiara per il ristoratore e allo stesso tempo leggibile da Nora e Director come superficie operativa intelligente.
+
 ## Principio madre
 Ogni pagina importante di WePAX deve rispondere in modo semplice a queste domande:
 - dove sono;
@@ -74,7 +78,11 @@ Nora puo:
 - preparare una bozza;
 - guidare tra sezioni e azioni;
 - ricordare cosa resta da chiudere se esiste memoria reale;
-- aprire o indicare il flusso corretto quando esiste.
+- aprire o indicare il flusso corretto quando esiste;
+- portare il ristoratore nella schermata giusta;
+- precompilare campi quando i dati sono chiari;
+- applicare azioni interne sicure gia supportate dal sistema;
+- riprendere l'intenzione originale dopo una creazione o conferma, senza far ricominciare tutto da capo.
 
 Nora non puo:
 - inventare dati;
@@ -106,6 +114,9 @@ Azioni sensibili:
 Regola:
 le azioni sensibili richiedono conferma, audit dove previsto e fail-closed in caso di dubbio.
 
+Regola complementare:
+le azioni sicure non devono essere trattate come sensibili. Se Nora puo aprire, preparare, filtrare, precompilare o salvare una bozza interna senza esporre il cliente o alterare dati delicati, deve farlo con il minor numero possibile di passaggi.
+
 ## Relazione Con Director
 Director resta il livello di lettura decisionale e spiegabile.
 
@@ -116,6 +127,8 @@ Il Guided Operations Layer aiuta Director a:
 - spiegare perche una carta, un evento, un turno o una procedura non sono ancora pronti.
 
 Director non deve diventare un secondo backend e non deve scavalcare API, permessi o conferme.
+
+Director deve pero spingere il sistema verso automazioni sensate: segnalare dove il ristoratore perde tempo, dove Nora puo agire subito, dove serve una policy di autonomia e dove un rischio richiede ancora conferma umana.
 
 ## Relazione Con MCP
 Quando in futuro esisteranno tool MCP WePAX, il Guided Operations Layer dovra descrivere cosa Nora o Director possono leggere o preparare.
@@ -135,10 +148,18 @@ Prima copertura consigliata:
 - Archivio piatti;
 - Eventi e preventivi;
 - Prenotazioni / sala;
+- Gestione tavoli e piantina;
+- Calendario e check-in;
 - Riordini;
 - HACCP;
 - Ordini di servizio;
+- Staff e turni;
+- Centro di controllo / Director;
 - Impostazioni locale;
+- Clienti;
+- Documenti e AI Docs;
+- Analytics;
+- futuro Registro Telefonate / Centralino Nora;
 - Comunicazioni operative future.
 
 ## Menu Del Locale Come Primo Pilota
@@ -200,4 +221,3 @@ Ordine consigliato:
 4. estendere ad Archivio piatti;
 5. poi Eventi/Preventivi, Prenotazioni/Sala, HACCP e Riordini;
 6. solo dopo collegare Nora runtime a una mappa pagina strutturata.
-

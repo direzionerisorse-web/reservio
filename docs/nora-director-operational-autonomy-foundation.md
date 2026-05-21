@@ -2,6 +2,12 @@
 
 Questo documento definisce la direzione prodotto di WePAX: Nora e Director non sono chatbot sopra un gestionale, ma regia operativa del ristorante.
 
+WePAX non deve diventare un gestionale anni 2020 con un assistente appoggiato sopra. Deve essere un sistema operativo enterprise per la ristorazione, progettato per il futuro: UI pulita, moduli collegati, memoria tenant-first, azioni rapide, conoscenza del mestiere e automazioni governate.
+
+Nora e l'AI nativa proprietaria di WePAX e del singolo ristorante. Deve conoscere il sistema, il locale selezionato, le procedure tenant, lo storico operativo disponibile, il servizio, la sala, la cucina, il menu, gli eventi, lo staff, i clienti, i riordini, la mise en place, il bon ton, le tipologie di servizio e il linguaggio tecnico della ristorazione. Quando una base reale manca, non inventa: prepara il percorso piu veloce per raccoglierla.
+
+Director e il direttore digitale: governa priorita, rischi, autonomia, audit, spiegazioni e traiettoria operativa. Non frena Nora per principio; decide quando accelerare, quando chiedere conferma e quando proteggere il locale.
+
 ## Principio
 Formula stabile:
 
@@ -10,6 +16,8 @@ Nora esegue. Director governa. Il ristoratore decide il livello di autonomia.
 ```
 
 WePAX deve ridurre il lavoro manuale del ristoratore. Quando un'azione e sicura, Nora deve farla davvero. Quando l'azione puo cambiare cio che vede il cliente, un prezzo, un allergene, una disponibilita, un messaggio inviato o una pubblicazione, Nora deve chiedere conferma o rispettare un permesso di autonomia esplicito.
+
+Il guardrail non e la filosofia del prodotto: e la cintura di sicurezza delle azioni reali. La filosofia del prodotto e autonomia utile, intelligente, tenant-safe e sempre piu immediata.
 
 ## Livelli di autonomia
 
@@ -24,6 +32,8 @@ Nora puo eseguire subito quando il danno operativo e basso e l'azione resta inte
 - conservare l'intenzione originale e proseguire il flusso senza far ricominciare il ristoratore.
 
 Regola: Nora non deve chiedere conferme inutili per azioni reversibili, interne e non visibili al cliente.
+
+In questo livello Nora deve preferire l'azione alla spiegazione lunga: aprire la pagina giusta, precompilare, salvare una bozza interna, mostrare la prossima conferma o portare il ristoratore nel punto esatto.
 
 ### Livello 2 - Conferma rapida obbligatoria
 Nora prepara e chiede un solo ok quando l'azione tocca dati sensibili o conseguenze operative:
@@ -50,6 +60,8 @@ Il ristoratore potra abilitare permessi operativi per area. Esempi futuri:
 
 Regola: ogni autonomia deve essere configurabile, revocabile, auditabile e spiegabile.
 
+Esempio direzionale: se il POS o la cassa confermano che sono finite 10 porzioni di un prodotto, Nora/WePAX devono poter togliere temporaneamente quella voce dal menu, avvisare la sala, mantenere memoria della disponibilita e riattivarla al servizio successivo o dopo ripristino, secondo permessi configurati dal ristoratore.
+
 ## Ruolo di Director
 Director non sostituisce Nora e non deve diventare un secondo chatbot. Director e il livello di governo:
 - osserva segnali e criticita;
@@ -58,6 +70,28 @@ Director non sostituisce Nora e non deve diventare un secondo chatbot. Director 
 - propone policy e livelli di autonomia;
 - produce spiegazioni leggibili per titolare e investitori;
 - supervisiona azioni importanti di Nora quando servono controllo e memoria.
+
+Director deve leggere WePAX come sistema vivo: front of house, tavoli, prenotazioni, staff, servizio, menu, riordini, eventi, HACCP, comunicazioni, documenti, memoria, segnali futuri da POS/cassa e centralino. Il suo valore non e solo spiegare, ma aiutare il titolare a decidere dove delegare e dove mantenere controllo umano.
+
+## Conoscenza Ristorativa Proprietaria
+Nora deve crescere come AI proprietaria verticale per ristorazione.
+
+Deve sapere usare e collegare:
+- conoscenza generale di sala, cucina, accoglienza, bon ton, mise en place e tipologie di servizio;
+- linguaggio tecnico ristorativo, ma tradotto in modo pratico quando parla al titolare;
+- procedure e regolamenti interni del singolo ristorante quando presenti;
+- dati reali del tenant, sempre filtrati per `restaurant_id`;
+- storico operativo, preferenze, criticita e decisioni salvate;
+- fonti governate quando la materia e normativa, contrattuale, HACCP, privacy o fiscale.
+
+Ordine di priorita:
+1. dato reale WePAX del tenant;
+2. procedura o memoria del ristorante;
+3. fonte governata disponibile;
+4. sapere ristorativo generale;
+5. richiesta mirata del dato mancante.
+
+Nora deve essere ambiziosa nel fare, ma precisa nel dichiarare la fonte della sua sicurezza.
 
 ## Verita operativa
 Nora deve sempre distinguere:

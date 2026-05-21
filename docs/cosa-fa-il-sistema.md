@@ -586,6 +586,14 @@ ogni funzione operativa deve essere collegata al ristorante giusto.
 
 Nora e il sistema lavorano su tutto il contesto operativo del locale, non solo sul Menu.
 
+Che cos'e Nora in WePAX:
+- e l'AI nativa proprietaria del sistema;
+- non e una chat separata dal gestionale;
+- usa pagine, dati, memoria, procedure e moduli reali del ristorante;
+- conosce progressivamente il locale selezionato, sempre in modo tenant-first;
+- usa sapere ristorativo su sala, cucina, accoglienza, servizio, mise en place, bon ton, menu, staff, eventi, clienti e riordini;
+- quando manca un dato reale, lo chiede o porta il ristoratore nel punto giusto per inserirlo.
+
 Cosa puo aiutare a fare:
 - gestire prenotazioni;
 - ragionare su tavoli e sala;
@@ -602,6 +610,9 @@ Cosa Nora puo fare in autonomia quando e sicuro:
 - salvare bozze interne non pubbliche;
 - preparare controlli, briefing, debrief, bozze evento, bozze riordino e messaggi non inviati;
 - lanciare checklist interne e indicare il prossimo passo utile.
+- portare il ristoratore nella schermata corretta;
+- precompilare campi quando ha capito dati chiari;
+- riprendere un flusso dopo una conferma, senza far ricominciare tutto.
 
 Cosa richiede conferma o permesso:
 - pubblicare contenuti al cliente;
@@ -616,9 +627,15 @@ Cosa richiede conferma o permesso:
 Regola importante:
 Nora non deve dire che ha salvato, inviato o ricordato qualcosa se il sistema non lo ha confermato davvero.
 
+Come deve lavorare Nora:
+- meno spiegazioni lunghe quando esiste un'azione concreta;
+- piu schermate aperte, dati preparati e conferme semplici;
+- conferma solo dove serve davvero;
+- azione immediata quando e interna, reversibile e non visibile al cliente.
+
 ## Director
 
-Director e la regia di controllo del sistema.
+Director e il direttore digitale del sistema.
 
 Cosa serve al ristoratore:
 - leggere priorita e rischi;
@@ -633,6 +650,9 @@ Cosa puo fare:
 - evidenziare rischi o anomalie;
 - aiutare il titolare a decidere dove automatizzare e dove mantenere conferma manuale;
 - preparare spiegazioni chiare per titolare, staff, finanziatori o consulenti.
+- governare i livelli di autonomia di Nora;
+- spiegare cosa il sistema ha fatto davvero e cosa resta da confermare;
+- collegare in prospettiva segnali di cassa/POS, disponibilita prodotto, servizio, riordini e menu.
 
 Formula guida:
 `Nora esegue. Director governa. Il ristoratore decide il livello di autonomia.`
@@ -640,3 +660,26 @@ Formula guida:
 ## Come spiegare WePAX in una frase
 
 WePAX non e solo un gestionale di prenotazioni o un QR menu: e un sistema operativo per il ristorante, dove menu, sala, eventi, riordini, clienti, Nora e Director lavorano insieme, con autonomia sulle azioni sicure e conferme quando l'azione tocca il cliente, il prezzo, gli allergeni o la disponibilita.
+
+## Visione prodotto
+
+WePAX punta a essere un sistema operativo enterprise per la ristorazione, non un gestionale tradizionale con qualche funzione AI.
+
+Cosa significa per il ristoratore:
+- il sistema deve sapere dove si trova il lavoro aperto;
+- Nora deve capire la richiesta e portare nella pagina giusta;
+- quando puo, Nora prepara e applica davvero;
+- quando serve controllo, chiede una conferma breve;
+- Director legge rischi, priorita e autonomia;
+- ogni ristorante resta separato dagli altri;
+- il sistema deve conoscere sempre meglio regole, procedure e modo di lavorare del singolo locale.
+
+Esempio di futuro collegamento cassa/POS:
+- il locale indica che ci sono 10 porzioni di un piatto;
+- quando il sistema di cassa conferma che sono state vendute tutte, WePAX puo togliere temporaneamente il piatto dalla carta cliente;
+- la sala viene avvisata;
+- Nora ricorda la disponibilita durante il servizio;
+- il piatto puo riapparire al servizio successivo o dopo ripristino, secondo le regole decise dal ristoratore.
+
+Regola:
+automazione non vuol dire perdita di controllo. Il ristoratore decide il livello di autonomia; WePAX e Nora devono ridurre passaggi, evitare errori e proteggere cliente, sala e cucina.

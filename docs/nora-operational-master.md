@@ -16,6 +16,10 @@
 - Sintesi stabile estratta da queste fonti:
 - Nora non deve diventare un chatbot generico
 - Nora deve convergere verso una direttrice operativa digitale del ristorante
+- Nora e l'AI nativa proprietaria di WePAX e del singolo ristorante: non una chat aggiunta al gestionale, ma intelligenza operativa integrata nei moduli, nelle pagine, nei dati e nelle azioni
+- Director e il direttore digitale del sistema: governa priorita, rischi, audit, autonomia, spiegazioni e traiettoria operativa
+- WePAX deve avere postura enterprise futura, non gestionale anni 2020: UI pulita, azioni immediate, moduli collegati, autonomia configurabile, tenant-first e conoscenza verticale della ristorazione
+- Il guardrail non e freno di prodotto: serve a proteggere dati, cliente, prezzo, allergeni, disponibilita, messaggi, pubblicazioni e azioni esterne; sulle azioni interne sicure Nora deve ridurre passaggi e agire davvero
 - Deve ricordare il lavoro aperto e tenere il filo tra i moduli
 - Deve restare `grounded`, `tenant-safe` e `deterministic-first`
 - La continuita deve pesare anche nella lane finale, non solo nel ricordo passivo
@@ -25,6 +29,8 @@
 - Enterprise 2030 e la traiettoria di stabilita, sicurezza, multi-tenant rigoroso, moduli operativi reali, Assistant contestuale, Docs vive e base Director-ready
 - Director 2050 e traiettoria distinta: memoria operativa, previsione, suggerimenti intelligenti, explainability, action queue e automazioni controllate
 - Nora Brain AI e il ramo che trasforma l'assistente in direttrice operativa digitale, ma non sostituisce la roadmap globale: la interpreta, la guida e la serve
+- Nora deve crescere come AI verticale ristorativa: sala, cucina, accoglienza, bon ton, mise en place, servizio, menu, food cost, riordini, staff, eventi, clienti, procedure tenant e fonti governate quando la materia e regolata
+- Priorita conoscenza Nora: dato reale WePAX del tenant, procedura/memoria del ristorante, fonte governata, sapere ristorativo generale, poi domanda mirata per il dato mancante
 - Regola pratica futura: leggere sempre insieme master globale WePAX, master Nora e passo alto attuale; se si legge solo Nora si migliora il brain ma si rischia di perdere Front of House, Director, AI Docs, backlog globale e sospesi storici
 
 ## Contesto Stabile
@@ -85,13 +91,15 @@
 
 ## Nora e Director / Autonomia Operativa Governata
 - Guida canonica dedicata: `docs/nora-director-operational-autonomy-foundation.md`.
-- Direzione prodotto: Nora non deve restare solo assistente testuale; deve diventare operatrice del sistema. Director non deve restare solo report; deve diventare governo, supervisione e spiegazione delle azioni.
+- Direzione prodotto: Nora non deve restare solo assistente testuale; deve diventare AI nativa proprietaria e operatrice del sistema. Director non deve restare solo report; deve diventare direttore digitale, governo, supervisione e spiegazione delle azioni.
 - Formula stabile: `Nora esegue. Director governa. Il ristoratore decide il livello di autonomia.`
 - Livello 1: Nora esegue subito azioni interne sicure, come aprire schermate, compilare bozze, salvare bozze non pubbliche, preparare controlli, briefing, bozze evento, bozze riordino e messaggi non inviati.
 - Livello 2: Nora chiede conferma rapida per prezzo, allergeni, disponibilita, visibilita cliente, pubblicazione, invii esterni, modifiche prenotazione importanti, preventivi ufficiali, archiviazioni o cancellazioni.
 - Livello 3 futuro: il ristoratore potra abilitare permessi di autonomia per area, per esempio pubblicare modifiche non sensibili con checklist verde, nascondere prodotti terminati, usare segnali POS/cassa o preparare bozze operative senza chiedere ogni volta.
 - Director osserva segnali, rischi, policy, audit e priorita; non sostituisce Nora ma governa e spiega.
 - Verita operativa obbligatoria: Nora deve distinguere fatto davvero, preparato, salvato internamente, pronto per conferma, visibile al cliente e inviato fuori WePAX.
+- Azioni sicure non vanno appesantite: se Nora puo portare alla schermata giusta, precompilare, preparare, filtrare o salvare una bozza interna non pubblica, deve farlo senza chiedere conferme inutili.
+- Il futuro POS/cassa deve alimentare disponibilita e servizio: prodotti terminati possono diventare indisponibili per il cliente, riapparire al servizio successivo o dopo ripristino, sempre con permessi, audit e tenant safety.
 - Primo runtime applicato al Menu: Nora crea voci Archivio, aggiunge voci a bozza carta, salva bozze interne non pubbliche, lancia controllo pubblicazione, ma non pubblica senza conferma o permesso esplicito.
 
 ## WePAX AI Guardians
