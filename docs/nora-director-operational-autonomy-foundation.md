@@ -114,6 +114,19 @@ Nel Menu del Locale la direzione e gia avviata:
 - non pubblica automaticamente senza permesso o conferma esplicita;
 - protegge prezzo, allergeni, disponibilita e visibilita cliente.
 
+## Applicazione iniziale negli Ordini di servizio
+Negli Ordini di servizio la direzione do-first e avviata:
+- Nora intercetta richieste come "fammi un ordine di servizio" prima della risposta lunga;
+- apre il punto operativo reale invece di limitarsi a spiegare;
+- distingue lista ufficiale e compilazione per reparti;
+- se la richiesta cita sala, cucina, bar o reparti, porta al flusso reparti del giorno;
+- mostra azioni rapide per compilare, aprire lista, inviare/stampare dal modulo o dettare note;
+- non dichiara un ordine salvato se non e stato scritto davvero.
+
+Confine attuale:
+- manca ancora il tool server dedicato per scrivere dalla chat un ordine completo tenant-safe;
+- il prossimo passo e permettere a Nora di trasformare note in bozza ordine, riepilogare criticita, chiedere conferma e salvare davvero prima di eventuali invii esterni.
+
 ## Regola di crescita
 Ogni nuova automazione deve dichiarare:
 - cosa Nora puo fare da sola;

@@ -899,7 +899,7 @@ function detectOperationalFlows(raw: string): ParsedIntent | null {
     )
   ) {
     const isStaff =
-      /reparti|link reparti|invio link|whatsapp|telegram|persona del turno|staff service orders|reparti del giorno/.test(
+      /reparti|link reparti|invio link|whatsapp|telegram|persona del turno|staff service orders|reparti del giorno|sala|cucina|bar|banco|accoglienza|pass|lavaggio|pizzeria/.test(
         msg,
       );
 

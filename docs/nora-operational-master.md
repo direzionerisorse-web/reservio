@@ -170,9 +170,11 @@
 - Priorita 6 `N.events.menus.import.memory.1`: memoria operativa tenant-safe per `event_menu_imported`, `event_menu_saved`, `event_menu_used_for_quote`, `event_menu_missing_fields`, `event_menu_rewrite_preference`, `event_menu_excel_imported`, `event_file_attached`, `event_file_cleanup_done`, `restaurant_menu_imported`, `restaurant_menu_saved`.
 
 ## Nora Intent Routing - Da Verificare e Correggere
-- Bug aperto `N.nora.intent.service_orders.open_flow.1`: quando l'utente scrive "voglio fare un ordine di servizio", "crea un ordine di servizio", "fammi un ordine di servizio" o frasi simili, Nora non deve finire nel layer Groq con un briefing lungo e ragionato.
-- Comportamento atteso: intent deterministico prima del Groq, apertura diretta del flusso ordini di servizio o card operativa chiara per iniziare l'ordine.
-- File probabili da verificare: routing intent nel widget/chat body, helper fallback Groq, bridge ordini di servizio e route `/admin/staff/service-orders`.
+- `N.nora.director.do-first-routing.1` avviato sugli Ordini di servizio: quando l'utente scrive "voglio fare un ordine di servizio", "crea un ordine di servizio", "fammi un ordine di servizio" o frasi simili, Nora non deve finire nel layer Groq con un briefing lungo e ragionato.
+- Comportamento attuale: intent deterministico prima del Groq, apertura del punto operativo reale e card con azioni immediate per lista ufficiale, compilazione reparti, invii/link/stampa o dettatura note.
+- Se la richiesta cita sala, cucina, bar, banco, accoglienza, pass, lavaggio, pizzeria o reparti, Nora indirizza verso `/admin/staff/service-orders` con data del giorno e focus ordine di servizio.
+- Confine runtime attuale: Nora prepara percorso, card e traccia da trasformare; non scrive ancora direttamente un ordine completo dalla chat perche manca un tool server dedicato con utente/sessione, conferma e audit.
+- Prossimo passo utile: `N.nora.service-orders.write-tool.1`, tool tenant-safe per creare/aggiornare una bozza ordine di servizio da richiesta Nora, con riepilogo criticita e conferma prima di invii esterni.
 - Regola canonica: se una frase richiede un'azione di sistema chiara e gia esistente, Nora apre il flusso o propone la card d'azione; non sostituisce l'azione con una spiegazione lunga.
 
 ## Nora Voice Bonifica - Da Verificare e Correggere

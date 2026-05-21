@@ -516,6 +516,17 @@ Cosa puo chiedere a Nora:
 - "Nora, trasforma queste note in consegna operativa";
 - "Nora, rendilo chiaro per lo staff".
 
+Cosa fa Nora adesso:
+- quando il ristoratore chiede un ordine di servizio, Nora apre il punto operativo reale invece di rispondere con una spiegazione lunga;
+- se la richiesta riguarda sala, cucina, bar o altri reparti, Nora apre gli ordini di servizio per reparti sul giorno corretto;
+- mostra azioni rapide per compilare reparti, aprire la lista ufficiale o dettare note;
+- se il contenuto non e ancora chiaro, chiede le note operative da trasformare.
+
+Regole importanti:
+- Nora non invia link o messaggi allo staff senza controllo;
+- Nora non dichiara un ordine salvato se non e stato salvato davvero;
+- la scrittura completa dell'ordine dalla chat richiede un passaggio successivo dedicato con conferma e audit.
+
 ## Documenti e file
 
 L'area documenti/file serve a raccogliere allegati operativi.

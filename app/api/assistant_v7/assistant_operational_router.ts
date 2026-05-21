@@ -1,6 +1,7 @@
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantReply, AssistantAction } from "./1_core";
 import { buildReply } from "./1_core";
+import { buildOperationalChoiceCard } from "./assistant_choice_card";
 import {
   compactUiContextForMeta,
   sanitizeUiContext,
@@ -42,6 +43,7 @@ export type OperationalRouterDecision =
 type OperationalFallbackConfig = {
   target: string;
   answer: string;
+  choiceCard?: ReturnType<typeof buildOperationalChoiceCard>;
   flowType:
     | "service_start"
     | "service_end"
@@ -103,6 +105,78 @@ export function isReservationUiContext(uiContext?: AssistantUiContext | null) {
     pathname.includes("/admin/tables") ||
     pathname.includes("/admin/checkin")
   );
+}
+
+function getLocalISODate(d = new Date()) {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function buildServiceOrderTarget(base: string) {
+  const params = new URLSearchParams();
+  params.set("date", getLocalISODate());
+  params.set("noraFocus", "service-order");
+  return `${base}?${params.toString()}`;
+}
+
+function buildServiceOrderChoiceCard(args: {
+  target: string;
+  staffTarget: string;
+  mode: "central" | "staff";
+}) {
+  return buildOperationalChoiceCard({
+    title: "Ordine di servizio",
+    subtitle:
+      "Ho preparato il punto operativo. Da qui puoi compilare, controllare reparti, inviare link o stampare senza ripartire da zero.",
+    options:
+      args.mode === "staff"
+        ? [
+            {
+              label: "Compila per reparti",
+              subtitle: "Sala, cucina, bar e consegne del giorno.",
+              badge: "Subito",
+              target: args.staffTarget,
+              actionLabel: "Apri reparti",
+              tone: "positive",
+            },
+            {
+              label: "Lista ufficiale",
+              subtitle: "Apri gli ordini salvati e i dettagli.",
+              target: args.target,
+              actionLabel: "Apri lista",
+            },
+            {
+              label: "Scrivimi le note",
+              subtitle: "Le trasformo in traccia operativa prima della conferma.",
+              quickReply: "prepara l'ordine di servizio da queste note: ",
+              actionLabel: "Detta note",
+            },
+          ]
+        : [
+            {
+              label: "Prepara ordine di servizio",
+              subtitle: "Apri la lista ufficiale e crea o controlla l'ordine.",
+              badge: "Subito",
+              target: args.target,
+              actionLabel: "Apri ordini",
+              tone: "positive",
+            },
+            {
+              label: "Compila per reparti",
+              subtitle: "Sala, cucina, bar, link e stampa.",
+              target: args.staffTarget,
+              actionLabel: "Apri reparti",
+            },
+            {
+              label: "Scrivimi le note",
+              subtitle: "Le trasformo in traccia operativa prima della conferma.",
+              quickReply: "prepara l'ordine di servizio da queste note: ",
+              actionLabel: "Detta note",
+            },
+          ],
+  });
 }
 
 export function isReservationOperationalCheckIntent(parsed: ParsedIntent) {
@@ -257,21 +331,39 @@ function resolveOperationalFallback(
           "Ti apro il **Debrief operativo**. È il punto giusto per fissare criticità, note utili, cosa migliorare e base per il turno successivo.",
       };
 
-    case "service_orders":
+    case "service_orders": {
+      const target = "/admin/service-orders";
+      const staffTarget = buildServiceOrderTarget("/admin/staff/service-orders");
+
       return {
-        target: "/admin/service-orders",
+        target,
         flowType: "service_orders",
         answer:
-          "Ti apro **Ordini di servizio**. Da lì controlli la lista ufficiale, aperture link, invii e dettaglio per reparto.",
+          "Preparo il lavoro sugli **Ordini di servizio**: apro la lista ufficiale e ti lascio già le azioni utili per compilare reparti, invii o note operative. Se mi scrivi le consegne, le trasformo in traccia pronta da controllare.",
+        choiceCard: buildServiceOrderChoiceCard({
+          target,
+          staffTarget,
+          mode: "central",
+        }),
       };
+    }
 
-    case "staff_service_orders":
+    case "staff_service_orders": {
+      const target = buildServiceOrderTarget("/admin/staff/service-orders");
+      const centralTarget = "/admin/service-orders";
+
       return {
-        target: "/admin/staff/service-orders",
+        target,
         flowType: "staff_service_orders",
         answer:
-          "Ti porto sugli **Ordini di servizio reparti**. Da lì prepari il giorno, invii WhatsApp o Telegram, generi i link e stampi il foglio operativo.",
+          "Preparo l'**ordine di servizio per reparti** di oggi: apro la pagina giusta con il giorno già impostato e ti lascio le azioni per compilare consegne, inviare link o stampare. Se vedo che manca il contenuto operativo, ti chiedo solo le note da trasformare.",
+        choiceCard: buildServiceOrderChoiceCard({
+          target: centralTarget,
+          staffTarget: target,
+          mode: "staff",
+        }),
       };
+    }
 
     case "events":
       return {
@@ -335,10 +427,18 @@ export function buildOperationalFallbackReply(
   return buildReply(cfg.answer, action, {
     intent: parsed,
     operationalIntent: true,
+    noraDoFirstRouting: true,
     operationalTarget: cfg.target,
+    assistantChoiceCard: cfg.choiceCard || undefined,
     flowSuggested: {
       type: cfg.flowType,
       step: 1,
+      data: {
+        topic: cfg.flowType,
+        target: cfg.target,
+        preparedByNora: true,
+        needsHumanConfirmation: false,
+      },
     },
     uiContext: compactUiContextForMeta(uiContext),
   });
