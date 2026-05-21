@@ -129,19 +129,33 @@ function buildWarningSummary(menu: RestaurantMenuDraft, sections: RestaurantMenu
   }
 
   if (missingAllergens > 0) {
-    warnings.push("Alcune voci non hanno allergeni indicati.");
+    warnings.push(
+      `Allergeni da controllare: ${missingAllergens} ${
+        missingAllergens === 1 ? "voce non ha" : "voci non hanno"
+      } allergeni indicati.`,
+    );
   }
 
   if (missingPhotos > 0) {
-    warnings.push("Alcune voci non hanno foto.");
+    warnings.push(
+      `Foto mancanti: ${missingPhotos} ${missingPhotos === 1 ? "voce non ha" : "voci non hanno"} foto.`,
+    );
   }
 
   if (missingDescriptions > 0) {
-    warnings.push("Alcune voci non hanno descrizione.");
+    warnings.push(
+      `Descrizioni da completare: ${missingDescriptions} ${
+        missingDescriptions === 1 ? "voce non ha" : "voci non hanno"
+      } descrizione.`,
+    );
   }
 
   if (missingPrices > 0) {
-    warnings.push("Controlla i prezzi: alcune voci non hanno prezzo indicato.");
+    warnings.push(
+      `Prezzi da controllare: ${missingPrices} ${
+        missingPrices === 1 ? "voce non ha" : "voci non hanno"
+      } prezzo indicato.`,
+    );
   }
 
   return warnings;

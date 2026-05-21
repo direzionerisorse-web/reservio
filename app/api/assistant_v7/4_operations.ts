@@ -77,6 +77,7 @@ import {
   handleMenuGuidelineMemoryReply,
 } from "./assistant_menu_guideline_memory";
 import { handleEventMenuLibraryReply } from "./assistant_event_menu_library";
+import { handleMenuItemsArchiveReadReply } from "./assistant_menu_items_archive_read";
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
 import {
@@ -4187,6 +4188,57 @@ export async function runAssistantOperatorV7(
             ? eventMenuLibraryReply.flowData.eventMenuLibraryStep
             : 1,
         data: eventMenuLibraryReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const menuItemsArchiveReadReply = await handleMenuItemsArchiveReadReply({
+    message: normalizedUserMessage,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (menuItemsArchiveReadReply) {
+    const reply = buildReply(
+      menuItemsArchiveReadReply.answer,
+      { type: "none" },
+      {
+        intent: localParsed,
+        ...menuItemsArchiveReadReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof menuItemsArchiveReadReply.flowData.operatingContextStep ===
+            "number"
+              ? menuItemsArchiveReadReply.flowData.operatingContextStep
+              : 2,
+          data: menuItemsArchiveReadReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof menuItemsArchiveReadReply.flowData.operatingContextStep ===
+          "number"
+            ? menuItemsArchiveReadReply.flowData.operatingContextStep
+            : 2,
+        data: menuItemsArchiveReadReply.flowData,
       },
       effective.restaurantId ?? null,
       effective.sessionId ?? null,

@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, RefreshCw, Search } from "lucide-react";
+import { RESTAURANT_MENU_ALLERGEN_CODES } from "@/lib/restaurant-menu/restaurant-menu-items-normalize";
 import type {
   RestaurantMenuAllergenCode,
+  RestaurantMenuAllergenMap,
   RestaurantMenuArchiveItem,
   RestaurantMenuItemAvailabilityStatus,
   RestaurantMenuItemStatus,
@@ -19,6 +21,22 @@ type ItemsResponse = {
   categories?: string[];
   createdItems?: number;
   skippedItems?: number;
+};
+
+type ItemResponse = {
+  ok?: boolean;
+  error?: string;
+  item?: RestaurantMenuArchiveItem | null;
+};
+
+type ArchiveItemEditForm = {
+  name: string;
+  category: string;
+  descriptionCustomer: string;
+  priceLabel: string;
+  status: RestaurantMenuItemStatus;
+  availabilityStatus: RestaurantMenuItemAvailabilityStatus;
+  allergensConfirmed: RestaurantMenuAllergenMap;
 };
 
 const ALLERGEN_LABELS: Record<RestaurantMenuAllergenCode, string> = {
@@ -196,6 +214,10 @@ export default function AdminMenuItemsPage() {
   const [rebuilding, setRebuilding] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [editingItem, setEditingItem] = useState<RestaurantMenuArchiveItem | null>(null);
+  const [editForm, setEditForm] = useState<ArchiveItemEditForm | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState("");
 
   useEffect(() => {
     if (!restaurantId) return;
@@ -277,6 +299,89 @@ export default function AdminMenuItemsPage() {
     setSelectedCategory("");
     setQuery("");
     setStatus("");
+  }
+
+  function openEditItem(item: RestaurantMenuArchiveItem) {
+    setEditingItem(item);
+    setEditForm({
+      name: item.name,
+      category: item.category,
+      descriptionCustomer: item.descriptionCustomer,
+      priceLabel: priceLabel(item),
+      status: item.status,
+      availabilityStatus: item.availabilityStatus,
+      allergensConfirmed: { ...item.allergensConfirmed },
+    });
+    setEditError("");
+  }
+
+  function closeEditItem() {
+    if (editBusy) return;
+    setEditingItem(null);
+    setEditForm(null);
+    setEditError("");
+  }
+
+  function toggleConfirmedAllergen(code: RestaurantMenuAllergenCode) {
+    setEditForm((current) => {
+      if (!current) return current;
+      return {
+        ...current,
+        allergensConfirmed: {
+          ...current.allergensConfirmed,
+          [code]: !current.allergensConfirmed[code],
+        },
+      };
+    });
+  }
+
+  async function saveArchiveItem() {
+    if (!restaurantId || !editingItem || !editForm || editBusy) return;
+
+    setEditBusy(true);
+    setEditError("");
+    setNotice("");
+    setError("");
+
+    try {
+      const res = await fetch(`/api/admin/menu/items/${editingItem.id}`, {
+        method: "PATCH",
+        cache: "no-store",
+        headers: {
+          "content-type": "application/json",
+          "x-restaurant-id": restaurantId,
+        },
+        body: JSON.stringify({
+          name: editForm.name,
+          category: editForm.category,
+          descriptionCustomer: editForm.descriptionCustomer,
+          priceLabel: editForm.priceLabel,
+          status: editForm.status,
+          availabilityStatus: editForm.availabilityStatus,
+          allergensConfirmed: editForm.allergensConfirmed,
+        }),
+      });
+      const payload = (await res.json().catch(() => null)) as ItemResponse | null;
+
+      if (!res.ok || payload?.ok === false || !payload?.item) {
+        throw new Error(payload?.error || "Voce non aggiornata.");
+      }
+
+      const updatedItem = payload.item;
+      setItems((current) =>
+        current.map((item) => (item.id === updatedItem.id ? updatedItem : item)),
+      );
+      setNotice(
+        "Voce archivio aggiornata. La carta pubblica non cambia finche non la aggiorni dalla review.",
+      );
+      setEditingItem(null);
+      setEditForm(null);
+      setEditError("");
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Voce non aggiornata.");
+    } finally {
+      setEditBusy(false);
+    }
   }
 
   async function syncFromMenus() {
@@ -637,6 +742,15 @@ export default function AdminMenuItemsPage() {
                             </span>
                           ) : null}
                         </div>
+                        <div className="mt-4 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => openEditItem(item)}
+                            className="rounded-xl bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b]"
+                          >
+                            Modifica scheda
+                          </button>
+                        </div>
                       </article>
                     );
                   })}
@@ -650,6 +764,157 @@ export default function AdminMenuItemsPage() {
           </div>
         </section>
       </div>
+
+      {editingItem && editForm ? (
+        <div className="fixed inset-0 z-50 flex items-end bg-black/70 px-4 py-4 md:items-center md:justify-center">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-stone-700 bg-[#151512] p-5 shadow-2xl">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-200/70">
+                  Archivio piatti
+                </div>
+                <h2 className="mt-1 text-2xl font-semibold text-stone-50">Modifica voce archivio</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-300">
+                  Aggiorna la scheda dell'archivio. Le carte gia salvate e il menu pubblico non cambiano automaticamente.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeEditItem}
+                disabled={editBusy}
+                className="rounded-xl bg-[#242421] px-3 py-2 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Chiudi
+              </button>
+            </div>
+
+            {editError ? (
+              <div className="mt-4 rounded-2xl border border-rose-300/20 bg-rose-300/[0.08] p-4 text-sm leading-6 text-rose-50">
+                {editError}
+              </div>
+            ) : null}
+
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="block text-sm font-semibold text-stone-200">
+                Nome voce
+                <input
+                  value={editForm.name}
+                  onChange={(event) => setEditForm({ ...editForm, name: event.target.value })}
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm text-stone-50 outline-none focus:border-emerald-300"
+                />
+              </label>
+              <label className="block text-sm font-semibold text-stone-200">
+                Categoria
+                <input
+                  value={editForm.category}
+                  onChange={(event) => setEditForm({ ...editForm, category: event.target.value })}
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm text-stone-50 outline-none focus:border-emerald-300"
+                />
+              </label>
+              <label className="block text-sm font-semibold text-stone-200">
+                Prezzo
+                <input
+                  value={editForm.priceLabel}
+                  onChange={(event) => setEditForm({ ...editForm, priceLabel: event.target.value })}
+                  placeholder="es. 12,00 euro"
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm text-stone-50 outline-none placeholder:text-stone-500 focus:border-emerald-300"
+                />
+              </label>
+              <label className="block text-sm font-semibold text-stone-200">
+                Stato
+                <select
+                  value={editForm.status}
+                  onChange={(event) =>
+                    setEditForm({
+                      ...editForm,
+                      status: event.target.value as RestaurantMenuItemStatus,
+                    })
+                  }
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm text-stone-50 outline-none focus:border-emerald-300"
+                >
+                  {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm font-semibold text-stone-200 md:col-span-2">
+                Descrizione per il cliente
+                <textarea
+                  value={editForm.descriptionCustomer}
+                  onChange={(event) =>
+                    setEditForm({ ...editForm, descriptionCustomer: event.target.value })
+                  }
+                  rows={4}
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm leading-6 text-stone-50 outline-none focus:border-emerald-300"
+                />
+              </label>
+              <label className="block text-sm font-semibold text-stone-200 md:col-span-2">
+                Disponibilita
+                <select
+                  value={editForm.availabilityStatus}
+                  onChange={(event) =>
+                    setEditForm({
+                      ...editForm,
+                      availabilityStatus: event.target.value as RestaurantMenuItemAvailabilityStatus,
+                    })
+                  }
+                  className="mt-2 w-full rounded-xl border border-stone-700 bg-[#1b1b18] px-3 py-3 text-sm text-stone-50 outline-none focus:border-emerald-300"
+                >
+                  {Object.entries(AVAILABILITY_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="mt-5">
+              <div className="text-sm font-semibold text-stone-200">Allergeni confermati</div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {RESTAURANT_MENU_ALLERGEN_CODES.map((code) => {
+                  const selected = editForm.allergensConfirmed[code] === true;
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => toggleConfirmedAllergen(code)}
+                      className={`rounded-full px-3 py-2 text-xs font-bold ring-1 ${
+                        selected
+                          ? "bg-amber-100 text-amber-950 ring-amber-100"
+                          : "bg-[#242421] text-stone-200 ring-stone-700 hover:bg-[#302f2b]"
+                      }`}
+                    >
+                      {ALLERGEN_LABELS[code]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeEditItem}
+                disabled={editBusy}
+                className="rounded-xl bg-[#242421] px-4 py-2.5 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 hover:bg-[#302f2b] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                onClick={saveArchiveItem}
+                disabled={editBusy || !editForm.name.trim()}
+                className="rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {editBusy ? "Salvo..." : "Salva scheda"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

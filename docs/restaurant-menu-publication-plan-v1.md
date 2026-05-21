@@ -504,8 +504,25 @@ Risultato:
 - `Aggiorna da carte` e `Ricostruisci da carte` restano azioni distinte;
 - nessun parser, DB, migration, API pubblica o dipendenza toccati.
 
+### 3d. N.menu.local.archive.readiness-and-nora-read.1
+Archivio piatti pronto per controllo operativo e lettura Nora.
+
+Stato: chiuso operativo V1.
+
+Risultato:
+- Nora legge l'Archivio piatti dal DB dedicato con filtro tenant e senza scrivere dati;
+- Nora puo indicare voci, prezzi mancanti, allergeni da confermare e voci da controllare;
+- Nora non modifica prezzi, allergeni, pubblicazione, visibilita cliente o carte pubblicate senza uno step di conferma dedicato;
+- la checklist pubblicazione mostra avvisi con conteggio per prezzi, allergeni, descrizioni e foto;
+- prezzi, allergeni e descrizioni restano avvisi non bloccanti;
+- la pagina `/admin/menu/items` ha una scheda di modifica controllata per voce archivio;
+- la modifica usa l'endpoint esistente `PATCH /api/admin/menu/items/[id]` e non aggiorna automaticamente le carte salvate o il menu pubblico;
+- nessuna migration, nessun parser, nessuna API pubblica e nessuna dipendenza toccati.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
+
+Stato: prima lettura read-only chiusa in `N.menu.local.archive.readiness-and-nora-read.1`; restano futuri usi guidati, conferme e modifiche operative.
 
 Nora dovra consultare:
 - nome voce;
@@ -568,10 +585,10 @@ Bloccanti attuali:
 - token e slug pubblici generati o confermati.
 
 Avvisi attuali non bloccanti:
-- allergeni mancanti;
-- foto mancanti;
-- descrizioni mancanti;
-- prezzi mancanti o da controllare.
+- allergeni mancanti, mostrati con conteggio;
+- foto mancanti, mostrate con conteggio;
+- descrizioni mancanti, mostrate con conteggio;
+- prezzi mancanti o da controllare, mostrati con conteggio.
 
 Nota futura: valutare in blocco separato se prezzi mancanti e allergeni mancanti debbano diventare bloccanti invece di semplici avvisi.
 
@@ -631,7 +648,7 @@ Regole future per Director:
 ## Prossimi Step Implementativi
 1. `N.menu.local.import.guided-destination.1` - flusso guidato prudente dopo upload file.
 2. `N.menu.local.archive.cleanup.1` - chiuso operativo V1 con Archivio piatti piu leggibile e coerente con DB reale.
-3. `N.menu.local.items-library.nora-read.1` - Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
+3. `N.menu.local.archive.readiness-and-nora-read.1` - chiuso operativo V1 con lettura Nora read-only, checklist piu chiara e modifica controllata della scheda archivio.
 4. `N.menu.local.public.checklist.2` - valutare prezzi/allergeni come bloccanti.
 5. `N.menu.local.public.assets.1` - strategia immagini pubbliche piatti/cocktail/vini.
 6. `N.menu.local.nora.1` - Nora salva/modifica il Menu del Locale con conferma.

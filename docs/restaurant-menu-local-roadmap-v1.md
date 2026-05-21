@@ -554,8 +554,26 @@ Comportamento:
 - `Nuova voce` manuale resta collegata alla carta/review finche non esiste creazione diretta della scheda archivio;
 - nessun parser, DB, migration, API pubblica o dipendenza toccati.
 
+### 3d. N.menu.local.archive.readiness-and-nora-read.1
+Archivio piatti: controllo, modifica scheda e lettura Nora.
+
+Stato: chiuso operativo V1.
+
+Comportamento:
+- Nora legge l'Archivio piatti tramite `restaurant_menu_items` con filtro `restaurant_id`;
+- Nora risponde su voci presenti, prezzi mancanti, allergeni da confermare e voci da controllare;
+- Nora non scrive dati, non pubblica, non cambia visibilita cliente e non modifica allergeni o prezzi senza conferma futura dedicata;
+- la checklist di pubblicazione usa avvisi con conteggio per prezzi, allergeni, descrizioni e foto, piu leggibili per il ristoratore;
+- prezzi, allergeni e descrizioni restano avvisi non bloccanti in V1;
+- in `/admin/menu/items` ogni voce ha `Modifica scheda` per correggere dati base dell'archivio;
+- la modifica passa da `PATCH /api/admin/menu/items/[id]`, con audit gia previsto per prezzo, allergeni, stato e disponibilita;
+- la scheda archivio modificata non aggiorna automaticamente le carte salvate e non cambia il menu pubblico;
+- nessuna nuova migration, nessun parser, nessuna API pubblica e nessuna dipendenza toccati.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
+
+Stato: prima lettura read-only chiusa in `N.menu.local.archive.readiness-and-nora-read.1`; restano futuri usi guidati, conferme e modifiche operative.
 
 Nora dovra consultare:
 - nome voce;
@@ -788,7 +806,7 @@ Regole vive:
 20. `N.menu.local.cards-list.cleanup.1`: chiuso operativo V1 con lista carte piu leggera, bozza neutra e pubblicata piu evidente.
 21. `N.menu.local.items-library.1`: Archivio piatti / Archivio voci menu come base strutturale futura.
 22. `N.menu.local.archive.cleanup.1`: chiuso operativo V1 con archivio piatti piu leggibile, segnali doppioni e copy coerente con DB reale.
-23. `N.menu.local.items-library.nora-read.1`: Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
+23. `N.menu.local.archive.readiness-and-nora-read.1`: chiuso operativo V1 con lettura Nora read-only, modifica scheda archivio e checklist piu chiara.
 24. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
 25. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
 26. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
@@ -796,7 +814,7 @@ Regole vive:
 28. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
-- `N.menu.local.items-library.nora-read.1`, se vogliamo far leggere l'Archivio piatti a Nora in modo tenant-safe.
+- `N.menu.local.public.checklist.2`, se vogliamo decidere se prezzi/allergeni mancanti devono restare avvisi o diventare blocchi.
 - Aprire altri hardening PDF solo su casi reali nuovi, senza allargare il parser a tentativi generici.
 - Non dichiarare chiuso tutto il modulo Menu.
 - Non aprire ancora invio a tutti i reparti.
