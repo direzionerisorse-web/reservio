@@ -600,6 +600,22 @@ Comportamento:
 - in questo step Nora non scrive su DB, non pubblica, non nasconde, non cambia prezzi/allergeni e non aggiunge voci alle carte;
 - nessuna API pubblica, migration, parser, package o dipendenza toccati.
 
+### 3g. N.menu.local.event-quote-bridge.1
+Archivio/Menu come base controllata per preventivi e menu evento.
+
+Stato: chiuso operativo V1.
+
+Comportamento:
+- Nora intercetta richieste che citano Archivio piatti, Menu del Locale o carta pubblica come base per preventivo/evento;
+- legge `restaurant_menu_items` con filtro tenant e prepara voci candidate;
+- apre il builder Eventi con una bozza compilata da controllare;
+- la bozza contiene note prudenziali su prezzo, servizio, allergeni e condizioni;
+- non salva in `restaurant_event_menus`;
+- non crea preventivi o richieste evento automaticamente;
+- non crea legami live tra scheda archivio/carta locale e menu evento;
+- se non trova voci sicure, chiede categoria o nome preciso;
+- nessuna API pubblica, migration, parser, package o dipendenza toccati.
+
 ### 4. N.menu.local.items-library.nora-read.1
 Nora deve poter leggere l'Archivio piatti in modo tenant-safe.
 
@@ -839,13 +855,13 @@ Regole vive:
 23. `N.menu.local.archive.readiness-and-nora-read.1`: chiuso operativo V1 con lettura Nora read-only, modifica scheda archivio e checklist piu chiara.
 24. `N.menu.local.archive.manage-and-use.1`: chiuso operativo V1 con nuova voce diretta in Archivio, uso in carta come snapshot e doppioni manuali.
 25. `N.menu.local.nora.prepare-actions.1`: chiuso operativo V1; Nora prepara modifiche Menu/Archivio, propone cambi prezzo, allergeni, nascondi e aggiungi a carta, ma non applica scritture.
-26. `N.menu.local.event-quote-bridge.1`: prossimo step; usa Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
-27. `N.menu.local.reorder-bridge.2`: collegamento menu -> ingredienti/listini/riordino con conferme operative.
+26. `N.menu.local.event-quote-bridge.1`: chiuso operativo V1; usa Archivio/Menu come base per preventivi e menu evento, senza scorciatoie tra Menu Locale e Menu Eventi.
+27. `N.menu.local.reorder-bridge.2`: prossimo step; collegamento menu -> ingredienti/listini/riordino con conferme operative.
 28. `N.menu.local.public.assets.1`: immagini/foto in standby fino a dopo Nora, preventivi e riordini.
 29. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
 
 ## Prossimo Step Consigliato
-- `N.menu.local.event-quote-bridge.1`, per usare Archivio/Menu come base controllata di preventivi e menu evento senza scorciatoie tra moduli.
+- `N.menu.local.reorder-bridge.2`, per collegare menu, ingredienti/listini e riordino con conferme operative.
 - Aprire altri hardening PDF solo su casi reali nuovi, senza allargare il parser a tentativi generici.
 - Non dichiarare chiuso tutto il modulo Menu.
 - Non aprire ancora invio a tutti i reparti.

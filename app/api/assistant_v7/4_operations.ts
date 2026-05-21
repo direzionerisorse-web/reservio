@@ -77,6 +77,7 @@ import {
   handleMenuGuidelineMemoryReply,
 } from "./assistant_menu_guideline_memory";
 import { handleEventMenuLibraryReply } from "./assistant_event_menu_library";
+import { handleMenuEventQuoteBridgeReply } from "./assistant_menu_event_quote_bridge";
 import { handleMenuItemsArchiveReadReply } from "./assistant_menu_items_archive_read";
 import { handleMenuPrepareActionReply } from "./assistant_menu_prepare_actions";
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
@@ -4146,6 +4147,57 @@ export async function runAssistantOperatorV7(
       reply: tableOperationalReply,
       brain: {
         reply: tableOperationalReply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const menuEventQuoteBridgeReply = await handleMenuEventQuoteBridgeReply({
+    message: normalizedUserMessage,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (menuEventQuoteBridgeReply) {
+    const reply = buildReply(
+      menuEventQuoteBridgeReply.answer,
+      menuEventQuoteBridgeReply.action,
+      {
+        intent: localParsed,
+        ...menuEventQuoteBridgeReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof menuEventQuoteBridgeReply.flowData.operatingContextStep ===
+            "number"
+              ? menuEventQuoteBridgeReply.flowData.operatingContextStep
+              : 3,
+          data: menuEventQuoteBridgeReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof menuEventQuoteBridgeReply.flowData.operatingContextStep ===
+          "number"
+            ? menuEventQuoteBridgeReply.flowData.operatingContextStep
+            : 3,
+        data: menuEventQuoteBridgeReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
         parsedIntent: localParsed,
         usedLLM: false,
         rawModelResponse: null,
