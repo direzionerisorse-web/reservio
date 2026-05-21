@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { isAffirmativeUserMessage } from "./reservations/shared";
 
 type ServiceOrderPrepareAction = {
@@ -15,6 +16,14 @@ type ServiceOrderPrepareReply = {
   action?: { type: "none" } | { type: "navigate"; target: string };
   flowData: Record<string, unknown>;
   meta: Record<string, unknown>;
+};
+
+type ServiceOrderDispatchAction = {
+  requestId: string;
+  orderId: string;
+  departmentLabel: string;
+  phone: string;
+  expiryHours: number;
 };
 
 const DEPARTMENT_ALIASES: Array<{ key: string; label: string; aliases: string[] }> = [
@@ -126,6 +135,65 @@ function shouldHandleServiceOrderWrite(message: string) {
   ].some((signal) => text.includes(signal));
 
   return wantsServiceOrder && wantsAction;
+}
+
+function shouldHandleDispatchLink(message: string) {
+  const text = normalizeText(message);
+  if (!text) return false;
+  const wantsLink =
+    text.includes("link") ||
+    text.includes("whatsapp") ||
+    text.includes("manda") ||
+    text.includes("invia") ||
+    text.includes("consegna allo staff") ||
+    text.includes("reparto");
+  const serviceOrderContext =
+    text.includes("ordine di servizio") ||
+    text.includes("staff") ||
+    text.includes("sala") ||
+    text.includes("cucina") ||
+    text.includes("bar") ||
+    text.includes("reparto");
+
+  return wantsLink && serviceOrderContext;
+}
+
+function extractPhone(message: string) {
+  const raw = compactText(message, 500);
+  const match = raw.match(/(?:\+?\d[\d\s().-]{6,}\d)/u);
+  return match ? match[0].replace(/[^\d+]/g, "").slice(0, 40) : "";
+}
+
+function detectDepartmentLabel(message: string) {
+  const departments = detectDepartments(message).filter((dept) => dept.key !== "generale");
+  return departments[0]?.label || "Staff";
+}
+
+function makeDispatchToken() {
+  return crypto.randomBytes(24).toString("base64url");
+}
+
+function getAppOrigin() {
+  const origin =
+    process.env.APP_BASE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.SITE_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    "https://app.wepax.it";
+  return origin.replace(/\/+$/, "");
+}
+
+function buildDispatchUrl(token: string) {
+  return `${getAppOrigin()}/d/${encodeURIComponent(token)}`;
+}
+
+function readAppliedServiceOrderId(activeFlowData?: Record<string, unknown> | null) {
+  const id = compactText(activeFlowData?.serviceOrderId, 80);
+  return isValidUuid(id) ? id : "";
+}
+
+function isValidUuid(v: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 }
 
 function detectCriticalities(notes: string, departments: Array<{ key: string; label: string }>) {
@@ -243,6 +311,30 @@ function readPendingAction(activeFlowData?: Record<string, unknown> | null) {
   };
 }
 
+function readPendingDispatchAction(activeFlowData?: Record<string, unknown> | null) {
+  const pending = activeFlowData?.serviceOrderDispatchAction;
+  if (!pending || typeof pending !== "object") return null;
+  const record = pending as Record<string, unknown>;
+  const requestId = compactText(record.requestId, 160);
+  const orderId = compactText(record.orderId, 80);
+  const departmentLabel = compactText(record.departmentLabel, 80) || "Staff";
+  const phone = compactText(record.phone, 40);
+  const expiryHoursRaw = Number(record.expiryHours);
+  const expiryHours = Number.isFinite(expiryHoursRaw)
+    ? Math.max(1, Math.min(24 * 30, Math.floor(expiryHoursRaw)))
+    : 72;
+
+  if (!requestId || !isValidUuid(orderId)) return null;
+
+  return {
+    requestId,
+    orderId,
+    departmentLabel,
+    phone,
+    expiryHours,
+  };
+}
+
 async function saveServiceOrder(args: {
   db: any;
   restaurantId: string;
@@ -287,12 +379,96 @@ async function saveServiceOrder(args: {
   return String(insertResult.data.id);
 }
 
+async function saveDispatchLink(args: {
+  db: any;
+  restaurantId: string;
+  dispatchAction: ServiceOrderDispatchAction;
+}) {
+  const orderRes = await args.db
+    .from("ops_service_orders")
+    .select("id,restaurant_id")
+    .eq("id", args.dispatchAction.orderId)
+    .eq("restaurant_id", args.restaurantId)
+    .maybeSingle();
+
+  if (orderRes.error) throw orderRes.error;
+  if (!orderRes.data?.id) throw new Error("Ordine non trovato per il locale attivo.");
+
+  const existing = await args.db
+    .from("ops_service_order_deliveries")
+    .select("id,dispatch_token,dispatch_token_expires_at")
+    .eq("restaurant_id", args.restaurantId)
+    .eq("request_id", args.dispatchAction.requestId)
+    .maybeSingle();
+
+  if (existing.error) throw existing.error;
+  if (existing.data?.id && existing.data?.dispatch_token) {
+    return {
+      id: String(existing.data.id),
+      url: buildDispatchUrl(String(existing.data.dispatch_token)),
+      expiresAt: String(existing.data.dispatch_token_expires_at || ""),
+      deduped: true,
+    };
+  }
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const token = makeDispatchToken();
+  const expiresAt = new Date(
+    now.getTime() + args.dispatchAction.expiryHours * 60 * 60 * 1000,
+  ).toISOString();
+
+  const inserted = await args.db
+    .from("ops_service_order_deliveries")
+    .insert({
+      order_id: args.dispatchAction.orderId,
+      restaurant_id: args.restaurantId,
+      phone: args.dispatchAction.phone || null,
+      status: "draft",
+      meta: {
+        source: "nora_service_order_dispatch_link",
+        department_label: args.dispatchAction.departmentLabel,
+        dispatch: {
+          enabled: true,
+          created_at: nowIso,
+          expiry_hours: args.dispatchAction.expiryHours,
+        },
+      },
+      request_id: args.dispatchAction.requestId,
+      dispatch_token: token,
+      dispatch_token_expires_at: expiresAt,
+      created_at: nowIso,
+      updated_at: nowIso,
+    })
+    .select("id,dispatch_token,dispatch_token_expires_at")
+    .single();
+
+  if (inserted.error) throw inserted.error;
+
+  return {
+    id: String(inserted.data.id),
+    url: buildDispatchUrl(String(inserted.data.dispatch_token)),
+    expiresAt: String(inserted.data.dispatch_token_expires_at || expiresAt),
+    deduped: false,
+  };
+}
+
 function pendingFlowData(preparedAction: ServiceOrderPrepareAction, step = 3) {
   return {
     topic: "service_order_prepare",
     operatingContextDomain: "service_orders",
     operatingContextStep: step,
     serviceOrderPreparedAction: preparedAction,
+  };
+}
+
+function pendingDispatchFlowData(dispatchAction: ServiceOrderDispatchAction, step = 3) {
+  return {
+    topic: "service_order_dispatch",
+    operatingContextDomain: "service_orders",
+    operatingContextStep: step,
+    serviceOrderId: dispatchAction.orderId,
+    serviceOrderDispatchAction: dispatchAction,
   };
 }
 
@@ -322,6 +498,87 @@ export async function handleServiceOrderPrepareActionReply(args: {
   db?: any | null;
   restaurantId?: string | null;
 }): Promise<ServiceOrderPrepareReply | null> {
+  const pendingDispatchAction = readPendingDispatchAction(args.activeFlowData);
+  if (pendingDispatchAction && isAffirmativeUserMessage(args.message)) {
+    if (!args.restaurantId || !args.db) {
+      return {
+        answer:
+          "Ho ricevuto la conferma, ma non posso preparare il link finche non ho il locale attivo.",
+        action: { type: "none" },
+        flowData: {
+          ...pendingDispatchFlowData(pendingDispatchAction, 3),
+          serviceOrderDispatchActionBlocked: true,
+        },
+        meta: {
+          serviceOrderDispatchAction: {
+            attempted: true,
+            applied: false,
+            reason: "missing_restaurant_context",
+          },
+        },
+      };
+    }
+
+    try {
+      const saved = await saveDispatchLink({
+        db: args.db,
+        restaurantId: args.restaurantId,
+        dispatchAction: pendingDispatchAction,
+      });
+
+      const whatsappLine = pendingDispatchAction.phone
+        ? `Per WhatsApp usa questo link con ${pendingDispatchAction.phone}: ${saved.url}`
+        : `Link reparto: ${saved.url}`;
+
+      return {
+        answer: [
+          "Fatto.",
+          "",
+          `Ho preparato il link per ${pendingDispatchAction.departmentLabel}.`,
+          whatsappLine,
+          `Scadenza: ${saved.expiresAt || "da verificare in scheda"}.`,
+          "",
+          "Non l'ho inviato fuori WePAX: il link e pronto da copiare o aprire dalla scheda ordine.",
+        ].join("\n"),
+        action: { type: "navigate", target: `/admin/service-orders/${pendingDispatchAction.orderId}` },
+        flowData: {
+          topic: "service_order_dispatch",
+          operatingContextDomain: "service_orders",
+          operatingContextStep: 4,
+          serviceOrderId: pendingDispatchAction.orderId,
+          serviceOrderDispatchActionApplied: true,
+          serviceOrderDeliveryId: saved.id,
+          serviceOrderDispatchUrl: saved.url,
+        },
+        meta: {
+          serviceOrderDispatchAction: {
+            attempted: true,
+            applied: true,
+            id: saved.id,
+            deduped: saved.deduped,
+          },
+        },
+      };
+    } catch (error) {
+      return {
+        answer:
+          "Ho ricevuto la conferma, ma non sono riuscita a preparare il link reparto. Non lo considero creato: ti apro la scheda ordine per gestirlo da li.",
+        action: { type: "navigate", target: `/admin/service-orders/${pendingDispatchAction.orderId}` },
+        flowData: {
+          ...pendingDispatchFlowData(pendingDispatchAction, 3),
+          serviceOrderDispatchActionSaveError: true,
+        },
+        meta: {
+          serviceOrderDispatchAction: {
+            attempted: true,
+            applied: false,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        },
+      };
+    }
+  }
+
   const pendingAction = readPendingAction(args.activeFlowData);
 
   if (pendingAction && isAffirmativeUserMessage(args.message)) {
@@ -397,6 +654,35 @@ export async function handleServiceOrderPrepareActionReply(args: {
         },
       };
     }
+  }
+
+  const appliedOrderId = readAppliedServiceOrderId(args.activeFlowData);
+  if (appliedOrderId && shouldHandleDispatchLink(args.message)) {
+    const dispatchAction: ServiceOrderDispatchAction = {
+      requestId: `nora-service-order-dispatch:${appliedOrderId}:${Date.now()}`,
+      orderId: appliedOrderId,
+      departmentLabel: detectDepartmentLabel(args.message),
+      phone: extractPhone(args.message),
+      expiryHours: 72,
+    };
+
+    return {
+      answer: [
+        `Preparo il link reparto per ${dispatchAction.departmentLabel}.`,
+        dispatchAction.phone ? `Telefono indicato: ${dispatchAction.phone}.` : "Telefono non indicato: creo un link reparto copiabile.",
+        "",
+        'Scrivi "confermo" e lo genero davvero nella scheda ordine.',
+      ].join("\n"),
+      action: { type: "navigate", target: `/admin/service-orders/${appliedOrderId}` },
+      flowData: pendingDispatchFlowData(dispatchAction, 3),
+      meta: {
+        serviceOrderDispatchAction: {
+          attempted: true,
+          applied: false,
+          pendingConfirmation: true,
+        },
+      },
+    };
   }
 
   if (!shouldHandleServiceOrderWrite(args.message)) return null;

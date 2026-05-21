@@ -522,18 +522,22 @@ Cosa fa Nora adesso:
 - mostra azioni rapide per compilare reparti, aprire la lista ufficiale o dettare note;
 - se il contenuto non e ancora chiaro, chiede le note operative da trasformare;
 - se il ristoratore scrive gia le note, Nora prepara la bozza dell'ordine, indica eventuali criticita e chiede una conferma breve;
-- dopo conferma esplicita, Nora salva davvero l'ordine di servizio e apre la scheda salvata.
+- dopo conferma esplicita, Nora salva davvero l'ordine di servizio e apre la scheda salvata;
+- dopo il salvataggio, Nora puo preparare un link reparto tracciato per consegnare l'ordine allo staff;
+- se il ristoratore indica un telefono, Nora lo conserva nella consegna, ma non dichiara WhatsApp inviato finche non esiste un invio reale collegato.
 
 Come arrivarci e dove cliccare:
 - dal menu laterale: Staff > Ordini di servizio, oppure Gestione > Staff quando previsto dal layout;
 - dalla chat Nora: scrivere "Nora, prepara un ordine di servizio per la sala: ..." con le consegne operative;
+- dopo il salvataggio: scrivere "Nora, prepara il link per la sala" oppure "Nora, prepara il link WhatsApp per la sala al 333...";
 - se Nora apre la scheda salvata, da li si puo rifinire il testo, stampare o inviare secondo le funzioni presenti nella pagina.
 
 Regole importanti:
 - Nora non invia link o messaggi allo staff senza controllo;
 - Nora non dichiara un ordine salvato se non e stato salvato davvero;
 - la scrittura dalla chat richiede conferma del ristoratore;
-- l'invio allo staff resta separato dal salvataggio dell'ordine.
+- la generazione del link reparto richiede conferma del ristoratore;
+- l'invio effettivo allo staff resta separato dal salvataggio dell'ordine e dalla generazione del link.
 
 ## Documenti e file
 

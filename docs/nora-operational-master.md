@@ -174,8 +174,9 @@
 - Comportamento attuale: intent deterministico prima del Groq, apertura del punto operativo reale e card con azioni immediate per lista ufficiale, compilazione reparti, invii/link/stampa o dettatura note.
 - Se la richiesta cita sala, cucina, bar, banco, accoglienza, pass, lavaggio, pizzeria o reparti, Nora indirizza verso `/admin/staff/service-orders` con data del giorno e focus ordine di servizio.
 - `N.nora.service-orders.write-tool.1` chiuso V1: se il ristoratore scrive gia le consegne, Nora prepara la bozza dell'ordine, segnala criticita, chiede "confermo" e poi salva davvero in `ops_service_orders` usando il locale attivo lato server.
-- Confine runtime attuale: Nora salva la bozza confermata e apre la scheda ordine; non invia ancora link o messaggi allo staff senza passaggio separato.
-- Prossimo passo utile: rafforzare actor/audit quando il contesto assistant espone l'utente auth server-side, poi collegare invio controllato allo staff.
+- `N.nora.service-orders.dispatch-link.1` chiuso V1: dopo un ordine salvato, Nora puo preparare un link reparto reale in `ops_service_order_deliveries`, con conferma, token `/d/[token]`, scadenza e ritorno alla scheda ordine.
+- Confine runtime attuale: Nora salva la bozza confermata e genera link reparto confermati; non dichiara ancora WhatsApp/email inviati senza canale reale collegato.
+- Prossimo passo utile: rafforzare actor/audit quando il contesto assistant espone l'utente auth server-side, poi collegare invio effettivo controllato allo staff.
 - Regola canonica: se una frase richiede un'azione di sistema chiara e gia esistente, Nora apre il flusso o propone la card d'azione; non sostituisce l'azione con una spiegazione lunga.
 
 ## Nora Voice Bonifica - Da Verificare e Correggere

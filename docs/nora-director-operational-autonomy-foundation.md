@@ -123,10 +123,11 @@ Negli Ordini di servizio la direzione do-first e avviata:
 - mostra azioni rapide per compilare, aprire lista, inviare/stampare dal modulo o dettare note;
 - quando il ristoratore scrive gia le consegne, Nora prepara una bozza strutturata, evidenzia criticita operative e chiede conferma;
 - dopo conferma esplicita, Nora salva davvero un ordine in `ops_service_orders` per il locale attivo e apre la scheda salvata;
+- dopo il salvataggio, Nora puo preparare un link reparto reale in `ops_service_order_deliveries`, con token pubblico controllato e scadenza;
 - non dichiara un ordine salvato se non e stato scritto davvero.
 
 Confine attuale:
-- Nora salva la bozza confermata, ma non invia ancora link o messaggi allo staff senza passaggio separato;
+- Nora salva la bozza confermata e prepara link reparto confermati, ma non dichiara un invio WhatsApp/email se non esiste un canale reale collegato;
 - il tool usa il locale attivo lato server e non accetta `restaurant_id` dal testo del ristoratore;
 - l'audit utente puntuale resta da rafforzare quando il contesto assistant espone anche l'actor auth server-side.
 
