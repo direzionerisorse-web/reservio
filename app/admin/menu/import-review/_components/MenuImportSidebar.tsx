@@ -26,7 +26,7 @@ export function MenuImportSidebar({ sections, onAddSection, onAddArchiveBlock }:
       <div className="mt-4 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] p-3">
         <div className="text-sm font-bold text-emerald-50">Composizione veloce</div>
         <p className="mt-1 text-xs leading-5 text-emerald-50/72">
-          Aggiungi un blocco intero gia salvato, poi controlla le voci nella carta.
+          Usa un blocco intero gia salvato. Per una sola riga, entra nella sezione e scegli voce singola.
         </p>
         <button
           type="button"
@@ -63,7 +63,7 @@ export function MenuImportSidebar({ sections, onAddSection, onAddArchiveBlock }:
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#242421] px-3 py-3 text-sm font-semibold text-stone-100 ring-1 ring-stone-700 transition hover:bg-[#302f2b]"
         >
           <Plus className="h-4 w-4" />
-          Crea sezione vuota
+          Nuova sezione vuota
         </button>
       </div>
     </aside>

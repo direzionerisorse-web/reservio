@@ -230,6 +230,17 @@ Decisioni:
 - la guida rapida usa azioni piu grandi e descrittive: blocco dall'archivio oppure sezione vuota;
 - nessuna nuova API, schema o pubblicazione automatica.
 
+### N.menu.local.review.final-usability-pass.1
+Pass finale di usabilita della review Menu del Locale.
+
+Decisioni:
+- la pagina review deve sembrare una pagina da ristoratore, non un laboratorio di import;
+- `Guida rapida` mette in alto le azioni operative: `Aggiungi blocco pronto`, `Salva bozza`, `Prepara pubblicazione` e `Nuova sezione vuota`;
+- `Aggiungi blocco pronto` indica una categoria intera dall'Archivio piatti, mentre `Voce singola` resta dentro ogni sezione;
+- il riepilogo lettura file resta disponibile ma chiuso come dettaglio, per non sporcare la carta principale;
+- le righe dubbie restano chiuse di default e funzionano solo come rete di sicurezza;
+- nessun parser, DB, migration, API pubblica o dipendenza toccati.
+
 ### N.menu.local.admin.archive-card.1
 Azione admin per togliere una carta salvata dalla lista operativa.
 

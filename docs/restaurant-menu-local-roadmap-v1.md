@@ -18,6 +18,7 @@
 - Runtime tutor Menu V1 corretto: copy `Guida rapida`, percorso operativo esplicito e CTA `Aggiungi blocco dall'archivio` / `Crea sezione vuota`.
 - Orientamento Menu V1: la UI deve spiegare il percorso minimo anche a chi non ha seguito la costruzione del modulo.
 - Composizione veloce Menu V1: distinguere sempre blocco intero da voce singola, per ridurre confusione e click inutili.
+- Review final usability pass: la review mette in alto blocco pronto, salva bozza e prepara pubblicazione; il riepilogo lettura file resta chiuso come dettaglio.
 - Import quality pass: usare il contenuto della riga per correggere sezioni evidenti e ridurre duplicati, senza promettere parsing perfetto.
 - Import quality pass fix: in contesto Pizzeria, ingredienti come tonno, salmone, macomer e ovinforth non devono spostare la voce fuori sezione.
 - Wine quality pass: nelle carte vini ignorare prezzi probabilmente rumorosi sotto 4 euro e migliorare separazione nome/cantina/dettagli/abbinamento.
@@ -230,6 +231,19 @@ Limiti:
 - non e Archivio piatti;
 - non normalizza allergeni in tabella dedicata;
 - non risolve al 100% PDF grafici complessi.
+
+### 2b. N.menu.local.review.final-usability-pass.1
+Review carta pulita e veloce.
+
+Stato: chiuso operativo V1.
+
+Comportamento:
+- `Guida rapida` concentra le azioni principali della review: `Aggiungi blocco pronto`, `Salva bozza`, `Prepara pubblicazione` e `Nuova sezione vuota`;
+- `Aggiungi blocco pronto` significa categoria intera dall'Archivio piatti;
+- `Voce singola` resta il comando dentro ogni sezione per aggiungere una sola riga;
+- il riepilogo lettura file resta consultabile ma chiuso, per lasciare la carta principale piu pulita;
+- le righe dubbie restano chiuse di default;
+- nessun parser, DB, migration, API pubblica o dipendenza toccati.
 
 ### 3. N.menu.local.items-library.1
 Archivio piatti / Archivio voci menu.
@@ -735,13 +749,14 @@ Regole vive:
 16. `N.menu.local.import.guided-destination.1`: prossimo step consigliato, flusso guidato prudente dopo upload file.
 17. `N.menu.local.import.append-section.1`: chiuso operativo V1 con merge su carta esistente via `PATCH /api/admin/menu/[id]`.
 18. `N.menu.local.import.pdf-layout-hardening.1`: chiuso operativo V1 con sezioni informative per impasti, aggiunte, coperto e legenda allergeni.
-19. `N.menu.local.items-library.1`: Archivio piatti / Archivio voci menu come base strutturale futura.
-20. `N.menu.local.items-library.nora-read.1`: Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
-21. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
-22. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
-23. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
-24. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
-25. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
+19. `N.menu.local.review.final-usability-pass.1`: chiuso operativo V1 con review piu pulita, azioni principali in alto e riepilogo import chiuso.
+20. `N.menu.local.items-library.1`: Archivio piatti / Archivio voci menu come base strutturale futura.
+21. `N.menu.local.items-library.nora-read.1`: Nora legge l'Archivio piatti in modo tenant-safe, con azioni sensibili solo confermate.
+22. `N.menu.local.public.checklist.2`: eventuale rafforzamento checklist prezzi/allergeni.
+23. `N.menu.local.nora.1`: Nora classifica, propone, chiede conferma e salva nel Menu del Locale senza scorciatoie Eventi.
+24. `N.menu.local.intelligence_layer.1`: Menu Intelligence Layer / Menu del Locale V2, solo sviluppo futuro e non implementazione immediata.
+25. `N.menu.local.quote_bridge.1`: usa carta/menu come base controllata per preventivo evento.
+26. `N.menu.local.reorder_bridge.2`: completa conferma candidati ingredienti/listino verso riordini.
 
 ## Prossimo Step Consigliato
 - `N.menu.local.items-library.1`, se vogliamo trasformare le voci menu in archivio riutilizzabile.

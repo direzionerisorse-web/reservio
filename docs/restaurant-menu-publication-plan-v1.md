@@ -19,6 +19,7 @@
 - Primo runtime guida: nella review, il box `Guida rapida` deve mostrare stato, percorso, checklist e azioni rapide senza rumore tecnico.
 - Orientamento generale: le pagine Menu devono mostrare micro-istruzioni operative brevi, coerenti con Nora e con la pubblicazione fail-closed.
 - Composizione veloce: la sidebar review deve offrire `Aggiungi blocco pronto`, mentre le sezioni devono offrire `Voce singola`.
+- Review final usability pass: `Guida rapida` porta in alto blocco pronto, salvataggio e preparazione pubblicazione; il riepilogo lettura file resta chiuso come dettaglio.
 - Quality pass import: le righe di primi, secondi, dessert, pizzeria, impasti e servizio possono correggere la sezione corrente quando il PDF e ambiguo.
 - Quality pass fix: se la sezione corrente e Pizzeria, ingredienti tipici o formaggi non devono spostare la voce in Secondi/Dessert.
 - Wine quality pass: sotto 4 euro in carta vini e probabile rumore; il vino resta bozza con nome/cantina/dettagli da verificare.
@@ -43,7 +44,7 @@
 - Stato strumenti admin link pubblico: `N.menu.local.public.admin_ui.2` chiuso verde.
 - Stato link stabile pubblico: `N.menu.local.public.stable_url.1` chiuso verde.
 - Stato QR menu lato admin: `N.menu.local.public.qr.1` chiuso verde.
-- Data ultimo aggiornamento: 2026-05-18.
+- Data ultimo aggiornamento: 2026-05-21.
 - Repo: `MasterPro-73/reservio`, branch `main`.
 - Regola madre: un menu non e mai pubblico solo perche esiste. Diventa pubblico solo dopo azione esplicita di pubblicazione e solo se la scrittura DB passa davvero.
 
@@ -270,6 +271,18 @@ Limiti:
 - non fa deduplica semantica forte;
 - non consente ancora una selezione guidata avanzata della sezione target prima del merge;
 - i PDF grafici restano da controllare manualmente.
+
+### 2b. N.menu.local.review.final-usability-pass.1
+Review carta pulita e veloce.
+
+Stato: chiuso operativo V1.
+
+Risultato:
+- la `Guida rapida` mostra subito le azioni principali: aggiungi blocco pronto, salva bozza, prepara pubblicazione e nuova sezione vuota;
+- il ristoratore distingue blocco intero da archivio e voce singola dentro la sezione;
+- il riepilogo lettura file e note import resta apribile, ma non occupa la parte principale della review;
+- le righe dubbie restano chiuse di default;
+- nessuna modifica a parser, DB, migration, API pubblica o dipendenza.
 
 ### 3. N.menu.local.items-library.1
 Archivio piatti / Archivio voci menu.

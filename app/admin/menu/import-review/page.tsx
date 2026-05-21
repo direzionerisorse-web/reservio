@@ -873,6 +873,8 @@ export default function RestaurantMenuImportReviewPage() {
   const [newItem, setNewItem] = useState<Omit<MenuItem, "id">>(EMPTY_ITEM);
   const [showSectionForm, setShowSectionForm] = useState(false);
   const [newSectionTitle, setNewSectionTitle] = useState("");
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishMessage, setPublishMessage] = useState("");
   const [archiveItems, setArchiveItems] = useState<RestaurantMenuArchiveItem[]>([]);
   const [archiveQuery, setArchiveQuery] = useState("");
   const [archiveLoading, setArchiveLoading] = useState(false);
@@ -1177,6 +1179,7 @@ export default function RestaurantMenuImportReviewPage() {
       done: hasSavedDraft,
     },
   ];
+  const canPreparePublication = Boolean(draft.id && totalItems > 0 && !publishBusy && !saveBusy);
   const reviewSteps = [
     { title: "Leggi file", text: draft.sourceFileName || "Carta creata a mano", active: Boolean(draft.sourceFileName) },
     { title: "Controlla", text: `${draft.sections.length} sezioni · ${totalItems} voci`, active: true },
@@ -1473,6 +1476,85 @@ export default function RestaurantMenuImportReviewPage() {
     }
   }
 
+  function publicationActionForDraft() {
+    if (draft.publicationStatus === "ready" || draft.publicationStatus === "paused") {
+      return "publish";
+    }
+
+    return "ready";
+  }
+
+  function publicationActionLabelForDraft() {
+    if (draft.publicationStatus === "ready" || draft.publicationStatus === "paused") {
+      return "Pubblica carta";
+    }
+
+    return "Prepara pubblicazione";
+  }
+
+  function publicationMessageForDraft(nextDraft: MenuDraft) {
+    if (nextDraft.publicationStatus === "published") {
+      return "Carta pubblicata. I clienti la vedono dal QR e dal link pubblico.";
+    }
+    if (nextDraft.publicationStatus === "ready" || nextDraft.publicationStatus === "paused") {
+      return "Carta pronta: puoi pubblicarla quando vuoi renderla visibile ai clienti.";
+    }
+
+    return "Carta salvata. Puoi preparare la pubblicazione dopo l'ultimo controllo.";
+  }
+
+  async function runPublicationAction() {
+    if (publishBusy) return;
+    if (!draft.id) {
+      setPublishMessage("Salva la bozza prima di preparare la pubblicazione.");
+      return;
+    }
+    if (!restaurantId) {
+      setPublishMessage("Seleziona il ristorante prima di continuare.");
+      return;
+    }
+
+    setPublishBusy(true);
+    setPublishMessage("");
+
+    try {
+      const res = await fetch(
+        `/api/admin/menu/${encodeURIComponent(draft.id)}/publication/${publicationActionForDraft()}`,
+        {
+          method: "POST",
+          cache: "no-store",
+          headers: { "x-restaurant-id": restaurantId },
+        },
+      );
+      const payload = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        menu?: unknown;
+      } | null;
+
+      if (!res.ok || payload?.ok === false || !payload?.menu) {
+        throw new Error(payload?.error || "Prima di pubblicare controlla i punti evidenziati nella carta.");
+      }
+
+      const updatedDraft = normalizeRestaurantMenuDraft(payload.menu);
+      if (!updatedDraft?.id) {
+        throw new Error("Carta aggiornata, ma non leggibile.");
+      }
+
+      window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(updatedDraft));
+      setDraft(updatedDraft);
+      setPublishMessage(publicationMessageForDraft(updatedDraft));
+    } catch (error) {
+      setPublishMessage(
+        error instanceof Error
+          ? error.message
+          : "Prima di pubblicare controlla i punti evidenziati nella carta.",
+      );
+    } finally {
+      setPublishBusy(false);
+    }
+  }
+
   function cancelDraft() {
     if (!window.confirm("Ricominciare questa revisione?")) return;
     window.localStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -1581,12 +1663,6 @@ export default function RestaurantMenuImportReviewPage() {
                     <div className="text-sm font-bold text-emerald-50">Guida rapida</div>
                     <h2 className="mt-1 text-lg font-semibold text-emerald-50">{guide.title}</h2>
                     <p className="mt-1 max-w-3xl text-sm leading-6 text-emerald-50/75">{guide.text}</p>
-                    <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-emerald-50/70">
-                      <span>1. Aggiungi blocchi</span>
-                      <span>2. Controlla prezzi e allergeni</span>
-                      <span>3. Salva bozza</span>
-                      <span>4. Prepara pubblicazione</span>
-                    </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {guideChecks.map((item) => (
                         <span
@@ -1602,8 +1678,13 @@ export default function RestaurantMenuImportReviewPage() {
                         </span>
                       ))}
                     </div>
+                    {publishMessage ? (
+                      <div className="mt-3 rounded-xl border border-emerald-300/18 bg-black/10 px-3 py-2 text-sm leading-6 text-emerald-50">
+                        {publishMessage}
+                      </div>
+                    ) : null}
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-2 lg:w-[440px]">
+                  <div className="grid gap-2 sm:grid-cols-2 lg:w-[520px]">
                     <button
                       type="button"
                       onClick={() => setShowArchiveSectionPicker(true)}
@@ -1611,10 +1692,36 @@ export default function RestaurantMenuImportReviewPage() {
                     >
                       <span className="inline-flex items-center gap-2 text-sm font-black">
                         <Plus className="h-4 w-4" />
-                        Aggiungi blocco
+                        Aggiungi blocco pronto
                       </span>
                       <span className="mt-1 block text-xs font-semibold leading-5 text-emerald-950/75">
-                        Pizze, vini, cocktail o dessert gia salvati.
+                        Una categoria intera dall'archivio.
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={saveLocalDraft}
+                      disabled={saveBusy || totalItems === 0}
+                      className="rounded-xl bg-stone-100 p-3 text-left text-stone-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <span className="block text-sm font-black">
+                        {saveBusy ? "Salvo..." : draft.publicationStatus === "published" ? "Salva modifiche" : "Salva bozza"}
+                      </span>
+                      <span className="mt-1 block text-xs font-semibold leading-5 text-stone-700">
+                        Tiene la carta in lavorazione.
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={runPublicationAction}
+                      disabled={!canPreparePublication}
+                      className="rounded-xl bg-[#d8f6d0] p-3 text-left text-emerald-950 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <span className="block text-sm font-black">
+                        {publishBusy ? "Aggiorno..." : publicationActionLabelForDraft()}
+                      </span>
+                      <span className="mt-1 block text-xs font-semibold leading-5 text-emerald-950/75">
+                        {draft.id ? "Controlla cosa manca prima del cliente." : "Prima salva la bozza."}
                       </span>
                     </button>
                     <button
@@ -1624,22 +1731,12 @@ export default function RestaurantMenuImportReviewPage() {
                     >
                       <span className="inline-flex items-center gap-2 text-sm font-bold">
                         <Plus className="h-4 w-4" />
-                        Sezione vuota
+                        Nuova sezione vuota
                       </span>
                       <span className="mt-1 block text-xs font-semibold leading-5 text-stone-400">
-                        Parti da zero e aggiungi le voci una alla volta.
+                        Da usare quando il blocco non esiste.
                       </span>
                     </button>
-                    {guide.primary === "Salva bozza" ? (
-                      <button
-                        type="button"
-                        onClick={saveLocalDraft}
-                        disabled={saveBusy || totalItems === 0}
-                        className="rounded-xl bg-stone-100 p-3 text-sm font-bold text-stone-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        Salva bozza
-                      </button>
-                    ) : null}
                     {guide.primary === "Anteprima" ? (
                       <button
                         type="button"
@@ -1801,7 +1898,21 @@ export default function RestaurantMenuImportReviewPage() {
           </section>
         )}
 
-        <MenuImportBottomBar view={view} saveBusy={saveBusy} onToggleView={() => setView(view === "editor" ? "preview" : "editor")} onSave={saveLocalDraft} onCancel={cancelDraft} onPrint={printDraft} />
+        <MenuImportBottomBar
+          view={view}
+          saveBusy={saveBusy}
+          publishBusy={publishBusy}
+          publishMessage={publishMessage}
+          publishActionLabel={publicationActionLabelForDraft()}
+          canRunPublishAction={canPreparePublication}
+          showPublishAction={draft.publicationStatus !== "published"}
+          showBackToMenus={draft.publicationStatus === "published"}
+          onToggleView={() => setView(view === "editor" ? "preview" : "editor")}
+          onSave={saveLocalDraft}
+          onCancel={cancelDraft}
+          onPrint={printDraft}
+          onPublishAction={runPublicationAction}
+        />
 
         {showArchiveSectionPicker ? (
           <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 px-3 py-4 print:hidden sm:px-4 md:py-8">
