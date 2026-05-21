@@ -9,7 +9,8 @@ type PreparedActionKind =
   | "confirm_allergens"
   | "hide_item"
   | "add_to_card"
-  | "set_availability";
+  | "set_availability"
+  | "create_archive_item";
 
 const ITEM_SELECT =
   "id,name,category,kind,description_customer,description_internal,allergens_suggested,allergens_confirmed,price_label,price_amount,status,availability_status,updated_at";
@@ -134,6 +135,13 @@ function detectPreparedActionKind(message: string): PreparedActionKind | null {
     return "add_to_card";
   }
 
+  if (
+    hasAny(text, ["crea", "aggiungi", "inserisci", "metti"]) &&
+    hasAny(text, ["archivio", "piatto", "bevanda", "vino", "cocktail", "dolce", "voce"])
+  ) {
+    return "create_archive_item";
+  }
+
   return null;
 }
 
@@ -150,6 +158,10 @@ function shouldHandleMenuPreparedAction(message: string) {
     "carta",
     "vino",
     "cocktail",
+    "bevanda",
+    "bevande",
+    "dolce",
+    "dessert",
   ]);
 
   return domain && detectPreparedActionKind(message) !== null;
@@ -183,9 +195,23 @@ function searchHint(message: string) {
     "piatti",
     "voce",
     "voci",
+    "nuova",
+    "nuovo",
+    "una",
+    "uno",
+    "del",
+    "della",
+    "crea",
+    "creami",
+    "inserisci",
     "menu",
     "carta",
     "pubblica",
+    "bevanda",
+    "bevande",
+    "vino",
+    "cocktail",
+    "dolce",
     "prezzo",
     "costo",
     "euro",
@@ -234,6 +260,8 @@ function actionLabel(kind: PreparedActionKind) {
       return "Aggiungi alla carta";
     case "set_availability":
       return "Disponibilità";
+    case "create_archive_item":
+      return "Nuova voce archivio";
   }
 }
 
@@ -276,6 +304,50 @@ function preparedActionDetails(args: {
   }
 
   return `Aggiungere ${name} a una carta come copia da controllare.`;
+}
+
+function inferArchiveItemKind(message: string) {
+  const text = normalizeText(message);
+  if (hasAny(text, ["vino", "bottiglia", "cantina"])) return "wine";
+  if (hasAny(text, ["cocktail", "drink miscelato"])) return "cocktail";
+  if (hasAny(text, ["bevanda", "bibita", "birra", "acqua", "coca", "cola"])) return "drink";
+  if (hasAny(text, ["dolce", "dessert"])) return "dessert";
+  return "dish";
+}
+
+function inferArchiveCategory(message: string, kind: string) {
+  const text = normalizeText(message);
+  if (hasAny(text, ["pizza", "pizze", "pizzeria"])) return "Pizze";
+  if (kind === "wine") return "Vini";
+  if (kind === "cocktail") return "Cocktail";
+  if (kind === "drink") return "Bevande";
+  if (kind === "dessert") return "Dessert";
+  return "Piatti";
+}
+
+function buildCreateArchiveItemAction(args: {
+  message: string;
+  restaurantId: string;
+  name: string;
+  price: string;
+  allergens: Record<string, true>;
+}) {
+  const kind = inferArchiveItemKind(args.message);
+  const category = inferArchiveCategory(args.message, kind);
+  const description = compactText(args.message, 800);
+
+  return {
+    kind: "create_archive_item",
+    restaurantId: args.restaurantId,
+    itemName: args.name,
+    itemCategory: category,
+    itemKind: kind,
+    price: args.price,
+    allergens: args.allergens,
+    description,
+    requiresConfirmation: true,
+    canApplyInThisStep: true,
+  };
 }
 
 function priceAmountFromLabel(value: string) {
@@ -348,6 +420,36 @@ function actionPatch(action: Record<string, unknown>) {
   return null;
 }
 
+function createArchiveItemRow(action: Record<string, unknown>) {
+  const name = compactText(action.itemName, 180);
+  if (!name) return null;
+  const price = compactText(action.price, 80);
+  const allergens =
+    action.allergens && typeof action.allergens === "object" && !Array.isArray(action.allergens)
+      ? (action.allergens as Record<string, unknown>)
+      : {};
+
+  return {
+    name,
+    category: compactText(action.itemCategory, 140) || "Piatti",
+    kind: compactText(action.itemKind, 40) || "dish",
+    description_customer: compactText(action.description, 800),
+    description_internal: "",
+    ingredients: [],
+    allergens_suggested: allergens,
+    allergens_confirmed: {},
+    price_label: price,
+    price_amount: priceAmountFromLabel(price),
+    currency: "EUR",
+    photo_mode: "none",
+    status: "to_review",
+    availability_status: "available",
+    meta: {
+      source: "nora_confirmed_create",
+    },
+  };
+}
+
 function auditActionForField(field: string) {
   if (field === "price_label" || field === "price_amount") return "price_change";
   if (field === "allergens_confirmed") return "allergens_change";
@@ -411,6 +513,52 @@ async function applyPreparedAction(args: {
   return data as Record<string, unknown>;
 }
 
+async function createArchiveItemFromPreparedAction(args: {
+  db: any | null;
+  restaurantId: string;
+  action: Record<string, unknown>;
+}) {
+  if (!args.db) throw new Error("missing_db");
+
+  const restaurantId = compactText(args.restaurantId, 120);
+  const row = createArchiveItemRow(args.action);
+  if (!restaurantId || !row) throw new Error("invalid_create_action");
+
+  const insertRow = {
+    restaurant_id: restaurantId,
+    ...row,
+    created_by: null,
+    updated_by: null,
+  };
+
+  const { data, error } = await args.db
+    .from("restaurant_menu_items")
+    .insert(insertRow)
+    .select(ITEM_SELECT)
+    .maybeSingle();
+
+  if (error || !data) throw new Error(error?.message || "item_not_created");
+
+  await args.db.from("restaurant_menu_item_audit_logs").insert([
+    {
+      restaurant_id: restaurantId,
+      item_id: compactText((data as Record<string, unknown>).id, 120),
+      action: "create",
+      field_name: "restaurant_menu_items",
+      before_value: null,
+      after_value: JSON.parse(JSON.stringify(insertRow)),
+      reason: "Voce creata da Nora dopo conferma",
+      source: "nora",
+      created_by: null,
+      meta: {
+        menu_action_kind: "create_archive_item",
+      },
+    },
+  ]);
+
+  return data as Record<string, unknown>;
+}
+
 export async function handleMenuPrepareActionReply(args: {
   message: string;
   db: any | null;
@@ -433,17 +581,32 @@ export async function handleMenuPrepareActionReply(args: {
         ? (action as Record<string, unknown>)
         : null;
     const kind = compactText(actionRecord?.kind, 60);
-    const canApply = ["change_price", "confirm_allergens", "hide_item", "set_availability"].includes(
-      kind,
-    );
+    const canApply = [
+      "change_price",
+      "confirm_allergens",
+      "hide_item",
+      "set_availability",
+      "create_archive_item",
+    ].includes(kind);
 
     if (actionRecord && canApply) {
       try {
-        const updated = await applyPreparedAction({
-          db: args.db,
-          restaurantId: compactText(actionRecord.restaurantId || args.restaurantId, 120),
-          action: actionRecord,
-        });
+        const effectiveRestaurantId = compactText(
+          actionRecord.restaurantId || args.restaurantId,
+          120,
+        );
+        const updated =
+          kind === "create_archive_item"
+            ? await createArchiveItemFromPreparedAction({
+                db: args.db,
+                restaurantId: effectiveRestaurantId,
+                action: actionRecord,
+              })
+            : await applyPreparedAction({
+                db: args.db,
+                restaurantId: effectiveRestaurantId,
+                action: actionRecord,
+              });
         const name = compactText(updated.name, 120) || compactText(actionRecord.itemName, 120);
         const availability = compactText(updated.availability_status, 40);
         const availabilityLine = availability
@@ -458,7 +621,9 @@ export async function handleMenuPrepareActionReply(args: {
             priceLabel(updated) ? `Prezzo: ${priceLabel(updated)}.` : "",
             availabilityLine,
             "",
-            "Se questa voce e' collegata a una carta pubblicata, la carta cliente usa subito prezzo e disponibilita' aggiornati. Non ho pubblicato nuove carte e non ho inviato nulla al cliente.",
+            kind === "create_archive_item"
+              ? "La voce e' in Archivio come da controllare: non e' entrata automaticamente nella carta pubblica."
+              : "Se questa voce e' collegata a una carta pubblicata, la carta cliente usa subito prezzo e disponibilita' aggiornati. Non ho pubblicato nuove carte e non ho inviato nulla al cliente.",
           ]
             .filter(Boolean)
             .join("\n"),
@@ -577,6 +742,66 @@ export async function handleMenuPrepareActionReply(args: {
   const price = extractPrice(args.message);
   const allergens = extractAllergens(args.message);
   const availability = extractAvailability(args.message);
+
+  if (kind === "create_archive_item") {
+    const name = hint;
+    if (!name) {
+      return {
+        answer:
+          "Posso creare una voce in Archivio, ma mi serve il nome preciso. Dimmi per esempio: aggiungi Coca Cola a 3 euro in Archivio.",
+        flowData: {
+          topic: "operating_context",
+          operatingContextDomain: "menu",
+          operatingContextStep: 2,
+          menuKind: "restaurant_card",
+        },
+        meta: {
+          menuPrepareAction: {
+            attempted: true,
+            ok: false,
+            reason: "missing_create_name",
+            kind,
+          },
+        },
+      };
+    }
+
+    const pendingAction = buildCreateArchiveItemAction({
+      message: args.message,
+      restaurantId,
+      name,
+      price,
+      allergens,
+    });
+
+    return {
+      answer: [
+        "Ho preparato una nuova voce per l'Archivio piatti, ma non l'ho ancora creata.",
+        "",
+        `Nome: ${pendingAction.itemName}.`,
+        `Categoria: ${pendingAction.itemCategory}.`,
+        pendingAction.price ? `Prezzo: ${pendingAction.price}.` : "Prezzo: da controllare.",
+        "",
+        "Se confermi, la creo in Archivio come voce da controllare. Non entra automaticamente nella carta pubblica.",
+      ].join("\n"),
+      flowData: {
+        topic: "operating_context",
+        operatingContextDomain: "menu",
+        operatingContextStep: 3,
+        menuKind: "restaurant_card",
+        menuPreparedAction: pendingAction,
+      },
+      meta: {
+        menuPrepareAction: {
+          attempted: true,
+          ok: true,
+          applied: false,
+          kind,
+          missingRequired: false,
+        },
+      },
+    };
+  }
 
   try {
     let query = args.db

@@ -258,6 +258,13 @@ Regole importanti:
 - se una voce collegata cambia prezzo in Archivio, la carta pubblica usa il prezzo aggiornato;
 - ogni modifica sensibile resta tracciabile.
 
+Come arrivarci e dove cliccare:
+- da admin aprire `Menu`;
+- cliccare `Archivio piatti`;
+- usare `Nuova voce archivio` per creare una scheda a mano;
+- usare `Modifica scheda` su una voce esistente per correggere prezzo, allergeni, stato o disponibilita;
+- usare `Usa in carta` per tornare alla review e inserire voci o blocchi nella carta.
+
 ## Nora nel Menu
 
 Nora puo aiutare il ristoratore a leggere, controllare e modificare il Menu del Locale.
@@ -266,6 +273,8 @@ Cosa si puo chiedere a Nora:
 - "Nora, controlla quali voci non hanno prezzo";
 - "Nora, quali piatti hanno allergeni da confermare?";
 - "Nora, cercami le pizze in Archivio";
+- "Nora, crea in Archivio una Coca Cola a 3 euro";
+- "Nora, aggiungi un dolce chiamato Seadas a 7 euro in Archivio";
 - "Nora, cambia il prezzo del tagliere a 18 euro";
 - "Nora, segna la bistecca di cavallo come terminata";
 - "Nora, rimetti disponibile la Margherita";
@@ -275,6 +284,7 @@ Cosa si puo chiedere a Nora:
 - "Nora, prepara il controllo riordino partendo da menu e listini".
 
 Cosa Nora puo applicare dopo conferma:
+- creazione di una nuova voce in Archivio come `Da controllare`;
 - cambio prezzo in Archivio;
 - allergeni confermati;
 - voce nascosta o non disponibile;
@@ -282,6 +292,7 @@ Cosa Nora puo applicare dopo conferma:
 
 Cosa Nora non fa automaticamente:
 - non pubblica una carta senza conferma;
+- non inserisce una nuova voce direttamente nella carta pubblica;
 - non crea preventivi definitivi da sola;
 - non invia messaggi al cliente dal Menu;
 - non manda ordini ai fornitori;
@@ -291,6 +302,7 @@ Cosa Nora non fa automaticamente:
 
 Regola pratica:
 Nora puo leggere, proporre e preparare. Quando l'azione cambia prezzo, allergeni, visibilita o disponibilita, chiede conferma prima di applicare.
+Quando crea una voce nuova, la mette in Archivio come scheda da controllare: il ristoratore decide poi se usarla in una carta.
 
 ## Menu e disponibilita prodotto
 
