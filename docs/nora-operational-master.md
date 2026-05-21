@@ -1037,6 +1037,15 @@ Step serio aperto in `N.labor.rules.1`:
 - `select count(*) as rows, pg_size_pretty(pg_total_relation_size('cron.job_run_details')) as size from cron.job_run_details;`
 - `select extname from pg_extension where extname in ('pg_cron','pg_net');`
 
+## Nota Operativa 2026-05-21 - Scheduled Actions
+- Step `N.ops.scheduled-actions.foundation.1`: aggiunta base generica `ops_scheduled_actions` per azioni operative programmate tenant-safe.
+- Esecuzione prevista da route applicativa protetta `/api/jobs/scheduled-actions/run`, con `SCHEDULED_ACTIONS_SECRET` o fallback `CRON_SECRET`.
+- Decisione confermata: non usare `pg_net` o cron DB Supabase per chiamate HTTP.
+- Primo action type supportato: `menu.restore_item_fields.v1`, per ripristinare `price_label`, `price_amount`, `status`, `availability_status` di `restaurant_menu_items`.
+- Nora, quando applica prezzo/disponibilita/stato temporanei con scadenza chiara, salva anche il ripristino automatico con i valori precedenti.
+- Il ripristino scrive audit Menu con source `system`.
+- `vercel.json` non viene ancora attivato per questa route: prima migration, secret e dry-run. Guida: `docs/ops-scheduled-actions-v1.md`.
+
 ## Nota Operativa 2026-04-29 - Events Agenda / Nuovo Evento
 - Step UI Events chiuso localmente: `W.events.agenda.4`.
 - `app/admin/events/manage/page.tsx`: il calendario usa il link nuovo evento con la data selezionata; il pulsante principale in vista calendario crea ora direttamente `/admin/events/new?date=YYYY-MM-DD`.

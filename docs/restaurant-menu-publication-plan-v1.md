@@ -560,8 +560,8 @@ Risultato:
 - cerca la voce in `restaurant_menu_items` con filtro tenant;
 - se trova una sola voce sicura, prepara la modifica e chiede conferma;
 - dopo conferma, aggiorna davvero la scheda archivio e registra audit tramite il flusso esistente;
-- non pubblica automaticamente nuove carte e non promette ripristini temporizzati;
-- richieste come "per stasera" o "fino a domani" vengono applicate come stato immediato, con nota che il ripristino automatico richiede scheduler o comando successivo.
+- non pubblica automaticamente nuove carte;
+- richieste come "per stasera" o "fino a domani" vengono applicate come stato immediato e salvano il ripristino automatico quando la scadenza e chiara.
 
 ### 3f-ter. N.menu.local.price.do-first.1
 Nora gestisce cambi prezzo con linguaggio operativo.
@@ -574,8 +574,21 @@ Risultato:
 - cerca la voce in `restaurant_menu_items` con filtro tenant;
 - se trova una sola voce sicura, prepara la modifica e chiede conferma;
 - dopo conferma, aggiorna davvero `price_label`/`price_amount` e registra audit tramite il flusso esistente;
-- non pubblica automaticamente nuove carte e non promette ripristini temporizzati;
-- richieste come "oggi" o "per stasera" vengono applicate come prezzo immediato, con nota che il ripristino automatico richiede scheduler o comando successivo.
+- non pubblica automaticamente nuove carte;
+- richieste come "oggi" o "per stasera" vengono applicate come prezzo immediato e salvano il ripristino automatico quando la scadenza e chiara.
+
+### 3f-quater. N.ops.scheduled-actions.foundation.1
+Coda generica per azioni programmate, primo uso sul Menu.
+
+Stato: chiuso operativo V1.
+
+Risultato:
+- nuova base `ops_scheduled_actions` per azioni differite tenant-safe e riusabili;
+- route protetta `/api/jobs/scheduled-actions/run`;
+- nessun cron DB con `pg_net`;
+- primo type supportato: `menu.restore_item_fields.v1`;
+- prezzo, disponibilita e stato temporanei possono salvare il ripristino automatico con i valori precedenti;
+- il cron Vercel resta da attivare solo dopo migration e prova dry-run.
 
 ### 3g. N.menu.local.event-quote-bridge.1
 Archivio/Menu come base per preventivi e menu evento.

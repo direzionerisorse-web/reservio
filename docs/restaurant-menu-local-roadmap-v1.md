@@ -613,7 +613,7 @@ Comportamento:
 - dopo conferma, aggiorna davvero `availability_status`/`status` e mantiene audit;
 - se la voce e ambigua, chiede quale usare;
 - se la voce non esiste, chiede nome preciso o rimanda alla creazione voce;
-- non pubblica automaticamente carte e non programma ancora riattivazioni temporanee automatiche.
+- non pubblica automaticamente carte e programma il ripristino quando la scadenza e chiara.
 
 ### 3f-ter. N.menu.local.price.do-first.1
 Nora gestisce cambi prezzo con linguaggio da ristoratore.
@@ -628,7 +628,20 @@ Comportamento:
 - dopo conferma, aggiorna davvero `price_label`/`price_amount` e mantiene audit;
 - se la voce e ambigua, chiede quale usare;
 - se manca il prezzo o la voce non esiste, non scrive nulla;
-- non pubblica automaticamente carte e non programma ancora ripristini prezzo temporanei.
+- non pubblica automaticamente carte e programma il ripristino prezzo quando la scadenza e chiara.
+
+### 3f-quater. N.ops.scheduled-actions.foundation.1
+Azioni programmate riusabili, primo aggancio su Menu.
+
+Stato: chiuso operativo V1.
+
+Comportamento:
+- `ops_scheduled_actions` conserva azioni differite per ristorante;
+- `/api/jobs/scheduled-actions/run` esegue le azioni scadute con secret applicativo;
+- non vengono reintrodotti cron DB o `pg_net`;
+- Nora, quando applica una modifica temporanea con scadenza chiara, salva anche il ripristino dei valori precedenti;
+- primo type operativo: `menu.restore_item_fields.v1`;
+- estensioni future: promemoria cliente, follow-up eventi, riordini, staff, telefono, controlli Director.
 
 ### 3g. N.menu.local.event-quote-bridge.1
 Archivio/Menu come base controllata per preventivi e menu evento.

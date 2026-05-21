@@ -1,3 +1,5 @@
+import { enqueueScheduledAction } from "@/lib/ops-scheduled-actions.server";
+
 type MenuPreparedActionReply = {
   answer: string;
   action?: { type: "none" } | { type: "navigate"; target: string };
@@ -432,12 +434,41 @@ function extractAvailability(message: string) {
 
 function extractTemporaryWindow(message: string) {
   const text = normalizeText(message);
+  const hoursMatch = text.match(/\b(?:per|x)\s*(\d{1,2})\s*ore\b/u);
+  if (hoursMatch) return `per ${hoursMatch[1]} ore`;
   if (hasAny(text, ["fino a domani", "per domani"])) return "fino a domani";
+  if (hasAny(text, ["oggi"])) return "fino a domani";
   if (hasAny(text, ["per stasera", "stasera", "questo servizio", "per il servizio"])) {
     return "per questo servizio";
   }
+  return "";
+}
+
+function extractTemporaryRestoreAt(message: string) {
+  const text = normalizeText(message);
   const hoursMatch = text.match(/\b(?:per|x)\s*(\d{1,2})\s*ore\b/u);
-  if (hoursMatch) return `per ${hoursMatch[1]} ore`;
+  if (hoursMatch) {
+    const hours = Math.max(1, Math.min(72, Number(hoursMatch[1])));
+    return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
+  }
+
+  if (
+    hasAny(text, [
+      "fino a domani",
+      "per domani",
+      "oggi",
+      "per stasera",
+      "stasera",
+      "questo servizio",
+      "per il servizio",
+    ])
+  ) {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(6, 0, 0, 0);
+    return d.toISOString();
+  }
+
   return "";
 }
 
@@ -573,7 +604,44 @@ async function applyPreparedAction(args: {
     await args.db.from("restaurant_menu_item_audit_logs").insert(auditRows);
   }
 
-  return data as Record<string, unknown>;
+  const result = data as Record<string, unknown>;
+  const temporaryRestoreAt = compactText(args.action.temporaryRestoreAt, 80);
+  const temporaryWindow = compactText(args.action.temporaryWindow, 80);
+
+  if (temporaryRestoreAt && Object.keys(patch).length) {
+    const restore: Record<string, unknown> = {};
+    for (const field of Object.keys(patch)) {
+      restore[field] = (before as Record<string, unknown>)[field] ?? null;
+    }
+
+    try {
+      const scheduled = await enqueueScheduledAction({
+        db: args.db,
+        action: {
+          restaurantId,
+          actionType: "menu.restore_item_fields.v1",
+          runAt: temporaryRestoreAt,
+          payload: {
+            itemId,
+            restore,
+            reason: temporaryWindow
+              ? `Ripristino automatico dopo modifica temporanea ${temporaryWindow}`
+              : "Ripristino automatico dopo modifica temporanea",
+          },
+          sourceModule: "nora",
+          sourceEntityType: "restaurant_menu_item",
+          sourceEntityId: itemId,
+          idempotencyKey: `menu-restore:${restaurantId}:${itemId}:${temporaryRestoreAt}:${Object.keys(patch).sort().join(",")}`,
+        },
+      });
+      result.__scheduledRestoreAt = temporaryRestoreAt;
+      result.__scheduledRestoreId = compactText(scheduled?.id, 120);
+    } catch (error) {
+      result.__scheduledRestoreError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  return result;
 }
 
 async function createArchiveItemFromPreparedAction(args: {
@@ -679,6 +747,8 @@ export async function handleMenuPrepareActionReply(args: {
         const availabilityLine = availability
           ? `Disponibilita': ${AVAILABILITY_LABELS[availability] || availability}.`
           : "";
+        const scheduledRestoreAt = compactText(updated.__scheduledRestoreAt, 80);
+        const scheduledRestoreError = compactText(updated.__scheduledRestoreError, 240);
 
         return {
           answer: [
@@ -693,10 +763,12 @@ export async function handleMenuPrepareActionReply(args: {
               : kind === "create_archive_item"
               ? "Ti porto sulla scheda appena creata. Da li puoi controllarla o usarla in carta."
               : "Modifica applicata in Archivio. Se la voce e' collegata alla carta pubblica, prezzo e disponibilita' sono aggiornati; non ho pubblicato nuove carte.",
-            compactText(actionRecord.temporaryWindow, 80)
-              ? kind === "change_price"
-                ? `Nota: non ho programmato un ripristino automatico del prezzo ${compactText(actionRecord.temporaryWindow, 80)}. Quando vuoi tornare al prezzo precedente, dimmelo.`
-                : `Nota: non ho programmato un ripristino automatico ${compactText(actionRecord.temporaryWindow, 80)}. Quando torna disponibile, dimmi di riattivarla.`
+            scheduledRestoreAt
+              ? `Ripristino programmato: ${scheduledRestoreAt}.`
+              : scheduledRestoreError
+              ? `Nota: modifica applicata, ma non sono riuscita a programmare il ripristino automatico (${scheduledRestoreError}).`
+              : compactText(actionRecord.temporaryWindow, 80)
+              ? "Nota: modifica temporanea applicata senza ripristino automatico."
               : "",
           ]
             .filter(Boolean)
@@ -829,6 +901,7 @@ export async function handleMenuPrepareActionReply(args: {
   const allergens = extractAllergens(args.message);
   const availability = extractAvailability(args.message);
   const temporaryWindow = extractTemporaryWindow(args.message);
+  const temporaryRestoreAt = extractTemporaryRestoreAt(args.message);
 
   if (kind === "create_archive_item") {
     const name = hint;
@@ -1097,6 +1170,7 @@ export async function handleMenuPrepareActionReply(args: {
       allergens,
       availability,
       temporaryWindow,
+      temporaryRestoreAt,
       requiresConfirmation: true,
       canApplyInThisStep:
         kind === "change_price" ||
@@ -1114,8 +1188,12 @@ export async function handleMenuPrepareActionReply(args: {
         `Proposta: ${details}`,
         temporaryWindow
           ? kind === "change_price"
-            ? `Nota: applico il prezzo adesso, ma il ripristino automatico ${temporaryWindow} richiede un comando successivo o uno scheduler dedicato.`
-            : `Nota: applico lo stato adesso, ma il ripristino automatico ${temporaryWindow} richiede un comando di riattivazione o uno scheduler dedicato.`
+            ? temporaryRestoreAt
+              ? `Nota: applico il prezzo adesso e preparo il ripristino automatico ${temporaryWindow}.`
+              : `Nota: applico il prezzo adesso, ma non ho una scadenza sicura per il ripristino automatico.`
+            : temporaryRestoreAt
+            ? `Nota: applico lo stato adesso e preparo il ripristino automatico ${temporaryWindow}.`
+            : `Nota: applico lo stato adesso, ma non ho una scadenza sicura per il ripristino automatico.`
           : "",
         "",
         missingRequired

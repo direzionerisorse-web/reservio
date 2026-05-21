@@ -142,3 +142,10 @@ Ogni nuova automazione deve dichiarare:
 - cosa resta tracciato.
 
 Questa e la traiettoria per portare WePAX al livello dei sistemi AI moderni della ristorazione, senza perdere sicurezza, tenant safety e controllo reale del locale.
+
+## Azioni programmate
+La base `ops_scheduled_actions` abilita azioni differite riusabili:
+- Nora puo applicare una modifica temporanea e programmare il ripristino quando la scadenza e chiara;
+- la prima applicazione e Menu/Archivio: ripristino di prezzo, disponibilita e stato voce;
+- il job gira da route applicativa protetta, non da cron DB con `pg_net`;
+- ogni futura azione programmata deve avere action type esplicito, payload validato, tenant, idempotenza e audit.

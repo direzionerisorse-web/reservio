@@ -232,12 +232,36 @@ Cosa fa Nora adesso:
 - prepara la modifica di prezzo, disponibilita o visibilita;
 - chiede conferma breve;
 - dopo conferma, aggiorna davvero la scheda archivio e registra audit;
+- se la richiesta ha una scadenza chiara, prepara anche il ripristino automatico con i valori precedenti;
 - non pubblica automaticamente una nuova carta.
 
 Regole importanti:
 - se trova piu voci possibili, Nora chiede quale usare;
 - se non trova la voce, chiede il nome preciso o apre la creazione voce;
-- una richiesta temporanea come "per stasera" cambia lo stato o il prezzo adesso, ma il ripristino automatico richiede un comando successivo o uno scheduler dedicato.
+- una richiesta temporanea come "per stasera", "oggi" o "per 12 ore" cambia lo stato o il prezzo adesso e crea un ripristino programmato quando la scadenza e chiara;
+- il ripristino automatico viene eseguito dal job programmato protetto del sistema, non da un cron dentro il database.
+
+## Azioni Programmate
+
+Le azioni programmate servono a fare qualcosa piu tardi senza obbligare il ristoratore a ricordarselo.
+
+Cosa puo fare:
+- ripristinare prezzi o disponibilita del Menu dopo una scadenza;
+- preparare una base riutilizzabile per promemoria, follow-up, riordini, staff, eventi e telefonate;
+- eseguire solo azioni esplicitamente previste dal sistema;
+- mantenere stato, tentativi, errori e risultato.
+
+Cosa puo chiedere a Nora:
+- "Nora, rimetti disponibile la bistecca tra 12 ore";
+- "Nora, il calice oggi costa 6 euro, poi torna al prezzo normale";
+- "Nora, nascondi il tiramisu per stasera";
+- in futuro: "Nora, ricordami di richiamare questo cliente domani".
+
+Regole importanti:
+- ogni azione programmata appartiene a un solo ristorante;
+- Nora deve dire se ha solo applicato la modifica o se ha anche programmato il ripristino;
+- se il job non riesce a programmare il ripristino, la risposta deve dirlo;
+- non si usano cron DB con `pg_net`; l'esecuzione passa da route protetta applicativa.
 
 ### Carta pubblica cliente
 

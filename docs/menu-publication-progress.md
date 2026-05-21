@@ -836,7 +836,7 @@ Decisioni:
 - dopo conferma, applica davvero la modifica in Archivio e scrive audit tramite il flusso gia esistente;
 - se trova piu candidate, chiede quale usare invece di aggiornare una voce ambigua;
 - se non trova la voce, chiede il nome preciso o rimanda alla creazione voce;
-- richieste temporanee come "per stasera" o "fino a domani" vengono dichiarate correttamente: lo stato cambia subito, ma il ripristino automatico richiede comando successivo o scheduler dedicato;
+- richieste temporanee come "per stasera" o "fino a domani" salvano il ripristino automatico quando la scadenza e chiara;
 - nessuna nuova migration, nessun parser PDF, nessuna pubblicazione automatica e nessuna dipendenza toccati.
 
 ### N.menu.local.price.do-first.1
@@ -850,8 +850,21 @@ Decisioni:
 - dopo conferma, applica davvero il prezzo in Archivio e scrive audit tramite il flusso gia esistente;
 - se trova piu candidate, chiede quale usare;
 - se manca il prezzo o la voce non e sicura, non scrive nulla;
-- richieste temporanee come "oggi" o "per stasera" vengono applicate come prezzo immediato, con nota che il ripristino automatico richiede scheduler o comando successivo;
+- richieste temporanee come "oggi" o "per stasera" salvano il ripristino automatico quando la scadenza e chiara;
 - nessuna nuova migration, nessun parser PDF, nessuna pubblicazione automatica e nessuna dipendenza toccati.
+
+### N.ops.scheduled-actions.foundation.1
+Coda generica per azioni operative programmate.
+
+Decisioni:
+- nuova tabella `ops_scheduled_actions` per azioni differite tenant-safe;
+- route protetta `/api/jobs/scheduled-actions/run` per eseguire job scaduti;
+- niente `pg_net`, niente cron DB, niente schedule dentro Supabase;
+- secret supportati: `SCHEDULED_ACTIONS_SECRET` oppure fallback `CRON_SECRET`;
+- primo action type: `menu.restore_item_fields.v1`;
+- quando Nora applica prezzo/disponibilita/stato temporanei, salva anche il ripristino con i valori precedenti se la scadenza e chiara;
+- il ripristino scrive audit `restaurant_menu_item_audit_logs` con source `system`;
+- il cron Vercel non viene ancora aggiunto a `vercel.json`: va attivato solo dopo migration applicata e prova `dry=1`.
 
 ### N.menu.local.event-quote-bridge.1
 Archivio/Menu del Locale come base controllata per preventivi e menu evento.
