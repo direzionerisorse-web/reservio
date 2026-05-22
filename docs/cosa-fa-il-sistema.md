@@ -108,6 +108,11 @@ Cosa puo chiedere a Nora:
 - "Nora, fai checkout tavolo 8";
 - "Nora, tavolo 8 tutti seduti";
 - "Nora, togli tutti seduti dal tavolo 8";
+- "Nora, metti Rossi al tavolo 12";
+- "Nora, sposta tavolo 8 al tavolo 14";
+- "Nora, tavolo 6 fuori uso";
+- "Nora, riapri tavolo 6";
+- "Nora, tavolo 8 siamo in 5";
 - "Nora, aiutami a sistemare un tavolo da 8";
 - "Nora, ho il tavolo 8 nervoso: cosa faccio adesso?";
 
@@ -119,6 +124,10 @@ Regole importanti:
 - se il tavolo e solo prenotato ma non ancora in servizio, Nora apre la mappa tavoli per sganciarlo o spostarlo senza chiudere una prenotazione per errore;
 - se il ristoratore dice che un tavolo e tutto seduto, Nora aggiorna il segnale operativo della sala;
 - se il tavolo risulta libero, Nora non lo segna tutto seduto e apre la mappa per controllarlo;
+- Nora puo assegnare una prenotazione riconosciuta a un tavolo libero;
+- Nora puo spostare una prenotazione da un tavolo a un altro tavolo libero;
+- Nora puo mettere fuori uso o riaprire un tavolo quando non c'e un cliente collegato;
+- Nora puo aggiornare il numero di coperti reali su un tavolo in servizio;
 - se un tavolo o una prenotazione sono stati modificati da qualcuno, Nora si ferma su quella riga e manda al controllo in mappa tavoli.
 
 ## Check-in e accoglienza

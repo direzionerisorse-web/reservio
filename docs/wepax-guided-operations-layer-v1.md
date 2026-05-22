@@ -288,3 +288,21 @@ Nora puo aggiornare il segnale `tutto seduto` da frase naturale:
 - se il tavolo risulta libero e senza prenotazione, non lo segna seduto e apre la mappa tavoli.
 
 Questa azione serve a rendere Nora utile durante il servizio: meno click sulla mappa, piu stato sala aggiornato in tempo reale.
+
+### N.nora.frontoffice.floor-command-suite.1
+
+Nora ora ha una suite piu corposa di comandi sala:
+- `metti Rossi al tavolo 12`: assegna una prenotazione di oggi riconosciuta a un tavolo libero;
+- `sposta tavolo 8 al tavolo 14`: sposta la prenotazione collegata dal tavolo sorgente al tavolo destinazione libero;
+- `tavolo 6 fuori uso`: mette il tavolo indisponibile se non ha cliente collegato;
+- `riapri tavolo 6`: rimette disponibile un tavolo bloccato/libero;
+- `tavolo 8 siamo in 5`: aggiorna i coperti reali del tavolo in servizio.
+
+Regole:
+- Nora agisce quando il comando e chiaro e numerato;
+- non sovrascrive un tavolo gia collegato ad altra prenotazione;
+- non blocca un tavolo con cliente/prenotazione collegata;
+- non aggiorna coperti su tavolo libero senza servizio;
+- se il match prenotazione e ambiguo, apre la mappa tavoli invece di scegliere a caso.
+
+Questo step sostituisce la logica dei micro-comandi singoli con un pacchetto operativo coerente per sala e accoglienza.

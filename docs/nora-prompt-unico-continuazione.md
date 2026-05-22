@@ -1995,3 +1995,23 @@ Nota Nora Front Office Fully Seated Action del 2026-05-22:
 - se il tavolo risulta libero e senza prenotazione, non forza e apre la mappa tavoli.
 - Regola di prodotto: durante il servizio Nora deve poter aggiornare stato sala con comandi brevi e naturali.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Front Office Floor Command Suite del 2026-05-22:
+- Step chiuso localmente: `N.nora.frontoffice.floor-command-suite.1`.
+- Questo step accorpa comandi sala reali, non micro-funzioni isolate.
+- Nora puo eseguire:
+- `metti Rossi al tavolo 12`;
+- `sposta tavolo 8 al tavolo 14`;
+- `tavolo 6 fuori uso`;
+- `riapri tavolo 6`;
+- `tavolo 8 siamo in 5`.
+- Comportamento:
+- assegna prenotazioni di oggi solo se il match e unico;
+- sposta la prenotazione collegata da un tavolo sorgente a un tavolo destinazione libero;
+- libera il tavolo precedente quando sposta;
+- non sovrascrive un tavolo collegato ad altra prenotazione;
+- non mette fuori uso tavoli con cliente/prenotazione collegata;
+- aggiorna coperti solo su tavoli non liberi/in servizio;
+- registra eventi tavolo da Nora quando cambia stato sala.
+- Regola di prodotto: i prossimi step Nora devono essere corposi, con piu azioni coerenti chiuse insieme e aggiornamento canonici/vademecum.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

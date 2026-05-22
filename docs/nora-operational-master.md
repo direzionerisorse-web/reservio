@@ -105,6 +105,8 @@
 - Regola aggiornata sugli arrivi: se il ristoratore dice chiaramente `segna arrivato`, `fai check-in` o equivalente, Nora puo registrare l'arrivo senza aprire mille passaggi; se il cliente e ambiguo o il tavolo e cambiato, si ferma e porta al controllo operativo.
 - Regola aggiornata sui tavoli: se il ristoratore dice chiaramente `libera tavolo 12`, `checkout tavolo 8` o equivalente, Nora puo liberare il tavolo e chiudere la prenotazione collegata quando il tavolo e davvero in servizio; se e solo prenotato/non ancora seduto, apre la mappa per spostamento o sgancio senza chiudere la prenotazione.
 - Regola aggiornata sul servizio sala: se il ristoratore dice `tavolo 8 tutti seduti` o equivalente, Nora aggiorna il segnale operativo del tavolo e registra evento; se il tavolo risulta libero, non forza.
+- Suite comandi sala: Nora puo assegnare una prenotazione riconosciuta a un tavolo libero, spostare una prenotazione da tavolo a tavolo, mettere fuori uso/riaprire tavoli non collegati a clienti e aggiornare coperti su tavoli in servizio.
+- Regola anti-micro-step: per Nora operativa preferire pacchetti completi di azioni coerenti, con perimetro chiaro e documentazione canonica, invece di una singola frase/azione per volta.
 
 ## WePAX AI Guardians
 - Questi guardiani sono lenti obbligatorie di revisione per ogni patch, refactor o nuova funzione WePAX. Non sono slogan: devono guidare il comportamento operativo di Codex.
