@@ -2209,3 +2209,23 @@ Step serio aperto in `N.labor.rules.1`:
 - nessuna nuova API, DB/schema, migration, invio cliente, modifica automatica prenotazione o automazione tavolo fuori dai controlli gia presenti;
 - le azioni sensibili restano sui flussi pagina esistenti.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-22 - Nora Front Office Autonomy Engine
+- Step chiuso localmente: `N.nora.frontoffice.autonomy-engine.1`.
+- Cambio di rotta: Nora non si limita piu ad aprire pagine o spiegare la guida quando il ristoratore chiede di preparare sala, tavoli, arrivi o check-in.
+- Nuovo helper runtime:
+- `app/api/assistant_v7/assistant_frontoffice_autonomy.ts`
+- Integrazione:
+- `app/api/assistant_v7/4_operations.ts`
+- Comportamento nuovo:
+- Nora legge dati tenant reali di oggi da prenotazioni e `table_occupancy`;
+- costruisce un quadro operativo con prenotazioni, check-in, tavoli liberi/occupati e note da passare alla sala;
+- prepara una proposta di assegnazione tavoli per prenotazioni senza tavolo, rispettando capienza e area quando possibile;
+- espone una scelta rapida `Applica proposta`;
+- su conferma esplicita aggiorna davvero `reservations.table_number` e il tavolo con `status=reserved`, `current_reservation_id` e `guests_count`;
+- se nel frattempo la prenotazione o il tavolo sono cambiati, non forza la riga e manda al controllo in mappa tavoli.
+- Confine autonomia:
+- questa e un'azione interna di sala, non visibile al cliente;
+- non invia messaggi, non modifica clienti, non cancella prenotazioni, non pubblica dati e non crea schema;
+- la conferma serve solo per applicare la proposta, non per leggere e preparare.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

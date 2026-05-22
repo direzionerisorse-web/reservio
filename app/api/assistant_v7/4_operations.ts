@@ -83,6 +83,7 @@ import { handleMenuPrepareActionReply } from "./assistant_menu_prepare_actions";
 import { handleMenuReorderBridgeReply } from "./assistant_menu_reorder_bridge";
 import { handleScheduledReminderReply } from "./assistant_scheduled_reminders";
 import { handleServiceOrderPrepareActionReply } from "./assistant_service_order_prepare_actions";
+import { handleFrontofficeAutonomyReply } from "./assistant_frontoffice_autonomy";
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
 import {
@@ -4211,6 +4212,58 @@ export async function runAssistantOperatorV7(
       reply: unassignedReservationReply,
       brain: {
         reply: unassignedReservationReply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const frontofficeAutonomyReply = await handleFrontofficeAutonomyReply({
+    message: normalizedUserMessage,
+    activeFlowData: activeOperatingContextData,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (frontofficeAutonomyReply) {
+    const reply = buildReply(
+      frontofficeAutonomyReply.answer,
+      frontofficeAutonomyReply.action,
+      {
+        intent: localParsed,
+        ...frontofficeAutonomyReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof frontofficeAutonomyReply.flowData.operatingContextStep ===
+            "number"
+              ? frontofficeAutonomyReply.flowData.operatingContextStep
+              : 2,
+          data: frontofficeAutonomyReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof frontofficeAutonomyReply.flowData.operatingContextStep ===
+          "number"
+            ? frontofficeAutonomyReply.flowData.operatingContextStep
+            : 2,
+        data: frontofficeAutonomyReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
         parsedIntent: localParsed,
         usedLLM: false,
         rawModelResponse: null,

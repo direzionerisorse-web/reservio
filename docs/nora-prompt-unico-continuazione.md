@@ -1938,3 +1938,17 @@ Nota Guided Ops Sala, Prenotazioni E Check-in del 2026-05-22:
 - Nora deve usare queste pagine come superfici operative reali: per `oggi` nelle prenotazioni porta a `/admin/prenotazioni`; per check-in resta su `/admin/checkin`; per tavoli porta a `/admin/tables/advanced-page`.
 - Vincoli: nessuna nuova scrittura automatica prenotazione, nessun invio cliente, nessuna API nuova, nessun DB/schema/migration.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Front Office Autonomy Engine del 2026-05-22:
+- Step chiuso localmente: `N.nora.frontoffice.autonomy-engine.1`.
+- Nora ora ha un primo motore operativo sala/prenotazioni/check-in:
+- richieste come `prepara la sala per stasera`, `sistema i tavoli`, `assegna i tavoli`, `chi arriva adesso`, `briefing accoglienza` non devono finire in sola guida pagina;
+- Nora legge prenotazioni e tavoli reali del tenant per la giornata;
+- costruisce quadro operativo, note sala e proposta tavoli per prenotazioni senza tavolo;
+- se il ristoratore dice `applica proposta`, Nora prova ad aggiornare davvero prenotazione e tavolo;
+- se trova collisioni o dati cambiati, non forza e manda alla mappa tavoli.
+- Confine:
+- azione interna e reversibile sul lavoro di sala;
+- nessun messaggio cliente, nessuna cancellazione, nessuna modifica cliente, nessuna migration;
+- conferma richiesta per applicare, non per preparare.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

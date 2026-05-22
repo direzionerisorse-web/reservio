@@ -244,3 +244,15 @@ Le pagine `Prenotazioni oggi` e `Check-in & Reception` applicano il pattern guid
 - Nora, quando la richiesta riguarda oggi, check-in o tavoli, deve portare alla schermata operativa piu vicina invece di restare su una gestione generica.
 
 Non sono stati aggiunti invii cliente, modifiche automatiche prenotazione, nuove API o nuovi schemi.
+
+### N.nora.frontoffice.autonomy-engine.1
+
+Nora ora usa il layer guida come base per agire, non solo per spiegare:
+- legge prenotazioni e tavoli reali del ristorante per oggi;
+- prepara briefing operativo sala/check-in;
+- propone assegnazioni tavoli per prenotazioni senza tavolo;
+- su conferma esplicita applica la proposta aggiornando prenotazione e tavolo;
+- verifica collisioni base: se prenotazione o tavolo non sono piu nello stato atteso, non forza.
+
+Questo step sposta il front office da navigazione guidata a autonomia governata.
+Resta fuori: invio cliente, cancellazioni, modifiche cliente, schema nuovo, telefonia, POS e pubblicazione dati.

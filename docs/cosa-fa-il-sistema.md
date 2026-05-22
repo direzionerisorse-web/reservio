@@ -56,6 +56,8 @@ Cosa puo chiedere a Nora:
 - "Nora, portami sulle prenotazioni di oggi";
 - "Nora, apri check-in per gli arrivi";
 - "Nora, andiamo ad assegnare i tavoli";
+- "Nora, prepara la sala per stasera";
+- "Nora, applica la proposta sala";
 - "Nora, aiutami a modificare questa prenotazione";
 - "Nora, prepara un messaggio per confermare al cliente";
 - "Nora, quali tavoli possono creare problemi stasera?";
@@ -101,12 +103,15 @@ Cosa puo chiedere a Nora:
 - "Nora, controlla i tavoli liberi per le 20:30";
 - "Nora, portami nella mappa tavoli";
 - "Nora, sistemiamo la sala per stasera";
+- "Nora, assegna i tavoli che mancano";
 - "Nora, aiutami a sistemare un tavolo da 8";
 - "Nora, ho il tavolo 8 nervoso: cosa faccio adesso?";
 
 Regole importanti:
-- Nora deve ragionare come supporto sala, non liberare o cambiare tavoli alla cieca;
-- se manca un dato certo, deve chiedere conferma o proporre una mossa prudente.
+- Nora legge prenotazioni e tavoli reali del locale;
+- puo preparare una proposta di assegnazione tavoli per le prenotazioni di oggi senza tavolo;
+- se il ristoratore conferma la proposta, Nora aggiorna davvero prenotazione e tavolo quando i dati non sono cambiati nel frattempo;
+- se un tavolo o una prenotazione sono stati modificati da qualcuno, Nora si ferma su quella riga e manda al controllo in mappa tavoli.
 
 ## Check-in e accoglienza
 
