@@ -81,6 +81,7 @@ import { handleMenuEventQuoteBridgeReply } from "./assistant_menu_event_quote_br
 import { handleMenuItemsArchiveReadReply } from "./assistant_menu_items_archive_read";
 import { handleMenuPrepareActionReply } from "./assistant_menu_prepare_actions";
 import { handleMenuReorderBridgeReply } from "./assistant_menu_reorder_bridge";
+import { handleScheduledReminderReply } from "./assistant_scheduled_reminders";
 import { handleServiceOrderPrepareActionReply } from "./assistant_service_order_prepare_actions";
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
@@ -4065,6 +4066,57 @@ export async function runAssistantOperatorV7(
             ? serviceOrderPrepareActionReply.flowData.operatingContextStep
             : 3,
         data: serviceOrderPrepareActionReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const scheduledReminderReply = await handleScheduledReminderReply({
+    message: normalizedUserMessage,
+    activeFlowData: activeOperatingContextData,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (scheduledReminderReply) {
+    const reply = buildReply(
+      scheduledReminderReply.answer,
+      scheduledReminderReply.action || { type: "none" },
+      {
+        intent: localParsed,
+        ...scheduledReminderReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof scheduledReminderReply.flowData.operatingContextStep ===
+            "number"
+              ? scheduledReminderReply.flowData.operatingContextStep
+              : 3,
+          data: scheduledReminderReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof scheduledReminderReply.flowData.operatingContextStep === "number"
+            ? scheduledReminderReply.flowData.operatingContextStep
+            : 3,
+        data: scheduledReminderReply.flowData,
       },
       effective.restaurantId ?? null,
       effective.sessionId ?? null,

@@ -641,7 +641,8 @@ Comportamento:
 - non vengono reintrodotti cron DB o `pg_net`;
 - Nora, quando applica una modifica temporanea con scadenza chiara, salva anche il ripristino dei valori precedenti;
 - primo type operativo: `menu.restore_item_fields.v1`;
-- estensioni future: promemoria cliente, follow-up eventi, riordini, staff, telefono, controlli Director.
+- nuovo type operativo: `reminder.create.v1`, promemoria interno WePAX/Director/Nora;
+- estensioni future: delivery Telegram/Web Push, follow-up eventi, riordini, staff, telefono, controlli Director.
 
 ### 3g. N.menu.local.event-quote-bridge.1
 Archivio/Menu come base controllata per preventivi e menu evento.

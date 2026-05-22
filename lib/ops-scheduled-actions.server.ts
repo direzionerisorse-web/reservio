@@ -65,6 +65,25 @@ function auditActionForField(field: string) {
   return "restore";
 }
 
+function isoDateOnly(value: string) {
+  return safeStr(value, 40).slice(0, 10);
+}
+
+function buildReminderDedupKey(args: {
+  restaurantId: string;
+  runAt: string;
+  title: string;
+  body: string;
+}) {
+  return [
+    "ops_reminder_v1",
+    args.restaurantId,
+    isoDateOnly(args.runAt),
+    safeStr(args.title, 140).toLowerCase(),
+    safeStr(args.body, 220).toLowerCase(),
+  ].join("|");
+}
+
 export async function enqueueScheduledAction(args: {
   db: AnyDb | null;
   action: ScheduledActionInsert;
@@ -190,6 +209,122 @@ async function runMenuRestoreItemFields(args: {
   };
 }
 
+async function runReminderCreate(args: {
+  db: AnyDb;
+  job: Record<string, unknown>;
+  dryRun: boolean;
+}) {
+  const restaurantId = safeStr(args.job.restaurant_id, 120);
+  const payload = isPlainObject(args.job.payload) ? args.job.payload : {};
+  const title = safeStr(payload.title, 180) || "Promemoria Nora";
+  const body = safeStr(payload.body, 1200) || safeStr(payload.text, 1200);
+  const sourceEntityType = safeStr(args.job.source_entity_type || payload.sourceEntityType, 80);
+  const sourceEntityId = safeStr(args.job.source_entity_id || payload.sourceEntityId, 120);
+  const runAt = safeStr(args.job.run_at, 80) || new Date().toISOString();
+  const dedupKey = safeStr(payload.dedupKey, 260) || buildReminderDedupKey({
+    restaurantId,
+    runAt,
+    title,
+    body,
+  });
+
+  if (!restaurantId || !body) {
+    throw new Error("invalid_reminder_payload");
+  }
+
+  if (args.dryRun) {
+    return {
+      dryRun: true,
+      title,
+      body,
+      dedupKey,
+      channel: "in_app",
+    };
+  }
+
+  const memoryJob = await args.db
+    .from("ops_memory_jobs")
+    .insert({
+      restaurant_id: restaurantId,
+      source_type: "ops.scheduled_reminder",
+      source_ref: safeStr(args.job.id, 120) || dedupKey,
+      status: "queued",
+    })
+    .select("id")
+    .single();
+
+  if (memoryJob.error || !memoryJob.data?.id) {
+    throw new Error(memoryJob.error?.message || "memory_job_enqueue_failed");
+  }
+
+  const memoryInsert = await args.db
+    .from("ops_memory_items")
+    .insert({
+      restaurant_id: restaurantId,
+      source_job_id: memoryJob.data.id,
+      kind: "nora_operational_reminder",
+      category: "operations",
+      source: "nora",
+      visibility: "internal",
+      scope: "restaurant",
+      service_date: isoDateOnly(runAt),
+      event_time: runAt,
+      title,
+      summary: body,
+      details: body,
+      entity_type: sourceEntityType || null,
+      entity_id: sourceEntityId || null,
+      entity_label: safeStr(payload.entityLabel, 160) || null,
+      confidence: 0.9,
+      importance: Number(payload.importance || 3),
+      redaction_level: 0,
+      dedup_key: dedupKey,
+      evidence: {
+        source: "ops_scheduled_actions",
+        scheduled_action_id: safeStr(args.job.id, 120),
+        action_type: "reminder.create.v1",
+        channel: "in_app",
+      },
+    })
+    .select("id")
+    .single();
+
+  if (memoryInsert.error || !memoryInsert.data?.id) {
+    throw new Error(memoryInsert.error?.message || "memory_item_insert_failed");
+  }
+
+  const notificationInsert = await args.db
+    .from("ops_director_notifications")
+    .insert({
+      restaurant_id: restaurantId,
+      channel: "in_app",
+      status: "queued",
+      priority: Number(payload.priority || 3),
+      title,
+      body,
+      message: body,
+      dedup_key: dedupKey,
+      payload: {
+        source: "ops_scheduled_actions",
+        scheduled_action_id: safeStr(args.job.id, 120),
+        memory_item_id: memoryInsert.data.id,
+        action_type: "reminder.create.v1",
+      },
+    })
+    .select("id")
+    .single();
+
+  if (notificationInsert.error) {
+    throw new Error(notificationInsert.error.message || "director_notification_insert_failed");
+  }
+
+  return {
+    reminderMemoryItemId: memoryInsert.data.id,
+    notificationId: safeStr(notificationInsert.data?.id, 120) || null,
+    channel: "in_app",
+  };
+}
+
 async function runOneScheduledAction(args: {
   db: AnyDb;
   job: Record<string, unknown>;
@@ -198,6 +333,10 @@ async function runOneScheduledAction(args: {
   const actionType = safeStr(args.job.action_type, 120);
   if (actionType === "menu.restore_item_fields.v1") {
     return runMenuRestoreItemFields(args);
+  }
+
+  if (actionType === "reminder.create.v1") {
+    return runReminderCreate(args);
   }
 
   throw new Error(`unsupported_action_type:${actionType || "unknown"}`);

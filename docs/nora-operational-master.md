@@ -1045,6 +1045,9 @@ Step serio aperto in `N.labor.rules.1`:
 - Nora, quando applica prezzo/disponibilita/stato temporanei con scadenza chiara, salva anche il ripristino automatico con i valori precedenti.
 - Il ripristino scrive audit Menu con source `system`.
 - `vercel.json` non viene ancora attivato per questa route: prima migration, secret e dry-run. Guida: `docs/ops-scheduled-actions-v1.md`.
+- Step `N.ops.scheduled-actions.reminders.1`: Nora puo preparare promemoria operativi con frasi tipo "ricordami domani", "alle 18", "tra 2 ore"; dopo conferma salva `reminder.create.v1`.
+- Alla scadenza il job crea promemoria interno in `ops_memory_items` (`kind=nora_operational_reminder`) e notifica interna in `ops_director_notifications` (`channel=in_app`).
+- Confine canali: se WePAX e chiuso, V1 non manda ancora push/Telegram/WhatsApp. Per avviso esterno serve delivery dedicato; primo candidato utile: Telegram o Web Push tenant-safe.
 
 ## Nota Operativa 2026-04-29 - Events Agenda / Nuovo Evento
 - Step UI Events chiuso localmente: `W.events.agenda.4`.

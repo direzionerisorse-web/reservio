@@ -255,7 +255,22 @@ Cosa puo chiedere a Nora:
 - "Nora, rimetti disponibile la bistecca tra 12 ore";
 - "Nora, il calice oggi costa 6 euro, poi torna al prezzo normale";
 - "Nora, nascondi il tiramisu per stasera";
-- in futuro: "Nora, ricordami di richiamare questo cliente domani".
+- "Nora, ricordami domani di richiamare Mario";
+- "Nora, ricordami alle 18 di controllare i riordini";
+- "Nora, tra 2 ore ricordami di rimettere la bistecca disponibile".
+
+Cosa fa Nora adesso con i promemoria:
+- capisce richieste con orario semplice: domani, dopodomani, alle 18, tra 2 ore, tra 30 minuti;
+- prepara il promemoria e chiede conferma;
+- dopo conferma, salva una azione programmata `reminder.create.v1`;
+- quando arriva la scadenza, il job crea un promemoria interno WePAX per Nora/Director;
+- non promette ancora notifiche telefono o Telegram se il canale non e collegato.
+
+Se il sistema e chiuso:
+- il promemoria interno resta in WePAX e viene ritrovato quando il sistema lo elabora;
+- per ricevere un avviso fuori da WePAX serve un canale esterno collegato;
+- canali futuri naturali: notifica browser/app, Telegram, email, WhatsApp Business API;
+- Telegram e un buon primo canale operativo per il titolare, ma va collegato e autorizzato per ristorante.
 
 Regole importanti:
 - ogni azione programmata appartiene a un solo ristorante;

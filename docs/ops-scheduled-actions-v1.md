@@ -20,7 +20,7 @@ Serve a dare a Nora e Director una base comune per:
 - Ogni action type deve essere esplicito e gestito da codice.
 - Le azioni non supportate falliscono senza inventare comportamenti.
 
-## Primo action type
+## Action type attivi
 
 `menu.restore_item_fields.v1`
 
@@ -40,6 +40,39 @@ Dopo conferma, Nora:
 2. salva nella coda il ripristino con i valori precedenti;
 3. il job protetto esegue il ripristino alla scadenza;
 4. il ripristino scrive audit come `system`.
+
+`reminder.create.v1`
+
+Crea un promemoria operativo interno alla scadenza.
+
+Uso iniziale:
+- "Nora, ricordami domani di richiamare Mario";
+- "Nora, ricordami alle 18 di controllare i riordini";
+- "Nora, tra 2 ore ricordami di rimettere la bistecca disponibile".
+
+Dopo conferma, Nora:
+1. salva una scheduled action;
+2. alla scadenza il job crea una riga in `ops_memory_items` con `kind=nora_operational_reminder`;
+3. crea anche una riga in `ops_director_notifications` con `channel=in_app`;
+4. non invia Telegram, push, email o WhatsApp se quel canale non e collegato.
+
+## Canali di comunicazione
+
+Lo scheduler decide cosa deve accadere e quando. Il canale decide come il ristoratore viene avvisato.
+
+Canale attivo in V1:
+- `in_app`: promemoria interno WePAX/Director/Nora.
+
+Canali futuri:
+- `telegram`: utile per titolare o responsabile anche a sistema chiuso;
+- `web_push`: notifica browser/app;
+- `email`: riepiloghi o promemoria meno urgenti;
+- `whatsapp_business`: solo quando esiste integrazione Business API reale.
+
+Regola:
+- Nora puo dire "promemoria salvato" solo dopo insert riuscito;
+- Nora puo dire "notifica inviata" solo quando il provider esterno risponde davvero;
+- se il sistema e chiuso, V1 non suona ancora sul telefono: serve delivery esterno.
 
 ## Attivazione cron
 
@@ -77,7 +110,6 @@ Invoke-RestMethod "https://app.wepax.it/api/jobs/scheduled-actions/run?limit=10"
 ## Estensioni future
 
 Action type futuri possibili:
-- `reminder.create.v1`;
 - `staff.followup.v1`;
 - `reorder.check_return.v1`;
 - `event.followup.v1`;

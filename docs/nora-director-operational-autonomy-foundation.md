@@ -147,5 +147,8 @@ Questa e la traiettoria per portare WePAX al livello dei sistemi AI moderni dell
 La base `ops_scheduled_actions` abilita azioni differite riusabili:
 - Nora puo applicare una modifica temporanea e programmare il ripristino quando la scadenza e chiara;
 - la prima applicazione e Menu/Archivio: ripristino di prezzo, disponibilita e stato voce;
+- Nora puo anche salvare promemoria operativi generici come `reminder.create.v1`;
+- il primo canale e interno WePAX/Director/Nora, non push esterno;
+- per parlare al titolare a sistema chiuso serve un delivery esterno esplicito, per esempio Telegram o Web Push;
 - il job gira da route applicativa protetta, non da cron DB con `pg_net`;
 - ogni futura azione programmata deve avere action type esplicito, payload validato, tenant, idempotenza e audit.
