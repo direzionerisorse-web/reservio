@@ -2015,3 +2015,35 @@ Nota Nora Front Office Floor Command Suite del 2026-05-22:
 - registra eventi tavolo da Nora quando cambia stato sala.
 - Regola di prodotto: i prossimi step Nora devono essere corposi, con piu azioni coerenti chiuse insieme e aggiornamento canonici/vademecum.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Front Office Service Briefing Command Center del 2026-05-22:
+- Step chiuso localmente: `N.nora.frontoffice.service-briefing-command-center.1`.
+- Nora prepara il briefing del servizio leggendo dati reali del giorno:
+- prenotazioni;
+- coperti;
+- tavoli;
+- check-in;
+- note cliente;
+- tavoli fuori uso/occupati;
+- picchi orari.
+- Nora accetta anche briefing dettati a voce tramite `uiContext.inputMode=voice`.
+- Esempi:
+- `Nora, preparami il servizio di stasera`;
+- `Nora, questo e il briefing: tavolo 8 nervoso, cucina attenta sui secondi`;
+- `Nora, dal briefing crea gli ordini per sala e cucina`;
+- `Nora, fammi la lista da dare ai ragazzi`.
+- Comportamento:
+- non fa un riassunto passivo;
+- estrae rischi operativi;
+- divide consegne per Sala, Accoglienza, Cucina, Bar, Pass e Pizzeria;
+- se richiesto, prepara una bozza ordine di servizio usando il flusso esistente `ops_service_orders`;
+- il salvataggio dell'ordine resta su conferma esplicita.
+- File aggiunto:
+- `app/api/assistant_v7/assistant_service_briefing_command_center.ts`.
+- File modificati:
+- `app/api/assistant_v7/4_operations.ts`;
+- `docs/cosa-fa-il-sistema.md`;
+- `docs/nora-operational-master.md`;
+- `docs/nora-prompt-unico-continuazione.md`;
+- `docs/wepax-guided-operations-layer-v1.md`.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

@@ -82,6 +82,7 @@ import { handleMenuItemsArchiveReadReply } from "./assistant_menu_items_archive_
 import { handleMenuPrepareActionReply } from "./assistant_menu_prepare_actions";
 import { handleMenuReorderBridgeReply } from "./assistant_menu_reorder_bridge";
 import { handleScheduledReminderReply } from "./assistant_scheduled_reminders";
+import { handleServiceBriefingCommandCenterReply } from "./assistant_service_briefing_command_center";
 import { handleServiceOrderPrepareActionReply } from "./assistant_service_order_prepare_actions";
 import { handleFrontofficeAutonomyReply } from "./assistant_frontoffice_autonomy";
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
@@ -4031,6 +4032,60 @@ export async function runAssistantOperatorV7(
     currentActiveFlow?.data && typeof currentActiveFlow.data === "object"
       ? (currentActiveFlow.data as Record<string, unknown>)
       : null;
+
+  const serviceBriefingCommandCenterReply =
+    await handleServiceBriefingCommandCenterReply({
+      message: normalizedUserMessage,
+      activeFlowData: activeOperatingContextData,
+      db: getDbClientOrNull(),
+      restaurantId: effective.restaurantId ?? null,
+      inputMode: effective.uiContext?.inputMode ?? "text",
+    });
+
+  if (serviceBriefingCommandCenterReply) {
+    const reply = buildReply(
+      serviceBriefingCommandCenterReply.answer,
+      serviceBriefingCommandCenterReply.action,
+      {
+        intent: localParsed,
+        ...serviceBriefingCommandCenterReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof serviceBriefingCommandCenterReply.flowData
+              .operatingContextStep === "number"
+              ? serviceBriefingCommandCenterReply.flowData.operatingContextStep
+              : 3,
+          data: serviceBriefingCommandCenterReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof serviceBriefingCommandCenterReply.flowData
+            .operatingContextStep === "number"
+            ? serviceBriefingCommandCenterReply.flowData.operatingContextStep
+            : 3,
+        data: serviceBriefingCommandCenterReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
 
   const serviceOrderPrepareActionReply = await handleServiceOrderPrepareActionReply({
     message: normalizedUserMessage,

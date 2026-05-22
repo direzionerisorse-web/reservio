@@ -107,6 +107,8 @@
 - Regola aggiornata sul servizio sala: se il ristoratore dice `tavolo 8 tutti seduti` o equivalente, Nora aggiorna il segnale operativo del tavolo e registra evento; se il tavolo risulta libero, non forza.
 - Suite comandi sala: Nora puo assegnare una prenotazione riconosciuta a un tavolo libero, spostare una prenotazione da tavolo a tavolo, mettere fuori uso/riaprire tavoli non collegati a clienti e aggiornare coperti su tavoli in servizio.
 - Regola anti-micro-step: per Nora operativa preferire pacchetti completi di azioni coerenti, con perimetro chiaro e documentazione canonica, invece di una singola frase/azione per volta.
+- Briefing command center: Nora legge servizio reale e briefing scritto/dettato a voce, costruisce rischi, consegne reparto e, se richiesto, prepara una bozza di ordine di servizio da salvare dopo conferma.
+- Regola briefing: una registrazione vocale non deve restare trascrizione passiva; deve diventare piano operativo, lista per staff, ordini reparto e memoria breve del servizio.
 
 ## WePAX AI Guardians
 - Questi guardiani sono lenti obbligatorie di revisione per ogni patch, refactor o nuova funzione WePAX. Non sono slogan: devono guidare il comportamento operativo di Codex.

@@ -306,3 +306,21 @@ Regole:
 - se il match prenotazione e ambiguo, apre la mappa tavoli invece di scegliere a caso.
 
 Questo step sostituisce la logica dei micro-comandi singoli con un pacchetto operativo coerente per sala e accoglienza.
+
+### N.nora.frontoffice.service-briefing-command-center.1
+
+Nora ora ha un primo centro comando briefing servizio:
+- legge prenotazioni, coperti, tavoli, check-in e note cliente del giorno;
+- accetta briefing scritto o dettato a voce tramite `inputMode=voice`;
+- estrae rischi di servizio: prenotazioni senza tavolo, note cliente, tavoli fuori uso, tavoli occupati, picchi orari, capienze strette;
+- trasforma il briefing in consegne per Sala, Accoglienza, Cucina, Bar, Pass e Pizzeria;
+- se richiesto, prepara una bozza di ordine di servizio dal briefing usando il flusso esistente `ops_service_orders`;
+- il salvataggio dell'ordine resta su conferma esplicita del ristoratore.
+
+Esempi:
+- `Nora, preparami il servizio di stasera`;
+- `Nora, questo e il briefing: tavolo 8 nervoso, cucina attenta sui secondi`;
+- `Nora, dal briefing crea gli ordini per sala e cucina`;
+- `Nora, fammi la lista da dare ai ragazzi`.
+
+Regola prodotto: il briefing non e un riassunto passivo. Deve diventare piano operativo, rischi, consegne reparto e azioni immediate.

@@ -174,6 +174,30 @@ Cosa puo chiedere a Nora:
 - "Nora, fammi un briefing veloce prima del turno";
 - "Nora, fammi un debrief a fine servizio".
 
+## Briefing servizio e briefing a voce
+
+Il briefing serve a trasformare quello che il titolare o il responsabile dice prima del servizio in un piano operativo.
+
+Cosa puo fare:
+- leggere prenotazioni, coperti, tavoli, check-in e note cliente del giorno;
+- individuare tavoli senza assegnazione, picchi di arrivo, tavoli fuori uso, note da passare allo staff e capienze al limite;
+- usare anche un briefing dettato a voce, quando Nora riceve il messaggio come input vocale;
+- separare i punti per Sala, Accoglienza, Cucina, Bar, Pass e Pizzeria;
+- preparare una bozza di ordine di servizio dal briefing;
+- aprire Ordini di servizio per salvare, stampare o inviare ai reparti.
+
+Cosa puo chiedere a Nora:
+- "Nora, preparami il servizio di stasera";
+- "Nora, questo e il briefing: tavolo 8 nervoso, cucina attenta sui secondi, Rossi arriva alle 20:30";
+- "Nora, dal briefing crea gli ordini per sala e cucina";
+- "Nora, fammi la lista da dare ai ragazzi";
+- "Nora, cosa rischiamo stasera prima di aprire?".
+
+Regole importanti:
+- Nora non si limita a riassumere: trasforma il briefing in rischi, consegne e prossime azioni;
+- gli ordini di servizio vengono salvati solo dopo conferma del ristoratore;
+- se un punto riguarda prezzi, allergeni, messaggi esterni o disponibilita cliente, Nora lo segnala e richiede controllo.
+
 ## Clienti
 
 L'area clienti serve a riconoscere persone, contatti e storico utile.
