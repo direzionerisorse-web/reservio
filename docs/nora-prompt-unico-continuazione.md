@@ -1966,3 +1966,18 @@ Nota Nora Front Office Arrival Action del 2026-05-22:
 - se il cliente e ambiguo o il tavolo e gia legato ad altro, non forza e apre check-in o mappa tavoli.
 - Regola di prodotto: quando il ristoratore chiede esplicitamente di segnare l'arrivo, Nora agisce; non trasforma l'azione in spiegazione.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Front Office Table Release Action del 2026-05-22:
+- Step chiuso localmente: `N.nora.frontoffice.table-release-action.1`.
+- Nora puo liberare tavoli reali da frase naturale:
+- `libera tavolo 12`;
+- `fai checkout tavolo 8`;
+- `chiudi il tavolo 5`.
+- Comportamento:
+- cerca solo il tavolo nel tenant attivo;
+- se il tavolo e in servizio, aggiorna `table_occupancy` a libero;
+- se esiste una prenotazione collegata in servizio, la chiude come completata;
+- registra evento checkout tavolo da Nora;
+- se il tavolo e solo prenotato/non ancora seduto, non chiude la prenotazione e apre la mappa tavoli.
+- Regola di prodotto: checkout/liberazione tavolo numerato e azione operativa esplicita, quindi Nora deve farla quando i dati sono coerenti.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

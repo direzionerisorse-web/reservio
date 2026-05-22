@@ -103,6 +103,7 @@
 - Primo runtime applicato al Menu: Nora crea voci Archivio, aggiunge voci a bozza carta, salva bozze interne non pubbliche, lancia controllo pubblicazione, ma non pubblica senza conferma o permesso esplicito.
 - Runtime front office applicato: Nora legge prenotazioni/tavoli di oggi, prepara sala, applica assegnazioni tavolo confermate e registra arrivi da frase naturale quando identifica una sola prenotazione del giorno.
 - Regola aggiornata sugli arrivi: se il ristoratore dice chiaramente `segna arrivato`, `fai check-in` o equivalente, Nora puo registrare l'arrivo senza aprire mille passaggi; se il cliente e ambiguo o il tavolo e cambiato, si ferma e porta al controllo operativo.
+- Regola aggiornata sui tavoli: se il ristoratore dice chiaramente `libera tavolo 12`, `checkout tavolo 8` o equivalente, Nora puo liberare il tavolo e chiudere la prenotazione collegata quando il tavolo e davvero in servizio; se e solo prenotato/non ancora seduto, apre la mappa per spostamento o sgancio senza chiudere la prenotazione.
 
 ## WePAX AI Guardians
 - Questi guardiani sono lenti obbligatorie di revisione per ogni patch, refactor o nuova funzione WePAX. Non sono slogan: devono guidare il comportamento operativo di Codex.

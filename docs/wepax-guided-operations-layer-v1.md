@@ -267,3 +267,14 @@ Nora puo registrare arrivi reali da frase naturale:
 - se trova piu candidati o un tavolo gia cambiato, non forza e apre check-in/mappa tavoli.
 
 Questa e un'azione operativa reale, non una guida. La conferma e implicita quando il ristoratore chiede esplicitamente di segnare l'arrivo.
+
+### N.nora.frontoffice.table-release-action.1
+
+Nora puo liberare tavoli reali da frase naturale:
+- capisce richieste come `libera tavolo 12`, `fai checkout tavolo 8`, `chiudi il tavolo 5`;
+- cerca il tavolo solo nel ristorante attivo;
+- se il tavolo e in servizio, lo rimette libero e chiude la prenotazione collegata;
+- registra l'evento tavolo come checkout da Nora;
+- se il tavolo e solo prenotato ma non ancora in servizio, non chiude la prenotazione e manda alla mappa tavoli per sgancio/spostamento.
+
+La conferma e implicita quando il ristoratore chiede esplicitamente di liberare o fare checkout di un tavolo numerato.

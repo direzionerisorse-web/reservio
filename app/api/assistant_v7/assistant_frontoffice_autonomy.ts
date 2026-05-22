@@ -51,6 +51,10 @@ type ArrivalTarget = {
   nameHint: string;
 };
 
+type TableReleaseTarget = {
+  tableNumber: number | null;
+};
+
 const FRONT_OFFICE_TOPIC = "nora_frontoffice_autonomy_plan";
 
 function compactText(value: unknown, max = 500) {
@@ -169,6 +173,39 @@ function wantsArrivalAction(message: string) {
   ]);
 }
 
+function wantsTableReleaseAction(message: string) {
+  const text = normalizeText(message);
+  if (!text) return false;
+
+  const hasTableNumber = /\btavol[io]?\s+\d{1,3}\b/.test(text);
+  return (
+    hasTableNumber &&
+    (hasAny(text, [
+      "libera tavolo",
+      "libera il tavolo",
+      "checkout tavolo",
+      "check out tavolo",
+      "chiudi tavolo",
+      "chiudi il tavolo",
+      "ha pagato tavolo",
+      "hanno pagato tavolo",
+      "tavolo libero",
+      "tavolo e libero",
+    ]) ||
+      /\btavol[io]?\s+\d{1,3}\b.*\b(liber[oa]|pagat[oi]|chiuso|checkout)\b/.test(
+        text,
+      ))
+  );
+}
+
+function extractTableReleaseTarget(message: string): TableReleaseTarget {
+  const normalized = normalizeText(message);
+  const tableMatch = normalized.match(/\btavol[io]?\s+(\d{1,3})\b/);
+  return {
+    tableNumber: tableMatch?.[1] ? safeNumber(tableMatch[1], 0) || null : null,
+  };
+}
+
 function extractArrivalTarget(message: string): ArrivalTarget {
   const normalized = normalizeText(message);
   const tableMatch = normalized.match(/\btavol[io]?\s+(\d{1,3})\b/);
@@ -189,6 +226,27 @@ function extractArrivalTarget(message: string): ArrivalTarget {
     time: timeMatch ? `${timeMatch[1].padStart(2, "0")}:${timeMatch[2]}` : "",
     nameHint,
   };
+}
+
+function buildTableReleaseChoiceCard(tables: TableRow[]) {
+  const options = tables.slice(0, 3).map((table) => ({
+    label: `Libera tavolo ${table.tableNumber}`,
+    quickReply: `Libera tavolo ${table.tableNumber}`,
+    actionLabel: "Libera",
+  }));
+
+  return buildAssistantChoiceCard({
+    title: "Libera tavolo",
+    subtitle: "Scegli il tavolo da chiudere.",
+    options: [
+      ...options,
+      {
+        label: "Apri mappa tavoli",
+        target: "/admin/tables/advanced-page",
+        actionLabel: "Apri",
+      },
+    ],
+  });
 }
 
 function reservationMatchesTarget(reservation: ReservationRow, target: ArrivalTarget) {
@@ -740,6 +798,185 @@ async function handleArrivalAction(args: {
   };
 }
 
+async function handleTableReleaseAction(args: {
+  db: SB;
+  restaurantId: string;
+  message: string;
+}) {
+  const target = extractTableReleaseTarget(args.message);
+
+  if (!target.tableNumber) {
+    const tables = await fetchTables(args.db, args.restaurantId);
+    const busyTables = tables.filter(
+      (table) =>
+        table.currentReservationId ||
+        ["occupied", "reserved", "arriving"].includes(normalizeStatus(table.status)),
+    );
+
+    return {
+      answer: busyTables.length
+        ? "Dimmi quale tavolo devo liberare. Vedo questi tavoli in uso o prenotati."
+        : "Non vedo tavoli in uso da liberare adesso.",
+      action: { type: "navigate", target: "/admin/tables/advanced-page" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        tableReleaseAction: true,
+        operatingContextStep: 2,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeTableReleaseAction: true,
+        assistantChoiceCard: busyTables.length
+          ? buildTableReleaseChoiceCard(busyTables)
+          : undefined,
+      },
+    };
+  }
+
+  const tableRead = await args.db
+    .from("table_occupancy")
+    .select(
+      "id, table_number, status, current_reservation_id, check_in_time, guests_count",
+    )
+    .eq("restaurant_id", args.restaurantId)
+    .eq("table_number", target.tableNumber)
+    .maybeSingle();
+
+  if (tableRead.error || !tableRead.data?.id) {
+    return {
+      answer: `Non trovo il tavolo ${target.tableNumber}. Ti apro la mappa tavoli per controllare la numerazione.`,
+      action: { type: "navigate", target: "/admin/tables/advanced-page" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        tableReleaseAction: true,
+        tableReleaseFailed: true,
+        operatingContextStep: 2,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeTableReleaseAction: true,
+        frontofficeTableReleaseFailed: true,
+      },
+    };
+  }
+
+  const table = tableRead.data as Record<string, unknown>;
+  const tableStatus = normalizeStatus(table.status);
+  const currentReservationId = compactText(table.current_reservation_id, 120);
+  const checkInTime = compactText(table.check_in_time, 80);
+  const checkoutTime = new Date().toISOString();
+
+  if (!currentReservationId && tableStatus === "available") {
+    return {
+      answer: `Il tavolo ${target.tableNumber} risulta gia libero.`,
+      action: { type: "none" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        tableReleaseAction: true,
+        operatingContextStep: 3,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeTableReleaseAction: true,
+        frontofficeTableAlreadyFree: true,
+      },
+    };
+  }
+
+  const shouldCompleteReservation =
+    !!currentReservationId && (tableStatus === "occupied" || !!checkInTime);
+
+  if (currentReservationId && !shouldCompleteReservation) {
+    return {
+      answer: `Il tavolo ${target.tableNumber} sembra prenotato ma non ancora in servizio. Non lo chiudo come checkout: ti apro la mappa tavoli per sganciarlo o spostarlo senza chiudere la prenotazione.`,
+      action: { type: "navigate", target: "/admin/tables/advanced-page" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        tableReleaseAction: true,
+        tableReleaseNeedsMap: true,
+        operatingContextStep: 2,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeTableReleaseAction: true,
+        frontofficeTableReleaseNeedsMap: true,
+      },
+    };
+  }
+
+  if (shouldCompleteReservation) {
+    await args.db
+      .from("reservations")
+      .update({
+        check_out_at: checkoutTime,
+        status: "completed",
+      })
+      .eq("restaurant_id", args.restaurantId)
+      .eq("id", currentReservationId);
+  }
+
+  const tableUpdate = await args.db
+    .from("table_occupancy")
+    .update({
+      status: "available",
+      guests_count: 0,
+      current_reservation_id: null,
+      actual_check_out: checkoutTime,
+      fully_seated: false,
+      fully_seated_at: null,
+    })
+    .eq("restaurant_id", args.restaurantId)
+    .eq("id", table.id)
+    .select("id")
+    .maybeSingle();
+
+  if (tableUpdate.error || !tableUpdate.data) {
+    return {
+      answer: `Non sono riuscita a liberare il tavolo ${target.tableNumber}. Ti apro la mappa tavoli per controllarlo.`,
+      action: { type: "navigate", target: "/admin/tables/advanced-page" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        tableReleaseAction: true,
+        tableReleaseFailed: true,
+        operatingContextStep: 2,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeTableReleaseAction: true,
+        frontofficeTableReleaseFailed: true,
+      },
+    };
+  }
+
+  await args.db.from("table_events").insert({
+    table_id: compactText(table.id, 120),
+    restaurant_id: args.restaurantId,
+    event_type: "checkout",
+    source: "nora",
+    event_time: checkoutTime,
+  });
+
+  return {
+    answer: shouldCompleteReservation
+      ? `Fatto: ho liberato il tavolo ${target.tableNumber} e chiuso la prenotazione collegata.`
+      : `Fatto: ho liberato il tavolo ${target.tableNumber}.`,
+    action: { type: "navigate", target: "/admin/tables/advanced-page" } as const,
+    flowData: {
+      topic: FRONT_OFFICE_TOPIC,
+      tableReleaseAction: true,
+      releasedTableNumber: target.tableNumber,
+      completedReservation: shouldCompleteReservation,
+      operatingContextStep: 3,
+    },
+    meta: {
+      frontofficeAutonomy: true,
+      frontofficeTableReleaseAction: true,
+      frontofficeTableReleased: true,
+      frontofficeCompletedReservation: shouldCompleteReservation,
+    },
+  };
+}
+
 export async function handleFrontofficeAutonomyReply(args: {
   message: string;
   activeFlowData?: Record<string, unknown> | null;
@@ -760,10 +997,12 @@ export async function handleFrontofficeAutonomyReply(args: {
     isConfirmMessage(args.message);
 
   const arrivalActionRequested = wantsArrivalAction(args.message);
+  const tableReleaseRequested = wantsTableReleaseAction(args.message);
 
   if (
     !confirmingPrevious &&
     !arrivalActionRequested &&
+    !tableReleaseRequested &&
     !wantsFrontofficeAutonomy(args.message)
   ) {
     return null;
@@ -783,6 +1022,14 @@ export async function handleFrontofficeAutonomyReply(args: {
         frontofficeError: "missing_restaurant_id",
       },
     };
+  }
+
+  if (tableReleaseRequested) {
+    return handleTableReleaseAction({
+      db: args.db,
+      restaurantId,
+      message: args.message,
+    });
   }
 
   if (arrivalActionRequested) {
