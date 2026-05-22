@@ -865,7 +865,8 @@ Decisioni:
 - quando Nora applica prezzo/disponibilita/stato temporanei, salva anche il ripristino con i valori precedenti se la scadenza e chiara;
 - il ripristino scrive audit `restaurant_menu_item_audit_logs` con source `system`;
 - nuovo action type: `reminder.create.v1`, per creare promemoria interni WePAX/Director/Nora alla scadenza;
-- il delivery esterno a sistema chiuso, come Telegram o Web Push, resta step separato e non viene promesso in V1;
+- step `N.ops.scheduled-actions.telegram-delivery.1`: se Telegram e collegato al ristorante, il job prova anche l'invio Telegram reale dei promemoria scaduti e registra `sent`/`failed`;
+- Web Push, email e WhatsApp restano step delivery separati;
 - il cron Vercel non viene ancora aggiunto a `vercel.json`: va attivato solo dopo migration applicata e prova `dry=1`.
 
 ### N.menu.local.event-quote-bridge.1

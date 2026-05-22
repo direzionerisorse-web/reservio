@@ -589,7 +589,8 @@ Risultato:
 - primo type supportato: `menu.restore_item_fields.v1`;
 - prezzo, disponibilita e stato temporanei possono salvare il ripristino automatico con i valori precedenti;
 - nuovo type supportato: `reminder.create.v1`, promemoria interno WePAX/Director/Nora;
-- i canali esterni a sistema chiuso, come Telegram o Web Push, restano step delivery separati;
+- delivery Telegram reale aggiunto per i promemoria scaduti quando il ristorante ha Telegram collegato;
+- Web Push, email e WhatsApp restano step delivery separati;
 - il cron Vercel resta da attivare solo dopo migration e prova dry-run.
 
 ### 3g. N.menu.local.event-quote-bridge.1

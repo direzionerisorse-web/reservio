@@ -84,6 +84,171 @@ function buildReminderDedupKey(args: {
   ].join("|");
 }
 
+function getEnvAny(names: string[]) {
+  for (const name of names) {
+    const value = process.env[name];
+    if (value && String(value).trim()) return String(value).trim();
+  }
+  return "";
+}
+
+function htmlEscape(value: unknown) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function readNotifyChannels(value: unknown) {
+  if (!isPlainObject(value)) return null;
+  return {
+    telegram: Boolean(value.telegram ?? value.tg ?? value.Telegram),
+    whatsapp: Boolean(value.whatsapp ?? value.wa ?? value.WhatsApp),
+  };
+}
+
+async function fetchTenantTelegramTarget(args: {
+  db: AnyDb;
+  restaurantId: string;
+}) {
+  let configChatId = "";
+  let telegramExplicitlyDisabled = false;
+
+  const config = await args.db
+    .from("restaurant_ai_config")
+    .select("telegram_chat_id,notify_channels")
+    .eq("restaurant_id", args.restaurantId)
+    .maybeSingle();
+
+  if (!config.error && config.data) {
+    configChatId = safeStr((config.data as Record<string, unknown>).telegram_chat_id, 120);
+    const channels = readNotifyChannels((config.data as Record<string, unknown>).notify_channels);
+    telegramExplicitlyDisabled = channels ? !channels.telegram : false;
+  }
+
+  if (telegramExplicitlyDisabled) {
+    return {
+      ok: false,
+      chatId: "",
+      reason: "telegram_disabled_for_restaurant",
+    };
+  }
+
+  if (configChatId) {
+    return {
+      ok: true,
+      chatId: configChatId,
+      reason: "restaurant_ai_config.telegram_chat_id",
+    };
+  }
+
+  const members = await args.db
+    .from("restaurant_members")
+    .select("id,role,telegram_chat_id,created_at")
+    .eq("restaurant_id", args.restaurantId)
+    .in("role", ["owner", "admin", "manager", "director"])
+    .order("created_at", { ascending: true })
+    .limit(20);
+
+  if (members.error) {
+    return {
+      ok: false,
+      chatId: "",
+      reason: `telegram_member_lookup_failed:${members.error.message}`,
+    };
+  }
+
+  const rows = Array.isArray(members.data) ? members.data : [];
+  const row = rows.find((item: Record<string, unknown>) => safeStr(item.telegram_chat_id, 120));
+  const chatId = safeStr(row?.telegram_chat_id, 120);
+
+  if (chatId) {
+    return {
+      ok: true,
+      chatId,
+      reason: "restaurant_members.telegram_chat_id",
+    };
+  }
+
+  return {
+    ok: false,
+    chatId: "",
+    reason: "missing_tenant_telegram_chat_id",
+  };
+}
+
+async function sendTelegramReminder(args: {
+  chatId: string;
+  title: string;
+  body: string;
+  runAt: string;
+}) {
+  const botToken = getEnvAny(["TELEGRAM_BOT_TOKEN", "BOTFATHER_TOKEN"]);
+  if (!botToken) {
+    return {
+      ok: false,
+      error: "missing_telegram_bot_token",
+      providerResponse: null,
+    };
+  }
+
+  const text = [
+    "<b>Promemoria WePAX</b>",
+    "",
+    `<b>${htmlEscape(args.title)}</b>`,
+    htmlEscape(args.body),
+    "",
+    `<i>Scadenza: ${htmlEscape(args.runAt)}</i>`,
+  ].join("\n");
+
+  try {
+    const response = await fetch(
+      `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          chat_id: args.chatId,
+          text,
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+        }),
+      },
+    );
+
+    const raw = await response.text().catch(() => "");
+    let parsed: unknown = null;
+    try {
+      parsed = raw ? JSON.parse(raw) : null;
+    } catch {
+      parsed = raw;
+    }
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: `telegram_http_${response.status}`,
+        providerResponse: parsed,
+      };
+    }
+
+    return {
+      ok: true,
+      error: null,
+      providerResponse: parsed,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+      providerResponse: null,
+    };
+  }
+}
+
 export async function enqueueScheduledAction(args: {
   db: AnyDb | null;
   action: ScheduledActionInsert;
@@ -318,10 +483,68 @@ async function runReminderCreate(args: {
     throw new Error(notificationInsert.error.message || "director_notification_insert_failed");
   }
 
+  const telegramTarget = await fetchTenantTelegramTarget({
+    db: args.db,
+    restaurantId,
+  });
+  let telegramResult: Record<string, unknown> = {
+    attempted: false,
+    sent: false,
+    reason: telegramTarget.reason,
+  };
+
+  if (telegramTarget.ok && telegramTarget.chatId) {
+    const sent = await sendTelegramReminder({
+      chatId: telegramTarget.chatId,
+      title,
+      body,
+      runAt,
+    });
+
+    const telegramNotification = await args.db
+      .from("ops_director_notifications")
+      .insert({
+        restaurant_id: restaurantId,
+        channel: "telegram",
+        status: sent.ok ? "sent" : "failed",
+        priority: Number(payload.priority || 3),
+        title,
+        body,
+        message: body,
+        sent_at: sent.ok ? new Date().toISOString() : null,
+        error: sent.ok ? null : safeStr(sent.error, 500),
+        error_message: sent.ok ? null : safeStr(sent.error, 500),
+        dedup_key: `${dedupKey}|telegram`,
+        provider_response: isPlainObject(sent.providerResponse)
+          ? sent.providerResponse
+          : sent.providerResponse == null
+          ? null
+          : { raw: sent.providerResponse },
+        payload: {
+          source: "ops_scheduled_actions",
+          scheduled_action_id: safeStr(args.job.id, 120),
+          memory_item_id: memoryInsert.data.id,
+          action_type: "reminder.create.v1",
+          telegram_target_source: telegramTarget.reason,
+        },
+      })
+      .select("id")
+      .single();
+
+    telegramResult = {
+      attempted: true,
+      sent: sent.ok,
+      reason: telegramTarget.reason,
+      notificationId: safeStr(telegramNotification.data?.id, 120) || null,
+      error: sent.ok ? null : safeStr(sent.error, 500),
+    };
+  }
+
   return {
     reminderMemoryItemId: memoryInsert.data.id,
     notificationId: safeStr(notificationInsert.data?.id, 120) || null,
     channel: "in_app",
+    telegram: telegramResult,
   };
 }
 

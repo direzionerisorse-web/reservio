@@ -642,7 +642,8 @@ Comportamento:
 - Nora, quando applica una modifica temporanea con scadenza chiara, salva anche il ripristino dei valori precedenti;
 - primo type operativo: `menu.restore_item_fields.v1`;
 - nuovo type operativo: `reminder.create.v1`, promemoria interno WePAX/Director/Nora;
-- estensioni future: delivery Telegram/Web Push, follow-up eventi, riordini, staff, telefono, controlli Director.
+- delivery Telegram operativo per i promemoria scaduti, se il ristorante ha Telegram collegato;
+- estensioni future: Web Push, email, WhatsApp Business API, follow-up eventi, riordini, staff, telefono, controlli Director.
 
 ### 3g. N.menu.local.event-quote-bridge.1
 Archivio/Menu come base controllata per preventivi e menu evento.

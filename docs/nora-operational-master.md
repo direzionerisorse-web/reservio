@@ -1047,7 +1047,8 @@ Step serio aperto in `N.labor.rules.1`:
 - `vercel.json` non viene ancora attivato per questa route: prima migration, secret e dry-run. Guida: `docs/ops-scheduled-actions-v1.md`.
 - Step `N.ops.scheduled-actions.reminders.1`: Nora puo preparare promemoria operativi con frasi tipo "ricordami domani", "alle 18", "tra 2 ore"; dopo conferma salva `reminder.create.v1`.
 - Alla scadenza il job crea promemoria interno in `ops_memory_items` (`kind=nora_operational_reminder`) e notifica interna in `ops_director_notifications` (`channel=in_app`).
-- Confine canali: se WePAX e chiuso, V1 non manda ancora push/Telegram/WhatsApp. Per avviso esterno serve delivery dedicato; primo candidato utile: Telegram o Web Push tenant-safe.
+- Step `N.ops.scheduled-actions.telegram-delivery.1`: se il ristorante ha Telegram collegato, il job prova anche un invio Telegram reale per i promemoria scaduti e registra `sent`/`failed` in `ops_director_notifications`.
+- Confine canali: Telegram e il primo delivery esterno operativo; push, email e WhatsApp restano step dedicati. Nora non deve dire "inviato" se Telegram non e configurato o se il provider fallisce.
 
 ## Nota Operativa 2026-04-29 - Events Agenda / Nuovo Evento
 - Step UI Events chiuso localmente: `W.events.agenda.4`.

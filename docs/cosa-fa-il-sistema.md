@@ -264,13 +264,20 @@ Cosa fa Nora adesso con i promemoria:
 - prepara il promemoria e chiede conferma;
 - dopo conferma, salva una azione programmata `reminder.create.v1`;
 - quando arriva la scadenza, il job crea un promemoria interno WePAX per Nora/Director;
-- non promette ancora notifiche telefono o Telegram se il canale non e collegato.
+- se Telegram e collegato al ristorante o al titolare, prova anche a inviare il promemoria su Telegram;
+- non promette notifiche telefono, WhatsApp o Telegram se il canale non e configurato davvero.
 
 Se il sistema e chiuso:
 - il promemoria interno resta in WePAX e viene ritrovato quando il sistema lo elabora;
-- per ricevere un avviso fuori da WePAX serve un canale esterno collegato;
-- canali futuri naturali: notifica browser/app, Telegram, email, WhatsApp Business API;
-- Telegram e un buon primo canale operativo per il titolare, ma va collegato e autorizzato per ristorante.
+- se Telegram e collegato, il ristoratore puo ricevere il messaggio anche senza avere WePAX aperto;
+- se Telegram non e collegato, il sistema non finge l'invio e conserva il promemoria interno;
+- canali futuri naturali: notifica browser/app, email, WhatsApp Business API.
+
+Dove si vede:
+- il ristoratore chiede il promemoria direttamente a Nora;
+- Nora mostra il riepilogo e chiede conferma;
+- dopo la scadenza, Director/Nora trovano il promemoria interno;
+- se Telegram e collegato, arriva anche il messaggio Telegram reale.
 
 Regole importanti:
 - ogni azione programmata appartiene a un solo ristorante;

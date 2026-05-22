@@ -187,7 +187,7 @@ export async function handleScheduledReminderReply(args: {
           `Ho programmato il promemoria ${pending.runLabel}.`,
           `Promemoria: ${pending.body}.`,
           "",
-          "Canale: interno WePAX. Lo ritrovi in Nora/Director quando il sistema lo elabora; Telegram o notifiche telefono richiedono un canale esterno collegato.",
+          "Canale: interno WePAX. Se Telegram e collegato al ristorante o al titolare, alla scadenza provo anche l'invio Telegram reale.",
         ].join("\n"),
         action: { type: "none" },
         flowData: {
@@ -260,7 +260,7 @@ export async function handleScheduledReminderReply(args: {
       "",
       'Scrivi "confermo" e lo salvo.',
       "",
-      "Per ora e un promemoria interno WePAX. Se il sistema e chiuso, non arriva ancora una notifica telefono/Telegram finche non colleghiamo quel canale.",
+      "Per ora lo salvo come promemoria interno WePAX. Se Telegram e collegato, alla scadenza il sistema prova anche ad avvisarti su Telegram.",
     ].join("\n"),
     action: { type: "none" },
     flowData: {

@@ -54,17 +54,17 @@ Dopo conferma, Nora:
 1. salva una scheduled action;
 2. alla scadenza il job crea una riga in `ops_memory_items` con `kind=nora_operational_reminder`;
 3. crea anche una riga in `ops_director_notifications` con `channel=in_app`;
-4. non invia Telegram, push, email o WhatsApp se quel canale non e collegato.
+4. se Telegram e collegato per quel ristorante, prova anche l'invio Telegram reale e registra esito o errore.
 
 ## Canali di comunicazione
 
 Lo scheduler decide cosa deve accadere e quando. Il canale decide come il ristoratore viene avvisato.
 
-Canale attivo in V1:
+Canali attivi in V1:
 - `in_app`: promemoria interno WePAX/Director/Nora.
+- `telegram`: promemoria Telegram reale quando il ristorante ha un chat id configurato e il server ha il bot token.
 
 Canali futuri:
-- `telegram`: utile per titolare o responsabile anche a sistema chiuso;
 - `web_push`: notifica browser/app;
 - `email`: riepiloghi o promemoria meno urgenti;
 - `whatsapp_business`: solo quando esiste integrazione Business API reale.
@@ -72,7 +72,25 @@ Canali futuri:
 Regola:
 - Nora puo dire "promemoria salvato" solo dopo insert riuscito;
 - Nora puo dire "notifica inviata" solo quando il provider esterno risponde davvero;
-- se il sistema e chiuso, V1 non suona ancora sul telefono: serve delivery esterno.
+- se Telegram non e collegato, il promemoria resta interno e non viene finto nessun invio;
+- se il sistema e chiuso, Telegram e il primo canale esterno operativo, mentre Web Push/email/WhatsApp restano step dedicati.
+
+## Telegram reminder delivery
+
+Il job cerca il destinatario Telegram in modo tenant-safe:
+1. `restaurant_ai_config.telegram_chat_id`, se presente e non disabilitato da `notify_channels`;
+2. `restaurant_members.telegram_chat_id` per ruoli `owner`, `admin`, `manager`, `director`.
+
+Il token bot arriva solo da env server:
+- `TELEGRAM_BOT_TOKEN`;
+- fallback `BOTFATHER_TOKEN`.
+
+L'API admin o Nora non accettano `restaurant_id` o chat id dal client per questo invio.
+
+Ogni tentativo Telegram crea una riga in `ops_director_notifications`:
+- `channel=telegram`;
+- `status=sent` se Telegram risponde con successo;
+- `status=failed` con `error`/`error_message` se token, rete o provider falliscono.
 
 ## Attivazione cron
 
