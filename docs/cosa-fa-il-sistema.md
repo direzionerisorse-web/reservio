@@ -759,6 +759,17 @@ Come deve lavorare Nora:
 - conferma solo dove serve davvero;
 - azione immediata quando e interna, reversibile e non visibile al cliente.
 
+Navigazione operativa:
+- il ristoratore puo chiedere a Nora di aprire le principali aree della sidebar;
+- esempi: "Nora, apri Menu", "Nora, portami sui Riordini", "Nora, apri Clienti", "Nora, vai ai Turni", "Nora, apri il Manuale";
+- Nora porta alla schermata corretta quando e un'azione sicura;
+- nessun dato viene modificato solo perche Nora apre una pagina.
+- se una voce sidebar non ha ancora una pagina reale, Nora non deve fingere che sia operativa.
+
+Come arrivarci e dove cliccare:
+- dalla sidebar admin cliccare l'area desiderata;
+- oppure scrivere a Nora `apri` o `portami su` seguito dal nome dell'area.
+
 ## Director
 
 Director e il direttore digitale del sistema.

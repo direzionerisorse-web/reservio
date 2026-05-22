@@ -2199,3 +2199,13 @@ Step serio aperto in `N.labor.rules.1`:
 - nessun cambio UI;
 - `3_groq_and_rag.ts` resta orchestratore e la nuova logica vive in file dedicato;
 - il dominio messaggio non deve schiacciare flow attivi forti come prenotazioni in compilazione, chiarimenti pendenti o azioni sistema gia confermate.
+
+## Nota Operativa 2026-05-22 - Nora Sidebar Navigation Gap
+- Step chiuso localmente: `N.nora.sidebar-navigation-gap.1`.
+- Prima verifica: i canonici autorizzavano gia Nora ad aprire schermate come azione sicura; il codice aveva gia `navigateTo`, parser sezioni e mappa widget/sidebar, ma non tutti i target della sidebar erano coperti lato server.
+- Comportamento nuovo: Nora apre in modo deterministico le aree admin principali quando il ristoratore chiede `apri`, `portami`, `vai` o `mostrami`.
+- Target allineati: Menu, Archivio piatti, Riordini, Clienti, Staff Hub, Turni, Audio AI, HACCP, Manuale, Impostazioni, Aree, Director, Centro di Controllo, Analytics e AI Analytics.
+- Gap verificato: `Marketing` e presente in sidebar/config, ma manca `app/admin/marketing`; resta da aprire come step pagina reale prima di renderlo target Nora.
+- La navigazione resta azione sicura: non salva, non invia, non pubblica e non modifica dati.
+- Nessuna UI, DB/schema, provider, migration, package o azione sensibile.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

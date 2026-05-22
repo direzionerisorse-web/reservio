@@ -988,6 +988,7 @@ Regola guida:
 12. `N.menu.local.nora.save-draft-after-card-insert.1` - chiuso operativo V1: quando Nora inserisce una voce Archivio nella review e la carta non e pubblicata, la bozza viene salvata automaticamente come passaggio interno; se la carta e gia pubblicata, niente autosalvataggio per evitare modifiche cliente non confermate. Nessuna pubblicazione automatica.
 13. `N.system.nora-director.operational-autonomy-foundation.1` - chiuso canonico: Nora diventa operatrice controllata, Director diventa governo/supervisione, il ristoratore decide il livello di autonomia; azioni interne sicure automatiche, conferma rapida per dati sensibili, autonomia autorizzata come sviluppo futuro.
 14. `N.menu.local.nora.autonomous-draft-and-publication-flow.1` - chiuso operativo V1 prudente: dopo inserimento Nora e salvataggio automatico di una bozza non pubblicata, la review lancia anche il controllo pubblicazione e mostra cosa manca o se la carta puo essere preparata; nessuna pubblicazione automatica.
+15. `N.nora.sidebar-navigation-gap.1` - chiuso operativo: prima verifica di quanto gia esistente, poi allineamento della navigazione Nora ai target reali della sidebar, inclusi Menu, Archivio piatti, Riordini, Clienti, Staff Hub, Turni, Audio AI, HACCP e Manuale. `Marketing` resta fuori finche manca la route admin reale. Solo apertura schermate, nessuna modifica dati.
 
 Nota:
 - `N.menu.local.public.checklist.2` resta possibile, ma non guida la prossima sequenza finche il flusso Archivio/Nora/bridge non e consolidato.

@@ -15,6 +15,49 @@ import { buildNoraOperationalDirectAnswer } from "./assistant_nora_operational_d
 export function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
   const parsedType = String(parsed?.type || "").trim().toLowerCase();
 
+  if (parsedType === "open_section" && parsed.targetSection) {
+    const target = String(parsed.targetSection || "").trim();
+    const labels: Record<string, string> = {
+      ai_analytics: "AI Analytics",
+      analytics: "Analytics",
+      areas: "Gestisci Aree",
+      calendar: "Calendario",
+      checkin: "Check-in",
+      cockpit_live: "Centro di Controllo",
+      customers: "Clienti",
+      dashboard: "Dashboard",
+      director: "Direttore",
+      docs: "Manuale",
+      events: "Eventi e Preventivi",
+      haccp: "HACCP",
+      menu: "Menu",
+      menu_items: "Archivio piatti",
+      new_reservation: "Nuova prenotazione",
+      ops_briefing: "Briefing",
+      ops_debrief: "Debrief",
+      ops_audio: "Audio AI",
+      reorders: "Riordini",
+      reservations: "Prenotazioni di oggi",
+      service_end: "Fine servizio",
+      service_orders: "Ordini di servizio",
+      service_start: "Inizio servizio",
+      settings: "Impostazioni",
+      staff: "Staff",
+      staff_hub: "Staff Hub",
+      staff_schedule: "Turni e Presenze",
+      tables: "Gestione tavoli",
+    };
+
+    return buildReply(
+      `Ti porto su ${labels[target] || "la schermata richiesta"}.`,
+      { type: "navigate", target },
+      {
+        intent: parsed,
+        fallbackReason: "deterministic_section_navigation",
+      },
+    );
+  }
+
   if (parsedType === "help") {
     return buildReply(
       buildNoraCapabilitiesSelfPresentationAnswer(),

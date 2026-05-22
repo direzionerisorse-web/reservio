@@ -37,6 +37,8 @@ export type ParsedIntent = {
 };
 
 const SECTION_KEYWORDS: Record<string, string> = {
+  dashboard: "dashboard",
+  cruscotto: "dashboard",
   tavoli: "tables",
   tavolo: "tables",
   piantina: "tables",
@@ -45,16 +47,39 @@ const SECTION_KEYWORDS: Record<string, string> = {
   agenda: "calendar",
   prenotazioni: "reservations",
   prenotazione: "reservations",
+  clienti: "customers",
+  cliente: "customers",
   analytics: "analytics",
+  "ai analytics": "ai_analytics",
   statistiche: "analytics",
+  manuale: "docs",
+  documenti: "docs",
+  procedure: "docs",
+  impostazioni: "settings",
+  configurazione: "settings",
+  aree: "areas",
+  "gestisci aree": "areas",
+  "centro di controllo": "cockpit_live",
+  "centro controllo": "cockpit_live",
+  cockpit: "cockpit_live",
+  haccp: "haccp",
   director: "director",
+  direttore: "director",
+  "staff hub": "staff_hub",
   staff: "staff",
   squadra: "staff",
-  turni: "staff",
-  turno: "staff",
+  turni: "staff_schedule",
+  turno: "staff_schedule",
+  "audio ai": "ops_audio",
   "service orders": "service_orders",
   ordini: "service_orders",
   "ordine di servizio": "service_orders",
+  riordini: "reorders",
+  riordino: "reorders",
+  menu: "menu",
+  "menu del locale": "menu",
+  "carta del locale": "menu",
+  "archivio piatti": "menu_items",
   eventi: "events",
   evento: "events",
   preventivi: "events",
@@ -420,13 +445,83 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
       };
     }
 
-    if (["staff", "turni", "squadra"].includes(cmd)) {
+    if (["dashboard", "cruscotto", "home"].includes(cmd)) {
+      return {
+        type: "open_section",
+        targetSection: "dashboard",
+        flowType: "generic",
+        confidence: 1,
+        debug: ["slash:dashboard"],
+      };
+    }
+
+    if (["menu", "menu-locale", "menu_locale"].includes(cmd)) {
+      return {
+        type: "open_section",
+        targetSection: "menu",
+        flowType: "generic",
+        confidence: 1,
+        debug: ["slash:menu"],
+      };
+    }
+
+    if (["archivio-piatti", "archivio_piatti", "menu-items"].includes(cmd)) {
+      return {
+        type: "open_section",
+        targetSection: "menu_items",
+        flowType: "generic",
+        confidence: 1,
+        debug: ["slash:menu_items"],
+      };
+    }
+
+    if (["riordini", "reorders"].includes(cmd)) {
+      return {
+        type: "open_section",
+        targetSection: "reorders",
+        flowType: "reorders",
+        confidence: 1,
+        debug: ["slash:reorders"],
+      };
+    }
+
+    if (["clienti", "customers"].includes(cmd)) {
+      return {
+        type: "open_section",
+        targetSection: "customers",
+        flowType: "generic",
+        confidence: 1,
+        debug: ["slash:customers"],
+      };
+    }
+
+    if (["manuale", "docs", "documenti"].includes(cmd)) {
+      return {
+        type: "open_section",
+        targetSection: "docs",
+        flowType: "generic",
+        confidence: 1,
+        debug: ["slash:docs"],
+      };
+    }
+
+    if (["staff", "squadra"].includes(cmd)) {
       return {
         type: "open_section",
         targetSection: "staff",
         flowType: "staff_planning",
         confidence: 1,
         debug: ["slash:staff"],
+      };
+    }
+
+    if (["turni", "turno", "presenze"].includes(cmd)) {
+      return {
+        type: "open_section",
+        targetSection: "staff_schedule",
+        flowType: "staff_planning",
+        confidence: 1,
+        debug: ["slash:staff_schedule"],
       };
     }
 
@@ -449,9 +544,41 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
         debug: ["slash:haccp_closing"],
       };
     }
+
+    if (["haccp"].includes(cmd)) {
+      return {
+        type: "open_section",
+        targetSection: "haccp",
+        flowType: "generic",
+        confidence: 1,
+        debug: ["slash:haccp"],
+      };
+    }
   }
 
   if (!isLikelyNavigationRequest(msg)) {
+    return null;
+  }
+
+  const wantsBlankReservationForm =
+    /\b(apri|vai|portami|mostrami|nuova|nuovo)\b.{0,32}\b(prenotazione|booking)\b/.test(
+      msg,
+    ) &&
+    !/\b(a nome|telefono|cellulare|whatsapp|pax|persone|coperti|posti|oggi|domani|dopodomani|alle\s+\d{1,2})\b/.test(
+      msg,
+    );
+
+  if (wantsBlankReservationForm) {
+    return {
+      type: "open_section",
+      targetSection: "new_reservation",
+      flowType: "create_reservation",
+      confidence: 0.96,
+      debug: ["new_reservation_form"],
+    };
+  }
+
+  if (hasExplicitCreateReservationIntent(msg) && hasReservationSignals(msg)) {
     return null;
   }
 
@@ -461,6 +588,13 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
     if (
       key === "ordini" &&
       !/\b(ordini di servizio|ordine di servizio|ordini servizio|ordini reparti)\b/.test(msg)
+    ) {
+      continue;
+    }
+
+    if (
+      (key === "menu" || key === "menu del locale") &&
+      /\b(menu evento|menu eventi|menu per evento|menu per eventi)\b/.test(msg)
     ) {
       continue;
     }
@@ -492,10 +626,16 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
             ? "create_reservation"
             : section === "service_orders"
               ? "service_orders"
+              : section === "reorders"
+                ? "reorders"
               : section === "events"
                 ? "events"
                 : section === "staff"
                   ? "staff_planning"
+                  : section === "staff_hub"
+                    ? "staff_planning"
+                  : section === "staff_schedule"
+                    ? "staff_planning"
                   : section === "service_start"
                     ? "service_start"
                     : section === "service_end"

@@ -63,6 +63,43 @@ function mapLogicalTargetToPath(target?: string): string | null {
     case "home":
       return ADMIN_DASH_CANONICAL;
 
+    case "cockpit_live":
+    case "centro_controllo":
+    case "centro di controllo":
+    case "centro controllo":
+      return "/admin/cockpit-live";
+
+    case "director":
+    case "direttore":
+      return "/admin/director";
+
+    case "service_start":
+    case "inizio_servizio":
+    case "inizio servizio":
+      return "/admin/service/start";
+
+    case "service_end":
+    case "fine_servizio":
+    case "fine servizio":
+      return "/admin/service/end";
+
+    case "service_orders":
+    case "ordini_servizio":
+    case "ordini di servizio":
+      return "/admin/service-orders";
+
+    case "staff_service_orders":
+    case "ordini_reparti":
+      return "/admin/staff/service-orders";
+
+    case "ops_briefing":
+    case "briefing":
+      return "/admin/ops/briefing";
+
+    case "ops_debrief":
+    case "debrief":
+      return "/admin/ops/debrief";
+
     case "new_reservation":
     case "new-booking":
     case "prenotazione":
@@ -74,7 +111,12 @@ function mapLogicalTargetToPath(target?: string): string | null {
 
     case "reservations_general":
     case "prenotazioni_generale":
+    case "reservation_archive":
       return "/admin/reservations";
+
+    case "reservations":
+    case "prenotazioni":
+      return "/admin/prenotazioni";
 
     case "waiting_list":
       return "/admin/prenotazioni";
@@ -92,6 +134,53 @@ function mapLogicalTargetToPath(target?: string): string | null {
     case "areas":
     case "aree":
       return "/admin/areas";
+
+    case "menu":
+    case "menu_locale":
+    case "menu del locale":
+      return "/admin/menu";
+
+    case "menu_items":
+    case "archivio_piatti":
+    case "archivio piatti":
+      return "/admin/menu/items";
+
+    case "reorders":
+    case "riordini":
+      return "/admin/reorders";
+
+    case "customers":
+    case "clienti":
+      return "/admin/customers";
+
+    case "staff_hub":
+    case "staff hub":
+      return "/admin/staff/hub";
+
+    case "staff":
+    case "squadra":
+      return "/admin/staff";
+
+    case "staff_schedule":
+    case "turni":
+      return "/admin/staff/schedule";
+
+    case "ops_audio":
+    case "audio_ai":
+    case "audio ai":
+      return "/admin/ops-audio";
+
+    case "events":
+    case "eventi":
+    case "preventivi":
+      return "/admin/events";
+
+    case "docs":
+    case "manuale":
+      return "/admin/docs";
+
+    case "haccp":
+      return "/admin/haccp";
 
     case "analytics":
     case "analisi":
@@ -131,6 +220,7 @@ function deriveModuleKeyFromPath(pathname: string | null | undefined): string {
   if (p.includes("/haccp")) return "haccp";
   if (p.includes("/service/start")) return "service_start";
   if (p.includes("/service/end")) return "service_end";
+  if (p.includes("/staff/service-orders")) return "staff_service_orders";
   if (p.includes("/service-orders")) return "service_orders";
   if (p.includes("/reorders")) return "reorders";
   if (p.includes("/ops/briefing")) return "ops_briefing";
@@ -140,16 +230,22 @@ function deriveModuleKeyFromPath(pathname: string | null | undefined): string {
   if (p.includes("/events")) return "events";
   if (p.includes("/tables")) return "tables";
   if (p.includes("/calendar")) return "calendar";
+  if (p.includes("/ai-analytics")) return "ai_analytics";
   if (p.includes("/analytics")) return "analytics";
   if (p.includes("/realtime")) return "realtime";
   if (p.includes("/reservations/manage")) return "reservation_form";
   if (p.includes("/reservations")) return "reservations";
   if (p.includes("/prenotazioni")) return "prenotazioni";
   if (p.includes("/docs")) return "docs";
+  if (p.includes("/staff/hub")) return "staff_hub";
+  if (p.includes("/staff/schedule")) return "staff_schedule";
   if (p.includes("/staff")) return "staff";
   if (p.includes("/settings")) return "settings";
   if (p.includes("/checkin")) return "checkin";
   if (p.includes("/areas")) return "areas";
+  if (p.includes("/customers")) return "customers";
+  if (p.includes("/menu")) return "menu";
+  if (p.includes("/ops-audio")) return "ops_audio";
 
   return "admin";
 }

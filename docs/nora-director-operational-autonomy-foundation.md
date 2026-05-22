@@ -159,3 +159,11 @@ La base `ops_scheduled_actions` abilita azioni differite riusabili:
 - Web Push, email e WhatsApp Business API restano delivery espliciti futuri;
 - il job gira da route applicativa protetta, non da cron DB con `pg_net`;
 - ogni futura azione programmata deve avere action type esplicito, payload validato, tenant, idempotenza e audit.
+
+## Navigazione operativa Nora
+Step `N.nora.sidebar-navigation-gap.1`:
+- Nora usa la mappa sidebar gia esistente invece di creare un nuovo sistema parallelo;
+- comandi come "apri Menu", "portami sui Riordini", "apri Clienti", "vai ai Turni", "apri il Manuale" diventano navigazioni deterministiche;
+- la navigazione resta azione sicura: apre la schermata corretta, non modifica dati;
+- la mappa server allinea Menu, Archivio piatti, Riordini, Clienti, Staff Hub, Turni, Audio AI, HACCP, Manuale, Impostazioni, Aree, Director e Centro di Controllo;
+- `Marketing` resta fuori da questa attivazione finche non esiste una route admin reale dedicata.
