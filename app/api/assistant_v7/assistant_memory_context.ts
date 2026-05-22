@@ -364,6 +364,7 @@ const PERSISTENT_OPERATIONAL_MEMORY_KINDS = [
   "reorder_dispatched",
   "handover_note",
   "haccp_followup",
+  "nora_operational_reminder",
   "shift_closed",
   "debrief",
   "nora_persistent_operational_decision",
@@ -482,6 +483,8 @@ export function normalizeMemoryKindLabel(kind?: string | null) {
       return "Evento";
     case "nora_persistent_operational_decision":
       return "Decisione Nora";
+    case "nora_operational_reminder":
+      return "Follow-up Nora";
     default:
       return k ? k.replace(/[_-]+/g, " ") : "Memoria";
   }
@@ -549,6 +552,7 @@ function isContinuityMemoryKind(kind?: string | null) {
     normalized === "shift_opened" ||
     normalized === "shift_closed" ||
     normalized === "haccp_followup" ||
+    normalized === "nora_operational_reminder" ||
     normalized === "nora_persistent_operational_decision"
   );
 }

@@ -144,6 +144,10 @@ function resolveDecisionMode(args: {
     return focus === "future_preparation" ? "schedule" : "keep_under_watch";
   }
 
+  if (args.priorityKind === "haccp" || args.priorityKind === "communications") {
+    return focus === "future_preparation" ? "schedule" : "keep_under_watch";
+  }
+
   if (args.priorityKind === "staff") {
     return futureMessage || lane === "director_operational"
       ? "schedule"
@@ -179,6 +183,10 @@ function buildOwnerLine(kind: NoraPersistentOperationalPriorityKind) {
       return "Chi gestisce la squadra deve riprendere copertura, reparto scoperto e fascia critica.";
     case "reorder":
       return "Chi segue acquisti o reparto deve verificare richiesta, priorita e materiale mancante.";
+    case "haccp":
+      return "Chi segue i controlli HACCP deve riprendere registro, punto aperto e chiusura del controllo.";
+    case "communications":
+      return "Chi segue comunicazioni o notifiche deve verificare invio, canale e recupero se non e partito.";
     case "delivery":
       return "Il reparto destinatario deve confermare presa in carico o completamento.";
     case "handover":
@@ -207,6 +215,10 @@ function buildCheckpointLine(args: {
       return "Ricontrollalo prima di confermare il turno o quando cambia il carico prenotazioni.";
     case "reorder":
       return "Ricontrollalo prima del prossimo servizio o prima della chiusura acquisti.";
+    case "haccp":
+      return "Ricontrollalo prima del servizio o prima di chiudere il registro del turno.";
+    case "communications":
+      return "Ricontrollalo quando serve conferma dell'invio o prima del prossimo contatto operativo.";
     case "delivery":
       return "Ricontrollalo quando il reparto apre, prende in carico o consegna la risposta.";
     case "handover":

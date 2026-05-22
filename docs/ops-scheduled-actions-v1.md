@@ -72,6 +72,14 @@ Nora riconosce anche follow-up operativi con scadenza:
 
 Questi follow-up usano lo stesso action type `reminder.create.v1`, ma salvano nel payload `category`, `entityLabel` e `sourceEntityType` per farli leggere meglio da Nora/Director e per future viste operative.
 
+Alla scadenza, il follow-up elaborato entra anche nella memoria operativa come `nora_operational_reminder`.
+La memoria e inclusa nel carryover operativo di Nora/Director e puo diventare priorita persistente viva:
+- eventi/preventivi;
+- riordini;
+- staff;
+- HACCP;
+- comunicazioni/notifiche.
+
 Quando il ristoratore chiede lo stato, Nora legge `ops_scheduled_actions` del ristorante attivo e mostra:
 - cosa doveva ricordare;
 - scadenza;

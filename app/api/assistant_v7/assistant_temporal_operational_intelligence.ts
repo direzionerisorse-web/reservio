@@ -26,6 +26,8 @@ export type NoraPersistentOperationalPriorityKind =
   | "event"
   | "staff"
   | "reorder"
+  | "haccp"
+  | "communications"
   | "delivery"
   | "handover"
   | "next_turn";
@@ -98,6 +100,8 @@ function classifyPersistentPriorityKind(
       evidencePriorityKind === "event" ||
       evidencePriorityKind === "staff" ||
       evidencePriorityKind === "reorder" ||
+      evidencePriorityKind === "haccp" ||
+      evidencePriorityKind === "communications" ||
       evidencePriorityKind === "delivery" ||
       evidencePriorityKind === "handover" ||
       evidencePriorityKind === "next_turn"
@@ -111,6 +115,8 @@ function classifyPersistentPriorityKind(
 
   if (
     kind === "event_inquiry_confirmed" ||
+    (kind === "nora_operational_reminder" &&
+      includesAny(text, ["preventivo", "evento", "eventi", "banchetto"])) ||
     includesAny(text, ["evento", "eventi", "preventivo confermato", "banchetto"])
   ) {
     return "event";
@@ -118,6 +124,8 @@ function classifyPersistentPriorityKind(
 
   if (
     kind === "staff_service_order_v2" ||
+    (kind === "nora_operational_reminder" &&
+      includesAny(text, ["staff", "turni", "presenze", "copertura"])) ||
     includesAny(text, [
       "ordine di servizio",
       "ordini di servizio",
@@ -133,9 +141,26 @@ function classifyPersistentPriorityKind(
 
   if (
     kind === "reorder_dispatched" ||
+    (kind === "nora_operational_reminder" &&
+      includesAny(text, ["riordino", "riordini", "scorte", "acquisti"])) ||
     includesAny(text, ["riordino", "riordini", "scorte", "magazzino", "acquisti"])
   ) {
     return "reorder";
+  }
+
+  if (
+    kind === "haccp_followup" ||
+    (kind === "nora_operational_reminder" &&
+      includesAny(text, ["haccp", "pulizie", "sanificazione", "temperature", "frigo"]))
+  ) {
+    return "haccp";
+  }
+
+  if (
+    kind === "nora_operational_reminder" &&
+    includesAny(text, ["telegram", "notifica", "notifiche", "messaggio", "invio"])
+  ) {
+    return "communications";
   }
 
   if (
@@ -172,6 +197,10 @@ function persistentPriorityLabel(kind: NoraPersistentOperationalPriorityKind) {
       return "staff e copertura";
     case "reorder":
       return "riordino e scorte";
+    case "haccp":
+      return "HACCP e controlli";
+    case "communications":
+      return "comunicazioni";
     case "delivery":
       return "consegna a reparto";
     case "handover":
@@ -192,6 +221,10 @@ function buildPersistentReasonLine(args: {
       return `Resta vivo un punto di squadra o copertura da non perdere: ${args.sourceTitle}.`;
     case "reorder":
       return `Resta vivo un punto di riordino o scorte da riportare nel prossimo controllo: ${args.sourceTitle}.`;
+    case "haccp":
+      return `Resta vivo un controllo HACCP da non lasciare sullo sfondo: ${args.sourceTitle}.`;
+    case "communications":
+      return `Resta vivo un controllo comunicazioni o notifiche da verificare: ${args.sourceTitle}.`;
     case "delivery":
       return `Resta viva una consegna a reparto da verificare oltre il messaggio: ${args.sourceTitle}.`;
     case "handover":
@@ -209,6 +242,10 @@ function buildPersistentNextLine(kind: NoraPersistentOperationalPriorityKind) {
       return "Lascia chiari copertura, reparto scoperto e chi deve riprendere il punto.";
     case "reorder":
       return "Lascia chiaro cosa e stato richiesto, a quale reparto e cosa va ricontrollato prima del prossimo servizio.";
+    case "haccp":
+      return "Lascia chiaro quale controllo HACCP va chiuso, da chi e prima di quale servizio.";
+    case "communications":
+      return "Lascia chiaro quale invio o canale va verificato e cosa fare se non risulta partito.";
     case "delivery":
       return "Lascia chiaro se il reparto ha aperto, preso in carico o completato la consegna.";
     case "handover":
@@ -230,6 +267,12 @@ function messagePersistentKindBias(
   if (includesAny(msg, ["riordino", "riordini", "scorte", "magazzino"])) {
     return "reorder";
   }
+  if (includesAny(msg, ["haccp", "pulizie", "sanificazione", "temperature"])) {
+    return "haccp";
+  }
+  if (includesAny(msg, ["telegram", "notifica", "notifiche", "messaggio"])) {
+    return "communications";
+  }
   if (includesAny(msg, ["consegna", "consegne", "reparto"])) return "delivery";
   if (includesAny(msg, ["passaggio consegne", "handover"])) return "handover";
   if (includesAny(msg, ["turno dopo", "prossimo turno", "domani"])) {
@@ -250,6 +293,10 @@ function uiPersistentKindBias(
   if (combined.includes("event")) return "event";
   if (combined.includes("staff")) return "staff";
   if (combined.includes("reorder")) return "reorder";
+  if (combined.includes("haccp")) return "haccp";
+  if (combined.includes("notify") || combined.includes("telegram")) {
+    return "communications";
+  }
   if (combined.includes("service-order") || combined.includes("service_order")) {
     return "delivery";
   }

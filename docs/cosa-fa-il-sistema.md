@@ -765,6 +765,7 @@ Cosa puo fare:
 - osservare segnali di servizio, menu, staff, eventi, clienti e riordini;
 - proporre prossime mosse;
 - evidenziare rischi o anomalie;
+- leggere i follow-up generati da Nora come priorita vive: preventivi/eventi, riordini, staff, HACCP e comunicazioni;
 - aiutare il titolare a decidere dove automatizzare e dove mantenere conferma manuale;
 - preparare spiegazioni chiare per titolare, staff, finanziatori o consulenti.
 - governare i livelli di autonomia di Nora;

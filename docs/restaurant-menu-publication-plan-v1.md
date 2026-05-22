@@ -593,6 +593,7 @@ Risultato:
 - Nora puo leggere lo stato degli ultimi promemoria e spiegare se sono in attesa, eseguiti, falliti o inviati via Telegram;
 - Nora puo annullare un promemoria ancora in attesa se la richiesta e chiara e tenant-safe;
 - Nora puo salvare follow-up operativi classificati su eventi/preventivi, riordini, staff, HACCP e notifiche;
+- i follow-up elaborati entrano nel carryover Director/Nora come priorita vive leggibili;
 - Web Push, email e WhatsApp restano step delivery separati;
 - il cron Vercel resta da attivare solo dopo migration e prova dry-run.
 
