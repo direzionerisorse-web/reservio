@@ -378,6 +378,8 @@ type WepaxNativeDomainDecision = {
   confidence: WepaxNativeDomainConfidence;
   messageDomain: WepaxNativeDomain | null;
   uiDomain: WepaxNativeDomain;
+  conflictDetected: boolean;
+  conflictReason: string;
 };
 
 function hasNativeDomainSignal(text: string, patterns: RegExp[]) {
@@ -616,12 +618,58 @@ function inferWepaxDomainFromUiContext(
   return "generic";
 }
 
+function shouldMediumMessageDomainOverride(args: {
+  userMessage?: string | null;
+  messageDomain: WepaxNativeDomain;
+  uiDomain: WepaxNativeDomain;
+}) {
+  if (args.uiDomain === "generic" || args.uiDomain === args.messageDomain) {
+    return true;
+  }
+
+  const text = normalizeNativeContextText(args.userMessage)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (!text) return false;
+
+  if (args.messageDomain === "director") {
+    return hasNativeDomainSignal(text, [
+      /\bcosa devo fare\b/,
+      /\bda cosa parto\b/,
+      /\bprossima mossa\b/,
+      /\bpriorit[aà]\b/,
+      /\bregia\b/,
+      /\bquadro\b/,
+    ]);
+  }
+
+  if (args.messageDomain === "operations") {
+    return hasNativeDomainSignal(text, [
+      /\binizio servizio\b/,
+      /\bfine servizio\b/,
+      /\bbriefing\b/,
+      /\bdebrief\b/,
+      /\bpassaggio consegne\b/,
+      /\briordin[oi]\b/,
+      /\bfornitor[ei]\b/,
+    ]);
+  }
+
+  return false;
+}
+
 function inferWepaxCurrentDomain(args: {
   userMessage?: string | null;
   uiContext?: AssistantUiContext | null;
 }): WepaxNativeDomainDecision {
   const messageDecision = inferWepaxDomainFromCurrentMessage(args.userMessage);
   const uiDomain = inferWepaxDomainFromUiContext(args.uiContext);
+  const conflictDetected = Boolean(
+    messageDecision.domain &&
+      uiDomain !== "generic" &&
+      messageDecision.domain !== uiDomain,
+  );
 
   if (messageDecision.domain && messageDecision.confidence === "high") {
     return {
@@ -630,6 +678,10 @@ function inferWepaxCurrentDomain(args: {
       confidence: "high",
       messageDomain: messageDecision.domain,
       uiDomain,
+      conflictDetected,
+      conflictReason: conflictDetected
+        ? "high_confidence_message_domain_overrides_page"
+        : "high_confidence_message_domain",
     };
   }
 
@@ -639,7 +691,12 @@ function inferWepaxCurrentDomain(args: {
     (uiDomain === "generic" ||
       uiDomain === "docs" ||
       uiDomain === "analytics" ||
-      uiDomain === "operations")
+      uiDomain === "operations" ||
+      shouldMediumMessageDomainOverride({
+        userMessage: args.userMessage,
+        messageDomain: messageDecision.domain,
+        uiDomain,
+      }))
   ) {
     return {
       domain: messageDecision.domain,
@@ -647,6 +704,10 @@ function inferWepaxCurrentDomain(args: {
       confidence: "medium",
       messageDomain: messageDecision.domain,
       uiDomain,
+      conflictDetected,
+      conflictReason: conflictDetected
+        ? "medium_message_domain_explicit_enough_to_override_page"
+        : "medium_message_domain",
     };
   }
 
@@ -656,6 +717,10 @@ function inferWepaxCurrentDomain(args: {
     confidence: uiDomain === "generic" ? "low" : "medium",
     messageDomain: messageDecision.domain,
     uiDomain,
+    conflictDetected,
+    conflictReason: conflictDetected
+      ? "page_context_kept_because_message_domain_not_strong_enough"
+      : "no_domain_conflict",
   };
 }
 
@@ -759,6 +824,7 @@ function buildWepaxNativeContextBlock(args: {
     `- Dominio ricavato da: ${domainDecision.source}`,
     `- Dominio messaggio corrente: ${domainDecision.messageDomain || "(non chiaro)"}`,
     `- Dominio pagina corrente: ${domainDecision.uiDomain}`,
+    `- Conflitto messaggio/pagina: ${domainDecision.conflictDetected ? "sì" : "no"} (${domainDecision.conflictReason})`,
     `- Confidenza dominio: ${domainDecision.confidence}`,
     `- Tenant attivo: ${String(args.restaurantId || "").trim() || "(non disponibile)"}`,
     `- Sessione attiva: ${String(args.sessionId || "").trim() || "(non disponibile)"}`,

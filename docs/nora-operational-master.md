@@ -2174,31 +2174,16 @@ Step serio aperto in `N.labor.rules.1`:
 - Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, invio automatico, planner write, POS Bridge o Supabase hardening.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
 
-## Backlog Futuro - Nora Current Message Domain Precedence
-- Step futuro consigliato: `N.domain.current_message_precedence.1`.
-- Motivazione: oggi `inferWepaxCurrentDomain` legge il dominio dal contesto pagina/modulo/pathname; questo e utile, ma non basta quando il messaggio corrente parla chiaramente di un altro pezzo del ristorante.
-- Regola architetturale da implementare piu avanti:
-- il dominio del messaggio corrente deve pesare piu del dominio della pagina quando i due divergono;
-- la pagina aperta e contesto, non comando;
-- se il messaggio e chiaro, guida lui la risposta;
-- se il messaggio e corto, ambiguo o di follow-up, allora il dominio pagina puo aiutare;
-- se messaggio e pagina divergono, Nora deve usare la pagina come sfondo operativo, non come binario dominante.
-- Evoluzione tecnica attesa:
-- `inferWepaxCurrentDomain` o un nuovo helper dedicato dovra leggere `userMessage + uiContext`, non solo `uiContext`;
-- la decisione dovra esporre almeno dominio da messaggio, dominio da pagina, conflitto rilevato e dominio finale scelto;
-- il risultato dovra pesare prima delle risposte generiche, docs/cockpit fallback e capability non pertinenti.
-- Esempi da proteggere:
-- in cockpit/director, `Fammi un menu degustazione` deve andare a menu/food cost, non a monitoraggio cockpit;
-- in prenotazioni, `Ho il tavolo 8 nervoso` deve andare a sala/servizio live;
-- in HACCP, `Scrivimi un messaggio WhatsApp al cliente` deve andare a comunicazione cliente, salvo tema HACCP esplicito;
-- in qualsiasi pagina, `Che contratto faccio a un cameriere?` deve andare a lavoro/CCNL prudente;
-- in qualsiasi pagina, `Stasera provo il responsabile nuovo come capo sala` deve andare a boundary operativo/strategico.
-- Vincoli futuri:
-- fail-closed;
-- nessun dato tenant inventato;
-- nessun cambio UI;
-- `3_groq_and_rag.ts` resta orchestratore e la nuova logica vive in file dedicato;
-- il dominio messaggio non deve schiacciare flow attivi forti come prenotazioni in compilazione, chiarimenti pendenti o azioni sistema gia confermate.
+## Nota Operativa 2026-05-22 - Nora Current Message Domain Precedence
+- Step chiuso localmente: `N.domain.current_message_precedence.1`.
+- Prima verifica: `inferWepaxCurrentDomain` esisteva gia e leggeva `userMessage + uiContext`; quindi non e stato creato un router parallelo.
+- Gap chiuso: la decisione ora espone esplicitamente dominio del messaggio, dominio pagina, conflitto rilevato e motivo della scelta.
+- Se il messaggio corrente ha dominio forte, Nora segue il messaggio anche quando la pagina aperta e diversa.
+- Se il messaggio ha dominio medio ma contiene segnali espliciti, per esempio `briefing`, `debrief`, `inizio servizio`, `fine servizio`, `prossima mossa` o `da cosa parto`, puo superare la pagina aperta.
+- Se il messaggio e debole o ambiguo, la pagina resta contesto utile e non viene schiacciata.
+- Esempi protetti: in cockpit/director `Fammi un menu degustazione` resta menu/food cost; in prenotazioni `Ho il tavolo 8 nervoso` resta sala/front of house; in HACCP una richiesta cliente non deve diventare HACCP salvo segnali espliciti.
+- Nessuna UI, DB/schema, migration, provider, cache o scrittura dati.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
 
 ## Nota Operativa 2026-05-22 - Nora Sidebar Navigation Gap
 - Step chiuso localmente: `N.nora.sidebar-navigation-gap.1`.

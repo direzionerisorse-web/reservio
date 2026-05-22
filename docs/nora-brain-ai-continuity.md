@@ -1582,15 +1582,15 @@ Continuity note Nora Operational Direct Answers 2026-05-07:
 - Nessuna UI, DB/schema, provider nuovo, fonte governata, cache DB, planner write, invio automatico, POS Bridge o Supabase hardening.
 - Controlli lasciati all'utente.
 
-Continuity backlog Nora Current Message Domain Precedence 2026-05-07:
-- Step futuro da non aprire ora: `N.domain.current_message_precedence.1`.
-- Regola fissata: quando dominio del messaggio corrente e dominio pagina divergono, il messaggio corrente deve pesare di piu.
+Continuity note Nora Current Message Domain Precedence 2026-05-22:
+- `N.domain.current_message_precedence.1` chiuso localmente.
+- Regola fissata: quando dominio del messaggio corrente e dominio pagina divergono, il messaggio corrente deve pesare di piu se e chiaro.
 - La pagina aperta resta contesto, non comando.
-- `inferWepaxCurrentDomain` oggi legge soprattutto `uiContext` pagina/modulo/pathname; in futuro dovra leggere anche il testo del messaggio o essere affiancato da un helper dedicato.
-- Output desiderato del futuro helper: dominio da messaggio, dominio da pagina, conflitto rilevato, dominio finale scelto e motivo.
+- `inferWepaxCurrentDomain` legge `userMessage + uiContext` e ora espone dominio da messaggio, dominio da pagina, conflitto rilevato, dominio finale scelto e motivo.
+- I domini medi superano la pagina solo con segnali espliciti, per esempio briefing, debrief, inizio/fine servizio, prossima mossa o priorita.
 - Esempi:
 - se Nora e in cockpit ma l'utente chiede `Fammi un menu degustazione`, il dominio finale deve essere menu/food cost;
 - se Nora e in prenotazioni ma l'utente scrive `Ho il tavolo 8 nervoso`, il dominio finale deve essere sala/servizio live;
 - se Nora e in HACCP ma l'utente chiede un WhatsApp cliente, il dominio finale deve essere comunicazione cliente salvo tema HACCP esplicito;
 - se Nora e in qualsiasi pagina e l'utente chiede contratto/livello/costo, il dominio finale deve essere lavoro/CCNL prudente.
-- Vincoli futuri: non rompere flow attivi forti, chiarimenti pendenti, prenotazioni in compilazione o azioni sistema confermate; nuova logica in file dedicato, `3_groq_and_rag.ts` solo orchestratore.
+- Vincoli: non rompere flow attivi forti, chiarimenti pendenti, prenotazioni in compilazione o azioni sistema confermate; nessuna UI, DB/schema, provider o scrittura dati.
