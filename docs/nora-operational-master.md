@@ -1049,6 +1049,7 @@ Step serio aperto in `N.labor.rules.1`:
 - Alla scadenza il job crea promemoria interno in `ops_memory_items` (`kind=nora_operational_reminder`) e notifica interna in `ops_director_notifications` (`channel=in_app`).
 - Step `N.ops.scheduled-actions.telegram-delivery.1`: se il ristorante ha Telegram collegato, il job prova anche un invio Telegram reale per i promemoria scaduti e registra `sent`/`failed` in `ops_director_notifications`.
 - Step `N.ops.scheduled-actions.status-read.1`: Nora puo leggere gli ultimi promemoria programmati del ristorante attivo e spiegare stato, scadenza, tentativi, errore eventuale ed esito Telegram senza inventare invii.
+- Step `N.ops.scheduled-actions.cancel-reminder.1`: Nora puo annullare un promemoria ancora `queued` del ristorante attivo quando la richiesta individua un solo target; se la richiesta e ampia o ambigua, chiede quale togliere.
 - Confine canali: Telegram e il primo delivery esterno operativo; push, email e WhatsApp restano step dedicati. Nora non deve dire "inviato" se Telegram non e configurato o se il provider fallisce.
 
 ## Nota Operativa 2026-04-29 - Events Agenda / Nuovo Evento

@@ -591,6 +591,7 @@ Risultato:
 - nuovo type supportato: `reminder.create.v1`, promemoria interno WePAX/Director/Nora;
 - delivery Telegram reale aggiunto per i promemoria scaduti quando il ristorante ha Telegram collegato;
 - Nora puo leggere lo stato degli ultimi promemoria e spiegare se sono in attesa, eseguiti, falliti o inviati via Telegram;
+- Nora puo annullare un promemoria ancora in attesa se la richiesta e chiara e tenant-safe;
 - Web Push, email e WhatsApp restano step delivery separati;
 - il cron Vercel resta da attivare solo dopo migration e prova dry-run.
 

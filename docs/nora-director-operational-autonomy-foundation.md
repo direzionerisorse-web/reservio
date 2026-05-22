@@ -151,6 +151,7 @@ La base `ops_scheduled_actions` abilita azioni differite riusabili:
 - il canale interno WePAX/Director/Nora resta sempre il registro base;
 - Telegram e il primo delivery esterno reale per parlare al titolare anche a sistema chiuso, se il ristorante ha chat id e bot token configurati;
 - Nora puo leggere lo stato degli ultimi promemoria programmati e spiegare al ristoratore scadenza, esecuzione, tentativi, errore eventuale ed esito Telegram;
+- Nora puo annullare un promemoria ancora in attesa se individua un solo target; non annulla gruppi ampi da una frase generica;
 - Web Push, email e WhatsApp Business API restano delivery espliciti futuri;
 - il job gira da route applicativa protetta, non da cron DB con `pg_net`;
 - ogni futura azione programmata deve avere action type esplicito, payload validato, tenant, idempotenza e audit.

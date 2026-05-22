@@ -644,6 +644,7 @@ Comportamento:
 - nuovo type operativo: `reminder.create.v1`, promemoria interno WePAX/Director/Nora;
 - delivery Telegram operativo per i promemoria scaduti, se il ristorante ha Telegram collegato;
 - Nora legge lo stato degli ultimi promemoria programmati e distingue attesa, esecuzione, fallimento ed esito Telegram;
+- Nora annulla un promemoria ancora in attesa quando il target e chiaro; se ci sono piu corrispondenze chiede quale togliere;
 - estensioni future: Web Push, email, WhatsApp Business API, follow-up eventi, riordini, staff, telefono, controlli Director.
 
 ### 3g. N.menu.local.event-quote-bridge.1

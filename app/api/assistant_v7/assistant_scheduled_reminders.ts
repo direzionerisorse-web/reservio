@@ -51,6 +51,30 @@ function hasReminderStatusIntent(message: string) {
   return mentionsArea && asksStatus;
 }
 
+function hasReminderCancelIntent(message: string) {
+  const text = normalizeText(message);
+  const mentionsReminder = /\b(promemoria|azioni programmate|azione programmata)\b/u.test(text);
+  const asksCancel = /\b(annulla|annullare|cancella|cancellare|elimina|eliminare|togli|rimuovi)\b/u.test(text);
+  return mentionsReminder && asksCancel;
+}
+
+function extractCancelQuery(message: string) {
+  const text = normalizeText(message)
+    .replace(/\bnora[, ]*/gu, " ")
+    .replace(/\b(annulla|annullare|cancella|cancellare|elimina|eliminare|togli|rimuovi)\b/gu, " ")
+    .replace(/\b(il|lo|la|i|gli|le|un|una|ultimo|ultima|prossimo|prossima)\b/gu, " ")
+    .replace(/\b(per|di|da|del|della|dello|dei|degli|delle|a|al|alla|allo|ai|agli|alle)\b/gu, " ")
+    .replace(/\b(promemoria|azioni programmate|azione programmata|programmato|programmata)\b/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return {
+    query: text,
+    wantsLatest: /\b(ultimo|ultima|ultimo promemoria|ultima azione)\b/u.test(normalizeText(message)),
+    wantsAll: /\b(tutti|tutte|ogni|qualsiasi)\b/u.test(normalizeText(message)),
+  };
+}
+
 function nextAt(hour: number, minute = 0, offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -205,6 +229,290 @@ function reminderBodyFromJob(job: Record<string, unknown>) {
   return compactText(payload.body || payload.text || payload.title || job.action_type, 120);
 }
 
+function reminderMatchesQuery(job: Record<string, unknown>, query: string) {
+  const q = normalizeText(query);
+  if (!q) return false;
+  const body = normalizeText(reminderBodyFromJob(job));
+  if (body.includes(q)) return true;
+  const stopWords = new Set(["per", "del", "della", "dello", "dei", "degli", "delle"]);
+  const tokens = q.split(" ").filter((token) => token.length >= 3 && !stopWords.has(token));
+  return tokens.length > 0 && tokens.every((token) => body.includes(token));
+}
+
+async function buildCancelScheduledReminderReply(args: {
+  message: string;
+  db?: any | null;
+  restaurantId?: string | null;
+}) {
+  if (!args.db || !args.restaurantId) {
+    return {
+      answer:
+        "Posso annullare un promemoria, ma mi serve il locale attivo.",
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_reminder_cancel",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledReminderCancelBlocked: true,
+      },
+      meta: {
+        scheduledReminderCancel: {
+          attempted: true,
+          cancelled: false,
+          reason: "missing_restaurant_context",
+        },
+      },
+    };
+  }
+
+  const intent = extractCancelQuery(args.message);
+  if (intent.wantsAll) {
+    return {
+      answer:
+        "Posso annullare un promemoria preciso, ma non annullo tutti i promemoria insieme da una frase sola. Dimmi quale devo togliere.",
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_reminder_cancel",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledReminderCancelTooBroad: true,
+      },
+      meta: {
+        scheduledReminderCancel: {
+          attempted: true,
+          cancelled: false,
+          reason: "too_broad",
+        },
+      },
+    };
+  }
+
+  const { data, error } = await args.db
+    .from("ops_scheduled_actions")
+    .select("id,action_type,status,run_at,payload,result,created_at")
+    .eq("restaurant_id", args.restaurantId)
+    .eq("action_type", "reminder.create.v1")
+    .eq("status", "queued")
+    .order("created_at", { ascending: false })
+    .limit(12);
+
+  if (error) {
+    return {
+      answer:
+        "Ho provato ad annullare il promemoria, ma non riesco a leggere le azioni programmate in questo momento.",
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_reminder_cancel",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledReminderCancelError: true,
+      },
+      meta: {
+        scheduledReminderCancel: {
+          attempted: true,
+          cancelled: false,
+          error: error.message || String(error),
+        },
+      },
+    };
+  }
+
+  const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+  if (!rows.length) {
+    return {
+      answer:
+        "Non trovo promemoria ancora in attesa da annullare.",
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_reminder_cancel",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledReminderCancelEmpty: true,
+      },
+      meta: {
+        scheduledReminderCancel: {
+          attempted: true,
+          cancelled: false,
+          reason: "no_queued_reminders",
+        },
+      },
+    };
+  }
+
+  const matches = intent.query
+    ? rows.filter((job) => reminderMatchesQuery(job, intent.query))
+    : [];
+  if (!intent.query && !intent.wantsLatest && rows.length > 1) {
+    const choices = rows.slice(0, 4).map((job, index) => {
+      const when = formatDateTimeLabel(job.run_at) || "data non chiara";
+      return `${index + 1}. ${reminderBodyFromJob(job)} (${when})`;
+    });
+    return {
+      answer: [
+        "Ho piu promemoria in attesa.",
+        "",
+        ...choices,
+        "",
+        "Dimmi quale devo togliere, oppure scrivi 'annulla l'ultimo promemoria'.",
+      ].join("\n"),
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_reminder_cancel",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledReminderCancelNeedsTarget: true,
+      },
+      meta: {
+        scheduledReminderCancel: {
+          attempted: true,
+          cancelled: false,
+          reason: "missing_target",
+          count: rows.length,
+        },
+      },
+    };
+  }
+
+  const target = intent.wantsLatest || !intent.query ? rows[0] : matches[0];
+
+  if (intent.query && matches.length === 0) {
+    const choices = rows.slice(0, 4).map((job, index) => {
+      const when = formatDateTimeLabel(job.run_at) || "data non chiara";
+      return `${index + 1}. ${reminderBodyFromJob(job)} (${when})`;
+    });
+    return {
+      answer: [
+        "Non trovo un promemoria in attesa con quelle parole.",
+        "",
+        "Questi sono quelli che posso annullare:",
+        ...choices,
+        "",
+        "Dimmi quale devo togliere.",
+      ].join("\n"),
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_reminder_cancel",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledReminderCancelNoMatch: true,
+      },
+      meta: {
+        scheduledReminderCancel: {
+          attempted: true,
+          cancelled: false,
+          reason: "no_match",
+          count: rows.length,
+        },
+      },
+    };
+  }
+
+  if (matches.length > 1) {
+    const choices = matches.slice(0, 4).map((job, index) => {
+      const when = formatDateTimeLabel(job.run_at) || "data non chiara";
+      return `${index + 1}. ${reminderBodyFromJob(job)} (${when})`;
+    });
+    return {
+      answer: [
+        "Ho trovato piu promemoria simili ancora in attesa.",
+        "",
+        ...choices,
+        "",
+        "Scrivimi qualche parola in piu, cosi annullo quello giusto.",
+      ].join("\n"),
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_reminder_cancel",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledReminderCancelAmbiguous: true,
+      },
+      meta: {
+        scheduledReminderCancel: {
+          attempted: true,
+          cancelled: false,
+          reason: "ambiguous",
+          matches: matches.length,
+        },
+      },
+    };
+  }
+
+  const targetId = compactText(target?.id, 120);
+  if (!targetId) {
+    return null;
+  }
+
+  const targetJob = target as Record<string, unknown>;
+  const previousResult = asRecord(targetJob.result) || {};
+  const cancelledAt = new Date().toISOString();
+  const update = await args.db
+    .from("ops_scheduled_actions")
+    .update({
+      status: "cancelled",
+      locked_at: null,
+      locked_by: null,
+      error_message: null,
+      result: {
+        ...previousResult,
+        cancelled_at: cancelledAt,
+        cancelled_by: "nora",
+        cancel_reason: "requested_by_restaurant",
+      },
+    })
+    .eq("restaurant_id", args.restaurantId)
+    .eq("id", targetId)
+    .eq("status", "queued")
+    .select("id,status,run_at,payload")
+    .maybeSingle();
+
+  if (update.error || !update.data) {
+    return {
+      answer:
+        "Ho provato ad annullarlo, ma nel frattempo non risulta piu annullabile. Controllo lo stato se vuoi.",
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_reminder_cancel",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledReminderCancelRace: true,
+      },
+      meta: {
+        scheduledReminderCancel: {
+          attempted: true,
+          cancelled: false,
+          error: update.error?.message || "not_cancelled",
+        },
+      },
+    };
+  }
+
+  return {
+    answer: [
+      "Fatto.",
+      "",
+      `Ho annullato il promemoria: ${reminderBodyFromJob(update.data as Record<string, unknown>)}.`,
+      `Era programmato per: ${formatDateTimeLabel((update.data as Record<string, unknown>).run_at) || "data non chiara"}.`,
+      "",
+      "Non verra eseguito e non partira nessun invio Telegram per quel promemoria.",
+    ].join("\n"),
+    action: { type: "none" as const },
+    flowData: {
+      topic: "scheduled_reminder_cancel",
+      operatingContextDomain: "operations",
+      operatingContextStep: 4,
+      scheduledReminderCancelled: true,
+    },
+    meta: {
+      scheduledReminderCancel: {
+        attempted: true,
+        cancelled: true,
+        id: targetId,
+      },
+    },
+  };
+}
+
 async function buildScheduledReminderStatusReply(args: {
   db?: any | null;
   restaurantId?: string | null;
@@ -329,6 +637,14 @@ export async function handleScheduledReminderReply(args: {
   restaurantId?: string | null;
 }): Promise<ReminderReply | null> {
   const pending = readPreparedReminder(args.activeFlowData);
+
+  if (!pending && hasReminderCancelIntent(args.message)) {
+    return buildCancelScheduledReminderReply({
+      message: args.message,
+      db: args.db,
+      restaurantId: args.restaurantId,
+    });
+  }
 
   if (!pending && hasReminderStatusIntent(args.message)) {
     return buildScheduledReminderStatusReply({

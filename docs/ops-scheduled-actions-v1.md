@@ -50,7 +50,9 @@ Uso iniziale:
 - "Nora, ricordami alle 18 di controllare i riordini";
 - "Nora, tra 2 ore ricordami di rimettere la bistecca disponibile".
 - "Nora, che promemoria ho programmato?";
-- "Nora, Telegram e partito per i promemoria?".
+- "Nora, Telegram e partito per i promemoria?";
+- "Nora, annulla il promemoria per richiamare Mario";
+- "Nora, cancella l'ultimo promemoria".
 
 Dopo conferma, Nora:
 1. salva una scheduled action;
@@ -64,6 +66,12 @@ Quando il ristoratore chiede lo stato, Nora legge `ops_scheduled_actions` del ri
 - stato leggibile: in attesa, in lavorazione, eseguito, non riuscito, annullato;
 - tentativi ed errore eventuale;
 - esito Telegram se presente.
+
+Quando il ristoratore chiede di annullare un promemoria:
+- Nora lavora solo sui promemoria `queued` del ristorante attivo;
+- se la richiesta individua un solo promemoria, imposta `status=cancelled`;
+- se la richiesta e generica o trova piu risultati simili, chiede quale annullare;
+- un promemoria annullato non viene eseguito e non prova Telegram.
 
 ## Canali di comunicazione
 
@@ -82,6 +90,7 @@ Regola:
 - Nora puo dire "promemoria salvato" solo dopo insert riuscito;
 - Nora puo dire "notifica inviata" solo quando il provider esterno risponde davvero;
 - Nora puo dire "Telegram non collegato" o "Telegram fallito" leggendo stato/result/errori reali, non per deduzione generica;
+- Nora puo dire "annullato" solo se l'update a `cancelled` e riuscito davvero;
 - se Telegram non e collegato, il promemoria resta interno e non viene finto nessun invio;
 - se il sistema e chiuso, Telegram e il primo canale esterno operativo, mentre Web Push/email/WhatsApp restano step dedicati.
 
