@@ -55,7 +55,9 @@ Uso iniziale:
 - "Nora, cancella l'ultimo promemoria";
 - "Nora, domani controlla se il cliente ha confermato il preventivo";
 - "Nora, alle 17 verifica i riordini";
-- "Nora, domani mattina controlla le presenze staff".
+- "Nora, domani mattina controlla le presenze staff";
+- "Nora, cosa resta aperto sui follow-up?";
+- "Nora, fammi il quadro dei punti da controllare".
 
 Dopo conferma, Nora:
 1. salva una scheduled action;
@@ -86,6 +88,14 @@ Quando il ristoratore chiede lo stato, Nora legge `ops_scheduled_actions` del ri
 - stato leggibile: in attesa, in lavorazione, eseguito, non riuscito, annullato;
 - tentativi ed errore eventuale;
 - esito Telegram se presente.
+
+Quando il ristoratore chiede cosa resta aperto, Nora prepara una sintesi:
+- follow-up ancora in attesa, raggruppati per area;
+- follow-up gia arrivati a Nora/Director negli ultimi giorni;
+- job falliti da recuperare;
+- invii Telegram falliti o Telegram non collegato.
+
+Questa sintesi non dichiara chiuso un punto se manca una chiusura reale: lo presenta come presidio operativo da verificare.
 
 Quando il ristoratore chiede di annullare un promemoria:
 - Nora lavora solo sui promemoria `queued` del ristorante attivo;

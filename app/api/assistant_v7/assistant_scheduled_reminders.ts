@@ -75,6 +75,19 @@ function hasReminderCancelIntent(message: string) {
   return mentionsReminder && asksCancel;
 }
 
+function hasOpenFollowupSummaryIntent(message: string) {
+  const text = normalizeText(message);
+  const asksOpen =
+    /\b(cosa resta|resta aperto|resta aperta|restano aperti|punti aperti|lavoro aperto|cose da vedere|da controllare|quadro aperto|quadro follow-up|follow-up aperti|followup aperti)\b/u.test(
+      text,
+    );
+  const mentionsOps =
+    /\b(follow-up|followup|promemoria|riordini|preventivi|eventi|staff|haccp|telegram|notifiche|nora|director)\b/u.test(
+      text,
+    );
+  return asksOpen && (mentionsOps || text.includes("cosa resta"));
+}
+
 function extractCancelQuery(message: string) {
   const text = normalizeText(message)
     .replace(/\bnora[, ]*/gu, " ")
@@ -319,6 +332,261 @@ function telegramStatusFromJob(job: Record<string, unknown>) {
 function reminderBodyFromJob(job: Record<string, unknown>) {
   const payload = asRecord(job.payload) || {};
   return compactText(payload.body || payload.text || payload.title || job.action_type, 120);
+}
+
+function reminderCategoryKey(job: Record<string, unknown>) {
+  const payload = asRecord(job.payload) || {};
+  const raw = compactText(payload.category || payload.sourceEntityType || job.source_entity_type, 80);
+  if (raw === "events" || raw.includes("event") || raw.includes("quote")) return "events";
+  if (raw === "reorders" || raw.includes("reorder")) return "reorders";
+  if (raw === "staff" || raw.includes("staff")) return "staff";
+  if (raw === "haccp" || raw.includes("haccp")) return "haccp";
+  if (raw === "communications" || raw.includes("notification")) return "communications";
+  return "operations";
+}
+
+function memoryCategoryKey(item: Record<string, unknown>) {
+  const evidence = asRecord(item.evidence) || {};
+  const raw = compactText(item.category || evidence.category, 80);
+  if (raw === "events") return "events";
+  if (raw === "reorders") return "reorders";
+  if (raw === "staff") return "staff";
+  if (raw === "haccp") return "haccp";
+  if (raw === "communications") return "communications";
+  return "operations";
+}
+
+function categoryLabel(category: string) {
+  switch (category) {
+    case "events":
+      return "eventi/preventivi";
+    case "reorders":
+      return "riordini";
+    case "staff":
+      return "staff";
+    case "haccp":
+      return "HACCP";
+    case "communications":
+      return "comunicazioni";
+    default:
+      return "operazioni";
+  }
+}
+
+function countByCategory(rows: Record<string, unknown>[], getCategory: (row: Record<string, unknown>) => string) {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const key = getCategory(row);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return counts;
+}
+
+function formatCategoryCounts(counts: Map<string, number>) {
+  const ordered = ["events", "reorders", "staff", "haccp", "communications", "operations"];
+  const parts = ordered
+    .map((key) => {
+      const count = counts.get(key) || 0;
+      if (!count) return "";
+      return `${count} ${categoryLabel(key)}`;
+    })
+    .filter(Boolean);
+  return parts.length ? parts.join(", ") : "nessuno";
+}
+
+function isTelegramFailed(job: Record<string, unknown>) {
+  const result = asRecord(job.result);
+  const telegram = asRecord(result?.telegram);
+  return telegram?.attempted === true && telegram.sent !== true;
+}
+
+function isTelegramMissing(job: Record<string, unknown>) {
+  const result = asRecord(job.result);
+  const telegram = asRecord(result?.telegram);
+  const reason = compactText(telegram?.reason, 180);
+  return telegram?.attempted === false && reason.includes("missing_tenant_telegram_chat_id");
+}
+
+function topReminderLines(rows: Record<string, unknown>[], max = 3) {
+  return rows.slice(0, max).map((job) => {
+    const when = formatDateTimeLabel(job.run_at) || "data non chiara";
+    return `- ${reminderBodyFromJob(job)} (${when})`;
+  });
+}
+
+function topMemoryLines(rows: Record<string, unknown>[], max = 3) {
+  return rows.slice(0, max).map((item) => {
+    const title = compactText(item.summary || item.title || item.details, 120) || "Follow-up Nora";
+    const when = formatDateTimeLabel(item.event_time || item.created_at) || "data non chiara";
+    return `- ${title} (${when})`;
+  });
+}
+
+async function buildOpenFollowupSummaryReply(args: {
+  db?: any | null;
+  restaurantId?: string | null;
+}) {
+  if (!args.db || !args.restaurantId) {
+    return {
+      answer:
+        "Posso fare il quadro dei follow-up, ma mi serve il locale attivo.",
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_followup_open_summary",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledFollowupSummaryBlocked: true,
+      },
+      meta: {
+        scheduledFollowupSummary: {
+          attempted: true,
+          ok: false,
+          reason: "missing_restaurant_context",
+        },
+      },
+    };
+  }
+
+  const now = new Date();
+  const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  const scheduledQuery = args.db
+    .from("ops_scheduled_actions")
+    .select("id,action_type,status,run_at,payload,result,error_message,source_entity_type,created_at,updated_at")
+    .eq("restaurant_id", args.restaurantId)
+    .eq("action_type", "reminder.create.v1")
+    .in("status", ["queued", "failed", "done"])
+    .gte("run_at", from)
+    .order("run_at", { ascending: true })
+    .limit(40);
+
+  const memoryQuery = args.db
+    .from("ops_memory_items")
+    .select("id,kind,category,title,summary,details,evidence,event_time,created_at,service_date")
+    .eq("restaurant_id", args.restaurantId)
+    .eq("kind", "nora_operational_reminder")
+    .gte("created_at", from)
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  const [scheduled, memory] = await Promise.all([scheduledQuery, memoryQuery]);
+
+  if (scheduled.error || memory.error) {
+    return {
+      answer:
+        "Ho provato a fare il quadro dei follow-up, ma non riesco a leggere tutti i dati in questo momento.",
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_followup_open_summary",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledFollowupSummaryError: true,
+      },
+      meta: {
+        scheduledFollowupSummary: {
+          attempted: true,
+          ok: false,
+          scheduledError: scheduled.error?.message || null,
+          memoryError: memory.error?.message || null,
+        },
+      },
+    };
+  }
+
+  const scheduledRows = Array.isArray(scheduled.data)
+    ? (scheduled.data as Record<string, unknown>[])
+    : [];
+  const memoryRows = Array.isArray(memory.data)
+    ? (memory.data as Record<string, unknown>[])
+    : [];
+
+  const queued = scheduledRows.filter((row) => compactText(row.status, 40) === "queued");
+  const failed = scheduledRows.filter((row) => compactText(row.status, 40) === "failed");
+  const done = scheduledRows.filter((row) => compactText(row.status, 40) === "done");
+  const telegramFailed = done.filter(isTelegramFailed);
+  const telegramMissing = done.filter(isTelegramMissing);
+
+  const queuedCounts = countByCategory(queued, reminderCategoryKey);
+  const memoryCounts = countByCategory(memoryRows, memoryCategoryKey);
+  const failedCounts = countByCategory(failed, reminderCategoryKey);
+
+  if (!queued.length && !failed.length && !memoryRows.length && !telegramFailed.length) {
+    return {
+      answer:
+        "Non vedo follow-up aperti o promemoria recenti da presidiare. Anche Telegram non mostra fallimenti recenti nei follow-up Nora.",
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_followup_open_summary",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledFollowupSummaryEmpty: true,
+      },
+      meta: {
+        scheduledFollowupSummary: {
+          attempted: true,
+          ok: true,
+          queued: 0,
+          memory: 0,
+          failed: 0,
+          telegramFailed: 0,
+        },
+      },
+    };
+  }
+
+  const lines = [
+    "Quadro follow-up Nora.",
+    "",
+    `In attesa: ${formatCategoryCounts(queuedCounts)}.`,
+    `Gia arrivati a Nora/Director negli ultimi 7 giorni: ${formatCategoryCounts(memoryCounts)}.`,
+    failed.length
+      ? `Da recuperare per errore job: ${formatCategoryCounts(failedCounts)}.`
+      : "Da recuperare per errore job: nessuno.",
+    telegramFailed.length
+      ? `Telegram fallito: ${telegramFailed.length}.`
+      : "Telegram fallito: nessuno.",
+    telegramMissing.length
+      ? `Telegram non collegato su ${telegramMissing.length} follow-up gia elaborati.`
+      : "",
+  ].filter(Boolean);
+
+  const queuedLines = topReminderLines(queued);
+  const memoryLines = topMemoryLines(memoryRows);
+
+  if (queuedLines.length) {
+    lines.push("", "Prossimi controlli in attesa:", ...queuedLines);
+  }
+
+  if (memoryLines.length) {
+    lines.push("", "Follow-up gia emersi:", ...memoryLines);
+  }
+
+  lines.push(
+    "",
+    "Leggo questi punti come presidio operativo: se vuoi, posso poi stringere solo su riordini, preventivi, staff, HACCP o Telegram.",
+  );
+
+  return {
+    answer: lines.join("\n"),
+    action: { type: "none" as const },
+    flowData: {
+      topic: "scheduled_followup_open_summary",
+      operatingContextDomain: "operations",
+      operatingContextStep: 2,
+      scheduledFollowupSummaryRead: true,
+    },
+    meta: {
+      scheduledFollowupSummary: {
+        attempted: true,
+        ok: true,
+        queued: queued.length,
+        memory: memoryRows.length,
+        failed: failed.length,
+        telegramFailed: telegramFailed.length,
+        telegramMissing: telegramMissing.length,
+      },
+    },
+  };
 }
 
 function reminderMatchesQuery(job: Record<string, unknown>, query: string) {
@@ -729,6 +997,13 @@ export async function handleScheduledReminderReply(args: {
   restaurantId?: string | null;
 }): Promise<ReminderReply | null> {
   const pending = readPreparedReminder(args.activeFlowData);
+
+  if (!pending && hasOpenFollowupSummaryIntent(args.message)) {
+    return buildOpenFollowupSummaryReply({
+      db: args.db,
+      restaurantId: args.restaurantId,
+    });
+  }
 
   if (!pending && hasReminderCancelIntent(args.message)) {
     return buildCancelScheduledReminderReply({

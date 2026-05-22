@@ -154,6 +154,7 @@ La base `ops_scheduled_actions` abilita azioni differite riusabili:
 - Nora puo annullare un promemoria ancora in attesa se individua un solo target; non annulla gruppi ampi da una frase generica;
 - Nora puo trasformare frasi operative con scadenza in follow-up classificati: eventi/preventivi, riordini, staff, HACCP, notifiche o operazioni generiche;
 - Director/Nora leggono i follow-up elaborati come carryover operativo e li possono far pesare nella priorita persistente viva;
+- Nora puo sintetizzare cosa resta da presidiare per area, distinguendo attese, memorie emerse, errori job e invii Telegram falliti;
 - Web Push, email e WhatsApp Business API restano delivery espliciti futuri;
 - il job gira da route applicativa protetta, non da cron DB con `pg_net`;
 - ogni futura azione programmata deve avere action type esplicito, payload validato, tenant, idempotenza e audit.
