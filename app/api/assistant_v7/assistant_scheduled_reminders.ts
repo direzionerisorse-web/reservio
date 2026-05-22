@@ -38,6 +38,19 @@ function hasReminderIntent(message: string) {
   return /\b(ricordami|promemoria|fammi ricordare|segnami|ricordamelo)\b/u.test(text);
 }
 
+function hasReminderStatusIntent(message: string) {
+  const text = normalizeText(message);
+  const mentionsArea =
+    /\b(promemoria|azioni programmate|azione programmata|scheduled|telegram|notifiche|notifica)\b/u.test(
+      text,
+    );
+  const asksStatus =
+    /\b(stato|situazione|quali|lista|vedere|vedi|controlla|partito|inviato|inviata|fallito|fallita|fallite|attesa|scadut[ioe]|programmati|programmate)\b/u.test(
+      text,
+    );
+  return mentionsArea && asksStatus;
+}
+
 function nextAt(hour: number, minute = 0, offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -133,6 +146,182 @@ function buildPreparedReminder(message: string): PreparedReminder | null {
   };
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function formatDateTimeLabel(value: unknown) {
+  const raw = compactText(value, 80);
+  if (!raw) return "";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleString("it-IT", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function actionStatusLabel(status: unknown) {
+  const value = compactText(status, 40).toLowerCase();
+  if (value === "queued") return "in attesa";
+  if (value === "running") return "in lavorazione";
+  if (value === "done") return "eseguito";
+  if (value === "failed") return "non riuscito";
+  if (value === "cancelled") return "annullato";
+  return value || "stato non chiaro";
+}
+
+function telegramStatusFromJob(job: Record<string, unknown>) {
+  const status = compactText(job.status, 40).toLowerCase();
+  if (status === "queued" || status === "running") {
+    return "Telegram: verra provato alla scadenza se e collegato.";
+  }
+
+  const result = asRecord(job.result);
+  const telegram = asRecord(result?.telegram);
+  if (!telegram) return "Telegram: esito non presente su questa azione.";
+
+  if (telegram.sent === true) return "Telegram: inviato.";
+  const reason = compactText(telegram.reason || telegram.error, 160);
+  if (telegram.attempted === true) {
+    return `Telegram: provato ma non riuscito${reason ? ` (${reason})` : ""}.`;
+  }
+
+  if (reason.includes("missing_tenant_telegram_chat_id")) {
+    return "Telegram: non inviato, non risulta collegato per questo ristorante.";
+  }
+  if (reason.includes("telegram_disabled")) {
+    return "Telegram: non inviato, canale disattivato per questo ristorante.";
+  }
+  if (reason) return `Telegram: non inviato (${reason}).`;
+  return "Telegram: non inviato.";
+}
+
+function reminderBodyFromJob(job: Record<string, unknown>) {
+  const payload = asRecord(job.payload) || {};
+  return compactText(payload.body || payload.text || payload.title || job.action_type, 120);
+}
+
+async function buildScheduledReminderStatusReply(args: {
+  db?: any | null;
+  restaurantId?: string | null;
+}) {
+  if (!args.db || !args.restaurantId) {
+    return {
+      answer:
+        "Posso controllare promemoria e invii, ma mi serve il locale attivo.",
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_reminder_status",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledReminderStatusBlocked: true,
+      },
+      meta: {
+        scheduledReminderStatus: {
+          attempted: true,
+          ok: false,
+          reason: "missing_restaurant_context",
+        },
+      },
+    };
+  }
+
+  const { data, error } = await args.db
+    .from("ops_scheduled_actions")
+    .select("id,action_type,status,run_at,attempts,max_attempts,payload,result,error_message,created_at,updated_at")
+    .eq("restaurant_id", args.restaurantId)
+    .eq("action_type", "reminder.create.v1")
+    .order("run_at", { ascending: false })
+    .limit(8);
+
+  if (error) {
+    return {
+      answer:
+        "Ho provato a controllare i promemoria, ma non riesco a leggere lo stato in questo momento.",
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_reminder_status",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledReminderStatusError: true,
+      },
+      meta: {
+        scheduledReminderStatus: {
+          attempted: true,
+          ok: false,
+          error: error.message || String(error),
+        },
+      },
+    };
+  }
+
+  const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+  if (!rows.length) {
+    return {
+      answer:
+        "Non trovo promemoria programmati per questo locale.",
+      action: { type: "none" as const },
+      flowData: {
+        topic: "scheduled_reminder_status",
+        operatingContextDomain: "operations",
+        operatingContextStep: 2,
+        scheduledReminderStatusEmpty: true,
+      },
+      meta: {
+        scheduledReminderStatus: {
+          attempted: true,
+          ok: true,
+          count: 0,
+        },
+      },
+    };
+  }
+
+  const lines = rows.map((job, index) => {
+    const title = reminderBodyFromJob(job) || "Promemoria";
+    const when = formatDateTimeLabel(job.run_at) || "data non chiara";
+    const status = actionStatusLabel(job.status);
+    const errorMessage = compactText(job.error_message, 180);
+    const attempts = Number(job.attempts || 0);
+    const maxAttempts = Number(job.max_attempts || 0);
+    const attemptText = attempts > 0 && maxAttempts > 0 ? ` Tentativi: ${attempts}/${maxAttempts}.` : "";
+    const errorText = errorMessage ? ` Errore: ${errorMessage}.` : "";
+    return [
+      `${index + 1}. ${title}`,
+      `   Quando: ${when}. Stato: ${status}.${attemptText}${errorText}`,
+      `   ${telegramStatusFromJob(job)}`,
+    ].join("\n");
+  });
+
+  return {
+    answer: [
+      "Ecco lo stato degli ultimi promemoria programmati.",
+      "",
+      ...lines,
+      "",
+      "Se un invio Telegram non risulta collegato o fallisce, non lo considero inviato: resta comunque il promemoria interno WePAX.",
+    ].join("\n"),
+    action: { type: "none" as const },
+    flowData: {
+      topic: "scheduled_reminder_status",
+      operatingContextDomain: "operations",
+      operatingContextStep: 2,
+      scheduledReminderStatusRead: true,
+    },
+    meta: {
+      scheduledReminderStatus: {
+        attempted: true,
+        ok: true,
+        count: rows.length,
+      },
+    },
+  };
+}
+
 export async function handleScheduledReminderReply(args: {
   message: string;
   activeFlowData?: Record<string, unknown> | null;
@@ -140,6 +329,13 @@ export async function handleScheduledReminderReply(args: {
   restaurantId?: string | null;
 }): Promise<ReminderReply | null> {
   const pending = readPreparedReminder(args.activeFlowData);
+
+  if (!pending && hasReminderStatusIntent(args.message)) {
+    return buildScheduledReminderStatusReply({
+      db: args.db,
+      restaurantId: args.restaurantId,
+    });
+  }
 
   if (pending && isAffirmativeUserMessage(args.message)) {
     if (!args.restaurantId || !args.db) {

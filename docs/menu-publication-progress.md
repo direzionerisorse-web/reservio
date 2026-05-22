@@ -866,6 +866,7 @@ Decisioni:
 - il ripristino scrive audit `restaurant_menu_item_audit_logs` con source `system`;
 - nuovo action type: `reminder.create.v1`, per creare promemoria interni WePAX/Director/Nora alla scadenza;
 - step `N.ops.scheduled-actions.telegram-delivery.1`: se Telegram e collegato al ristorante, il job prova anche l'invio Telegram reale dei promemoria scaduti e registra `sent`/`failed`;
+- step `N.ops.scheduled-actions.status-read.1`: Nora legge gli ultimi promemoria e spiega stato, scadenza, tentativi, errore eventuale ed esito Telegram;
 - Web Push, email e WhatsApp restano step delivery separati;
 - il cron Vercel non viene ancora aggiunto a `vercel.json`: va attivato solo dopo migration applicata e prova `dry=1`.
 

@@ -49,12 +49,21 @@ Uso iniziale:
 - "Nora, ricordami domani di richiamare Mario";
 - "Nora, ricordami alle 18 di controllare i riordini";
 - "Nora, tra 2 ore ricordami di rimettere la bistecca disponibile".
+- "Nora, che promemoria ho programmato?";
+- "Nora, Telegram e partito per i promemoria?".
 
 Dopo conferma, Nora:
 1. salva una scheduled action;
 2. alla scadenza il job crea una riga in `ops_memory_items` con `kind=nora_operational_reminder`;
 3. crea anche una riga in `ops_director_notifications` con `channel=in_app`;
 4. se Telegram e collegato per quel ristorante, prova anche l'invio Telegram reale e registra esito o errore.
+
+Quando il ristoratore chiede lo stato, Nora legge `ops_scheduled_actions` del ristorante attivo e mostra:
+- cosa doveva ricordare;
+- scadenza;
+- stato leggibile: in attesa, in lavorazione, eseguito, non riuscito, annullato;
+- tentativi ed errore eventuale;
+- esito Telegram se presente.
 
 ## Canali di comunicazione
 
@@ -72,6 +81,7 @@ Canali futuri:
 Regola:
 - Nora puo dire "promemoria salvato" solo dopo insert riuscito;
 - Nora puo dire "notifica inviata" solo quando il provider esterno risponde davvero;
+- Nora puo dire "Telegram non collegato" o "Telegram fallito" leggendo stato/result/errori reali, non per deduzione generica;
 - se Telegram non e collegato, il promemoria resta interno e non viene finto nessun invio;
 - se il sistema e chiuso, Telegram e il primo canale esterno operativo, mentre Web Push/email/WhatsApp restano step dedicati.
 

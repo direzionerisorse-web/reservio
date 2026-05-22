@@ -257,7 +257,9 @@ Cosa puo chiedere a Nora:
 - "Nora, nascondi il tiramisu per stasera";
 - "Nora, ricordami domani di richiamare Mario";
 - "Nora, ricordami alle 18 di controllare i riordini";
-- "Nora, tra 2 ore ricordami di rimettere la bistecca disponibile".
+- "Nora, tra 2 ore ricordami di rimettere la bistecca disponibile";
+- "Nora, che promemoria ho programmato?";
+- "Nora, Telegram e partito per i promemoria?".
 
 Cosa fa Nora adesso con i promemoria:
 - capisce richieste con orario semplice: domani, dopodomani, alle 18, tra 2 ore, tra 30 minuti;
@@ -265,6 +267,8 @@ Cosa fa Nora adesso con i promemoria:
 - dopo conferma, salva una azione programmata `reminder.create.v1`;
 - quando arriva la scadenza, il job crea un promemoria interno WePAX per Nora/Director;
 - se Telegram e collegato al ristorante o al titolare, prova anche a inviare il promemoria su Telegram;
+- legge gli ultimi promemoria programmati e distingue: in attesa, in lavorazione, eseguito, non riuscito, annullato;
+- spiega se Telegram e stato inviato, se non era collegato o se il provider ha dato errore;
 - non promette notifiche telefono, WhatsApp o Telegram se il canale non e configurato davvero.
 
 Se il sistema e chiuso:
@@ -277,7 +281,8 @@ Dove si vede:
 - il ristoratore chiede il promemoria direttamente a Nora;
 - Nora mostra il riepilogo e chiede conferma;
 - dopo la scadenza, Director/Nora trovano il promemoria interno;
-- se Telegram e collegato, arriva anche il messaggio Telegram reale.
+- se Telegram e collegato, arriva anche il messaggio Telegram reale;
+- chiedendo a Nora lo stato dei promemoria, il ristoratore vede scadenza, stato, tentativi, errore eventuale ed esito Telegram.
 
 Regole importanti:
 - ogni azione programmata appartiene a un solo ristorante;
