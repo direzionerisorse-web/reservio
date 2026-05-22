@@ -595,6 +595,7 @@ Risultato:
 - Nora puo salvare follow-up operativi classificati su eventi/preventivi, riordini, staff, HACCP e notifiche;
 - i follow-up elaborati entrano nel carryover Director/Nora come priorita vive leggibili;
 - Nora puo sintetizzare cosa resta da presidiare per area, con errori job e Telegram falliti;
+- Nora puo filtrare la sintesi per area e proporre da quale punto partire;
 - Web Push, email e WhatsApp restano step delivery separati;
 - il cron Vercel resta da attivare solo dopo migration e prova dry-run.
 

@@ -871,6 +871,7 @@ Decisioni:
 - step `N.ops.scheduled-actions.operational-followups.1`: Nora salva follow-up operativi classificati per eventi/preventivi, riordini, staff, HACCP e notifiche usando la stessa coda;
 - step `N.ops.scheduled-actions.director-carryover.1`: i follow-up elaborati entrano nella memoria/carryover Director come priorita vive;
 - step `N.ops.scheduled-actions.open-summary.1`: Nora sintetizza cosa resta da presidiare per area, inclusi errori job e Telegram falliti;
+- step `N.ops.scheduled-actions.open-summary-actions.1`: Nora filtra il quadro per area e propone la prima mossa operativa;
 - Web Push, email e WhatsApp restano step delivery separati;
 - il cron Vercel non viene ancora aggiunto a `vercel.json`: va attivato solo dopo migration applicata e prova `dry=1`.
 

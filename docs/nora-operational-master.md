@@ -1053,6 +1053,7 @@ Step serio aperto in `N.labor.rules.1`:
 - Step `N.ops.scheduled-actions.operational-followups.1`: Nora riconosce follow-up operativi con scadenza anche senza "ricordami" e li classifica in eventi/preventivi, riordini, staff, HACCP, notifiche o operazioni generiche dentro `reminder.create.v1`.
 - Step `N.ops.scheduled-actions.director-carryover.1`: i follow-up elaborati come `nora_operational_reminder` entrano nel carryover memoria e nella bussola temporale come priorita vive per eventi/preventivi, riordini, staff, HACCP e comunicazioni.
 - Step `N.ops.scheduled-actions.open-summary.1`: Nora puo rispondere a "cosa resta aperto" con una sintesi per area di follow-up in attesa, follow-up gia emersi in memoria, errori job e problemi Telegram, senza dichiarare chiuso cio che non ha chiusura reale.
+- Step `N.ops.scheduled-actions.open-summary-actions.1`: la sintesi follow-up puo essere filtrata per area e Nora propone una prima mossa quando il ristoratore chiede "da cosa parto".
 - Confine canali: Telegram e il primo delivery esterno operativo; push, email e WhatsApp restano step dedicati. Nora non deve dire "inviato" se Telegram non e configurato o se il provider fallisce.
 
 ## Nota Operativa 2026-04-29 - Events Agenda / Nuovo Evento

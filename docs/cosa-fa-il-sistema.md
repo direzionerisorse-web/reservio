@@ -266,7 +266,9 @@ Cosa puo chiedere a Nora:
 - "Nora, alle 17 verifica i riordini";
 - "Nora, domani mattina controlla le presenze staff";
 - "Nora, cosa resta aperto sui follow-up?";
-- "Nora, fammi il quadro dei punti da controllare".
+- "Nora, fammi il quadro dei punti da controllare";
+- "Nora, mostrami solo i riordini";
+- "Nora, da cosa parto adesso?".
 
 Cosa fa Nora adesso con i promemoria:
 - capisce richieste con orario semplice: domani, dopodomani, alle 18, tra 2 ore, tra 30 minuti;
@@ -278,6 +280,8 @@ Cosa fa Nora adesso con i promemoria:
 - se Telegram e collegato al ristorante o al titolare, prova anche a inviare il promemoria su Telegram;
 - legge gli ultimi promemoria programmati e distingue: in attesa, in lavorazione, eseguito, non riuscito, annullato;
 - prepara un quadro sintetico dei follow-up: in attesa, gia arrivati a Nora/Director, errori job e Telegram falliti;
+- filtra il quadro per area quando il ristoratore chiede solo riordini, preventivi, staff, HACCP o Telegram;
+- suggerisce da dove partire quando il ristoratore chiede la prossima mossa;
 - spiega se Telegram e stato inviato, se non era collegato o se il provider ha dato errore;
 - annulla un promemoria ancora in attesa quando la richiesta e chiara;
 - se trova piu promemoria simili, chiede quale annullare invece di togliere quello sbagliato;
@@ -296,6 +300,7 @@ Dove si vede:
 - se Telegram e collegato, arriva anche il messaggio Telegram reale;
 - chiedendo a Nora lo stato dei promemoria, il ristoratore vede scadenza, stato, tentativi, errore eventuale ed esito Telegram;
 - chiedendo cosa resta aperto, il ristoratore vede il riepilogo per area: preventivi/eventi, riordini, staff, HACCP, comunicazioni e operazioni;
+- chiedendo una sola area, il ristoratore vede solo quel pezzo e Nora propone la prima mossa utile;
 - quando Nora annulla un promemoria, lo stato diventa `cancelled` e il job non lo esegue piu.
 
 Regole importanti:

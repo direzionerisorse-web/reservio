@@ -57,7 +57,9 @@ Uso iniziale:
 - "Nora, alle 17 verifica i riordini";
 - "Nora, domani mattina controlla le presenze staff";
 - "Nora, cosa resta aperto sui follow-up?";
-- "Nora, fammi il quadro dei punti da controllare".
+- "Nora, fammi il quadro dei punti da controllare";
+- "Nora, mostrami solo i riordini";
+- "Nora, da cosa parto adesso?".
 
 Dopo conferma, Nora:
 1. salva una scheduled action;
@@ -94,6 +96,19 @@ Quando il ristoratore chiede cosa resta aperto, Nora prepara una sintesi:
 - follow-up gia arrivati a Nora/Director negli ultimi giorni;
 - job falliti da recuperare;
 - invii Telegram falliti o Telegram non collegato.
+
+La sintesi puo essere filtrata per area:
+- riordini;
+- preventivi/eventi;
+- staff;
+- HACCP;
+- Telegram/notifiche.
+
+Se il ristoratore chiede la prossima mossa, Nora propone un punto da cui partire usando priorita semplice:
+1. job falliti;
+2. Telegram falliti;
+3. follow-up in attesa per area;
+4. follow-up gia emersi in memoria.
 
 Questa sintesi non dichiara chiuso un punto se manca una chiusura reale: lo presenta come presidio operativo da verificare.
 

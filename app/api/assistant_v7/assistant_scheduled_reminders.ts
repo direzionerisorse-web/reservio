@@ -78,7 +78,7 @@ function hasReminderCancelIntent(message: string) {
 function hasOpenFollowupSummaryIntent(message: string) {
   const text = normalizeText(message);
   const asksOpen =
-    /\b(cosa resta|resta aperto|resta aperta|restano aperti|punti aperti|lavoro aperto|cose da vedere|da controllare|quadro aperto|quadro follow-up|follow-up aperti|followup aperti)\b/u.test(
+    /\b(cosa resta|resta aperto|resta aperta|restano aperti|punti aperti|lavoro aperto|cose da vedere|da controllare|quadro aperto|quadro follow-up|follow-up aperti|followup aperti|cosa devo fare adesso|da cosa parto|da dove parto|partirei da|mostrami solo|solo riordini|solo preventivi|solo staff|solo haccp|solo telegram)\b/u.test(
       text,
     );
   const mentionsOps =
@@ -86,6 +86,33 @@ function hasOpenFollowupSummaryIntent(message: string) {
       text,
     );
   return asksOpen && (mentionsOps || text.includes("cosa resta"));
+}
+
+function requestedFollowupCategory(message: string) {
+  const text = normalizeText(message);
+  if (/\b(riordino|riordini|acquisti|fornitore|fornitori)\b/u.test(text)) {
+    return "reorders";
+  }
+  if (/\b(preventivo|preventivi|evento|eventi|banchetto)\b/u.test(text)) {
+    return "events";
+  }
+  if (/\b(staff|turni|presenze|squadra|personale)\b/u.test(text)) {
+    return "staff";
+  }
+  if (/\b(haccp|pulizie|sanificazione|temperature|frigo)\b/u.test(text)) {
+    return "haccp";
+  }
+  if (/\b(telegram|notifica|notifiche|messaggio|invio)\b/u.test(text)) {
+    return "communications";
+  }
+  return null;
+}
+
+function asksImmediateMove(message: string) {
+  const text = normalizeText(message);
+  return /\b(cosa devo fare adesso|da cosa parto|da dove parto|prima cosa|prossima mossa|priorita adesso|partirei da)\b/u.test(
+    text,
+  );
 }
 
 function extractCancelQuery(message: string) {
@@ -422,7 +449,41 @@ function topMemoryLines(rows: Record<string, unknown>[], max = 3) {
   });
 }
 
+function chooseFirstFollowupMove(args: {
+  queued: Record<string, unknown>[];
+  failed: Record<string, unknown>[];
+  memoryRows: Record<string, unknown>[];
+  telegramFailed: Record<string, unknown>[];
+}) {
+  if (args.failed.length) {
+    const first = args.failed[0];
+    return `Partirei da un follow-up non riuscito: ${reminderBodyFromJob(first)}. Prima recupera l'errore, poi allarghi il quadro.`;
+  }
+
+  if (args.telegramFailed.length) {
+    const first = args.telegramFailed[0];
+    return `Partirei da Telegram: un invio non risulta riuscito su "${reminderBodyFromJob(first)}". Verifica canale o recupero manuale.`;
+  }
+
+  const order = ["events", "reorders", "staff", "haccp", "communications", "operations"];
+  for (const key of order) {
+    const first = args.queued.find((job) => reminderCategoryKey(job) === key);
+    if (first) {
+      return `Partirei da ${categoryLabel(key)}: ${reminderBodyFromJob(first)}.`;
+    }
+  }
+
+  if (args.memoryRows.length) {
+    const first = args.memoryRows[0];
+    const title = compactText(first.summary || first.title || first.details, 140);
+    return `Partirei da cio che e gia emerso a Nora/Director: ${title}.`;
+  }
+
+  return "Non vedo una priorita forte dai follow-up: terrei il quadro sotto controllo e passerei al servizio live.";
+}
+
 async function buildOpenFollowupSummaryReply(args: {
+  message?: string;
   db?: any | null;
   restaurantId?: string | null;
 }) {
@@ -449,6 +510,8 @@ async function buildOpenFollowupSummaryReply(args: {
 
   const now = new Date();
   const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const requestedCategory = requestedFollowupCategory(args.message || "");
+  const wantsImmediateMove = asksImmediateMove(args.message || "");
 
   const scheduledQuery = args.db
     .from("ops_scheduled_actions")
@@ -500,20 +563,34 @@ async function buildOpenFollowupSummaryReply(args: {
     ? (memory.data as Record<string, unknown>[])
     : [];
 
-  const queued = scheduledRows.filter((row) => compactText(row.status, 40) === "queued");
-  const failed = scheduledRows.filter((row) => compactText(row.status, 40) === "failed");
+  const categoryFilter = (row: Record<string, unknown>, fromMemory = false) => {
+    if (!requestedCategory) return true;
+    return fromMemory
+      ? memoryCategoryKey(row) === requestedCategory
+      : reminderCategoryKey(row) === requestedCategory;
+  };
+
+  const queued = scheduledRows
+    .filter((row) => compactText(row.status, 40) === "queued")
+    .filter((row) => categoryFilter(row));
+  const failed = scheduledRows
+    .filter((row) => compactText(row.status, 40) === "failed")
+    .filter((row) => categoryFilter(row));
   const done = scheduledRows.filter((row) => compactText(row.status, 40) === "done");
-  const telegramFailed = done.filter(isTelegramFailed);
-  const telegramMissing = done.filter(isTelegramMissing);
+  const memoryScoped = memoryRows.filter((row) => categoryFilter(row, true));
+  const telegramFailed = done.filter(isTelegramFailed).filter((row) => categoryFilter(row));
+  const telegramMissing = done.filter(isTelegramMissing).filter((row) => categoryFilter(row));
 
   const queuedCounts = countByCategory(queued, reminderCategoryKey);
-  const memoryCounts = countByCategory(memoryRows, memoryCategoryKey);
+  const memoryCounts = countByCategory(memoryScoped, memoryCategoryKey);
   const failedCounts = countByCategory(failed, reminderCategoryKey);
 
-  if (!queued.length && !failed.length && !memoryRows.length && !telegramFailed.length) {
+  if (!queued.length && !failed.length && !memoryScoped.length && !telegramFailed.length) {
     return {
       answer:
-        "Non vedo follow-up aperti o promemoria recenti da presidiare. Anche Telegram non mostra fallimenti recenti nei follow-up Nora.",
+        requestedCategory
+          ? `Non vedo follow-up aperti o promemoria recenti da presidiare su ${categoryLabel(requestedCategory)}.`
+          : "Non vedo follow-up aperti o promemoria recenti da presidiare. Anche Telegram non mostra fallimenti recenti nei follow-up Nora.",
       action: { type: "none" as const },
       flowData: {
         topic: "scheduled_followup_open_summary",
@@ -529,13 +606,16 @@ async function buildOpenFollowupSummaryReply(args: {
           memory: 0,
           failed: 0,
           telegramFailed: 0,
+          category: requestedCategory,
         },
       },
     };
   }
 
   const lines = [
-    "Quadro follow-up Nora.",
+    requestedCategory
+      ? `Quadro follow-up Nora: ${categoryLabel(requestedCategory)}.`
+      : "Quadro follow-up Nora.",
     "",
     `In attesa: ${formatCategoryCounts(queuedCounts)}.`,
     `Gia arrivati a Nora/Director negli ultimi 7 giorni: ${formatCategoryCounts(memoryCounts)}.`,
@@ -550,8 +630,20 @@ async function buildOpenFollowupSummaryReply(args: {
       : "",
   ].filter(Boolean);
 
+  if (wantsImmediateMove || !requestedCategory) {
+    lines.push(
+      "",
+      chooseFirstFollowupMove({
+        queued,
+        failed,
+        memoryRows: memoryScoped,
+        telegramFailed,
+      }),
+    );
+  }
+
   const queuedLines = topReminderLines(queued);
-  const memoryLines = topMemoryLines(memoryRows);
+  const memoryLines = topMemoryLines(memoryScoped);
 
   if (queuedLines.length) {
     lines.push("", "Prossimi controlli in attesa:", ...queuedLines);
@@ -580,10 +672,12 @@ async function buildOpenFollowupSummaryReply(args: {
         attempted: true,
         ok: true,
         queued: queued.length,
-        memory: memoryRows.length,
+        memory: memoryScoped.length,
         failed: failed.length,
         telegramFailed: telegramFailed.length,
         telegramMissing: telegramMissing.length,
+        category: requestedCategory,
+        immediateMove: wantsImmediateMove,
       },
     },
   };
@@ -1000,6 +1094,7 @@ export async function handleScheduledReminderReply(args: {
 
   if (!pending && hasOpenFollowupSummaryIntent(args.message)) {
     return buildOpenFollowupSummaryReply({
+      message: args.message,
       db: args.db,
       restaurantId: args.restaurantId,
     });

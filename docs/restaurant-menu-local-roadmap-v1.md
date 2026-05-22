@@ -648,6 +648,7 @@ Comportamento:
 - Nora salva follow-up operativi classificati per eventi/preventivi, riordini, staff, HACCP e notifiche;
 - Director/Nora portano i follow-up elaborati nel carryover operativo come priorita vive;
 - Nora risponde a "cosa resta aperto" con una sintesi per area di follow-up da presidiare;
+- Nora filtra la sintesi per area e suggerisce la prima mossa operativa;
 - estensioni future: Web Push, email, WhatsApp Business API, telefono, controlli Director.
 
 ### 3g. N.menu.local.event-quote-bridge.1
