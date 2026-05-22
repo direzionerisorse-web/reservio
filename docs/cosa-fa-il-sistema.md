@@ -127,10 +127,17 @@ Cosa puo fare:
 
 Cosa puo chiedere a Nora:
 - "Nora, e arrivato il cliente delle 20:00";
+- "Nora, segna arrivato Rossi";
+- "Nora, fai check-in al tavolo 12";
 - "Nora, aiutami a trovare questa prenotazione";
 - "Nora, apri check-in";
 - "Nora, controlliamo gli arrivi";
 - "Nora, cosa devo controllare al check-in?".
+
+Regole importanti:
+- Nora puo segnare arrivato un cliente quando riconosce una sola prenotazione di oggi;
+- se la prenotazione ha gia un tavolo assegnato, Nora prova anche a mettere quel tavolo come occupato;
+- se trova piu clienti possibili o il tavolo risulta cambiato, si ferma e porta al controllo check-in o mappa tavoli.
 
 ## Centro di controllo e live cockpit
 

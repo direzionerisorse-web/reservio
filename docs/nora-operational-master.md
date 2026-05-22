@@ -101,6 +101,8 @@
 - Azioni sicure non vanno appesantite: se Nora puo portare alla schermata giusta, precompilare, preparare, filtrare o salvare una bozza interna non pubblica, deve farlo senza chiedere conferme inutili.
 - Il futuro POS/cassa deve alimentare disponibilita e servizio: prodotti terminati possono diventare indisponibili per il cliente, riapparire al servizio successivo o dopo ripristino, sempre con permessi, audit e tenant safety.
 - Primo runtime applicato al Menu: Nora crea voci Archivio, aggiunge voci a bozza carta, salva bozze interne non pubbliche, lancia controllo pubblicazione, ma non pubblica senza conferma o permesso esplicito.
+- Runtime front office applicato: Nora legge prenotazioni/tavoli di oggi, prepara sala, applica assegnazioni tavolo confermate e registra arrivi da frase naturale quando identifica una sola prenotazione del giorno.
+- Regola aggiornata sugli arrivi: se il ristoratore dice chiaramente `segna arrivato`, `fai check-in` o equivalente, Nora puo registrare l'arrivo senza aprire mille passaggi; se il cliente e ambiguo o il tavolo e cambiato, si ferma e porta al controllo operativo.
 
 ## WePAX AI Guardians
 - Questi guardiani sono lenti obbligatorie di revisione per ogni patch, refactor o nuova funzione WePAX. Non sono slogan: devono guidare il comportamento operativo di Codex.

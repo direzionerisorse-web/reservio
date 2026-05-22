@@ -1952,3 +1952,17 @@ Nota Nora Front Office Autonomy Engine del 2026-05-22:
 - nessun messaggio cliente, nessuna cancellazione, nessuna modifica cliente, nessuna migration;
 - conferma richiesta per applicare, non per preparare.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Front Office Arrival Action del 2026-05-22:
+- Step chiuso localmente: `N.nora.frontoffice.arrival-action.1`.
+- Nora puo registrare arrivi reali da frase naturale:
+- `segna arrivato Rossi`;
+- `fai check-in al tavolo 12`;
+- `e arrivato il cliente delle 20:00`.
+- Comportamento:
+- cerca solo prenotazioni di oggi del tenant attivo;
+- se identifica una sola prenotazione non ancora arrivata, aggiorna `checked_in_at`;
+- se la prenotazione ha un tavolo assegnato e il tavolo e coerente, aggiorna anche il tavolo a occupato;
+- se il cliente e ambiguo o il tavolo e gia legato ad altro, non forza e apre check-in o mappa tavoli.
+- Regola di prodotto: quando il ristoratore chiede esplicitamente di segnare l'arrivo, Nora agisce; non trasforma l'azione in spiegazione.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

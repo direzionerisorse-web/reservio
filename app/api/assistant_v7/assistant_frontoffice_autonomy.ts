@@ -45,6 +45,12 @@ type AssignmentProposal = {
   areaName: string;
 };
 
+type ArrivalTarget = {
+  tableNumber: number | null;
+  time: string;
+  nameHint: string;
+};
+
 const FRONT_OFFICE_TOPIC = "nora_frontoffice_autonomy_plan";
 
 function compactText(value: unknown, max = 500) {
@@ -141,6 +147,89 @@ function wantsFrontofficeAutonomy(message: string) {
     (hasAny(text, ["stasera", "oggi", "adesso", "servizio"]) &&
       hasAny(text, ["sala", "tavoli", "prenotazioni", "check in", "checkin"]))
   );
+}
+
+function wantsArrivalAction(message: string) {
+  const text = normalizeText(message);
+  if (!text) return false;
+
+  return hasAny(text, [
+    "segna arrivato",
+    "segna arrivata",
+    "segna l arrivo",
+    "e arrivato",
+    "e arrivata",
+    "sono arrivati",
+    "sono arrivate",
+    "fai check in",
+    "fai checkin",
+    "registra arrivo",
+    "cliente arrivato",
+    "cliente arrivata",
+  ]);
+}
+
+function extractArrivalTarget(message: string): ArrivalTarget {
+  const normalized = normalizeText(message);
+  const tableMatch = normalized.match(/\btavol[io]?\s+(\d{1,3})\b/);
+  const timeMatch = normalized.match(/\b([01]?\d|2[0-3])[:. ]([0-5]\d)\b/);
+
+  let nameHint = normalized
+    .replace(/\bnora\b/g, " ")
+    .replace(/\b(segna|registra|fai|check|checkin|arrivo|arrivato|arrivata|arrivati|arrivate|cliente|clienti|sono|e|il|lo|la|l|gli|le|dei|del|della|delle|al|alla|alle|per|tavolo|tavoli)\b/g, " ")
+    .replace(/\b\d{1,3}\b/g, " ")
+    .replace(/\b([01]?\d|2[0-3])[:. ]([0-5]\d)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (nameHint.length < 3) nameHint = "";
+
+  return {
+    tableNumber: tableMatch?.[1] ? safeNumber(tableMatch[1], 0) || null : null,
+    time: timeMatch ? `${timeMatch[1].padStart(2, "0")}:${timeMatch[2]}` : "",
+    nameHint,
+  };
+}
+
+function reservationMatchesTarget(reservation: ReservationRow, target: ArrivalTarget) {
+  if (target.tableNumber && reservation.tableNumber === target.tableNumber) {
+    return true;
+  }
+
+  if (target.time && reservation.time.startsWith(target.time)) {
+    return true;
+  }
+
+  if (target.nameHint) {
+    const reservationName = normalizeText(reservation.name);
+    return target.nameHint
+      .split(" ")
+      .filter((part) => part.length >= 3)
+      .every((part) => reservationName.includes(part));
+  }
+
+  return false;
+}
+
+function buildArrivalChoiceCard(reservations: ReservationRow[]) {
+  const options = reservations.slice(0, 3).map((reservation) => ({
+    label: `${reservation.time || "--:--"} ${reservation.name}`,
+    quickReply: `Segna arrivato ${reservation.name}`,
+    actionLabel: "Segna",
+  }));
+
+  return buildAssistantChoiceCard({
+    title: "Arrivo cliente",
+    subtitle: "Ho trovato piu prenotazioni possibili. Scegli quella giusta.",
+    options: [
+      ...options,
+      {
+        label: "Apri check-in",
+        target: "/admin/checkin",
+        actionLabel: "Apri",
+      },
+    ],
+  });
 }
 
 function readPreviousProposals(activeFlowData: Record<string, unknown>) {
@@ -445,6 +534,212 @@ async function applyAssignmentProposals(args: {
   return { applied, failed };
 }
 
+async function markReservationArrived(args: {
+  db: SB;
+  restaurantId: string;
+  reservation: ReservationRow;
+}) {
+  const nowIso = new Date().toISOString();
+
+  const reservationUpdate = await args.db
+    .from("reservations")
+    .update({ checked_in_at: nowIso })
+    .eq("restaurant_id", args.restaurantId)
+    .eq("id", args.reservation.id)
+    .is("checked_in_at", null)
+    .select("id, checked_in_at")
+    .maybeSingle();
+
+  if (reservationUpdate.error) {
+    return {
+      ok: false,
+      reason: "Non sono riuscita a registrare l'arrivo.",
+      tableUpdated: false,
+    };
+  }
+
+  if (!reservationUpdate.data && args.reservation.checkedInAt) {
+    return {
+      ok: true,
+      reason: "Il cliente risultava gia arrivato.",
+      tableUpdated: false,
+    };
+  }
+
+  if (!reservationUpdate.data) {
+    return {
+      ok: false,
+      reason: "La prenotazione e cambiata mentre la stavo aggiornando.",
+      tableUpdated: false,
+    };
+  }
+
+  let tableUpdated = false;
+  if (args.reservation.tableNumber != null) {
+    const tableRead = await args.db
+      .from("table_occupancy")
+      .select("id, current_reservation_id")
+      .eq("restaurant_id", args.restaurantId)
+      .eq("table_number", args.reservation.tableNumber)
+      .maybeSingle();
+
+    const currentReservationId = compactText(
+      tableRead.data?.current_reservation_id,
+      120,
+    );
+
+    if (
+      tableRead.error ||
+      !tableRead.data?.id ||
+      (currentReservationId && currentReservationId !== args.reservation.id)
+    ) {
+      return {
+        ok: true,
+        reason: "",
+        tableUpdated: false,
+      };
+    }
+
+    const tableUpdate = await args.db
+      .from("table_occupancy")
+      .update({
+        status: "occupied",
+        current_reservation_id: args.reservation.id,
+        guests_count: args.reservation.pax || null,
+        check_in_time: nowIso,
+      })
+      .eq("restaurant_id", args.restaurantId)
+      .eq("id", tableRead.data.id)
+      .select("id")
+      .maybeSingle();
+
+    tableUpdated = Boolean(tableUpdate.data && !tableUpdate.error);
+  }
+
+  return {
+    ok: true,
+    reason: "",
+    tableUpdated,
+  };
+}
+
+async function handleArrivalAction(args: {
+  db: SB;
+  restaurantId: string;
+  message: string;
+}) {
+  const reservations = await fetchReservations(args.db, args.restaurantId);
+  const target = extractArrivalTarget(args.message);
+  const candidates = reservations
+    .filter((reservation) => !reservation.checkedInAt)
+    .filter((reservation) => reservationMatchesTarget(reservation, target));
+
+  if (!target.nameHint && !target.time && !target.tableNumber) {
+    const nextArrivals = reservations
+      .filter((reservation) => !reservation.checkedInAt)
+      .slice(0, 5);
+
+    return {
+      answer: nextArrivals.length
+        ? [
+            "Mi serve riconoscere il cliente da segnare arrivato.",
+            "Prossimi arrivi:",
+            ...nextArrivals.map(
+              (reservation) =>
+                `- ${reservation.time || "--:--"} ${reservation.name}${reservation.tableNumber ? `, tavolo ${reservation.tableNumber}` : ", tavolo da assegnare"}`,
+            ),
+          ].join("\n")
+        : "Non vedo altri arrivi di oggi da registrare.",
+      action: { type: "navigate", target: "/admin/checkin" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        arrivalAction: true,
+        operatingContextStep: 2,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeArrivalAction: true,
+      },
+    };
+  }
+
+  if (candidates.length !== 1) {
+    return {
+      answer: candidates.length
+        ? "Ho trovato piu prenotazioni possibili: scegli quella giusta e la segno arrivata."
+        : "Non trovo una prenotazione di oggi ancora da segnare con quei dati. Apri check-in e controlliamo nome, orario o tavolo.",
+      action: { type: "navigate", target: "/admin/checkin" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        arrivalAction: true,
+        arrivalCandidates: candidates.slice(0, 5),
+        operatingContextStep: 2,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeArrivalAction: true,
+        assistantChoiceCard: candidates.length
+          ? buildArrivalChoiceCard(candidates)
+          : undefined,
+      },
+    };
+  }
+
+  const reservation = candidates[0];
+  const result = await markReservationArrived({
+    db: args.db,
+    restaurantId: args.restaurantId,
+    reservation,
+  });
+
+  if (!result.ok) {
+    return {
+      answer: `${result.reason} Ti apro il check-in per controllarla subito.`,
+      action: { type: "navigate", target: "/admin/checkin" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        arrivalAction: true,
+        arrivalFailed: true,
+        operatingContextStep: 2,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeArrivalAction: true,
+        frontofficeArrivalFailed: true,
+      },
+    };
+  }
+
+  const tableLine =
+    reservation.tableNumber != null
+      ? result.tableUpdated
+        ? ` Ho anche messo il tavolo ${reservation.tableNumber} come occupato.`
+        : ` Il tavolo ${reservation.tableNumber} va controllato in mappa.`
+      : " Non aveva ancora un tavolo assegnato: ti porto alla sala per sistemarlo.";
+
+  return {
+    answer: `Fatto: ho segnato arrivato ${reservation.name} (${reservation.pax || "-"} pax, ${reservation.time || "orario non indicato"}).${tableLine}`,
+    action:
+      reservation.tableNumber != null
+        ? ({ type: "navigate", target: "/admin/checkin" } as const)
+        : ({ type: "navigate", target: "/admin/tables/advanced-page" } as const),
+    flowData: {
+      topic: FRONT_OFFICE_TOPIC,
+      arrivalAction: true,
+      arrivedReservationId: reservation.id,
+      arrivedReservationName: reservation.name,
+      tableUpdated: result.tableUpdated,
+      operatingContextStep: 3,
+    },
+    meta: {
+      frontofficeAutonomy: true,
+      frontofficeArrivalAction: true,
+      frontofficeArrivalApplied: true,
+      frontofficeArrivalTableUpdated: result.tableUpdated,
+    },
+  };
+}
+
 export async function handleFrontofficeAutonomyReply(args: {
   message: string;
   activeFlowData?: Record<string, unknown> | null;
@@ -464,7 +759,13 @@ export async function handleFrontofficeAutonomyReply(args: {
     previousProposals.length > 0 &&
     isConfirmMessage(args.message);
 
-  if (!confirmingPrevious && !wantsFrontofficeAutonomy(args.message)) {
+  const arrivalActionRequested = wantsArrivalAction(args.message);
+
+  if (
+    !confirmingPrevious &&
+    !arrivalActionRequested &&
+    !wantsFrontofficeAutonomy(args.message)
+  ) {
     return null;
   }
 
@@ -482,6 +783,14 @@ export async function handleFrontofficeAutonomyReply(args: {
         frontofficeError: "missing_restaurant_id",
       },
     };
+  }
+
+  if (arrivalActionRequested) {
+    return handleArrivalAction({
+      db: args.db,
+      restaurantId,
+      message: args.message,
+    });
   }
 
   if (confirmingPrevious) {

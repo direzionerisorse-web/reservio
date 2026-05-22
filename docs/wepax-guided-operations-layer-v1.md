@@ -256,3 +256,14 @@ Nora ora usa il layer guida come base per agire, non solo per spiegare:
 
 Questo step sposta il front office da navigazione guidata a autonomia governata.
 Resta fuori: invio cliente, cancellazioni, modifiche cliente, schema nuovo, telefonia, POS e pubblicazione dati.
+
+### N.nora.frontoffice.arrival-action.1
+
+Nora puo registrare arrivi reali da frase naturale:
+- capisce richieste come `segna arrivato Rossi`, `fai check-in al tavolo 12`, `e arrivato il cliente delle 20:00`;
+- cerca solo nelle prenotazioni di oggi del ristorante attivo;
+- se trova una sola prenotazione compatibile, registra `checked_in_at`;
+- se il tavolo e assegnato e libero/coerente, lo mette come occupato;
+- se trova piu candidati o un tavolo gia cambiato, non forza e apre check-in/mappa tavoli.
+
+Questa e un'azione operativa reale, non una guida. La conferma e implicita quando il ristoratore chiede esplicitamente di segnare l'arrivo.
