@@ -1929,3 +1929,12 @@ Nota Nora Current Message Domain Precedence del 2026-05-22:
 - fail-closed, tenant-safe, nessun dato inventato, nessuna UI;
 - non schiacciare flow attivi forti, prenotazioni in compilazione, chiarimenti pendenti o azioni sistema confermate;
 - nuova logica in file dedicato, `3_groq_and_rag.ts` resta orchestratore.
+
+Nota Guided Ops Sala, Prenotazioni E Check-in del 2026-05-22:
+- Step chiusi localmente: `N.guided-ops.tables-room-readiness.1` e `N.guided-ops.reservations-checkin.1`.
+- Gestione tavoli ora ha guida operativa breve: prossimo passo, occupati, prenotati/in arrivo, indisponibili e prenotazioni senza tavolo.
+- Prenotazioni oggi ora ha prossimo passo e accessi rapidi a check-in e assegnazione tavoli.
+- Check-in & Reception ora chiarisce il controllo d'arrivo: QR, tavolo e note cliente.
+- Nora deve usare queste pagine come superfici operative reali: per `oggi` nelle prenotazioni porta a `/admin/prenotazioni`; per check-in resta su `/admin/checkin`; per tavoli porta a `/admin/tables/advanced-page`.
+- Vincoli: nessuna nuova scrittura automatica prenotazione, nessun invio cliente, nessuna API nuova, nessun DB/schema/migration.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

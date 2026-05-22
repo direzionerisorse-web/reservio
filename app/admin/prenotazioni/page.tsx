@@ -500,6 +500,20 @@ export default function PrenotazioniOggiPage() {
   const waitingList = reservations.filter(
     (r) => r.status === "waiting_list",
   ).length;
+  const reservationGuideLine =
+    pending > 0
+      ? `${pending} prenotazioni in attesa: controlla prima quelle.`
+      : waitingList > 0
+        ? `${waitingList} richieste in lista d'attesa: valuta se puoi recuperarle.`
+        : reservations.length > 0
+          ? "Prenotazioni ordinate: controlla note e passale alla sala."
+          : "Nessuna prenotazione per oggi: tieni pronta la sala per gli ingressi diretti.";
+  const reservationGuideChecks = [
+    `${totalGuests} persone previste`,
+    `${confirmed} confermate`,
+    `${pending} da confermare`,
+    `${waitingList} in lista d'attesa`,
+  ];
 
   const sortedRes = useMemo(() => {
     return [...reservations].sort((a, b) => {
@@ -558,6 +572,52 @@ export default function PrenotazioniOggiPage() {
       </div>
 
       <div className="p-6 space-y-6 max-w-7xl mx-auto">
+        <section className="grid gap-3 lg:grid-cols-[1.35fr_1fr] no-print">
+          <div className="rounded-xl border border-cyan-500/25 bg-cyan-500/10 p-4">
+            <p className="text-[11px] uppercase tracking-widest text-cyan-200/80">
+              Prossimo passo
+            </p>
+            <p className="mt-1 text-sm font-semibold text-white">
+              {reservationGuideLine}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => router.push("/admin/checkin")}
+                className="rounded-lg bg-cyan-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-400"
+              >
+                Apri check-in
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push("/admin/tables/advanced-page")}
+                className="rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-100 hover:border-slate-400"
+              >
+                Assegna tavoli
+              </button>
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-700/70 bg-slate-900/70 p-4">
+            <p className="text-[11px] uppercase tracking-widest text-slate-400">
+              Da tenere d'occhio
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {reservationGuideChecks.map((item) => (
+                <span
+                  key={item}
+                  className="rounded-full border border-slate-700/70 bg-slate-950/50 px-3 py-1 text-xs text-slate-200"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-slate-400">
+              Nora puo portarti qui, aprire check-in o tavoli e aiutarti a
+              leggere le note senza cambiare pagina a caso.
+            </p>
+          </div>
+        </section>
+
         {/* MINI DASHBOARD */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:grid-cols-4">
           <button

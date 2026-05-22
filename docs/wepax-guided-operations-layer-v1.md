@@ -221,3 +221,26 @@ Ordine consigliato:
 4. estendere ad Archivio piatti;
 5. poi Eventi/Preventivi, Prenotazioni/Sala, HACCP e Riordini;
 6. solo dopo collegare Nora runtime a una mappa pagina strutturata.
+
+## Step Chiusi Su Sala E Front Office
+
+### N.guided-ops.tables-room-readiness.1
+
+La pagina `Gestione tavoli` applica il pattern guida al lavoro di sala:
+- titolo e descrizione visibili in lingua da ristoratore;
+- box `Prossimo passo` con priorita immediata su prenotazioni senza tavolo, arrivi, tavoli indisponibili o sala leggibile;
+- riepilogo `Da controllare` con occupati, prenotati/in arrivo e indisponibili;
+- Nora puo portare il ristoratore nella mappa tavoli come azione sicura;
+- le modifiche reali restano nei controlli pagina gia esistenti.
+
+Non sono stati aggiunti DB, migration o automazioni tavolo fuori dai flussi gia presenti.
+
+### N.guided-ops.reservations-checkin.1
+
+Le pagine `Prenotazioni oggi` e `Check-in & Reception` applicano il pattern guida al front office:
+- prenotazioni mostra un prossimo passo su conferme, lista d'attesa, note sala o giornata vuota;
+- prenotazioni espone accessi rapidi a check-in e assegnazione tavoli;
+- check-in mostra il prossimo controllo utile per arrivo cliente, QR, tavolo e note;
+- Nora, quando la richiesta riguarda oggi, check-in o tavoli, deve portare alla schermata operativa piu vicina invece di restare su una gestione generica.
+
+Non sono stati aggiunti invii cliente, modifiche automatiche prenotazione, nuove API o nuovi schemi.

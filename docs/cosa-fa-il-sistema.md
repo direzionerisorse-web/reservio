@@ -40,6 +40,8 @@ La gestione prenotazioni serve a controllare richieste, tavoli, clienti, orari e
 
 Cosa puo fare il ristoratore:
 - vedere prenotazioni del giorno;
+- vedere un box `Prossimo passo` che segnala conferme, lista d'attesa o note da passare alla sala;
+- aprire subito check-in e assegnazione tavoli dalla pagina di oggi;
 - consultare lo storico;
 - aprire il dettaglio di una prenotazione;
 - creare o modificare prenotazioni;
@@ -51,6 +53,9 @@ Cosa puo fare il ristoratore:
 Cosa puo chiedere a Nora:
 - "Nora, che prenotazioni ho stasera?";
 - "Nora, riassumimi le note importanti di oggi";
+- "Nora, portami sulle prenotazioni di oggi";
+- "Nora, apri check-in per gli arrivi";
+- "Nora, andiamo ad assegnare i tavoli";
 - "Nora, aiutami a modificare questa prenotazione";
 - "Nora, prepara un messaggio per confermare al cliente";
 - "Nora, quali tavoli possono creare problemi stasera?";
@@ -85,6 +90,7 @@ Cosa puo fare il ristoratore:
 - configurare aree del locale;
 - gestire tavoli, posti e disposizione;
 - leggere la piantina o la mappa operativa;
+- vedere un riepilogo operativo con tavoli occupati, prenotati, indisponibili e prenotazioni ancora senza tavolo;
 - assegnare prenotazioni ai tavoli;
 - capire tavoli liberi, occupati o da controllare;
 - ragionare su unione tavoli, capienza e area giusta;
@@ -93,6 +99,8 @@ Cosa puo fare il ristoratore:
 Cosa puo chiedere a Nora:
 - "Nora, dove metto questa prenotazione?";
 - "Nora, controlla i tavoli liberi per le 20:30";
+- "Nora, portami nella mappa tavoli";
+- "Nora, sistemiamo la sala per stasera";
 - "Nora, aiutami a sistemare un tavolo da 8";
 - "Nora, ho il tavolo 8 nervoso: cosa faccio adesso?";
 
@@ -110,10 +118,13 @@ Cosa puo fare:
 - aiutare a riconoscere il cliente;
 - ridurre confusione all'ingresso;
 - collegare presenza reale e gestione sala.
+- mostrare il prossimo controllo utile: QR letto, tavolo assegnato e note cliente viste.
 
 Cosa puo chiedere a Nora:
 - "Nora, e arrivato il cliente delle 20:00";
 - "Nora, aiutami a trovare questa prenotazione";
+- "Nora, apri check-in";
+- "Nora, controlliamo gli arrivi";
 - "Nora, cosa devo controllare al check-in?".
 
 ## Centro di controllo e live cockpit

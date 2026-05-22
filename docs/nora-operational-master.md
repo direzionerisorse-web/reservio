@@ -2194,3 +2194,18 @@ Step serio aperto in `N.labor.rules.1`:
 - La navigazione resta azione sicura: non salva, non invia, non pubblica e non modifica dati.
 - Nessuna UI, DB/schema, provider, migration, package o azione sensibile.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-22 - Guided Ops Sala, Prenotazioni E Check-in
+- Step chiusi localmente: `N.guided-ops.tables-room-readiness.1` e `N.guided-ops.reservations-checkin.1`.
+- Prima verifica: esistevano gia pagine vive per Gestione tavoli, Prenotazioni oggi e Check-in & Reception; esisteva gia anche la navigazione Nora verso tavoli/prenotazioni/check-in.
+- Comportamento UI nuovo:
+- Gestione tavoli mostra una guida breve con prossimo passo, prenotazioni senza tavolo, tavoli occupati, prenotati/in arrivo e indisponibili;
+- Prenotazioni oggi mostra prossimo passo, riepilogo operativo e pulsanti rapidi verso check-in e assegnazione tavoli;
+- Check-in mostra il controllo utile per arrivo cliente, QR, tavolo e note.
+- Comportamento Nora nuovo:
+- quando il task prenotazioni riguarda `oggi`, Nora porta alla vista operativa `/admin/prenotazioni` invece della gestione generica;
+- check-in e clienti sono riconosciuti come superfici valide del dominio prenotazioni anche nella continuita task.
+- Vincoli:
+- nessuna nuova API, DB/schema, migration, invio cliente, modifica automatica prenotazione o automazione tavolo fuori dai controlli gia presenti;
+- le azioni sensibili restano sui flussi pagina esistenti.
+- Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.

@@ -611,12 +611,18 @@ function isOnReservationsModule(uiContext?: AssistantUiContext | null) {
     pageKey === "reservation_form" ||
     pageKey === "calendar" ||
     pageKey === "calendario" ||
+    pageKey === "checkin" ||
+    pageKey === "customers" ||
     moduleKey === "reservations" ||
     moduleKey === "prenotazioni" ||
     moduleKey === "reservation_form" ||
+    moduleKey === "checkin" ||
+    moduleKey === "customers" ||
     pathname.includes("/admin/reservations") ||
     pathname.includes("/admin/prenotazioni") ||
-    pathname.includes("/admin/calendar")
+    pathname.includes("/admin/calendar") ||
+    pathname.includes("/admin/checkin") ||
+    pathname.includes("/admin/customers")
   );
 }
 

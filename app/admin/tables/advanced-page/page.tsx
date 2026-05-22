@@ -3976,6 +3976,19 @@ export default function AdvancedFloorPlanPage() {
     totalCapacity > 0
       ? Math.round((occupiedCapacity / totalCapacity) * 100)
       : 0;
+  const tableGuideLine =
+    unassignedForActiveArea.length > 0
+      ? `${unassignedForActiveArea.length} prenotazioni senza tavolo: assegna prima quelle.`
+      : reservedTables > 0
+        ? "Controlla i tavoli prenotati e gli arrivi vicini."
+        : unavailableTables > 0
+          ? "Verifica i tavoli indisponibili prima del servizio."
+          : "Sala leggibile: tieni d'occhio occupati e prossimi arrivi.";
+  const tableGuideChecks = [
+    `${occupiedTables}/${totalTables} tavoli occupati`,
+    `${reservedTables} prenotati o in arrivo`,
+    `${unavailableTables} indisponibili`,
+  ];
 
   // ---------------------------------------------
   // UI
@@ -4018,7 +4031,7 @@ export default function AdvancedFloorPlanPage() {
             </div>
             <div>
               <h1 className="text-lg md:text-xl font-bold tracking-tight flex items-center gap-2">
-                Floor Plan Manager
+                Gestione tavoli
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-cyan-500/10 border border-cyan-400/40 text-cyan-200 uppercase tracking-widest">
                   Live
                 </span>
@@ -4032,16 +4045,10 @@ export default function AdvancedFloorPlanPage() {
                 >
                   {isLayoutMode ? "Layout" : "Operatore"}
                 </span>
-                {tenantId ? (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800/60 border border-slate-700/80 text-slate-200">
-                    tenant: {tenantId}
-                  </span>
-                ) : null}
               </h1>
 
               <p className="text-xs md:text-sm text-slate-400">
-                Console tavoli realtime. Operatore per servizio, Layout per
-                editing.
+                Sala, piantina e assegnazioni tavoli per il servizio.
               </p>
             </div>
           </div>
@@ -4051,10 +4058,6 @@ export default function AdvancedFloorPlanPage() {
               <span className="flex items-center gap-1 px-2 py-1 rounded-full bg-slate-800/70 border border-slate-700/70">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 Realtime
-              </span>
-              <span className="flex items-center gap-1 px-2 py-1 rounded-full bg-slate-800/70 border border-slate-700/70">
-                <Zap className="w-3 h-3 text-amber-300" />
-                Supabase Sync
               </span>
             </div>
 
@@ -4415,6 +4418,37 @@ export default function AdvancedFloorPlanPage() {
           </div>
         </div>
       </header>
+      <section className="px-4 py-3 md:px-6 bg-slate-950/80 border-b border-slate-800/60">
+        <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
+          <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/10 p-4">
+            <p className="text-[11px] uppercase tracking-widest text-cyan-200/80">
+              Prossimo passo
+            </p>
+            <p className="mt-1 text-sm font-semibold text-slate-50">
+              {tableGuideLine}
+            </p>
+            <p className="mt-2 text-xs text-slate-300">
+              Nora puo portarti qui quando chiedi di sistemare la sala o i
+              tavoli; le modifiche reali restano sui pulsanti della pagina.
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800/80 bg-slate-900/70 p-4">
+            <p className="text-[11px] uppercase tracking-widest text-slate-400">
+              Da controllare
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {tableGuideChecks.map((item) => (
+                <span
+                  key={item}
+                  className="rounded-full border border-slate-700/70 bg-slate-950/50 px-3 py-1 text-xs text-slate-200"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
       {/* PROCESSI PER AREA (orizzontale) */}
       {areas.length > 0 && (
         <div className="mt-2">

@@ -99,10 +99,12 @@ function buildStaffPlanningTarget(taskState: NoraTaskStateV1) {
 
 function buildReservationManagementTarget(taskState: NoraTaskStateV1) {
   const focus = taskState.entityRef?.reservationFocus || taskState.collectedFacts.reservationFocus;
+  const timeframe = taskState.entityRef?.timeframe || taskState.collectedFacts.timeframe;
 
   if (focus === "calendar") return "/admin/calendar";
   if (focus === "checkin") return "/admin/checkin";
   if (focus === "customers") return "/admin/customers";
+  if (timeframe === "today") return "/admin/prenotazioni";
   return "/admin/reservations/manage";
 }
 

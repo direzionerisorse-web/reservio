@@ -78,6 +78,10 @@ export default function CheckInPage() {
   const inFlightRef = useRef<Promise<void> | null>(null);
 
   const today = useMemo(() => todayISO(), []);
+  const checkinGuideLine =
+    todayCheckins.length > 0
+      ? `${todayCheckins.length} check-in registrati: controlla tavolo e area prima di accompagnare il cliente.`
+      : "Quando arriva un cliente, scansiona il QR o cerca la prenotazione prima di mandarlo in sala.";
 
   const fetchTodayCheckins = async () => {
     if (inFlightRef.current) return inFlightRef.current;
@@ -169,9 +173,40 @@ export default function CheckInPage() {
           Check-in & Reception
         </h1>
         <p className="text-sm text-white/60">
-          Scansiona il QR dei clienti e gestisci i tavoli in tempo reale.
+          Gestisci arrivi, QR e passaggio verso la sala.
         </p>
       </div>
+
+      <section className="grid gap-3 lg:grid-cols-[1.35fr_1fr]">
+        <div className="rounded-xl border border-secondary-400/25 bg-secondary-400/10 p-4">
+          <p className="text-[11px] uppercase tracking-widest text-secondary-200/80">
+            Prossimo passo
+          </p>
+          <p className="mt-1 text-sm font-semibold text-white">
+            {checkinGuideLine}
+          </p>
+          <p className="mt-2 text-xs text-white/60">
+            Nora puo portarti qui quando dici che un cliente e arrivato o che
+            vuoi controllare gli ingressi.
+          </p>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+          <p className="text-[11px] uppercase tracking-widest text-white/45">
+            Da controllare
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-xs text-white/75">
+              QR letto correttamente
+            </span>
+            <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-xs text-white/75">
+              tavolo assegnato
+            </span>
+            <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-xs text-white/75">
+              note cliente viste
+            </span>
+          </div>
+        </div>
+      </section>
 
       <QRScanner />
 
