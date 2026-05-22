@@ -278,3 +278,13 @@ Nora puo liberare tavoli reali da frase naturale:
 - se il tavolo e solo prenotato ma non ancora in servizio, non chiude la prenotazione e manda alla mappa tavoli per sgancio/spostamento.
 
 La conferma e implicita quando il ristoratore chiede esplicitamente di liberare o fare checkout di un tavolo numerato.
+
+### N.nora.frontoffice.fully-seated-action.1
+
+Nora puo aggiornare il segnale `tutto seduto` da frase naturale:
+- capisce richieste come `tavolo 8 tutti seduti`, `segna tutti seduti tavolo 12`, `togli seduti dal tavolo 4`;
+- aggiorna `fully_seated` e `fully_seated_at` sul tavolo del tenant attivo;
+- registra evento tavolo da Nora;
+- se il tavolo risulta libero e senza prenotazione, non lo segna seduto e apre la mappa tavoli.
+
+Questa azione serve a rendere Nora utile durante il servizio: meno click sulla mappa, piu stato sala aggiornato in tempo reale.

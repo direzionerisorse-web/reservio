@@ -1981,3 +1981,17 @@ Nota Nora Front Office Table Release Action del 2026-05-22:
 - se il tavolo e solo prenotato/non ancora seduto, non chiude la prenotazione e apre la mappa tavoli.
 - Regola di prodotto: checkout/liberazione tavolo numerato e azione operativa esplicita, quindi Nora deve farla quando i dati sono coerenti.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora Front Office Fully Seated Action del 2026-05-22:
+- Step chiuso localmente: `N.nora.frontoffice.fully-seated-action.1`.
+- Nora puo aggiornare il segnale tutto seduto da frase naturale:
+- `tavolo 8 tutti seduti`;
+- `segna tutti seduti tavolo 12`;
+- `togli seduti dal tavolo 4`.
+- Comportamento:
+- cerca solo il tavolo nel tenant attivo;
+- aggiorna `fully_seated` e `fully_seated_at`;
+- registra evento tavolo da Nora;
+- se il tavolo risulta libero e senza prenotazione, non forza e apre la mappa tavoli.
+- Regola di prodotto: durante il servizio Nora deve poter aggiornare stato sala con comandi brevi e naturali.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

@@ -55,6 +55,11 @@ type TableReleaseTarget = {
   tableNumber: number | null;
 };
 
+type FullySeatedTarget = {
+  tableNumber: number | null;
+  seated: boolean;
+};
+
 const FRONT_OFFICE_TOPIC = "nora_frontoffice_autonomy_plan";
 
 function compactText(value: unknown, max = 500) {
@@ -198,11 +203,49 @@ function wantsTableReleaseAction(message: string) {
   );
 }
 
+function wantsFullySeatedAction(message: string) {
+  const text = normalizeText(message);
+  if (!text) return false;
+
+  const hasTableNumber = /\btavol[io]?\s+\d{1,3}\b/.test(text);
+  return (
+    hasTableNumber &&
+    hasAny(text, [
+      "tutti seduti",
+      "tutto seduto",
+      "tavolo completo",
+      "sono tutti seduti",
+      "segna seduti",
+      "segna tutti seduti",
+      "non sono tutti seduti",
+      "togli seduti",
+      "riapri seduti",
+      "non completo",
+    ])
+  );
+}
+
 function extractTableReleaseTarget(message: string): TableReleaseTarget {
   const normalized = normalizeText(message);
   const tableMatch = normalized.match(/\btavol[io]?\s+(\d{1,3})\b/);
   return {
     tableNumber: tableMatch?.[1] ? safeNumber(tableMatch[1], 0) || null : null,
+  };
+}
+
+function extractFullySeatedTarget(message: string): FullySeatedTarget {
+  const normalized = normalizeText(message);
+  const tableMatch = normalized.match(/\btavol[io]?\s+(\d{1,3})\b/);
+  const unset = hasAny(normalized, [
+    "non sono tutti seduti",
+    "togli seduti",
+    "riapri seduti",
+    "non completo",
+  ]);
+
+  return {
+    tableNumber: tableMatch?.[1] ? safeNumber(tableMatch[1], 0) || null : null,
+    seated: !unset,
   };
 }
 
@@ -977,6 +1020,135 @@ async function handleTableReleaseAction(args: {
   };
 }
 
+async function handleFullySeatedAction(args: {
+  db: SB;
+  restaurantId: string;
+  message: string;
+}) {
+  const target = extractFullySeatedTarget(args.message);
+
+  if (!target.tableNumber) {
+    return {
+      answer: "Dimmi quale tavolo devo segnare come tutto seduto.",
+      action: { type: "navigate", target: "/admin/tables/advanced-page" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        fullySeatedAction: true,
+        operatingContextStep: 2,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeFullySeatedAction: true,
+      },
+    };
+  }
+
+  const tableRead = await args.db
+    .from("table_occupancy")
+    .select("id, table_number, status, current_reservation_id, fully_seated")
+    .eq("restaurant_id", args.restaurantId)
+    .eq("table_number", target.tableNumber)
+    .maybeSingle();
+
+  if (tableRead.error || !tableRead.data?.id) {
+    return {
+      answer: `Non trovo il tavolo ${target.tableNumber}. Ti apro la mappa tavoli per controllare la numerazione.`,
+      action: { type: "navigate", target: "/admin/tables/advanced-page" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        fullySeatedAction: true,
+        fullySeatedFailed: true,
+        operatingContextStep: 2,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeFullySeatedAction: true,
+        frontofficeFullySeatedFailed: true,
+      },
+    };
+  }
+
+  const table = tableRead.data as Record<string, unknown>;
+  const status = normalizeStatus(table.status);
+  const hasReservation = Boolean(compactText(table.current_reservation_id, 120));
+
+  if (target.seated && status === "available" && !hasReservation) {
+    return {
+      answer: `Il tavolo ${target.tableNumber} risulta libero: non lo segno tutto seduto. Ti apro la mappa tavoli se va occupato prima.`,
+      action: { type: "navigate", target: "/admin/tables/advanced-page" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        fullySeatedAction: true,
+        fullySeatedNeedsTableCheck: true,
+        operatingContextStep: 2,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeFullySeatedAction: true,
+        frontofficeFullySeatedNeedsTableCheck: true,
+      },
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const tableUpdate = await args.db
+    .from("table_occupancy")
+    .update({
+      fully_seated: target.seated,
+      fully_seated_at: target.seated ? nowIso : null,
+    })
+    .eq("restaurant_id", args.restaurantId)
+    .eq("id", table.id)
+    .select("id")
+    .maybeSingle();
+
+  if (tableUpdate.error || !tableUpdate.data) {
+    return {
+      answer: `Non sono riuscita ad aggiornare il tavolo ${target.tableNumber}. Ti apro la mappa tavoli per controllarlo.`,
+      action: { type: "navigate", target: "/admin/tables/advanced-page" } as const,
+      flowData: {
+        topic: FRONT_OFFICE_TOPIC,
+        fullySeatedAction: true,
+        fullySeatedFailed: true,
+        operatingContextStep: 2,
+      },
+      meta: {
+        frontofficeAutonomy: true,
+        frontofficeFullySeatedAction: true,
+        frontofficeFullySeatedFailed: true,
+      },
+    };
+  }
+
+  await args.db.from("table_events").insert({
+    table_id: compactText(table.id, 120),
+    restaurant_id: args.restaurantId,
+    event_type: target.seated ? "fully_seated_on" : "fully_seated_off",
+    source: "nora",
+    event_time: nowIso,
+  });
+
+  return {
+    answer: target.seated
+      ? `Fatto: ho segnato il tavolo ${target.tableNumber} come tutto seduto.`
+      : `Fatto: ho tolto il segnale tutto seduto dal tavolo ${target.tableNumber}.`,
+    action: { type: "navigate", target: "/admin/tables/advanced-page" } as const,
+    flowData: {
+      topic: FRONT_OFFICE_TOPIC,
+      fullySeatedAction: true,
+      tableNumber: target.tableNumber,
+      fullySeated: target.seated,
+      operatingContextStep: 3,
+    },
+    meta: {
+      frontofficeAutonomy: true,
+      frontofficeFullySeatedAction: true,
+      frontofficeFullySeatedApplied: true,
+      frontofficeFullySeated: target.seated,
+    },
+  };
+}
+
 export async function handleFrontofficeAutonomyReply(args: {
   message: string;
   activeFlowData?: Record<string, unknown> | null;
@@ -998,11 +1170,13 @@ export async function handleFrontofficeAutonomyReply(args: {
 
   const arrivalActionRequested = wantsArrivalAction(args.message);
   const tableReleaseRequested = wantsTableReleaseAction(args.message);
+  const fullySeatedRequested = wantsFullySeatedAction(args.message);
 
   if (
     !confirmingPrevious &&
     !arrivalActionRequested &&
     !tableReleaseRequested &&
+    !fullySeatedRequested &&
     !wantsFrontofficeAutonomy(args.message)
   ) {
     return null;
@@ -1022,6 +1196,14 @@ export async function handleFrontofficeAutonomyReply(args: {
         frontofficeError: "missing_restaurant_id",
       },
     };
+  }
+
+  if (fullySeatedRequested) {
+    return handleFullySeatedAction({
+      db: args.db,
+      restaurantId,
+      message: args.message,
+    });
   }
 
   if (tableReleaseRequested) {
