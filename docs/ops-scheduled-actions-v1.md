@@ -48,17 +48,29 @@ Crea un promemoria operativo interno alla scadenza.
 Uso iniziale:
 - "Nora, ricordami domani di richiamare Mario";
 - "Nora, ricordami alle 18 di controllare i riordini";
-- "Nora, tra 2 ore ricordami di rimettere la bistecca disponibile".
+- "Nora, tra 2 ore ricordami di rimettere la bistecca disponibile";
 - "Nora, che promemoria ho programmato?";
 - "Nora, Telegram e partito per i promemoria?";
 - "Nora, annulla il promemoria per richiamare Mario";
-- "Nora, cancella l'ultimo promemoria".
+- "Nora, cancella l'ultimo promemoria";
+- "Nora, domani controlla se il cliente ha confermato il preventivo";
+- "Nora, alle 17 verifica i riordini";
+- "Nora, domani mattina controlla le presenze staff".
 
 Dopo conferma, Nora:
 1. salva una scheduled action;
 2. alla scadenza il job crea una riga in `ops_memory_items` con `kind=nora_operational_reminder`;
 3. crea anche una riga in `ops_director_notifications` con `channel=in_app`;
 4. se Telegram e collegato per quel ristorante, prova anche l'invio Telegram reale e registra esito o errore.
+
+Nora riconosce anche follow-up operativi con scadenza:
+- preventivi/eventi: `event_quote_followup`, `event_followup`;
+- riordini: `reorder_followup`;
+- staff: `staff_followup`;
+- HACCP: `haccp_followup`;
+- notifiche/comunicazioni: `notification_followup`.
+
+Questi follow-up usano lo stesso action type `reminder.create.v1`, ma salvano nel payload `category`, `entityLabel` e `sourceEntityType` per farli leggere meglio da Nora/Director e per future viste operative.
 
 Quando il ristoratore chiede lo stato, Nora legge `ops_scheduled_actions` del ristorante attivo e mostra:
 - cosa doveva ricordare;
@@ -88,6 +100,7 @@ Canali futuri:
 
 Regola:
 - Nora puo dire "promemoria salvato" solo dopo insert riuscito;
+- Nora puo dire "follow-up salvato" solo se la scheduled action e stata inserita;
 - Nora puo dire "notifica inviata" solo quando il provider esterno risponde davvero;
 - Nora puo dire "Telegram non collegato" o "Telegram fallito" leggendo stato/result/errori reali, non per deduzione generica;
 - Nora puo dire "annullato" solo se l'update a `cancelled` e riuscito davvero;

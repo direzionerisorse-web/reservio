@@ -14,6 +14,9 @@ type PreparedReminder = {
   runAt: string;
   runLabel: string;
   deliveryMode: "in_app";
+  sourceEntityType: string;
+  category: string;
+  entityLabel?: string | null;
 };
 
 function compactText(value: unknown, max = 500) {
@@ -36,6 +39,20 @@ function normalizeText(value: unknown) {
 function hasReminderIntent(message: string) {
   const text = normalizeText(message);
   return /\b(ricordami|promemoria|fammi ricordare|segnami|ricordamelo)\b/u.test(text);
+}
+
+function hasOperationalFollowupIntent(message: string) {
+  const text = normalizeText(message);
+  const hasWhen = !!detectRunAt(message);
+  const hasAction =
+    /\b(controlla|verifica|ricontrolla|richiama|richiamare|segui|vedi|guarda|ripassa|follow up|follow-up)\b/u.test(
+      text,
+    );
+  const hasDomain =
+    /\b(preventivo|preventivi|evento|eventi|riordino|riordini|acquisti|fornitore|fornitori|staff|turni|presenze|haccp|telegram|notifica|notifiche|cliente|clienti)\b/u.test(
+      text,
+    );
+  return hasWhen && hasAction && hasDomain;
 }
 
 function hasReminderStatusIntent(message: string) {
@@ -145,6 +162,9 @@ function readPreparedReminder(activeFlowData?: Record<string, unknown> | null) {
   const body = compactText(record.body, 1200);
   const runAt = compactText(record.runAt, 80);
   const runLabel = compactText(record.runLabel, 120);
+  const sourceEntityType = compactText(record.sourceEntityType, 80) || "operational_reminder";
+  const category = compactText(record.category, 80) || "operations";
+  const entityLabel = compactText(record.entityLabel, 160) || null;
   if (!title || !body || !runAt) return null;
   return {
     title,
@@ -152,6 +172,74 @@ function readPreparedReminder(activeFlowData?: Record<string, unknown> | null) {
     runAt,
     runLabel,
     deliveryMode: "in_app" as const,
+    sourceEntityType,
+    category,
+    entityLabel,
+  };
+}
+
+function classifyScheduledContext(message: string, body: string) {
+  const text = normalizeText(`${message} ${body}`);
+
+  if (/\b(preventivo|preventivi|proposta|caparra|conferma cliente)\b/u.test(text)) {
+    return {
+      sourceEntityType: "event_quote_followup",
+      category: "events",
+      entityLabel: "Preventivo evento",
+      title: "Follow-up preventivo",
+    };
+  }
+
+  if (/\b(evento|eventi|festa|banchetto|cerimonia|sala privata)\b/u.test(text)) {
+    return {
+      sourceEntityType: "event_followup",
+      category: "events",
+      entityLabel: "Evento",
+      title: "Follow-up evento",
+    };
+  }
+
+  if (/\b(riordino|riordini|acquisti|fornitore|fornitori|merce|spesa)\b/u.test(text)) {
+    return {
+      sourceEntityType: "reorder_followup",
+      category: "reorders",
+      entityLabel: "Riordini",
+      title: "Follow-up riordini",
+    };
+  }
+
+  if (/\b(staff|turni|presenze|squadra|personale|copertura)\b/u.test(text)) {
+    return {
+      sourceEntityType: "staff_followup",
+      category: "staff",
+      entityLabel: "Staff",
+      title: "Follow-up staff",
+    };
+  }
+
+  if (/\b(haccp|pulizie|sanificazione|temperature|frigo|registro)\b/u.test(text)) {
+    return {
+      sourceEntityType: "haccp_followup",
+      category: "haccp",
+      entityLabel: "HACCP",
+      title: "Follow-up HACCP",
+    };
+  }
+
+  if (/\b(telegram|notifica|notifiche|messaggio|invio)\b/u.test(text)) {
+    return {
+      sourceEntityType: "notification_followup",
+      category: "communications",
+      entityLabel: "Notifiche",
+      title: "Follow-up notifiche",
+    };
+  }
+
+  return {
+    sourceEntityType: "operational_reminder",
+    category: "operations",
+    entityLabel: null,
+    title: "Promemoria Nora",
   };
 }
 
@@ -160,13 +248,17 @@ function buildPreparedReminder(message: string): PreparedReminder | null {
   if (!when) return null;
   const body = extractReminderBody(message);
   if (body.length < 4) return null;
+  const context = classifyScheduledContext(message, body);
 
   return {
-    title: "Promemoria Nora",
+    title: context.title,
     body,
     runAt: when.runAt,
     runLabel: when.runLabel,
     deliveryMode: "in_app",
+    sourceEntityType: context.sourceEntityType,
+    category: context.category,
+    entityLabel: context.entityLabel,
   };
 }
 
@@ -685,9 +777,12 @@ export async function handleScheduledReminderReply(args: {
             title: pending.title,
             body: pending.body,
             channel: "in_app",
+            category: pending.category,
+            entityLabel: pending.entityLabel,
+            sourceEntityType: pending.sourceEntityType,
           },
           sourceModule: "nora",
-          sourceEntityType: "operational_reminder",
+          sourceEntityType: pending.sourceEntityType,
           idempotencyKey: `reminder:${args.restaurantId}:${pending.runAt}:${pending.body.toLowerCase()}`,
         },
       });
@@ -715,6 +810,8 @@ export async function handleScheduledReminderReply(args: {
             saved: true,
             id: compactText(saved?.id, 120),
             deliveryMode: "in_app",
+            sourceEntityType: pending.sourceEntityType,
+            category: pending.category,
           },
         },
       };
@@ -739,7 +836,9 @@ export async function handleScheduledReminderReply(args: {
     }
   }
 
-  if (!hasReminderIntent(args.message)) return null;
+  if (!hasReminderIntent(args.message) && !hasOperationalFollowupIntent(args.message)) {
+    return null;
+  }
 
   const prepared = buildPreparedReminder(args.message);
   if (!prepared) {
@@ -769,6 +868,9 @@ export async function handleScheduledReminderReply(args: {
       "",
       `Quando: ${prepared.runLabel}.`,
       `Cosa: ${prepared.body}.`,
+      prepared.sourceEntityType !== "operational_reminder"
+        ? `Tipo: ${prepared.entityLabel || prepared.category}.`
+        : "",
       "",
       'Scrivi "confermo" e lo salvo.',
       "",
@@ -787,6 +889,8 @@ export async function handleScheduledReminderReply(args: {
         saved: false,
         pendingConfirmation: true,
         deliveryMode: "in_app",
+        sourceEntityType: prepared.sourceEntityType,
+        category: prepared.category,
       },
     },
   };

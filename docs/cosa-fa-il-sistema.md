@@ -261,11 +261,16 @@ Cosa puo chiedere a Nora:
 - "Nora, che promemoria ho programmato?";
 - "Nora, Telegram e partito per i promemoria?";
 - "Nora, annulla il promemoria per richiamare Mario";
-- "Nora, cancella l'ultimo promemoria".
+- "Nora, cancella l'ultimo promemoria";
+- "Nora, domani controlla se il cliente ha confermato il preventivo";
+- "Nora, alle 17 verifica i riordini";
+- "Nora, domani mattina controlla le presenze staff".
 
 Cosa fa Nora adesso con i promemoria:
 - capisce richieste con orario semplice: domani, dopodomani, alle 18, tra 2 ore, tra 30 minuti;
 - prepara il promemoria e chiede conferma;
+- capisce follow-up operativi anche senza la parola "ricordami", se ci sono scadenza, azione e area chiara;
+- classifica il follow-up come preventivo/evento, riordini, staff, HACCP, notifiche o operazioni generiche;
 - dopo conferma, salva una azione programmata `reminder.create.v1`;
 - quando arriva la scadenza, il job crea un promemoria interno WePAX per Nora/Director;
 - se Telegram e collegato al ristorante o al titolare, prova anche a inviare il promemoria su Telegram;

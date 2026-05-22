@@ -385,6 +385,7 @@ async function runReminderCreate(args: {
   const body = safeStr(payload.body, 1200) || safeStr(payload.text, 1200);
   const sourceEntityType = safeStr(args.job.source_entity_type || payload.sourceEntityType, 80);
   const sourceEntityId = safeStr(args.job.source_entity_id || payload.sourceEntityId, 120);
+  const category = safeStr(payload.category, 80) || "operations";
   const runAt = safeStr(args.job.run_at, 80) || new Date().toISOString();
   const dedupKey = safeStr(payload.dedupKey, 260) || buildReminderDedupKey({
     restaurantId,
@@ -428,7 +429,7 @@ async function runReminderCreate(args: {
       restaurant_id: restaurantId,
       source_job_id: memoryJob.data.id,
       kind: "nora_operational_reminder",
-      category: "operations",
+      category,
       source: "nora",
       visibility: "internal",
       scope: "restaurant",
@@ -449,6 +450,7 @@ async function runReminderCreate(args: {
         scheduled_action_id: safeStr(args.job.id, 120),
         action_type: "reminder.create.v1",
         channel: "in_app",
+        category,
       },
     })
     .select("id")
@@ -474,6 +476,7 @@ async function runReminderCreate(args: {
         scheduled_action_id: safeStr(args.job.id, 120),
         memory_item_id: memoryInsert.data.id,
         action_type: "reminder.create.v1",
+        category,
       },
     })
     .select("id")
@@ -525,6 +528,7 @@ async function runReminderCreate(args: {
           scheduled_action_id: safeStr(args.job.id, 120),
           memory_item_id: memoryInsert.data.id,
           action_type: "reminder.create.v1",
+          category,
           telegram_target_source: telegramTarget.reason,
         },
       })
