@@ -1,0 +1,33 @@
+# Nora TTS Lab V1
+
+Laboratorio locale per validare il canale voce di Nora.
+
+Questo modulo non è collegato al runtime reale di Nora, non è pensato per il cliente finale e non definisce la voce ufficiale di Nora.
+
+## Obiettivo
+
+Verificare un bridge TTS astratto con provider disattivati o locali:
+
+- `disabled`: default, Nora resta testuale.
+- `mock`: genera un WAV silenzioso valido per test e CI.
+- `piper_local`: usa Piper locale se binario, modello e config sono presenti.
+- `future_custom` / `future_external`: segnaposto non attivi.
+
+## Regole
+
+- Default sempre `disabled`.
+- Nessun fallback mascherato.
+- Nessuna API esterna.
+- Nessuna clonazione di voci reali.
+- Piper locale è solo laboratorio tecnico.
+- Se Piper non è configurato, il provider fallisce in modo chiaro.
+- Il file WAV non viene eliminato dopo la sintesi in questa V1.
+
+## Variabili ambiente
+
+```txt
+NORA_TTS_PROVIDER=disabled | mock | piper_local
+NORA_TTS_OUTPUT_DIR=opzionale
+NORA_TTS_PIPER_BINARY=percorso binario piper
+NORA_TTS_PIPER_MODEL=percorso modello .onnx
+NORA_TTS_PIPER_CONFIG=percorso config .json

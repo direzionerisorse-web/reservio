@@ -13,7 +13,9 @@
     "next-env.d.ts",
     "middleware.ts",
     "workers/**/*.ts",
-    "workers/**/*.tsx"
+    "workers/**/*.tsx",
+    "tools/**/*.ts",
+    "tools/**/*.tsx"
   ],
   "exclude": [
     "node_modules",
