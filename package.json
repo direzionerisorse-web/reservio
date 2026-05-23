@@ -3,13 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "lint": "eslint app --max-warnings=0",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "build": "next build",
-    "ci": "npm run lint && npm run typecheck && npm run build",
-    "start": "next start"
-  },
+  "dev": "next dev",
+  "lint": "eslint app --max-warnings=0",
+  "typecheck": "tsc -p tsconfig.json --noEmit",
+  "build": "next build",
+  "ci": "npm run lint && npm run typecheck && npm run build",
+  "start": "next start",
+  "nora:tts:lint": "eslint tools/nora-tts-lab --max-warnings=0",
+  "nora:tts:preprocessor": "tsx tools/nora-tts-lab/nora.tts.preprocessor.test.ts",
+  "nora:tts:test": "tsx tools/nora-tts-lab/nora.tts.preprocessor.test.ts && tsx tools/nora-tts-lab/nora.tts.bridge.test.ts",
+  "nora:tts:health": "tsx tools/nora-tts-lab/nora.tts.lab.ts health",
+  "nora:tts:speak": "tsx tools/nora-tts-lab/nora.tts.lab.ts speak"
+},
   "dependencies": {
     "@heroicons/react": "^2.2.0",
     "@supabase/ssr": "^0.8.0",
@@ -61,6 +66,7 @@
     "postcss": "^8.5.6",
     "prettier": "^3.7.4",
     "tailwindcss": "^3.4.18",
+    "tsx": "^4.22.3",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.54.0"
   }

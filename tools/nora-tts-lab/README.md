@@ -31,3 +31,12 @@ NORA_TTS_OUTPUT_DIR=opzionale
 NORA_TTS_PIPER_BINARY=percorso binario piper
 NORA_TTS_PIPER_MODEL=percorso modello .onnx
 NORA_TTS_PIPER_CONFIG=percorso config .json
+
+## Script npm
+
+Il laboratorio può essere controllato anche dagli script del progetto.
+
+Lint mirato:
+
+```bash
+npm run nora:tts:lint
