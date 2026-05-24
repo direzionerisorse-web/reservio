@@ -60,6 +60,7 @@ Guide disponibili:
 - `PAOLA_AB_SAMPLE_TESTS.md` — coppie A/B per confrontare testo grezzo e testo parlato con la voce `it_IT-paola-medium`.
 - `LOCAL_PAUSE_SEGMENT_STRATEGY.md` — note per studiare pause, ritmo e segmentazione audio nel laboratorio locale.
 - `FEMALE_VOICE_ALTERNATIVES.md` — note su Paola, alternative femminili, criteri di licenza e valutazione futura di Kokoro come candidato locale.
+- `KOKORO_LOCAL_SANDBOX.md` — perimetro sicuro per valutare Kokoro in una sandbox Python esterna al repository.
 
 Regole stabili:
 
