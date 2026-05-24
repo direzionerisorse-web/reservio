@@ -57,9 +57,9 @@ Guide disponibili:
 - `VOICE_QUALITY_NOTES.md` — frasi e criteri per valutare pronuncia italiana, tono operativo e qualità della voce locale.
 - `ITALIAN_SAMPLE_PHRASES.md` — frasi operative italiane pronte per testare pronuncia, numeri, orari, tono e casi reali da ristorante.
 - `SPOKEN_TEXT_NORMALIZATION.md` — regole per trasformare testo da chat/schermata in testo più naturale da leggere a voce.
-- `FEMALE_VOICE_ALTERNATIVES.md` — note sulla ricerca di voci femminili alternative, limiti di Paola e criteri di sicurezza/licenza.
 - `PAOLA_AB_SAMPLE_TESTS.md` — coppie A/B per confrontare testo grezzo e testo parlato con la voce `it_IT-paola-medium`.
 - `LOCAL_PAUSE_SEGMENT_STRATEGY.md` — note per studiare pause, ritmo e segmentazione audio nel laboratorio locale.
+- `FEMALE_VOICE_ALTERNATIVES.md` — note su Paola, alternative femminili, criteri di licenza e valutazione futura di Kokoro come candidato locale.
 
 Regole stabili:
 
