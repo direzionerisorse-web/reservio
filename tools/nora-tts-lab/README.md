@@ -72,6 +72,7 @@ Guide disponibili:
 - [Note ricerca terza voce candidata](./THIRD_VOICE_CANDIDATE_SEARCH_NOTES.md) — note solo laboratorio per cercare una terza voce/provider candidata dopo i test Piper/Paola e Kokoro/if_sara.
 - [Registro candidati voce Nora](./VOICE_CANDIDATE_REGISTER.md) — registro solo laboratorio per tracciare provider, voce, licenza, confini dati, stato e prossima azione dei candidati voce.
 - [Shortlist terza voce candidata Nora](./THIRD_CANDIDATE_SHORTLIST.md) — shortlist solo laboratorio dei provider/voce da valutare dopo Piper/Paola e Kokoro/if_sara, senza runtime o asset nel repository.
+- [Checklist governance provider cloud Nora Voice](./CLOUD_PROVIDER_GOVERNANCE_CHECKLIST.md) — checklist solo laboratorio per verificare account, costi, licenza, privacy, retention, confini dati e cartella output esterna prima di qualsiasi test audio con provider cloud.
 
 Regole stabili:
 
