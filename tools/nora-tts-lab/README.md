@@ -31,6 +31,7 @@ NORA_TTS_OUTPUT_DIR=opzionale
 NORA_TTS_PIPER_BINARY=percorso binario piper
 NORA_TTS_PIPER_MODEL=percorso modello .onnx
 NORA_TTS_PIPER_CONFIG=percorso config .json
+```
 
 ## Script npm
 
@@ -40,6 +41,7 @@ Lint mirato:
 
 ```bash
 npm run nora:tts:lint
+```
 
 ---
 
