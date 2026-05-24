@@ -75,6 +75,7 @@ Guide disponibili:
 - [Checklist governance provider cloud Nora Voice](./CLOUD_PROVIDER_GOVERNANCE_CHECKLIST.md) — checklist solo laboratorio per verificare account, costi, licenza, privacy, retention, confini dati e cartella output esterna prima di qualsiasi test audio con provider cloud.
 - [Policy candidati voce cloud a pagamento Nora Voice](./PAID_CLOUD_CANDIDATES_POLICY.md) — policy solo laboratorio per sospendere provider cloud che richiedono billing, carta, piano a consumo, credito cloud o rischio di addebito.
 - [Direzione candidati voce gratuiti e locali Nora Voice](./FREE_LOCAL_VOICE_CANDIDATE_DIRECTION.md) — note solo laboratorio per orientare la ricerca futura verso voci locali o gratuite, senza billing, senza carta, senza voice cloning e senza asset nel repository.
+- [Note ricerca candidati voce locali e gratuiti Nora Voice](./LOCAL_FREE_VOICE_CANDIDATE_RESEARCH_NOTES.md) — note solo laboratorio sui rami locali/gratuiti da valutare dopo la sospensione cloud, inclusi Piper alternative, MaryTTS, eSpeak NG e MMS come riferimento non commerciale sospeso.
 
 Regole stabili:
 
