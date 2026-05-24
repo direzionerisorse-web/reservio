@@ -58,6 +58,7 @@ Guide disponibili:
 - `ITALIAN_SAMPLE_PHRASES.md` — frasi operative italiane pronte per testare pronuncia, numeri, orari, tono e casi reali da ristorante.
 - `SPOKEN_TEXT_NORMALIZATION.md` — regole per trasformare testo da chat/schermata in testo più naturale da leggere a voce.
 - `FEMALE_VOICE_ALTERNATIVES.md` — note sulla ricerca di voci femminili alternative, limiti di Paola e criteri di sicurezza/licenza.
+- `PAOLA_AB_SAMPLE_TESTS.md` — coppie A/B per confrontare testo grezzo e testo parlato con la voce `it_IT-paola-medium`.
 
 Regole stabili:
 
