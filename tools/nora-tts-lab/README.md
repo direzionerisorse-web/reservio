@@ -67,6 +67,7 @@ Guide disponibili:
 - `LOCAL_AUDIO_TEST_MATRIX.md` — lab-only matrix for tracking local audio tests by provider, voice, phrase version, output file, notes, and score.
 - `EXTERNAL_AB_GENERATION_CHECKLIST.md` — checklist solo laboratorio per generare campioni audio A/B fuori dal repository senza committare output o asset.
 - `LOCAL_AB_LISTENING_RESULTS.md` — risultati reali del primo mini batch A/B Paola/Kokoro e template per futuri ascolti, senza audio o asset nel repository.
+- [Note ricerca terza voce candidata](./THIRD_VOICE_CANDIDATE_SEARCH_NOTES.md) — note solo laboratorio per cercare una terza voce/provider candidata dopo i test Piper/Paola e Kokoro/if_sara.
 
 Regole stabili:
 
