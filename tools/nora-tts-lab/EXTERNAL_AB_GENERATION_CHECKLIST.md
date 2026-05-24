@@ -1,86 +1,98 @@
-\# External A/B Generation Checklist
+# External A/B Generation Checklist
 
-
-
-Status: lab notes only  
-
-Scope: local TTS laboratory  
-
-Runtime: not enabled  
-
-Production: not enabled  
-
-Assistant integration: not enabled  
-
-Widget integration: not enabled  
-
+Status: lab notes only
+Scope: local TTS laboratory
+Runtime: not enabled
+Production: not enabled
+Assistant integration: not enabled
+Widget integration: not enabled
 Phone/WhatsApp integration: not enabled
 
-
-
-\## Purpose
-
-
+## Purpose
 
 This checklist defines how to generate Nora local voice A/B audio samples outside the WePAX repository.
 
-
-
 The goal is to make local listening tests repeatable without committing generated audio, models, binaries, or local voice assets.
 
+This document is only a laboratory procedure. It does not enable voice in runtime, production, assistant flows, public widget, phone calls, WhatsApp, database, or Supabase.
 
-
-This document is only a laboratory procedure.
-
-
-
-It does not enable voice in runtime, production, assistant flows, public widget, phone calls, WhatsApp, database, or Supabase.
-
-
-
-\## Hard rules
-
-
+## Hard rules
 
 Before generating any audio, confirm these rules:
 
+- do not generate audio inside the WePAX repository;
+- do not copy generated audio into the repository;
+- do not commit `.wav`, `.mp3`, `.ogg`, or `.flac` files;
+- do not commit model files;
+- do not commit voice assets;
+- do not commit binaries;
+- do not connect the lab to `assistant_v7`;
+- do not connect the lab to the public widget;
+- do not connect the lab to phone or WhatsApp flows;
+- do not connect the lab to Supabase or database logic;
+- keep the local TTS laboratory disabled by default;
+- keep every future runtime decision fail-closed.
 
+## Repository location
 
-\- do not generate audio inside the WePAX repository;
+Repository: `C:\Users\Pc2\Desktop\WEPAX\reservio-restored`
 
-\- do not copy generated audio into the repository;
+External assets root examples:
 
-\- do not commit `.wav`, `.mp3`, `.ogg`, or `.flac` files;
+- `C:\Users\Pc2\Desktop\WEPAX-local-assets\nora-voice\`
+- `C:\Users\Pc2\Desktop\WEPAX-local-assets\nora-voice-kokoro\`
+- `C:\Users\Pc2\Desktop\WEPAX-local-assets\nora-voice-third-candidates\`
 
-\- do not commit model files;
+## Before generating samples
 
-\- do not commit voice assets;
+Check:
 
-\- do not commit binaries;
+- repository is clean with `git status`;
+- output directory is outside the repository;
+- selected provider is lab-only;
+- selected voice is not a cloned or imitated real person;
+- texts do not contain customer data;
+- no phone numbers, names, reservation tokens, QR links, emails, or private notes are used;
+- generated files have clear names;
+- listening notes will be recorded separately.
 
-\- do not connect the lab to `assistant\_v7`;
+## Suggested sample naming
 
-\- do not connect the lab to the public widget;
+Use names that make comparison easy:
 
-\- do not connect the lab to phone or WhatsApp flows;
+- `test-01-provider-voice-raw.wav`
+- `test-01-provider-voice-spoken.wav`
+- `test-01-provider-voice-segmented.wav`
 
-\- do not connect the lab to Supabase or database logic;
+Keep all generated files outside the repository.
 
-\- keep the local TTS laboratory disabled by default;
+## Suggested A/B batch
 
-\- keep every future runtime decision fail-closed.
+For a small batch, start with:
 
+- test-01 reservation pressure;
+- test-04 HACCP warning;
+- test-09 gentle clarification.
 
+Use the same phrase pack for each provider so listening comparisons stay fair.
 
-\## Repository location
+## Listening notes
 
+After generation, record:
 
+- provider;
+- voice;
+- text version;
+- output path outside repository;
+- clarity score;
+- rhythm score;
+- naturalness score;
+- fatigue score;
+- pronunciation issues;
+- final decision.
 
-Repository:
+## Final rule
 
+Generating samples does not approve a voice.
 
-
-```txt
-
-C:\\Users\\Pc2\\Desktop\\WEPAX\\reservio-restored
-
+Every generated sample remains lab-only, not runtime, not production, default disabled, and fail-closed.
