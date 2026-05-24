@@ -118,3 +118,22 @@ _docs_page_dump.txt
 _schema_local.sql
 # File locali di inventario / appunti Nora
 nora-operating-context-inventory.txt
+
+# =========================
+# Nora local voice lab assets (NEVER COMMIT)
+# =========================
+WEPAX-local-assets/
+local-assets/
+.local-assets/
+tools/nora-tts-lab/output/
+tools/nora-tts-lab/outputs/
+tools/nora-tts-lab/audio/
+tools/nora-tts-lab/voices/
+tools/nora-tts-lab/piper/
+tools/nora-tts-lab/*.wav
+tools/nora-tts-lab/*.mp3
+tools/nora-tts-lab/*.ogg
+tools/nora-tts-lab/*.flac
+tools/nora-tts-lab/*.onnx
+tools/nora-tts-lab/*.onnx.json
+tools/nora-tts-lab/piper.exe
