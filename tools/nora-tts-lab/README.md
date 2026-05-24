@@ -59,6 +59,7 @@ Guide disponibili:
 - `SPOKEN_TEXT_NORMALIZATION.md` — regole per trasformare testo da chat/schermata in testo più naturale da leggere a voce.
 - `FEMALE_VOICE_ALTERNATIVES.md` — note sulla ricerca di voci femminili alternative, limiti di Paola e criteri di sicurezza/licenza.
 - `PAOLA_AB_SAMPLE_TESTS.md` — coppie A/B per confrontare testo grezzo e testo parlato con la voce `it_IT-paola-medium`.
+- `LOCAL_PAUSE_SEGMENT_STRATEGY.md` — note per studiare pause, ritmo e segmentazione audio nel laboratorio locale.
 
 Regole stabili:
 
