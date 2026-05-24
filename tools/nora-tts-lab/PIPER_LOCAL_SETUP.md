@@ -86,7 +86,7 @@ Esempio PowerShell:
 
 $env:NORA_TTS_PROVIDER="piper_local"
 
-$env:NORA_TTS_PIPER_BIN="C:\Users\Pc2\Desktop\WEPAX-local-assets\nora-voice\piper\piper.exe"
+$env:NORA_TTS_PIPER_BINARY="C:\Users\Pc2\Desktop\WEPAX-local-assets\nora-voice\piper\piper.exe"
 
 $env:NORA_TTS_PIPER_MODEL="C:\Users\Pc2\Desktop\WEPAX-local-assets\nora-voice\voices\it_IT-voice.onnx"
 
@@ -215,5 +215,6 @@ Il laboratorio è considerato sano quando:
 Questa guida non abilita Nora Voice in produzione.
 
 Prepara solo un perimetro sicuro per prove locali controllate.
+
 
 
