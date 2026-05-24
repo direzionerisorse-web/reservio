@@ -63,6 +63,7 @@ Guide disponibili:
 - `KOKORO_LOCAL_SANDBOX.md` — perimetro sicuro per valutare Kokoro in una sandbox Python esterna al repository.
 - `KOKORO_VS_PAOLA_LISTENING_NOTES.md` — first lab-only listening notes comparing Kokoro / if_sara and Piper / Paola.
 - `SPOKEN_SEGMENT_COMPOSITION.md` — lab-only notes for splitting Nora answers into short spoken segments with controlled pauses.
+- `SPOKEN_AB_SEGMENT_TESTS.md` — lab-only A/B phrase pack comparing raw, spoken-optimized, and pause-segmented Nora text.
 
 Regole stabili:
 
