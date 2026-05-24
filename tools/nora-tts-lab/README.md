@@ -56,6 +56,7 @@ Guide disponibili:
 - `PIPER_LOCAL_SMOKE_TEST.md` — controlli pratici per verificare Piper locale senza toccare runtime o produzione.
 - `VOICE_QUALITY_NOTES.md` — frasi e criteri per valutare pronuncia italiana, tono operativo e qualità della voce locale.
 - `ITALIAN_SAMPLE_PHRASES.md` — frasi operative italiane pronte per testare pronuncia, numeri, orari, tono e casi reali da ristorante.
+- `SPOKEN_TEXT_NORMALIZATION.md` — regole per trasformare testo da chat/schermata in testo più naturale da leggere a voce.
 
 Regole stabili:
 
