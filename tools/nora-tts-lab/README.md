@@ -54,6 +54,7 @@ Guide disponibili:
 - `SETUP_GUIDE.md` — configurazione generale del laboratorio voce locale.
 - `PIPER_LOCAL_SETUP.md` — perimetro sicuro per usare Piper locale e gestire gli asset voce fuori dal repository.
 - `PIPER_LOCAL_SMOKE_TEST.md` — controlli pratici per verificare Piper locale senza toccare runtime o produzione.
+- `VOICE_QUALITY_NOTES.md` — frasi e criteri per valutare pronuncia italiana, tono operativo e qualità della voce locale.
 
 Regole stabili:
 
