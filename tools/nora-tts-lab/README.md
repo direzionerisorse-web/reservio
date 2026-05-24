@@ -66,7 +66,7 @@ Guide disponibili:
 - `SPOKEN_AB_SEGMENT_TESTS.md` — lab-only A/B phrase pack comparing raw, spoken-optimized, and pause-segmented Nora text.
 - `LOCAL_AUDIO_TEST_MATRIX.md` — lab-only matrix for tracking local audio tests by provider, voice, phrase version, output file, notes, and score.
 - `EXTERNAL_AB_GENERATION_CHECKLIST.md` — checklist solo laboratorio per generare campioni audio A/B fuori dal repository senza committare output o asset.
-- `LOCAL_AB_LISTENING_RESULTS.md` — template solo laboratorio per registrare risultati reali di ascolto A/B senza committare audio o asset.
+- `LOCAL_AB_LISTENING_RESULTS.md` — risultati reali del primo mini batch A/B Paola/Kokoro e template per futuri ascolti, senza audio o asset nel repository.
 
 Regole stabili:
 
