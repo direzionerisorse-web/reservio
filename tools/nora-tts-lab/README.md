@@ -62,6 +62,7 @@ Guide disponibili:
 - `FEMALE_VOICE_ALTERNATIVES.md` — note su Paola, alternative femminili, criteri di licenza e valutazione futura di Kokoro come candidato locale.
 - `KOKORO_LOCAL_SANDBOX.md` — perimetro sicuro per valutare Kokoro in una sandbox Python esterna al repository.
 - `KOKORO_VS_PAOLA_LISTENING_NOTES.md` — first lab-only listening notes comparing Kokoro / if_sara and Piper / Paola.
+- `SPOKEN_SEGMENT_COMPOSITION.md` — lab-only notes for splitting Nora answers into short spoken segments with controlled pauses.
 
 Regole stabili:
 
