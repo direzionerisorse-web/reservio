@@ -40,3 +40,28 @@ Lint mirato:
 
 ```bash
 npm run nora:tts:lint
+
+---
+
+## Guide operative locali
+
+Il laboratorio voce di Nora è pensato solo per test locali controllati.
+
+Non abilita la voce in produzione e non collega Nora a clienti, WhatsApp, telefonate, widget pubblico o assistant_v7.
+
+Guide disponibili:
+
+- `SETUP_GUIDE.md` — configurazione generale del laboratorio voce locale.
+- `PIPER_LOCAL_SETUP.md` — perimetro sicuro per usare Piper locale e gestire gli asset voce fuori dal repository.
+- `PIPER_LOCAL_SMOKE_TEST.md` — controlli pratici per verificare Piper locale senza toccare runtime o produzione.
+
+Regole stabili:
+
+- provider disattivato di default;
+- nessun asset audio o modello voce nel repository;
+- nessun segreto committato;
+- nessun collegamento al runtime;
+- nessun collegamento ad assistant_v7;
+- nessun collegamento al widget pubblico;
+- nessun collegamento a WhatsApp o telefonate;
+- fail-closed sempre.
