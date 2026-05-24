@@ -65,6 +65,7 @@ Guide disponibili:
 - `SPOKEN_SEGMENT_COMPOSITION.md` — lab-only notes for splitting Nora answers into short spoken segments with controlled pauses.
 - `SPOKEN_AB_SEGMENT_TESTS.md` — lab-only A/B phrase pack comparing raw, spoken-optimized, and pause-segmented Nora text.
 - `LOCAL_AUDIO_TEST_MATRIX.md` — lab-only matrix for tracking local audio tests by provider, voice, phrase version, output file, notes, and score.
+- `EXTERNAL_AB_GENERATION_CHECKLIST.md` — checklist solo laboratorio per generare campioni audio A/B fuori dal repository senza committare output o asset.
 
 Regole stabili:
 
