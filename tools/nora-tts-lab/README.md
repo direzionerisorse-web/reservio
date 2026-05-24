@@ -68,6 +68,7 @@ Guide disponibili:
 - `EXTERNAL_AB_GENERATION_CHECKLIST.md` — checklist solo laboratorio per generare campioni audio A/B fuori dal repository senza committare output o asset.
 - `LOCAL_AB_LISTENING_RESULTS.md` — risultati reali del primo mini batch A/B Paola/Kokoro e template per futuri ascolti, senza audio o asset nel repository.
 - [Note ricerca terza voce candidata](./THIRD_VOICE_CANDIDATE_SEARCH_NOTES.md) — note solo laboratorio per cercare una terza voce/provider candidata dopo i test Piper/Paola e Kokoro/if_sara.
+- [Registro candidati voce Nora](./VOICE_CANDIDATE_REGISTER.md) — registro solo laboratorio per tracciare provider, voce, licenza, confini dati, stato e prossima azione dei candidati voce.
 
 Regole stabili:
 
