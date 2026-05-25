@@ -7,11 +7,18 @@ Runtime: non approvato
 Produzione: non approvata  
 Default: disabilitato  
 Ultimo aggiornamento: 2026-05-25  
-Ultimo commit noto prima dello step: `d51a9cd docs(nora): add local voice candidate decision matrix`
+Ultimo commit noto al riallineamento Codex: `b8d40b3 docs(nora): record aurora first listening result`
 
 ## Scopo
 
 Questo documento è lo snapshot canonico aggiornato del laboratorio voce Nora dopo gli step 32, 33 e 34.
+
+Aggiornamento Codex 2026-05-25:
+
+- i file di passaggio esterni ricevuti contengono snapshot storici coerenti ma non tutti aggiornati allo stato reale del repository;
+- il repository reale contiene gia i passi successivi fino alla ricerca e al primo ascolto di Aurora;
+- questo documento resta lo snapshot canonico compatto, mentre `README.md` indicizza i documenti operativi completi del laboratorio;
+- prima di qualunque nuovo step Voice Lab va verificato sempre `git status`, `git log -1 --oneline` e lo stato reale di `tools/nora-tts-lab`.
 
 Serve per dare continuità a:
 
@@ -66,6 +73,33 @@ Regole invarianti:
 - nessuna imitazione di voce reale.
 
 ## Stato recente consolidato
+
+### Aggiornamento Aurora
+
+Commit recenti rilevati nel repository reale:
+
+- `70b171a docs(nora): add voice lab candidate watchlist`;
+- `8ef0e40 docs(nora): register aurora piper candidate`;
+- `7a51e54 docs(nora): add aurora local asset setup plan`;
+- `b8d40b3 docs(nora): record aurora first listening result`.
+
+File consolidati:
+
+- `tools/nora-tts-lab/VOICE_LAB_CANDIDATE_WATCHLIST.md`;
+- `tools/nora-tts-lab/AURORA_PIPER_CANDIDATE_NOTE.md`;
+- `tools/nora-tts-lab/AURORA_LOCAL_ASSET_SETUP_PLAN.md`;
+- `tools/nora-tts-lab/AURORA_FIRST_LISTENING_RESULT.md`;
+- `tools/nora-tts-lab/README.md`.
+
+Decisione:
+
+- Aurora e stata verificata solo come candidata di laboratorio;
+- gli asset e l'audio restano fuori repository;
+- il primo ascolto la valuta comprensibile ma troppo rilassata;
+- Aurora non e adatta a Nora operativa;
+- Aurora non e runtime;
+- Aurora non e produzione;
+- Aurora resta solo confronto di laboratorio.
 
 ### Step 32
 
@@ -218,8 +252,33 @@ Motivo:
 
 Decisione canonica:
 
+- non promuovere;
+- mantenere solo come riferimento comparativo di laboratorio.
 - non investire oltre come candidato forte;
 - mantenere solo come confronto lab.
+
+### Aurora / kirys79 piper_italiano
+
+Stato:
+
+- candidata ascoltata solo in laboratorio esterno;
+- non runtime;
+- non produzione;
+- non voce finale.
+
+Motivo:
+
+- comprensibile;
+- licenza indicata `cc-by-4.0` da ricontrollare prima di qualunque uso oltre laboratorio;
+- compatibile con il ramo Piper;
+- primo ascolto percepito troppo rilassato;
+- energia operativa insufficiente per Nora.
+
+Decisione canonica:
+
+- non promuovere;
+- mantenere solo come confronto di laboratorio;
+- nessun collegamento ad assistant_v7, widget, telefonia, WhatsApp o produzione.
 
 ### MaryTTS
 

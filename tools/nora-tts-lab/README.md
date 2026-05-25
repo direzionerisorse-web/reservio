@@ -84,6 +84,8 @@ Guide disponibili:
 - [Prompt pack continuità Nora Voice Lab](./VOICE_LAB_CONTINUATION_PROMPT_PACK.md) — prompt canonico per nuove chat e blocco sintetico per Codex, con stato candidati, ultimo commit noto, regole stabili e perimetro docs-only.
 - [Watchlist candidati voce Nora Voice Lab](./VOICE_LAB_CANDIDATE_WATCHLIST.md) — watchlist leggera dei candidati futuri da osservare, con criteri di riapertura, esclusioni e prossima fase di ricerca web governata.
 - [Nota candidata Aurora Piper](./AURORA_PIPER_CANDIDATE_NOTE.md) — registrazione solo laboratorio della voce Aurora da `kirys79/piper_italiano`, candidata prioritaria da verificare fuori repo prima di qualunque test pratico.
+- [Piano asset locali Aurora](./AURORA_LOCAL_ASSET_SETUP_PLAN.md) — piano solo laboratorio per eventuali asset Aurora fuori repository, senza download o runtime autorizzati dal documento.
+- [Primo ascolto Aurora](./AURORA_FIRST_LISTENING_RESULT.md) — esito del primo ascolto locale esterno: comprensibile ma troppo rilassata, non adatta a Nora operativa, non runtime e non produzione.
 
 Regole stabili:
 

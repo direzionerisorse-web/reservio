@@ -109,6 +109,7 @@
 - Regola anti-micro-step: per Nora operativa preferire pacchetti completi di azioni coerenti, con perimetro chiaro e documentazione canonica, invece di una singola frase/azione per volta.
 - Briefing command center: Nora legge servizio reale e briefing scritto/dettato a voce, costruisce rischi, consegne reparto e, se richiesto, prepara una bozza di ordine di servizio da salvare dopo conferma.
 - Regola briefing: una registrazione vocale non deve restare trascrizione passiva; deve diventare piano operativo, lista per staff, ordini reparto e memoria breve del servizio.
+- Nora Voice / Local TTS Lab: area canonica separata in `tools/nora-tts-lab/README.md` e `tools/nora-tts-lab/VOICE_LAB_CANONICAL_STATUS_SNAPSHOT.md`. Resta solo laboratorio: nessun runtime, nessuna produzione, nessun collegamento ad assistant_v7, widget, WhatsApp, telefonia, DB o clienti reali. Stato ultimo noto: Paola baseline tecnica non finale, Kokoro/if_sara non adatta, Aurora comprensibile ma troppo rilassata e non adatta a Nora operativa.
 
 ## WePAX AI Guardians
 - Questi guardiani sono lenti obbligatorie di revisione per ogni patch, refactor o nuova funzione WePAX. Non sono slogan: devono guidare il comportamento operativo di Codex.
