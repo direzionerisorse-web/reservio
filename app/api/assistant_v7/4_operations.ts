@@ -82,6 +82,7 @@ import { handleMenuItemsArchiveReadReply } from "./assistant_menu_items_archive_
 import { handleMenuPrepareActionReply } from "./assistant_menu_prepare_actions";
 import { handleMenuReorderBridgeReply } from "./assistant_menu_reorder_bridge";
 import { handleScheduledReminderReply } from "./assistant_scheduled_reminders";
+import { handleNoraAgenticGoalsReply } from "./assistant_nora_agentic_goals";
 import { handleServiceBriefingCommandCenterReply } from "./assistant_service_briefing_command_center";
 import { handleServiceOrderPrepareActionReply } from "./assistant_service_order_prepare_actions";
 import { handleFrontofficeAutonomyReply } from "./assistant_frontoffice_autonomy";
@@ -4122,6 +4123,56 @@ export async function runAssistantOperatorV7(
             ? serviceOrderPrepareActionReply.flowData.operatingContextStep
             : 3,
         data: serviceOrderPrepareActionReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const noraAgenticGoalReply = await handleNoraAgenticGoalsReply({
+    message: normalizedUserMessage,
+    activeFlowData: activeOperatingContextData,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (noraAgenticGoalReply) {
+    const reply = buildReply(
+      noraAgenticGoalReply.answer,
+      noraAgenticGoalReply.action || { type: "none" },
+      {
+        intent: localParsed,
+        ...noraAgenticGoalReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof noraAgenticGoalReply.flowData.operatingContextStep === "number"
+              ? noraAgenticGoalReply.flowData.operatingContextStep
+              : 3,
+          data: noraAgenticGoalReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof noraAgenticGoalReply.flowData.operatingContextStep === "number"
+            ? noraAgenticGoalReply.flowData.operatingContextStep
+            : 3,
+        data: noraAgenticGoalReply.flowData,
       },
       effective.restaurantId ?? null,
       effective.sessionId ?? null,

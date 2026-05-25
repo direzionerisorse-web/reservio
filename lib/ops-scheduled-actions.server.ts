@@ -47,6 +47,11 @@ function clampLimit(value: unknown) {
   return Math.max(1, Math.min(100, Math.floor(n)));
 }
 
+function safeNumber(value: unknown, fallback: number) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 function normalizeRestoreFields(value: unknown) {
   if (!isPlainObject(value)) return null;
   const allowed = new Set(["price_label", "price_amount", "status", "availability_status"]);
@@ -82,6 +87,30 @@ function buildReminderDedupKey(args: {
     safeStr(args.title, 140).toLowerCase(),
     safeStr(args.body, 220).toLowerCase(),
   ].join("|");
+}
+
+function buildGoalDedupKey(args: {
+  restaurantId: string;
+  runAt: string;
+  title: string;
+  objective: string;
+}) {
+  return [
+    "nora_goal_check_v1",
+    args.restaurantId,
+    safeStr(args.runAt, 40).slice(0, 16),
+    safeStr(args.title, 140).toLowerCase(),
+    safeStr(args.objective, 260).toLowerCase(),
+  ].join("|");
+}
+
+function nextGoalRunAt(runAt: string, recurrence: string) {
+  const base = new Date(runAt);
+  if (Number.isNaN(base.getTime())) return "";
+  if (recurrence === "daily") base.setDate(base.getDate() + 1);
+  else if (recurrence === "weekly") base.setDate(base.getDate() + 7);
+  else return "";
+  return base.toISOString();
 }
 
 function getEnvAny(names: string[]) {
@@ -552,6 +581,190 @@ async function runReminderCreate(args: {
   };
 }
 
+async function runNoraGoalCheck(args: {
+  db: AnyDb;
+  job: Record<string, unknown>;
+  dryRun: boolean;
+}) {
+  const restaurantId = safeStr(args.job.restaurant_id, 120);
+  const payload = isPlainObject(args.job.payload) ? args.job.payload : {};
+  const title = safeStr(payload.title, 180) || "Controllo Nora";
+  const objective = safeStr(payload.objective || payload.body, 1200);
+  const category = safeStr(payload.category, 80) || "operations";
+  const triggerKind = safeStr(payload.triggerKind, 120) || "operational_check";
+  const recurrence = safeStr(payload.recurrence, 40) || "once";
+  const runAt = safeStr(args.job.run_at, 80) || new Date().toISOString();
+  const occurrenceCount = Math.max(0, safeNumber(payload.occurrenceCount, 0));
+  const maxOccurrences = Math.max(1, Math.min(400, safeNumber(payload.maxOccurrences, 180)));
+  const dedupKey = safeStr(payload.dedupKey, 260) || buildGoalDedupKey({
+    restaurantId,
+    runAt,
+    title,
+    objective,
+  });
+
+  if (!restaurantId || !objective) {
+    throw new Error("invalid_nora_goal_payload");
+  }
+
+  const body = [
+    objective,
+    "",
+    "Nora ha eseguito il controllo programmato in modo interno.",
+    "Se serve un'azione verso clienti, staff, prezzi, allergeni, pubblicazione o cancellazioni, serve conferma del ristoratore.",
+  ].join("\n").trim();
+
+  const nextRunAt =
+    recurrence === "daily" || recurrence === "weekly"
+      ? nextGoalRunAt(runAt, recurrence)
+      : "";
+  const shouldReschedule =
+    Boolean(nextRunAt) && occurrenceCount + 1 < maxOccurrences;
+
+  if (args.dryRun) {
+    return {
+      dryRun: true,
+      title,
+      objective,
+      category,
+      triggerKind,
+      recurrence,
+      nextRunAt: shouldReschedule ? nextRunAt : null,
+    };
+  }
+
+  const memoryJob = await args.db
+    .from("ops_memory_jobs")
+    .insert({
+      restaurant_id: restaurantId,
+      source_type: "ops.nora_agentic_goal",
+      source_ref: safeStr(args.job.id, 120) || dedupKey,
+      status: "queued",
+    })
+    .select("id")
+    .single();
+
+  if (memoryJob.error || !memoryJob.data?.id) {
+    throw new Error(memoryJob.error?.message || "nora_goal_memory_job_failed");
+  }
+
+  const memoryInsert = await args.db
+    .from("ops_memory_items")
+    .insert({
+      restaurant_id: restaurantId,
+      source_job_id: memoryJob.data.id,
+      kind: "nora_operational_reminder",
+      category,
+      source: "nora",
+      visibility: "ops",
+      scope: "restaurant",
+      service_date: isoDateOnly(runAt),
+      event_time: runAt,
+      title,
+      summary: objective,
+      details: body,
+      entity_type: "nora_agentic_goal",
+      entity_id: safeStr(args.job.id, 120) || null,
+      entity_label: title,
+      confidence: 0.9,
+      importance: safeNumber(payload.importance, 4),
+      redaction_level: 0,
+      dedup_key: dedupKey,
+      evidence: {
+        source: "ops_scheduled_actions",
+        scheduled_action_id: safeStr(args.job.id, 120),
+        action_type: "nora.goal.check.v1",
+        category,
+        trigger_kind: triggerKind,
+        recurrence,
+        occurrence_count: occurrenceCount + 1,
+        status: "requires_owner_review",
+      },
+    })
+    .select("id")
+    .single();
+
+  if (memoryInsert.error || !memoryInsert.data?.id) {
+    throw new Error(memoryInsert.error?.message || "nora_goal_memory_insert_failed");
+  }
+
+  const notificationInsert = await args.db
+    .from("ops_director_notifications")
+    .insert({
+      restaurant_id: restaurantId,
+      channel: "in_app",
+      status: "queued",
+      priority: safeNumber(payload.priority, 3),
+      title,
+      body,
+      message: body,
+      dedup_key: `${dedupKey}|notification`,
+      payload: {
+        source: "ops_scheduled_actions",
+        scheduled_action_id: safeStr(args.job.id, 120),
+        memory_item_id: memoryInsert.data.id,
+        action_type: "nora.goal.check.v1",
+        category,
+        trigger_kind: triggerKind,
+        recurrence,
+        requires_owner_review: true,
+      },
+    })
+    .select("id")
+    .single();
+
+  if (notificationInsert.error) {
+    throw new Error(notificationInsert.error.message || "nora_goal_notification_failed");
+  }
+
+  let nextScheduledActionId: string | null = null;
+  if (shouldReschedule) {
+    const nextPayload = {
+      ...payload,
+      occurrenceCount: occurrenceCount + 1,
+      previousScheduledActionId: safeStr(args.job.id, 120),
+    };
+    const nextIdempotency = [
+      "nora_goal_v1",
+      restaurantId,
+      recurrence,
+      triggerKind,
+      nextRunAt.slice(0, 16),
+      objective.toLowerCase(),
+    ].join("|");
+
+    const next = await args.db
+      .from("ops_scheduled_actions")
+      .insert({
+        restaurant_id: restaurantId,
+        action_type: "nora.goal.check.v1",
+        status: "queued",
+        run_at: nextRunAt,
+        payload: nextPayload,
+        source_module: "nora",
+        source_entity_type: "nora_agentic_goal",
+        source_entity_id: safeStr(args.job.id, 120) || null,
+        idempotency_key: nextIdempotency,
+        max_attempts: 3,
+      })
+      .select("id")
+      .single();
+
+    if (!next.error && next.data?.id) {
+      nextScheduledActionId = safeStr(next.data.id, 120);
+    }
+  }
+
+  return {
+    goalMemoryItemId: memoryInsert.data.id,
+    notificationId: safeStr(notificationInsert.data?.id, 120) || null,
+    recurrence,
+    nextRunAt: shouldReschedule ? nextRunAt : null,
+    nextScheduledActionId,
+    requiresOwnerReview: true,
+  };
+}
+
 async function runOneScheduledAction(args: {
   db: AnyDb;
   job: Record<string, unknown>;
@@ -564,6 +777,10 @@ async function runOneScheduledAction(args: {
 
   if (actionType === "reminder.create.v1") {
     return runReminderCreate(args);
+  }
+
+  if (actionType === "nora.goal.check.v1") {
+    return runNoraGoalCheck(args);
   }
 
   throw new Error(`unsupported_action_type:${actionType || "unknown"}`);

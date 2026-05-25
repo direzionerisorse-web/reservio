@@ -2297,3 +2297,36 @@ Step serio aperto in `N.labor.rules.1`:
 - tenant-safety tramite `restaurant_id` obbligatorio su letture e scritture esistenti;
 - se manca locale attivo o salvataggio reale, Nora non dichiara l'azione fatta.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+## Nota Operativa 2026-05-25 - Nora Goals, Triggers & Background Work Foundation
+- Step chiuso localmente: `N.nora.agentic-goals.1`.
+- Obiettivo: dare a Nora una prima base reale per lavorare in background con obiettivi visibili, senza creare una tabella parallela e senza azioni nascoste.
+- Base riusata:
+- `ops_scheduled_actions`;
+- route protetta `/api/jobs/scheduled-actions/run`;
+- `ops_memory_items`;
+- `ops_director_notifications`.
+- Nuovo helper:
+- `app/api/assistant_v7/assistant_nora_agentic_goals.ts`
+- File aggiornati:
+- `app/api/assistant_v7/4_operations.ts`
+- `lib/ops-scheduled-actions.server.ts`
+- `docs/ops-scheduled-actions-v1.md`
+- Comportamento nuovo:
+- Nora riconosce richieste come `ogni giorno alle 16 controlla il servizio serale`, `ogni mattina controlla tavoli critici`, `ogni lunedi fammi il punto sui riordini`;
+- prepara un controllo programmato con obiettivo, area, tipo controllo, ricorrenza, orario, autonomia e visibilita;
+- salva solo dopo conferma del ristoratore;
+- usa `action_type=nora.goal.check.v1` dentro `ops_scheduled_actions`;
+- alla scadenza il job crea memoria operativa `nora_operational_reminder` e notifica interna Director/Nora;
+- i goal ricorrenti si riprogrammano con idempotenza e limite massimo;
+- Nora puo leggere lo stato dei controlli automatici programmati.
+- Guardrail:
+- `restaurant_id` obbligatorio;
+- nessun goal nascosto: il goal e riga visibile in `ops_scheduled_actions`;
+- niente invii esterni;
+- niente azioni cliente/pubbliche;
+- niente prezzi, allergeni, disponibilita cliente, pubblicazioni, cancellazioni o azioni irreversibili senza conferma;
+- se il salvataggio fallisce, Nora non dice che il controllo e programmato;
+- se il job fallisce, resta `failed` e non viene dichiarato completato.
+- Nessuna migration o package aggiunti.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

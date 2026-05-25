@@ -112,6 +112,34 @@ Se il ristoratore chiede la prossima mossa, Nora propone un punto da cui partire
 
 Questa sintesi non dichiara chiuso un punto se manca una chiusura reale: lo presenta come presidio operativo da verificare.
 
+`nora.goal.check.v1`
+
+Crea un controllo Nora programmato, visibile e tenant-safe.
+
+Uso iniziale:
+- "Nora, ogni giorno alle 16 controlla il servizio serale e avvisami se manca qualcosa";
+- "Nora, ogni mattina controlla se ci sono tavoli critici o prenotazioni senza note";
+- "Nora, ogni lunedi fammi il punto sui riordini";
+- "Nora, domani alle 9 controlla lo staff";
+- "Nora, che controlli automatici stai seguendo?".
+
+Dopo conferma, Nora:
+1. salva una scheduled action con `action_type=nora.goal.check.v1`;
+2. mantiene nel payload obiettivo, area, tipo controllo, ricorrenza, autonomia e visibilita owner-facing;
+3. alla scadenza il job crea una memoria operativa `nora_operational_reminder`;
+4. crea una notifica interna in `ops_director_notifications`;
+5. se il goal e ricorrente, programma la prossima esecuzione con idempotenza e limite massimo.
+
+In V1 il goal non invia messaggi esterni e non applica azioni sensibili.
+Nora controlla, prepara o segnala: prezzi, allergeni, disponibilita cliente, pubblicazioni, invii esterni, cancellazioni e azioni irreversibili restano da confermare.
+
+Stati leggibili:
+- `queued`: controllo programmato;
+- `running`: job in lavorazione;
+- `done`: controllo eseguito e riportato a Nora/Director;
+- `failed`: controllo non riuscito;
+- `cancelled`: controllo annullato.
+
 Quando il ristoratore chiede di annullare un promemoria:
 - Nora lavora solo sui promemoria `queued` del ristorante attivo;
 - se la richiesta individua un solo promemoria, imposta `status=cancelled`;
@@ -125,6 +153,7 @@ Lo scheduler decide cosa deve accadere e quando. Il canale decide come il ristor
 Canali attivi in V1:
 - `in_app`: promemoria interno WePAX/Director/Nora.
 - `telegram`: promemoria Telegram reale quando il ristorante ha un chat id configurato e il server ha il bot token.
+- `nora.goal.check.v1` usa solo `in_app` in questa fase.
 
 Canali futuri:
 - `web_push`: notifica browser/app;

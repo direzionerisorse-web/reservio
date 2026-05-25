@@ -2099,6 +2099,32 @@ Nota Nora Operations Command Suite V1 del 2026-05-25:
 - gli ordini gia aperti entrano nel quadro del servizio, cosi Nora non tratta il turno come se non esistessero consegne precedenti;
 - le proposte restano preparate finche il ristoratore conferma; il salvataggio ordine viene dichiarato solo dopo write reale.
 - Nessuna migration, nessun package, nessun invio cliente/staff, nessuna azione pubblica.
+
+Nota Nora Goals, Triggers & Background Work Foundation del 2026-05-25:
+- Step chiuso localmente: `N.nora.agentic-goals.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_agentic_goals.ts`
+- File modificati:
+- `app/api/assistant_v7/4_operations.ts`
+- `lib/ops-scheduled-actions.server.ts`
+- `docs/ops-scheduled-actions-v1.md`
+- `docs/nora-operational-master.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/cosa-fa-il-sistema.md`
+- Comportamento nuovo:
+- Nora intercetta controlli ricorrenti o futuri come `ogni giorno alle 16 controlla il servizio serale`, `ogni mattina controlla prenotazioni senza note`, `ogni lunedi fammi il punto sui riordini`;
+- prepara un goal owner-visible con obiettivo, area, tipo controllo, orario, ricorrenza e autonomia;
+- salva solo dopo conferma in `ops_scheduled_actions` con `action_type=nora.goal.check.v1`;
+- il worker protetto esegue il goal alla scadenza, crea memoria operativa `nora_operational_reminder` e notifica interna `ops_director_notifications`;
+- se il goal e ricorrente, programma la prossima esecuzione con idempotenza e limite massimo;
+- Nora puo rispondere su quali controlli automatici sono programmati.
+- Guardrail:
+- nessun goal nascosto;
+- nessun invio esterno;
+- nessuna azione pubblica/cliente;
+- prezzo, allergeni, disponibilita cliente, pubblicazione, cancellazioni e azioni irreversibili restano da confermare;
+- se salvataggio o job falliscono, Nora non dichiara il goal salvato o completato.
+- Nessuna migration, nessun package.
 - Estende `ops_memory_items_kind_check` ai kind `nora_style_preference`, `nora_local_preference`, `nora_procedure_preference`, `nora_forbidden_phrase` e conserva i kind memoria gia usati dal runtime.
 - Guardrail:
 - se manca tenant o Supabase, o il DB rifiuta il kind, il salvataggio resta spento e Nora non dice "me lo ricordero";
