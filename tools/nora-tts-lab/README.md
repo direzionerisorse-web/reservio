@@ -83,6 +83,7 @@ Guide disponibili:
 - [Snapshot canonico stato Nora Voice Lab](./VOICE_LAB_CANONICAL_STATUS_SNAPSHOT.md) — snapshot solo laboratorio dopo gli step 32, 33 e 34, con stato candidati, commit noti, regole stabili e prossima direzione.
 - [Prompt pack continuità Nora Voice Lab](./VOICE_LAB_CONTINUATION_PROMPT_PACK.md) — prompt canonico per nuove chat e blocco sintetico per Codex, con stato candidati, ultimo commit noto, regole stabili e perimetro docs-only.
 - [Watchlist candidati voce Nora Voice Lab](./VOICE_LAB_CANDIDATE_WATCHLIST.md) — watchlist leggera dei candidati futuri da osservare, con criteri di riapertura, esclusioni e prossima fase di ricerca web governata.
+- [Nota candidata Aurora Piper](./AURORA_PIPER_CANDIDATE_NOTE.md) — registrazione solo laboratorio della voce Aurora da `kirys79/piper_italiano`, candidata prioritaria da verificare fuori repo prima di qualunque test pratico.
 
 Regole stabili:
 
