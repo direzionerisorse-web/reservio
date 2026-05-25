@@ -3,6 +3,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import type { NoraPersistentOperationalDecision } from "./assistant_persistent_operational_decision";
 import type { NoraPersistentOperationalMemoryCandidate } from "./assistant_persistent_operational_memory_candidate";
 import type { NoraTemporalOperationalIntelligence } from "./assistant_temporal_operational_intelligence";
+import type { NoraCorrectionCapture } from "./assistant_nora_correction_capture";
 
 type OpsMemoryJobInsert =
   Database["public"]["Tables"]["ops_memory_jobs"]["Insert"];
@@ -25,6 +26,12 @@ export type NoraPersistentOperationalMemoryWriteResult = {
   verifiedTitle: string | null;
   warning: string | null;
 };
+
+export type NoraCorrectionCaptureMemoryWriteResult =
+  NoraPersistentOperationalMemoryWriteResult & {
+    classification: NoraCorrectionCapture["classification"] | null;
+    decision: NoraCorrectionCapture["decision"] | null;
+  };
 
 export type NoraPersistentOperationalMemoryUserConfirmationAudit = {
   contract:
@@ -218,6 +225,19 @@ function buildDedupKey(args: {
   ].join("|");
 }
 
+function buildCorrectionDedupKey(args: {
+  restaurantId: string;
+  capture: NoraCorrectionCapture;
+}) {
+  return [
+    "nora_correction_capture_v1",
+    args.restaurantId,
+    args.capture.memoryKind || "none",
+    args.capture.classification,
+    normalizeDedupPart(args.capture.summary, 220),
+  ].join("|");
+}
+
 async function enqueueNoraMemoryJob(args: {
   admin: ReturnType<typeof sbAdminOrNull>;
   restaurantId: string;
@@ -244,6 +264,38 @@ async function enqueueNoraMemoryJob(args: {
 
   const jobId = compactText(data?.id, 120);
   if (!jobId) throw new Error("memory_job_enqueue_failed: missing_job_id");
+
+  return jobId;
+}
+
+async function enqueueNoraCorrectionMemoryJob(args: {
+  admin: ReturnType<typeof sbAdminOrNull>;
+  restaurantId: string;
+  sourceRef: string;
+}) {
+  if (!args.admin) throw new Error("missing_supabase_admin");
+
+  const payload: OpsMemoryJobInsert = {
+    restaurant_id: args.restaurantId,
+    source_type: "nora.user_correction_preference",
+    source_ref: args.sourceRef,
+    status: "queued",
+  };
+
+  const { data, error } = await args.admin
+    .from("ops_memory_jobs")
+    .insert(payload)
+    .select("id")
+    .single();
+
+  if (error) {
+    throw new Error(`correction_memory_job_enqueue_failed: ${error.message}`);
+  }
+
+  const jobId = compactText(data?.id, 120);
+  if (!jobId) {
+    throw new Error("correction_memory_job_enqueue_failed: missing_job_id");
+  }
 
   return jobId;
 }
@@ -468,6 +520,223 @@ export async function writeNoraPersistentOperationalMemoryCandidateSoft(args: {
       err instanceof Error ? err.message : "persistent_memory_write_failed";
     console.warn("[nora persistent memory] write failed", warning);
     return emptyWriteResult("write_failed", {
+      attempted: true,
+      dedupKey,
+      warning,
+    });
+  }
+}
+
+function correctionEmptyWriteResult(
+  reason: string,
+  capture?: NoraCorrectionCapture | null,
+  extra?: Partial<NoraPersistentOperationalMemoryWriteResult>,
+): NoraCorrectionCaptureMemoryWriteResult {
+  return {
+    ...emptyWriteResult(reason, extra),
+    classification: capture?.classification || null,
+    decision: capture?.decision || null,
+  };
+}
+
+function correctionConfidenceScore(confidence: NoraCorrectionCapture["confidence"]) {
+  if (confidence === "high") return 0.9;
+  if (confidence === "medium") return 0.68;
+  if (confidence === "low") return 0.45;
+  return null;
+}
+
+function correctionImportanceScore(
+  classification: NoraCorrectionCapture["classification"],
+) {
+  if (classification === "forbidden_phrase") return 5;
+  if (
+    classification === "procedure_preference" ||
+    classification === "event_flow_rule" ||
+    classification === "customer_reply_standard"
+  ) {
+    return 4;
+  }
+  return 3;
+}
+
+export function buildNoraCorrectionCaptureConfirmationLine(args: {
+  write: NoraCorrectionCaptureMemoryWriteResult;
+  capture: NoraCorrectionCapture;
+}) {
+  if (!args.write.saved || !args.write.verified) return null;
+
+  switch (args.capture.memoryKind) {
+    case "nora_forbidden_phrase":
+      return "Ricevuto. L'ho salvato tra le frasi e i modi da evitare per questo locale.";
+    case "nora_procedure_preference":
+      return "Ricevuto. L'ho salvato come preferenza di procedura del locale.";
+    case "nora_local_preference":
+      return "Ricevuto. L'ho salvato come preferenza del locale.";
+    case "nora_style_preference":
+    default:
+      return "Ricevuto. L'ho salvato come preferenza di stile per Nora in questo locale.";
+  }
+}
+
+export async function writeNoraCorrectionCaptureMemorySoft(args: {
+  restaurantId?: string | null;
+  sessionId?: string | null;
+  userMessage?: string | null;
+  capture: NoraCorrectionCapture;
+}): Promise<NoraCorrectionCaptureMemoryWriteResult> {
+  const restaurantId = compactText(args.restaurantId, 120);
+  const capture = args.capture;
+
+  if (!restaurantId) return correctionEmptyWriteResult("missing_restaurant_id", capture);
+
+  if (!capture.shouldUse) {
+    return correctionEmptyWriteResult(capture.reason || "capture_off", capture);
+  }
+
+  if (capture.decision !== "persistent_candidate") {
+    return correctionEmptyWriteResult(
+      capture.reason || `capture_${capture.decision}`,
+      capture,
+    );
+  }
+
+  if (!capture.memoryKind || !capture.title || !capture.summary) {
+    return correctionEmptyWriteResult("capture_incomplete", capture);
+  }
+
+  if (capture.blockedRegulated) {
+    return correctionEmptyWriteResult("regulated_memory_blocked", capture);
+  }
+
+  const admin = sbAdminOrNull();
+  if (!admin) return correctionEmptyWriteResult("missing_supabase_config", capture);
+
+  const dedupKey = buildCorrectionDedupKey({ restaurantId, capture });
+
+  try {
+    const existing = await admin
+      .from("ops_memory_items")
+      .select("id,source_job_id")
+      .eq("restaurant_id", restaurantId)
+      .eq("dedup_key", dedupKey)
+      .maybeSingle();
+
+    if (existing.error) {
+      throw new Error(
+        `correction_memory_dedupe_lookup_failed: ${existing.error.message}`,
+      );
+    }
+
+    const existingId = compactText(existing.data?.id, 120);
+    if (existingId) {
+      const verification = await verifyNoraMemoryByDedupKey({
+        admin,
+        restaurantId,
+        dedupKey,
+      });
+
+      return {
+        attempted: true,
+        saved: false,
+        skipped: true,
+        reason: "duplicate_dedup_key",
+        duplicate: true,
+        verified: verification.verified,
+        verificationReason: verification.verificationReason,
+        memoryItemId: verification.memoryItemId || existingId,
+        sourceJobId:
+          verification.sourceJobId ||
+          compactText(existing.data?.source_job_id, 120) ||
+          null,
+        dedupKey,
+        verifiedMemoryKind: verification.verifiedMemoryKind,
+        verifiedServiceDate: verification.verifiedServiceDate,
+        verifiedTitle: verification.verifiedTitle,
+        warning: null,
+        classification: capture.classification,
+        decision: capture.decision,
+      };
+    }
+
+    const sourceJobId = await enqueueNoraCorrectionMemoryJob({
+      admin,
+      restaurantId,
+      sourceRef: dedupKey,
+    });
+
+    const evidence: NonNullable<OpsMemoryItemInsert["evidence"]> = {
+      source: "nora",
+      version: 1,
+      status: "approved",
+      memory_family: "nora_user_correction_style_preference",
+      session_id: compactText(args.sessionId, 160) || null,
+      user_message: compactText(args.userMessage, 500) || null,
+      classification: capture.classification,
+      decision: capture.decision,
+      reason: capture.reason,
+      extracted_preference: capture.extractedPreference,
+      blocked_regulated: capture.blockedRegulated,
+      needs_owner_confirmation: capture.needsOwnerConfirmation,
+    };
+
+    const payload: OpsMemoryItemInsert = {
+      restaurant_id: restaurantId,
+      category: "operations",
+      kind: capture.memoryKind,
+      title: capture.title,
+      summary: capture.summary,
+      details: capture.details,
+      source: "nora",
+      source_job_id: sourceJobId,
+      confidence: correctionConfidenceScore(capture.confidence),
+      importance: correctionImportanceScore(capture.classification),
+      visibility: "internal",
+      scope: "restaurant",
+      dedup_key: dedupKey,
+      evidence,
+    };
+
+    const { data, error } = await admin
+      .from("ops_memory_items")
+      .insert(payload)
+      .select("id")
+      .single();
+
+    if (error) {
+      throw new Error(`correction_memory_item_insert_failed: ${error.message}`);
+    }
+
+    const verification = await verifyNoraMemoryByDedupKey({
+      admin,
+      restaurantId,
+      dedupKey,
+    });
+
+    return {
+      attempted: true,
+      saved: true,
+      skipped: false,
+      reason: "saved",
+      duplicate: false,
+      verified: verification.verified,
+      verificationReason: verification.verificationReason,
+      memoryItemId:
+        verification.memoryItemId || compactText(data?.id, 120) || null,
+      sourceJobId,
+      dedupKey,
+      verifiedMemoryKind: verification.verifiedMemoryKind,
+      verifiedServiceDate: verification.verifiedServiceDate,
+      verifiedTitle: verification.verifiedTitle,
+      warning: null,
+      classification: capture.classification,
+      decision: capture.decision,
+    };
+  } catch (err) {
+    const warning =
+      err instanceof Error ? err.message : "correction_memory_write_failed";
+    console.warn("[nora correction memory] write failed", warning);
+    return correctionEmptyWriteResult("write_failed", capture, {
       attempted: true,
       dedupKey,
       warning,

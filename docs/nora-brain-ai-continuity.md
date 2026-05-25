@@ -1543,6 +1543,26 @@ Continuity note Nora Tenant Constitution Conflict Audit 2026-05-07:
 - Nessuna UI, schema, writer automatico conflitti, onboarding, fonti governate o azioni automatiche.
 - Controlli lasciati all'utente.
 
+Continuity note Nora User Correction & Style Preference Capture 2026-05-25:
+- `N.memory.C1` chiuso localmente.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_correction_capture.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_persistent_operational_memory_write.ts`
+- `app/api/assistant_v7/assistant_memory_context.ts`
+- `app/api/assistant_v7/assistant_nora_memory_identity.ts`
+- `app/api/assistant_v7/assistant_nora_memory_governance.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Scopo: catturare in modo governato le correzioni del titolare su tono, stile, frasi da evitare, procedure leggere e preferenze del locale.
+- Classi runtime: tone correction, style preference, local preference, procedure preference, forbidden phrase, customer reply standard, event flow rule, service standard, session note e discard noise.
+- Decisioni memoria: session only, suggested, persistent candidate o discard noise.
+- Scrittura DB: solo candidati chiari e permessi in `ops_memory_items`, con `restaurant_id`, dedupe, `visibility=internal`, `scope=restaurant`, confidence, importance ed `evidence.status=approved`.
+- Migration aggiunta: `supabase/migrations/20260525120000_ops_memory_nora_correction_kinds.sql` estende `ops_memory_items_kind_check` ai kind Nora C1 mantenendo i kind memoria runtime gia presenti.
+- Verita runtime: Nora conferma al ristoratore solo dopo read-after-write/read-after-dedupe riuscito; se la scrittura fallisce, non promette memoria.
+- Recall: `assistant_memory_context.ts` espone blocchi piccoli separati `NORA_STYLE_MEMORY`, `NORA_LOCAL_PREFERENCES`, `NORA_RECENT_CORRECTIONS`.
+- Guardrail: nessuna tabella nuova, nessun salvataggio di normative/privacy/HACCP legale/CCNL/fiscalita/allergeni/prezzi/food cost come regole libere, nessuna autoalimentazione da risposte Nora.
+- Controlli lasciati all'utente.
+
 Continuity note Nora Labor Lane Context Guard 2026-05-07:
 - `N.labor.context_guard.1` chiuso localmente.
 - Nuovo helper vivo:

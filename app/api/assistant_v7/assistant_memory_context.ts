@@ -25,8 +25,14 @@ export type ServiceStartMemorySummary = {
 export type MemoryContextSplit = {
   continuityItems: MemoryContextItem[];
   operationalDayItems: MemoryContextItem[];
+  noraStyleItems: MemoryContextItem[];
+  noraLocalPreferenceItems: MemoryContextItem[];
+  noraRecentCorrectionItems: MemoryContextItem[];
   continuityText: string;
   operationalDayText: string;
+  noraStyleMemoryText: string;
+  noraLocalPreferencesText: string;
+  noraRecentCorrectionsText: string;
 };
 
 export type OperationalDayMemoryRiskPriority = "attention" | "urgent";
@@ -368,6 +374,10 @@ const PERSISTENT_OPERATIONAL_MEMORY_KINDS = [
   "shift_closed",
   "debrief",
   "nora_persistent_operational_decision",
+  "nora_style_preference",
+  "nora_local_preference",
+  "nora_procedure_preference",
+  "nora_forbidden_phrase",
 ];
 
 function sbAdmin() {
@@ -483,6 +493,14 @@ export function normalizeMemoryKindLabel(kind?: string | null) {
       return "Evento";
     case "nora_persistent_operational_decision":
       return "Decisione Nora";
+    case "nora_style_preference":
+      return "Stile Nora";
+    case "nora_local_preference":
+      return "Preferenza locale";
+    case "nora_procedure_preference":
+      return "Procedura locale";
+    case "nora_forbidden_phrase":
+      return "Da evitare";
     case "nora_operational_reminder":
       return "Follow-up Nora";
     default:
@@ -553,8 +571,113 @@ function isContinuityMemoryKind(kind?: string | null) {
     normalized === "shift_closed" ||
     normalized === "haccp_followup" ||
     normalized === "nora_operational_reminder" ||
-    normalized === "nora_persistent_operational_decision"
+    normalized === "nora_persistent_operational_decision" ||
+    isNoraCorrectionMemoryKind(normalized)
   );
+}
+
+function isNoraCorrectionMemoryKind(kind?: string | null) {
+  const normalized = String(kind || "").trim().toLowerCase();
+  return (
+    normalized === "nora_style_preference" ||
+    normalized === "nora_local_preference" ||
+    normalized === "nora_procedure_preference" ||
+    normalized === "nora_forbidden_phrase"
+  );
+}
+
+function getEvidenceStatus(item: MemoryContextItem) {
+  const evidence = asRecord(item.evidence);
+  return safeLower(evidence?.status);
+}
+
+function isApprovedNoraCorrectionMemory(item: MemoryContextItem) {
+  if (!isNoraCorrectionMemoryKind(item.kind)) return false;
+  const status = getEvidenceStatus(item);
+  return !status || status === "approved" || status === "active";
+}
+
+function buildNoraMemorySpecificBlock(args: {
+  title: "NORA_STYLE_MEMORY" | "NORA_LOCAL_PREFERENCES" | "NORA_RECENT_CORRECTIONS";
+  items: MemoryContextItem[];
+  limit: number;
+  instructionLines: string[];
+}) {
+  const items = (args.items || []).filter(isApprovedNoraCorrectionMemory);
+  if (!items.length) return "";
+
+  const lines: string[] = [args.title];
+  const seen = new Set<string>();
+
+  for (const row of items.slice(0, args.limit)) {
+    const label = normalizeMemoryKindLabel(row.kind);
+    const title = normalizeCompactText(row.title);
+    const summary = normalizeCompactText(row.summary) || normalizeCompactText(row.details);
+    const merged =
+      title && summary && safeLower(title) !== safeLower(summary)
+        ? `${title} - ${summary}`
+        : title || summary || "";
+    const clean = normalizeCompactText(merged);
+    if (!clean) continue;
+
+    const dedupeKey = `${label}::${clean}`.toLowerCase();
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    lines.push(`- [${label}] ${clean}`);
+  }
+
+  if (lines.length === 1) return "";
+  lines.push(...args.instructionLines);
+  return lines.join("\n");
+}
+
+export function buildNoraStyleMemoryText(items: MemoryContextItem[]) {
+  return buildNoraMemorySpecificBlock({
+    title: "NORA_STYLE_MEMORY",
+    items: (items || []).filter((item) =>
+      ["nora_style_preference", "nora_forbidden_phrase"].includes(
+        String(item.kind || "").trim().toLowerCase(),
+      ),
+    ),
+    limit: 4,
+    instructionLines: [
+      "USA_QUESTO_CONTESTO",
+      "- Applica queste preferenze al modo in cui Nora parla al ristoratore o prepara testi.",
+      "- Non citarle come debug e non esagerarle se il messaggio attuale richiede altro.",
+    ],
+  });
+}
+
+export function buildNoraLocalPreferencesText(items: MemoryContextItem[]) {
+  return buildNoraMemorySpecificBlock({
+    title: "NORA_LOCAL_PREFERENCES",
+    items: (items || []).filter((item) =>
+      ["nora_local_preference", "nora_procedure_preference"].includes(
+        String(item.kind || "").trim().toLowerCase(),
+      ),
+    ),
+    limit: 4,
+    instructionLines: [
+      "USA_QUESTO_CONTESTO",
+      "- Usalo come preferenza del locale, non come norma generale.",
+      "- Se confligge con dati live, standard approvati o tema regolato, resta prudente e chiedi conferma.",
+    ],
+  });
+}
+
+export function buildNoraRecentCorrectionsText(items: MemoryContextItem[]) {
+  return buildNoraMemorySpecificBlock({
+    title: "NORA_RECENT_CORRECTIONS",
+    items: (items || []).filter((item) =>
+      isNoraCorrectionMemoryKind(item.kind),
+    ),
+    limit: 3,
+    instructionLines: [
+      "USA_QUESTO_CONTESTO",
+      "- Sono correzioni recenti del titolare: usale per non ripetere lo stesso errore di tono o procedura.",
+      "- Non dire che le hai appena salvate se non arrivano dal writer del turno corrente.",
+    ],
+  });
 }
 
 function hasNoraPersistentDecisionMemory(items: MemoryContextItem[]) {
@@ -566,8 +689,10 @@ function hasNoraPersistentDecisionMemory(items: MemoryContextItem[]) {
 }
 
 export function buildMemoryContinuityContextText(items: MemoryContextItem[]) {
-  const continuityItems = (items || []).filter((item) =>
-    isContinuityMemoryKind(item.kind),
+  const continuityItems = (items || []).filter(
+    (item) =>
+      isContinuityMemoryKind(item.kind) &&
+      !isNoraCorrectionMemoryKind(item.kind),
   );
   if (!continuityItems.length) return "";
 
@@ -620,12 +745,47 @@ export function splitMemoryContext(items: MemoryContextItem[]): MemoryContextSpl
   const operationalDayItems = (items || []).filter(
     (item) => !isContinuityMemoryKind(item.kind),
   );
+  const noraStyleItems = continuityItems.filter((item) =>
+    ["nora_style_preference", "nora_forbidden_phrase"].includes(
+      String(item.kind || "").trim().toLowerCase(),
+    ),
+  );
+  const noraLocalPreferenceItems = continuityItems.filter((item) =>
+    ["nora_local_preference", "nora_procedure_preference"].includes(
+      String(item.kind || "").trim().toLowerCase(),
+    ),
+  );
+  const noraRecentCorrectionItems = continuityItems.filter((item) =>
+    isNoraCorrectionMemoryKind(item.kind),
+  );
+
+  const noraStyleMemoryText = buildNoraStyleMemoryText(noraStyleItems);
+  const noraLocalPreferencesText = buildNoraLocalPreferencesText(
+    noraLocalPreferenceItems,
+  );
+  const noraRecentCorrectionsText = buildNoraRecentCorrectionsText(
+    noraRecentCorrectionItems,
+  );
+  const continuityText = [
+    buildMemoryContinuityContextText(continuityItems),
+    noraStyleMemoryText,
+    noraLocalPreferencesText,
+    noraRecentCorrectionsText,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   return {
     continuityItems,
     operationalDayItems,
-    continuityText: buildMemoryContinuityContextText(continuityItems),
+    noraStyleItems,
+    noraLocalPreferenceItems,
+    noraRecentCorrectionItems,
+    continuityText,
     operationalDayText: buildMemoryContextText(operationalDayItems),
+    noraStyleMemoryText,
+    noraLocalPreferencesText,
+    noraRecentCorrectionsText,
   };
 }
 

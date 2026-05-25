@@ -45,6 +45,7 @@ import {
 import {
   buildNoraPersistentOperationalMemoryCandidate,
 } from "./assistant_persistent_operational_memory_candidate";
+import { buildNoraCorrectionCapture } from "./assistant_nora_correction_capture";
 import { buildNoraMemoryIdentity } from "./assistant_nora_memory_identity";
 import {
   buildNoraMemoryIdentityRehearsal,
@@ -83,6 +84,8 @@ import { buildNoraMemoryGovernanceRehearsal } from "./assistant_nora_memory_gove
 import {
   buildNoraPersistentOperationalMemoryConfirmationLine,
   buildNoraPersistentOperationalMemoryUserConfirmationAudit,
+  buildNoraCorrectionCaptureConfirmationLine,
+  writeNoraCorrectionCaptureMemorySoft,
   writeNoraPersistentOperationalMemoryCandidateSoft,
 } from "./assistant_persistent_operational_memory_write";
 
@@ -2682,9 +2685,15 @@ export async function processUserMessageWithGroqBrain(
       decision: persistentOperationalDecision,
       userMessage: normalizedUserMessage,
     });
+  const noraCorrectionCapture = buildNoraCorrectionCapture({
+    restaurantId,
+    userMessage: normalizedUserMessage,
+    uiContext,
+  });
   const noraMemoryIdentity = buildNoraMemoryIdentity({
     domainWorkingMemory: noraDomainWorkingMemory,
     candidate: persistentOperationalMemoryCandidateRaw,
+    correctionCapture: noraCorrectionCapture,
     userMessage: normalizedUserMessage,
   });
   const noraMemoryIdentityRehearsal = buildNoraMemoryIdentityRehearsal({
@@ -2693,6 +2702,7 @@ export async function processUserMessageWithGroqBrain(
   const noraMemoryGovernance = buildNoraMemoryGovernance({
     domainWorkingMemory: noraDomainWorkingMemory,
     memoryIdentity: noraMemoryIdentity,
+    correctionCapture: noraCorrectionCapture,
     candidate: persistentOperationalMemoryCandidateRaw,
   });
   const noraMemoryGovernanceRehearsal =
@@ -2908,6 +2918,7 @@ export async function processUserMessageWithGroqBrain(
     noraKnowledgeAnswerStyleBlock,
     temporalOperationalIntelligence.promptBlock,
     persistentOperationalDecision.promptBlock,
+    noraCorrectionCapture.promptBlock,
     noraMemoryIdentity.promptBlock,
     noraMemoryIdentityRehearsal.promptBlock,
     noraMemoryGovernance.promptBlock,
@@ -4324,6 +4335,14 @@ export async function processUserMessageWithGroqBrain(
     persistentOperationalMemoryCandidate.title;
   meta.noraPersistentOperationalMemoryCandidateSummary =
     persistentOperationalMemoryCandidate.summary;
+  meta.noraCorrectionCaptureUsed = noraCorrectionCapture.shouldUse;
+  meta.noraCorrectionCaptureClassification =
+    noraCorrectionCapture.classification;
+  meta.noraCorrectionCaptureDecision = noraCorrectionCapture.decision;
+  meta.noraCorrectionCaptureMemoryKind = noraCorrectionCapture.memoryKind;
+  meta.noraCorrectionCaptureReason = noraCorrectionCapture.reason;
+  meta.noraCorrectionCaptureBlockedRegulated =
+    noraCorrectionCapture.blockedRegulated;
 
   if (modelJson.flow?.type) {
     if (isLightOperationalFlowType(modelJson.flow.type)) {
@@ -4398,10 +4417,47 @@ export async function processUserMessageWithGroqBrain(
   meta.noraPersistentOperationalMemoryWriteWarning =
     persistentOperationalMemoryWrite.warning;
 
+  const noraCorrectionCaptureMemoryWrite =
+    await writeNoraCorrectionCaptureMemorySoft({
+      restaurantId,
+      sessionId,
+      userMessage: normalizedUserMessage,
+      capture: noraCorrectionCapture,
+    });
+
+  meta.noraCorrectionCaptureWriteAttempted =
+    noraCorrectionCaptureMemoryWrite.attempted;
+  meta.noraCorrectionCaptureSaved = noraCorrectionCaptureMemoryWrite.saved;
+  meta.noraCorrectionCaptureWriteSkipped =
+    noraCorrectionCaptureMemoryWrite.skipped;
+  meta.noraCorrectionCaptureWriteReason =
+    noraCorrectionCaptureMemoryWrite.reason;
+  meta.noraCorrectionCaptureDuplicate =
+    noraCorrectionCaptureMemoryWrite.duplicate;
+  meta.noraCorrectionCaptureVerified =
+    noraCorrectionCaptureMemoryWrite.verified;
+  meta.noraCorrectionCaptureVerificationReason =
+    noraCorrectionCaptureMemoryWrite.verificationReason;
+  meta.noraCorrectionCaptureMemoryItemId =
+    noraCorrectionCaptureMemoryWrite.memoryItemId;
+  meta.noraCorrectionCaptureSourceJobId =
+    noraCorrectionCaptureMemoryWrite.sourceJobId;
+  meta.noraCorrectionCaptureDedupKey =
+    noraCorrectionCaptureMemoryWrite.dedupKey;
+  meta.noraCorrectionCaptureVerifiedKind =
+    noraCorrectionCaptureMemoryWrite.verifiedMemoryKind;
+  meta.noraCorrectionCaptureWriteWarning =
+    noraCorrectionCaptureMemoryWrite.warning;
+
   const persistentOperationalMemoryConfirmationLine =
     buildNoraPersistentOperationalMemoryConfirmationLine({
       write: persistentOperationalMemoryWrite,
       candidate: persistentOperationalMemoryCandidate,
+    });
+  const noraCorrectionCaptureConfirmationLine =
+    buildNoraCorrectionCaptureConfirmationLine({
+      write: noraCorrectionCaptureMemoryWrite,
+      capture: noraCorrectionCapture,
     });
   const persistentOperationalMemoryConfirmationAudit =
     buildNoraPersistentOperationalMemoryUserConfirmationAudit({
@@ -4420,12 +4476,23 @@ export async function processUserMessageWithGroqBrain(
     persistentOperationalMemoryConfirmationAudit.recoverableMemory;
   meta.noraPersistentOperationalMemoryConfirmationReason =
     persistentOperationalMemoryConfirmationAudit.reason;
+  meta.noraCorrectionCaptureUserConfirmation =
+    noraCorrectionCaptureConfirmationLine;
 
   if (
     persistentOperationalMemoryConfirmationLine &&
     !String(finalAnswer || "").toLowerCase().includes("memoria operativa")
   ) {
     finalAnswer = `${String(finalAnswer || "").trim()}\n\n${persistentOperationalMemoryConfirmationLine}`;
+  }
+
+  if (
+    noraCorrectionCaptureConfirmationLine &&
+    !String(finalAnswer || "")
+      .toLowerCase()
+      .includes(noraCorrectionCaptureConfirmationLine.toLowerCase())
+  ) {
+    finalAnswer = `${String(finalAnswer || "").trim()}\n\n${noraCorrectionCaptureConfirmationLine}`;
   }
 
   const noraMemoryClaimFinalAudit =

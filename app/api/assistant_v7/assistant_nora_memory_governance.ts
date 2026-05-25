@@ -1,4 +1,5 @@
 import type { NoraDomainWorkingMemoryDecision } from "./assistant_nora_domain_working_memory";
+import type { NoraCorrectionCapture } from "./assistant_nora_correction_capture";
 import type { NoraMemoryIdentity } from "./assistant_nora_memory_identity";
 import type { NoraPersistentOperationalMemoryCandidate } from "./assistant_persistent_operational_memory_candidate";
 
@@ -51,6 +52,7 @@ function buildBlockedCandidate(args: {
 function resolveMode(args: {
   domainWorkingMemory?: NoraDomainWorkingMemoryDecision | null;
   memoryIdentity?: NoraMemoryIdentity | null;
+  correctionCapture?: NoraCorrectionCapture | null;
   candidate: NoraPersistentOperationalMemoryCandidate;
 }): {
   mode: NoraMemoryGovernanceMode;
@@ -59,6 +61,36 @@ function resolveMode(args: {
 } {
   const item = args.domainWorkingMemory?.active || null;
   const identity = args.memoryIdentity || null;
+  const correctionCapture = args.correctionCapture ?? null;
+
+  if (correctionCapture?.shouldUse) {
+    if (correctionCapture.blockedRegulated) {
+      return {
+        mode: "regulated_review_only",
+        allowPersistentWrite: false,
+        reason: "correction_capture_blocked_regulated",
+      };
+    }
+
+    if (correctionCapture.decision === "persistent_candidate") {
+      return {
+        mode: "allow_persistent_candidate",
+        allowPersistentWrite: true,
+        reason: `correction_capture:${correctionCapture.classification}:${correctionCapture.reason}`,
+      };
+    }
+
+    if (
+      correctionCapture.decision === "session_only" ||
+      correctionCapture.decision === "suggested"
+    ) {
+      return {
+        mode: "session_only",
+        allowPersistentWrite: false,
+        reason: `correction_capture:${correctionCapture.decision}:${correctionCapture.reason}`,
+      };
+    }
+  }
 
   if (!args.candidate.shouldRemember && identity) {
     switch (identity.persistenceClass) {
@@ -188,7 +220,7 @@ function memoryLineFor(mode: NoraMemoryGovernanceMode) {
 function visibleBoundaryLineFor(mode: NoraMemoryGovernanceMode) {
   switch (mode) {
     case "allow_persistent_candidate":
-      return "Parla di memoria salvata solo se il sistema conferma davvero il salvataggio.";
+      return "Parla di memoria salvata solo se il sistema conferma davvero il salvataggio; vale anche per correzioni di tono, stile e procedura.";
     case "regulated_review_only":
       return "Non dire che e una regola del locale: indica cosa va verificato.";
     case "source_external_only":
@@ -221,6 +253,7 @@ function buildPromptBlock(governance: Omit<NoraMemoryGovernance, "promptBlock">)
 export function buildNoraMemoryGovernance(args: {
   domainWorkingMemory?: NoraDomainWorkingMemoryDecision | null;
   memoryIdentity?: NoraMemoryIdentity | null;
+  correctionCapture?: NoraCorrectionCapture | null;
   candidate: NoraPersistentOperationalMemoryCandidate;
 }): NoraMemoryGovernance {
   const resolved = resolveMode(args);

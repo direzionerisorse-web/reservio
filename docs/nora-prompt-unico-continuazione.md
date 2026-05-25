@@ -2048,3 +2048,37 @@ Nota Nora Front Office Service Briefing Command Center del 2026-05-22:
 - `docs/nora-prompt-unico-continuazione.md`;
 - `docs/wepax-guided-operations-layer-v1.md`.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+Nota Nora User Correction & Style Preference Capture V1 del 2026-05-25:
+- Step chiuso localmente: `N.memory.C1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_correction_capture.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_persistent_operational_memory_write.ts`
+- `app/api/assistant_v7/assistant_memory_context.ts`
+- `app/api/assistant_v7/assistant_nora_memory_identity.ts`
+- `app/api/assistant_v7/assistant_nora_memory_governance.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/nora-brain-ai-continuity.md`
+- `docs/cosa-fa-il-sistema.md`
+- Comportamento nuovo:
+- Nora intercetta correzioni e preferenze del titolare sul modo di parlare e lavorare;
+- classifica tone correction, style preference, local preference, procedure preference, forbidden phrase, customer reply standard, event flow rule, service standard, session only note o discard noise;
+- decide session only, suggested, persistent candidate o discard noise;
+- salva solo preferenze chiare e permesse in `ops_memory_items`, non in nuove tabelle;
+- usa `restaurant_id` obbligatorio, `dedup_key`, `visibility=internal`, `scope=restaurant`, confidence, importance ed `evidence.status=approved`;
+- verifica il salvataggio con read-after-write/read-after-dedupe prima di consentire la conferma visibile;
+- recupera le preferenze in blocchi separati: `NORA_STYLE_MEMORY`, `NORA_LOCAL_PREFERENCES`, `NORA_RECENT_CORRECTIONS`.
+- Migration aggiunta:
+- `supabase/migrations/20260525120000_ops_memory_nora_correction_kinds.sql`
+- Estende `ops_memory_items_kind_check` ai kind `nora_style_preference`, `nora_local_preference`, `nora_procedure_preference`, `nora_forbidden_phrase` e conserva i kind memoria gia usati dal runtime.
+- Guardrail:
+- se manca tenant o Supabase, o il DB rifiuta il kind, il salvataggio resta spento e Nora non dice "me lo ricordero";
+- preferenze ambigue restano sessione/suggerimento;
+- non salvare norme, privacy, HACCP legale, CCNL, fiscalita, allergeni, prezzi o food cost come regole libere;
+- nessuna autoalimentazione da testo generato da Nora.
+- Nessun package, UI nuova o push.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

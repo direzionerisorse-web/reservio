@@ -2238,3 +2238,33 @@ Step serio aperto in `N.labor.rules.1`:
 - non invia messaggi, non modifica clienti, non cancella prenotazioni, non pubblica dati e non crea schema;
 - la conferma serve solo per applicare la proposta, non per leggere e preparare.
 - Nota operativa: controlli non eseguiti da Codex; restano da eseguire dall'utente con i comandi finali.
+
+## Nota Operativa 2026-05-25 - Nora User Correction & Style Preference Capture V1
+- Step chiuso localmente: `N.memory.C1`.
+- Obiettivo: far intercettare a Nora correzioni e preferenze espresse dal titolare, prima di espandere ancora la command suite operativa.
+- Nuovo helper vivo:
+- `app/api/assistant_v7/assistant_nora_correction_capture.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_persistent_operational_memory_write.ts`
+- `app/api/assistant_v7/assistant_memory_context.ts`
+- `app/api/assistant_v7/assistant_nora_memory_identity.ts`
+- `app/api/assistant_v7/assistant_nora_memory_governance.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Comportamento nuovo:
+- Nora riconosce messaggi come `non usare termini tecnici`, `da noi si fa cosi`, `per le feste prima chiedi questi dati`, `quando rispondi ai clienti sii piu empatica` e `questa cosa salvala come regola`;
+- classifica la traccia in tono, stile, preferenza locale, procedura, frase vietata, standard risposta cliente, regola eventi, standard servizio, nota di sessione o rumore;
+- decide `session_only`, `suggested`, `persistent_candidate` o `discard_noise`;
+- salva solo candidati persistenti chiari e permessi in `ops_memory_items`, con `restaurant_id`, `dedup_key`, `visibility=internal`, `scope=restaurant`, confidence, importance ed `evidence.status=approved`;
+- verifica sempre il salvataggio rileggendo `ops_memory_items` per `restaurant_id + dedup_key` prima di consentire una frase di conferma al ristoratore;
+- recupera queste memorie in blocchi separati e piccoli: `NORA_STYLE_MEMORY`, `NORA_LOCAL_PREFERENCES`, `NORA_RECENT_CORRECTIONS`.
+- Guardrail:
+- nessuna tabella `nora_memory_log`;
+- nessuna memoria cross-tenant;
+- nessuna autoalimentazione da risposte generate da Nora: la cattura usa solo il messaggio utente;
+- preferenze ambigue restano di sessione o suggerite, non diventano regole definitive;
+- norme, privacy, HACCP legale, CCNL, fiscalita, allergeni, prezzi e food cost restano fuori dalle regole libere;
+- se il DB rifiuta i nuovi kind o il salvataggio fallisce, Nora non deve dire che lo ricordera.
+- Migration aggiunta:
+- `supabase/migrations/20260525120000_ops_memory_nora_correction_kinds.sql`
+- Estende `ops_memory_items_kind_check` ai kind Nora C1 e mantiene la scrittura runtime lato server/service_role, tenant-safe e deduplicata.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

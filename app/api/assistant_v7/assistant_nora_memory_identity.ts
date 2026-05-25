@@ -1,9 +1,11 @@
 import type { NoraDomainWorkingMemoryDecision } from "./assistant_nora_domain_working_memory";
+import type { NoraCorrectionCapture } from "./assistant_nora_correction_capture";
 import type { NoraPersistentOperationalMemoryCandidate } from "./assistant_persistent_operational_memory_candidate";
 
 export type NoraMemoryIdentityKind =
   | "operational_memory"
   | "local_preference"
+  | "user_correction_preference"
   | "open_decision"
   | "external_source"
   | "numeric_data"
@@ -70,6 +72,8 @@ function lineFor(kind: NoraMemoryIdentityKind) {
       return "Ricordo operativo: una decisione o priorita del locale che puo servire nei prossimi turni.";
     case "local_preference":
       return "Preferenza locale: abitudine o standard dichiarato dal titolare, da usare con prudenza finche non viene salvato.";
+    case "user_correction_preference":
+      return "Correzione del titolare: preferenza di tono, stile o procedura da usare solo se chiara e governata.";
     case "open_decision":
       return "Decisione aperta: punto da chiudere, presidiare o riprendere, ma non ancora memoria stabile.";
     case "external_source":
@@ -92,6 +96,8 @@ function boundaryFor(kind: NoraMemoryIdentityKind) {
       return "Puo essere candidato al salvataggio solo se il sistema lo conferma davvero.";
     case "local_preference":
       return "Non dire che il locale lo preferisce sempre se non e salvato o chiaramente dichiarato nel turno.";
+    case "user_correction_preference":
+      return "Non dire che Nora lo ricordera se la correzione non e stata salvata e verificata dal sistema.";
     case "open_decision":
       return "Tienila come punto aperto, senza promettere memoria futura.";
     case "external_source":
@@ -111,6 +117,7 @@ function boundaryFor(kind: NoraMemoryIdentityKind) {
 function persistenceClassFor(kind: NoraMemoryIdentityKind): NoraMemoryPersistenceClass {
   switch (kind) {
     case "operational_memory":
+    case "user_correction_preference":
       return "persistent_candidate";
     case "local_preference":
     case "open_decision":
@@ -131,9 +138,30 @@ function persistenceClassFor(kind: NoraMemoryIdentityKind): NoraMemoryPersistenc
 function resolveIdentity(args: {
   domainWorkingMemory?: NoraDomainWorkingMemoryDecision | null;
   candidate: NoraPersistentOperationalMemoryCandidate;
+  correctionCapture?: NoraCorrectionCapture | null;
   userMessage?: string | null;
 }): { kind: NoraMemoryIdentityKind; reason: string } {
   const item = args.domainWorkingMemory?.active || null;
+  const correctionCapture = args.correctionCapture ?? null;
+
+  if (correctionCapture?.shouldUse) {
+    if (correctionCapture.decision === "persistent_candidate") {
+      return {
+        kind: "user_correction_preference",
+        reason: `correction_capture:${correctionCapture.classification}:${correctionCapture.reason}`,
+      };
+    }
+
+    if (
+      correctionCapture.decision === "session_only" ||
+      correctionCapture.decision === "suggested"
+    ) {
+      return {
+        kind: "session_context",
+        reason: `correction_capture:${correctionCapture.decision}:${correctionCapture.reason}`,
+      };
+    }
+  }
 
   if (item?.regulated) {
     return { kind: "regulated_rule", reason: `regulated_domain:${item.domain}` };
@@ -187,6 +215,7 @@ function buildPromptBlock(identity: Omit<NoraMemoryIdentity, "promptBlock">) {
 export function buildNoraMemoryIdentity(args: {
   domainWorkingMemory?: NoraDomainWorkingMemoryDecision | null;
   candidate: NoraPersistentOperationalMemoryCandidate;
+  correctionCapture?: NoraCorrectionCapture | null;
   userMessage?: string | null;
 }): NoraMemoryIdentity {
   const resolved = resolveIdentity(args);
