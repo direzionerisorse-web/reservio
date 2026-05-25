@@ -82,6 +82,7 @@ Guide disponibili:
 - [Matrice decisionale candidati voce locali Nora](./LOCAL_VOICE_CANDIDATE_DECISION_MATRIX.md) — matrice solo laboratorio con stato di Piper/Paola, Piper/Riccardo, Kokoro, MaryTTS, eSpeak NG, CML-TTS/YourTTS, MMS, cloud sospeso, modelli non commerciali e voice cloning.
 - [Snapshot canonico stato Nora Voice Lab](./VOICE_LAB_CANONICAL_STATUS_SNAPSHOT.md) — snapshot solo laboratorio dopo gli step 32, 33 e 34, con stato candidati, commit noti, regole stabili e prossima direzione.
 - [Prompt pack continuità Nora Voice Lab](./VOICE_LAB_CONTINUATION_PROMPT_PACK.md) — prompt canonico per nuove chat e blocco sintetico per Codex, con stato candidati, ultimo commit noto, regole stabili e perimetro docs-only.
+- [Watchlist candidati voce Nora Voice Lab](./VOICE_LAB_CANDIDATE_WATCHLIST.md) — watchlist leggera dei candidati futuri da osservare, con criteri di riapertura, esclusioni e prossima fase di ricerca web governata.
 
 Regole stabili:
 
