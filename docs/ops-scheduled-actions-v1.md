@@ -140,6 +140,13 @@ Primo goal verticale attivo:
 - lascia memoria e notifica interna con prossima mossa operativa;
 - non manda messaggi, non assegna tavoli e non crea ordini senza conferma.
 
+Secondo goal verticale attivo:
+- `triggerKind=event_followup_check`;
+- legge le richieste evento/preventivo aperte in `event_inquiries`;
+- segnala richieste ferme da almeno 24 ore, richieste nuove e preventivi da seguire;
+- lascia memoria e notifica interna con le prime richieste da riguardare e prossima mossa;
+- non invia WhatsApp/email, non cambia status e non crea preventivi senza conferma.
+
 Stati leggibili:
 - `queued`: controllo programmato;
 - `running`: job in lavorazione;

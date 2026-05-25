@@ -254,6 +254,110 @@ async function buildServiceReadinessGoalReport(args: {
   };
 }
 
+function isOpenEventInquiryStatus(status: string) {
+  return ["new", "contacted", "in_review", "quoted"].includes(status);
+}
+
+async function buildEventFollowupGoalReport(args: {
+  db: AnyDb;
+  restaurantId: string;
+  runAt: string;
+  objective: string;
+}) {
+  const now = new Date(args.runAt);
+  const cutoff = new Date(
+    (Number.isNaN(now.getTime()) ? Date.now() : now.getTime()) - 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const inquiriesRes = await args.db
+    .from("event_inquiries")
+    .select("id,full_name,phone,email,adults,children,guests_total,preferred_date,preferred_time,status,message,created_at,updated_at")
+    .eq("restaurant_id", args.restaurantId)
+    .order("updated_at", { ascending: true })
+    .limit(120);
+
+  if (inquiriesRes.error) {
+    return {
+      summary: args.objective,
+      body: [
+        args.objective,
+        "",
+        "Non sono riuscita a leggere le richieste evento. Il controllo resta da recuperare manualmente.",
+        `Errore: ${inquiriesRes.error.message}`,
+      ].join("\n"),
+      priority: 2,
+      details: {
+        readOk: false,
+        error: inquiriesRes.error.message,
+      },
+    };
+  }
+
+  const rows = Array.isArray(inquiriesRes.data)
+    ? (inquiriesRes.data as Record<string, unknown>[])
+    : [];
+  const open = rows.filter((row) => isOpenEventInquiryStatus(normalizeStatus(row.status)));
+  const stale = open.filter((row) => {
+    const updatedAt = safeStr(row.updated_at || row.created_at, 80);
+    return Boolean(updatedAt && updatedAt <= cutoff);
+  });
+  const newOnes = open.filter((row) => normalizeStatus(row.status) === "new");
+  const quoted = open.filter((row) => normalizeStatus(row.status) === "quoted");
+
+  const top = stale.slice(0, 5).map((row) => {
+    const name = safeStr(row.full_name, 120) || "Cliente senza nome";
+    const guests =
+      safeInt(row.guests_total, 0) ||
+      safeInt(row.adults, 0) + safeInt(row.children, 0);
+    const date = safeStr(row.preferred_date, 40) || "data da definire";
+    const status = normalizeStatus(row.status) || "stato non chiaro";
+    return `${name}, ${guests || "-"} pax, ${date}, stato ${status}.`;
+  });
+
+  const criticalities: string[] = [];
+  if (stale.length) criticalities.push(`${stale.length} richieste evento ferme da almeno 24 ore.`);
+  if (newOnes.length) criticalities.push(`${newOnes.length} richieste nuove da prendere in mano.`);
+  if (quoted.length) criticalities.push(`${quoted.length} preventivi inviati/in quota da seguire.`);
+
+  const nextMove = stale.length
+    ? `riparti da ${safeStr(stale[0].full_name, 120) || "una richiesta evento ferma"}`
+    : newOnes.length
+      ? "prendi in mano le richieste nuove prima di aprire altri preventivi"
+      : "quadro eventi stabile: controlla solo eventuali risposte cliente";
+
+  const body = [
+    "Controllo eventi e preventivi.",
+    `${open.length} richieste aperte, ${stale.length} ferme da almeno 24 ore, ${newOnes.length} nuove, ${quoted.length} preventivi da seguire.`,
+    "",
+    criticalities.length ? "Criticita:" : "Criticita: nessuna richiesta ferma dai dati letti.",
+    ...criticalities.map((line) => `- ${line}`),
+    top.length ? "" : "",
+    top.length ? "Prime richieste da riguardare:" : "",
+    ...top.map((line) => `- ${line}`),
+    "",
+    `Prossima mossa: ${nextMove}.`,
+    "",
+    "Questo e un controllo interno Nora/Director: nessun messaggio e stato inviato al cliente.",
+  ].filter(Boolean).join("\n");
+
+  return {
+    summary: criticalities.length
+      ? `Controllo eventi: ${criticalities[0]}`
+      : `Controllo eventi: ${open.length} richieste aperte, nessun blocco forte.`,
+    body,
+    priority: stale.length || newOnes.length ? 2 : 4,
+    details: {
+      readOk: true,
+      open: open.length,
+      stale: stale.length,
+      new: newOnes.length,
+      quoted: quoted.length,
+      criticalities,
+      nextMove,
+    },
+  };
+}
+
 function getEnvAny(names: string[]) {
   for (const name of names) {
     const value = process.env[name];
@@ -763,6 +867,13 @@ async function runNoraGoalCheck(args: {
           runAt,
           objective,
         })
+      : triggerKind === "event_followup_check"
+        ? await buildEventFollowupGoalReport({
+            db: args.db,
+            restaurantId,
+            runAt,
+            objective,
+          })
       : {
           summary: objective,
           body: [

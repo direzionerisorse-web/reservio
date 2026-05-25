@@ -2351,3 +2351,25 @@ Step serio aperto in `N.labor.rules.1`:
 - se le letture falliscono, il report dice che il controllo va recuperato e il job resta tracciato.
 - Nessuna migration o package aggiunti.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+## Nota Operativa 2026-05-25 - Nora Event Quote Follow-up Goal V1
+- Step chiuso localmente: `N.nora.agentic-goals.event-followup.1`.
+- Obiettivo: aggiungere un secondo goal verticale sugli eventi/preventivi, cosi la parte agentica non resta limitata al servizio.
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_agentic_goals.ts`
+- `lib/ops-scheduled-actions.server.ts`
+- `docs/ops-scheduled-actions-v1.md`
+- Comportamento nuovo:
+- Nora riconosce anche obiettivi condizionali tipo `se un preventivo festa resta fermo piu di 24 ore`;
+- se non c'e orario esplicito ma c'e una soglia/condizione, prepara un controllo giornaliero alle 09:00;
+- quando un goal `nora.goal.check.v1` ha `triggerKind=event_followup_check`, il worker legge `event_inquiries`;
+- segnala richieste aperte, richieste ferme da almeno 24 ore, richieste nuove e preventivi da seguire;
+- produce memoria e notifica interna con prime richieste da riguardare e prossima mossa.
+- Guardrail:
+- nessun invio WhatsApp/email automatico;
+- nessun cambio status richiesta evento;
+- nessuna creazione preventivo automatica;
+- nessuna promessa cliente;
+- tenant-safety su `restaurant_id`.
+- Nessuna migration o package aggiunti.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

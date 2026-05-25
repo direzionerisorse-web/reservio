@@ -2139,6 +2139,22 @@ Nota Nora Service Readiness Goal V1 del 2026-05-25:
 - creano memoria operativa e notifica interna con criticita e prossima mossa;
 - restano interni e non applicano azioni su sala, clienti, ordini o invii senza conferma.
 - Nessuna migration, nessun package, nessun invio esterno.
+
+Nota Nora Event Quote Follow-up Goal V1 del 2026-05-25:
+- Step chiuso localmente: `N.nora.agentic-goals.event-followup.1`.
+- File modificati:
+- `app/api/assistant_v7/assistant_nora_agentic_goals.ts`
+- `lib/ops-scheduled-actions.server.ts`
+- `docs/ops-scheduled-actions-v1.md`
+- `docs/nora-operational-master.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/cosa-fa-il-sistema.md`
+- Comportamento nuovo:
+- Nora gestisce anche goal condizionali su preventivi/eventi, per esempio `se un preventivo festa resta fermo piu di 24 ore`;
+- in assenza di orario esplicito, ma con soglia/condizione, propone controllo giornaliero alle 09:00;
+- il worker legge `event_inquiries` per il tenant e segnala richieste ferme da almeno 24 ore, nuove richieste e preventivi da seguire;
+- crea memoria operativa e notifica interna con prime richieste da riguardare e prossima mossa.
+- Nessuna migration, nessun package, nessun invio WhatsApp/email, nessun cambio status e nessuna creazione preventivo automatica.
 - Estende `ops_memory_items_kind_check` ai kind `nora_style_preference`, `nora_local_preference`, `nora_procedure_preference`, `nora_forbidden_phrase` e conserva i kind memoria gia usati dal runtime.
 - Guardrail:
 - se manca tenant o Supabase, o il DB rifiuta il kind, il salvataggio resta spento e Nora non dice "me lo ricordero";

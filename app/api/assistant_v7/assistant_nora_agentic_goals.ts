@@ -103,6 +103,14 @@ function detectRun(message: string) {
     };
   }
 
+  if (/\b(piu di|oltre|resta fermo|resta aperto|manca|mancano|se )\b/u.test(text)) {
+    return {
+      runAt: nextAt(9, 0).toISOString(),
+      runLabel: "ogni giorno alle 09:00",
+      recurrence: "daily" as const,
+    };
+  }
+
   if (text.includes("domani")) {
     return {
       runAt: nextAt(hour, minute, 1).toISOString(),

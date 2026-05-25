@@ -834,6 +834,7 @@ Controlli Nora programmati:
 - Nora prepara il controllo e chiede conferma prima di salvarlo;
 - il controllo resta interno: Nora segnala o prepara, non invia fuori WePAX;
 - per il servizio, Nora legge prenotazioni, coperti, check-in, tavoli e ordini di servizio aperti e lascia una prossima mossa;
+- per eventi e preventivi, Nora puo controllare richieste ferme, nuove richieste e preventivi da seguire senza inviare messaggi automatici;
 - il ristoratore puo chiedere quali controlli automatici sono programmati;
 - se un controllo fallisce, non viene dichiarato completato.
 
