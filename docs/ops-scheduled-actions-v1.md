@@ -133,6 +133,13 @@ Dopo conferma, Nora:
 In V1 il goal non invia messaggi esterni e non applica azioni sensibili.
 Nora controlla, prepara o segnala: prezzi, allergeni, disponibilita cliente, pubblicazioni, invii esterni, cancellazioni e azioni irreversibili restano da confermare.
 
+Primo goal verticale attivo:
+- `triggerKind=service_readiness_check`;
+- legge prenotazioni del giorno, coperti previsti, check-in, tavoli occupati/fuori uso e ordini di servizio aperti;
+- segnala prenotazioni senza tavolo, note cliente da passare allo staff, tavoli fuori uso/uniti e assenza di ordini di servizio;
+- lascia memoria e notifica interna con prossima mossa operativa;
+- non manda messaggi, non assegna tavoli e non crea ordini senza conferma.
+
 Stati leggibili:
 - `queued`: controllo programmato;
 - `running`: job in lavorazione;

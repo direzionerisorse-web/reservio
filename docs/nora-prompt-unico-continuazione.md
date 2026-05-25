@@ -2125,6 +2125,20 @@ Nota Nora Goals, Triggers & Background Work Foundation del 2026-05-25:
 - prezzo, allergeni, disponibilita cliente, pubblicazione, cancellazioni e azioni irreversibili restano da confermare;
 - se salvataggio o job falliscono, Nora non dichiara il goal salvato o completato.
 - Nessuna migration, nessun package.
+
+Nota Nora Service Readiness Goal V1 del 2026-05-25:
+- Step chiuso localmente: `N.nora.agentic-goals.service-readiness.1`.
+- File modificati:
+- `lib/ops-scheduled-actions.server.ts`
+- `docs/ops-scheduled-actions-v1.md`
+- `docs/nora-operational-master.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- Comportamento nuovo:
+- i goal `nora.goal.check.v1` con `triggerKind=service_readiness_check` non scrivono piu solo controllo generico;
+- alla scadenza leggono prenotazioni, coperti, check-in, tavoli occupati/fuori uso e ordini di servizio aperti del giorno;
+- creano memoria operativa e notifica interna con criticita e prossima mossa;
+- restano interni e non applicano azioni su sala, clienti, ordini o invii senza conferma.
+- Nessuna migration, nessun package, nessun invio esterno.
 - Estende `ops_memory_items_kind_check` ai kind `nora_style_preference`, `nora_local_preference`, `nora_procedure_preference`, `nora_forbidden_phrase` e conserva i kind memoria gia usati dal runtime.
 - Guardrail:
 - se manca tenant o Supabase, o il DB rifiuta il kind, il salvataggio resta spento e Nora non dice "me lo ricordero";

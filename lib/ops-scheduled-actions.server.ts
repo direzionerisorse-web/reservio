@@ -74,6 +74,11 @@ function isoDateOnly(value: string) {
   return safeStr(value, 40).slice(0, 10);
 }
 
+function safeInt(value: unknown, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.floor(n) : fallback;
+}
+
 function buildReminderDedupKey(args: {
   restaurantId: string;
   runAt: string;
@@ -111,6 +116,142 @@ function nextGoalRunAt(runAt: string, recurrence: string) {
   else if (recurrence === "weekly") base.setDate(base.getDate() + 7);
   else return "";
   return base.toISOString();
+}
+
+function normalizeStatus(value: unknown) {
+  return safeStr(value, 80).toLowerCase().replace(/\s+/g, "_");
+}
+
+function isCancelledReservationStatus(status: string) {
+  return ["cancelled", "canceled", "annullata", "annullato", "no_show"].includes(status);
+}
+
+async function buildServiceReadinessGoalReport(args: {
+  db: AnyDb;
+  restaurantId: string;
+  runAt: string;
+  objective: string;
+}) {
+  const serviceDate = isoDateOnly(args.runAt) || new Date().toISOString().slice(0, 10);
+
+  const reservationsQuery = args.db
+    .from("reservations")
+    .select("id,name,time,pax,adults,children,table_number,status,notes,special_requests,checked_in_at")
+    .eq("restaurant_id", args.restaurantId)
+    .eq("date", serviceDate)
+    .order("time", { ascending: true })
+    .limit(180);
+
+  const tablesQuery = args.db
+    .from("table_occupancy")
+    .select("id,table_number,status,capacity,current_reservation_id,guests_count")
+    .eq("restaurant_id", args.restaurantId)
+    .limit(220);
+
+  const serviceOrdersQuery = args.db
+    .from("ops_service_orders")
+    .select("id,title,status,created_at")
+    .eq("restaurant_id", args.restaurantId)
+    .eq("service_date", serviceDate)
+    .in("status", ["open", "in_progress", "draft"])
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  const [reservationsRes, tablesRes, ordersRes] = await Promise.all([
+    reservationsQuery,
+    tablesQuery,
+    serviceOrdersQuery,
+  ]);
+
+  if (reservationsRes.error || tablesRes.error || ordersRes.error) {
+    return {
+      summary: args.objective,
+      body: [
+        args.objective,
+        "",
+        "Non sono riuscita a leggere tutto il quadro del servizio. Il controllo resta da recuperare manualmente.",
+        reservationsRes.error ? `Prenotazioni: ${reservationsRes.error.message}` : "",
+        tablesRes.error ? `Tavoli: ${tablesRes.error.message}` : "",
+        ordersRes.error ? `Ordini di servizio: ${ordersRes.error.message}` : "",
+      ].filter(Boolean).join("\n"),
+      priority: 2,
+      details: {
+        serviceDate,
+        readOk: false,
+        reservationError: reservationsRes.error?.message || null,
+        tablesError: tablesRes.error?.message || null,
+        serviceOrdersError: ordersRes.error?.message || null,
+      },
+    };
+  }
+
+  const reservations = Array.isArray(reservationsRes.data)
+    ? (reservationsRes.data as Record<string, unknown>[])
+        .filter((row) => !isCancelledReservationStatus(normalizeStatus(row.status)))
+    : [];
+  const tables = Array.isArray(tablesRes.data)
+    ? (tablesRes.data as Record<string, unknown>[])
+    : [];
+  const orders = Array.isArray(ordersRes.data)
+    ? (ordersRes.data as Record<string, unknown>[])
+    : [];
+
+  const totalPax = reservations.reduce((sum, row) => {
+    const pax = safeInt(row.pax, 0) || safeInt(row.adults, 0) + safeInt(row.children, 0);
+    return sum + pax;
+  }, 0);
+  const unassigned = reservations.filter((row) => row.table_number == null);
+  const withNotes = reservations.filter((row) => safeStr(row.notes, 260) || safeStr(row.special_requests, 260));
+  const checkedIn = reservations.filter((row) => safeStr(row.checked_in_at, 80));
+  const occupiedTables = tables.filter((row) => normalizeStatus(row.status) === "occupied");
+  const blockedTables = tables.filter((row) =>
+    ["unavailable", "merged", "fuori_uso"].includes(normalizeStatus(row.status)),
+  );
+
+  const criticalities: string[] = [];
+  if (unassigned.length) criticalities.push(`${unassigned.length} prenotazioni senza tavolo.`);
+  if (withNotes.length) criticalities.push(`${withNotes.length} prenotazioni con note da passare allo staff.`);
+  if (blockedTables.length) criticalities.push(`${blockedTables.length} tavoli fuori uso o uniti.`);
+  if (!orders.length && reservations.length) criticalities.push("Non vedo ordini di servizio aperti per questo giorno.");
+
+  const nextMove = criticalities.length
+    ? criticalities[0].replace(/\.$/, "")
+    : "quadro stabile: passa al briefing o al controllo sala prima degli arrivi";
+
+  const body = [
+    `Controllo servizio ${serviceDate}.`,
+    `${reservations.length} prenotazioni, ${totalPax} coperti previsti, ${checkedIn.length} check-in gia registrati.`,
+    `${occupiedTables.length} tavoli occupati, ${blockedTables.length} tavoli fuori uso/uniti, ${orders.length} ordini di servizio aperti.`,
+    "",
+    criticalities.length ? "Criticita:" : "Criticita: nessuna criticita forte dai dati letti.",
+    ...criticalities.map((line) => `- ${line}`),
+    "",
+    `Prossima mossa: ${nextMove}.`,
+    "",
+    "Questo e un controllo interno Nora/Director: nessun messaggio e stato inviato fuori WePAX.",
+  ].join("\n");
+
+  return {
+    summary: criticalities.length
+      ? `Controllo servizio: ${criticalities[0]}`
+      : `Controllo servizio: ${reservations.length} prenotazioni, ${totalPax} coperti, quadro stabile.`,
+    body,
+    priority: criticalities.length ? 2 : 4,
+    details: {
+      serviceDate,
+      readOk: true,
+      reservations: reservations.length,
+      totalPax,
+      checkedIn: checkedIn.length,
+      unassigned: unassigned.length,
+      notes: withNotes.length,
+      occupiedTables: occupiedTables.length,
+      blockedTables: blockedTables.length,
+      openServiceOrders: orders.length,
+      criticalities,
+      nextMove,
+    },
+  };
 }
 
 function getEnvAny(names: string[]) {
@@ -607,19 +748,35 @@ async function runNoraGoalCheck(args: {
     throw new Error("invalid_nora_goal_payload");
   }
 
-  const body = [
-    objective,
-    "",
-    "Nora ha eseguito il controllo programmato in modo interno.",
-    "Se serve un'azione verso clienti, staff, prezzi, allergeni, pubblicazione o cancellazioni, serve conferma del ristoratore.",
-  ].join("\n").trim();
-
   const nextRunAt =
     recurrence === "daily" || recurrence === "weekly"
       ? nextGoalRunAt(runAt, recurrence)
       : "";
   const shouldReschedule =
     Boolean(nextRunAt) && occurrenceCount + 1 < maxOccurrences;
+
+  const report =
+    triggerKind === "service_readiness_check"
+      ? await buildServiceReadinessGoalReport({
+          db: args.db,
+          restaurantId,
+          runAt,
+          objective,
+        })
+      : {
+          summary: objective,
+          body: [
+            objective,
+            "",
+            "Nora ha eseguito il controllo programmato in modo interno.",
+            "Se serve un'azione verso clienti, staff, prezzi, allergeni, pubblicazione o cancellazioni, serve conferma del ristoratore.",
+          ].join("\n").trim(),
+          priority: safeNumber(payload.priority, 3),
+          details: {
+            readOk: true,
+            triggerKind,
+          },
+        };
 
   if (args.dryRun) {
     return {
@@ -629,6 +786,7 @@ async function runNoraGoalCheck(args: {
       category,
       triggerKind,
       recurrence,
+      report: report.details,
       nextRunAt: shouldReschedule ? nextRunAt : null,
     };
   }
@@ -661,13 +819,13 @@ async function runNoraGoalCheck(args: {
       service_date: isoDateOnly(runAt),
       event_time: runAt,
       title,
-      summary: objective,
-      details: body,
+      summary: report.summary,
+      details: report.body,
       entity_type: "nora_agentic_goal",
       entity_id: safeStr(args.job.id, 120) || null,
       entity_label: title,
       confidence: 0.9,
-      importance: safeNumber(payload.importance, 4),
+      importance: safeNumber(payload.importance, report.priority),
       redaction_level: 0,
       dedup_key: dedupKey,
       evidence: {
@@ -679,6 +837,7 @@ async function runNoraGoalCheck(args: {
         recurrence,
         occurrence_count: occurrenceCount + 1,
         status: "requires_owner_review",
+        report: report.details,
       },
     })
     .select("id")
@@ -694,10 +853,10 @@ async function runNoraGoalCheck(args: {
       restaurant_id: restaurantId,
       channel: "in_app",
       status: "queued",
-      priority: safeNumber(payload.priority, 3),
+      priority: safeNumber(payload.priority, report.priority),
       title,
-      body,
-      message: body,
+      body: report.body,
+      message: report.body,
       dedup_key: `${dedupKey}|notification`,
       payload: {
         source: "ops_scheduled_actions",
@@ -707,6 +866,7 @@ async function runNoraGoalCheck(args: {
         category,
         trigger_kind: triggerKind,
         recurrence,
+        report: report.details,
         requires_owner_review: true,
       },
     })

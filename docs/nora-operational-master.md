@@ -2330,3 +2330,24 @@ Step serio aperto in `N.labor.rules.1`:
 - se il job fallisce, resta `failed` e non viene dichiarato completato.
 - Nessuna migration o package aggiunti.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+## Nota Operativa 2026-05-25 - Nora Service Readiness Goal V1
+- Step chiuso localmente: `N.nora.agentic-goals.service-readiness.1`.
+- Obiettivo: rendere il primo goal agentico non generico ma verticale sul servizio.
+- File aggiornato:
+- `lib/ops-scheduled-actions.server.ts`
+- `docs/ops-scheduled-actions-v1.md`
+- Comportamento nuovo:
+- quando un goal `nora.goal.check.v1` ha `triggerKind=service_readiness_check`, il worker legge dati reali del servizio;
+- legge prenotazioni del giorno, coperti, check-in, tavoli occupati/fuori uso e ordini di servizio aperti;
+- produce una memoria `nora_operational_reminder` con criticita e prossima mossa;
+- produce una notifica interna Director/Nora con lo stesso report;
+- se il goal e ricorrente, continua a riprogrammare la prossima esecuzione con idempotenza.
+- Guardrail:
+- nessun invio esterno;
+- nessuna assegnazione tavoli automatica;
+- nessuna creazione ordine di servizio automatica;
+- nessuna promessa di notifica esterna;
+- se le letture falliscono, il report dice che il controllo va recuperato e il job resta tracciato.
+- Nessuna migration o package aggiunti.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
