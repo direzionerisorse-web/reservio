@@ -77,6 +77,7 @@ Guide disponibili:
 - [Direzione candidati voce gratuiti e locali Nora Voice](./FREE_LOCAL_VOICE_CANDIDATE_DIRECTION.md) — note solo laboratorio per orientare la ricerca futura verso voci locali o gratuite, senza billing, senza carta, senza voice cloning e senza asset nel repository.
 - [Note ricerca candidati voce locali e gratuiti Nora Voice](./LOCAL_FREE_VOICE_CANDIDATE_RESEARCH_NOTES.md) — note solo laboratorio sui rami locali/gratuiti da valutare dopo la sospensione cloud, inclusi Piper alternative, MaryTTS, eSpeak NG e MMS come riferimento non commerciale sospeso.
 - [Snapshot continuità Nora Voice Lab](./VOICE_LAB_CONTINUATION_SNAPSHOT.md) — riepilogo solo laboratorio dello stato corrente, degli ultimi commit, delle decisioni chiuse, dei candidati sospesi e del prossimo step consigliato.
+- [Controllo documentale voci italiane alternative Piper](./PIPER_ITALIAN_ALTERNATIVE_VOICE_CHECK.md) — verifica solo laboratorio sulle voci italiane Piper alternative a Paola, senza download, installazioni, audio, runtime o produzione.
 
 Regole stabili:
 
