@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { Analytics } from "@vercel/analytics/next";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 
 import "./globals.css";
@@ -38,6 +39,7 @@ export default function RootLayout({
         className={`${noraUiSans.variable} ${noraUiSerif.variable} bg-dark text-white`}
       >
         <AppShell>{children}</AppShell>
+        <Analytics />
       </body>
     </html>
   );
