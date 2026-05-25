@@ -79,6 +79,7 @@ Guide disponibili:
 - [Snapshot continuità Nora Voice Lab](./VOICE_LAB_CONTINUATION_SNAPSHOT.md) — riepilogo solo laboratorio dello stato corrente, degli ultimi commit, delle decisioni chiuse, dei candidati sospesi e del prossimo step consigliato.
 - [Controllo documentale voci italiane alternative Piper](./PIPER_ITALIAN_ALTERNATIVE_VOICE_CHECK.md) — verifica solo laboratorio sulle voci italiane Piper alternative a Paola, senza download, installazioni, audio, runtime o produzione.
 - [Controllo documentale candidati voce locali gratuiti non Piper](./LOCAL_FREE_NON_PIPER_VOICE_CANDIDATE_CHECK.md) — verifica solo laboratorio su MaryTTS, eSpeak NG, CML-TTS/YourTTS, MMS e modelli locali non commerciali, senza download, installazioni, audio, runtime o produzione.
+- [Matrice decisionale candidati voce locali Nora](./LOCAL_VOICE_CANDIDATE_DECISION_MATRIX.md) — matrice solo laboratorio con stato di Piper/Paola, Piper/Riccardo, Kokoro, MaryTTS, eSpeak NG, CML-TTS/YourTTS, MMS, cloud sospeso, modelli non commerciali e voice cloning.
 
 Regole stabili:
 
