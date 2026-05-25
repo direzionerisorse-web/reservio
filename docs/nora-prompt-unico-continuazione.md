@@ -2059,6 +2059,7 @@ Nota Nora User Correction & Style Preference Capture V1 del 2026-05-25:
 - `app/api/assistant_v7/assistant_nora_memory_identity.ts`
 - `app/api/assistant_v7/assistant_nora_memory_governance.ts`
 - `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/route.ts`
 - Canonici aggiornati:
 - `docs/nora-operational-master.md`
 - `docs/nora-prompt-unico-continuazione.md`
@@ -2069,9 +2070,12 @@ Nota Nora User Correction & Style Preference Capture V1 del 2026-05-25:
 - classifica tone correction, style preference, local preference, procedure preference, forbidden phrase, customer reply standard, event flow rule, service standard, session only note o discard noise;
 - decide session only, suggested, persistent candidate o discard noise;
 - salva solo preferenze chiare e permesse in `ops_memory_items`, non in nuove tabelle;
-- usa `restaurant_id` obbligatorio, `dedup_key`, `visibility=internal`, `scope=restaurant`, confidence, importance ed `evidence.status=approved`;
+- usa `restaurant_id` obbligatorio, `dedup_key`, `visibility=ops`, `scope=restaurant`, confidence, importance ed `evidence.status=approved`;
 - verifica il salvataggio con read-after-write/read-after-dedupe prima di consentire la conferma visibile;
 - recupera le preferenze in blocchi separati: `NORA_STYLE_MEMORY`, `NORA_LOCAL_PREFERENCES`, `NORA_RECENT_CORRECTIONS`.
+- Aggancio route-level aggiunto dopo test runtime: anche le risposte deterministiche che non passano da Groq eseguono C1 e ricevono meta `noraCorrectionCapture*`.
+- `ops_memory_jobs.source_ref` usa un UUID stabile derivato dalla dedup key; `ops_memory_items.dedup_key` mantiene la dedup completa.
+- Runtime verificato localmente sul tenant test: tre casi C1 hanno salvato e verificato memoria (`saved=true`, `verified=true`, `verified_by_dedup_key`).
 - Migration aggiunta:
 - `supabase/migrations/20260525120000_ops_memory_nora_correction_kinds.sql`
 - Estende `ops_memory_items_kind_check` ai kind `nora_style_preference`, `nora_local_preference`, `nora_procedure_preference`, `nora_forbidden_phrase` e conserva i kind memoria gia usati dal runtime.

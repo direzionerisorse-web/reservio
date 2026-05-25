@@ -2250,13 +2250,16 @@ Step serio aperto in `N.labor.rules.1`:
 - `app/api/assistant_v7/assistant_nora_memory_identity.ts`
 - `app/api/assistant_v7/assistant_nora_memory_governance.ts`
 - `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/route.ts`
 - Comportamento nuovo:
 - Nora riconosce messaggi come `non usare termini tecnici`, `da noi si fa cosi`, `per le feste prima chiedi questi dati`, `quando rispondi ai clienti sii piu empatica` e `questa cosa salvala come regola`;
 - classifica la traccia in tono, stile, preferenza locale, procedura, frase vietata, standard risposta cliente, regola eventi, standard servizio, nota di sessione o rumore;
 - decide `session_only`, `suggested`, `persistent_candidate` o `discard_noise`;
-- salva solo candidati persistenti chiari e permessi in `ops_memory_items`, con `restaurant_id`, `dedup_key`, `visibility=internal`, `scope=restaurant`, confidence, importance ed `evidence.status=approved`;
+- salva solo candidati persistenti chiari e permessi in `ops_memory_items`, con `restaurant_id`, `dedup_key`, `visibility=ops`, `scope=restaurant`, confidence, importance ed `evidence.status=approved`;
 - verifica sempre il salvataggio rileggendo `ops_memory_items` per `restaurant_id + dedup_key` prima di consentire una frase di conferma al ristoratore;
 - recupera queste memorie in blocchi separati e piccoli: `NORA_STYLE_MEMORY`, `NORA_LOCAL_PREFERENCES`, `NORA_RECENT_CORRECTIONS`.
+- Dopo test runtime, la cattura e stata agganciata anche a livello route per coprire risposte operative che escono prima del ramo Groq.
+- `ops_memory_jobs.source_ref` riceve un UUID stabile derivato dalla dedup key; la dedup completa resta su `ops_memory_items.dedup_key`.
 - Guardrail:
 - nessuna tabella `nora_memory_log`;
 - nessuna memoria cross-tenant;
@@ -2267,4 +2270,5 @@ Step serio aperto in `N.labor.rules.1`:
 - Migration aggiunta:
 - `supabase/migrations/20260525120000_ops_memory_nora_correction_kinds.sql`
 - Estende `ops_memory_items_kind_check` ai kind Nora C1 e mantiene la scrittura runtime lato server/service_role, tenant-safe e deduplicata.
+- Test runtime locale su tenant test: tre correzioni (`non usare termini tecnici`, regola feste, `non aprire con certo`) hanno prodotto `saved=true`, `verified=true`, `verification=verified_by_dedup_key`.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.

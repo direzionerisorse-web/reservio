@@ -1556,9 +1556,12 @@ Continuity note Nora User Correction & Style Preference Capture 2026-05-25:
 - Scopo: catturare in modo governato le correzioni del titolare su tono, stile, frasi da evitare, procedure leggere e preferenze del locale.
 - Classi runtime: tone correction, style preference, local preference, procedure preference, forbidden phrase, customer reply standard, event flow rule, service standard, session note e discard noise.
 - Decisioni memoria: session only, suggested, persistent candidate o discard noise.
-- Scrittura DB: solo candidati chiari e permessi in `ops_memory_items`, con `restaurant_id`, dedupe, `visibility=internal`, `scope=restaurant`, confidence, importance ed `evidence.status=approved`.
+- Scrittura DB: solo candidati chiari e permessi in `ops_memory_items`, con `restaurant_id`, dedupe, `visibility=ops`, `scope=restaurant`, confidence, importance ed `evidence.status=approved`.
 - Migration aggiunta: `supabase/migrations/20260525120000_ops_memory_nora_correction_kinds.sql` estende `ops_memory_items_kind_check` ai kind Nora C1 mantenendo i kind memoria runtime gia presenti.
 - Verita runtime: Nora conferma al ristoratore solo dopo read-after-write/read-after-dedupe riuscito; se la scrittura fallisce, non promette memoria.
+- Dopo test runtime, C1 e agganciato anche in `app/api/assistant_v7/route.ts`, cosi copre risposte operative deterministiche prima del ramo Groq.
+- `ops_memory_jobs.source_ref` usa UUID stabile da dedup key; la dedup completa resta su `ops_memory_items.dedup_key`.
+- Verifica runtime locale su tenant test: `non usare termini tecnici`, regola feste e `non aprire con certo` hanno restituito `saved=true`, `verified=true`, `verified_by_dedup_key`.
 - Recall: `assistant_memory_context.ts` espone blocchi piccoli separati `NORA_STYLE_MEMORY`, `NORA_LOCAL_PREFERENCES`, `NORA_RECENT_CORRECTIONS`.
 - Guardrail: nessuna tabella nuova, nessun salvataggio di normative/privacy/HACCP legale/CCNL/fiscalita/allergeni/prezzi/food cost come regole libere, nessuna autoalimentazione da risposte Nora.
 - Controlli lasciati all'utente.

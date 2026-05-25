@@ -4,6 +4,11 @@ import { runAssistantOperatorV7 } from "./4_operations";
 import { buildAdvisorUltraSnapshot } from "@/lib/advisorUltra";
 import { setConversationContext, safeLogInteraction } from "./1_core";
 import { createHash } from "crypto";
+import { buildNoraCorrectionCapture } from "./assistant_nora_correction_capture";
+import {
+  buildNoraCorrectionCaptureConfirmationLine,
+  writeNoraCorrectionCaptureMemorySoft,
+} from "./assistant_persistent_operational_memory_write";
 
 const ADMIN_DASH_CANONICAL = "/admin/admin-dashboard";
 const ADMIN_DASH_LEGACY = "/admin-dashboard";
@@ -327,6 +332,76 @@ function compactUiContextForLogs(uiContext: AssistantUiContext | null) {
     inputMode: uiContext.inputMode,
     docTitle: uiContext.doc?.title || null,
     docSection: uiContext.doc?.section || null,
+  };
+}
+
+async function applyNoraCorrectionCaptureAtRoute(args: {
+  answer: string;
+  meta?: Record<string, any> | null;
+  restaurantId: string;
+  sessionId: string;
+  userMessage: string;
+  uiContext: AssistantUiContext | null;
+}) {
+  const existingMeta =
+    args.meta && typeof args.meta === "object" && !Array.isArray(args.meta)
+      ? args.meta
+      : {};
+
+  if (existingMeta.noraCorrectionCaptureWriteAttempted === true) {
+    return { answer: args.answer, meta: existingMeta };
+  }
+
+  const capture = buildNoraCorrectionCapture({
+    restaurantId: args.restaurantId,
+    userMessage: args.userMessage,
+    uiContext: args.uiContext,
+  });
+
+  const write = await writeNoraCorrectionCaptureMemorySoft({
+    restaurantId: args.restaurantId,
+    sessionId: args.sessionId,
+    userMessage: args.userMessage,
+    capture,
+  });
+
+  const confirmationLine = buildNoraCorrectionCaptureConfirmationLine({
+    write,
+    capture,
+  });
+
+  let answer = String(args.answer || "").trim();
+  if (
+    confirmationLine &&
+    !answer.toLowerCase().includes(confirmationLine.toLowerCase())
+  ) {
+    answer = `${answer}\n\n${confirmationLine}`.trim();
+  }
+
+  return {
+    answer,
+    meta: {
+      ...existingMeta,
+      noraCorrectionCaptureUsed: capture.shouldUse,
+      noraCorrectionCaptureClassification: capture.classification,
+      noraCorrectionCaptureDecision: capture.decision,
+      noraCorrectionCaptureMemoryKind: capture.memoryKind,
+      noraCorrectionCaptureReason: capture.reason,
+      noraCorrectionCaptureBlockedRegulated: capture.blockedRegulated,
+      noraCorrectionCaptureWriteAttempted: write.attempted,
+      noraCorrectionCaptureSaved: write.saved,
+      noraCorrectionCaptureWriteSkipped: write.skipped,
+      noraCorrectionCaptureWriteReason: write.reason,
+      noraCorrectionCaptureDuplicate: write.duplicate,
+      noraCorrectionCaptureVerified: write.verified,
+      noraCorrectionCaptureVerificationReason: write.verificationReason,
+      noraCorrectionCaptureMemoryItemId: write.memoryItemId,
+      noraCorrectionCaptureSourceJobId: write.sourceJobId,
+      noraCorrectionCaptureDedupKey: write.dedupKey,
+      noraCorrectionCaptureVerifiedKind: write.verifiedMemoryKind,
+      noraCorrectionCaptureWriteWarning: write.warning,
+      noraCorrectionCaptureUserConfirmation: confirmationLine,
+    },
   };
 }
 
@@ -756,7 +831,23 @@ export async function POST(req: NextRequest) {
           : null,
     } as any);
 
-    const { reply, brain, operations } = result;
+    let { reply } = result;
+    const { brain, operations } = result;
+
+    const correctionCaptureRouteResult = await applyNoraCorrectionCaptureAtRoute({
+      answer: reply.answer,
+      meta: reply.meta,
+      restaurantId,
+      sessionId,
+      userMessage,
+      uiContext,
+    });
+
+    reply = {
+      ...reply,
+      answer: correctionCaptureRouteResult.answer,
+      meta: correctionCaptureRouteResult.meta,
+    };
 
     let safeAction = reply.action;
     let navigateTo: string | null = null;

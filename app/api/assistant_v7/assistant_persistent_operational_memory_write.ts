@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createHash } from "crypto";
 import type { Database } from "@/lib/supabase/database.types";
 import type { NoraPersistentOperationalDecision } from "./assistant_persistent_operational_decision";
 import type { NoraPersistentOperationalMemoryCandidate } from "./assistant_persistent_operational_memory_candidate";
@@ -180,6 +181,20 @@ function normalizeDedupPart(value: unknown, max = 120) {
   return compactText(value, max).toLowerCase();
 }
 
+function stableUuidFromText(value: unknown) {
+  const hex = createHash("sha256")
+    .update(String(value || "empty"), "utf8")
+    .digest("hex");
+  const variantByte = (parseInt(hex.slice(16, 18), 16) & 0x3f) | 0x80;
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `5${hex.slice(13, 16)}`,
+    `${variantByte.toString(16).padStart(2, "0")}${hex.slice(18, 20)}`,
+    hex.slice(20, 32),
+  ].join("-");
+}
+
 function getLocalISODate(d: Date = new Date()): string {
   const tzOffsetMs = d.getTimezoneOffset() * 60_000;
   const local = new Date(d.getTime() - tzOffsetMs);
@@ -248,7 +263,7 @@ async function enqueueNoraMemoryJob(args: {
   const payload: OpsMemoryJobInsert = {
     restaurant_id: args.restaurantId,
     source_type: "nora.persistent_operational_decision",
-    source_ref: args.sourceRef,
+    source_ref: stableUuidFromText(args.sourceRef),
     status: "queued",
   };
 
@@ -278,7 +293,7 @@ async function enqueueNoraCorrectionMemoryJob(args: {
   const payload: OpsMemoryJobInsert = {
     restaurant_id: args.restaurantId,
     source_type: "nora.user_correction_preference",
-    source_ref: args.sourceRef,
+    source_ref: stableUuidFromText(args.sourceRef),
     status: "queued",
   };
 
@@ -476,7 +491,7 @@ export async function writeNoraPersistentOperationalMemoryCandidateSoft(args: {
       source_job_id: sourceJobId,
       confidence: confidenceScore(candidate.confidence),
       importance: importanceScore(candidate.confidence),
-      visibility: "internal",
+      visibility: "ops",
       scope: "restaurant",
       dedup_key: dedupKey,
       evidence,
@@ -691,7 +706,7 @@ export async function writeNoraCorrectionCaptureMemorySoft(args: {
       source_job_id: sourceJobId,
       confidence: correctionConfidenceScore(capture.confidence),
       importance: correctionImportanceScore(capture.classification),
-      visibility: "internal",
+      visibility: "ops",
       scope: "restaurant",
       dedup_key: dedupKey,
       evidence,
