@@ -1,4 +1,5 @@
 import { buildAssistantChoiceCard } from "./assistant_choice_card";
+import { buildNoraOperationsCommandAnswer } from "./assistant_nora_operations_command_suite";
 
 type SB = any;
 
@@ -36,6 +37,13 @@ type DepartmentBriefing = {
   key: string;
   label: string;
   lines: string[];
+};
+
+type OpenServiceOrderRow = {
+  id: string;
+  title: string;
+  status: string;
+  createdAt: string;
 };
 
 const TOPIC = "nora_frontoffice_service_briefing_command_center";
@@ -217,6 +225,37 @@ async function fetchTables(db: SB, restaurantId: string) {
       return item.id && item.tableNumber ? item : null;
     })
     .filter((row: TableBriefingRow | null): row is TableBriefingRow => Boolean(row));
+}
+
+async function fetchOpenServiceOrders(
+  db: SB,
+  restaurantId: string,
+  serviceDate: string,
+) {
+  const { data, error } = await db
+    .from("ops_service_orders")
+    .select("id, title, status, created_at")
+    .eq("restaurant_id", restaurantId)
+    .eq("service_date", serviceDate)
+    .in("status", ["open", "in_progress", "draft"])
+    .order("created_at", { ascending: false })
+    .limit(12);
+
+  if (error || !Array.isArray(data)) return [];
+
+  return data
+    .map((row: Record<string, unknown>) => {
+      const item: OpenServiceOrderRow = {
+        id: compactText(row.id, 120),
+        title: compactText(row.title, 160) || "Ordine di servizio",
+        status: compactText(row.status, 40) || "open",
+        createdAt: compactText(row.created_at, 80),
+      };
+      return item.id ? item : null;
+    })
+    .filter((row: OpenServiceOrderRow | null): row is OpenServiceOrderRow =>
+      Boolean(row),
+    );
 }
 
 function bucketReservationsByTime(reservations: ReservationBriefingRow[]) {
@@ -412,9 +451,10 @@ export async function handleServiceBriefingCommandCenterReply(args: {
   }
 
   const serviceDate = detectServiceDate(args.message);
-  const [reservations, tables] = await Promise.all([
+  const [reservations, tables, openServiceOrders] = await Promise.all([
     fetchReservations(args.db, restaurantId, serviceDate),
     fetchTables(args.db, restaurantId),
+    fetchOpenServiceOrders(args.db, restaurantId, serviceDate),
   ]);
 
   const risks = buildRisks({ reservations, tables });
@@ -437,39 +477,54 @@ export async function handleServiceBriefingCommandCenterReply(args: {
         })
       : null;
 
-  const lines = [
+  const done = [
     `Briefing ${dateLabel(serviceDate)}.`,
     `${reservations.length} prenotazioni, ${totalPax} coperti previsti.`,
   ];
+  const prepared: string[] = [];
+  const needsConfirmation: string[] = [];
+  const criticalities: string[] = [];
 
   if (peak) {
-    lines.push(`Picco: ${peak[0]} con ${peak[1].count} prenotazioni e ${peak[1].pax} coperti.`);
+    criticalities.push(`Picco: ${peak[0]} con ${peak[1].count} prenotazioni e ${peak[1].pax} coperti.`);
   }
 
   if (unassigned.length) {
-    lines.push(`${unassigned.length} prenotazioni senza tavolo: prima va sistemata la sala.`);
+    criticalities.push(`${unassigned.length} prenotazioni senza tavolo: prima va sistemata la sala.`);
   }
 
   if (notes.length) {
-    lines.push(`${notes.length} note cliente da passare allo staff.`);
+    criticalities.push(`${notes.length} note cliente da passare allo staff.`);
   }
 
-  if (risks.length) {
-    lines.push("", "Rischi che vedo:");
-    for (const risk of risks) lines.push(`- ${risk}`);
+  for (const risk of risks) {
+    if (!criticalities.includes(risk)) criticalities.push(risk);
   }
 
   if (departmentBriefings.length) {
-    lines.push("", "Consegne dal briefing:");
     for (const dept of departmentBriefings.slice(0, 5)) {
-      lines.push(`- ${dept.label}: ${dept.lines.slice(0, 3).join(" | ")}`);
+      prepared.push(`${dept.label}: ${dept.lines.slice(0, 3).join(" | ")}`);
     }
   }
 
+  if (openServiceOrders.length) {
+    done.push(
+      `Ho trovato ${openServiceOrders.length} ordini di servizio gia aperti per questo giorno.`,
+    );
+    done.push(
+      ...openServiceOrders
+        .slice(0, 3)
+        .map((order) => `Ordine aperto: ${order.title} (${order.status}).`),
+    );
+  }
+
   if (preparedAction) {
-    lines.push("", 'Ho preparato anche la bozza dell\'ordine di servizio dai punti del briefing. Scrivi "confermo" e la salvo.');
+    prepared.push("Bozza ordine di servizio pronta dai punti del briefing.");
+    needsConfirmation.push('Scrivi "confermo" e la salvo negli Ordini di servizio.');
   } else {
-    lines.push("", "Posso trasformare questi punti in ordini di servizio per sala, cucina, bar o accoglienza.");
+    needsConfirmation.push(
+      "Posso trasformare questi punti in ordini di servizio per sala, cucina, bar o accoglienza.",
+    );
   }
 
   const flowData: Record<string, unknown> = {
@@ -482,6 +537,7 @@ export async function handleServiceBriefingCommandCenterReply(args: {
     riskLines: risks,
     departmentBriefings,
     dictatedBriefingLines: dictatedLines,
+    openServiceOrders: openServiceOrders.slice(0, 8),
   };
 
   if (preparedAction) {
@@ -491,15 +547,27 @@ export async function handleServiceBriefingCommandCenterReply(args: {
   }
 
   return {
-    answer: lines.join("\n"),
+    answer: buildNoraOperationsCommandAnswer({
+      done,
+      prepared,
+      needsConfirmation,
+      criticalities,
+      nextMove: preparedAction
+        ? "conferma il salvataggio se la bozza va bene."
+        : unassigned.length
+          ? "sistema prima i tavoli mancanti, poi trasformo il briefing in consegne."
+          : "dimmi per quali reparti vuoi salvare l'ordine di servizio.",
+    }),
     action: preparedAction
       ? { type: "navigate", target: `/admin/staff/service-orders?date=${serviceDate}&noraFocus=briefing` }
       : { type: "none" },
     flowData,
     meta: {
       serviceBriefingCommandCenter: true,
+      noraOperationsCommandSuite: true,
       serviceBriefingInputMode: args.inputMode || "text",
       serviceBriefingPreparedServiceOrder: Boolean(preparedAction),
+      serviceBriefingOpenServiceOrderCount: openServiceOrders.length,
       assistantChoiceCard: buildChoiceCard({
         canApplyTables: unassigned.length > 0,
         canCreateOrders: Boolean(preparedAction),

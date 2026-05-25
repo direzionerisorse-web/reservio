@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { buildNoraOperationsCommandAnswer } from "./assistant_nora_operations_command_suite";
 import { isAffirmativeUserMessage } from "./reservations/shared";
 
 type ServiceOrderPrepareAction = {
@@ -474,22 +475,20 @@ function pendingDispatchFlowData(dispatchAction: ServiceOrderDispatchAction, ste
 
 function actionSummary(preparedAction: ServiceOrderPrepareAction) {
   const departments = preparedAction.departments.map((dept) => dept.label).join(", ");
-  const criticalities = preparedAction.criticalities.length
-    ? preparedAction.criticalities.map((item) => `- ${item}`).join("\n")
-    : "- Nessuna criticita evidente, resta solo da controllare il testo.";
-
-  return [
-    "Ho preparato la bozza dell'ordine di servizio.",
-    "",
-    `Giorno: ${dateLabel(preparedAction.serviceDate)}`,
-    `Reparti: ${departments}`,
-    `Consegna: ${preparedAction.sourceMessage}`,
-    "",
-    "Criticita che vedo:",
-    criticalities,
-    "",
-    'Se va bene scrivi "confermo" e la salvo negli Ordini di servizio.',
-  ].join("\n");
+  return buildNoraOperationsCommandAnswer({
+    prepared: [
+      `Bozza ordine di servizio per ${dateLabel(preparedAction.serviceDate)}.`,
+      `Reparti: ${departments}.`,
+      `Consegna: ${preparedAction.sourceMessage}`,
+    ],
+    needsConfirmation: [
+      'Se va bene scrivi "confermo" e la salvo negli Ordini di servizio.',
+    ],
+    criticalities: preparedAction.criticalities.length
+      ? preparedAction.criticalities
+      : ["Nessuna criticita evidente, resta solo da controllare il testo."],
+    nextMove: "conferma il salvataggio oppure correggi la consegna.",
+  });
 }
 
 export async function handleServiceOrderPrepareActionReply(args: {
@@ -608,18 +607,18 @@ export async function handleServiceOrderPrepareActionReply(args: {
         preparedAction: pendingAction,
       });
       const criticalities = pendingAction.criticalities.length
-        ? ["Criticita da controllare:", ...pendingAction.criticalities.map((item) => `- ${item}`)]
+        ? pendingAction.criticalities
         : ["Non vedo criticita particolari, ma rileggilo prima di inviarlo allo staff."];
 
       return {
-        answer: [
-          "Fatto.",
-          "",
-          `Ho salvato l'ordine di servizio per ${dateLabel(pendingAction.serviceDate)}.`,
-          ...criticalities,
-          "",
-          "Ti apro la scheda ordine: da li puoi rifinire, stampare o inviare quando vuoi.",
-        ].join("\n"),
+        answer: buildNoraOperationsCommandAnswer({
+          done: [
+            `Ho salvato l'ordine di servizio per ${dateLabel(pendingAction.serviceDate)}.`,
+          ],
+          criticalities,
+          nextMove:
+            "ti apro la scheda ordine; da li puoi rifinire, stampare o inviare quando vuoi.",
+        }),
         action: { type: "navigate", target: `/admin/service-orders/${id}` },
         flowData: {
           topic: "service_order_prepare",
@@ -629,6 +628,7 @@ export async function handleServiceOrderPrepareActionReply(args: {
           serviceOrderId: id,
         },
         meta: {
+          noraOperationsCommandSuite: true,
           serviceOrderPrepareAction: {
             attempted: true,
             applied: true,
@@ -721,6 +721,7 @@ export async function handleServiceOrderPrepareActionReply(args: {
     },
     flowData: pendingFlowData(preparedAction, 3),
     meta: {
+      noraOperationsCommandSuite: true,
       serviceOrderPrepareAction: {
         attempted: true,
         applied: false,

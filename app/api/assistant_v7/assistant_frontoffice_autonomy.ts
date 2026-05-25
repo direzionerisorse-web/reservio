@@ -1,4 +1,5 @@
 import { buildAssistantChoiceCard } from "./assistant_choice_card";
+import { buildNoraOperationsCommandAnswer } from "./assistant_nora_operations_command_suite";
 
 type SB = any;
 
@@ -664,18 +665,21 @@ function buildFrontofficeAnswer(args: {
     (table) => normalizeStatus(table.status) === "occupied",
   );
 
-  const lines = [
+  const done = [
     "Ho letto sala, prenotazioni e check-in di oggi.",
-    "",
     `Quadro: ${args.reservations.length} prenotazioni, ${checkedIn.length} check-in, ${freeTables.length} tavoli liberi, ${occupiedTables.length} occupati.`,
   ];
+  const prepared: string[] = [];
+  const needsConfirmation: string[] = [];
+  const blocked: string[] = [];
+  const criticalities: string[] = [];
 
   if (unassigned.length) {
-    lines.push(
+    criticalities.push(
       `${unassigned.length} prenotazioni sono ancora senza tavolo.`,
     );
   } else {
-    lines.push("Le prenotazioni risultano gia assegnate ai tavoli.");
+    done.push("Le prenotazioni risultano gia assegnate ai tavoli.");
   }
 
   if (notes.length) {
@@ -683,26 +687,34 @@ function buildFrontofficeAnswer(args: {
       .slice(0, 4)
       .map((r) => `${r.time || "--:--"} ${r.name}: ${r.notes || r.specialRequests}`)
       .join(" | ");
-    lines.push(`Note da passare alla sala: ${preview}.`);
+    criticalities.push(`Note da passare alla sala: ${preview}.`);
   }
 
   if (args.proposals.length) {
-    lines.push("");
-    lines.push("Proposta pronta:");
     for (const proposal of args.proposals.slice(0, 6)) {
-      lines.push(
-        `- ${proposal.reservationTime || "--:--"} ${proposal.reservationName} (${proposal.reservationPax} pax) -> tavolo ${proposal.tableNumber}${proposal.areaName ? `, ${proposal.areaName}` : ""}`,
+      prepared.push(
+        `${proposal.reservationTime || "--:--"} ${proposal.reservationName} (${proposal.reservationPax} pax) -> tavolo ${proposal.tableNumber}${proposal.areaName ? `, ${proposal.areaName}` : ""}`,
       );
     }
-    lines.push("");
-    lines.push("Se mi dici `applica proposta`, aggiorno davvero prenotazioni e tavoli.");
+    needsConfirmation.push(
+      "Se mi dici `applica proposta`, aggiorno davvero prenotazioni e tavoli.",
+    );
   } else if (unassigned.length) {
-    lines.push(
+    blocked.push(
       "Non ho trovato una proposta pulita con i tavoli liberi attuali: serve controllo umano in mappa tavoli.",
     );
   }
 
-  return lines.join("\n");
+  return buildNoraOperationsCommandAnswer({
+    done,
+    prepared,
+    needsConfirmation,
+    blocked,
+    criticalities,
+    nextMove: args.proposals.length
+      ? "conferma la proposta se vuoi applicarla, oppure apri la mappa tavoli."
+      : "apri la mappa tavoli e controlla i punti rimasti.",
+  });
 }
 
 function buildFrontofficeChoiceCard(proposals: AssignmentProposal[]) {
@@ -1761,6 +1773,7 @@ export async function handleFrontofficeAutonomyReply(args: {
       },
       meta: {
         frontofficeAutonomy: true,
+        noraOperationsCommandSuite: true,
         appliedAssignments: result.applied.length,
         failedAssignments: result.failed.length,
       },
@@ -1785,6 +1798,7 @@ export async function handleFrontofficeAutonomyReply(args: {
     },
     meta: {
       frontofficeAutonomy: true,
+      noraOperationsCommandSuite: true,
       frontofficeReservationCount: reservations.length,
       frontofficeTableCount: tables.length,
       frontofficeAssignmentProposalCount: proposals.length,

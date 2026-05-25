@@ -2078,6 +2078,27 @@ Nota Nora User Correction & Style Preference Capture V1 del 2026-05-25:
 - Runtime verificato localmente sul tenant test: tre casi C1 hanno salvato e verificato memoria (`saved=true`, `verified=true`, `verified_by_dedup_key`).
 - Migration aggiunta:
 - `supabase/migrations/20260525120000_ops_memory_nora_correction_kinds.sql`
+
+Nota Nora Operations Command Suite V1 del 2026-05-25:
+- Step chiuso localmente: `N.nora.operations.command-suite.1`.
+- File creato:
+- `app/api/assistant_v7/assistant_nora_operations_command_suite.ts`
+- File modificati:
+- `app/api/assistant_v7/assistant_frontoffice_autonomy.ts`
+- `app/api/assistant_v7/assistant_service_briefing_command_center.ts`
+- `app/api/assistant_v7/assistant_service_order_prepare_actions.ts`
+- Canonici aggiornati:
+- `docs/nora-operational-master.md`
+- `docs/nora-prompt-unico-continuazione.md`
+- `docs/wepax-guided-operations-layer-v1.md`
+- `docs/cosa-fa-il-sistema.md`
+- Comportamento nuovo:
+- Nora usa un contratto risposta operativo comune per distinguere fatto davvero, preparato, da confermare, impossibile/bloccato, criticita e prossima mossa;
+- la suite sala continua a usare i comandi gia vivi: assegnazione tavoli, spostamento, fuori uso/riapertura, coperti, check-in, checkout e tutto seduto;
+- il briefing legge anche ordini di servizio aperti del giorno su `ops_service_orders`, sempre filtrati per `restaurant_id` e `service_date`;
+- gli ordini gia aperti entrano nel quadro del servizio, cosi Nora non tratta il turno come se non esistessero consegne precedenti;
+- le proposte restano preparate finche il ristoratore conferma; il salvataggio ordine viene dichiarato solo dopo write reale.
+- Nessuna migration, nessun package, nessun invio cliente/staff, nessuna azione pubblica.
 - Estende `ops_memory_items_kind_check` ai kind `nora_style_preference`, `nora_local_preference`, `nora_procedure_preference`, `nora_forbidden_phrase` e conserva i kind memoria gia usati dal runtime.
 - Guardrail:
 - se manca tenant o Supabase, o il DB rifiuta il kind, il salvataggio resta spento e Nora non dice "me lo ricordero";

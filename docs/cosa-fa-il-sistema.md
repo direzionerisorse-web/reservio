@@ -180,6 +180,7 @@ Il briefing serve a trasformare quello che il titolare o il responsabile dice pr
 
 Cosa puo fare:
 - leggere prenotazioni, coperti, tavoli, check-in e note cliente del giorno;
+- leggere anche gli ordini di servizio gia aperti per quel giorno;
 - individuare tavoli senza assegnazione, picchi di arrivo, tavoli fuori uso, note da passare allo staff e capienze al limite;
 - usare anche un briefing dettato a voce, quando Nora riceve il messaggio come input vocale;
 - separare i punti per Sala, Accoglienza, Cucina, Bar, Pass e Pizzeria;
@@ -195,6 +196,7 @@ Cosa puo chiedere a Nora:
 
 Regole importanti:
 - Nora non si limita a riassumere: trasforma il briefing in rischi, consegne e prossime azioni;
+- Nora distingue cosa ha letto davvero, cosa ha preparato, cosa resta da confermare e quale prossima mossa conviene fare;
 - gli ordini di servizio vengono salvati solo dopo conferma del ristoratore;
 - se un punto riguarda prezzi, allergeni, messaggi esterni o disponibilita cliente, Nora lo segnala e richiede controllo.
 
@@ -685,11 +687,13 @@ Cosa puo chiedere a Nora:
 
 Cosa fa Nora adesso:
 - quando il ristoratore chiede un ordine di servizio, Nora apre il punto operativo reale invece di rispondere con una spiegazione lunga;
+- nel quadro servizio vede anche gli ordini di servizio gia aperti per il giorno;
 - se la richiesta riguarda sala, cucina, bar o altri reparti, Nora apre gli ordini di servizio per reparti sul giorno corretto;
 - mostra azioni rapide per compilare reparti, aprire la lista ufficiale o dettare note;
 - se il contenuto non e ancora chiaro, chiede le note operative da trasformare;
 - se il ristoratore scrive gia le note, Nora prepara la bozza dell'ordine, indica eventuali criticita e chiede una conferma breve;
 - dopo conferma esplicita, Nora salva davvero l'ordine di servizio e apre la scheda salvata;
+- nella risposta distingue fatto davvero, preparato, da confermare, criticita e prossima mossa;
 - dopo il salvataggio, Nora puo preparare un link reparto tracciato per consegnare l'ordine allo staff;
 - se il ristoratore indica un telefono, Nora lo conserva nella consegna, ma non dichiara WhatsApp inviato finche non esiste un invio reale collegato.
 

@@ -324,3 +324,19 @@ Esempi:
 - `Nora, fammi la lista da dare ai ragazzi`.
 
 Regola prodotto: il briefing non e un riassunto passivo. Deve diventare piano operativo, rischi, consegne reparto e azioni immediate.
+
+### N.nora.operations.command-suite.1
+
+Nora ora consolida i comandi sala e servizio in una command suite operativa piu leggibile:
+- usa un formato risposta comune per separare cosa e stato fatto davvero, cosa e solo preparato, cosa richiede conferma, cosa e bloccato e qual e la prossima mossa;
+- mantiene i comandi sala gia vivi: check-in, checkout tavolo, tutto seduto, assegnazione prenotazione a tavolo, spostamento tavolo, fuori uso/riapertura e aggiornamento coperti;
+- nel briefing legge anche gli ordini di servizio aperti del giorno, filtrati per locale e data servizio;
+- se ci sono ordini aperti, li porta nel quadro operativo prima di preparare nuove consegne;
+- non salva ordini di servizio senza conferma esplicita;
+- dopo un salvataggio reale, dichiara l'ordine come fatto davvero e apre la scheda salvata.
+
+Regole:
+- nessuna azione cliente/pubblica senza conferma;
+- nessun invio esterno dichiarato se non esiste invio reale;
+- niente prezzo, allergeni o disponibilita cliente senza conferma;
+- nessun cross-tenant: ogni lettura o scrittura resta legata al locale attivo.

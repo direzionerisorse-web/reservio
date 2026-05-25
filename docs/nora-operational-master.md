@@ -2272,3 +2272,28 @@ Step serio aperto in `N.labor.rules.1`:
 - Estende `ops_memory_items_kind_check` ai kind Nora C1 e mantiene la scrittura runtime lato server/service_role, tenant-safe e deduplicata.
 - Test runtime locale su tenant test: tre correzioni (`non usare termini tecnici`, regola feste, `non aprire con certo`) hanno prodotto `saved=true`, `verified=true`, `verification=verified_by_dedup_key`.
 - Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
+
+## Nota Operativa 2026-05-25 - Nora Operations Command Suite V1
+- Step chiuso localmente: `N.nora.operations.command-suite.1`.
+- Obiettivo: consolidare i comandi sala/servizio gia vivi in una command suite piu leggibile, senza creare backend parallelo.
+- Nuovo helper:
+- `app/api/assistant_v7/assistant_nora_operations_command_suite.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_frontoffice_autonomy.ts`
+- `app/api/assistant_v7/assistant_service_briefing_command_center.ts`
+- `app/api/assistant_v7/assistant_service_order_prepare_actions.ts`
+- Comportamento nuovo:
+- Nora restituisce gli esiti operativi distinguendo `Fatto davvero`, `Preparato`, `Da confermare`, `Non posso farlo adesso`, `Criticita` e `Prossima mossa`;
+- il briefing servizio legge anche gli ordini di servizio aperti del giorno in `ops_service_orders`, filtrati per `restaurant_id` e `service_date`;
+- quando esistono ordini aperti, Nora li considera nel quadro del servizio invece di preparare consegne come se il giorno fosse vuoto;
+- le proposte tavoli restano preparate finche il ristoratore non conferma `applica proposta`;
+- gli ordini di servizio restano bozze preparate finche il ristoratore non conferma il salvataggio;
+- dopo salvataggio reale, Nora dichiara `Fatto davvero` solo per l'ordine effettivamente scritto e apre la scheda.
+- Guardrail:
+- nessuna azione cliente/pubblica;
+- nessun invio esterno;
+- nessun cambio prezzo, allergeni o disponibilita cliente;
+- nessuna migration o nuovo schema;
+- tenant-safety tramite `restaurant_id` obbligatorio su letture e scritture esistenti;
+- se manca locale attivo o salvataggio reale, Nora non dichiara l'azione fatta.
+- Controlli: non eseguiti da Codex. Dare all'utente i comandi e proseguire solo dopo `verde`.
