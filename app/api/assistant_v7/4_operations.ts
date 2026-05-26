@@ -83,6 +83,7 @@ import { handleMenuPrepareActionReply } from "./assistant_menu_prepare_actions";
 import { handleMenuReorderBridgeReply } from "./assistant_menu_reorder_bridge";
 import { handleScheduledReminderReply } from "./assistant_scheduled_reminders";
 import { handleNoraAgenticGoalsReply } from "./assistant_nora_agentic_goals";
+import { buildNoraEventQuoteContinuityGuard } from "./assistant_nora_event_quote_continuity";
 import { handleServiceBriefingCommandCenterReply } from "./assistant_service_briefing_command_center";
 import { handleServiceOrderPrepareActionReply } from "./assistant_service_order_prepare_actions";
 import { handleFrontofficeAutonomyReply } from "./assistant_frontoffice_autonomy";
@@ -4454,6 +4455,59 @@ export async function runAssistantOperatorV7(
             ? menuEventQuoteBridgeReply.flowData.operatingContextStep
             : 3,
         data: menuEventQuoteBridgeReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const eventQuoteContinuityGuard = buildNoraEventQuoteContinuityGuard({
+    userMessage: normalizedUserMessage,
+    activeFlowData: activeOperatingContextData,
+    clientRecentTurn,
+    clientOperationalSnapshot,
+    uiContext: effective.uiContext ?? null,
+  });
+
+  if (eventQuoteContinuityGuard.shouldAnswerLocally) {
+    const reply = buildReply(
+      eventQuoteContinuityGuard.answer,
+      eventQuoteContinuityGuard.action,
+      {
+        intent: localParsed,
+        ...eventQuoteContinuityGuard.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof eventQuoteContinuityGuard.flowData.operatingContextStep ===
+            "number"
+              ? eventQuoteContinuityGuard.flowData.operatingContextStep
+              : 2,
+          data: eventQuoteContinuityGuard.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof eventQuoteContinuityGuard.flowData.operatingContextStep ===
+          "number"
+            ? eventQuoteContinuityGuard.flowData.operatingContextStep
+            : 2,
+        data: eventQuoteContinuityGuard.flowData,
       },
       effective.restaurantId ?? null,
       effective.sessionId ?? null,

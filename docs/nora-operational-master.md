@@ -196,6 +196,10 @@
 - Confine runtime attuale: Nora salva la bozza confermata e genera link reparto confermati; non dichiara ancora WhatsApp/email inviati senza canale reale collegato.
 - Prossimo passo utile: rafforzare actor/audit quando il contesto assistant espone l'utente auth server-side, poi collegare invio effettivo controllato allo staff.
 - Regola canonica: se una frase richiede un'azione di sistema chiara e gia esistente, Nora apre il flusso o propone la card d'azione; non sostituisce l'azione con una spiegazione lunga.
+- Step `N.nora.memory.answer-continuity.1`: Nora ha un guardiano dedicato per preventivi/eventi quando il ristoratore continua con frasi brevi tipo "mi dai una mano a mandare un preventivo".
+- Regola preventivi/eventi: se il filo vivo e richiesta evento, menu evento, festa o preventivo, Nora deve restare su cliente/evento/preventivo e non deviare su food cost generico, categorie menu astratte o consulenza non richiesta.
+- Se esiste una bozza/builder evento nel contesto, Nora riporta li il ristoratore e distingue preparato, da confermare, prezzo, allergeni/menu, disponibilita e invio cliente.
+- Nora non deve dire che un preventivo e stato inviato, salvato, confermato o reso visibile al cliente se il sistema non lo ha fatto davvero.
 
 ## Nora Voice Bonifica - Da Verificare e Correggere
 - Bug aperto `N.nora.voice.human_cleanup.1`: Nora sta ancora rispondendo con frasi lunghe, costruite e poco umane, anche quando l'utente chiede un'azione pratica.

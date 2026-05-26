@@ -70,6 +70,10 @@ import {
   buildNoraWhatsAppPresencePolicy,
 } from "./assistant_nora_whatsapp_presence";
 import {
+  answerLooksOffTopicForEventQuote,
+  buildNoraEventQuoteContinuityGuard,
+} from "./assistant_nora_event_quote_continuity";
+import {
   applyNoraHumanFollowThroughToFinalAnswer,
   buildNoraHumanFollowThroughPolicy,
 } from "./assistant_nora_human_followthrough";
@@ -462,6 +466,17 @@ export async function processUserMessageWithGroqBrain(
     restaurantId ?? null,
     sessionId ?? null,
   );
+
+  const noraEventQuoteContinuityGuard = buildNoraEventQuoteContinuityGuard({
+    userMessage: normalizedUserMessage,
+    activeFlowData:
+      activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
+        ? (activeFlowAtStart.data as Record<string, unknown>)
+        : null,
+    clientRecentTurn: effectiveClientRecentTurn,
+    clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+    uiContext,
+  });
 
   const recentInterlocutorMemory = readLocalInterlocutorMemory({
     restaurantId,
@@ -2903,6 +2918,7 @@ export async function processUserMessageWithGroqBrain(
     unified.memoryDayContextText,
     clientOperationalContinuityPromptBlock,
     clientOperationalSnapshotPromptBlock,
+    noraEventQuoteContinuityGuard.promptBlock,
     noraIntentionCoreDecision.promptBlock,
     noraIntentionReplyPlan.promptBlock,
     noraDomainWorkingMemory.promptBlock,
@@ -4127,6 +4143,30 @@ export async function processUserMessageWithGroqBrain(
       isReservationIntentNow,
       userMessage: normalizedUserMessage,
     }).answer;
+  }
+
+  if (
+    answerLooksOffTopicForEventQuote({
+      answer: finalAnswer,
+      guard: noraEventQuoteContinuityGuard,
+    })
+  ) {
+    finalAnswer = noraEventQuoteContinuityGuard.answer;
+    finalAction = noraEventQuoteContinuityGuard.action;
+    meta.noraEventQuoteContinuityGuardRecovered = true;
+    meta.noraEventQuoteContinuityGuardReason =
+      noraEventQuoteContinuityGuard.reason;
+    meta.noraEventQuoteContinuityGuardConfidence =
+      noraEventQuoteContinuityGuard.confidence;
+    meta.flowSuggested = {
+      type: "generic_operational_support",
+      step:
+        typeof noraEventQuoteContinuityGuard.flowData.operatingContextStep ===
+        "number"
+          ? noraEventQuoteContinuityGuard.flowData.operatingContextStep
+          : 2,
+      data: noraEventQuoteContinuityGuard.flowData,
+    };
   }
 
   if (unified.directorContextUsed) {

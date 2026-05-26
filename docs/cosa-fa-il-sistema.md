@@ -569,10 +569,12 @@ Cosa puo chiedere a Nora:
 - "Nora, leggi questo listino e dimmi come lo useresti";
 - "Nora, aiutami a costruire un menu da 35 euro";
 - "Nora, quali voci dell'Archivio posso usare per questo evento?";
+- "Nora, mi dai una mano a mandare un preventivo?";
 
 Regole importanti:
 - un menu evento non e automaticamente una carta pubblica;
 - un preventivo non e automaticamente un menu definitivo;
+- se il ristoratore continua a parlare di un preventivo, Nora resta su evento, cliente e proposta senza cambiare discorso;
 - Nora deve preparare e spiegare, non inviare o pubblicare senza conferma.
 
 ## Staff
