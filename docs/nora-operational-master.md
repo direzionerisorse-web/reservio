@@ -124,10 +124,13 @@
 - Chiusura locale: nuovo `assistant_nora_intent_priority_lane.ts`, agganciato a `3_groq_and_rag.ts`, espone una corsia di priorita tra nuova intenzione, memoria, continuita e azione deterministica. Se il ristoratore chiede promemoria, navigazione, ordine di servizio o nuovo lavoro operativo, Nora deve ignorare il tema precedente e preferire l'azione interna sicura. Nello stesso blocco `assistant_service_order_prepare_actions.ts` gestisce anche frasi naturali tipo `voglio fare un ordine di servizio`: apre il flusso corretto e chiede solo la consegna mancante allo staff.
 - Step chiuso e pushato: `N.events.quote.service-order-proactivity.1`.
 - Stato: controlli locali passati e push confermato.
-- Chiusura locale: `assistant_nora_event_quote_continuity.ts` prepara anche una bozza ordine di servizio quando Nora lavora su preventivo/evento. La bozza resta interna, agganciata al flow come `serviceOrderPreparedAction`, con reparti sala/cucina/bar e criticita operative; viene salvata solo dopo conferma tramite il writer esistente degli ordini di servizio. Se cambiano data, persone, menu, allergeni, prezzo o note cliente, Nora deve aggiornare la bozza prima del salvataggio.
-- Step corrente locale: `N.events.quote.service-order-draft-update.1`.
-- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
+- Chiusura locale: `assistant_nora_event_quote_continuity.ts` prepara anche una bozza ordine di servizio quando Nora lavora su preventivo/evento. La bozza resta interna, agganciata al flow come `serviceOrderPreparedAction`, usa i reparti reali del tenant quando disponibili e viene salvata solo dopo conferma tramite il writer esistente degli ordini di servizio. Se cambiano data, persone, menu, allergeni, prezzo o note cliente, Nora deve aggiornare la bozza prima del salvataggio.
+- Step chiuso e pushato: `N.events.quote.service-order-draft-update.1`.
+- Stato: controlli locali passati e push confermato.
 - Chiusura locale: `assistant_service_order_prepare_actions.ts` aggiorna la bozza ordine di servizio pendente quando il ristoratore modifica il preventivo/evento prima della conferma. Non crea una nuova bozza, mantiene il flow `serviceOrderPreparedAction`, rigenera messaggio e criticita, e continua a chiedere conferma prima del salvataggio reale.
+- Step corrente locale: `N.events.quote.service-order-tenant-departments-areas.1`.
+- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
+- Chiusura locale: ordini di servizio e bozze da preventivo/evento leggono `ops_departments` filtrata per `restaurant_id` e `is_active=true`, leggono anche le aree del tenant da `restaurant_areas`, portano `id/key/label` nei target della bozza e usano fallback generico solo se il tenant non espone reparti/aree leggibili. Nessuna area o reparto viene hardcoded come verita SaaS.
 - Criterio post-controlli: eslint mirato e typecheck verdi, push confermato; poi segnare lo step come chiuso e pushato.
 - Step chiuso e pushato: `N.phone.step2.integration-apply.1`.
 - Stato: base Registro Telefonate verificata, controlli verdi e push confermato.

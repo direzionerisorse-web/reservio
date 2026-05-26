@@ -3336,6 +3336,50 @@ async function fetchTenantAreaNames(args: {
     .filter(Boolean);
 }
 
+function serviceOrderDepartmentKey(value: unknown) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/gi, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60);
+}
+
+async function fetchTenantServiceOrderDepartments(args: {
+  restaurantId?: string | null;
+}): Promise<Array<{ id: string | null; key: string; label: string }>> {
+  const restaurantId = String(args.restaurantId || "").trim();
+  if (!restaurantId) return [];
+
+  const db = getDbClientOrNull();
+  if (!db) return [];
+
+  const { data, error } = await db
+    .from("ops_departments")
+    .select("id,name,is_active,sort_order")
+    .eq("restaurant_id", restaurantId)
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true })
+    .order("name", { ascending: true });
+
+  if (error || !Array.isArray(data)) return [];
+
+  return data
+    .map((row: Record<string, unknown>) => {
+      const label = String(row.name || "").trim().slice(0, 80);
+      if (!label) return null;
+      const id = String(row.id || "").trim() || null;
+      return {
+        id,
+        key: serviceOrderDepartmentKey(label) || serviceOrderDepartmentKey(id) || "reparto",
+        label,
+      };
+    })
+    .filter((dept): dept is { id: string | null; key: string; label: string } => Boolean(dept));
+}
+
 function escapeTenantAreaRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -4472,13 +4516,36 @@ export async function runAssistantOperatorV7(
     };
   }
 
-  const eventQuoteContinuityGuard = buildNoraEventQuoteContinuityGuard({
+  let eventQuoteContinuityGuard = buildNoraEventQuoteContinuityGuard({
     userMessage: normalizedUserMessage,
     activeFlowData: activeOperatingContextData,
     clientRecentTurn,
     clientOperationalSnapshot,
     uiContext: effective.uiContext ?? null,
   });
+  if (eventQuoteContinuityGuard.shouldUse) {
+    const [tenantServiceOrderDepartments, tenantAreaNames] = await Promise.all([
+      fetchTenantServiceOrderDepartments({
+        restaurantId: effective.restaurantId ?? null,
+      }),
+      fetchTenantAreaNames({
+        restaurantId: effective.restaurantId ?? null,
+      }),
+    ]);
+    eventQuoteContinuityGuard = buildNoraEventQuoteContinuityGuard({
+      userMessage: normalizedUserMessage,
+      activeFlowData: activeOperatingContextData,
+      clientRecentTurn,
+      clientOperationalSnapshot,
+      uiContext: effective.uiContext ?? null,
+      tenantDepartments: tenantServiceOrderDepartments,
+      tenantAreas: tenantAreaNames.map((name) => ({
+        id: null,
+        key: serviceOrderDepartmentKey(name) || "area",
+        label: name,
+      })),
+    });
+  }
 
   if (eventQuoteContinuityGuard.shouldAnswerLocally) {
     const reply = buildReply(

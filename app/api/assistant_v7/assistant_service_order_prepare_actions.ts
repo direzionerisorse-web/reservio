@@ -7,7 +7,8 @@ type ServiceOrderPrepareAction = {
   serviceDate: string;
   title: string;
   message: string;
-  departments: Array<{ key: string; label: string }>;
+  departments: Array<{ key: string; label: string; id?: string | null }>;
+  areas: Array<{ key: string; label: string; id?: string | null }>;
   criticalities: string[];
   sourceMessage: string;
 };
@@ -37,6 +38,19 @@ const DEPARTMENT_ALIASES: Array<{ key: string; label: string; aliases: string[] 
   { key: "lavaggio", label: "Lavaggio", aliases: ["lavaggio", "lavapiatti", "plonge"] },
 ];
 
+type TenantDepartment = {
+  id: string | null;
+  key: string;
+  label: string;
+  aliases: string[];
+};
+
+type TenantArea = {
+  id: string | null;
+  key: string;
+  label: string;
+};
+
 function compactText(value: unknown, max = 1200) {
   return String(value || "")
     .replace(/\s+/g, " ")
@@ -52,6 +66,109 @@ function normalizeText(value: unknown) {
     .replace(/[^\p{L}\p{N}\s:/.,-]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function departmentKeyFromName(value: unknown) {
+  return normalizeText(value)
+    .replace(/[^a-z0-9]+/gi, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60);
+}
+
+function tenantKeyFromName(value: unknown) {
+  return departmentKeyFromName(value);
+}
+
+function tenantDepartmentAliases(name: string) {
+  const normalized = normalizeText(name);
+  const aliases = new Set<string>([normalized]);
+
+  if (normalized.includes("sala")) aliases.add("sala");
+  if (normalized.includes("cucina")) aliases.add("cucina");
+  if (normalized.includes("bar") || normalized.includes("banco")) aliases.add("bar");
+  if (normalized.includes("pizzeria")) aliases.add("pizzeria");
+  if (normalized.includes("accoglienza") || normalized.includes("host")) aliases.add("accoglienza");
+  if (normalized.includes("pass")) aliases.add("pass");
+  if (normalized.includes("lavaggio") || normalized.includes("plonge")) aliases.add("lavaggio");
+
+  return Array.from(aliases).filter(Boolean);
+}
+
+function isGenericAreaName(value: string) {
+  const normalized = normalizeText(value);
+  return (
+    normalized === "sala" ||
+    normalized === "bar" ||
+    normalized === "ristorante" ||
+    normalized === "locale"
+  );
+}
+
+async function fetchTenantDepartments(args: {
+  db?: any | null;
+  restaurantId?: string | null;
+}): Promise<TenantDepartment[]> {
+  const restaurantId = compactText(args.restaurantId, 120);
+  if (!restaurantId || !args.db) return [];
+
+  try {
+    const { data, error } = await args.db
+      .from("ops_departments")
+      .select("id,name,is_active,sort_order")
+      .eq("restaurant_id", restaurantId)
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true });
+
+    if (error || !Array.isArray(data)) return [];
+
+    return data
+      .map((row: Record<string, unknown>) => {
+        const label = compactText(row.name, 80);
+        if (!label) return null;
+        return {
+          id: compactText(row.id, 120) || null,
+          key: departmentKeyFromName(label) || compactText(row.id, 60) || "reparto",
+          label,
+          aliases: tenantDepartmentAliases(label),
+        };
+      })
+      .filter((dept): dept is TenantDepartment => Boolean(dept));
+  } catch {
+    return [];
+  }
+}
+
+async function fetchTenantAreas(args: {
+  db?: any | null;
+  restaurantId?: string | null;
+}): Promise<TenantArea[]> {
+  const restaurantId = compactText(args.restaurantId, 120);
+  if (!restaurantId || !args.db) return [];
+
+  try {
+    const { data, error } = await args.db
+      .from("restaurant_areas")
+      .select("id,name")
+      .eq("restaurant_id", restaurantId)
+      .order("name", { ascending: true });
+
+    if (error || !Array.isArray(data)) return [];
+
+    return data
+      .map((row: Record<string, unknown>) => {
+        const label = compactText(row.name, 80);
+        if (!label) return null;
+        return {
+          id: compactText(row.id, 120) || null,
+          key: tenantKeyFromName(label) || compactText(row.id, 60) || "area",
+          label,
+        };
+      })
+      .filter((area): area is TenantArea => Boolean(area));
+  } catch {
+    return [];
+  }
 }
 
 function getLocalISODate(offsetDays = 0) {
@@ -85,9 +202,20 @@ function detectServiceDate(message: string) {
   return getLocalISODate(0);
 }
 
-function detectDepartments(message: string) {
+function detectDepartments(
+  message: string,
+  tenantDepartments: TenantDepartment[] = [],
+) {
   const text = normalizeText(message);
-  const departments: Array<{ key: string; label: string }> = [];
+  const departments: Array<{ key: string; label: string; id?: string | null }> = [];
+
+  for (const dept of tenantDepartments) {
+    if (dept.aliases.some((alias) => alias && text.includes(normalizeText(alias)))) {
+      departments.push({ key: dept.key, label: dept.label, id: dept.id });
+    }
+  }
+
+  if (departments.length) return departments;
 
   for (const dept of DEPARTMENT_ALIASES) {
     if (dept.aliases.some((alias) => text.includes(normalizeText(alias)))) {
@@ -98,6 +226,33 @@ function detectDepartments(message: string) {
   if (departments.length) return departments;
 
   return [{ key: "generale", label: "Generale" }];
+}
+
+function detectAreas(
+  message: string,
+  tenantAreas: TenantArea[] = [],
+) {
+  const text = normalizeText(message);
+  if (!text || !tenantAreas.length) return [];
+
+  const areas: Array<{ key: string; label: string; id?: string | null }> = [];
+
+  for (const area of tenantAreas) {
+    const normalizedArea = normalizeText(area.label);
+    if (!normalizedArea) continue;
+
+    const matches = isGenericAreaName(area.label)
+      ? text.includes(`area ${normalizedArea}`) ||
+        text.includes(`zona ${normalizedArea}`) ||
+        text.includes(`in ${normalizedArea}`)
+      : text.includes(normalizedArea);
+
+    if (matches) {
+      areas.push({ key: area.key, label: area.label, id: area.id });
+    }
+  }
+
+  return areas;
 }
 
 function extractNotes(message: string) {
@@ -170,8 +325,11 @@ function extractPhone(message: string) {
   return match ? match[0].replace(/[^\d+]/g, "").slice(0, 40) : "";
 }
 
-function detectDepartmentLabel(message: string) {
-  const departments = detectDepartments(message).filter((dept) => dept.key !== "generale");
+function detectDepartmentLabel(
+  message: string,
+  tenantDepartments: TenantDepartment[] = [],
+) {
+  const departments = detectDepartments(message, tenantDepartments).filter((dept) => dept.key !== "generale");
   return departments[0]?.label || "Staff";
 }
 
@@ -202,12 +360,20 @@ function isValidUuid(v: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 }
 
-function detectCriticalities(notes: string, departments: Array<{ key: string; label: string }>) {
+function detectCriticalities(
+  notes: string,
+  departments: Array<{ key: string; label: string; id?: string | null }>,
+  areas: Array<{ key: string; label: string; id?: string | null }> = [],
+) {
   const text = normalizeText(notes);
   const out: string[] = [];
 
   if (departments.some((dept) => dept.key === "generale")) {
-    out.push("Reparto non specificato: salvo come consegna generale.");
+    out.push("Reparto non specificato: salvo come consegna generale, da rifinire sui reparti reali del locale.");
+  }
+
+  if (/(area|zona|sala|terrazza|giardino|esterno|interno|priv[eè]|dehor)/u.test(text) && !areas.length) {
+    out.push("Area o zona citata ma non agganciata a una configurazione del locale: controllarla prima di consegnare allo staff.");
   }
 
   if (text.length < 12) {
@@ -245,6 +411,9 @@ function buildServiceOrderMessage(action: ServiceOrderPrepareAction) {
     "ISTRUZIONI PER REPARTI",
     "",
     deptLines,
+    action.areas.length ? "" : null,
+    action.areas.length ? "AREE / ZONE COINVOLTE" : null,
+    ...action.areas.map((area) => `- ${area.label}`),
     "",
     criticalityLines,
     "NOTE INTERNE",
@@ -265,11 +434,16 @@ function stableRequestIdFrom(base: string, serviceDate: string) {
   return `nora-service-order-update:${serviceDate}:${clean || Date.now()}`;
 }
 
-function buildPreparedAction(message: string): ServiceOrderPrepareAction {
+function buildPreparedAction(
+  message: string,
+  tenantDepartments: TenantDepartment[] = [],
+  tenantAreas: TenantArea[] = [],
+): ServiceOrderPrepareAction {
   const serviceDate = detectServiceDate(message);
-  const departments = detectDepartments(message);
+  const departments = detectDepartments(message, tenantDepartments);
+  const areas = detectAreas(message, tenantAreas);
   const sourceMessage = extractNotes(message);
-  const criticalities = detectCriticalities(sourceMessage, departments);
+  const criticalities = detectCriticalities(sourceMessage, departments, areas);
   const titleDepartments = departments.map((dept) => dept.label).join(", ");
   const title = titleDepartments
     ? `Ordine di servizio · ${titleDepartments}`
@@ -282,6 +456,7 @@ function buildPreparedAction(message: string): ServiceOrderPrepareAction {
     title,
     message: "",
     departments,
+    areas,
     criticalities,
     sourceMessage,
   };
@@ -329,6 +504,12 @@ function shouldUpdatePendingEventQuoteServiceOrder(args: {
     "sala",
     "cucina",
     "bar",
+    "area",
+    "zona",
+    "terrazza",
+    "giardino",
+    "esterno",
+    "interno",
     "cliente",
     "note",
   ];
@@ -339,14 +520,21 @@ function shouldUpdatePendingEventQuoteServiceOrder(args: {
 function updatePendingPreparedAction(args: {
   pendingAction: ServiceOrderPrepareAction;
   message: string;
+  tenantDepartments?: TenantDepartment[];
+  tenantAreas?: TenantArea[];
 }) {
   const updateNote = extractNotes(args.message) || compactText(args.message, 900);
   const serviceDate = detectServiceDate(args.message) || args.pendingAction.serviceDate;
-  const departmentsFromUpdate = detectDepartments(args.message);
+  const departmentsFromUpdate = detectDepartments(
+    args.message,
+    args.tenantDepartments || [],
+  );
+  const areasFromUpdate = detectAreas(args.message, args.tenantAreas || []);
   const departments =
     departmentsFromUpdate.some((dept) => dept.key !== "generale")
       ? departmentsFromUpdate
       : args.pendingAction.departments;
+  const areas = areasFromUpdate.length ? areasFromUpdate : args.pendingAction.areas;
   const sourceMessage = compactText(
     [
       args.pendingAction.sourceMessage,
@@ -357,7 +545,7 @@ function updatePendingPreparedAction(args: {
   const criticalities = Array.from(
     new Set([
       ...args.pendingAction.criticalities,
-      ...detectCriticalities(updateNote, departments),
+      ...detectCriticalities(updateNote, departments, areas),
       "Bozza aggiornata dopo modifica del preventivo/evento: rileggere prima di salvarla.",
     ]),
   ).slice(0, 6);
@@ -368,6 +556,7 @@ function updatePendingPreparedAction(args: {
     serviceDate,
     title,
     departments,
+    areas,
     criticalities,
     sourceMessage,
     message: "",
@@ -376,7 +565,9 @@ function updatePendingPreparedAction(args: {
   return next;
 }
 
-function readPendingAction(activeFlowData?: Record<string, unknown> | null) {
+function readPendingAction(
+  activeFlowData?: Record<string, unknown> | null,
+): ServiceOrderPrepareAction | null {
   const pending = activeFlowData?.serviceOrderPreparedAction;
   if (!pending || typeof pending !== "object") return null;
   const record = pending as Record<string, unknown>;
@@ -392,10 +583,30 @@ function readPendingAction(activeFlowData?: Record<string, unknown> | null) {
             ? {
                 key: compactText((dept as Record<string, unknown>).key, 60),
                 label: compactText((dept as Record<string, unknown>).label, 80),
+                id: compactText((dept as Record<string, unknown>).id, 120) || null,
               }
             : null,
         )
-        .filter((dept): dept is { key: string; label: string } => Boolean(dept?.key && dept.label))
+        .filter(
+          (dept): dept is { key: string; label: string; id: string | null } =>
+            Boolean(dept?.key && dept.label),
+        )
+    : [];
+  const areas = Array.isArray(record.areas)
+    ? record.areas
+        .map((area) =>
+          area && typeof area === "object"
+            ? {
+                key: compactText((area as Record<string, unknown>).key, 60),
+                label: compactText((area as Record<string, unknown>).label, 80),
+                id: compactText((area as Record<string, unknown>).id, 120) || null,
+              }
+            : null,
+        )
+        .filter(
+          (area): area is { key: string; label: string; id: string | null } =>
+            Boolean(area?.key && area.label),
+        )
     : [];
   const criticalities = Array.isArray(record.criticalities)
     ? record.criticalities.map((item) => compactText(item, 220)).filter(Boolean)
@@ -408,7 +619,8 @@ function readPendingAction(activeFlowData?: Record<string, unknown> | null) {
     serviceDate,
     title,
     message,
-    departments: departments.length ? departments : [{ key: "generale", label: "Generale" }],
+    departments: departments.length ? departments : [{ key: "generale", label: "Generale", id: null }],
+    areas,
     criticalities,
     sourceMessage,
   };
@@ -468,7 +680,11 @@ async function saveServiceOrder(args: {
         source: "nora_service_order_write_tool",
         nora_generated: true,
         confirmation_required: true,
+        tenant_department_source: args.preparedAction.departments.some((dept) => dept.id)
+          ? "ops_departments"
+          : "fallback_or_general",
         departments: args.preparedAction.departments,
+        areas: args.preparedAction.areas,
         criticalities: args.preparedAction.criticalities,
         original_message: args.preparedAction.sourceMessage,
       },
@@ -577,12 +793,14 @@ function pendingDispatchFlowData(dispatchAction: ServiceOrderDispatchAction, ste
 
 function actionSummary(preparedAction: ServiceOrderPrepareAction) {
   const departments = preparedAction.departments.map((dept) => dept.label).join(", ");
+  const areas = preparedAction.areas.map((area) => area.label).join(", ");
   return buildNoraOperationsCommandAnswer({
     prepared: [
       `Bozza ordine di servizio per ${dateLabel(preparedAction.serviceDate)}.`,
       `Reparti: ${departments}.`,
+      areas ? `Aree: ${areas}.` : "",
       `Consegna: ${preparedAction.sourceMessage}`,
-    ],
+    ].filter(Boolean),
     needsConfirmation: [
       'Se va bene scrivi "confermo" e la salvo negli Ordini di servizio.',
     ],
@@ -599,6 +817,25 @@ export async function handleServiceOrderPrepareActionReply(args: {
   db?: any | null;
   restaurantId?: string | null;
 }): Promise<ServiceOrderPrepareReply | null> {
+  let tenantDepartments: TenantDepartment[] | null = null;
+  let tenantAreas: TenantArea[] | null = null;
+  const getTenantDepartments = async () => {
+    if (tenantDepartments) return tenantDepartments;
+    tenantDepartments = await fetchTenantDepartments({
+      db: args.db,
+      restaurantId: args.restaurantId,
+    });
+    return tenantDepartments;
+  };
+  const getTenantAreas = async () => {
+    if (tenantAreas) return tenantAreas;
+    tenantAreas = await fetchTenantAreas({
+      db: args.db,
+      restaurantId: args.restaurantId,
+    });
+    return tenantAreas;
+  };
+
   const pendingDispatchAction = readPendingDispatchAction(args.activeFlowData);
   if (pendingDispatchAction && isAffirmativeUserMessage(args.message)) {
     if (!args.restaurantId || !args.db) {
@@ -765,9 +1002,13 @@ export async function handleServiceOrderPrepareActionReply(args: {
       activeFlowData: args.activeFlowData,
     })
   ) {
+    const tenantServiceDepartments = await getTenantDepartments();
+    const tenantServiceAreas = await getTenantAreas();
     const updatedAction = updatePendingPreparedAction({
       pendingAction: pendingAction!,
       message: args.message,
+      tenantDepartments: tenantServiceDepartments,
+      tenantAreas: tenantServiceAreas,
     });
 
     return {
@@ -776,7 +1017,10 @@ export async function handleServiceOrderPrepareActionReply(args: {
           "Ho aggiornato la bozza ordine di servizio collegata al preventivo.",
           `Data servizio: ${dateLabel(updatedAction.serviceDate)}.`,
           `Reparti: ${updatedAction.departments.map((dept) => dept.label).join(", ")}.`,
-        ],
+          updatedAction.areas.length
+            ? `Aree: ${updatedAction.areas.map((area) => area.label).join(", ")}.`
+            : "",
+        ].filter(Boolean),
         needsConfirmation: [
           'Scrivi "confermo" solo quando vuoi salvarla davvero negli Ordini di servizio.',
         ],
@@ -812,10 +1056,11 @@ export async function handleServiceOrderPrepareActionReply(args: {
 
   const appliedOrderId = readAppliedServiceOrderId(args.activeFlowData);
   if (appliedOrderId && shouldHandleDispatchLink(args.message)) {
+    const tenantServiceDepartments = await getTenantDepartments();
     const dispatchAction: ServiceOrderDispatchAction = {
       requestId: `nora-service-order-dispatch:${appliedOrderId}:${Date.now()}`,
       orderId: appliedOrderId,
-      departmentLabel: detectDepartmentLabel(args.message),
+      departmentLabel: detectDepartmentLabel(args.message, tenantServiceDepartments),
       phone: extractPhone(args.message),
       expiryHours: 72,
     };
@@ -841,12 +1086,18 @@ export async function handleServiceOrderPrepareActionReply(args: {
 
   if (!shouldHandleServiceOrderWrite(args.message)) return null;
 
-  const preparedAction = buildPreparedAction(args.message);
+  const tenantServiceDepartments = await getTenantDepartments();
+  const tenantServiceAreas = await getTenantAreas();
+  const preparedAction = buildPreparedAction(
+    args.message,
+    tenantServiceDepartments,
+    tenantServiceAreas,
+  );
 
   if (preparedAction.sourceMessage.length < 8) {
     return {
       answer:
-        "Lo preparo io. Mi manca solo la consegna da dare allo staff: scrivimi cosa deve sapere sala, cucina o bar e la trasformo in ordine di servizio.",
+        "Lo preparo io. Mi manca solo la consegna da dare allo staff: scrivimi cosa devono sapere i reparti e la trasformo in ordine di servizio.",
       action: {
         type: "navigate",
         target: `/admin/staff/service-orders?date=${preparedAction.serviceDate}&noraFocus=service-order`,

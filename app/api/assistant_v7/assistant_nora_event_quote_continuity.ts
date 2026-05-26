@@ -23,6 +23,20 @@ type ClientOperationalSnapshotLike = {
   riskLabel?: string;
 } | null;
 
+type TenantDepartmentLike = {
+  id?: string | null;
+  key?: string | null;
+  label?: string | null;
+  name?: string | null;
+} | null;
+
+type TenantAreaLike = {
+  id?: string | null;
+  key?: string | null;
+  label?: string | null;
+  name?: string | null;
+} | null;
+
 export type NoraEventQuoteContinuityGuard = {
   shouldUse: boolean;
   shouldAnswerLocally: boolean;
@@ -114,6 +128,55 @@ function simpleHash(value: string) {
   return hash.toString(36);
 }
 
+function departmentKeyFromLabel(value: unknown) {
+  return normalizeText(value)
+    .replace(/[^a-z0-9]+/gi, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60);
+}
+
+function normalizeTenantDepartments(
+  departments?: TenantDepartmentLike[] | null,
+) {
+  if (!Array.isArray(departments)) return [];
+
+  return departments
+    .map((dept) => {
+      if (!dept) return null;
+      const label = compactText(dept.label || dept.name, 80);
+      if (!label) return null;
+      return {
+        id: compactText(dept.id, 120) || null,
+        key: compactText(dept.key, 60) || departmentKeyFromLabel(label) || "reparto",
+        label,
+      };
+    })
+    .filter((dept): dept is { id: string | null; key: string; label: string } => Boolean(dept));
+}
+
+function normalizeTenantAreas(
+  areas?: TenantAreaLike[] | null,
+) {
+  if (!Array.isArray(areas)) return [];
+
+  return areas
+    .map((area) => {
+      if (!area) return null;
+      const label = compactText(area.label || area.name, 80);
+      if (!label) return null;
+      return {
+        id: compactText(area.id, 120) || null,
+        key: compactText(area.key, 60) || departmentKeyFromLabel(label) || "area",
+        label,
+      };
+    })
+    .filter((area): area is { id: string | null; key: string; label: string } => Boolean(area));
+}
+
+function defaultServiceOrderDepartments() {
+  return [{ key: "generale", label: "Generale", id: null }];
+}
+
 function getLocalISODate() {
   const d = new Date();
   const tzOffsetMs = d.getTimezoneOffset() * 60_000;
@@ -124,14 +187,29 @@ function getLocalISODate() {
 function buildEventQuoteServiceOrderDraft(args: {
   userMessage: string;
   builderTarget: string | null;
+  tenantDepartments?: TenantDepartmentLike[] | null;
+  tenantAreas?: TenantAreaLike[] | null;
 }) {
   const serviceDate = getLocalISODate();
+  const departments = normalizeTenantDepartments(args.tenantDepartments);
+  const areas = normalizeTenantAreas(args.tenantAreas);
+  const serviceDepartments = departments.length
+    ? departments
+    : defaultServiceOrderDepartments();
+  const departmentLabels = departments.length
+    ? serviceDepartments.map((dept) => dept.label).join(", ")
+    : "consegna generale da rifinire sui reparti del locale";
+  const areaLine = areas.length
+    ? `Aree o zone del locale da considerare: ${areas.map((area) => area.label).join(", ")}.`
+    : "";
   const sourceMessage = compactText(
     [
       "Preparare ordine di servizio collegato al preventivo/evento.",
       args.userMessage ? `Richiesta attuale: ${args.userMessage}` : "",
       args.builderTarget ? `Bozza evento: ${args.builderTarget}` : "",
-      "Controllare prima del servizio: sala, cucina, bar, allestimento, orari, coperti, menu, allergeni, prezzo confermato e invio cliente.",
+      `Controllare prima del servizio con i reparti del locale: ${departmentLabels}.`,
+      areaLine,
+      "Verificare allestimento, orari, coperti, menu, allergeni, prezzo confermato e invio cliente.",
       "Prezzo, allergeni, disponibilita e invio cliente restano da confermare.",
     ]
       .filter(Boolean)
@@ -160,11 +238,8 @@ function buildEventQuoteServiceOrderDraft(args: {
       "- prezzo o condizioni confermate",
       "- invio o conferma cliente",
     ].join("\n"),
-    departments: [
-      { key: "sala", label: "Sala" },
-      { key: "cucina", label: "Cucina" },
-      { key: "bar", label: "Bar" },
-    ],
+    departments: serviceDepartments,
+    areas,
     criticalities: [
       "Bozza operativa collegata a preventivo/evento: verificare dati cliente prima di consegnarla allo staff.",
       "Prezzo, allergeni, disponibilita e invio cliente restano da confermare.",
@@ -284,7 +359,7 @@ function buildAnswer(args: {
     "- traccia cliente: evento, persone, data, richiesta e tono della risposta;",
     "- blocco proposta: menu o soluzione da offrire, condizioni e punti da controllare;",
     "- promemoria interno: prezzo, allergeni, disponibilita e invio restano da confermare.",
-    "- bozza ordine di servizio: preparo una traccia interna per sala, cucina e bar, da salvare solo quando la confermi.",
+    "- bozza ordine di servizio: preparo una traccia interna sui reparti del locale, da salvare solo quando la confermi.",
     "",
     "Da confermare:",
     "- prezzo finale;",
@@ -321,6 +396,8 @@ export function buildNoraEventQuoteContinuityGuard(args: {
   clientRecentTurn?: ClientRecentTurnLike;
   clientOperationalSnapshot?: ClientOperationalSnapshotLike;
   uiContext?: AssistantUiContext | null;
+  tenantDepartments?: TenantDepartmentLike[] | null;
+  tenantAreas?: TenantAreaLike[] | null;
 }): NoraEventQuoteContinuityGuard {
   const text = normalizeText(args.userMessage);
   const messageAsksQuoteHelp = asksQuoteHelp(text);
@@ -348,6 +425,8 @@ export function buildNoraEventQuoteContinuityGuard(args: {
     ? buildEventQuoteServiceOrderDraft({
         userMessage: args.userMessage,
         builderTarget,
+        tenantDepartments: args.tenantDepartments,
+        tenantAreas: args.tenantAreas,
       })
     : null;
   const action: AssistantAction = builderTarget
@@ -377,6 +456,8 @@ export function buildNoraEventQuoteContinuityGuard(args: {
       ? {
           prepared: true,
           source: "event_quote_continuity_guard",
+          tenantDepartmentCount: normalizeTenantDepartments(args.tenantDepartments).length,
+          tenantAreaCount: normalizeTenantAreas(args.tenantAreas).length,
           saveRequiresConfirmation: true,
           updateBeforeSave: true,
         }
@@ -390,7 +471,7 @@ export function buildNoraEventQuoteContinuityGuard(args: {
         "- Mantieni il filo su richiesta evento/cliente/preventivo: non deviare su food cost generico, categorie menu astratte o consulenza non richiesta.",
         "- Se esiste una bozza/builder evento nel contesto, continua da quella.",
         "- Distingui sempre: bozza preparata, prezzo da confermare, allergeni/menu da confermare, disponibilita da confermare, invio cliente da confermare.",
-        "- Quando lavori su un preventivo/evento, proponi anche la bozza ordine di servizio interna per sala/cucina/bar: non inviarla allo staff e non dire salvata finche il writer non conferma.",
+        "- Quando lavori su un preventivo/evento, proponi anche la bozza ordine di servizio interna usando reparti e aree reali del locale quando presenti: non inviarla allo staff e non dire salvata finche il writer non conferma.",
         "- Se cambiano data, persone, menu, prezzo, allergeni o note cliente, aggiorna la bozza ordine di servizio prima del salvataggio.",
         "- Non dire mai che il preventivo e stato inviato, salvato o confermato se il sistema non lo ha fatto davvero.",
       ].join("\n")
