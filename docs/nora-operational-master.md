@@ -116,9 +116,15 @@
 - Stato: controlli locali passati e push confermato.
 - Chiusura locale: nuovo `assistant_nora_memory_use_policy.ts`, agganciato a `3_groq_and_rag.ts`, decide come usare la memoria recuperata: applicare memoria approvata, dare priorita a correzioni recenti, chiedere verifica se la memoria e vecchia/non approvata, oppure non scegliere a caso se emergono segnali conflittuali. Il controllo finale ammorbidisce frasi troppo assolute su memorie non verificate, senza inventare nuove regole o dire che qualcosa e stato salvato.
 - Incluso nello stesso blocco: `assistant_scheduled_reminders.ts` riconosce anche richieste naturali tipo `mi ricordi tra 10 minuti...`, cosi un promemoria esplicito non viene assorbito dal contesto precedente del preventivo/evento.
-- Step corrente locale: `N.nora.intent.new-intent-guard.1`.
-- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
+- Step chiuso e pushato: `N.nora.intent.new-intent-guard.1`.
+- Stato: controlli locali passati e push confermato.
 - Chiusura locale: `assistant_conversation_continuity.ts` ora tratta promemoria espliciti, navigazioni, nuove prenotazioni/eventi/preventivi e richieste simili come nuova intenzione, non come continuazione del tema precedente. Serve a evitare risposte tipo preventivo quando il ristoratore ha appena chiesto un promemoria o un cambio lavoro chiaro.
+- Step chiuso e pushato: `N.nora.intent.priority-lane.1`.
+- Stato: controlli locali passati e push confermato.
+- Chiusura locale: nuovo `assistant_nora_intent_priority_lane.ts`, agganciato a `3_groq_and_rag.ts`, espone una corsia di priorita tra nuova intenzione, memoria, continuita e azione deterministica. Se il ristoratore chiede promemoria, navigazione, ordine di servizio o nuovo lavoro operativo, Nora deve ignorare il tema precedente e preferire l'azione interna sicura. Nello stesso blocco `assistant_service_order_prepare_actions.ts` gestisce anche frasi naturali tipo `voglio fare un ordine di servizio`: apre il flusso corretto e chiede solo la consegna mancante allo staff.
+- Step corrente locale: `N.events.quote.service-order-proactivity.1`.
+- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
+- Chiusura locale: `assistant_nora_event_quote_continuity.ts` prepara anche una bozza ordine di servizio quando Nora lavora su preventivo/evento. La bozza resta interna, agganciata al flow come `serviceOrderPreparedAction`, con reparti sala/cucina/bar e criticita operative; viene salvata solo dopo conferma tramite il writer esistente degli ordini di servizio. Se cambiano data, persone, menu, allergeni, prezzo o note cliente, Nora deve aggiornare la bozza prima del salvataggio.
 - Criterio post-controlli: eslint mirato e typecheck verdi, push confermato; poi segnare lo step come chiuso e pushato.
 - Step chiuso e pushato: `N.phone.step2.integration-apply.1`.
 - Stato: base Registro Telefonate verificata, controlli verdi e push confermato.

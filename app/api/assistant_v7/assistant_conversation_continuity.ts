@@ -36,6 +36,7 @@ export type NoraConversationContinuationDecision = {
   confidence: NoraConversationContinuationConfidence;
   kind: NoraConversationContinuationKind;
   activeTopicLabel: string | null;
+  explicitNewIntentBreak: boolean;
   protectedFromSetup: boolean;
   protectedFromNavigation: boolean;
   promptBlock: string;
@@ -628,6 +629,7 @@ export function resolveConversationContinuation(args: {
     confidence,
     kind: shouldContinue ? kind : "unknown",
     activeTopicLabel: carry.activeTopicLabel,
+    explicitNewIntentBreak: explicitNewIntent,
     protectedFromSetup: shouldContinue && protectedFromSetup,
     protectedFromNavigation,
     promptBlock: "",

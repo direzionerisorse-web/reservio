@@ -106,6 +106,73 @@ function findBuilderTarget(activeFlowData?: Record<string, unknown> | null) {
   return "";
 }
 
+function simpleHash(value: string) {
+  let hash = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
+  }
+  return hash.toString(36);
+}
+
+function getLocalISODate() {
+  const d = new Date();
+  const tzOffsetMs = d.getTimezoneOffset() * 60_000;
+  const local = new Date(d.getTime() - tzOffsetMs);
+  return local.toISOString().slice(0, 10);
+}
+
+function buildEventQuoteServiceOrderDraft(args: {
+  userMessage: string;
+  builderTarget: string | null;
+}) {
+  const serviceDate = getLocalISODate();
+  const sourceMessage = compactText(
+    [
+      "Preparare ordine di servizio collegato al preventivo/evento.",
+      args.userMessage ? `Richiesta attuale: ${args.userMessage}` : "",
+      args.builderTarget ? `Bozza evento: ${args.builderTarget}` : "",
+      "Controllare prima del servizio: sala, cucina, bar, allestimento, orari, coperti, menu, allergeni, prezzo confermato e invio cliente.",
+      "Prezzo, allergeni, disponibilita e invio cliente restano da confermare.",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    1200,
+  );
+  const requestKey = simpleHash(
+    [serviceDate, args.builderTarget || "", sourceMessage].join("|"),
+  );
+
+  return {
+    requestId: `nora-event-quote-service-order:${serviceDate}:${requestKey}`,
+    serviceDate,
+    title: "Bozza ordine di servizio da preventivo evento",
+    message: [
+      `ORDINE DI SERVIZIO DA PREVENTIVO · ${serviceDate}`,
+      "",
+      "CONSEGNA OPERATIVA",
+      sourceMessage,
+      "",
+      "DA AGGIORNARE SE CAMBIA IL PREVENTIVO",
+      "- data o orario",
+      "- persone/coperti",
+      "- menu o portate",
+      "- allergeni o note cliente",
+      "- prezzo o condizioni confermate",
+      "- invio o conferma cliente",
+    ].join("\n"),
+    departments: [
+      { key: "sala", label: "Sala" },
+      { key: "cucina", label: "Cucina" },
+      { key: "bar", label: "Bar" },
+    ],
+    criticalities: [
+      "Bozza operativa collegata a preventivo/evento: verificare dati cliente prima di consegnarla allo staff.",
+      "Prezzo, allergeni, disponibilita e invio cliente restano da confermare.",
+    ],
+    sourceMessage,
+  };
+}
+
 function isEventQuoteText(text: string) {
   return hasAny(text, [
     "preventivo",
@@ -217,6 +284,7 @@ function buildAnswer(args: {
     "- traccia cliente: evento, persone, data, richiesta e tono della risposta;",
     "- blocco proposta: menu o soluzione da offrire, condizioni e punti da controllare;",
     "- promemoria interno: prezzo, allergeni, disponibilita e invio restano da confermare.",
+    "- bozza ordine di servizio: preparo una traccia interna per sala, cucina e bar, da salvare solo quando la confermi.",
     "",
     "Da confermare:",
     "- prezzo finale;",
@@ -229,11 +297,13 @@ function buildAnswer(args: {
     lines.push(
       "",
       "Ti riporto alla bozza evento gia preparata: da li lavoriamo il preventivo senza perdere il filo.",
+      'Se vuoi salvare anche la bozza ordine di servizio collegata, scrivi "confermo". Se cambia qualcosa nel preventivo, la aggiorno prima del salvataggio.',
     );
   } else if (args.activeQuoteContext) {
     lines.push(
       "",
       "Mi manca solo il punto preciso da agganciare: quale richiesta evento o cliente stiamo chiudendo?",
+      'Intanto tengo pronta anche la bozza ordine di servizio: appena mi confermi il riferimento, la salvo o la aggiorno.',
     );
   } else {
     lines.push(
@@ -274,6 +344,12 @@ export function buildNoraEventQuoteContinuityGuard(args: {
         : "event_quote_help_requested";
 
   const answer = buildAnswer({ builderTarget, activeQuoteContext });
+  const serviceOrderPreparedAction = shouldUse
+    ? buildEventQuoteServiceOrderDraft({
+        userMessage: args.userMessage,
+        builderTarget,
+      })
+    : null;
   const action: AssistantAction = builderTarget
     ? { type: "navigate", target: builderTarget }
     : messageAsksQuoteHelp
@@ -296,6 +372,15 @@ export function buildNoraEventQuoteContinuityGuard(args: {
         "invio al cliente",
       ],
     },
+    serviceOrderPreparedAction,
+    eventQuoteServiceOrderDraft: serviceOrderPreparedAction
+      ? {
+          prepared: true,
+          source: "event_quote_continuity_guard",
+          saveRequiresConfirmation: true,
+          updateBeforeSave: true,
+        }
+      : null,
   };
 
   const promptBlock = shouldUse
@@ -305,6 +390,8 @@ export function buildNoraEventQuoteContinuityGuard(args: {
         "- Mantieni il filo su richiesta evento/cliente/preventivo: non deviare su food cost generico, categorie menu astratte o consulenza non richiesta.",
         "- Se esiste una bozza/builder evento nel contesto, continua da quella.",
         "- Distingui sempre: bozza preparata, prezzo da confermare, allergeni/menu da confermare, disponibilita da confermare, invio cliente da confermare.",
+        "- Quando lavori su un preventivo/evento, proponi anche la bozza ordine di servizio interna per sala/cucina/bar: non inviarla allo staff e non dire salvata finche il writer non conferma.",
+        "- Se cambiano data, persone, menu, prezzo, allergeni o note cliente, aggiorna la bozza ordine di servizio prima del salvataggio.",
         "- Non dire mai che il preventivo e stato inviato, salvato o confermato se il sistema non lo ha fatto davvero.",
       ].join("\n")
     : "";
@@ -330,6 +417,7 @@ export function buildNoraEventQuoteContinuityGuard(args: {
         activeQuoteContext,
         messageAsksQuoteHelp,
         builderTarget,
+        serviceOrderDraftPrepared: !!serviceOrderPreparedAction,
       },
     },
   };

@@ -90,6 +90,7 @@ import {
   applyNoraMemoryUsePolicyToFinalAnswer,
   buildNoraMemoryUsePolicy,
 } from "./assistant_nora_memory_use_policy";
+import { buildNoraIntentPriorityLane } from "./assistant_nora_intent_priority_lane";
 import {
   applyNoraFeedbackLoopToFinalAnswer,
   buildNoraFeedbackLoop,
@@ -2804,6 +2805,12 @@ export async function processUserMessageWithGroqBrain(
     recentCorrectionItems: unified.noraRecentCorrectionItems,
     continuityItems: unified.memoryContextItems,
   });
+  const noraIntentPriorityLane = buildNoraIntentPriorityLane({
+    userMessage: normalizedUserMessage,
+    parsed,
+    continuation: conversationContinuationDecision,
+    memoryUsePolicy: noraMemoryUsePolicy,
+  });
   const noraMemoryQualityGate = buildNoraMemoryQualityGate({
     answerInfluence: noraMemoryAnswerInfluence,
     responseContract: noraMemoryResponseContract,
@@ -3012,6 +3019,7 @@ export async function processUserMessageWithGroqBrain(
     noraHumanFollowThroughPolicy.promptBlock,
     noraHumanFollowThroughRehearsal.promptBlock,
     noraWhatsAppPresencePolicy.promptBlock,
+    noraIntentPriorityLane.promptBlock,
     noraMemoryAnswerInfluence.promptBlock,
     noraMemoryUsePolicy.promptBlock,
     noraMemoryResponseContract.promptBlock,
@@ -3836,6 +3844,8 @@ export async function processUserMessageWithGroqBrain(
       conversationContinuationDecision.protectedFromSetup,
     conversationContinuationProtectedFromNavigation:
       conversationContinuationDecision.protectedFromNavigation,
+    conversationContinuationExplicitNewIntentBreak:
+      conversationContinuationDecision.explicitNewIntentBreak,
     conversationContinuationReasons:
       conversationContinuationDecision.reasons,
     noraConversationContinuityProbeUsed:
@@ -4840,6 +4850,17 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryUsePolicyFinalAudit.reason;
   meta.noraMemoryUsePolicyFinalSummary =
     noraMemoryUsePolicyFinalAudit.summary;
+
+  meta.noraIntentPriorityLaneUsed = noraIntentPriorityLane.shouldUse;
+  meta.noraIntentPriorityLaneMode = noraIntentPriorityLane.mode;
+  meta.noraIntentPriorityLaneReason = noraIntentPriorityLane.reason;
+  meta.noraIntentPriorityLaneIntentLabel =
+    noraIntentPriorityLane.intentLabel;
+  meta.noraIntentPriorityLaneIgnorePreviousTopic =
+    noraIntentPriorityLane.mustIgnorePreviousTopic;
+  meta.noraIntentPriorityLanePreferDeterministicAction =
+    noraIntentPriorityLane.mustPreferDeterministicAction;
+  meta.noraIntentPriorityLaneSummary = noraIntentPriorityLane.summary;
 
   const noraMemoryQualityGateFinalAudit =
     applyNoraMemoryQualityGateToFinalAnswer({

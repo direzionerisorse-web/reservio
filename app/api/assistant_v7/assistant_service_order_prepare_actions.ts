@@ -103,7 +103,7 @@ function detectDepartments(message: string) {
 function extractNotes(message: string) {
   let notes = compactText(message, 4000);
   notes = notes
-    .replace(/\b(nora[, ]*)?(prepara|fammi|crea|scrivi|genera|imposta|organizza|trasforma)\b/giu, " ")
+    .replace(/\b(nora[, ]*)?(prepara|fammi|crea|scrivi|genera|imposta|organizza|trasforma|voglio|vorrei|devo|fare|iniziare)\b/giu, " ")
     .replace(/\b(un|una|l'?|lo|il)?\s*ordine di servizio\b/giu, " ")
     .replace(/\b(consegna|consegne) operativ[ae]\b/giu, " ")
     .replace(/\b(per|di)\s+(la\s+)?(sala|cucina|bar|banco|accoglienza|pass|lavaggio|pizzeria|staff|reparti)\b/giu, " ")
@@ -133,6 +133,11 @@ function shouldHandleServiceOrderWrite(message: string) {
     "imposta",
     "organizza",
     "trasforma",
+    "fare",
+    "iniziare",
+    "voglio",
+    "vorrei",
+    "devo",
   ].some((signal) => text.includes(signal));
 
   return wantsServiceOrder && wantsAction;
