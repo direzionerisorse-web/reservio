@@ -4185,56 +4185,6 @@ export async function runAssistantOperatorV7(
     };
   }
 
-  const noraAgenticGoalReply = await handleNoraAgenticGoalsReply({
-    message: normalizedUserMessage,
-    activeFlowData: activeOperatingContextData,
-    db: getDbClientOrNull(),
-    restaurantId: effective.restaurantId ?? null,
-  });
-
-  if (noraAgenticGoalReply) {
-    const reply = buildReply(
-      noraAgenticGoalReply.answer,
-      noraAgenticGoalReply.action || { type: "none" },
-      {
-        intent: localParsed,
-        ...noraAgenticGoalReply.meta,
-        flowSuggested: {
-          type: "generic_operational_support",
-          step:
-            typeof noraAgenticGoalReply.flowData.operatingContextStep === "number"
-              ? noraAgenticGoalReply.flowData.operatingContextStep
-              : 3,
-          data: noraAgenticGoalReply.flowData,
-        },
-      },
-    );
-
-    setActiveFlow(
-      {
-        type: "generic_operational_support",
-        step:
-          typeof noraAgenticGoalReply.flowData.operatingContextStep === "number"
-            ? noraAgenticGoalReply.flowData.operatingContextStep
-            : 3,
-        data: noraAgenticGoalReply.flowData,
-      },
-      effective.restaurantId ?? null,
-      effective.sessionId ?? null,
-    );
-
-    return {
-      reply,
-      brain: {
-        reply,
-        parsedIntent: localParsed,
-        usedLLM: false,
-        rawModelResponse: null,
-      },
-      operations,
-    };
-  }
-
   const scheduledReminderReply = await handleScheduledReminderReply({
     message: normalizedUserMessage,
     activeFlowData: activeOperatingContextData,
@@ -4269,6 +4219,56 @@ export async function runAssistantOperatorV7(
             ? scheduledReminderReply.flowData.operatingContextStep
             : 3,
         data: scheduledReminderReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const noraAgenticGoalReply = await handleNoraAgenticGoalsReply({
+    message: normalizedUserMessage,
+    activeFlowData: activeOperatingContextData,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (noraAgenticGoalReply) {
+    const reply = buildReply(
+      noraAgenticGoalReply.answer,
+      noraAgenticGoalReply.action || { type: "none" },
+      {
+        intent: localParsed,
+        ...noraAgenticGoalReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof noraAgenticGoalReply.flowData.operatingContextStep === "number"
+              ? noraAgenticGoalReply.flowData.operatingContextStep
+              : 3,
+          data: noraAgenticGoalReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof noraAgenticGoalReply.flowData.operatingContextStep === "number"
+            ? noraAgenticGoalReply.flowData.operatingContextStep
+            : 3,
+        data: noraAgenticGoalReply.flowData,
       },
       effective.restaurantId ?? null,
       effective.sessionId ?? null,

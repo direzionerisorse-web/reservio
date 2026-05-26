@@ -359,6 +359,7 @@ Cosa puo chiedere a Nora:
 Cosa fa Nora adesso con i promemoria:
 - capisce richieste con orario semplice: domani, dopodomani, alle 18, tra 2 ore, tra 30 minuti;
 - prepara il promemoria e chiede conferma;
+- se Nora capisce male l'orario e il ristoratore la corregge prima della conferma, aggiorna quel promemoria invece di cambiare argomento;
 - capisce follow-up operativi anche senza la parola "ricordami", se ci sono scadenza, azione e area chiara;
 - classifica il follow-up come preventivo/evento, riordini, staff, HACCP, notifiche o operazioni generiche;
 - dopo conferma, salva una azione programmata `reminder.create.v1`;

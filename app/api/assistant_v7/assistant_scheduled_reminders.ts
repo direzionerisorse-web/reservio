@@ -316,7 +316,7 @@ function detectRunAt(message: string) {
 
   const inMinutes = text.match(/\b(?:tra|fra)\s+(\d{1,3})\s+min(?:uti)?\b/u);
   if (inMinutes) {
-    const minutes = Math.max(5, Math.min(24 * 60, Number(inMinutes[1])));
+    const minutes = Math.max(1, Math.min(24 * 60, Number(inMinutes[1])));
     const d = new Date(Date.now() + minutes * 60 * 1000);
     return { runAt: d.toISOString(), runLabel: `tra ${minutes} minuti` };
   }
@@ -338,6 +338,32 @@ function detectRunAt(message: string) {
   if (hour != null) {
     const d = nextAt(hour, minute, 0);
     return { runAt: d.toISOString(), runLabel: `alle ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}` };
+  }
+
+  return null;
+}
+
+function detectPendingReminderRunAtUpdate(message: string) {
+  const direct = detectRunAt(message);
+  if (direct) return direct;
+
+  const text = normalizeText(message);
+  const correctedMinutes = text.match(
+    /\b(?:ho detto|avevo detto|intendevo|non|no|sono)\s*(?:tra|fra)?\s*(\d{1,3})\s+min(?:uti)?\b/u,
+  );
+  if (correctedMinutes) {
+    const minutes = Math.max(1, Math.min(24 * 60, Number(correctedMinutes[1])));
+    const d = new Date(Date.now() + minutes * 60 * 1000);
+    return { runAt: d.toISOString(), runLabel: `tra ${minutes} minuti` };
+  }
+
+  const correctedHours = text.match(
+    /\b(?:ho detto|avevo detto|intendevo|non|no|sono)\s*(?:tra|fra)?\s*(\d{1,2})\s+ore\b/u,
+  );
+  if (correctedHours) {
+    const hours = Math.max(1, Math.min(72, Number(correctedHours[1])));
+    const d = new Date(Date.now() + hours * 60 * 60 * 1000);
+    return { runAt: d.toISOString(), runLabel: `tra ${hours} ore` };
   }
 
   return null;
@@ -1383,6 +1409,48 @@ export async function handleScheduledReminderReply(args: {
             attempted: true,
             saved: false,
             error: error instanceof Error ? error.message : String(error),
+          },
+        },
+      };
+    }
+  }
+
+  if (pending) {
+    const updatedRunAt = detectPendingReminderRunAtUpdate(args.message);
+    if (updatedRunAt) {
+      const updated: PreparedReminder = {
+        ...pending,
+        runAt: updatedRunAt.runAt,
+        runLabel: updatedRunAt.runLabel,
+      };
+
+      return {
+        answer: [
+          "Hai ragione.",
+          "",
+          `Correggo il promemoria: ${updated.runLabel}.`,
+          `Cosa: ${updated.body}.`,
+          "",
+          'Scrivi "confermo" e lo salvo.',
+        ].join("\n"),
+        action: { type: "none" },
+        flowData: {
+          ...(args.activeFlowData || {}),
+          topic: "scheduled_reminder",
+          operatingContextDomain: "operations",
+          operatingContextStep: 3,
+          scheduledReminderAction: updated,
+          scheduledReminderCorrected: true,
+        },
+        meta: {
+          scheduledReminder: {
+            attempted: true,
+            saved: false,
+            pendingConfirmation: true,
+            corrected: true,
+            deliveryMode: "in_app",
+            sourceEntityType: updated.sourceEntityType,
+            category: updated.category,
           },
         },
       };

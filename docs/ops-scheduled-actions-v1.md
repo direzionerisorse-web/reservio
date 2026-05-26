@@ -71,6 +71,8 @@ Dopo conferma, Nora:
 5. apre una card nel Centro Direzione, cosi il promemoria scaduto e visibile anche dalla pagina Director;
 6. se Telegram e collegato per quel ristorante, prova anche l'invio Telegram reale e registra esito o errore.
 
+Se il ristoratore corregge l'orario prima della conferma, per esempio "ho detto 2 minuti", Nora deve restare nel promemoria pendente, aggiornare `run_at`/etichetta e chiedere di nuovo conferma. Il gestore promemoria deve avere priorita sui goal generici quando c'e un `scheduledReminderAction` attivo.
+
 Nora riconosce anche follow-up operativi con scadenza:
 - preventivi/eventi: `event_quote_followup`, `event_followup`;
 - riordini: `reorder_followup`;
