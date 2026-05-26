@@ -38,7 +38,7 @@ function normalizeText(value: unknown) {
 
 function hasReminderIntent(message: string) {
   const text = normalizeText(message);
-  return /\b(ricordami|promemoria|fammi ricordare|segnami|ricordamelo)\b/u.test(text);
+  return /\b(ricordami|mi ricordi|mi ricorderesti|me lo ricordi|promemoria|fammi ricordare|segnami|ricordamelo)\b/u.test(text);
 }
 
 function hasOperationalFollowupIntent(message: string) {
@@ -184,7 +184,7 @@ function detectRunAt(message: string) {
 function extractReminderBody(message: string) {
   let body = compactText(message, 1200);
   body = body
-    .replace(/\b(nora[, ]*)?(ricordami|fammi ricordare|ricordamelo|segnami|metti un promemoria|promemoria)\b/giu, " ")
+    .replace(/\b(nora[, ]*)?(ricordami|mi ricordi|mi ricorderesti|me lo ricordi|fammi ricordare|ricordamelo|segnami|metti un promemoria|promemoria)\b/giu, " ")
     .replace(/\b(?:tra|fra)\s+\d{1,3}\s+(?:ore|minuti|min)\b/giu, " ")
     .replace(/\b(?:domani|dopodomani|oggi|stasera|questa sera|mattina|pomeriggio)\b/giu, " ")
     .replace(/\b(?:alle|ore)\s+\d{1,2}(?::|\.|,)?\d{0,2}\b/giu, " ")

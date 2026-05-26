@@ -87,6 +87,10 @@ import {
   buildNoraMemoryQualityGate,
 } from "./assistant_nora_memory_quality_gate";
 import {
+  applyNoraMemoryUsePolicyToFinalAnswer,
+  buildNoraMemoryUsePolicy,
+} from "./assistant_nora_memory_use_policy";
+import {
   applyNoraFeedbackLoopToFinalAnswer,
   buildNoraFeedbackLoop,
 } from "./assistant_nora_feedback_loop";
@@ -2793,6 +2797,13 @@ export async function processUserMessageWithGroqBrain(
     recentCorrectionItems: unified.noraRecentCorrectionItems,
     answerInfluence: noraMemoryAnswerInfluence,
   });
+  const noraMemoryUsePolicy = buildNoraMemoryUsePolicy({
+    referenceServiceDate: unified.directorContextDate,
+    styleItems: unified.noraStyleMemoryItems,
+    localPreferenceItems: unified.noraLocalPreferenceItems,
+    recentCorrectionItems: unified.noraRecentCorrectionItems,
+    continuityItems: unified.memoryContextItems,
+  });
   const noraMemoryQualityGate = buildNoraMemoryQualityGate({
     answerInfluence: noraMemoryAnswerInfluence,
     responseContract: noraMemoryResponseContract,
@@ -3002,6 +3013,7 @@ export async function processUserMessageWithGroqBrain(
     noraHumanFollowThroughRehearsal.promptBlock,
     noraWhatsAppPresencePolicy.promptBlock,
     noraMemoryAnswerInfluence.promptBlock,
+    noraMemoryUsePolicy.promptBlock,
     noraMemoryResponseContract.promptBlock,
     noraMemoryQualityGate.promptBlock,
     noraMemoryGrowthEnginePre.promptBlock,
@@ -4293,6 +4305,15 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryResponseContract.memoryLines.length;
   meta.noraMemoryResponseContractSummary =
     noraMemoryResponseContract.summary;
+  meta.noraMemoryUsePolicyUsed = noraMemoryUsePolicy.shouldUse;
+  meta.noraMemoryUsePolicyMode = noraMemoryUsePolicy.mode;
+  meta.noraMemoryUsePolicyReason = noraMemoryUsePolicy.reason;
+  meta.noraMemoryUsePolicyApprovedCount = noraMemoryUsePolicy.approvedCount;
+  meta.noraMemoryUsePolicyStaleCount = noraMemoryUsePolicy.staleCount;
+  meta.noraMemoryUsePolicyConflictCount = noraMemoryUsePolicy.conflictCount;
+  meta.noraMemoryUsePolicyUnapprovedCount =
+    noraMemoryUsePolicy.unapprovedCount;
+  meta.noraMemoryUsePolicySummary = noraMemoryUsePolicy.summary;
   meta.noraMemoryQualityGateUsed = noraMemoryQualityGate.shouldUse;
   meta.noraMemoryQualityGateMode = noraMemoryQualityGate.mode;
   meta.noraMemoryQualityGateReason = noraMemoryQualityGate.reason;
@@ -4806,6 +4827,19 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryResponseContractFinalAudit.forbiddenPhrasesRemoved;
   meta.noraMemoryResponseContractFinalSummary =
     noraMemoryResponseContractFinalAudit.summary;
+
+  const noraMemoryUsePolicyFinalAudit =
+    applyNoraMemoryUsePolicyToFinalAnswer({
+      answer: finalAnswer,
+      policy: noraMemoryUsePolicy,
+    });
+  finalAnswer = noraMemoryUsePolicyFinalAudit.finalAnswer;
+  meta.noraMemoryUsePolicyFinalApplied =
+    noraMemoryUsePolicyFinalAudit.applied;
+  meta.noraMemoryUsePolicyFinalReason =
+    noraMemoryUsePolicyFinalAudit.reason;
+  meta.noraMemoryUsePolicyFinalSummary =
+    noraMemoryUsePolicyFinalAudit.summary;
 
   const noraMemoryQualityGateFinalAudit =
     applyNoraMemoryQualityGateToFinalAnswer({

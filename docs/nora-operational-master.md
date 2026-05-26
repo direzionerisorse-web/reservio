@@ -109,9 +109,13 @@
 - Step chiuso e pushato: `N.nora.memory.feedback-loop.1`.
 - Stato: controlli locali passati e push confermato.
 - Chiusura locale: nuovo `assistant_nora_feedback_loop.ts`, agganciato a `3_groq_and_rag.ts`, collega la correzione del titolare all'ultima risposta di Nora. Quando Nora e stata troppo tecnica, fredda, generica, fuori tema o si e limitata a spiegare invece di agire, il prompt e il controllo finale le fanno riconoscere l'errore in una frase breve, scusarsi senza giustificarsi e ripartire dal compito operativo. Non promette memoria o salvataggi se il writer non li ha verificati.
-- Step corrente locale: `N.nora.memory.quality-gate.1`.
-- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
+- Step chiuso e pushato: `N.nora.memory.quality-gate.1`.
+- Stato: controlli locali passati e push confermato.
 - Chiusura locale: nuovo `assistant_nora_memory_quality_gate.ts`, agganciato a `3_groq_and_rag.ts`, aggiunge una soglia qualita specifica per memorie, preferenze e correzioni Nora. Quando la memoria e attiva, il prompt impone che la risposta faccia pesare davvero correzioni e preferenze; il controllo finale rimuove aperture generiche, parole interne e chiusure deboli tipo `fammi sapere`, e aggiunge una prossima mossa pratica solo quando non altera fatti, salvataggi o azioni reali.
+- Step corrente locale: `N.nora.memory.use-policy.1`.
+- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
+- Chiusura locale: nuovo `assistant_nora_memory_use_policy.ts`, agganciato a `3_groq_and_rag.ts`, decide come usare la memoria recuperata: applicare memoria approvata, dare priorita a correzioni recenti, chiedere verifica se la memoria e vecchia/non approvata, oppure non scegliere a caso se emergono segnali conflittuali. Il controllo finale ammorbidisce frasi troppo assolute su memorie non verificate, senza inventare nuove regole o dire che qualcosa e stato salvato.
+- Incluso nello stesso blocco: `assistant_scheduled_reminders.ts` riconosce anche richieste naturali tipo `mi ricordi tra 10 minuti...`, cosi un promemoria esplicito non viene assorbito dal contesto precedente del preventivo/evento.
 - Criterio post-controlli: eslint mirato e typecheck verdi, push confermato; poi segnare lo step come chiuso e pushato.
 - Step chiuso e pushato: `N.phone.step2.integration-apply.1`.
 - Stato: base Registro Telefonate verificata, controlli verdi e push confermato.

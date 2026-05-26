@@ -21,6 +21,7 @@ Cosa puo fare:
 - dare piu peso alle memorie piu vicine alla richiesta del momento;
 - riconoscere una correzione sulla risposta appena data, scusarsi in modo breve e ripartire dal lavoro giusto;
 - evitare risposte da chatbot quando una memoria o correzione e attiva: meno formule generiche, piu prossima mossa pratica;
+- usare una memoria come regola solo quando e chiara e affidabile; se e vecchia, ambigua o in conflitto, Nora deve chiedere conferma;
 - usare le preferenze del locale come guida, senza trasformarle in regole assolute quando servono dati o conferme.
 
 Regole importanti:
@@ -340,6 +341,7 @@ Cosa puo chiedere a Nora:
 - "Nora, il calice oggi costa 6 euro, poi torna al prezzo normale";
 - "Nora, nascondi il tiramisu per stasera";
 - "Nora, ricordami domani di richiamare Mario";
+- "Nora, mi ricordi tra 10 minuti di preparare un preventivo?";
 - "Nora, ricordami alle 18 di controllare i riordini";
 - "Nora, tra 2 ore ricordami di rimettere la bistecca disponibile";
 - "Nora, che promemoria ho programmato?";
