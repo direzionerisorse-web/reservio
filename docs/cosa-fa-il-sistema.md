@@ -362,7 +362,7 @@ Cosa fa Nora adesso con i promemoria:
 - capisce follow-up operativi anche senza la parola "ricordami", se ci sono scadenza, azione e area chiara;
 - classifica il follow-up come preventivo/evento, riordini, staff, HACCP, notifiche o operazioni generiche;
 - dopo conferma, salva una azione programmata `reminder.create.v1`;
-- quando arriva la scadenza, il job crea un promemoria interno WePAX per Nora/Director;
+- quando arriva la scadenza, il job programmato crea un promemoria interno WePAX per Nora/Director al primo passaggio utile;
 - se Telegram e collegato al ristorante o al titolare, prova anche a inviare il promemoria su Telegram;
 - legge gli ultimi promemoria programmati e distingue: in attesa, in lavorazione, eseguito, non riuscito, annullato;
 - prepara un quadro sintetico dei follow-up: in attesa, gia arrivati a Nora/Director, errori job e Telegram falliti;
@@ -374,7 +374,7 @@ Cosa fa Nora adesso con i promemoria:
 - non promette notifiche telefono, WhatsApp o Telegram se il canale non e configurato davvero.
 
 Se il sistema e chiuso:
-- il promemoria interno resta in WePAX e viene ritrovato quando il sistema lo elabora;
+- il promemoria interno resta in WePAX e viene ritrovato quando il job programmato lo elabora;
 - se Telegram e collegato, il ristoratore puo ricevere il messaggio anche senza avere WePAX aperto;
 - se Telegram non e collegato, il sistema non finge l'invio e conserva il promemoria interno;
 - canali futuri naturali: notifica browser/app, email, WhatsApp Business API.
@@ -393,7 +393,8 @@ Regole importanti:
 - ogni azione programmata appartiene a un solo ristorante;
 - Nora deve dire se ha solo applicato la modifica o se ha anche programmato il ripristino;
 - se il job non riesce a programmare il ripristino, la risposta deve dirlo;
-- non si usano cron DB con `pg_net`; l'esecuzione passa da route protetta applicativa.
+- non si usano cron DB con `pg_net`; l'esecuzione passa da route protetta applicativa;
+- in produzione la route delle azioni programmate deve essere chiamata da Vercel Cron o da uno scheduler esterno con secret valido.
 
 ### Carta pubblica cliente
 

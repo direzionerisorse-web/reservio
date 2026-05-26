@@ -1164,7 +1164,8 @@ export async function handleScheduledReminderReply(args: {
           `Ho programmato il promemoria ${pending.runLabel}.`,
           `Promemoria: ${pending.body}.`,
           "",
-          "Canale: interno WePAX. Se Telegram e collegato al ristorante o al titolare, alla scadenza provo anche l'invio Telegram reale.",
+          "Canale: interno WePAX.",
+          "Alla scadenza lo trovi negli avvisi interni quando passa il job programmato. Telegram parte solo se il canale e collegato e l'invio viene confermato dal provider.",
         ].join("\n"),
         action: { type: "none" },
         flowData: {
@@ -1244,7 +1245,7 @@ export async function handleScheduledReminderReply(args: {
       "",
       'Scrivi "confermo" e lo salvo.',
       "",
-      "Per ora lo salvo come promemoria interno WePAX. Se Telegram e collegato, alla scadenza il sistema prova anche ad avvisarti su Telegram.",
+      "Lo salvo come promemoria interno WePAX. Alla scadenza verra elaborato dal job programmato; Telegram parte solo se il canale e collegato e l'invio viene confermato dal provider.",
     ].join("\n"),
     action: { type: "none" },
     flowData: {

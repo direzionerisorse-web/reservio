@@ -376,9 +376,47 @@ function htmlEscape(value: unknown) {
 
 function readNotifyChannels(value: unknown) {
   if (!isPlainObject(value)) return null;
+  const telegram = value.telegram ?? value.tg ?? value.Telegram;
+  const whatsapp = value.whatsapp ?? value.wa ?? value.WhatsApp;
+
+  const telegramObject = isPlainObject(telegram) ? telegram : null;
+  const telegramEnabled =
+    telegramObject
+      ? telegramObject.enabled === false || telegramObject.disabled === true
+        ? false
+        : true
+      : typeof telegram === "boolean"
+        ? telegram
+        : telegram != null
+          ? true
+          : null;
+
+  const whatsappObject = isPlainObject(whatsapp) ? whatsapp : null;
+  const whatsappEnabled =
+    whatsappObject
+      ? whatsappObject.enabled === false || whatsappObject.disabled === true
+        ? false
+        : true
+      : typeof whatsapp === "boolean"
+        ? whatsapp
+        : whatsapp != null
+          ? true
+          : null;
+
   return {
-    telegram: Boolean(value.telegram ?? value.tg ?? value.Telegram),
-    whatsapp: Boolean(value.whatsapp ?? value.wa ?? value.WhatsApp),
+    telegram: telegramEnabled,
+    telegramChatId: telegramObject
+      ? safeStr(
+          telegramObject.chat_id ||
+            telegramObject.chatId ||
+            telegramObject.telegram_chat_id ||
+            telegramObject.telegramChatId,
+          120,
+        )
+      : typeof telegram === "string" || typeof telegram === "number"
+        ? safeStr(telegram, 120)
+        : "",
+    whatsapp: whatsappEnabled,
   };
 }
 
@@ -387,18 +425,30 @@ async function fetchTenantTelegramTarget(args: {
   restaurantId: string;
 }) {
   let configChatId = "";
+  let configChatSource = "";
   let telegramExplicitlyDisabled = false;
 
   const config = await args.db
     .from("restaurant_ai_config")
-    .select("telegram_chat_id,notify_channels")
+    .select("*")
     .eq("restaurant_id", args.restaurantId)
     .maybeSingle();
 
   if (!config.error && config.data) {
-    configChatId = safeStr((config.data as Record<string, unknown>).telegram_chat_id, 120);
-    const channels = readNotifyChannels((config.data as Record<string, unknown>).notify_channels);
-    telegramExplicitlyDisabled = channels ? !channels.telegram : false;
+    const row = config.data as Record<string, unknown>;
+    const channels = readNotifyChannels(row.notify_channels);
+    telegramExplicitlyDisabled = channels?.telegram === false;
+    configChatId =
+      safeStr(row.telegram_chat_id, 120) ||
+      safeStr(row.telegramChatId, 120) ||
+      safeStr(row.director_telegram_chat_id, 120) ||
+      safeStr(row.directorTelegramChatId, 120) ||
+      safeStr(channels?.telegramChatId, 120);
+    configChatSource = channels?.telegramChatId
+      ? "restaurant_ai_config.notify_channels.telegram.chat_id"
+      : configChatId
+        ? "restaurant_ai_config.telegram_chat_id"
+        : "";
   }
 
   if (telegramExplicitlyDisabled) {
@@ -413,7 +463,7 @@ async function fetchTenantTelegramTarget(args: {
     return {
       ok: true,
       chatId: configChatId,
-      reason: "restaurant_ai_config.telegram_chat_id",
+      reason: configChatSource || "restaurant_ai_config.telegram_chat_id",
     };
   }
 

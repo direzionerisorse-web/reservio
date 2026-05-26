@@ -128,10 +128,13 @@
 - Step chiuso e pushato: `N.events.quote.service-order-draft-update.1`.
 - Stato: controlli locali passati e push confermato.
 - Chiusura locale: `assistant_service_order_prepare_actions.ts` aggiorna la bozza ordine di servizio pendente quando il ristoratore modifica il preventivo/evento prima della conferma. Non crea una nuova bozza, mantiene il flow `serviceOrderPreparedAction`, rigenera messaggio e criticita, e continua a chiedere conferma prima del salvataggio reale.
-- Step corrente locale: `N.events.quote.service-order-tenant-departments-areas.1`.
-- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
+- Step chiuso e pushato: `N.events.quote.service-order-tenant-departments-areas.1`.
+- Stato: controlli locali passati e push confermato.
 - Chiusura locale: ordini di servizio e bozze da preventivo/evento leggono `ops_departments` filtrata per `restaurant_id` e `is_active=true`, leggono anche le aree del tenant da `restaurant_areas`, portano `id/key/label` nei target della bozza e usano fallback generico solo se il tenant non espone reparti/aree leggibili. Nessuna area o reparto viene hardcoded come verita SaaS.
-- Criterio post-controlli: eslint mirato e typecheck verdi, push confermato; poi segnare lo step come chiuso e pushato.
+- Step corrente locale: `N.ops.scheduled-actions.cron-activation-truth.1`.
+- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
+- Chiusura locale: `vercel.json` schedula `/api/jobs/scheduled-actions/run` ogni 5 minuti; `assistant_scheduled_reminders.ts` non promette piu Telegram come esito implicito al salvataggio, ma distingue promemoria interno, passaggio del job e invio Telegram confermato dal provider. Il runner Telegram legge anche `restaurant_ai_config.notify_channels.telegram.chat_id`, cioe il formato usato dal pannello live, oltre ai fallback tenant-safe su config e `restaurant_members.telegram_chat_id`.
+- Criterio post-controlli: eslint mirato, typecheck e verifica env `SCHEDULED_ACTIONS_SECRET`/`CRON_SECRET` in produzione; dopo push controllare un promemoria scaduto e chiedere a Nora lo stato.
 - Step chiuso e pushato: `N.phone.step2.integration-apply.1`.
 - Stato: base Registro Telefonate verificata, controlli verdi e push confermato.
 - Chiusura locale: migration unica `20260526120000_phone_call_audit_base.sql`, tipi `types/phone-call.ts`, helper `lib/phone/*`, webhook `call-ended`/`transcription` e API admin list/detail/patch. Adattato al repo reale con `restaurant_members`, `user_settings.active_restaurant_id`, `supabaseServer()`/`supabaseAdmin()`, niente `restaurant_staff`, niente UI, niente runtime Nora telefonico, niente provider specifico e nessuna modifica automatica a clienti/prenotazioni/eventi.
@@ -1170,7 +1173,7 @@ Step serio aperto in `N.labor.rules.1`:
 - Primo action type supportato: `menu.restore_item_fields.v1`, per ripristinare `price_label`, `price_amount`, `status`, `availability_status` di `restaurant_menu_items`.
 - Nora, quando applica prezzo/disponibilita/stato temporanei con scadenza chiara, salva anche il ripristino automatico con i valori precedenti.
 - Il ripristino scrive audit Menu con source `system`.
-- `vercel.json` non viene ancora attivato per questa route: prima migration, secret e dry-run. Guida: `docs/ops-scheduled-actions-v1.md`.
+- `vercel.json` ora schedula anche `/api/jobs/scheduled-actions/run` ogni 5 minuti: i promemoria scaduti vengono elaborati al primo passaggio utile del cron, con secret `SCHEDULED_ACTIONS_SECRET` o `CRON_SECRET`. Guida: `docs/ops-scheduled-actions-v1.md`.
 - Step `N.ops.scheduled-actions.reminders.1`: Nora puo preparare promemoria operativi con frasi tipo "ricordami domani", "alle 18", "tra 2 ore"; dopo conferma salva `reminder.create.v1`.
 - Alla scadenza il job crea promemoria interno in `ops_memory_items` (`kind=nora_operational_reminder`) e notifica interna in `ops_director_notifications` (`channel=in_app`).
 - Step `N.ops.scheduled-actions.telegram-delivery.1`: se il ristorante ha Telegram collegato, il job prova anche un invio Telegram reale per i promemoria scaduti e registra `sent`/`failed` in `ops_director_notifications`.

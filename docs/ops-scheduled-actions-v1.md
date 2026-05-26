@@ -186,8 +186,9 @@ Regola:
 ## Telegram reminder delivery
 
 Il job cerca il destinatario Telegram in modo tenant-safe:
-1. `restaurant_ai_config.telegram_chat_id`, se presente e non disabilitato da `notify_channels`;
-2. `restaurant_members.telegram_chat_id` per ruoli `owner`, `admin`, `manager`, `director`.
+1. `restaurant_ai_config.notify_channels.telegram.chat_id`, se presente e abilitato;
+2. eventuali campi compatibili `restaurant_ai_config.telegram_chat_id` / `director_telegram_chat_id`, se presenti nello schema reale;
+3. `restaurant_members.telegram_chat_id` per ruoli `owner`, `admin`, `manager`, `director`.
 
 Il token bot arriva solo da env server:
 - `TELEGRAM_BOT_TOKEN`;
@@ -202,22 +203,21 @@ Ogni tentativo Telegram crea una riga in `ops_director_notifications`:
 
 ## Attivazione cron
 
-La route esiste ma non va attivata con leggerezza.
-
-Opzione consigliata quando si decide:
+La route applicativa protetta e attivata da Vercel Cron:
 
 ```json
 {
   "path": "/api/jobs/scheduled-actions/run",
-  "schedule": "*/15 * * * *"
+  "schedule": "*/5 * * * *"
 }
 ```
 
-Prima di attivarla:
-- applicare la migration;
-- configurare `SCHEDULED_ACTIONS_SECRET` o `CRON_SECRET`;
-- provare `dry=1`;
-- controllare che non ci siano job DB legacy con `pg_net`.
+Regole operative:
+- configurare `SCHEDULED_ACTIONS_SECRET` o `CRON_SECRET` in produzione;
+- la route fallisce chiusa senza secret valido;
+- il promemoria scaduto viene elaborato al passaggio utile del cron, quindi puo arrivare con qualche minuto di margine;
+- controllare che non ci siano job DB legacy con `pg_net`;
+- se il piano/deploy non abilita cron frequenti, usare uno scheduler esterno verso la stessa route protetta.
 
 ## Controlli manuali
 
