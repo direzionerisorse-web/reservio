@@ -207,6 +207,14 @@
 - Comportamento atteso: linguaggio normale da ristoratore, breve, umano, diretto; se serve una pagina o un flusso, Nora ci porta subito o mostra una card d'azione.
 - Regole operative: niente fronzoli, niente morale, niente frasi strane, niente "quasi consulenza" quando serve fare; una domanda mirata al massimo se manca un dato; altrimenti azione proposta subito.
 - Questa bonifica va ripresa quando si torna al blocco memoria/Nora Brain: rivedere prompt, final shaping, fallback Groq, intent deterministici e risposte locali esposte.
+- Step `N.nora.chat-provider-router.1`: la chat Nora non e piu cablata solo su Groq. Esiste un router provider chat configurabile con `NORA_CHAT_PROVIDER_ORDER`, Groq e Gemini se le relative chiavi sono presenti.
+- Regola provider: WePAX non promette costo zero o piano gratuito nel codice; prova solo provider configurati, passa al successivo se uno manca o fallisce, registra i tentativi e usa fallback locale se nessun provider e disponibile.
+- Groq resta default; Gemini e provider aggiuntivo opzionale tramite `GEMINI_API_KEY` o `GOOGLE_API_KEY` e `GEMINI_CHAT_MODEL`.
+- Il modello esterno resta turbo linguistico: memoria, azioni, tenant safety, guardrail e decisioni operative restano in WePAX.
+- Step `N.nora.provider-style-learning.1`: Nora puo distillare dai provider chat solo pattern astratti di stile, lingua e struttura risposta, salvandoli come `nora_style_preference` in `ops_memory_items` quando passano deduplica e verifica.
+- Regola apprendimento provider: non salvare testo grezzo del provider, prompt, risposta completa, dati cliente, prezzi, allergeni, HACCP, privacy, CCNL, pagamenti, food cost o decisioni operative come memoria libera.
+- La memoria da provider e sempre stile, non verita: serve a far parlare Nora meglio nel locale, non a sostituire fonti governate, dati WePAX o conferme del ristoratore.
+- Nora non deve dire al ristoratore che ha imparato o salvato da un provider: questo apprendimento resta interno e verificato, senza promesse visibili.
 
 ## Menu del Locale - Pipeline Stabile
 - Guida dedicata: `docs/restaurant-menu-local-roadmap-v1.md`.

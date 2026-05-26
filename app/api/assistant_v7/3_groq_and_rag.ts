@@ -74,6 +74,9 @@ import {
   buildNoraEventQuoteContinuityGuard,
 } from "./assistant_nora_event_quote_continuity";
 import {
+  buildNoraProviderStyleLearningCandidate,
+} from "./assistant_nora_provider_learning";
+import {
   applyNoraHumanFollowThroughToFinalAnswer,
   buildNoraHumanFollowThroughPolicy,
 } from "./assistant_nora_human_followthrough";
@@ -91,6 +94,7 @@ import {
   buildNoraCorrectionCaptureConfirmationLine,
   writeNoraCorrectionCaptureMemorySoft,
   writeNoraPersistentOperationalMemoryCandidateSoft,
+  writeNoraProviderStyleLearningMemorySoft,
 } from "./assistant_persistent_operational_memory_write";
 
 import {
@@ -151,12 +155,14 @@ import {
 import { fetchUnifiedTutorContext } from "./assistant_unified_tutor_context";
 
 import {
-  GROQ_API_KEY,
-  DEFAULT_GROQ_CHAT_MODEL,
   createGroqEmbedding,
 } from "./assistant_groq_runtime";
 
-import { callGroqChat } from "./assistant_groq_chat";
+import {
+  callNoraChat,
+  getNoraChatProviderPlan,
+  hasConfiguredNoraChatProvider,
+} from "./assistant_chat_provider_router";
 
 import {
   buildGroundedOperationalNaturalAnswer,
@@ -2531,7 +2537,7 @@ export async function processUserMessageWithGroqBrain(
     return { reply: r, parsedIntent: parsed, usedLLM: false };
   }
 
-  if (!GROQ_API_KEY) {
+  if (!hasConfiguredNoraChatProvider()) {
     const msg = isReservationIntentNow
       ? "Va bene, preparo la prenotazione con quello che abbiamo qui."
       : "In questo momento non ho la parte più ragionata disponibile, ma posso ancora aiutarti a leggere la pagina, fare i passaggi rapidi e mettere ordine sul punto aperto.";
@@ -2547,13 +2553,14 @@ export async function processUserMessageWithGroqBrain(
         interlocutor: interlocutorMeta,
         interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
         localDeterministicMode: isReservationIntentNow,
+        missingChatProvider: true,
       },
     );
 
     notificationManager.addAlert(
       "warning",
       "Nora non ha la parte ragionata attiva",
-      "Configura GROQ_API_KEY o un provider equivalente per riattivarla, mantenendo comunque vivi i passaggi locali.",
+      "Configura almeno un provider chat per riattivarla, mantenendo comunque vivi i passaggi locali.",
     );
 
     await safeLogInteraction(
@@ -2563,7 +2570,7 @@ export async function processUserMessageWithGroqBrain(
         source: "groq_brain",
         usedLLM: false,
         parsedIntent: parsed,
-        missingGroqKey: true,
+        missingChatProvider: true,
         restaurantId,
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),
@@ -2855,8 +2862,10 @@ export async function processUserMessageWithGroqBrain(
   const contextPhaseLatencyMs = elapsedMs(contextPhaseStartedAt);
 
   const systemPrompt = buildSystemPromptForGroq();
-  const selectedProvider: TutorContextMeta["selectedProvider"] = "groq";
-  const selectedModel = DEFAULT_GROQ_CHAT_MODEL;
+  const chatProviderPlan = getNoraChatProviderPlan();
+  let selectedProvider: TutorContextMeta["selectedProvider"] =
+    chatProviderPlan.primaryProvider;
+  let selectedModel = chatProviderPlan.primaryModel;
 
   const shouldDeEmphasizeDocsForLightOperationalFollowUp =
     !!lightOperationalFollowUpContext?.shouldForceContinuity ||
@@ -2985,17 +2994,21 @@ export async function processUserMessageWithGroqBrain(
 
   let modelContent: string;
   let modelJson: ModelPlannedReply;
+  let chatProviderAttempts: unknown[];
 
   try {
-    const completion = await callGroqChat(
+    const completion = await callNoraChat(
       [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      { temperature: 0.35, model: selectedModel },
+      { temperature: 0.35 },
     );
 
-    modelContent = completion.choices?.[0]?.message?.content || "";
+    selectedProvider = completion.provider;
+    selectedModel = completion.model;
+    chatProviderAttempts = completion.attempts;
+    modelContent = completion.content;
     modelJson = safeParseModelReply(modelContent);
   } catch (err: any) {
     console.error("processUserMessageWithGroqBrain error:", err);
@@ -3703,6 +3716,7 @@ export async function processUserMessageWithGroqBrain(
       noraKnowledgeGateDecision.shouldReachModel,
     noraKnowledgeGateReason: noraKnowledgeGateDecision.reason,
     noraKnowledgeGateLane: noraKnowledgeGateDecision.matchedLane,
+    chatProviderAttempts,
     noraKnowledgeAnswerStyleBlockUsed: !!noraKnowledgeAnswerStyleBlock,
     noraDomainWorkingMemoryActive: !!noraDomainWorkingMemory.active,
     noraDomainWorkingMemoryReason: noraDomainWorkingMemory.reason,
@@ -4384,6 +4398,30 @@ export async function processUserMessageWithGroqBrain(
   meta.noraCorrectionCaptureBlockedRegulated =
     noraCorrectionCapture.blockedRegulated;
 
+  const noraProviderStyleLearningCandidate =
+    buildNoraProviderStyleLearningCandidate({
+      provider: selectedProvider,
+      model: selectedModel,
+      userMessage: normalizedUserMessage,
+      modelAnswer: modelContent,
+      finalAnswer,
+    });
+
+  meta.noraProviderStyleLearningUsed =
+    noraProviderStyleLearningCandidate.shouldUse;
+  meta.noraProviderStyleLearningPersistCandidate =
+    noraProviderStyleLearningCandidate.shouldPersist;
+  meta.noraProviderStyleLearningReason =
+    noraProviderStyleLearningCandidate.reason;
+  meta.noraProviderStyleLearningProvider =
+    noraProviderStyleLearningCandidate.provider;
+  meta.noraProviderStyleLearningModel =
+    noraProviderStyleLearningCandidate.model;
+  meta.noraProviderStyleLearningTraits =
+    noraProviderStyleLearningCandidate.traits;
+  meta.noraProviderStyleLearningBlockedRegulated =
+    noraProviderStyleLearningCandidate.blockedRegulated;
+
   if (modelJson.flow?.type) {
     if (isLightOperationalFlowType(modelJson.flow.type)) {
       meta.lightOperationalFlowSuggestionIgnored = true;
@@ -4488,6 +4526,34 @@ export async function processUserMessageWithGroqBrain(
     noraCorrectionCaptureMemoryWrite.verifiedMemoryKind;
   meta.noraCorrectionCaptureWriteWarning =
     noraCorrectionCaptureMemoryWrite.warning;
+
+  const noraProviderStyleLearningMemoryWrite =
+    await writeNoraProviderStyleLearningMemorySoft({
+      restaurantId,
+      sessionId,
+      candidate: noraProviderStyleLearningCandidate,
+    });
+
+  meta.noraProviderStyleLearningWriteAttempted =
+    noraProviderStyleLearningMemoryWrite.attempted;
+  meta.noraProviderStyleLearningSaved =
+    noraProviderStyleLearningMemoryWrite.saved;
+  meta.noraProviderStyleLearningWriteSkipped =
+    noraProviderStyleLearningMemoryWrite.skipped;
+  meta.noraProviderStyleLearningWriteReason =
+    noraProviderStyleLearningMemoryWrite.reason;
+  meta.noraProviderStyleLearningDuplicate =
+    noraProviderStyleLearningMemoryWrite.duplicate;
+  meta.noraProviderStyleLearningVerified =
+    noraProviderStyleLearningMemoryWrite.verified;
+  meta.noraProviderStyleLearningVerificationReason =
+    noraProviderStyleLearningMemoryWrite.verificationReason;
+  meta.noraProviderStyleLearningMemoryItemId =
+    noraProviderStyleLearningMemoryWrite.memoryItemId;
+  meta.noraProviderStyleLearningDedupKey =
+    noraProviderStyleLearningMemoryWrite.dedupKey;
+  meta.noraProviderStyleLearningWriteWarning =
+    noraProviderStyleLearningMemoryWrite.warning;
 
   const persistentOperationalMemoryConfirmationLine =
     buildNoraPersistentOperationalMemoryConfirmationLine({

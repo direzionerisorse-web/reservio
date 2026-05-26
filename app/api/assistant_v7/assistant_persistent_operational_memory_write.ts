@@ -5,6 +5,7 @@ import type { NoraPersistentOperationalDecision } from "./assistant_persistent_o
 import type { NoraPersistentOperationalMemoryCandidate } from "./assistant_persistent_operational_memory_candidate";
 import type { NoraTemporalOperationalIntelligence } from "./assistant_temporal_operational_intelligence";
 import type { NoraCorrectionCapture } from "./assistant_nora_correction_capture";
+import type { NoraProviderStyleLearningCandidate } from "./assistant_nora_provider_learning";
 
 type OpsMemoryJobInsert =
   Database["public"]["Tables"]["ops_memory_jobs"]["Insert"];
@@ -32,6 +33,13 @@ export type NoraCorrectionCaptureMemoryWriteResult =
   NoraPersistentOperationalMemoryWriteResult & {
     classification: NoraCorrectionCapture["classification"] | null;
     decision: NoraCorrectionCapture["decision"] | null;
+  };
+
+export type NoraProviderStyleLearningMemoryWriteResult =
+  NoraPersistentOperationalMemoryWriteResult & {
+    provider: string | null;
+    model: string | null;
+    styleSignature: string | null;
   };
 
 export type NoraPersistentOperationalMemoryUserConfirmationAudit = {
@@ -253,6 +261,21 @@ function buildCorrectionDedupKey(args: {
   ].join("|");
 }
 
+function buildProviderStyleLearningDedupKey(args: {
+  restaurantId: string;
+  candidate: NoraProviderStyleLearningCandidate;
+}) {
+  const monthKey = getLocalISODate().slice(0, 7);
+  return [
+    "nora_provider_style_learning_v1",
+    args.restaurantId,
+    monthKey,
+    normalizeDedupPart(args.candidate.provider, 80),
+    normalizeDedupPart(args.candidate.model, 120),
+    normalizeDedupPart(args.candidate.styleSignature, 260),
+  ].join("|");
+}
+
 async function enqueueNoraMemoryJob(args: {
   admin: ReturnType<typeof sbAdminOrNull>;
   restaurantId: string;
@@ -310,6 +333,40 @@ async function enqueueNoraCorrectionMemoryJob(args: {
   const jobId = compactText(data?.id, 120);
   if (!jobId) {
     throw new Error("correction_memory_job_enqueue_failed: missing_job_id");
+  }
+
+  return jobId;
+}
+
+async function enqueueNoraProviderStyleLearningMemoryJob(args: {
+  admin: ReturnType<typeof sbAdminOrNull>;
+  restaurantId: string;
+  sourceRef: string;
+}) {
+  if (!args.admin) throw new Error("missing_supabase_admin");
+
+  const payload: OpsMemoryJobInsert = {
+    restaurant_id: args.restaurantId,
+    source_type: "nora.provider_style_learning",
+    source_ref: stableUuidFromText(args.sourceRef),
+    status: "queued",
+  };
+
+  const { data, error } = await args.admin
+    .from("ops_memory_jobs")
+    .insert(payload)
+    .select("id")
+    .single();
+
+  if (error) {
+    throw new Error(
+      `provider_style_learning_memory_job_enqueue_failed: ${error.message}`,
+    );
+  }
+
+  const jobId = compactText(data?.id, 120);
+  if (!jobId) {
+    throw new Error("provider_style_learning_memory_job_enqueue_failed: missing_job_id");
   }
 
   return jobId;
@@ -752,6 +809,211 @@ export async function writeNoraCorrectionCaptureMemorySoft(args: {
       err instanceof Error ? err.message : "correction_memory_write_failed";
     console.warn("[nora correction memory] write failed", warning);
     return correctionEmptyWriteResult("write_failed", capture, {
+      attempted: true,
+      dedupKey,
+      warning,
+    });
+  }
+}
+
+function providerStyleLearningEmptyWriteResult(
+  reason: string,
+  candidate: NoraProviderStyleLearningCandidate,
+  extra?: Partial<NoraProviderStyleLearningMemoryWriteResult>,
+): NoraProviderStyleLearningMemoryWriteResult {
+  return {
+    ...emptyWriteResult(reason, extra),
+    provider: candidate.provider,
+    model: candidate.model,
+    styleSignature: candidate.styleSignature,
+  };
+}
+
+export async function writeNoraProviderStyleLearningMemorySoft(args: {
+  restaurantId?: string | null;
+  sessionId?: string | null;
+  candidate: NoraProviderStyleLearningCandidate;
+}): Promise<NoraProviderStyleLearningMemoryWriteResult> {
+  const restaurantId = compactText(args.restaurantId, 120);
+  const candidate = args.candidate;
+
+  if (!restaurantId) {
+    return providerStyleLearningEmptyWriteResult(
+      "missing_restaurant_id",
+      candidate,
+    );
+  }
+
+  if (!candidate.shouldUse || !candidate.shouldPersist) {
+    return providerStyleLearningEmptyWriteResult(
+      candidate.reason || "provider_style_learning_off",
+      candidate,
+    );
+  }
+
+  if (
+    !candidate.provider ||
+    !candidate.model ||
+    !candidate.styleSignature ||
+    !candidate.title ||
+    !candidate.summary
+  ) {
+    return providerStyleLearningEmptyWriteResult(
+      "provider_style_learning_incomplete",
+      candidate,
+    );
+  }
+
+  if (candidate.blockedRegulated) {
+    return providerStyleLearningEmptyWriteResult(
+      "provider_style_learning_blocked_regulated",
+      candidate,
+    );
+  }
+
+  const admin = sbAdminOrNull();
+  if (!admin) {
+    return providerStyleLearningEmptyWriteResult(
+      "missing_supabase_config",
+      candidate,
+    );
+  }
+
+  const dedupKey = buildProviderStyleLearningDedupKey({
+    restaurantId,
+    candidate,
+  });
+
+  try {
+    const existing = await admin
+      .from("ops_memory_items")
+      .select("id,source_job_id")
+      .eq("restaurant_id", restaurantId)
+      .eq("dedup_key", dedupKey)
+      .maybeSingle();
+
+    if (existing.error) {
+      throw new Error(
+        `provider_style_learning_dedupe_lookup_failed: ${existing.error.message}`,
+      );
+    }
+
+    const existingId = compactText(existing.data?.id, 120);
+    if (existingId) {
+      const verification = await verifyNoraMemoryByDedupKey({
+        admin,
+        restaurantId,
+        dedupKey,
+      });
+
+      return {
+        attempted: true,
+        saved: false,
+        skipped: true,
+        reason: "duplicate_dedup_key",
+        duplicate: true,
+        verified: verification.verified,
+        verificationReason: verification.verificationReason,
+        memoryItemId: verification.memoryItemId || existingId,
+        sourceJobId:
+          verification.sourceJobId ||
+          compactText(existing.data?.source_job_id, 120) ||
+          null,
+        dedupKey,
+        verifiedMemoryKind: verification.verifiedMemoryKind,
+        verifiedServiceDate: verification.verifiedServiceDate,
+        verifiedTitle: verification.verifiedTitle,
+        warning: null,
+        provider: candidate.provider,
+        model: candidate.model,
+        styleSignature: candidate.styleSignature,
+      };
+    }
+
+    const sourceJobId = await enqueueNoraProviderStyleLearningMemoryJob({
+      admin,
+      restaurantId,
+      sourceRef: dedupKey,
+    });
+
+    const evidence: NonNullable<OpsMemoryItemInsert["evidence"]> = {
+      source: "nora",
+      version: 1,
+      status: "approved",
+      memory_family: "nora_provider_style_learning",
+      session_id: compactText(args.sessionId, 160) || null,
+      provider: candidate.provider,
+      model: candidate.model,
+      style_signature: candidate.styleSignature,
+      traits: candidate.traits,
+      blocked_regulated: candidate.blockedRegulated,
+      raw_provider_text_stored: false,
+      user_message_stored: false,
+      scope_note: "style_only_no_customer_data_no_regulated_truth",
+    };
+
+    const payload: OpsMemoryItemInsert = {
+      restaurant_id: restaurantId,
+      category: "operations",
+      kind: "nora_style_preference",
+      title: candidate.title,
+      summary: candidate.summary,
+      details: candidate.details,
+      source: "nora",
+      source_job_id: sourceJobId,
+      confidence: 0.58,
+      importance: 2,
+      visibility: "ops",
+      scope: "restaurant",
+      dedup_key: dedupKey,
+      evidence,
+    };
+
+    const { data, error } = await admin
+      .from("ops_memory_items")
+      .insert(payload)
+      .select("id")
+      .single();
+
+    if (error) {
+      throw new Error(
+        `provider_style_learning_memory_insert_failed: ${error.message}`,
+      );
+    }
+
+    const verification = await verifyNoraMemoryByDedupKey({
+      admin,
+      restaurantId,
+      dedupKey,
+    });
+
+    return {
+      attempted: true,
+      saved: true,
+      skipped: false,
+      reason: "saved",
+      duplicate: false,
+      verified: verification.verified,
+      verificationReason: verification.verificationReason,
+      memoryItemId:
+        verification.memoryItemId || compactText(data?.id, 120) || null,
+      sourceJobId,
+      dedupKey,
+      verifiedMemoryKind: verification.verifiedMemoryKind,
+      verifiedServiceDate: verification.verifiedServiceDate,
+      verifiedTitle: verification.verifiedTitle,
+      warning: null,
+      provider: candidate.provider,
+      model: candidate.model,
+      styleSignature: candidate.styleSignature,
+    };
+  } catch (err) {
+    const warning =
+      err instanceof Error
+        ? err.message
+        : "provider_style_learning_memory_write_failed";
+    console.warn("[nora provider style learning] write failed", warning);
+    return providerStyleLearningEmptyWriteResult("write_failed", candidate, {
       attempted: true,
       dedupKey,
       warning,
