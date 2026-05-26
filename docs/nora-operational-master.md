@@ -66,8 +66,8 @@
 ## Registro Step Aperti, Sospesi E Non Conclusi
 - Regola di lavoro: se uno step non viene chiuso nello stesso blocco, va segnato qui con stato, file coinvolti, criterio di chiusura e prossimo punto. Quando lo step viene chiuso, spostarlo o marcarlo chiuso nel relativo capitolo canonico.
 - Regola anti-oblio: non aprire un nuovo filone grande senza prima chiudere, pushare o registrare come sospeso il filone precedente.
-- Step corrente chiuso localmente: `N.nora.memory-growth-engine.1`.
-- Stato: implementato in `assistant_v7`, in attesa di controlli locali utente e push.
+- Step chiuso e pushato: `N.nora.memory-growth-engine.1`.
+- Stato: controlli locali passati e push confermato.
 - Obiettivo: motore centrale di apprendimento Nora che classifica cosa puo imparare da conversazioni, azioni, correzioni, provider, esiti, scheduler e lavoro operativo.
 - Decisioni attese: `discard`, `session_only`, `suggested`, `persistent_candidate`, `verify_first`, `goal_candidate`.
 - Vincoli: tenant-safe, `restaurant_id` obbligatorio, niente cross-tenant, fail-closed, nessuna memoria libera su norme, privacy, HACCP legale, CCNL, prezzi, allergeni, pagamenti, food cost o dati sensibili.
@@ -91,9 +91,10 @@
 - Step aperto memoria file/eventi: `N.events.menus.import.memory.1`.
 - Stato: non iniziato in questo blocco.
 - Criterio di chiusura: memoria tenant-safe per import, salvataggi, attach, cleanup, uso per quote e preferenze di riscrittura, senza dati cliente inutili.
-- Step aperto voce/risposta: `N.nora.voice.human_cleanup.1`.
-- Stato: aperto.
-- Criterio di chiusura: bonifica seria di prompt, final shaping, fallback e risposte locali esposte; Nora deve parlare breve, umana, operativa e agire/aprire flussi quando esistono.
+- Step corrente chiuso localmente: `N.nora.voice.human_cleanup.1`.
+- Stato: implementato in `assistant_v7`, in attesa di controlli locali utente e push.
+- Chiusura locale: nuovo guardiano finale `assistant_nora_final_voice_guard.ts`, agganciato in `buildReply` per coprire risposte modello, fallback e ritorni deterministici anticipati. Ripulisce aperture da chatbot, frasi di chiusura generiche e parole interne gia mappate dal visible language guard, senza cambiare dati, azioni o promesse operative.
+- Criterio post-controlli: se lint/typecheck sono verdi e il push e confermato, segnare lo step come chiuso e pushato.
 - Step aperto service orders: `N.nora.service-orders.actor-audit.1`.
 - Stato: aperto.
 - Criterio di chiusura: rafforzare actor/audit quando il contesto assistant espone l'utente auth server-side.

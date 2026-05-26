@@ -2,6 +2,7 @@
 // Core condiviso per WePax AI ULTRA OPERATOR v7
 
 import { createClient } from "@supabase/supabase-js";
+import { applyNoraFinalVoiceGuard } from "./assistant_nora_final_voice_guard";
 import { readTaskState } from "./assistant_task_state";
 
 // ============================================================
@@ -1105,9 +1106,16 @@ export function buildReply(
   action: AssistantAction = { type: "none" },
   meta: Record<string, any> = {},
 ): AssistantReply {
-  const safeAnswer = safeShortText(answer, 12000) || "Nessuna risposta disponibile.";
-
   const safeMeta = meta && typeof meta === "object" ? meta : {};
+  const rawSafeAnswer =
+    safeShortText(answer, 12000) || "Nessuna risposta disponibile.";
+  const finalVoiceGuard = applyNoraFinalVoiceGuard(rawSafeAnswer);
+  const safeAnswer = finalVoiceGuard.text || rawSafeAnswer;
+
+  safeMeta.noraFinalVoiceGuardVersion = finalVoiceGuard.version;
+  safeMeta.noraFinalVoiceGuardChanged = finalVoiceGuard.changed;
+  safeMeta.noraFinalVoiceGuardReasons = finalVoiceGuard.changedReasons;
+  safeMeta.noraFinalVoiceGuardBlockedTerms = finalVoiceGuard.blockedTerms;
 
   const scope = resolveMetaConversationScope(safeMeta);
 
