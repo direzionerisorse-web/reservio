@@ -10,6 +10,21 @@ Regola viva:
 - distinguere sempre tra cosa il sistema fa da solo, cosa Nora puo preparare e cosa richiede conferma;
 - non promettere automazioni future finche non sono operative.
 
+## Memoria di Nora
+
+Nora puo tenere conto delle correzioni e preferenze del locale quando risponde.
+
+Cosa puo fare:
+- ricordare che il titolare preferisce un certo modo di parlare ai clienti;
+- evitare frasi o aperture che il titolare ha corretto;
+- restare sul tema operativo chiesto, senza scivolare su spiegazioni generiche;
+- usare le preferenze del locale come guida, senza trasformarle in regole assolute quando servono dati o conferme.
+
+Regole importanti:
+- Nora non deve dire che ha salvato una regola se il sistema non l'ha salvata davvero;
+- prezzi, allergeni, disponibilita, invii esterni, norme, pagamenti e dati sensibili restano da confermare o da trattare con fonti governate;
+- una correzione ambigua vale per la conversazione, non come regola definitiva del locale.
+
 ## Pagina pubblica del locale
 
 La pagina pubblica e il punto di ingresso del cliente.

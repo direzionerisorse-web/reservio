@@ -100,13 +100,20 @@
 - Step chiuso e pushato: `N.nora.memory.answer-influence-and-do-first.1`.
 - Stato: controlli locali passati e push confermato.
 - Chiusura locale: nuovo `assistant_nora_memory_answer_influence.ts`, agganciato a `3_groq_and_rag.ts` e `assistant_unified_tutor_context.ts`, fa pesare in modo esplicito stile, preferenze locali e correzioni recenti nella risposta finale, con meta di audit. Il router operativo ora lascia passare prima le pagine/azioni interne sicure gia riconosciute, invece di far spiegare Nora quando puo aprire o preparare il flusso reale.
+- Step corrente locale: `N.nora.memory.response-contract.1`.
+- Stato: implementato localmente, in attesa di controlli utente e push unico.
+- Chiusura locale: nuovo `assistant_nora_memory_response_contract.ts`, agganciato a `3_groq_and_rag.ts`, trasforma preferenze/correzioni salvate in un contratto di risposta pre-model e in un controllo finale post-model. Se Nora ha memoria di stile, preferenze locali o correzioni recenti, deve aprire sul punto operativo chiesto, evitare frasi vietate, non cambiare binario verso teoria/food cost/manualistica se non richiesto e non nominare memoria o blocchi tecnici nella risposta visibile.
+- Criterio post-controlli: eslint mirato e typecheck verdi, push confermato; poi segnare lo step come chiuso e pushato.
 - Step chiuso e pushato: `N.phone.step2.integration-apply.1`.
 - Stato: base Registro Telefonate verificata, controlli verdi e push confermato.
 - Chiusura locale: migration unica `20260526120000_phone_call_audit_base.sql`, tipi `types/phone-call.ts`, helper `lib/phone/*`, webhook `call-ended`/`transcription` e API admin list/detail/patch. Adattato al repo reale con `restaurant_members`, `user_settings.active_restaurant_id`, `supabaseServer()`/`supabaseAdmin()`, niente `restaurant_staff`, niente UI, niente runtime Nora telefonico, niente provider specifico e nessuna modifica automatica a clienti/prenotazioni/eventi.
-- Step corrente locale: `N.phone.step2.rls-hardening.1`.
-- Stato: migration RLS applicata localmente, in attesa di `supabase db push`, controlli e push.
+- Step chiuso e pushato: `N.phone.step2.rls-hardening.1`.
+- Stato: migration RLS applicata, typecheck verde e push confermato.
 - Chiusura locale: `20260526123000_phone_call_audit_rls_hardening.sql` restringe insert/update/delete diretti su `phone_call_audits` e insert diretto su `phone_call_audit_events` ai ruoli `owner`, `admin`, `manager`, lasciando lettura tenant-safe ai membri e `service_role` alle API/webhook server.
-- Criterio post-controlli: migration applicata in remoto, lint/typecheck senza regressioni, push confermato; solo dopo si puo valutare UI Registro Telefonate.
+- Step finale base telefono: `N.phone.step2.runtime-smoke-and-canonical-close.1`.
+- Stato: pronto per verifica runtime manuale, nessuna nuova UI.
+- Criterio di chiusura: verificare webhook senza secret fail-closed, `call-ended` idempotente 201 poi 200, `transcription` 404 se chiamata inesistente, API admin senza `restaurant_id` client, URL audio solo firmato, nessun automatismo su clienti/prenotazioni/eventi.
+- Nota: solo dopo questa verifica si puo valutare UI Registro Telefonate; per priorita prodotto, il prossimo filone consigliato resta memoria Nora.
 - Step aperto service orders: `N.nora.service-orders.actor-audit.1`.
 - Stato: aperto.
 - Criterio di chiusura: rafforzare actor/audit quando il contesto assistant espone l'utente auth server-side.

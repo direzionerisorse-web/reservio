@@ -2,8 +2,8 @@
 
 ## Contesto
 - Modulo futuro: Nora Receptionist Telefonica / Registro Telefonate.
-- Step corrente: `N.phone.step2.rls-hardening.1`.
-- Stato: base Step 2 applicata e pushata; hardening RLS applicato localmente e in attesa di migration push/verifiche.
+- Step corrente: `N.phone.step2.runtime-smoke-and-canonical-close.1`.
+- Stato: base Step 2 e hardening RLS applicati e pushati; resta verifica runtime manuale prima di valutare UI Registro Telefonate.
 - Obiettivo V1: creare una base prudente per registrare chiamate, metadati, consenso, audio, trascrizione, intento rilevato, dati estratti, collegamenti prudenti e audit trail.
 
 Questo documento e canonico per il modulo telefonate. Non e un prompt runtime e non deve essere importato nel codice.
@@ -136,8 +136,8 @@ Controlli:
 - test API admin con sessione reale.
 
 ## Stato applicazione
-- Step corrente: `N.phone.step2.integration-apply.1`.
-- Stato: applicato localmente, in attesa di verifiche utente, migration push e push git.
+- Step chiuso e pushato: `N.phone.step2.integration-apply.1`.
+- Stato: migration, lint/typecheck e push confermati.
 - File codice applicati: `types/phone-call.ts`, `lib/phone/phone-call-context.server.ts`, `lib/phone/phone-call-db.server.ts`, `lib/phone/phone-call-intelligence.server.ts`, `lib/phone/phone-call-utils.ts`, `app/api/phone/webhook/call-ended/route.ts`, `app/api/phone/webhook/transcription/route.ts`, `app/api/admin/phone-calls/route.ts`, `app/api/admin/phone-calls/[id]/route.ts`.
 - File DB applicato: `supabase/migrations/20260526120000_phone_call_audit_base.sql`.
 - File UI applicati: nessuno.
@@ -161,10 +161,15 @@ Comandi di verifica consigliati prima del push:
 - test `GET /api/admin/phone-calls` con sessione reale.
 
 ## Hardening RLS
-- Step: `N.phone.step2.rls-hardening.1`.
-- File DB applicato localmente: `supabase/migrations/20260526123000_phone_call_audit_rls_hardening.sql`.
+- Step chiuso e pushato: `N.phone.step2.rls-hardening.1`.
+- File DB applicato: `supabase/migrations/20260526123000_phone_call_audit_rls_hardening.sql`.
 - Decisione: la lettura resta tenant-safe per i membri del ristorante, ma le scritture dirette DB su `phone_call_audits` sono limitate a `owner`, `admin`, `manager`.
 - Decisione: gli eventi audit restano append-only lato utente; l'insert diretto e limitato a `owner`, `admin`, `manager`; webhook e API server continuano a usare `service_role`.
 - Motivo: le API erano gia prudenti, ma il DB non deve lasciare una policy `for all` aperta a ogni membro autenticato.
 
-Solo dopo base verde e hardening RLS verde si potra passare alla UI Registro Telefonate.
+## Verifica runtime finale
+- Step: `N.phone.step2.runtime-smoke-and-canonical-close.1`.
+- Stato: da eseguire manualmente su ambiente configurato, senza nuova UI.
+- Checklist: webhook senza secret deve rispondere non autorizzato; `call-ended` deve creare la prima chiamata e aggiornare la seconda con stesso `restaurant_id + provider + provider_call_id`; `transcription` non deve creare righe se la chiamata non esiste; API admin non devono accettare `restaurant_id` dal client; audio deve uscire solo come URL firmato; nessun flusso deve creare o modificare automaticamente clienti, prenotazioni o eventi.
+
+Solo dopo questa verifica si potra passare alla UI Registro Telefonate. Per priorita prodotto, il prossimo filone consigliato resta il miglioramento della memoria Nora.
