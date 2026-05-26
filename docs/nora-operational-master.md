@@ -91,10 +91,13 @@
 - Step aperto memoria file/eventi: `N.events.menus.import.memory.1`.
 - Stato: non iniziato in questo blocco.
 - Criterio di chiusura: memoria tenant-safe per import, salvataggi, attach, cleanup, uso per quote e preferenze di riscrittura, senza dati cliente inutili.
-- Step corrente chiuso localmente: `N.nora.voice.human_cleanup.1`.
-- Stato: implementato in `assistant_v7`, in attesa di controlli locali utente e push.
+- Step chiuso e pushato: `N.nora.voice.human_cleanup.1`.
+- Stato: controlli locali passati e push confermato.
 - Chiusura locale: nuovo guardiano finale `assistant_nora_final_voice_guard.ts`, agganciato in `buildReply` per coprire risposte modello, fallback e ritorni deterministici anticipati. Ripulisce aperture da chatbot, frasi di chiusura generiche e parole interne gia mappate dal visible language guard, senza cambiare dati, azioni o promesse operative.
-- Criterio post-controlli: se lint/typecheck sono verdi e il push e confermato, segnare lo step come chiuso e pushato.
+- Step corrente chiuso localmente: `N.nora.memory.preference-recall.1`.
+- Stato: implementato in `assistant_v7`, in attesa di controlli locali utente e push.
+- Chiusura locale: `assistant_memory_context.ts` recupera ora in modo separato le preferenze/correzioni Nora salvate senza `service_date`, sempre filtrate per `restaurant_id`, e le porta nei blocchi `NORA_STYLE_MEMORY`, `NORA_LOCAL_PREFERENCES` e `NORA_RECENT_CORRECTIONS` senza dipendere dalla data del servizio.
+- Criterio post-controlli: lint/typecheck verdi, push confermato, poi segnare lo step come chiuso e pushato.
 - Step aperto service orders: `N.nora.service-orders.actor-audit.1`.
 - Stato: aperto.
 - Criterio di chiusura: rafforzare actor/audit quando il contesto assistant espone l'utente auth server-side.

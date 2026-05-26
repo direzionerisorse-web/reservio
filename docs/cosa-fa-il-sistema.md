@@ -801,6 +801,7 @@ Cosa puo aiutare a fare:
 - rispondere con linguaggio pratico, non tecnico;
 - ripulire le risposte visibili prima di mostrarle, evitando aperture da chatbot, parole interne e chiusure generiche quando puo dare una prossima mossa concreta;
 - recepire correzioni del titolare sul modo di parlare o lavorare, per esempio "non usare termini tecnici", "da noi si fa cosi" o "per le feste prima chiedi questi dati";
+- ritrovare queste preferenze del locale anche quando non appartengono a una singola data di servizio;
 - programmare controlli Nora interni, per esempio servizio serale, tavoli critici, riordini, staff, eventi o HACCP.
 
 Cosa Nora puo fare in autonomia quando e sicuro:

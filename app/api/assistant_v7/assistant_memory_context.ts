@@ -380,6 +380,13 @@ const PERSISTENT_OPERATIONAL_MEMORY_KINDS = [
   "nora_forbidden_phrase",
 ];
 
+const NORA_PREFERENCE_MEMORY_KINDS = [
+  "nora_style_preference",
+  "nora_local_preference",
+  "nora_procedure_preference",
+  "nora_forbidden_phrase",
+];
+
 function sbAdmin() {
   if (!SUPABASE_URL) throw new Error("Missing SUPABASE_URL");
   if (!SUPABASE_SERVICE) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY");
@@ -441,6 +448,7 @@ function buildPersistentOperationalMemoryWindow(serviceDate: string) {
 function mergeMemoryItems(
   baseItems: MemoryContextItem[],
   carryoverItems: MemoryContextItem[],
+  limit = 24,
 ) {
   const seen = new Set<string>();
   const out: MemoryContextItem[] = [];
@@ -454,7 +462,7 @@ function mergeMemoryItems(
     out.push(item);
   }
 
-  return out.slice(0, 24);
+  return out.slice(0, Math.max(1, limit));
 }
 
 export function normalizeMemoryKindLabel(kind?: string | null) {
@@ -825,10 +833,20 @@ export async function fetchMemoryContextSoft(opts: {
             .limit(10)
         : Promise.resolve({ data: [], error: null });
 
-    const [baseMemory, persistentCarryover] = await Promise.all([
-      baseMemoryPromise,
-      persistentCarryoverPromise,
-    ]);
+    const noraPreferenceMemoryPromise = sb
+      .from("ops_memory_items")
+      .select("kind,title,summary,details,evidence,created_at,service_date")
+      .eq("restaurant_id", restaurantId)
+      .in("kind", NORA_PREFERENCE_MEMORY_KINDS)
+      .order("created_at", { ascending: false })
+      .limit(12);
+
+    const [baseMemory, persistentCarryover, noraPreferenceMemory] =
+      await Promise.all([
+        baseMemoryPromise,
+        persistentCarryoverPromise,
+        noraPreferenceMemoryPromise,
+      ]);
 
     if (baseMemory.error) {
       console.warn(
@@ -845,14 +863,28 @@ export async function fetchMemoryContextSoft(opts: {
       );
     }
 
+    if (noraPreferenceMemory.error) {
+      console.warn(
+        "fetchMemoryContextSoft nora preference error (ignored):",
+        noraPreferenceMemory.error.message,
+      );
+    }
+
     const baseItems = ((baseMemory.data || []) as any[])
       .map(normalizeMemoryRow)
       .filter((row) => row.title || row.summary || row.details);
     const carryoverItems = ((persistentCarryover.data || []) as any[])
       .map(normalizeMemoryRow)
       .filter((row) => row.title || row.summary || row.details);
+    const noraPreferenceItems = ((noraPreferenceMemory.data || []) as any[])
+      .map(normalizeMemoryRow)
+      .filter((row) => row.title || row.summary || row.details);
 
-    return mergeMemoryItems(baseItems, carryoverItems);
+    return mergeMemoryItems(
+      noraPreferenceItems,
+      mergeMemoryItems(baseItems, carryoverItems),
+      36,
+    );
   } catch (err) {
     console.warn("fetchMemoryContextSoft error (ignored):", err);
     return [];
