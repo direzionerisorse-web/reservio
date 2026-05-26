@@ -83,6 +83,10 @@ import {
   buildNoraMemoryResponseContract,
 } from "./assistant_nora_memory_response_contract";
 import {
+  applyNoraMemoryQualityGateToFinalAnswer,
+  buildNoraMemoryQualityGate,
+} from "./assistant_nora_memory_quality_gate";
+import {
   applyNoraFeedbackLoopToFinalAnswer,
   buildNoraFeedbackLoop,
 } from "./assistant_nora_feedback_loop";
@@ -2789,6 +2793,11 @@ export async function processUserMessageWithGroqBrain(
     recentCorrectionItems: unified.noraRecentCorrectionItems,
     answerInfluence: noraMemoryAnswerInfluence,
   });
+  const noraMemoryQualityGate = buildNoraMemoryQualityGate({
+    answerInfluence: noraMemoryAnswerInfluence,
+    responseContract: noraMemoryResponseContract,
+    feedbackLoop: noraFeedbackLoop,
+  });
   const noraMemoryClaimContract = buildNoraMemoryClaimContract({
     identity: noraMemoryIdentity,
     governance: noraMemoryGovernance,
@@ -2994,6 +3003,7 @@ export async function processUserMessageWithGroqBrain(
     noraWhatsAppPresencePolicy.promptBlock,
     noraMemoryAnswerInfluence.promptBlock,
     noraMemoryResponseContract.promptBlock,
+    noraMemoryQualityGate.promptBlock,
     noraMemoryGrowthEnginePre.promptBlock,
     persistentOperationalMemoryCandidate.promptBlock,
     operationalAnswerGrounding.promptBlock,
@@ -4283,6 +4293,14 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryResponseContract.memoryLines.length;
   meta.noraMemoryResponseContractSummary =
     noraMemoryResponseContract.summary;
+  meta.noraMemoryQualityGateUsed = noraMemoryQualityGate.shouldUse;
+  meta.noraMemoryQualityGateMode = noraMemoryQualityGate.mode;
+  meta.noraMemoryQualityGateReason = noraMemoryQualityGate.reason;
+  meta.noraMemoryQualityGateRequiredMoves =
+    noraMemoryQualityGate.requiredMoves;
+  meta.noraMemoryQualityGateForbiddenMoves =
+    noraMemoryQualityGate.forbiddenMoves;
+  meta.noraMemoryQualityGateSummary = noraMemoryQualityGate.summary;
   if (unified.memoryDayContextUsed) {
     meta.memoryDayContextKinds = Array.from(
       new Set(
@@ -4788,6 +4806,19 @@ export async function processUserMessageWithGroqBrain(
     noraMemoryResponseContractFinalAudit.forbiddenPhrasesRemoved;
   meta.noraMemoryResponseContractFinalSummary =
     noraMemoryResponseContractFinalAudit.summary;
+
+  const noraMemoryQualityGateFinalAudit =
+    applyNoraMemoryQualityGateToFinalAnswer({
+      answer: finalAnswer,
+      gate: noraMemoryQualityGate,
+    });
+  finalAnswer = noraMemoryQualityGateFinalAudit.finalAnswer;
+  meta.noraMemoryQualityGateFinalApplied =
+    noraMemoryQualityGateFinalAudit.applied;
+  meta.noraMemoryQualityGateFinalReasons =
+    noraMemoryQualityGateFinalAudit.reasons;
+  meta.noraMemoryQualityGateFinalSummary =
+    noraMemoryQualityGateFinalAudit.summary;
 
   const reply = buildReply(finalAnswer, finalAction, meta);
 

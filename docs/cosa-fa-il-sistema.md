@@ -20,6 +20,7 @@ Cosa puo fare:
 - restare sul tema operativo chiesto, senza scivolare su spiegazioni generiche;
 - dare piu peso alle memorie piu vicine alla richiesta del momento;
 - riconoscere una correzione sulla risposta appena data, scusarsi in modo breve e ripartire dal lavoro giusto;
+- evitare risposte da chatbot quando una memoria o correzione e attiva: meno formule generiche, piu prossima mossa pratica;
 - usare le preferenze del locale come guida, senza trasformarle in regole assolute quando servono dati o conferme.
 
 Regole importanti:

@@ -106,9 +106,12 @@
 - Step chiuso e pushato: `N.nora.memory.recall-ranking.1`.
 - Stato: controlli locali passati e push confermato.
 - Chiusura locale: `assistant_memory_context.ts` ora ordina memorie di continuita, memoria del giorno e preferenze Nora con score prudente basato su dominio del messaggio, overlap testuale, freschezza, data servizio, correzioni Nora e decisioni persistenti; `assistant_unified_tutor_context.ts` passa il messaggio corrente al ranking e `3_groq_and_rag.ts` espone audit `memoryRecallRankSummary`.
-- Step corrente locale: `N.nora.memory.feedback-loop.1`.
-- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
+- Step chiuso e pushato: `N.nora.memory.feedback-loop.1`.
+- Stato: controlli locali passati e push confermato.
 - Chiusura locale: nuovo `assistant_nora_feedback_loop.ts`, agganciato a `3_groq_and_rag.ts`, collega la correzione del titolare all'ultima risposta di Nora. Quando Nora e stata troppo tecnica, fredda, generica, fuori tema o si e limitata a spiegare invece di agire, il prompt e il controllo finale le fanno riconoscere l'errore in una frase breve, scusarsi senza giustificarsi e ripartire dal compito operativo. Non promette memoria o salvataggi se il writer non li ha verificati.
+- Step corrente locale: `N.nora.memory.quality-gate.1`.
+- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
+- Chiusura locale: nuovo `assistant_nora_memory_quality_gate.ts`, agganciato a `3_groq_and_rag.ts`, aggiunge una soglia qualita specifica per memorie, preferenze e correzioni Nora. Quando la memoria e attiva, il prompt impone che la risposta faccia pesare davvero correzioni e preferenze; il controllo finale rimuove aperture generiche, parole interne e chiusure deboli tipo `fammi sapere`, e aggiunge una prossima mossa pratica solo quando non altera fatti, salvataggi o azioni reali.
 - Criterio post-controlli: eslint mirato e typecheck verdi, push confermato; poi segnare lo step come chiuso e pushato.
 - Step chiuso e pushato: `N.phone.step2.integration-apply.1`.
 - Stato: base Registro Telefonate verificata, controlli verdi e push confermato.
