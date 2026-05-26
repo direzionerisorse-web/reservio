@@ -871,6 +871,7 @@ Come deve lavorare Nora:
 - conferma solo dove serve davvero;
 - azione immediata quando e interna, reversibile e non visibile al cliente.
 - se il ristoratore chiede una cosa chiara ma si trova in un'altra pagina, Nora segue la richiesta e usa la pagina solo come contesto.
+- se il ristoratore chiede un promemoria, una nuova pagina o una nuova operazione chiara, Nora non deve restare agganciata al tema precedente.
 
 Navigazione operativa:
 - il ristoratore puo chiedere a Nora di aprire le principali aree della sidebar;

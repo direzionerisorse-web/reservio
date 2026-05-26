@@ -125,6 +125,13 @@ const WHATSAPP_PATTERNS = [
   /\bmessaggio wa\b/,
 ];
 
+const NEW_INTENT_BREAK_PATTERNS = [
+  /\b(ricordami|mi ricordi|mi ricorderesti|me lo ricordi|promemoria|metti un promemoria|fammi ricordare|ricordamelo)\b/,
+  /\b(che promemoria|quali promemoria|stato promemoria|annulla promemoria|cancella promemoria)\b/,
+  /\b(apri|aprimi|vai|portami|mostrami|fammi vedere)\b.{0,40}\b(tavoli|prenotazioni|calendario|eventi|staff|riordini|menu|impostazioni)\b/,
+  /\b(nuova prenotazione|nuovo evento|nuovo preventivo|crea una prenotazione|crea un evento)\b/,
+];
+
 const NAVIGATION_PATTERNS = [
   /\b(apri|aprimi|vai|portami|entra|fammi vedere|mostrami)\b.{0,40}\b(impostazioni|settings|calendario|calendar|prenotazioni|tavoli|staff|director|analytics|eventi|ordini)\b/,
   /^\/(tavoli|calendario|calendar|prenotazioni|staff|eventi|analytics|director)\b/,
@@ -188,6 +195,11 @@ function isBriefContinuationText(text: string) {
 function hasExplicitNavigationRequest(message: string) {
   const text = normalizeConversationText(message);
   return hasPattern(text, NAVIGATION_PATTERNS);
+}
+
+function hasExplicitNewIntentRequest(message: string) {
+  const text = normalizeConversationText(message);
+  return hasPattern(text, NEW_INTENT_BREAK_PATTERNS);
 }
 
 function inferTopicLabelFromText(input: string): string | null {
@@ -567,6 +579,7 @@ export function resolveConversationContinuation(args: {
   const correction = detectContinuationCorrection(args.message);
   const carry = buildConversationCarryFromMeta(args);
   const explicitNavigation = hasExplicitNavigationRequest(args.message);
+  const explicitNewIntent = hasExplicitNewIntentRequest(args.message);
   const parsedType = String(args.parsed?.type || "").trim();
   const parsedTargetsNavigation =
     parsedType === "open_section" && explicitNavigation;
@@ -584,10 +597,12 @@ export function resolveConversationContinuation(args: {
       ...correction.reasons,
       carry.activeTopicLabel ? "active_topic_available" : "",
       parsedTargetsNavigation ? "explicit_navigation" : "",
+      explicitNewIntent ? "explicit_new_intent" : "",
     ].filter(Boolean)),
   );
 
   const shouldContinue =
+    !explicitNewIntent &&
     !parsedTargetsNavigation &&
     !explicitNavigation &&
     followUp.detected &&
