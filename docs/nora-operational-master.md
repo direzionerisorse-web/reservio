@@ -100,10 +100,13 @@
 - Step chiuso e pushato: `N.nora.memory.answer-influence-and-do-first.1`.
 - Stato: controlli locali passati e push confermato.
 - Chiusura locale: nuovo `assistant_nora_memory_answer_influence.ts`, agganciato a `3_groq_and_rag.ts` e `assistant_unified_tutor_context.ts`, fa pesare in modo esplicito stile, preferenze locali e correzioni recenti nella risposta finale, con meta di audit. Il router operativo ora lascia passare prima le pagine/azioni interne sicure gia riconosciute, invece di far spiegare Nora quando puo aprire o preparare il flusso reale.
-- Step corrente locale: `N.phone.step2.integration-apply.1`.
-- Stato: base Registro Telefonate applicata localmente, in attesa di controlli utente, migration push e push git.
+- Step chiuso e pushato: `N.phone.step2.integration-apply.1`.
+- Stato: base Registro Telefonate verificata, controlli verdi e push confermato.
 - Chiusura locale: migration unica `20260526120000_phone_call_audit_base.sql`, tipi `types/phone-call.ts`, helper `lib/phone/*`, webhook `call-ended`/`transcription` e API admin list/detail/patch. Adattato al repo reale con `restaurant_members`, `user_settings.active_restaurant_id`, `supabaseServer()`/`supabaseAdmin()`, niente `restaurant_staff`, niente UI, niente runtime Nora telefonico, niente provider specifico e nessuna modifica automatica a clienti/prenotazioni/eventi.
-- Criterio post-controlli: migration applicata, lint/typecheck verdi, test webhook base idempotente se possibile, push confermato; solo dopo si puo valutare UI Registro Telefonate.
+- Step corrente locale: `N.phone.step2.rls-hardening.1`.
+- Stato: migration RLS applicata localmente, in attesa di `supabase db push`, controlli e push.
+- Chiusura locale: `20260526123000_phone_call_audit_rls_hardening.sql` restringe insert/update/delete diretti su `phone_call_audits` e insert diretto su `phone_call_audit_events` ai ruoli `owner`, `admin`, `manager`, lasciando lettura tenant-safe ai membri e `service_role` alle API/webhook server.
+- Criterio post-controlli: migration applicata in remoto, lint/typecheck senza regressioni, push confermato; solo dopo si puo valutare UI Registro Telefonate.
 - Step aperto service orders: `N.nora.service-orders.actor-audit.1`.
 - Stato: aperto.
 - Criterio di chiusura: rafforzare actor/audit quando il contesto assistant espone l'utente auth server-side.

@@ -2,8 +2,8 @@
 
 ## Contesto
 - Modulo futuro: Nora Receptionist Telefonica / Registro Telefonate.
-- Step corrente: `N.phone.step2.integration-apply.1`.
-- Stato: pacchetto Kimi letto, base applicata localmente e in attesa di verifiche/migration push.
+- Step corrente: `N.phone.step2.rls-hardening.1`.
+- Stato: base Step 2 applicata e pushata; hardening RLS applicato localmente e in attesa di migration push/verifiche.
 - Obiettivo V1: creare una base prudente per registrare chiamate, metadati, consenso, audio, trascrizione, intento rilevato, dati estratti, collegamenti prudenti e audit trail.
 
 Questo documento e canonico per il modulo telefonate. Non e un prompt runtime e non deve essere importato nel codice.
@@ -160,4 +160,11 @@ Comandi di verifica consigliati prima del push:
 - test webhook `transcription`: `404` se la chiamata non esiste;
 - test `GET /api/admin/phone-calls` con sessione reale.
 
-Solo dopo base verde si potra passare alla UI Registro Telefonate.
+## Hardening RLS
+- Step: `N.phone.step2.rls-hardening.1`.
+- File DB applicato localmente: `supabase/migrations/20260526123000_phone_call_audit_rls_hardening.sql`.
+- Decisione: la lettura resta tenant-safe per i membri del ristorante, ma le scritture dirette DB su `phone_call_audits` sono limitate a `owner`, `admin`, `manager`.
+- Decisione: gli eventi audit restano append-only lato utente; l'insert diretto e limitato a `owner`, `admin`, `manager`; webhook e API server continuano a usare `service_role`.
+- Motivo: le API erano gia prudenti, ma il DB non deve lasciare una policy `for all` aperta a ogni membro autenticato.
+
+Solo dopo base verde e hardening RLS verde si potra passare alla UI Registro Telefonate.
