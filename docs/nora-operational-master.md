@@ -63,6 +63,54 @@
 - Non tutto cio che contiene menu deve finire nei menu eventi: un menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria o listino del locale deve andare verso il futuro modulo Menu del Locale, non essere forzato in `restaurant_event_menus`
 - Niente `Vai a Eventi` automatico quando il messaggio Nora riguarda import file
 
+## Registro Step Aperti, Sospesi E Non Conclusi
+- Regola di lavoro: se uno step non viene chiuso nello stesso blocco, va segnato qui con stato, file coinvolti, criterio di chiusura e prossimo punto. Quando lo step viene chiuso, spostarlo o marcarlo chiuso nel relativo capitolo canonico.
+- Regola anti-oblio: non aprire un nuovo filone grande senza prima chiudere, pushare o registrare come sospeso il filone precedente.
+- Step corrente chiuso localmente: `N.nora.memory-growth-engine.1`.
+- Stato: implementato in `assistant_v7`, in attesa di controlli locali utente e push.
+- Obiettivo: motore centrale di apprendimento Nora che classifica cosa puo imparare da conversazioni, azioni, correzioni, provider, esiti, scheduler e lavoro operativo.
+- Decisioni attese: `discard`, `session_only`, `suggested`, `persistent_candidate`, `verify_first`, `goal_candidate`.
+- Vincoli: tenant-safe, `restaurant_id` obbligatorio, niente cross-tenant, fail-closed, nessuna memoria libera su norme, privacy, HACCP legale, CCNL, prezzi, allergeni, pagamenti, food cost o dati sensibili.
+- Chiusura locale: nuovo `assistant_nora_memory_growth_engine.ts`, aggancio pre-model e post-model in `3_groq_and_rag.ts`, prompt block dedicato e meta di audit per decisione primaria, candidati persistenti, segnali da verificare, goal candidate, session-only e discard.
+- Nota: il motore non crea tabelle, non scrive memoria direttamente e non addestra modelli. Coordina segnali gia governati: correzioni titolare, decisioni operative persistenti, distillazione astratta dello stile provider e possibili goal futuri. Le scritture restano nei writer esistenti e devono essere verificate prima di promettere memoria al ristoratore.
+- Step aperto prodotto: `N.menu.local.public.actions.1`.
+- Stato: non iniziato in questo blocco.
+- Criterio di chiusura: API admin check/ready/publish/pause/token con checklist fail-closed per Menu del Locale, senza pubblicazione automatica non confermata.
+- Step aperto File Intelligence: `N.events.files.cleanup_job.1`.
+- Stato: non iniziato in questo blocco.
+- Criterio di chiusura: job protetto per temporanei scaduti, batch piccolo, solo file `temporary`, report finale, nessun tocco ad `attached`/`archived`.
+- Step aperto File Intelligence: `N.events.files.cleanup_ui.1`.
+- Stato: non iniziato in questo blocco.
+- Criterio di chiusura: UI dry-run/pulizia temporanei scaduti su `/admin/events/files`, solo owner/admin/manager.
+- Step aperto eventi/preventivi: `N.events.menus.import.use_for_quote.1`.
+- Stato: parzialmente coperto da bridge Archivio -> builder eventi, ma non chiuso come uso completo del menu importato per preventivo cliente/event inquiry.
+- Criterio di chiusura: menu importato usabile in modo governato dentro il flusso preventivo/evento, con prezzo/invio/allergeni sempre da confermare.
+- Step aperto eventi/preventivi: `N.events.menus.import.rewrite.1`.
+- Stato: non iniziato in questo blocco.
+- Criterio di chiusura: riscritture cliente/email/WhatsApp/interna/stampabile da menu evento/import, senza invii esterni automatici.
+- Step aperto memoria file/eventi: `N.events.menus.import.memory.1`.
+- Stato: non iniziato in questo blocco.
+- Criterio di chiusura: memoria tenant-safe per import, salvataggi, attach, cleanup, uso per quote e preferenze di riscrittura, senza dati cliente inutili.
+- Step aperto voce/risposta: `N.nora.voice.human_cleanup.1`.
+- Stato: aperto.
+- Criterio di chiusura: bonifica seria di prompt, final shaping, fallback e risposte locali esposte; Nora deve parlare breve, umana, operativa e agire/aprire flussi quando esistono.
+- Step aperto service orders: `N.nora.service-orders.actor-audit.1`.
+- Stato: aperto.
+- Criterio di chiusura: rafforzare actor/audit quando il contesto assistant espone l'utente auth server-side.
+- Step aperto service orders: `N.nora.service-orders.dispatch-send.1`.
+- Stato: futuro, non iniziato.
+- Criterio di chiusura: collegare invio effettivo controllato allo staff solo quando esiste canale reale; fino ad allora Nora parla di link pronto, non inviato.
+- Step strategico aperto: `N.sources.official.1`.
+- Stato: futuro, non iniziato.
+- Criterio di chiusura: sistema fonti ufficiali aggiornabili e citabili per normativa, CCNL, HACCP, NAS/ASL, privacy e consulenti.
+- Step strategico aperto: `N.voice.phone_receptionist.1`.
+- Stato: futuro, non iniziato.
+- Criterio di chiusura: centralino Nora con consenso registrazione/trascrizione, audit chiamate, fallback umano e azioni automatiche solo con disponibilita WePAX reale.
+- Step strategico aperto: `POS.bridge.foundation.1`.
+- Stato: futuro, non iniziato.
+- Criterio di chiusura: fondazione multi-POS con modello canonico, connettori, mapping tavoli, live state e primo vendor reale.
+- Nota storica da verificare: la vecchia sezione `Step Nora Aperto Ora` su `N.labor.negotiation.3` sembra riferirsi a un passaggio precedente. Prima di riprenderla va verificato lo stato reale dei file e dei commit, poi aggiornata come chiusa, aperta o archiviata.
+
 ## WePAX MCP Strategy V1
 - Guida canonica dedicata: `docs/wepax-mcp-strategy-v1.md`.
 - MCP e un protocollo controllato per collegare Nora, Director, Codex/Claude e strumenti esterni a dati, workflow, documentazione, log e tool reali del progetto.

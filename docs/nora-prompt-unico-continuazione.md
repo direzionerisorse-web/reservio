@@ -95,6 +95,12 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - File Intelligence: non upload passivo. Lettura, comprensione, proposta, conferma, azione, allegato tracciato
 - Non tutto cio che contiene menu deve finire nei menu eventi; menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria e listini del locale vanno verso il futuro Menu del Locale, non forzati in `restaurant_event_menus`
 - Niente `Vai a Eventi` automatico quando `message.meta?.noraFileImport` esiste
+- Registro step aperti/sospesi: fonte principale in `docs/nora-operational-master.md`, sezione `Registro Step Aperti, Sospesi E Non Conclusi`. Ogni step lasciato a meta va segnato li con stato, criterio di chiusura e prossimo punto, prima di aprire un altro filone grande.
+- `N.nora.memory-growth-engine.1` chiuso localmente dopo il provider-learning: nuovo motore centrale di apprendimento Nora in `assistant_nora_memory_growth_engine.ts`, agganciato pre-model e post-model in `3_groq_and_rag.ts`.
+- Obiettivo `N.nora.memory-growth-engine.1`: classificare cosa Nora puo imparare da conversazioni, azioni, correzioni, provider, esiti, scheduler e lavoro operativo, con decisioni `discard`, `session_only`, `suggested`, `persistent_candidate`, `verify_first`, `goal_candidate`.
+- Vincoli memoria crescita: `restaurant_id` obbligatorio, no cross-tenant, fail-closed, niente memoria libera su norme, privacy, HACCP legale, CCNL, prezzi, allergeni, pagamenti, food cost o dati sensibili.
+- Nota `N.nora.memory-growth-engine.1`: nessuna nuova tabella e nessun addestramento modello; le uscite provider possono diventare solo stile astratto, i controlli futuri diventano solo `goal_candidate` finche il ristoratore non conferma uno scheduler reale.
+- Step aperti principali da non dimenticare: `N.menu.local.public.actions.1`, `N.events.files.cleanup_job.1`, `N.events.files.cleanup_ui.1`, `N.events.menus.import.use_for_quote.1`, `N.events.menus.import.rewrite.1`, `N.events.menus.import.memory.1`, `N.nora.voice.human_cleanup.1`, `N.nora.service-orders.actor-audit.1`, `N.nora.service-orders.dispatch-send.1`, `N.sources.official.1`, `N.voice.phone_receptionist.1`, `POS.bridge.foundation.1`.
 
 ### Canonico 2026-05-15 - Riordini, Reparti e Foglio Acquisti Digitale
 - Il link reparto esterno e `/rd/[token]`: serve al reparto per compilare cosa manca.

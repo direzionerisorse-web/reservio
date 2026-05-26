@@ -76,6 +76,7 @@ import {
 import {
   buildNoraProviderStyleLearningCandidate,
 } from "./assistant_nora_provider_learning";
+import { buildNoraMemoryGrowthEngine } from "./assistant_nora_memory_growth_engine";
 import {
   applyNoraHumanFollowThroughToFinalAnswer,
   buildNoraHumanFollowThroughPolicy,
@@ -2755,6 +2756,14 @@ export async function processUserMessageWithGroqBrain(
       candidate: persistentOperationalMemoryCandidateRaw,
       governance: noraMemoryGovernance,
     });
+  const noraMemoryGrowthEnginePre = buildNoraMemoryGrowthEngine({
+    stage: "pre_model",
+    restaurantId,
+    userMessage: normalizedUserMessage,
+    correctionCapture: noraCorrectionCapture,
+    persistentCandidate: persistentOperationalMemoryCandidate,
+    providerStyleCandidate: null,
+  });
   const noraMemoryClaimContract = buildNoraMemoryClaimContract({
     identity: noraMemoryIdentity,
     governance: noraMemoryGovernance,
@@ -2957,6 +2966,7 @@ export async function processUserMessageWithGroqBrain(
     noraHumanFollowThroughPolicy.promptBlock,
     noraHumanFollowThroughRehearsal.promptBlock,
     noraWhatsAppPresencePolicy.promptBlock,
+    noraMemoryGrowthEnginePre.promptBlock,
     persistentOperationalMemoryCandidate.promptBlock,
     operationalAnswerGrounding.promptBlock,
     ...rightHemispherePromptPayload.promptRagBlocks,
@@ -4421,6 +4431,31 @@ export async function processUserMessageWithGroqBrain(
     noraProviderStyleLearningCandidate.traits;
   meta.noraProviderStyleLearningBlockedRegulated =
     noraProviderStyleLearningCandidate.blockedRegulated;
+
+  const noraMemoryGrowthEngine = buildNoraMemoryGrowthEngine({
+    stage: "post_model",
+    restaurantId,
+    userMessage: normalizedUserMessage,
+    correctionCapture: noraCorrectionCapture,
+    persistentCandidate: persistentOperationalMemoryCandidate,
+    providerStyleCandidate: noraProviderStyleLearningCandidate,
+  });
+
+  meta.noraMemoryGrowthVersion = noraMemoryGrowthEngine.version;
+  meta.noraMemoryGrowthStage = noraMemoryGrowthEngine.stage;
+  meta.noraMemoryGrowthPrimaryDecision =
+    noraMemoryGrowthEngine.primaryDecision;
+  meta.noraMemoryGrowthPersistentCandidateCount =
+    noraMemoryGrowthEngine.persistentCandidateCount;
+  meta.noraMemoryGrowthVerifyFirstCount =
+    noraMemoryGrowthEngine.verifyFirstCount;
+  meta.noraMemoryGrowthGoalCandidateCount =
+    noraMemoryGrowthEngine.goalCandidateCount;
+  meta.noraMemoryGrowthSessionOnlyCount =
+    noraMemoryGrowthEngine.sessionOnlyCount;
+  meta.noraMemoryGrowthDiscardCount = noraMemoryGrowthEngine.discardCount;
+  meta.noraMemoryGrowthItems = noraMemoryGrowthEngine.items;
+  meta.noraMemoryGrowthSummary = noraMemoryGrowthEngine.summary;
 
   if (modelJson.flow?.type) {
     if (isLightOperationalFlowType(modelJson.flow.type)) {
