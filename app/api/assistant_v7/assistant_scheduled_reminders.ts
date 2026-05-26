@@ -54,6 +54,14 @@ function getQstashToken() {
   return String(process.env.QSTASH_TOKEN || process.env.UPSTASH_QSTASH_TOKEN || "").trim();
 }
 
+function getQstashBaseUrl() {
+  const raw = String(process.env.QSTASH_URL || "https://qstash.upstash.io").trim();
+  const withoutTrailingSlash = raw.replace(/\/+$/, "");
+  return withoutTrailingSlash.endsWith("/v2")
+    ? withoutTrailingSlash.slice(0, -3)
+    : withoutTrailingSlash;
+}
+
 async function scheduleReminderWithQstash(args: {
   scheduledActionId: string;
   runAt: string;
@@ -103,7 +111,7 @@ async function scheduleReminderWithQstash(args: {
   }
 
   const destination = `${getAppOrigin()}/api/jobs/scheduled-actions/run-one`;
-  const publishUrl = `https://qstash.upstash.io/v2/publish/${encodeURIComponent(destination)}`;
+  const publishUrl = `${getQstashBaseUrl()}/v2/publish/${destination}`;
 
   try {
     const response = await fetch(publishUrl, {
@@ -134,6 +142,18 @@ async function scheduleReminderWithQstash(args: {
     }
 
     if (!response.ok) {
+      console.warn("[assistant_scheduled_reminders] QStash publish rejected", {
+        status: response.status,
+        reason: compactText(parsed?.error || parsed?.message || raw, 300),
+        hasQstashUrl: Boolean(process.env.QSTASH_URL),
+        destinationHost: (() => {
+          try {
+            return new URL(destination).host;
+          } catch {
+            return "invalid";
+          }
+        })(),
+      });
       return {
         attempted: true,
         scheduled: false,
@@ -153,6 +173,10 @@ async function scheduleReminderWithQstash(args: {
       delaySeconds,
     };
   } catch (error) {
+    console.warn("[assistant_scheduled_reminders] QStash publish failed", {
+      error: error instanceof Error ? compactText(error.message, 300) : compactText(String(error), 300),
+      hasQstashUrl: Boolean(process.env.QSTASH_URL),
+    });
     return {
       attempted: true,
       scheduled: false,
@@ -1308,7 +1332,9 @@ export async function handleScheduledReminderReply(args: {
             ? "Avviso telefono: non attivo perche manca il secret del runner. Il promemoria resta interno WePAX."
             : qstash.reason === "outside_qstash_free_delay_window"
               ? "Avviso telefono: non agganciato perche supera la finestra gratuita di 7 giorni. Il promemoria resta interno WePAX."
-              : "Avviso telefono: non sono riuscita ad agganciarlo. Il promemoria resta interno WePAX.";
+              : qstash.reason.startsWith("qstash_http_")
+                ? "Avviso telefono: il servizio avvisi ha rifiutato la programmazione. Il promemoria resta interno WePAX."
+                : "Avviso telefono: non sono riuscita ad agganciarlo. Il promemoria resta interno WePAX.";
 
       return {
         answer: [

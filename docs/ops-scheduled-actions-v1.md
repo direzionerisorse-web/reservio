@@ -228,6 +228,7 @@ Variabili server richieste per l'avviso telefono:
 - `SCHEDULED_ACTIONS_SECRET`, consigliato dedicato al runner;
 - fallback ammesso: `CRON_SECRET`;
 - `QSTASH_TOKEN` oppure `UPSTASH_QSTASH_TOKEN`;
+- `QSTASH_URL` quando arriva da Vercel Marketplace/Upstash, per rispettare la regione/base URL generata;
 - `TELEGRAM_BOT_TOKEN` oppure `BOTFATHER_TOKEN`.
 
 Chat id Telegram:
@@ -242,6 +243,8 @@ node scripts/check-reminder-delivery-env.mjs
 ```
 
 Nota Vercel: quando `QSTASH_TOKEN` arriva da integrazione Marketplace come variabile sensibile, `vercel env pull` puo scriverlo in `.env.local` come valore vuoto. In quel caso il controllo locale lo considera valido solo se vede anche le chiavi QStash correlate e `npx vercel env ls production` mostra `QSTASH_TOKEN` presente come `Encrypted`.
+
+Il runtime deve usare `QSTASH_URL` se presente e pubblicare verso `/v2/publish/<destination-url>` passando come destinazione l'URL pubblico reale di WePAX, non un endpoint locale e non un URL storage.
 
 Se il progetto Vercel non e linkato in locale:
 
