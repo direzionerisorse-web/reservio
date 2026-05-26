@@ -77,6 +77,7 @@ import {
   buildNoraProviderStyleLearningCandidate,
 } from "./assistant_nora_provider_learning";
 import { buildNoraMemoryGrowthEngine } from "./assistant_nora_memory_growth_engine";
+import { buildNoraMemoryAnswerInfluence } from "./assistant_nora_memory_answer_influence";
 import {
   applyNoraHumanFollowThroughToFinalAnswer,
   buildNoraHumanFollowThroughPolicy,
@@ -2424,7 +2425,6 @@ export async function processUserMessageWithGroqBrain(
     !isReservationIntentNow &&
     !shouldLetWebSupportedKnowledgeReachModel &&
     operationalDecision.mode === "operational_fallback" &&
-    !shouldPreferOperationalReplyFromBrain &&
     !lightOperationalFollowUpContext?.shouldForceContinuity &&
     !conversationContinuationDecision.shouldContinue
   ) {
@@ -2764,6 +2764,11 @@ export async function processUserMessageWithGroqBrain(
     persistentCandidate: persistentOperationalMemoryCandidate,
     providerStyleCandidate: null,
   });
+  const noraMemoryAnswerInfluence = buildNoraMemoryAnswerInfluence({
+    styleItems: unified.noraStyleMemoryItems,
+    localPreferenceItems: unified.noraLocalPreferenceItems,
+    recentCorrectionItems: unified.noraRecentCorrectionItems,
+  });
   const noraMemoryClaimContract = buildNoraMemoryClaimContract({
     identity: noraMemoryIdentity,
     governance: noraMemoryGovernance,
@@ -2966,6 +2971,7 @@ export async function processUserMessageWithGroqBrain(
     noraHumanFollowThroughPolicy.promptBlock,
     noraHumanFollowThroughRehearsal.promptBlock,
     noraWhatsAppPresencePolicy.promptBlock,
+    noraMemoryAnswerInfluence.promptBlock,
     noraMemoryGrowthEnginePre.promptBlock,
     persistentOperationalMemoryCandidate.promptBlock,
     operationalAnswerGrounding.promptBlock,
@@ -4227,6 +4233,19 @@ export async function processUserMessageWithGroqBrain(
       })
       .filter(Boolean);
   }
+  meta.noraMemoryAnswerInfluenceUsed =
+    noraMemoryAnswerInfluence.shouldUse;
+  meta.noraMemoryAnswerInfluenceMode = noraMemoryAnswerInfluence.mode;
+  meta.noraMemoryAnswerInfluenceReason = noraMemoryAnswerInfluence.reason;
+  meta.noraMemoryAnswerInfluenceStyleCount =
+    noraMemoryAnswerInfluence.styleCount;
+  meta.noraMemoryAnswerInfluenceLocalPreferenceCount =
+    noraMemoryAnswerInfluence.localPreferenceCount;
+  meta.noraMemoryAnswerInfluenceRecentCorrectionCount =
+    noraMemoryAnswerInfluence.recentCorrectionCount;
+  meta.noraMemoryAnswerInfluenceLabels =
+    noraMemoryAnswerInfluence.influenceLabels;
+  meta.noraMemoryAnswerInfluenceSummary = noraMemoryAnswerInfluence.summary;
   if (unified.memoryDayContextUsed) {
     meta.memoryDayContextKinds = Array.from(
       new Set(

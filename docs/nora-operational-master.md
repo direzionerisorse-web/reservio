@@ -94,9 +94,12 @@
 - Step chiuso e pushato: `N.nora.voice.human_cleanup.1`.
 - Stato: controlli locali passati e push confermato.
 - Chiusura locale: nuovo guardiano finale `assistant_nora_final_voice_guard.ts`, agganciato in `buildReply` per coprire risposte modello, fallback e ritorni deterministici anticipati. Ripulisce aperture da chatbot, frasi di chiusura generiche e parole interne gia mappate dal visible language guard, senza cambiare dati, azioni o promesse operative.
-- Step corrente chiuso localmente: `N.nora.memory.preference-recall.1`.
-- Stato: implementato in `assistant_v7`, in attesa di controlli locali utente e push.
+- Step chiuso e pushato: `N.nora.memory.preference-recall.1`.
+- Stato: controlli locali passati e push confermato.
 - Chiusura locale: `assistant_memory_context.ts` recupera ora in modo separato le preferenze/correzioni Nora salvate senza `service_date`, sempre filtrate per `restaurant_id`, e le porta nei blocchi `NORA_STYLE_MEMORY`, `NORA_LOCAL_PREFERENCES` e `NORA_RECENT_CORRECTIONS` senza dipendere dalla data del servizio.
+- Step corrente chiuso localmente: `N.nora.memory.answer-influence-and-do-first.1`.
+- Stato: implementato in `assistant_v7`, in attesa di controlli locali utente e push.
+- Chiusura locale: nuovo `assistant_nora_memory_answer_influence.ts`, agganciato a `3_groq_and_rag.ts` e `assistant_unified_tutor_context.ts`, fa pesare in modo esplicito stile, preferenze locali e correzioni recenti nella risposta finale, con meta di audit. Il router operativo ora lascia passare prima le pagine/azioni interne sicure gia riconosciute, invece di far spiegare Nora quando puo aprire o preparare il flusso reale.
 - Criterio post-controlli: lint/typecheck verdi, push confermato, poi segnare lo step come chiuso e pushato.
 - Step aperto service orders: `N.nora.service-orders.actor-audit.1`.
 - Stato: aperto.
