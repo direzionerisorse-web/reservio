@@ -2,8 +2,8 @@
 
 ## Contesto
 - Modulo futuro: Nora Receptionist Telefonica / Registro Telefonate.
-- Step corrente: `N.phone.step2.codex-audit-and-apply-plan.1`.
-- Stato: pacchetto Kimi letto, base non ancora applicata al repo reale.
+- Step corrente: `N.phone.step2.integration-apply.1`.
+- Stato: pacchetto Kimi letto, base applicata localmente e in attesa di verifiche/migration push.
 - Obiettivo V1: creare una base prudente per registrare chiamate, metadati, consenso, audio, trascrizione, intento rilevato, dati estratti, collegamenti prudenti e audit trail.
 
 Questo documento e canonico per il modulo telefonate. Non e un prompt runtime e non deve essere importato nel codice.
@@ -136,21 +136,28 @@ Controlli:
 - test API admin con sessione reale.
 
 ## Stato applicazione
-- File codice applicati: nessuno.
-- File DB applicati: nessuno.
+- Step corrente: `N.phone.step2.integration-apply.1`.
+- Stato: applicato localmente, in attesa di verifiche utente, migration push e push git.
+- File codice applicati: `types/phone-call.ts`, `lib/phone/phone-call-context.server.ts`, `lib/phone/phone-call-db.server.ts`, `lib/phone/phone-call-intelligence.server.ts`, `lib/phone/phone-call-utils.ts`, `app/api/phone/webhook/call-ended/route.ts`, `app/api/phone/webhook/transcription/route.ts`, `app/api/admin/phone-calls/route.ts`, `app/api/admin/phone-calls/[id]/route.ts`.
+- File DB applicato: `supabase/migrations/20260526120000_phone_call_audit_base.sql`.
 - File UI applicati: nessuno.
-- Documento canonico aggiunto: `docs/phone-call-register-plan-v1.md`.
+- File saltati: script applicatori Kimi, migration condizionale `set_updated_at`, UI Registro Telefonate, runtime Nora telefono, provider telefonico specifico.
 
-Motivo:
-- il pacchetto e buono come base concettuale, ma non e sicuro copiarlo nel repo reale senza adattare auth, Supabase client e RLS.
+Decisioni di adattamento:
+- `getCurrentRestaurantId` del pacchetto Kimi non e stato usato: nel repo reale il contesto telefono usa sessione server, `user_settings.active_restaurant_id`, `restaurant_members` e fallisce se il tenant non e selezionabile in modo sicuro.
+- `restaurant_staff` non e corretto per WePAX reale: e stato sostituito con `restaurant_members`.
+- le API admin non accettano `restaurant_id` dal client;
+- i webhook accettano `restaurant_id` solo con `PHONE_WEBHOOK_SECRET` valido;
+- `recording_external_url` resta solo server/DB e non viene esposto dalle API admin;
+- i collegamenti a cliente/prenotazione/evento vengono verificati sullo stesso `restaurant_id` prima del salvataggio;
+- la trascrizione aggiorna solo chiamate esistenti e non crea righe fantasma.
 
-## Prossimo step consigliato
-`N.phone.step2.integration-apply.1`
-
-Applicazione manuale controllata dei file, usando il pacchetto Step 2 come sorgente ma riscrivendo:
-- contesto tenant;
-- client Supabase;
-- RLS migration;
-- placeholder `reviewed_by` / `created_by`.
+Comandi di verifica consigliati prima del push:
+- `supabase db push`
+- `npx eslint types/phone-call.ts lib/phone/phone-call-context.server.ts lib/phone/phone-call-db.server.ts lib/phone/phone-call-intelligence.server.ts lib/phone/phone-call-utils.ts app/api/phone/webhook/call-ended/route.ts app/api/phone/webhook/transcription/route.ts app/api/admin/phone-calls/route.ts app/api/admin/phone-calls/[id]/route.ts`
+- `npm run typecheck`
+- test webhook `call-ended`: prima chiamata `201`, seconda chiamata stesso `restaurant_id + provider + provider_call_id` `200`;
+- test webhook `transcription`: `404` se la chiamata non esiste;
+- test `GET /api/admin/phone-calls` con sessione reale.
 
 Solo dopo base verde si potra passare alla UI Registro Telefonate.
