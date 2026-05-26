@@ -100,11 +100,10 @@ const checks = [
     required: true,
   },
   {
-    label: "Chat Telegram fallback",
-    ok: present(env, ["TELEGRAM_CHAT_ID", "BOTFATHER_CHAT_ID"]),
-    detail: present(env, ["TELEGRAM_CHAT_ID", "BOTFATHER_CHAT_ID"])
-      ? "fallback env presente; il tenant DB resta prioritario"
-      : "manca fallback env; ok se il tenant ha chat id in WePAX",
+    label: "Chat Telegram tenant",
+    ok: false,
+    detail:
+      "non si controlla da env: deve essere salvata in restaurant_ai_config o restaurant_members per il ristorante",
     required: false,
   },
 ];

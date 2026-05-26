@@ -363,6 +363,7 @@ Cosa fa Nora adesso con i promemoria:
 - classifica il follow-up come preventivo/evento, riordini, staff, HACCP, notifiche o operazioni generiche;
 - dopo conferma, salva una azione programmata `reminder.create.v1`;
 - quando arriva la scadenza, QStash richiama WePAX una sola volta e crea il promemoria interno per Nora/Director;
+- alla scadenza apre anche una segnalazione nel Centro Direzione, cosi il promemoria non resta nascosto solo nella memoria interna;
 - se Telegram e collegato al ristorante o al titolare, prova anche a inviare il promemoria su Telegram;
 - legge gli ultimi promemoria programmati e distingue: in attesa, in lavorazione, eseguito, non riuscito, annullato;
 - prepara un quadro sintetico dei follow-up: in attesa, gia arrivati a Nora/Director, errori job e Telegram falliti;
@@ -382,7 +383,7 @@ Se il sistema e chiuso:
 Dove si vede:
 - il ristoratore chiede il promemoria direttamente a Nora;
 - Nora mostra il riepilogo e chiede conferma;
-- dopo la scadenza, Director/Nora trovano il promemoria interno;
+- dopo la scadenza, Director/Nora trovano il promemoria interno e il Centro Direzione mostra una segnalazione aperta;
 - se Telegram e collegato, arriva anche il messaggio Telegram reale;
 - chiedendo a Nora lo stato dei promemoria, il ristoratore vede scadenza, stato, tentativi, errore eventuale ed esito Telegram;
 - chiedendo cosa resta aperto, il ristoratore vede il riepilogo per area: preventivi/eventi, riordini, staff, HACCP, comunicazioni e operazioni;

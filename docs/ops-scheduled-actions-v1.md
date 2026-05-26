@@ -68,7 +68,8 @@ Dopo conferma, Nora:
 2. se `QSTASH_TOKEN` e il secret runner sono configurati, programma una singola chiamata futura a `/api/jobs/scheduled-actions/run-one`;
 3. alla scadenza `run-one` crea una riga in `ops_memory_items` con `kind=nora_operational_reminder`;
 4. crea anche una riga in `ops_director_notifications` con `channel=in_app`;
-5. se Telegram e collegato per quel ristorante, prova anche l'invio Telegram reale e registra esito o errore.
+5. apre una card nel Centro Direzione, cosi il promemoria scaduto e visibile anche dalla pagina Director;
+6. se Telegram e collegato per quel ristorante, prova anche l'invio Telegram reale e registra esito o errore.
 
 Nora riconosce anche follow-up operativi con scadenza:
 - preventivi/eventi: `event_quote_followup`, `event_followup`;
@@ -168,7 +169,7 @@ Quando il ristoratore chiede di annullare un promemoria:
 Lo scheduler decide cosa deve accadere e quando. Il canale decide come il ristoratore viene avvisato.
 
 Canali attivi in V1:
-- `in_app`: promemoria interno WePAX/Director/Nora.
+- `in_app`: promemoria interno WePAX/Nora e card visibile nel Centro Direzione alla scadenza.
 - `telegram`: promemoria Telegram reale quando il ristorante ha un chat id configurato e il server ha il bot token.
 - `nora.goal.check.v1` usa solo `in_app` in questa fase.
 
@@ -192,6 +193,8 @@ Il job cerca il destinatario Telegram in modo tenant-safe:
 1. `restaurant_ai_config.notify_channels.telegram.chat_id`, se presente e abilitato;
 2. eventuali campi compatibili `restaurant_ai_config.telegram_chat_id` / `director_telegram_chat_id`, se presenti nello schema reale;
 3. `restaurant_members.telegram_chat_id` per ruoli `owner`, `admin`, `manager`, `director`.
+
+Non usa un chat id globale di ambiente come destinatario automatico per tutti i tenant: in SaaS il chat id deve essere collegato al ristorante o a un membro del ristorante. Il token bot resta server-side.
 
 Il token bot arriva solo da env server:
 - `TELEGRAM_BOT_TOKEN`;
@@ -233,8 +236,8 @@ Variabili server richieste per l'avviso telefono:
 
 Chat id Telegram:
 - priorita al chat id salvato sul tenant in `restaurant_ai_config.notify_channels.telegram.chat_id`;
-- fallback opzionale da env `TELEGRAM_CHAT_ID` o `BOTFATHER_CHAT_ID`;
-- fallback ulteriore su `restaurant_members.telegram_chat_id`.
+- fallback su `restaurant_members.telegram_chat_id`;
+- niente fallback globale da `TELEGRAM_CHAT_ID` o `BOTFATHER_CHAT_ID` per i promemoria SaaS, per evitare invii cross-tenant.
 
 Controllo locale senza stampare segreti:
 
@@ -272,8 +275,9 @@ Se si usano gli alias gia presenti:
 ```powershell
 npx vercel env add UPSTASH_QSTASH_TOKEN production
 npx vercel env add BOTFATHER_TOKEN production
-npx vercel env add BOTFATHER_CHAT_ID production
 ```
+
+Il chat id del destinatario non va aggiunto come fallback globale per i promemoria SaaS: va salvato sul ristorante (`restaurant_ai_config.notify_channels.telegram.chat_id`) o sul membro (`restaurant_members.telegram_chat_id`).
 
 Dopo una modifica env su Vercel serve un nuovo deploy per far leggere le variabili alle funzioni server.
 

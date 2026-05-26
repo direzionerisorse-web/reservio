@@ -427,6 +427,34 @@ function readNotifyChannels(value: unknown) {
   };
 }
 
+function priorityForReminderCard(value: unknown) {
+  const raw = Number(value);
+  if (!Number.isFinite(raw)) return 55;
+  if (raw <= 5) return Math.max(40, Math.min(90, Math.round(raw * 14)));
+  return Math.max(0, Math.min(100, Math.round(raw)));
+}
+
+function categoryForDirectorCard(category: string) {
+  if (category === "events" || category === "event_quote_followup" || category === "event_followup") {
+    return "events";
+  }
+  if (category === "reorders" || category === "reorder_followup") return "reorders";
+  if (category === "staff" || category === "staff_followup") return "staff";
+  if (category === "haccp" || category === "haccp_followup") return "haccp";
+  if (category === "communications" || category === "notification_followup") return "communications";
+  return "ops";
+}
+
+function hrefForReminderCard(category: string) {
+  if (category === "events" || category === "event_quote_followup" || category === "event_followup") {
+    return "/admin/events";
+  }
+  if (category === "reorders" || category === "reorder_followup") return "/admin/reorders";
+  if (category === "staff" || category === "staff_followup") return "/admin/staff";
+  if (category === "haccp" || category === "haccp_followup") return "/admin/haccp";
+  return "/admin/director";
+}
+
 async function fetchTenantTelegramTarget(args: {
   db: AnyDb;
   restaurantId: string;
@@ -507,6 +535,83 @@ async function fetchTenantTelegramTarget(args: {
     chatId: "",
     reason: "missing_tenant_telegram_chat_id",
   };
+}
+
+async function upsertReminderDirectorCard(args: {
+  db: AnyDb;
+  job: Record<string, unknown>;
+  restaurantId: string;
+  title: string;
+  body: string;
+  category: string;
+  runAt: string;
+  dedupKey: string;
+  sourceEntityType: string;
+  sourceEntityId: string;
+  memoryItemId: string;
+  notificationId: string;
+  priority: unknown;
+}) {
+  const scheduledActionId = safeStr(args.job.id, 120);
+  const dedupKey = `card:scheduled-reminder:${scheduledActionId || args.dedupKey}`;
+  const relatedDate = isoDateOnly(args.runAt);
+  const category = categoryForDirectorCard(args.category);
+
+  const card = await args.db
+    .from("ops_director_cards")
+    .upsert(
+      {
+        restaurant_id: args.restaurantId,
+        dedup_key: dedupKey,
+        status: "open",
+        priority: priorityForReminderCard(args.priority),
+        category,
+        related_date: relatedDate,
+        title: args.title,
+        summary: args.body,
+        reason: "Promemoria arrivato alla scadenza.",
+        evidence_json: [
+          {
+            kind: "scheduled_action",
+            source: "ops_scheduled_actions",
+            query_ref: "scheduled_reminder_due",
+            window: { run_at: args.runAt, date: relatedDate },
+            value: {
+              scheduled_action_id: scheduledActionId || null,
+              memory_item_id: args.memoryItemId || null,
+              notification_id: args.notificationId || null,
+              action_type: "reminder.create.v1",
+              category: args.category,
+              source_entity_type: args.sourceEntityType || null,
+              source_entity_id: args.sourceEntityId || null,
+            },
+          },
+        ],
+        cta_json: {
+          type: "open_view",
+          label: "Apri controllo",
+          href: hrefForReminderCard(args.category),
+        },
+        tags: ["nora", "promemoria"],
+        payload_json: {
+          source: "ops_scheduled_actions",
+          scheduled_action_id: scheduledActionId || null,
+          memory_item_id: args.memoryItemId || null,
+          notification_id: args.notificationId || null,
+          action_type: "reminder.create.v1",
+          category: args.category,
+        },
+      },
+      { onConflict: "restaurant_id,dedup_key" },
+    )
+    .select("id")
+    .maybeSingle();
+
+  if (card.error) {
+    throw new Error(card.error.message || "director_card_insert_failed");
+  }
+
+  return safeStr(card.data?.id, 120) || null;
 }
 
 async function sendTelegramReminder(args: {
@@ -817,6 +922,22 @@ async function runReminderCreate(args: {
     throw new Error(notificationInsert.error.message || "director_notification_insert_failed");
   }
 
+  const cardId = await upsertReminderDirectorCard({
+    db: args.db,
+    job: args.job,
+    restaurantId,
+    title,
+    body,
+    category,
+    runAt,
+    dedupKey,
+    sourceEntityType,
+    sourceEntityId,
+    memoryItemId: safeStr(memoryInsert.data.id, 120),
+    notificationId: safeStr(notificationInsert.data?.id, 120),
+    priority: payload.priority,
+  });
+
   const telegramTarget = await fetchTenantTelegramTarget({
     db: args.db,
     restaurantId,
@@ -845,6 +966,7 @@ async function runReminderCreate(args: {
         title,
         body,
         message: body,
+        card_id: cardId,
         sent_at: sent.ok ? new Date().toISOString() : null,
         error: sent.ok ? null : safeStr(sent.error, 500),
         error_message: sent.ok ? null : safeStr(sent.error, 500),
@@ -873,11 +995,34 @@ async function runReminderCreate(args: {
       notificationId: safeStr(telegramNotification.data?.id, 120) || null,
       error: sent.ok ? null : safeStr(sent.error, 500),
     };
+  } else {
+    await args.db.from("ops_director_notifications").insert({
+      restaurant_id: restaurantId,
+      channel: "telegram",
+      status: "skipped",
+      priority: Number(payload.priority || 3),
+      title,
+      body,
+      message: body,
+      card_id: cardId,
+      error: telegramTarget.reason,
+      error_message: telegramTarget.reason,
+      dedup_key: `${dedupKey}|telegram`,
+      payload: {
+        source: "ops_scheduled_actions",
+        scheduled_action_id: safeStr(args.job.id, 120),
+        memory_item_id: memoryInsert.data.id,
+        action_type: "reminder.create.v1",
+        category,
+        telegram_target_source: telegramTarget.reason,
+      },
+    });
   }
 
   return {
     reminderMemoryItemId: memoryInsert.data.id,
     notificationId: safeStr(notificationInsert.data?.id, 120) || null,
+    directorCardId: cardId,
     channel: "in_app",
     telegram: telegramResult,
   };

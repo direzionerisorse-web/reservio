@@ -1325,7 +1325,7 @@ export async function handleScheduledReminderReply(args: {
       });
 
       const deliveryLine = qstash.scheduled
-        ? "Avviso telefono: programmato su Telegram alla scadenza, se il canale resta collegato."
+        ? "Avviso telefono: controllo agganciato alla scadenza. Se Telegram e collegato al ristorante, provo l'invio reale in quel momento."
         : qstash.reason === "missing_qstash_token"
           ? "Avviso telefono: non attivo perche QStash non e configurato. Il promemoria resta interno WePAX."
           : qstash.reason === "missing_scheduled_actions_secret"
@@ -1427,7 +1427,7 @@ export async function handleScheduledReminderReply(args: {
       "",
       'Scrivi "confermo" e lo salvo.',
       "",
-      "Lo salvo come promemoria interno WePAX. Se QStash e Telegram sono configurati, aggancio anche l'avviso sul telefono alla scadenza.",
+      "Lo salvo come promemoria interno WePAX. Se QStash e configurato, aggancio il controllo alla scadenza; Telegram parte solo se il ristorante ha il canale collegato.",
     ].join("\n"),
     action: { type: "none" },
     flowData: {
