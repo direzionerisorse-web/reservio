@@ -22,6 +22,13 @@ type RunDueScheduledActionsArgs = {
   workerId?: string;
 };
 
+type RunScheduledActionByIdArgs = {
+  db: AnyDb;
+  id: string;
+  dryRun?: boolean;
+  workerId?: string;
+};
+
 const MENU_ITEM_SELECT =
   "id,restaurant_id,name,price_label,price_amount,status,availability_status,updated_at";
 
@@ -1105,6 +1112,100 @@ async function runOneScheduledAction(args: {
   }
 
   throw new Error(`unsupported_action_type:${actionType || "unknown"}`);
+}
+
+export async function runScheduledActionById(args: RunScheduledActionByIdArgs) {
+  const id = safeStr(args.id, 120);
+  const workerId = safeStr(args.workerId, 80) || "scheduled-actions-run-one";
+  if (!id) throw new Error("missing_scheduled_action_id");
+
+  const { data: row, error } = await args.db
+    .from("ops_scheduled_actions")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!row) {
+    return { ok: false, id, skipped: true, reason: "not_found" };
+  }
+
+  const job = row as Record<string, unknown>;
+  const status = normalizeStatus(job.status);
+  if (status === "done" || status === "cancelled") {
+    return { ok: true, id, skipped: true, status };
+  }
+
+  if (!["queued", "failed", "running"].includes(status)) {
+    return { ok: false, id, skipped: true, status, reason: "unsupported_status" };
+  }
+
+  if (args.dryRun) {
+    const result = await runOneScheduledAction({
+      db: args.db,
+      job,
+      dryRun: true,
+    });
+    return { ok: true, id, dryRun: true, result };
+  }
+
+  const attempts = Number(job.attempts || 0);
+  const maxAttempts = Math.max(1, Number(job.max_attempts || 3));
+
+  const locked = await args.db
+    .from("ops_scheduled_actions")
+    .update({
+      status: "running",
+      locked_at: new Date().toISOString(),
+      locked_by: workerId,
+      attempts: attempts + 1,
+      error_message: null,
+    })
+    .eq("id", id)
+    .in("status", ["queued", "failed", "running"])
+    .select("*")
+    .maybeSingle();
+
+  if (locked.error || !locked.data) {
+    return { ok: false, id, skipped: true, reason: "lock_failed" };
+  }
+
+  try {
+    const result = await runOneScheduledAction({
+      db: args.db,
+      job: locked.data as Record<string, unknown>,
+      dryRun: false,
+    });
+
+    await args.db
+      .from("ops_scheduled_actions")
+      .update({
+        status: "done",
+        locked_at: null,
+        locked_by: null,
+        result: isPlainObject(result) ? result : { result },
+        error_message: null,
+      })
+      .eq("id", id);
+
+    return { ok: true, id, result };
+  } catch (error) {
+    const nextStatus = attempts + 1 >= maxAttempts ? "failed" : "queued";
+    const message = error instanceof Error ? error.message : String(error);
+
+    await args.db
+      .from("ops_scheduled_actions")
+      .update({
+        status: nextStatus,
+        locked_at: null,
+        locked_by: null,
+        error_message: message,
+        result: { failed_at: new Date().toISOString(), error: message },
+      })
+      .eq("id", id);
+
+    return { ok: false, id, error: message, nextStatus };
+  }
 }
 
 export async function runDueScheduledActions(args: RunDueScheduledActionsArgs) {

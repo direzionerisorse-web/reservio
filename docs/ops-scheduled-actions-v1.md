@@ -15,7 +15,9 @@ Serve a dare a Nora e Director una base comune per:
 - Tenant-safe: ogni riga ha `restaurant_id`.
 - Fail-closed: se manca DB, secret, payload o target, l'azione non viene eseguita.
 - No Supabase DB cron con `pg_net`.
-- Esecuzione tramite route applicativa protetta: `/api/jobs/scheduled-actions/run`.
+- Esecuzione tramite route applicativa protetta:
+  - `/api/jobs/scheduled-actions/run-one` per promemoria agganciati a QStash;
+  - `/api/jobs/scheduled-actions/run` come runner manuale/dry-run di recupero.
 - Secret: `SCHEDULED_ACTIONS_SECRET`, fallback `CRON_SECRET`.
 - Ogni action type deve essere esplicito e gestito da codice.
 - Le azioni non supportate falliscono senza inventare comportamenti.
@@ -63,9 +65,10 @@ Uso iniziale:
 
 Dopo conferma, Nora:
 1. salva una scheduled action;
-2. alla scadenza il job crea una riga in `ops_memory_items` con `kind=nora_operational_reminder`;
-3. crea anche una riga in `ops_director_notifications` con `channel=in_app`;
-4. se Telegram e collegato per quel ristorante, prova anche l'invio Telegram reale e registra esito o errore.
+2. se `QSTASH_TOKEN` e il secret runner sono configurati, programma una singola chiamata futura a `/api/jobs/scheduled-actions/run-one`;
+3. alla scadenza `run-one` crea una riga in `ops_memory_items` con `kind=nora_operational_reminder`;
+4. crea anche una riga in `ops_director_notifications` con `channel=in_app`;
+5. se Telegram e collegato per quel ristorante, prova anche l'invio Telegram reale e registra esito o errore.
 
 Nora riconosce anche follow-up operativi con scadenza:
 - preventivi/eventi: `event_quote_followup`, `event_followup`;
@@ -203,21 +206,20 @@ Ogni tentativo Telegram crea una riga in `ops_director_notifications`:
 
 ## Attivazione cron
 
-La route applicativa protetta e attivata da Vercel Cron:
+Non usare un cron frequente per i promemoria.
 
-```json
-{
-  "path": "/api/jobs/scheduled-actions/run",
-  "schedule": "*/5 * * * *"
-}
-```
+Decisione V1:
+- promemoria entro 7 giorni: QStash delayed delivery chiama `run-one` una volta sola alla scadenza;
+- promemoria oltre 7 giorni: restano interni WePAX e non promettono avviso telefono;
+- runner `/run` resta per dry-run, recupero manuale o backfill controllato, non per polling continuo.
 
 Regole operative:
-- configurare `SCHEDULED_ACTIONS_SECRET` o `CRON_SECRET` in produzione;
-- la route fallisce chiusa senza secret valido;
-- il promemoria scaduto viene elaborato al passaggio utile del cron, quindi puo arrivare con qualche minuto di margine;
+- configurare `QSTASH_TOKEN` o `UPSTASH_QSTASH_TOKEN` in produzione se si vuole l'avviso telefono;
+- configurare `SCHEDULED_ACTIONS_SECRET` o `CRON_SECRET` in produzione per proteggere `run-one`;
+- `run-one` fallisce chiusa senza secret valido;
+- QStash Free supporta delay fino a 7 giorni: e il confine prodotto scelto per i promemoria WePAX;
 - controllare che non ci siano job DB legacy con `pg_net`;
-- se il piano/deploy non abilita cron frequenti, usare uno scheduler esterno verso la stessa route protetta.
+- nessun polling ogni 5 minuti e nessun timer serverless residente.
 
 ## Controlli manuali
 
@@ -231,6 +233,12 @@ Esecuzione:
 
 ```powershell
 Invoke-RestMethod "https://app.wepax.it/api/jobs/scheduled-actions/run?limit=10" -Headers @{ Authorization = "Bearer <secret>" }
+```
+
+Eseguire un singolo promemoria:
+
+```powershell
+Invoke-RestMethod "https://app.wepax.it/api/jobs/scheduled-actions/run-one" -Method POST -Headers @{ Authorization = "Bearer <secret>" } -ContentType "application/json" -Body '{"id":"<scheduled_action_id>"}'
 ```
 
 ## Estensioni future

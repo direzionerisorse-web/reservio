@@ -19,11 +19,149 @@ type PreparedReminder = {
   entityLabel?: string | null;
 };
 
+type QstashScheduleResult = {
+  attempted: boolean;
+  scheduled: boolean;
+  reason: string;
+  messageId?: string | null;
+  runAt?: string | null;
+  delaySeconds?: number | null;
+  error?: string | null;
+};
+
 function compactText(value: unknown, max = 500) {
   return String(value || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, Math.max(0, max));
+}
+
+function getAppOrigin() {
+  const origin =
+    process.env.APP_BASE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.SITE_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    "https://app.wepax.it";
+  return origin.replace(/\/+$/, "");
+}
+
+function getScheduledActionSecret() {
+  return String(process.env.SCHEDULED_ACTIONS_SECRET || process.env.CRON_SECRET || "").trim();
+}
+
+function getQstashToken() {
+  return String(process.env.QSTASH_TOKEN || process.env.UPSTASH_QSTASH_TOKEN || "").trim();
+}
+
+async function scheduleReminderWithQstash(args: {
+  scheduledActionId: string;
+  runAt: string;
+}): Promise<QstashScheduleResult> {
+  const scheduledActionId = compactText(args.scheduledActionId, 120);
+  const runAt = compactText(args.runAt, 80);
+  const qstashToken = getQstashToken();
+  const scheduledActionSecret = getScheduledActionSecret();
+
+  if (!scheduledActionId || !runAt) {
+    return {
+      attempted: false,
+      scheduled: false,
+      reason: "missing_scheduled_action",
+    };
+  }
+
+  if (!qstashToken) {
+    return {
+      attempted: false,
+      scheduled: false,
+      reason: "missing_qstash_token",
+      runAt,
+    };
+  }
+
+  if (!scheduledActionSecret) {
+    return {
+      attempted: false,
+      scheduled: false,
+      reason: "missing_scheduled_actions_secret",
+      runAt,
+    };
+  }
+
+  const due = new Date(runAt);
+  const delaySeconds = Math.max(0, Math.ceil((due.getTime() - Date.now()) / 1000));
+  const maxDelaySeconds = 7 * 24 * 60 * 60;
+  if (!Number.isFinite(due.getTime()) || delaySeconds > maxDelaySeconds) {
+    return {
+      attempted: false,
+      scheduled: false,
+      reason: "outside_qstash_free_delay_window",
+      runAt,
+      delaySeconds,
+    };
+  }
+
+  const destination = `${getAppOrigin()}/api/jobs/scheduled-actions/run-one`;
+  const publishUrl = `https://qstash.upstash.io/v2/publish/${encodeURIComponent(destination)}`;
+
+  try {
+    const response = await fetch(publishUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${qstashToken}`,
+        "Content-Type": "application/json",
+        "Upstash-Not-Before": String(Math.floor(due.getTime() / 1000)),
+        "Upstash-Retries": "3",
+        "Upstash-Forward-Authorization": `Bearer ${scheduledActionSecret}`,
+        "Upstash-Forward-Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        id: scheduledActionId,
+        workerId: "qstash-reminder",
+      }),
+    });
+
+    const raw = await response.text().catch(() => "");
+    let parsed: Record<string, unknown> | null = null;
+    try {
+      const json = raw ? JSON.parse(raw) : null;
+      parsed = json && typeof json === "object" && !Array.isArray(json)
+        ? (json as Record<string, unknown>)
+        : null;
+    } catch {
+      parsed = null;
+    }
+
+    if (!response.ok) {
+      return {
+        attempted: true,
+        scheduled: false,
+        reason: `qstash_http_${response.status}`,
+        runAt,
+        delaySeconds,
+        error: compactText(parsed?.error || parsed?.message || raw, 500),
+      };
+    }
+
+    return {
+      attempted: true,
+      scheduled: true,
+      reason: "qstash_delayed_delivery",
+      messageId: compactText(parsed?.messageId || parsed?.message_id, 160) || null,
+      runAt,
+      delaySeconds,
+    };
+  } catch (error) {
+    return {
+      attempted: true,
+      scheduled: false,
+      reason: "qstash_publish_failed",
+      runAt,
+      delaySeconds,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 function normalizeText(value: unknown) {
@@ -1156,6 +1294,21 @@ export async function handleScheduledReminderReply(args: {
           idempotencyKey: `reminder:${args.restaurantId}:${pending.runAt}:${pending.body.toLowerCase()}`,
         },
       });
+      const savedId = compactText(saved?.id, 120);
+      const qstash = await scheduleReminderWithQstash({
+        scheduledActionId: savedId,
+        runAt: pending.runAt,
+      });
+
+      const deliveryLine = qstash.scheduled
+        ? "Avviso telefono: programmato su Telegram alla scadenza, se il canale resta collegato."
+        : qstash.reason === "missing_qstash_token"
+          ? "Avviso telefono: non attivo perche QStash non e configurato. Il promemoria resta interno WePAX."
+          : qstash.reason === "missing_scheduled_actions_secret"
+            ? "Avviso telefono: non attivo perche manca il secret del runner. Il promemoria resta interno WePAX."
+            : qstash.reason === "outside_qstash_free_delay_window"
+              ? "Avviso telefono: non agganciato perche supera la finestra gratuita di 7 giorni. Il promemoria resta interno WePAX."
+              : "Avviso telefono: non sono riuscita ad agganciarlo. Il promemoria resta interno WePAX.";
 
       return {
         answer: [
@@ -1165,7 +1318,7 @@ export async function handleScheduledReminderReply(args: {
           `Promemoria: ${pending.body}.`,
           "",
           "Canale: interno WePAX.",
-          "Alla scadenza lo trovi negli avvisi interni quando passa il job programmato. Telegram parte solo se il canale e collegato e l'invio viene confermato dal provider.",
+          deliveryLine,
         ].join("\n"),
         action: { type: "none" },
         flowData: {
@@ -1173,14 +1326,17 @@ export async function handleScheduledReminderReply(args: {
           operatingContextDomain: "operations",
           operatingContextStep: 4,
           scheduledReminderApplied: true,
-          scheduledReminderId: compactText(saved?.id, 120),
+          scheduledReminderId: savedId,
+          scheduledReminderQstash: qstash,
         },
         meta: {
           scheduledReminder: {
             attempted: true,
             saved: true,
-            id: compactText(saved?.id, 120),
+            id: savedId,
             deliveryMode: "in_app",
+            phoneDeliveryScheduled: qstash.scheduled,
+            qstash,
             sourceEntityType: pending.sourceEntityType,
             category: pending.category,
           },
@@ -1245,7 +1401,7 @@ export async function handleScheduledReminderReply(args: {
       "",
       'Scrivi "confermo" e lo salvo.',
       "",
-      "Lo salvo come promemoria interno WePAX. Alla scadenza verra elaborato dal job programmato; Telegram parte solo se il canale e collegato e l'invio viene confermato dal provider.",
+      "Lo salvo come promemoria interno WePAX. Se QStash e Telegram sono configurati, aggancio anche l'avviso sul telefono alla scadenza.",
     ].join("\n"),
     action: { type: "none" },
     flowData: {

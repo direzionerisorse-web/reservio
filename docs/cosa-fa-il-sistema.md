@@ -362,7 +362,7 @@ Cosa fa Nora adesso con i promemoria:
 - capisce follow-up operativi anche senza la parola "ricordami", se ci sono scadenza, azione e area chiara;
 - classifica il follow-up come preventivo/evento, riordini, staff, HACCP, notifiche o operazioni generiche;
 - dopo conferma, salva una azione programmata `reminder.create.v1`;
-- quando arriva la scadenza, il job programmato crea un promemoria interno WePAX per Nora/Director al primo passaggio utile;
+- quando arriva la scadenza, QStash richiama WePAX una sola volta e crea il promemoria interno per Nora/Director;
 - se Telegram e collegato al ristorante o al titolare, prova anche a inviare il promemoria su Telegram;
 - legge gli ultimi promemoria programmati e distingue: in attesa, in lavorazione, eseguito, non riuscito, annullato;
 - prepara un quadro sintetico dei follow-up: in attesa, gia arrivati a Nora/Director, errori job e Telegram falliti;
@@ -374,7 +374,7 @@ Cosa fa Nora adesso con i promemoria:
 - non promette notifiche telefono, WhatsApp o Telegram se il canale non e configurato davvero.
 
 Se il sistema e chiuso:
-- il promemoria interno resta in WePAX e viene ritrovato quando il job programmato lo elabora;
+- il promemoria interno resta in WePAX; per gli avvisi telefono WePAX usa QStash solo sui promemoria entro 7 giorni;
 - se Telegram e collegato, il ristoratore puo ricevere il messaggio anche senza avere WePAX aperto;
 - se Telegram non e collegato, il sistema non finge l'invio e conserva il promemoria interno;
 - canali futuri naturali: notifica browser/app, email, WhatsApp Business API.
@@ -393,8 +393,10 @@ Regole importanti:
 - ogni azione programmata appartiene a un solo ristorante;
 - Nora deve dire se ha solo applicato la modifica o se ha anche programmato il ripristino;
 - se il job non riesce a programmare il ripristino, la risposta deve dirlo;
-- non si usano cron DB con `pg_net`; l'esecuzione passa da route protetta applicativa;
-- in produzione la route delle azioni programmate deve essere chiamata da Vercel Cron o da uno scheduler esterno con secret valido.
+- non si usano cron DB con `pg_net`;
+- non si usa polling ogni pochi minuti per i promemoria;
+- per l'avviso telefono entro 7 giorni, QStash chiama una route protetta WePAX alla scadenza;
+- per scadenze piu lunghe, WePAX conserva il promemoria interno ma non promette avviso telefono.
 
 ### Carta pubblica cliente
 
