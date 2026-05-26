@@ -80,6 +80,7 @@ export type UnifiedTutorContext = {
   noraStyleMemoryItems: MemoryContextItem[];
   noraLocalPreferenceItems: MemoryContextItem[];
   noraRecentCorrectionItems: MemoryContextItem[];
+  memoryRecallRankSummary: string;
   memoryDayContextItems: MemoryContextItem[];
   memoryDayContextText: string;
   memoryDayContextUsed: boolean;
@@ -182,7 +183,10 @@ export async function fetchUnifiedTutorContext(opts: {
   const operationalSignals = buildOperationalSignalsFromTodayStatus(todayStatus);
   const operationalSignalsUsed = !!operationalSignals;
 
-  const memoryContextSplit = splitMemoryContext(memoryItems);
+  const memoryContextSplit = splitMemoryContext(memoryItems, {
+    userMessage: opts.userMessage,
+    referenceServiceDate: memoryServiceDate,
+  });
   const memoryContextText = memoryContextSplit.continuityText;
   const memoryContextUsed = memoryContextText.trim().length > 0;
   const memoryDayContextText = memoryContextSplit.operationalDayText;
@@ -321,6 +325,7 @@ export async function fetchUnifiedTutorContext(opts: {
     noraStyleMemoryItems: memoryContextSplit.noraStyleItems,
     noraLocalPreferenceItems: memoryContextSplit.noraLocalPreferenceItems,
     noraRecentCorrectionItems: memoryContextSplit.noraRecentCorrectionItems,
+    memoryRecallRankSummary: memoryContextSplit.recallRankSummary,
     memoryDayContextItems: memoryContextSplit.operationalDayItems,
     memoryDayContextText,
     memoryDayContextUsed,

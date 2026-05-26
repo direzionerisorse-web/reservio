@@ -18,6 +18,7 @@ Cosa puo fare:
 - ricordare che il titolare preferisce un certo modo di parlare ai clienti;
 - evitare frasi o aperture che il titolare ha corretto;
 - restare sul tema operativo chiesto, senza scivolare su spiegazioni generiche;
+- dare piu peso alle memorie piu vicine alla richiesta del momento;
 - usare le preferenze del locale come guida, senza trasformarle in regole assolute quando servono dati o conferme.
 
 Regole importanti:

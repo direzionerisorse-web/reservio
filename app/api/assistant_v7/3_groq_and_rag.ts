@@ -3161,6 +3161,7 @@ export async function processUserMessageWithGroqBrain(
         directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
         memoryContextUsed: unified.memoryContextUsed,
         memoryContextCount: unified.memoryContextItems.length,
+        memoryRecallRankSummary: unified.memoryRecallRankSummary,
         memoryDayContextUsed: unified.memoryDayContextUsed,
         memoryDayContextCount: unified.memoryDayContextItems.length,
         memoryDriven:
@@ -3450,6 +3451,7 @@ export async function processUserMessageWithGroqBrain(
         director_context: compactDirectorContextForMeta(unified.directorSnapshot),
         memory_context_used: unified.memoryContextUsed,
         memory_context_count: unified.memoryContextItems.length,
+        memory_recall_rank_summary: unified.memoryRecallRankSummary,
         memory_day_context_used: unified.memoryDayContextUsed,
         memory_day_context_count: unified.memoryDayContextItems.length,
         memory_driven:
@@ -3897,6 +3899,7 @@ export async function processUserMessageWithGroqBrain(
     directorContextDate: unified.directorContextDate,
     memoryContextUsed: unified.memoryContextUsed,
     memoryContextCount: unified.memoryContextItems.length,
+    memoryRecallRankSummary: unified.memoryRecallRankSummary,
     memoryDriven:
       effectiveOperationalResponseLane === "memory_continuity_reply" &&
       unified.memoryContextUsed,
@@ -4218,6 +4221,7 @@ export async function processUserMessageWithGroqBrain(
   }
 
   if (unified.memoryContextUsed) {
+    meta.memoryRecallRankSummary = unified.memoryRecallRankSummary;
     meta.memoryContextKinds = Array.from(
       new Set(
         unified.memoryContextItems
@@ -4858,6 +4862,7 @@ export async function processUserMessageWithGroqBrain(
       director_context: compactDirectorContextForMeta(unified.directorSnapshot),
       memory_context_used: unified.memoryContextUsed,
       memory_context_count: unified.memoryContextItems.length,
+      memory_recall_rank_summary: unified.memoryRecallRankSummary,
       memory_day_context_used: unified.memoryDayContextUsed,
       memory_day_context_count: unified.memoryDayContextItems.length,
       operational_signals_used: unified.operationalSignalsUsed,

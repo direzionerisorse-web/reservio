@@ -104,6 +104,10 @@
 - Stato: implementato localmente, in attesa di controlli utente e push unico.
 - Chiusura locale: nuovo `assistant_nora_memory_response_contract.ts`, agganciato a `3_groq_and_rag.ts`, trasforma preferenze/correzioni salvate in un contratto di risposta pre-model e in un controllo finale post-model. Se Nora ha memoria di stile, preferenze locali o correzioni recenti, deve aprire sul punto operativo chiesto, evitare frasi vietate, non cambiare binario verso teoria/food cost/manualistica se non richiesto e non nominare memoria o blocchi tecnici nella risposta visibile.
 - Criterio post-controlli: eslint mirato e typecheck verdi, push confermato; poi segnare lo step come chiuso e pushato.
+- Step corrente locale: `N.nora.memory.recall-ranking.1`.
+- Stato: implementato localmente, nello stesso push unico.
+- Chiusura locale: `assistant_memory_context.ts` ora ordina memorie di continuita, memoria del giorno e preferenze Nora con score prudente basato su dominio del messaggio, overlap testuale, freschezza, data servizio, correzioni Nora e decisioni persistenti; `assistant_unified_tutor_context.ts` passa il messaggio corrente al ranking e `3_groq_and_rag.ts` espone audit `memoryRecallRankSummary`.
+- Criterio post-controlli: eslint mirato e typecheck verdi, push confermato; poi segnare lo step come chiuso e pushato.
 - Step chiuso e pushato: `N.phone.step2.integration-apply.1`.
 - Stato: base Registro Telefonate verificata, controlli verdi e push confermato.
 - Chiusura locale: migration unica `20260526120000_phone_call_audit_base.sql`, tipi `types/phone-call.ts`, helper `lib/phone/*`, webhook `call-ended`/`transcription` e API admin list/detail/patch. Adattato al repo reale con `restaurant_members`, `user_settings.active_restaurant_id`, `supabaseServer()`/`supabaseAdmin()`, niente `restaurant_staff`, niente UI, niente runtime Nora telefonico, niente provider specifico e nessuna modifica automatica a clienti/prenotazioni/eventi.

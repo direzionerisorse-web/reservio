@@ -28,6 +28,7 @@ export type MemoryContextSplit = {
   noraStyleItems: MemoryContextItem[];
   noraLocalPreferenceItems: MemoryContextItem[];
   noraRecentCorrectionItems: MemoryContextItem[];
+  recallRankSummary: string;
   continuityText: string;
   operationalDayText: string;
   noraStyleMemoryText: string;
@@ -74,6 +75,16 @@ function normalizeCompactText(value: unknown) {
   return String(value || "").replace(/\s+/g, " ").trim();
 }
 
+function normalizeRecallText(value: unknown) {
+  return normalizeCompactText(value)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function buildMemorySourceSummary(item: MemoryContextItem) {
   const structured = buildStructuredMemorySummary(item);
   const title = normalizeCompactText(item.title);
@@ -104,6 +115,25 @@ function isSameServiceDate(
 
 function hasAnyKeyword(text: string, keywords: string[]) {
   return keywords.some((keyword) => text.includes(keyword));
+}
+
+function memoryCreatedMs(item: MemoryContextItem) {
+  const parsed = Date.parse(String(item.created_at || ""));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function memoryServiceDateDistanceDays(item: MemoryContextItem, referenceDate?: string | null) {
+  const serviceDate = String(item.service_date || "").trim();
+  const reference = String(referenceDate || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate) || !/^\d{4}-\d{2}-\d{2}$/.test(reference)) {
+    return null;
+  }
+
+  const serviceMs = Date.parse(`${serviceDate}T00:00:00.000Z`);
+  const referenceMs = Date.parse(`${reference}T00:00:00.000Z`);
+  if (!Number.isFinite(serviceMs) || !Number.isFinite(referenceMs)) return null;
+
+  return Math.abs(Math.round((serviceMs - referenceMs) / 86_400_000));
 }
 
 function hasResolvedSignal(text: string) {
@@ -696,6 +726,214 @@ function hasNoraPersistentDecisionMemory(items: MemoryContextItem[]) {
   );
 }
 
+function detectRecallDomains(userMessage?: string | null) {
+  const text = normalizeRecallText(userMessage);
+  const domains = new Set<string>();
+
+  if (!text) return domains;
+
+  if (hasAnyKeyword(text, ["preventiv", "festa", "evento", "banchetto", "compleanno"])) {
+    domains.add("events");
+  }
+  if (hasAnyKeyword(text, ["prenotaz", "tavol", "sala", "check in", "arriv"])) {
+    domains.add("front_office");
+  }
+  if (hasAnyKeyword(text, ["staff", "turn", "squadra", "camerier", "repart"])) {
+    domains.add("staff");
+  }
+  if (hasAnyKeyword(text, ["riordin", "fornitor", "acquist", "scort", "magazz"])) {
+    domains.add("reorders");
+  }
+  if (hasAnyKeyword(text, ["haccp", "temperatur", "pulizi", "sanific"])) {
+    domains.add("haccp");
+  }
+  if (hasAnyKeyword(text, ["menu", "piatt", "carta", "allergen", "prezz"])) {
+    domains.add("menu");
+  }
+  if (hasAnyKeyword(text, ["tono", "parla", "scrivi", "cliente", "messaggio", "whatsapp"])) {
+    domains.add("voice");
+  }
+  if (hasAnyKeyword(text, ["telefon", "chiamat", "centralino"])) {
+    domains.add("phone");
+  }
+
+  return domains;
+}
+
+function memoryDomains(item: MemoryContextItem) {
+  const text = normalizeRecallText(
+    [item.kind, item.title, item.summary, item.details].filter(Boolean).join(" "),
+  );
+  const domains = new Set<string>();
+
+  if (hasAnyKeyword(text, ["event", "festa", "preventiv", "banchetto"])) domains.add("events");
+  if (hasAnyKeyword(text, ["prenotaz", "tavol", "sala", "check in", "arriv"])) {
+    domains.add("front_office");
+  }
+  if (hasAnyKeyword(text, ["staff", "turn", "squadra", "repart", "ordine di servizio"])) {
+    domains.add("staff");
+  }
+  if (hasAnyKeyword(text, ["riordin", "fornitor", "acquist", "scort"])) domains.add("reorders");
+  if (hasAnyKeyword(text, ["haccp", "temperatur", "pulizi", "sanific"])) domains.add("haccp");
+  if (hasAnyKeyword(text, ["menu", "piatt", "carta", "allergen", "prezz"])) domains.add("menu");
+  if (isNoraCorrectionMemoryKind(item.kind) || hasAnyKeyword(text, ["tono", "stile", "parla", "scrivi"])) {
+    domains.add("voice");
+  }
+  if (hasAnyKeyword(text, ["telefon", "chiamat", "centralino"])) domains.add("phone");
+
+  return domains;
+}
+
+function tokenOverlapScore(userMessage: string, item: MemoryContextItem) {
+  const userTokens = normalizeRecallText(userMessage)
+    .split(" ")
+    .filter((token) => token.length >= 4);
+  if (!userTokens.length) return 0;
+
+  const itemText = normalizeRecallText(
+    [item.title, item.summary, item.details].filter(Boolean).join(" "),
+  );
+  let hits = 0;
+  const seen = new Set<string>();
+
+  for (const token of userTokens) {
+    if (seen.has(token)) continue;
+    seen.add(token);
+    if (itemText.includes(token)) hits += 1;
+  }
+
+  return Math.min(10, hits * 2);
+}
+
+function memoryRecallScore(args: {
+  item: MemoryContextItem;
+  userMessage?: string | null;
+  referenceServiceDate?: string | null;
+}) {
+  const item = args.item;
+  const kind = safeLower(item.kind);
+  const text = safeLower(
+    [item.title, item.summary, item.details].filter(Boolean).join(" "),
+  );
+  let score = 0;
+  const reasons: string[] = [];
+
+  if (isNoraCorrectionMemoryKind(kind)) {
+    score += 45;
+    reasons.push("nora_preference");
+  }
+
+  if (kind === "nora_forbidden_phrase") {
+    score += 15;
+    reasons.push("forbidden_phrase");
+  }
+
+  if (kind === "nora_persistent_operational_decision") {
+    score += 24;
+    reasons.push("persistent_decision");
+  }
+
+  if (["handover_note", "briefing", "staff_service_order_v2", "nora_operational_reminder"].includes(kind)) {
+    score += 15;
+    reasons.push("continuity_kind");
+  }
+
+  if (hasResolvedSignal(text)) {
+    score -= 18;
+    reasons.push("resolved_downrank");
+  }
+
+  const requestedDomains = detectRecallDomains(args.userMessage);
+  const itemDomainSet = memoryDomains(item);
+  const domainHits = [...requestedDomains].filter((domain) => itemDomainSet.has(domain));
+  if (domainHits.length) {
+    score += 18 + domainHits.length * 4;
+    reasons.push(`domain:${domainHits.join(",")}`);
+  }
+
+  const overlap = tokenOverlapScore(String(args.userMessage || ""), item);
+  if (overlap) {
+    score += overlap;
+    reasons.push("text_overlap");
+  }
+
+  const distance = memoryServiceDateDistanceDays(item, args.referenceServiceDate);
+  if (distance === 0) {
+    score += 8;
+    reasons.push("same_service_date");
+  } else if (typeof distance === "number" && distance <= 2) {
+    score += 4;
+    reasons.push("near_service_date");
+  } else if (typeof distance === "number" && distance > 21) {
+    score -= 8;
+    reasons.push("old_service_date");
+  }
+
+  if (!item.service_date && isNoraCorrectionMemoryKind(kind)) {
+    score += 7;
+    reasons.push("standing_preference");
+  }
+
+  const createdMs = memoryCreatedMs(item);
+  if (createdMs > 0) {
+    const ageDays = Math.max(0, (Date.now() - createdMs) / 86_400_000);
+    if (ageDays <= 7) {
+      score += 6;
+      reasons.push("recent");
+    } else if (ageDays > 90 && !isNoraCorrectionMemoryKind(kind)) {
+      score -= 6;
+      reasons.push("old_created_at");
+    }
+  }
+
+  return { score, reasons };
+}
+
+function rankMemoryItems(args: {
+  items: MemoryContextItem[];
+  userMessage?: string | null;
+  referenceServiceDate?: string | null;
+}) {
+  return (args.items || [])
+    .map((item, index) => ({
+      item,
+      index,
+      rank: memoryRecallScore({
+        item,
+        userMessage: args.userMessage,
+        referenceServiceDate: args.referenceServiceDate,
+      }),
+    }))
+    .sort((a, b) => {
+      if (b.rank.score !== a.rank.score) return b.rank.score - a.rank.score;
+      return memoryCreatedMs(b.item) - memoryCreatedMs(a.item) || a.index - b.index;
+    })
+    .map((entry) => entry.item);
+}
+
+function buildRecallRankSummary(args: {
+  continuityItems: MemoryContextItem[];
+  operationalDayItems: MemoryContextItem[];
+  noraRecentCorrectionItems: MemoryContextItem[];
+  userMessage?: string | null;
+}) {
+  const domains = [...detectRecallDomains(args.userMessage)];
+  const leadKinds = args.continuityItems
+    .slice(0, 4)
+    .map((item) => safeLower(item.kind) || "memory")
+    .join(",");
+
+  return [
+    `domains=${domains.length ? domains.join(",") : "none"}`,
+    `continuity=${args.continuityItems.length}`,
+    `day=${args.operationalDayItems.length}`,
+    `corrections=${args.noraRecentCorrectionItems.length}`,
+    leadKinds ? `lead=${leadKinds}` : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
+}
+
 export function buildMemoryContinuityContextText(items: MemoryContextItem[]) {
   const continuityItems = (items || []).filter(
     (item) =>
@@ -746,26 +984,46 @@ export function buildMemoryContinuityContextText(items: MemoryContextItem[]) {
   return lines.join("\n");
 }
 
-export function splitMemoryContext(items: MemoryContextItem[]): MemoryContextSplit {
-  const continuityItems = (items || []).filter((item) =>
-    isContinuityMemoryKind(item.kind),
-  );
-  const operationalDayItems = (items || []).filter(
-    (item) => !isContinuityMemoryKind(item.kind),
-  );
-  const noraStyleItems = continuityItems.filter((item) =>
-    ["nora_style_preference", "nora_forbidden_phrase"].includes(
-      String(item.kind || "").trim().toLowerCase(),
+export function splitMemoryContext(
+  items: MemoryContextItem[],
+  opts: {
+    userMessage?: string | null;
+    referenceServiceDate?: string | null;
+  } = {},
+): MemoryContextSplit {
+  const continuityItems = rankMemoryItems({
+    items: (items || []).filter((item) => isContinuityMemoryKind(item.kind)),
+    userMessage: opts.userMessage,
+    referenceServiceDate: opts.referenceServiceDate,
+  });
+  const operationalDayItems = rankMemoryItems({
+    items: (items || []).filter((item) => !isContinuityMemoryKind(item.kind)),
+    userMessage: opts.userMessage,
+    referenceServiceDate: opts.referenceServiceDate,
+  });
+  const noraStyleItems = rankMemoryItems({
+    items: continuityItems.filter((item) =>
+      ["nora_style_preference", "nora_forbidden_phrase"].includes(
+        String(item.kind || "").trim().toLowerCase(),
+      ),
     ),
-  );
-  const noraLocalPreferenceItems = continuityItems.filter((item) =>
-    ["nora_local_preference", "nora_procedure_preference"].includes(
-      String(item.kind || "").trim().toLowerCase(),
+    userMessage: opts.userMessage,
+    referenceServiceDate: opts.referenceServiceDate,
+  });
+  const noraLocalPreferenceItems = rankMemoryItems({
+    items: continuityItems.filter((item) =>
+      ["nora_local_preference", "nora_procedure_preference"].includes(
+        String(item.kind || "").trim().toLowerCase(),
+      ),
     ),
-  );
-  const noraRecentCorrectionItems = continuityItems.filter((item) =>
-    isNoraCorrectionMemoryKind(item.kind),
-  );
+    userMessage: opts.userMessage,
+    referenceServiceDate: opts.referenceServiceDate,
+  });
+  const noraRecentCorrectionItems = rankMemoryItems({
+    items: continuityItems.filter((item) => isNoraCorrectionMemoryKind(item.kind)),
+    userMessage: opts.userMessage,
+    referenceServiceDate: opts.referenceServiceDate,
+  });
 
   const noraStyleMemoryText = buildNoraStyleMemoryText(noraStyleItems);
   const noraLocalPreferencesText = buildNoraLocalPreferencesText(
@@ -789,6 +1047,12 @@ export function splitMemoryContext(items: MemoryContextItem[]): MemoryContextSpl
     noraStyleItems,
     noraLocalPreferenceItems,
     noraRecentCorrectionItems,
+    recallRankSummary: buildRecallRankSummary({
+      continuityItems,
+      operationalDayItems,
+      noraRecentCorrectionItems,
+      userMessage: opts.userMessage,
+    }),
     continuityText,
     operationalDayText: buildMemoryContextText(operationalDayItems),
     noraStyleMemoryText,
