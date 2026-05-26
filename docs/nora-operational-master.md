@@ -66,6 +66,13 @@
 ## Registro Step Aperti, Sospesi E Non Conclusi
 - Regola di lavoro: se uno step non viene chiuso nello stesso blocco, va segnato qui con stato, file coinvolti, criterio di chiusura e prossimo punto. Quando lo step viene chiuso, spostarlo o marcarlo chiuso nel relativo capitolo canonico.
 - Regola anti-oblio: non aprire un nuovo filone grande senza prima chiudere, pushare o registrare come sospeso il filone precedente.
+- Step chiuso e pushato: `N.ops.scheduled-actions.qstash-delivery.1`.
+- Stato: controlli locali passati, QStash installato su Vercel production/preview e push confermato.
+- Chiusura locale: rimosso il cron frequente da `vercel.json`; `assistant_scheduled_reminders.ts` programma QStash delayed delivery per promemoria entro 7 giorni, con una sola chiamata futura a `/api/jobs/scheduled-actions/run-one`. Produzione Vercel `reservios-projects/reservio` contiene `APP_BASE_URL`, `SCHEDULED_ACTIONS_SECRET`, QStash Marketplace e Telegram. `scripts/check-reminder-delivery-env.mjs` verifica la base senza stampare segreti e riconosce i placeholder sensibili Vercel.
+- Step docs-only chiuso localmente: `W.legacy.inprogress3.concept-recovery.1`.
+- Stato: archivio `INPROGRESS3-GPT - Copia.zip` letto come fonte concettuale, senza importare codice o file nel repo.
+- Chiusura locale: nuovo canonico `docs/legacy-inprogress3-concept-recovery-v1.md` registra cosa recuperare come idee WePAX: Event Quote Engine, Table Stay Timer, Print Center, QR Preview Safe Page, Weather Operational Signals e PWA Staff Mode. Scartati hardcode, chiavi, tenant-less, localStorage/security, restore client-side e codice all-in-one.
+- Prossimo punto consigliato da quel recupero storico: `N.events.quote.engine.v1`, ma solo dopo chiusura/verifica del deploy promemoria e senza scavalcare i sospesi gia registrati.
 - Step chiuso e pushato: `N.nora.memory-growth-engine.1`.
 - Stato: controlli locali passati e push confermato.
 - Obiettivo: motore centrale di apprendimento Nora che classifica cosa puo imparare da conversazioni, azioni, correzioni, provider, esiti, scheduler e lavoro operativo.
@@ -131,12 +138,6 @@
 - Step chiuso e pushato: `N.events.quote.service-order-tenant-departments-areas.1`.
 - Stato: controlli locali passati e push confermato.
 - Chiusura locale: ordini di servizio e bozze da preventivo/evento leggono `ops_departments` filtrata per `restaurant_id` e `is_active=true`, leggono anche le aree del tenant da `restaurant_areas`, portano `id/key/label` nei target della bozza e usano fallback generico solo se il tenant non espone reparti/aree leggibili. Nessuna area o reparto viene hardcoded come verita SaaS.
-- Step corrente locale: `N.ops.scheduled-actions.qstash-delivery.1`.
-- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
-- Chiusura locale: rimosso il cron frequente da `vercel.json`; `assistant_scheduled_reminders.ts` programma QStash delayed delivery per promemoria entro 7 giorni, con una sola chiamata futura a `/api/jobs/scheduled-actions/run-one`. Il runner Telegram legge anche `restaurant_ai_config.notify_channels.telegram.chat_id`, cioe il formato usato dal pannello live, oltre ai fallback tenant-safe su config e `restaurant_members.telegram_chat_id`.
-- Configurazione chiusa lato repo: `.env.example` censisce `APP_BASE_URL`, `SCHEDULED_ACTIONS_SECRET`, alias QStash e Telegram; `scripts/check-reminder-delivery-env.mjs` verifica locale senza stampare segreti; `docs/ops-scheduled-actions-v1.md` contiene comandi Vercel env e test manuali.
-- Stato env reale: Vercel e linkato a `reservios-projects/reservio`; produzione ha `APP_BASE_URL`, `SCHEDULED_ACTIONS_SECRET`, QStash Marketplace (`QSTASH_TOKEN`, `QSTASH_URL`, signing keys) e Telegram. In `.env.local` il token QStash puo risultare vuoto perche sensibile, ma `npx vercel env ls production` lo mostra `Encrypted`; il checker lo riconosce come placeholder sensibile se sono presenti anche le chiavi QStash correlate.
-- Criterio post-controlli: eslint mirato, typecheck, `node scripts/check-reminder-delivery-env.mjs`, verifica env produzione e nuovo deploy; dopo push controllare un promemoria entro 10 minuti e chiedere a Nora lo stato.
 - Step chiuso e pushato: `N.phone.step2.integration-apply.1`.
 - Stato: base Registro Telefonate verificata, controlli verdi e push confermato.
 - Chiusura locale: migration unica `20260526120000_phone_call_audit_base.sql`, tipi `types/phone-call.ts`, helper `lib/phone/*`, webhook `call-ended`/`transcription` e API admin list/detail/patch. Adattato al repo reale con `restaurant_members`, `user_settings.active_restaurant_id`, `supabaseServer()`/`supabaseAdmin()`, niente `restaurant_staff`, niente UI, niente runtime Nora telefonico, niente provider specifico e nessuna modifica automatica a clienti/prenotazioni/eventi.
