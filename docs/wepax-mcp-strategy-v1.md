@@ -29,6 +29,26 @@ MCP deve servire a:
 - preparare in futuro tool operativi read-only per Nora;
 - preparare solo successivamente azioni operative confermate e tracciate.
 
+## Confine Nora / Studio
+Guida canonica dedicata: `docs/wepax-ai-assistants-boundary-v1.md`.
+
+Un futuro assistente `Studio` / `Assistente Ufficio` non deve usare MCP o tool equivalenti per aggirare il confine di Nora.
+
+Regole:
+- Nora usa tool WePAX solo nel perimetro ristorante e tenant-safe;
+- Studio usa eventuali tool ufficio con permessi separati;
+- nessun tool Studio puo leggere o scrivere liberamente il DB operativo WePAX;
+- nessun tool Nora puo leggere liberamente email, cartelle, calendario o file personali;
+- il passaggio tra i due assistenti avviene solo tramite ponte controllato con payload minimo, fonte dichiarata, `restaurant_id`, permessi e audit.
+
+Esempio corretto:
+- Studio legge una email autorizzata;
+- Studio estrae nome, telefono, data, persone, richiesta e note operative;
+- Nora riceve quel payload minimo e prepara una bozza evento o prenotazione;
+- WePAX salva solo dopo conferma se l'azione tocca dati reali o cliente.
+
+MCP non autorizza di per se il ponte. Il ponte va progettato e approvato come capability separata.
+
 ## Livello A - Developer MCP V1
 Uso primario e prioritario.
 
@@ -148,4 +168,3 @@ Poi, in uno step successivo, valutare:
 - Vercel MCP;
 - eventuale MCP interno per canonici/documentazione;
 - solo dopo, WePAX Read-Only MCP.
-

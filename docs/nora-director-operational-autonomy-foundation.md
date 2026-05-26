@@ -143,6 +143,20 @@ Ogni nuova automazione deve dichiarare:
 
 Questa e la traiettoria per portare WePAX al livello dei sistemi AI moderni della ristorazione, senza perdere sicurezza, tenant safety e controllo reale del locale.
 
+## Confine Con Studio / Assistente Ufficio
+Guida canonica dedicata: `docs/wepax-ai-assistants-boundary-v1.md`.
+
+Nora e Director governano il ristorante dentro WePAX. Un futuro assistente `Studio` / `Assistente Ufficio` dovra restare separato e lavorare su email, documenti, scadenze, fornitori, pagamenti, pratiche e file personali con accessi propri.
+
+Regola:
+- Nora non legge liberamente l'ufficio personale;
+- Studio non legge o scrive liberamente il DB operativo del ristorante;
+- il ponte tra Studio e Nora passa solo dati minimi utili al lavoro operativo;
+- ogni handoff verso WePAX richiede `restaurant_id`, fonte, permessi e audit;
+- azioni cross-system, invii, pagamenti, contratti, dati sensibili o modifiche irreversibili richiedono conferma esplicita.
+
+Director puo in futuro governare anche il rischio del ponte, ma non deve diventare scorciatoia per bypassare permessi, tenant safety o conferme.
+
 ## Azioni programmate
 La base `ops_scheduled_actions` abilita azioni differite riusabili:
 - Nora puo applicare una modifica temporanea e programmare il ripristino quando la scadenza e chiara;

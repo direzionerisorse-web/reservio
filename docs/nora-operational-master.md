@@ -77,6 +77,15 @@
 - Pattern obbligatorio per eventuali tool WePAX: `DBRaw -> normalize -> UI safe`.
 - Primo step reale: nessun runtime MCP Nora adesso; consolidare canonici e poi valutare GitHub MCP, Vercel MCP, MCP interno per canonici/documentazione, solo dopo read-only WePAX.
 
+## Confine Nora Ristorante / Studio Ufficio
+- Guida canonica dedicata: `docs/wepax-ai-assistants-boundary-v1.md`.
+- Decisione strategica: Nora resta `Nora Ristorante`, direttrice operativa digitale del locale dentro WePAX; un futuro `Studio` / `Assistente Ufficio` sara separato e dedicato a email, documenti, PDF, Excel, preventivi, contratti, scadenze, fornitori, pagamenti, file personali e calendario.
+- Nora non deve leggere liberamente l'ufficio personale e Studio non deve avere mani libere sul DB operativo del ristorante.
+- Collaborazione futura solo tramite ponte controllato: Studio estrae un payload minimo e Nora riceve solo i dati operativi necessari, sempre con `restaurant_id`, permessi, conferma dove serve e audit.
+- Non esiste oggi runtime Studio in `assistant_v7` e non va introdotto indirettamente aggiungendo accessi email/file/calendar dentro Nora.
+- Le azioni cross-system, gli invii ufficiali, i pagamenti, i contratti, i dati sensibili, prezzi, allergeni, pubblicazioni, disponibilita cliente, cancellazioni e azioni irreversibili richiedono conferma esplicita.
+- `docs/cosa-fa-il-sistema.md` non va aggiornato per questo confine finche non nasce una funzione visibile o usabile dal ristoratore.
+
 ## WePAX Guided Operations Layer V1
 - Guida canonica dedicata: `docs/wepax-guided-operations-layer-v1.md`.
 - Scopo: ogni pagina importante deve spiegare al ristoratore dove si trova, cosa puo fare, cosa manca, qual e il prossimo passo e quali azioni richiedono conferma.
