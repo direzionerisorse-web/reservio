@@ -221,6 +221,59 @@ Regole operative:
 - controllare che non ci siano job DB legacy con `pg_net`;
 - nessun polling ogni 5 minuti e nessun timer serverless residente.
 
+## Configurazione produzione
+
+Variabili server richieste per l'avviso telefono:
+- `APP_BASE_URL=https://app.wepax.it`;
+- `SCHEDULED_ACTIONS_SECRET`, consigliato dedicato al runner;
+- fallback ammesso: `CRON_SECRET`;
+- `QSTASH_TOKEN` oppure `UPSTASH_QSTASH_TOKEN`;
+- `TELEGRAM_BOT_TOKEN` oppure `BOTFATHER_TOKEN`.
+
+Chat id Telegram:
+- priorita al chat id salvato sul tenant in `restaurant_ai_config.notify_channels.telegram.chat_id`;
+- fallback opzionale da env `TELEGRAM_CHAT_ID` o `BOTFATHER_CHAT_ID`;
+- fallback ulteriore su `restaurant_members.telegram_chat_id`.
+
+Controllo locale senza stampare segreti:
+
+```powershell
+node scripts/check-reminder-delivery-env.mjs
+```
+
+Nota Vercel: quando `QSTASH_TOKEN` arriva da integrazione Marketplace come variabile sensibile, `vercel env pull` puo scriverlo in `.env.local` come valore vuoto. In quel caso il controllo locale lo considera valido solo se vede anche le chiavi QStash correlate e `npx vercel env ls production` mostra `QSTASH_TOKEN` presente come `Encrypted`.
+
+Se il progetto Vercel non e linkato in locale:
+
+```powershell
+npx vercel link
+```
+
+Poi verificare le env remote:
+
+```powershell
+npx vercel env ls production
+```
+
+Aggiungere le variabili mancanti in produzione:
+
+```powershell
+npx vercel env add APP_BASE_URL production
+npx vercel env add SCHEDULED_ACTIONS_SECRET production
+npx vercel env add QSTASH_TOKEN production
+npx vercel env add TELEGRAM_BOT_TOKEN production
+```
+
+Se si usano gli alias gia presenti:
+
+```powershell
+npx vercel env add UPSTASH_QSTASH_TOKEN production
+npx vercel env add BOTFATHER_TOKEN production
+npx vercel env add BOTFATHER_CHAT_ID production
+```
+
+Dopo una modifica env su Vercel serve un nuovo deploy per far leggere le variabili alle funzioni server.
+
 ## Controlli manuali
 
 Dry run:
