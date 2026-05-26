@@ -255,6 +255,16 @@ function buildServiceOrderMessage(action: ServiceOrderPrepareAction) {
     .trim();
 }
 
+function stableRequestIdFrom(base: string, serviceDate: string) {
+  const clean = compactText(base, 180)
+    .toLowerCase()
+    .replace(/[^a-z0-9:-]+/gi, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 80);
+  return `nora-service-order-update:${serviceDate}:${clean || Date.now()}`;
+}
+
 function buildPreparedAction(message: string): ServiceOrderPrepareAction {
   const serviceDate = detectServiceDate(message);
   const departments = detectDepartments(message);
@@ -277,6 +287,93 @@ function buildPreparedAction(message: string): ServiceOrderPrepareAction {
   };
   action.message = buildServiceOrderMessage(action);
   return action;
+}
+
+function shouldUpdatePendingEventQuoteServiceOrder(args: {
+  message: string;
+  pendingAction: ServiceOrderPrepareAction | null;
+  activeFlowData?: Record<string, unknown> | null;
+}) {
+  if (!args.pendingAction) return false;
+
+  const source = normalizeText(args.pendingAction.requestId);
+  const topic = normalizeText(args.activeFlowData?.topic);
+  const domain = normalizeText(args.activeFlowData?.operatingContextDomain);
+  const text = normalizeText(args.message);
+
+  const fromEventQuote =
+    source.includes("event-quote") ||
+    topic.includes("event_quote") ||
+    topic.includes("service_order_prepare") ||
+    domain.includes("events") ||
+    domain.includes("service_orders");
+  if (!fromEventQuote) return false;
+
+  const updateSignals = [
+    "cambia",
+    "aggiorna",
+    "modifica",
+    "correggi",
+    "aggiungi",
+    "togli",
+    "invece",
+    "persone",
+    "pax",
+    "coperti",
+    "menu",
+    "allergeni",
+    "allergene",
+    "data",
+    "orario",
+    "prezzo",
+    "sala",
+    "cucina",
+    "bar",
+    "cliente",
+    "note",
+  ];
+
+  return updateSignals.some((signal) => text.includes(signal));
+}
+
+function updatePendingPreparedAction(args: {
+  pendingAction: ServiceOrderPrepareAction;
+  message: string;
+}) {
+  const updateNote = extractNotes(args.message) || compactText(args.message, 900);
+  const serviceDate = detectServiceDate(args.message) || args.pendingAction.serviceDate;
+  const departmentsFromUpdate = detectDepartments(args.message);
+  const departments =
+    departmentsFromUpdate.some((dept) => dept.key !== "generale")
+      ? departmentsFromUpdate
+      : args.pendingAction.departments;
+  const sourceMessage = compactText(
+    [
+      args.pendingAction.sourceMessage,
+      `Aggiornamento preventivo/evento: ${updateNote}`,
+    ].join("\n"),
+    4000,
+  );
+  const criticalities = Array.from(
+    new Set([
+      ...args.pendingAction.criticalities,
+      ...detectCriticalities(updateNote, departments),
+      "Bozza aggiornata dopo modifica del preventivo/evento: rileggere prima di salvarla.",
+    ]),
+  ).slice(0, 6);
+  const title = args.pendingAction.title || "Bozza ordine di servizio da preventivo evento";
+  const next: ServiceOrderPrepareAction = {
+    ...args.pendingAction,
+    requestId: args.pendingAction.requestId || stableRequestIdFrom(title, serviceDate),
+    serviceDate,
+    title,
+    departments,
+    criticalities,
+    sourceMessage,
+    message: "",
+  };
+  next.message = buildServiceOrderMessage(next);
+  return next;
 }
 
 function readPendingAction(activeFlowData?: Record<string, unknown> | null) {
@@ -659,6 +756,58 @@ export async function handleServiceOrderPrepareActionReply(args: {
         },
       };
     }
+  }
+
+  if (
+    shouldUpdatePendingEventQuoteServiceOrder({
+      message: args.message,
+      pendingAction,
+      activeFlowData: args.activeFlowData,
+    })
+  ) {
+    const updatedAction = updatePendingPreparedAction({
+      pendingAction: pendingAction!,
+      message: args.message,
+    });
+
+    return {
+      answer: buildNoraOperationsCommandAnswer({
+        prepared: [
+          "Ho aggiornato la bozza ordine di servizio collegata al preventivo.",
+          `Data servizio: ${dateLabel(updatedAction.serviceDate)}.`,
+          `Reparti: ${updatedAction.departments.map((dept) => dept.label).join(", ")}.`,
+        ],
+        needsConfirmation: [
+          'Scrivi "confermo" solo quando vuoi salvarla davvero negli Ordini di servizio.',
+        ],
+        criticalities: updatedAction.criticalities,
+        nextMove:
+          "se cambi ancora menu, persone, orario, allergeni o note cliente, aggiorno questa stessa bozza prima del salvataggio.",
+      }),
+      action: {
+        type: "navigate",
+        target: `/admin/staff/service-orders?date=${updatedAction.serviceDate}&noraFocus=service-order`,
+      },
+      flowData: {
+        ...pendingFlowData(updatedAction, 3),
+        serviceOrderPreparedActionUpdated: true,
+        eventQuoteServiceOrderDraft: {
+          prepared: true,
+          updated: true,
+          source: "event_quote_service_order_update",
+          saveRequiresConfirmation: true,
+        },
+      },
+      meta: {
+        noraOperationsCommandSuite: true,
+        serviceOrderPrepareAction: {
+          attempted: true,
+          applied: false,
+          pendingConfirmation: true,
+          updated: true,
+        },
+      },
+    };
   }
 
   const appliedOrderId = readAppliedServiceOrderId(args.activeFlowData);
