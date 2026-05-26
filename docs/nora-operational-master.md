@@ -100,13 +100,15 @@
 - Step chiuso e pushato: `N.nora.memory.answer-influence-and-do-first.1`.
 - Stato: controlli locali passati e push confermato.
 - Chiusura locale: nuovo `assistant_nora_memory_answer_influence.ts`, agganciato a `3_groq_and_rag.ts` e `assistant_unified_tutor_context.ts`, fa pesare in modo esplicito stile, preferenze locali e correzioni recenti nella risposta finale, con meta di audit. Il router operativo ora lascia passare prima le pagine/azioni interne sicure gia riconosciute, invece di far spiegare Nora quando puo aprire o preparare il flusso reale.
-- Step corrente locale: `N.nora.memory.response-contract.1`.
-- Stato: implementato localmente, in attesa di controlli utente e push unico.
+- Step chiuso e pushato: `N.nora.memory.response-contract.1`.
+- Stato: controlli locali passati e push confermato.
 - Chiusura locale: nuovo `assistant_nora_memory_response_contract.ts`, agganciato a `3_groq_and_rag.ts`, trasforma preferenze/correzioni salvate in un contratto di risposta pre-model e in un controllo finale post-model. Se Nora ha memoria di stile, preferenze locali o correzioni recenti, deve aprire sul punto operativo chiesto, evitare frasi vietate, non cambiare binario verso teoria/food cost/manualistica se non richiesto e non nominare memoria o blocchi tecnici nella risposta visibile.
-- Criterio post-controlli: eslint mirato e typecheck verdi, push confermato; poi segnare lo step come chiuso e pushato.
-- Step corrente locale: `N.nora.memory.recall-ranking.1`.
-- Stato: implementato localmente, nello stesso push unico.
+- Step chiuso e pushato: `N.nora.memory.recall-ranking.1`.
+- Stato: controlli locali passati e push confermato.
 - Chiusura locale: `assistant_memory_context.ts` ora ordina memorie di continuita, memoria del giorno e preferenze Nora con score prudente basato su dominio del messaggio, overlap testuale, freschezza, data servizio, correzioni Nora e decisioni persistenti; `assistant_unified_tutor_context.ts` passa il messaggio corrente al ranking e `3_groq_and_rag.ts` espone audit `memoryRecallRankSummary`.
+- Step corrente locale: `N.nora.memory.feedback-loop.1`.
+- Stato: implementato localmente, da controllare e pushare nello stesso blocco.
+- Chiusura locale: nuovo `assistant_nora_feedback_loop.ts`, agganciato a `3_groq_and_rag.ts`, collega la correzione del titolare all'ultima risposta di Nora. Quando Nora e stata troppo tecnica, fredda, generica, fuori tema o si e limitata a spiegare invece di agire, il prompt e il controllo finale le fanno riconoscere l'errore in una frase breve, scusarsi senza giustificarsi e ripartire dal compito operativo. Non promette memoria o salvataggi se il writer non li ha verificati.
 - Criterio post-controlli: eslint mirato e typecheck verdi, push confermato; poi segnare lo step come chiuso e pushato.
 - Step chiuso e pushato: `N.phone.step2.integration-apply.1`.
 - Stato: base Registro Telefonate verificata, controlli verdi e push confermato.

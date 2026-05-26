@@ -83,6 +83,10 @@ import {
   buildNoraMemoryResponseContract,
 } from "./assistant_nora_memory_response_contract";
 import {
+  applyNoraFeedbackLoopToFinalAnswer,
+  buildNoraFeedbackLoop,
+} from "./assistant_nora_feedback_loop";
+import {
   applyNoraHumanFollowThroughToFinalAnswer,
   buildNoraHumanFollowThroughPolicy,
 } from "./assistant_nora_human_followthrough";
@@ -2717,6 +2721,11 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     uiContext,
   });
+  const noraFeedbackLoop = buildNoraFeedbackLoop({
+    userMessage: normalizedUserMessage,
+    previousAssistantAnswer: conversationState.lastAIMessage || null,
+    correctionCapture: noraCorrectionCapture,
+  });
   const noraMemoryIdentity = buildNoraMemoryIdentity({
     domainWorkingMemory: noraDomainWorkingMemory,
     candidate: persistentOperationalMemoryCandidateRaw,
@@ -2969,6 +2978,7 @@ export async function processUserMessageWithGroqBrain(
     temporalOperationalIntelligence.promptBlock,
     persistentOperationalDecision.promptBlock,
     noraCorrectionCapture.promptBlock,
+    noraFeedbackLoop.promptBlock,
     noraMemoryIdentity.promptBlock,
     noraMemoryIdentityRehearsal.promptBlock,
     noraMemoryGovernance.promptBlock,
@@ -4453,6 +4463,12 @@ export async function processUserMessageWithGroqBrain(
   meta.noraCorrectionCaptureReason = noraCorrectionCapture.reason;
   meta.noraCorrectionCaptureBlockedRegulated =
     noraCorrectionCapture.blockedRegulated;
+  meta.noraFeedbackLoopUsed = noraFeedbackLoop.shouldUse;
+  meta.noraFeedbackLoopErrorType = noraFeedbackLoop.errorType;
+  meta.noraFeedbackLoopReason = noraFeedbackLoop.reason;
+  meta.noraFeedbackLoopApologyLine = noraFeedbackLoop.apologyLine;
+  meta.noraFeedbackLoopRealignLine = noraFeedbackLoop.realignLine;
+  meta.noraFeedbackLoopSummary = noraFeedbackLoop.summary;
 
   const noraProviderStyleLearningCandidate =
     buildNoraProviderStyleLearningCandidate({
@@ -4741,6 +4757,20 @@ export async function processUserMessageWithGroqBrain(
     noraWhatsAppPresenceFinalAudit.blockedByAnswer;
   meta.noraWhatsAppPresenceFinalSummary =
     noraWhatsAppPresenceFinalAudit.summary;
+
+  const noraFeedbackLoopFinalAudit =
+    applyNoraFeedbackLoopToFinalAnswer({
+      answer: finalAnswer,
+      feedbackLoop: noraFeedbackLoop,
+    });
+  finalAnswer = noraFeedbackLoopFinalAudit.finalAnswer;
+  meta.noraFeedbackLoopFinalApplied =
+    noraFeedbackLoopFinalAudit.applied;
+  meta.noraFeedbackLoopFinalReason = noraFeedbackLoopFinalAudit.reason;
+  meta.noraFeedbackLoopFinalErrorType =
+    noraFeedbackLoopFinalAudit.errorType;
+  meta.noraFeedbackLoopFinalSummary =
+    noraFeedbackLoopFinalAudit.summary;
 
   const noraMemoryResponseContractFinalAudit =
     applyNoraMemoryResponseContractToFinalAnswer({
