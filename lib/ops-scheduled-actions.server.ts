@@ -867,7 +867,7 @@ async function runReminderCreate(args: {
       kind: "nora_operational_reminder",
       category,
       source: "nora",
-      visibility: "internal",
+      visibility: "ops",
       scope: "restaurant",
       service_date: isoDateOnly(runAt),
       event_time: runAt,

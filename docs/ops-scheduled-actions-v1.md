@@ -73,6 +73,8 @@ Dopo conferma, Nora:
 
 Se il ristoratore corregge l'orario prima della conferma, per esempio "ho detto 2 minuti", Nora deve restare nel promemoria pendente, aggiornare `run_at`/etichetta e chiedere di nuovo conferma. Il gestore promemoria deve avere priorita sui goal generici quando c'e un `scheduledReminderAction` attivo.
 
+Nota runtime verificata: `ops_memory_items.visibility` deve usare valori ammessi dalla tabella reale, per i promemoria `ops`. Se il runner fallisce internamente, `/run-one` deve rispondere con errore HTTP, non 200, cosi QStash puo ritentare invece di segnare il messaggio come consegnato.
+
 Nora riconosce anche follow-up operativi con scadenza:
 - preventivi/eventi: `event_quote_followup`, `event_followup`;
 - riordini: `reorder_followup`;

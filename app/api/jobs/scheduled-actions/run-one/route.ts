@@ -73,8 +73,16 @@ export async function POST(req: NextRequest) {
       dryRun,
       workerId,
     });
+    const resultRecord =
+      result && typeof result === "object" && !Array.isArray(result)
+        ? (result as Record<string, unknown>)
+        : {};
+    const ok = resultRecord.ok === true;
+    const skipped = resultRecord.skipped === true;
+    const status = ok || skipped ? 200 : 500;
 
     return NextResponse.json(result, {
+      status,
       headers: {
         "cache-control": "no-store",
       },
