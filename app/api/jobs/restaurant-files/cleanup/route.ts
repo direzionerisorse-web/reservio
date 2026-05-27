@@ -10,8 +10,17 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+function firstNonEmptyEnv(names: string[]) {
+  for (const name of names) {
+    const value = (process.env[name] || "").trim();
+    if (value) return { name, value };
+  }
+
+  return { name: "", value: "" };
+}
+
 function expectedSecret() {
-  return (process.env.SCHEDULED_ACTIONS_SECRET || process.env.CRON_SECRET || "").trim();
+  return firstNonEmptyEnv(["SCHEDULED_ACTIONS_SECRET", "CRON_SECRET"]);
 }
 
 function bearerToken(req: NextRequest) {
@@ -21,10 +30,26 @@ function bearerToken(req: NextRequest) {
 }
 
 function isAuthorized(req: NextRequest) {
-  const secret = expectedSecret();
+  const { value: secret } = expectedSecret();
   if (!secret) return false;
 
   return bearerToken(req) === secret || (req.headers.get("x-job-secret") || "").trim() === secret;
+}
+
+function authDebug(req: NextRequest) {
+  const expected = expectedSecret();
+  const token = bearerToken(req);
+  const xJobSecret = (req.headers.get("x-job-secret") || "").trim();
+
+  return {
+    vercelEnv: process.env.VERCEL_ENV || null,
+    hasExpectedSecret: Boolean(expected.value),
+    expectedSecretSource: expected.name || null,
+    expectedSecretLength: expected.value.length,
+    hasAuthorizationHeader: Boolean(req.headers.get("authorization") || req.headers.get("Authorization")),
+    bearerTokenLength: token.length,
+    xJobSecretLength: xJobSecret.length,
+  };
 }
 
 function boolParam(value: string | null) {
@@ -34,6 +59,13 @@ function boolParam(value: string | null) {
 
 async function run(req: NextRequest) {
   if (!isAuthorized(req)) {
+    const { searchParams } = new URL(req.url);
+    const debug = boolParam(searchParams.get("debug"))
+      ? {
+          auth: authDebug(req),
+        }
+      : {};
+
     return NextResponse.json(
       {
         ok: false,
@@ -43,6 +75,7 @@ async function run(req: NextRequest) {
         deleted: 0,
         failed: 0,
         items: [],
+        ...debug,
       },
       { status: 401 },
     );
