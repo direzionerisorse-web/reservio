@@ -1536,7 +1536,7 @@ export async function handleScheduledReminderReply(args: {
           `Cosa: ${updated.displayTitle || updated.title}.`,
           updated.displayBody ? updated.displayBody : "",
           "",
-          'Scrivi "confermo" e lo salvo.',
+          'Premi "Conferma promemoria", oppure dimmi "confermo" anche a voce, e lo salvo.',
         ].filter(Boolean).join("\n"),
         action: { type: "none" },
         flowData: {
@@ -1599,7 +1599,7 @@ export async function handleScheduledReminderReply(args: {
         ? `Tipo: ${prepared.entityLabel || prepared.category}.`
         : "",
       "",
-      'Scrivi "confermo" e lo salvo.',
+      'Premi "Conferma promemoria", oppure dimmi "confermo" anche a voce, e lo salvo.',
       "",
       "Lo salvo come promemoria interno WePAX. Se QStash e configurato, aggancio il controllo alla scadenza; Telegram parte solo se il ristorante ha il canale collegato.",
     ].filter(Boolean).join("\n"),

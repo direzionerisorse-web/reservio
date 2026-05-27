@@ -359,6 +359,7 @@ Cosa puo chiedere a Nora:
 Cosa fa Nora adesso con i promemoria:
 - capisce richieste con orario semplice: domani, dopodomani, alle 18, tra 2 ore, tra 30 minuti;
 - prepara il promemoria e chiede conferma;
+- mostra un pulsante rapido per confermare il promemoria, oltre alla conferma scritta o dettata a voce;
 - se Nora capisce male l'orario e il ristoratore la corregge prima della conferma, aggiorna quel promemoria invece di cambiare argomento;
 - capisce follow-up operativi anche senza la parola "ricordami", se ci sono scadenza, azione e area chiara;
 - classifica il follow-up come preventivo/evento, riordini, staff, HACCP, notifiche o operazioni generiche;
@@ -385,6 +386,7 @@ Se il sistema e chiuso:
 Dove si vede:
 - il ristoratore chiede il promemoria direttamente a Nora;
 - Nora mostra il riepilogo e chiede conferma;
+- il ristoratore puo premere il pulsante di conferma nel widget o dire/scrivere "confermo";
 - dopo la scadenza, Director/Nora trovano il promemoria interno e il Centro Direzione mostra una segnalazione aperta;
 - se il Centro Direzione e gia aperto, la pagina si aggiorna periodicamente per mostrare nuove segnalazioni senza ricarica manuale;
 - se Telegram e collegato, arriva anche il messaggio Telegram reale;

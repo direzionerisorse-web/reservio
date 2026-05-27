@@ -142,6 +142,31 @@ type AssistantCtaAction = {
   onClick: () => void;
 };
 
+function buildReminderConfirmationCtaActions(args: {
+  msg: ChatMessage;
+  onSendQuickReplyAction: (text: string) => void;
+}): AssistantCtaAction[] {
+  const meta = args.msg.meta || {};
+  const reminder =
+    meta.scheduledReminder && typeof meta.scheduledReminder === "object"
+      ? (meta.scheduledReminder as Record<string, unknown>)
+      : null;
+
+  if (!reminder || reminder.pendingConfirmation !== true) return [];
+
+  return [
+    {
+      label: "Conferma promemoria",
+      title: "Salva questo promemoria interno WePAX",
+      icon: "document",
+      tone: "positive",
+      onClick: () => {
+        args.onSendQuickReplyAction("confermo");
+      },
+    },
+  ];
+}
+
 type Props = {
   scrollRef: React.RefObject<HTMLDivElement>;
   messages: ChatMessage[];
@@ -2207,6 +2232,13 @@ export default function AssistantWidgetChatBody({
             : menuOperationalCtaActions;
 
           const showSalaryEstimateCard = shouldShowSalaryEstimateCard(msg);
+          const reminderConfirmationCtaActions =
+            isAssistantNormal && !hasFileImportMeta
+              ? buildReminderConfirmationCtaActions({
+                  msg,
+                  onSendQuickReplyAction,
+                })
+              : [];
 
           const previousTs =
             index > 0 ? messages[index - 1]?.timestamp : undefined;
@@ -2217,6 +2249,7 @@ export default function AssistantWidgetChatBody({
 
           const ctaActions = [
             ...eventMenuLibraryCtaActions,
+            ...reminderConfirmationCtaActions,
             ...whatsappRecipientCtaActions,
             ...bubbleMenuOperationalCtaActions,
             ...(canExportLaborInterviewBand
