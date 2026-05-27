@@ -1,4 +1,7 @@
-import { enqueueScheduledAction } from "@/lib/ops-scheduled-actions.server";
+import {
+  enqueueScheduledAction,
+  runScheduledActionById,
+} from "@/lib/ops-scheduled-actions.server";
 import { isAffirmativeUserMessage } from "./reservations/shared";
 
 type ReminderReply = {
@@ -69,10 +72,10 @@ function getQstashToken() {
 
 function getQstashBaseUrl() {
   const raw = String(process.env.QSTASH_URL || "https://qstash.upstash.io").trim();
-  const withoutTrailingSlash = raw.replace(/\/+$/, "");
-  return withoutTrailingSlash.endsWith("/v2")
-    ? withoutTrailingSlash.slice(0, -3)
-    : withoutTrailingSlash;
+  return raw
+    .replace(/\/+$/, "")
+    .replace(/\/v2\/publish$/i, "")
+    .replace(/\/v2$/i, "");
 }
 
 async function scheduleReminderWithQstash(args: {
@@ -198,6 +201,43 @@ async function scheduleReminderWithQstash(args: {
       delaySeconds,
       error: error instanceof Error ? error.message : String(error),
     };
+  }
+}
+
+async function persistReminderScheduleDelivery(args: {
+  db?: any | null;
+  restaurantId?: string | null;
+  scheduledActionId: string;
+  qstash: QstashScheduleResult;
+}) {
+  const restaurantId = compactText(args.restaurantId, 120);
+  const scheduledActionId = compactText(args.scheduledActionId, 120);
+  if (!args.db || !restaurantId || !scheduledActionId) return;
+
+  const deliveryPlan = args.qstash.scheduled
+    ? "qstash_run_one"
+    : args.qstash.attempted
+      ? "qstash_failed_internal_only_until_recovery"
+      : "internal_only_until_recovery";
+
+  const { error } = await args.db
+    .from("ops_scheduled_actions")
+    .update({
+      result: {
+        delivery_plan: deliveryPlan,
+        delivery_scheduled_at: new Date().toISOString(),
+        qstash: args.qstash,
+      },
+    })
+    .eq("restaurant_id", restaurantId)
+    .eq("id", scheduledActionId)
+    .eq("status", "queued");
+
+  if (error) {
+    console.warn("[assistant_scheduled_reminders] schedule delivery audit failed", {
+      scheduledActionId,
+      error: compactText(error.message || String(error), 300),
+    });
   }
 }
 
@@ -642,6 +682,26 @@ function telegramStatusFromJob(job: Record<string, unknown>) {
   }
   if (reason) return `Telegram: non inviato (${reason}).`;
   return "Telegram: non inviato.";
+}
+
+function qstashStatusFromJob(job: Record<string, unknown>) {
+  const result = asRecord(job.result);
+  const qstash = asRecord(result?.qstash);
+  if (!qstash) return "Aggancio scadenza: esito non registrato su questo job.";
+
+  if (qstash.scheduled === true) {
+    const messageId = compactText(qstash.messageId || qstash.message_id, 120);
+    return messageId
+      ? `Aggancio scadenza: QStash programmato (${messageId}).`
+      : "Aggancio scadenza: QStash programmato.";
+  }
+
+  const reason = compactText(qstash.reason || qstash.error, 180);
+  if (qstash.attempted === true) {
+    return `Aggancio scadenza: QStash provato ma non agganciato${reason ? ` (${reason})` : ""}.`;
+  }
+
+  return `Aggancio scadenza: non attivo${reason ? ` (${reason})` : ""}.`;
 }
 
 function reminderBodyFromJob(job: Record<string, unknown>) {
@@ -1255,6 +1315,69 @@ async function buildCancelScheduledReminderReply(args: {
   };
 }
 
+async function recoverDueQueuedReminders(args: {
+  db?: any | null;
+  restaurantId?: string | null;
+}) {
+  const restaurantId = compactText(args.restaurantId, 120);
+  if (!args.db || !restaurantId) {
+    return {
+      attempted: 0,
+      ok: 0,
+      failed: 0,
+      error: null as string | null,
+    };
+  }
+
+  const { data, error } = await args.db
+    .from("ops_scheduled_actions")
+    .select("id,status,run_at")
+    .eq("restaurant_id", restaurantId)
+    .eq("action_type", "reminder.create.v1")
+    .in("status", ["queued", "failed"])
+    .lte("run_at", new Date().toISOString())
+    .order("run_at", { ascending: true })
+    .limit(3);
+
+  if (error) {
+    return {
+      attempted: 0,
+      ok: 0,
+      failed: 0,
+      error: error.message || String(error),
+    };
+  }
+
+  const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+  let ok = 0;
+  let failed = 0;
+
+  for (const row of rows) {
+    const id = compactText(row.id, 120);
+    if (!id) continue;
+
+    try {
+      const result = await runScheduledActionById({
+        db: args.db,
+        id,
+        workerId: "nora-reminder-status-recovery",
+      });
+      const record = asRecord(result) || {};
+      if (record.ok === true) ok += 1;
+      else failed += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+
+  return {
+    attempted: rows.length,
+    ok,
+    failed,
+    error: null as string | null,
+  };
+}
+
 async function buildScheduledReminderStatusReply(args: {
   db?: any | null;
   restaurantId?: string | null;
@@ -1279,6 +1402,11 @@ async function buildScheduledReminderStatusReply(args: {
       },
     };
   }
+
+  const recovery = await recoverDueQueuedReminders({
+    db: args.db,
+    restaurantId: args.restaurantId,
+  });
 
   const { data, error } = await args.db
     .from("ops_scheduled_actions")
@@ -1343,18 +1471,27 @@ async function buildScheduledReminderStatusReply(args: {
     return [
       `${index + 1}. ${title}`,
       `   Quando: ${when}. Stato: ${status}.${attemptText}${errorText}`,
+      `   ${qstashStatusFromJob(job)}`,
       `   ${telegramStatusFromJob(job)}`,
     ].join("\n");
   });
 
+  const recoveryLine =
+    recovery.attempted > 0
+      ? recovery.ok > 0
+        ? `Prima di mostrarti lo stato ho recuperato ${recovery.ok} promemoria scaduti che erano ancora in attesa.`
+        : `Ho trovato ${recovery.attempted} promemoria scaduti ancora in attesa, ma il recupero non e riuscito.`
+      : "";
+
   return {
     answer: [
       "Ecco lo stato degli ultimi promemoria programmati.",
+      recoveryLine,
       "",
       ...lines,
       "",
       "Se un invio Telegram non risulta collegato o fallisce, non lo considero inviato: resta comunque il promemoria interno WePAX.",
-    ].join("\n"),
+    ].filter(Boolean).join("\n"),
     action: { type: "none" as const },
     flowData: {
       topic: "scheduled_reminder_status",
@@ -1450,6 +1587,12 @@ export async function handleScheduledReminderReply(args: {
       const qstash = await scheduleReminderWithQstash({
         scheduledActionId: savedId,
         runAt: pending.runAt,
+      });
+      await persistReminderScheduleDelivery({
+        db: args.db,
+        restaurantId: args.restaurantId,
+        scheduledActionId: savedId,
+        qstash,
       });
 
       const deliveryLine = qstash.scheduled

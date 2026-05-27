@@ -75,6 +75,7 @@
 - Fix runtime verificato su DB produzione: il job QStash partiva ma falliva su `ops_memory_items_visibility_check` per `visibility=internal`. I promemoria devono scrivere `visibility=ops`. Inoltre `/run-one` deve restituire HTTP 500 quando `runScheduledActionById` torna `ok:false`, altrimenti QStash considera consegnato un job fallito.
 - Polish operativo in corso: promemoria/follow-up devono salvare `displayTitle`/`displayBody` leggibili da ristoratore e riusati da Nora, Telegram, memoria e Director. Il Centro Direzione deve aggiornarsi in modo leggero mentre la pagina e aperta, senza costringere il ristoratore a ricaricare manualmente per vedere una card appena scaduta.
 - UX promemoria in corso: quando Nora prepara un promemoria e chiede conferma, il widget deve mostrare un pulsante `Conferma promemoria` oltre alla conferma testuale/vocale. Il pulsante invia `confermo` e riusa lo stesso flusso governato.
+- Recovery scheduler in corso: alla conferma del promemoria Nora deve salvare nel job anche l'esito dell'aggancio QStash. Se il ristoratore chiede lo stato e trova promemoria gia scaduti rimasti in `queued`/`failed`, Nora puo recuperarne fino a tre tramite runner server-side, sempre filtrando per `restaurant_id`; non e polling e non sostituisce QStash.
 - Step docs-only chiuso localmente: `W.legacy.inprogress3.concept-recovery.1`.
 - Stato: archivio `INPROGRESS3-GPT - Copia.zip` letto come fonte concettuale, senza importare codice o file nel repo.
 - Chiusura locale: nuovo canonico `docs/legacy-inprogress3-concept-recovery-v1.md` registra cosa recuperare come idee WePAX: Event Quote Engine, Table Stay Timer, Print Center, QR Preview Safe Page, Weather Operational Signals e PWA Staff Mode. Scartati hardcode, chiavi, tenant-less, localStorage/security, restore client-side e codice all-in-one.
@@ -98,6 +99,10 @@
 - Step aperto eventi/preventivi: `N.events.menus.import.use_for_quote.1`.
 - Stato: parzialmente coperto da bridge Archivio -> builder eventi, ma non chiuso come uso completo del menu importato per preventivo cliente/event inquiry.
 - Criterio di chiusura: menu importato usabile in modo governato dentro il flusso preventivo/evento, con prezzo/invio/allergeni sempre da confermare.
+- Step chiuso localmente: `N.events.quote.engine.v1`.
+- Stato: pronto per controlli utente, da includere nel prossimo push insieme all'hardening telefono.
+- Chiusura locale: nuovo `assistant_event_quote_engine.ts`, agganciato in `4_operations.ts`, legge richieste reali da `event_inquiries` filtrate per `restaurant_id` e stati aperti, prepara riepilogo preventivi aperti o pacchetto preventivo per una richiesta riconosciuta, con bozza messaggio cliente non inviata, campi mancanti e conferme obbligatorie. Naviga alla scheda evento o alla lista richieste senza cambiare stati, senza inviare messaggi e senza inventare prezzi/allergeni/disponibilita.
+- Vincoli: `restaurant_id` obbligatorio, DB obbligatorio, fail-closed se manca tenant o lettura sicura, nessun preventivo ufficiale creato, nessun invio esterno, nessun cambio `event_inquiries.status`, nessuna creazione automatica cliente/prenotazione/evento.
 - Step aperto eventi/preventivi: `N.events.menus.import.rewrite.1`.
 - Stato: non iniziato in questo blocco.
 - Criterio di chiusura: riscritture cliente/email/WhatsApp/interna/stampabile da menu evento/import, senza invii esterni automatici.
@@ -151,9 +156,9 @@
 - Stato: migration RLS applicata, typecheck verde e push confermato.
 - Chiusura locale: `20260526123000_phone_call_audit_rls_hardening.sql` restringe insert/update/delete diretti su `phone_call_audits` e insert diretto su `phone_call_audit_events` ai ruoli `owner`, `admin`, `manager`, lasciando lettura tenant-safe ai membri e `service_role` alle API/webhook server.
 - Step finale base telefono: `N.phone.step2.runtime-smoke-and-canonical-close.1`.
-- Stato: pronto per verifica runtime manuale, nessuna nuova UI.
-- Criterio di chiusura: verificare webhook senza secret fail-closed, `call-ended` idempotente 201 poi 200, `transcription` 404 se chiamata inesistente, API admin senza `restaurant_id` client, URL audio solo firmato, nessun automatismo su clienti/prenotazioni/eventi.
-- Nota: solo dopo questa verifica si puo valutare UI Registro Telefonate; per priorita prodotto, il prossimo filone consigliato resta memoria Nora.
+- Stato: chiuso localmente come smoke statico/canonico, nessuna nuova UI.
+- Chiusura locale: audio telefono hardenizzato; `recording_storage_path` viene accettato e firmato solo se sta sotto prefisso `<restaurant_id>/...`, senza URL assoluti o traversal. Verifica statica confermata: webhook fail-closed senza secret, `call-ended` idempotente su `restaurant_id + provider + provider_call_id`, `transcription` 404 se chiamata inesistente, API admin senza `restaurant_id` client, `recording_external_url` non esposto, URL audio solo firmato, nessun automatismo su clienti/prenotazioni/eventi.
+- Nota: prima di progettare UI Registro Telefonate serve comunque una prova runtime su deploy/ambiente configurato. Per priorita prodotto, il prossimo filone consigliato e `N.events.quote.engine.v1`, gia chiuso localmente e da consolidare.
 - Step aperto service orders: `N.nora.service-orders.actor-audit.1`.
 - Stato: aperto.
 - Criterio di chiusura: rafforzare actor/audit quando il contesto assistant espone l'utente auth server-side.

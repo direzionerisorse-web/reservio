@@ -65,7 +65,7 @@ Uso iniziale:
 
 Dopo conferma, Nora:
 1. salva una scheduled action;
-2. se `QSTASH_TOKEN` e il secret runner sono configurati, programma una singola chiamata futura a `/api/jobs/scheduled-actions/run-one`;
+2. se `QSTASH_TOKEN` e il secret runner sono configurati, programma una singola chiamata futura a `/api/jobs/scheduled-actions/run-one` e salva sul job l'esito dell'aggancio QStash;
 3. alla scadenza `run-one` crea una riga in `ops_memory_items` con `kind=nora_operational_reminder`;
 4. crea anche una riga in `ops_director_notifications` con `channel=in_app`;
 5. apre una card nel Centro Direzione, cosi il promemoria scaduto e visibile anche dalla pagina Director;
@@ -76,6 +76,8 @@ Se il ristoratore corregge l'orario prima della conferma, per esempio "ho detto 
 La conferma non deve dipendere solo da testo scritto: quando `scheduledReminder.pendingConfirmation=true`, il widget mostra un pulsante rapido `Conferma promemoria` che invia `confermo`. La conferma a voce resta valida perche passa dallo stesso testo.
 
 Nota runtime verificata: `ops_memory_items.visibility` deve usare valori ammessi dalla tabella reale, per i promemoria `ops`. Se il runner fallisce internamente, `/run-one` deve rispondere con errore HTTP, non 200, cosi QStash puo ritentare invece di segnare il messaggio come consegnato.
+
+Nota runtime recovery: quando il ristoratore chiede lo stato dei promemoria, Nora legge solo il tenant attivo e puo recuperare fino a tre promemoria gia scaduti rimasti `queued`/`failed`, eseguendoli tramite lo stesso runner server-side. Questo non sostituisce QStash e non e polling: serve solo a rendere recuperabili i promemoria confermati se l'aggancio o la consegna delayed non sono partiti.
 
 Nora riconosce anche follow-up operativi con scadenza:
 - preventivi/eventi: `event_quote_followup`, `event_followup`;
@@ -221,6 +223,8 @@ Non usare un cron frequente per i promemoria.
 
 Decisione V1:
 - promemoria entro 7 giorni: QStash delayed delivery chiama `run-one` una volta sola alla scadenza;
+- la conferma registra nel `result` del job l'esito della programmazione QStash (`qstash`, `delivery_plan`, `delivery_scheduled_at`), cosi Nora puo spiegare se l'aggancio era programmato, non attivo o fallito;
+- quando il runner chiude un job, deve fondere il nuovo esito con il `result` precedente, non sovrascriverlo, cosi l'audit dell'aggancio QStash resta leggibile anche dopo `done`/`failed`;
 - promemoria oltre 7 giorni: restano interni WePAX e non promettono avviso telefono;
 - runner `/run` resta per dry-run, recupero manuale o backfill controllato, non per polling continuo.
 

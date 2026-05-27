@@ -39,6 +39,23 @@ export function isUuid(value: unknown): value is string {
   );
 }
 
+export function normalizeTenantPhoneRecordingPath(
+  restaurantId: string,
+  rawPath: unknown,
+): string | null {
+  const path = safePhoneText(rawPath, 700)
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "");
+
+  if (!path) return null;
+  if (!isUuid(restaurantId)) return null;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(path)) return null;
+  if (path.split("/").some((part) => part === "..")) return null;
+
+  const requiredPrefix = `${restaurantId}/`;
+  return path.startsWith(requiredPrefix) ? path : null;
+}
+
 export function phoneIntentLabel(intent: PhoneCallIntent): string {
   const labels: Record<PhoneCallIntent, string> = {
     unknown: "Da controllare",
@@ -119,4 +136,3 @@ export function buildPhoneLinkageProposal(params: {
     reason: reasons.length ? reasons.join(", ") : "nessun collegamento proposto",
   };
 }
-

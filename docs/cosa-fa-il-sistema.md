@@ -365,10 +365,12 @@ Cosa fa Nora adesso con i promemoria:
 - classifica il follow-up come preventivo/evento, riordini, staff, HACCP, notifiche o operazioni generiche;
 - ripulisce il testo visibile del promemoria, cosi in Nora, Telegram e Centro Direzione appare come azione operativa leggibile, non come frase grezza dettata al volo;
 - dopo conferma, salva una azione programmata `reminder.create.v1`;
+- registra sul promemoria anche l'esito dell'aggancio QStash, cosi Nora puo distinguere tra aggancio programmato, non attivo o fallito;
 - quando arriva la scadenza, QStash richiama WePAX una sola volta e crea il promemoria interno per Nora/Director;
 - alla scadenza apre anche una segnalazione nel Centro Direzione, cosi il promemoria non resta nascosto solo nella memoria interna;
 - se Telegram e collegato al ristorante o al titolare, prova anche a inviare il promemoria su Telegram;
 - legge gli ultimi promemoria programmati e distingue: in attesa, in lavorazione, eseguito, non riuscito, annullato;
+- quando il ristoratore chiede lo stato, recupera fino a tre promemoria gia scaduti rimasti in coda e li esegue con lo stesso runner protetto, invece di limitarsi a mostrarli come bloccati;
 - prepara un quadro sintetico dei follow-up: in attesa, gia arrivati a Nora/Director, errori job e Telegram falliti;
 - filtra il quadro per area quando il ristoratore chiede solo riordini, preventivi, staff, HACCP o Telegram;
 - suggerisce da dove partire quando il ristoratore chiede la prossima mossa;
@@ -390,7 +392,7 @@ Dove si vede:
 - dopo la scadenza, Director/Nora trovano il promemoria interno e il Centro Direzione mostra una segnalazione aperta;
 - se il Centro Direzione e gia aperto, la pagina si aggiorna periodicamente per mostrare nuove segnalazioni senza ricarica manuale;
 - se Telegram e collegato, arriva anche il messaggio Telegram reale;
-- chiedendo a Nora lo stato dei promemoria, il ristoratore vede scadenza, stato, tentativi, errore eventuale ed esito Telegram;
+- chiedendo a Nora lo stato dei promemoria, il ristoratore vede scadenza, stato, tentativi, errore eventuale, aggancio QStash ed esito Telegram;
 - chiedendo cosa resta aperto, il ristoratore vede il riepilogo per area: preventivi/eventi, riordini, staff, HACCP, comunicazioni e operazioni;
 - chiedendo una sola area, il ristoratore vede solo quel pezzo e Nora propone la prima mossa utile;
 - quando Nora annulla un promemoria, lo stato diventa `cancelled` e il job non lo esegue piu.
@@ -599,12 +601,18 @@ Cosa puo chiedere a Nora:
 - "Nora, aiutami a costruire un menu da 35 euro";
 - "Nora, quali voci dell'Archivio posso usare per questo evento?";
 - "Nora, mi dai una mano a mandare un preventivo?";
+- "Nora, che preventivi evento ho aperti?";
+- "Nora, preparami il preventivo per William";
+- "Nora, da cosa parto sui preventivi?";
 
 Regole importanti:
 - un menu evento non e automaticamente una carta pubblica;
 - un preventivo non e automaticamente un menu definitivo;
 - se il ristoratore continua a parlare di un preventivo, Nora resta su evento, cliente e proposta senza cambiare discorso;
 - Nora deve preparare e spiegare, non inviare o pubblicare senza conferma.
+- Nora puo leggere le richieste evento aperte del ristorante e preparare un pacchetto preventivo con dati cliente, data, orario, persone, richiesta, campi mancanti e bozza messaggio cliente;
+- la bozza messaggio cliente non viene inviata automaticamente;
+- prezzo finale, disponibilita, menu visibile al cliente, allergeni e invio restano da confermare.
 
 ## Staff
 

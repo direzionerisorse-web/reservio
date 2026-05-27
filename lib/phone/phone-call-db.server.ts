@@ -8,7 +8,10 @@ import type {
   PhoneCallListFilters,
   PhoneCallReviewStatus,
 } from "@/types/phone-call";
-import { sanitizePhoneSearchQuery } from "@/lib/phone/phone-call-utils";
+import {
+  normalizeTenantPhoneRecordingPath,
+  sanitizePhoneSearchQuery,
+} from "@/lib/phone/phone-call-utils";
 
 export class PhoneCallDbError extends Error {
   constructor(message: string) {
@@ -302,13 +305,17 @@ export async function getSignedPhoneAudioUrl(
   expiresInSeconds = 600,
 ): Promise<string | null> {
   assertRestaurantId(restaurantId);
-  if (!recordingStoragePath) return null;
+  const safeRecordingStoragePath = normalizeTenantPhoneRecordingPath(
+    restaurantId,
+    recordingStoragePath,
+  );
+  if (!safeRecordingStoragePath) return null;
 
   const safeExpiresIn = Math.max(60, Math.min(expiresInSeconds, 900));
   const bucketName = process.env.PHONE_RECORDINGS_BUCKET || "phone-recordings";
   const { data, error } = await adminClient()
     .storage.from(bucketName)
-    .createSignedUrl(recordingStoragePath, safeExpiresIn);
+    .createSignedUrl(safeRecordingStoragePath, safeExpiresIn);
 
   if (error || !data?.signedUrl) return null;
   return data.signedUrl;

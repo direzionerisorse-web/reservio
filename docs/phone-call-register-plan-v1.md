@@ -3,7 +3,7 @@
 ## Contesto
 - Modulo futuro: Nora Receptionist Telefonica / Registro Telefonate.
 - Step corrente: `N.phone.step2.runtime-smoke-and-canonical-close.1`.
-- Stato: base Step 2 e hardening RLS applicati e pushati; resta verifica runtime manuale prima di valutare UI Registro Telefonate.
+- Stato: chiuso localmente come smoke statico/canonico; base Step 2 e hardening RLS applicati e pushati, hardening audio aggiunto localmente e controlli utente passati. Resta solo eventuale prova runtime su ambiente esterno/deploy prima di progettare una UI Registro Telefonate.
 - Obiettivo V1: creare una base prudente per registrare chiamate, metadati, consenso, audio, trascrizione, intento rilevato, dati estratti, collegamenti prudenti e audit trail.
 
 Questo documento e canonico per il modulo telefonate. Non e un prompt runtime e non deve essere importato nel codice.
@@ -20,6 +20,8 @@ Questo documento e canonico per il modulo telefonate. Non e un prompt runtime e 
 - nessun provider telefonico specifico in questa fase;
 - nessun URL audio esterno esposto alla UI;
 - audio accessibile solo tramite URL firmato server-side;
+- il path audio nel bucket deve essere sotto prefisso del ristorante, nel formato `<restaurant_id>/...`;
+- se un webhook passa un path audio fuori tenant, assoluto o con traversal, la chiamata viene rifiutata;
 - linguaggio UI/API da ristoratore, non da sviluppatore;
 - patch minima;
 - controllare sempre il repo reale prima di creare sistemi paralleli.
@@ -149,6 +151,7 @@ Decisioni di adattamento:
 - le API admin non accettano `restaurant_id` dal client;
 - i webhook accettano `restaurant_id` solo con `PHONE_WEBHOOK_SECRET` valido;
 - `recording_external_url` resta solo server/DB e non viene esposto dalle API admin;
+- `recording_storage_path` e accettato solo se appartiene al prefisso del ristorante; anche la firma server-side ricontrolla il prefisso prima di creare l'URL temporaneo;
 - i collegamenti a cliente/prenotazione/evento vengono verificati sullo stesso `restaurant_id` prima del salvataggio;
 - la trascrizione aggiorna solo chiamate esistenti e non crea righe fantasma.
 
@@ -169,7 +172,9 @@ Comandi di verifica consigliati prima del push:
 
 ## Verifica runtime finale
 - Step: `N.phone.step2.runtime-smoke-and-canonical-close.1`.
-- Stato: da eseguire manualmente su ambiente configurato, senza nuova UI.
-- Checklist: webhook senza secret deve rispondere non autorizzato; `call-ended` deve creare la prima chiamata e aggiornare la seconda con stesso `restaurant_id + provider + provider_call_id`; `transcription` non deve creare righe se la chiamata non esiste; API admin non devono accettare `restaurant_id` dal client; audio deve uscire solo come URL firmato; nessun flusso deve creare o modificare automaticamente clienti, prenotazioni o eventi.
+- Stato: chiuso localmente come verifica statica/canonica, senza nuova UI.
+- Chiusura statica locale aggiunta prima dello smoke: `recording_storage_path` ora e fail-closed e tenant-prefixed; webhook e firma audio accettano solo path sotto `<restaurant_id>/...`.
+- Esito smoke statico: webhook senza secret e fail-closed; `call-ended` e idempotente su `restaurant_id + provider + provider_call_id`; `transcription` ritorna 404 se la chiamata non esiste; API admin ricavano il tenant dalla sessione e non accettano `restaurant_id` dal client; audio esce solo come URL firmato server-side; `recording_external_url` non viene esposto dalle API admin; nessun flusso crea o modifica automaticamente clienti, prenotazioni o eventi.
+- Checklist runtime esterna opzionale prima della UI: ripetere su ambiente configurato webhook senza secret, `call-ended` 201 poi 200 con stesso `restaurant_id + provider + provider_call_id`, `transcription` 404 su chiamata inesistente, API admin con sessione reale, audio firmato e nessun automatismo su clienti/prenotazioni/eventi.
 
-Solo dopo questa verifica si potra passare alla UI Registro Telefonate. Per priorita prodotto, il prossimo filone consigliato resta il miglioramento della memoria Nora.
+Solo dopo una prova runtime su deploy si potra passare alla UI Registro Telefonate. Per priorita prodotto, il prossimo filone consigliato resta Event Quote Engine V1/memoria Nora.

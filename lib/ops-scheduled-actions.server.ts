@@ -137,6 +137,15 @@ function normalizeStatus(value: unknown) {
   return safeStr(value, 80).toLowerCase().replace(/\s+/g, "_");
 }
 
+function mergeScheduledActionResult(job: Record<string, unknown>, next: unknown) {
+  const previous = isPlainObject(job.result) ? (job.result as Record<string, unknown>) : {};
+  const nextRecord = isPlainObject(next) ? next : { result: next };
+  return {
+    ...previous,
+    ...nextRecord,
+  };
+}
+
 function isCancelledReservationStatus(status: string) {
   return ["cancelled", "canceled", "annullata", "annullato", "no_show"].includes(status);
 }
@@ -1430,7 +1439,7 @@ export async function runScheduledActionById(args: RunScheduledActionByIdArgs) {
         status: "done",
         locked_at: null,
         locked_by: null,
-        result: isPlainObject(result) ? result : { result },
+        result: mergeScheduledActionResult(locked.data as Record<string, unknown>, result),
         error_message: null,
       })
       .eq("id", id);
@@ -1447,7 +1456,10 @@ export async function runScheduledActionById(args: RunScheduledActionByIdArgs) {
         locked_at: null,
         locked_by: null,
         error_message: message,
-        result: { failed_at: new Date().toISOString(), error: message },
+        result: mergeScheduledActionResult(locked.data as Record<string, unknown>, {
+          failed_at: new Date().toISOString(),
+          error: message,
+        }),
       })
       .eq("id", id);
 
@@ -1532,7 +1544,7 @@ export async function runDueScheduledActions(args: RunDueScheduledActionsArgs) {
           status: "done",
           locked_at: null,
           locked_by: null,
-          result: isPlainObject(result) ? result : { result },
+          result: mergeScheduledActionResult(locked.data as Record<string, unknown>, result),
           error_message: null,
         })
         .eq("id", id);
@@ -1549,7 +1561,10 @@ export async function runDueScheduledActions(args: RunDueScheduledActionsArgs) {
           locked_at: null,
           locked_by: null,
           error_message: message,
-          result: { failed_at: new Date().toISOString(), error: message },
+          result: mergeScheduledActionResult(locked.data as Record<string, unknown>, {
+            failed_at: new Date().toISOString(),
+            error: message,
+          }),
         })
         .eq("id", id);
 

@@ -77,6 +77,7 @@ import {
   handleMenuGuidelineMemoryReply,
 } from "./assistant_menu_guideline_memory";
 import { handleEventMenuLibraryReply } from "./assistant_event_menu_library";
+import { handleEventQuoteEngineReply } from "./assistant_event_quote_engine";
 import { handleMenuEventQuoteBridgeReply } from "./assistant_menu_event_quote_bridge";
 import { handleMenuItemsArchiveReadReply } from "./assistant_menu_items_archive_read";
 import { handleMenuPrepareActionReply } from "./assistant_menu_prepare_actions";
@@ -4499,6 +4500,57 @@ export async function runAssistantOperatorV7(
             ? menuEventQuoteBridgeReply.flowData.operatingContextStep
             : 3,
         data: menuEventQuoteBridgeReply.flowData,
+      },
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  const eventQuoteEngineReply = await handleEventQuoteEngineReply({
+    message: normalizedUserMessage,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+  });
+
+  if (eventQuoteEngineReply) {
+    const reply = buildReply(
+      eventQuoteEngineReply.answer,
+      eventQuoteEngineReply.action,
+      {
+        intent: localParsed,
+        ...eventQuoteEngineReply.meta,
+        flowSuggested: {
+          type: "generic_operational_support",
+          step:
+            typeof eventQuoteEngineReply.flowData.operatingContextStep ===
+            "number"
+              ? eventQuoteEngineReply.flowData.operatingContextStep
+              : 3,
+          data: eventQuoteEngineReply.flowData,
+        },
+      },
+    );
+
+    setActiveFlow(
+      {
+        type: "generic_operational_support",
+        step:
+          typeof eventQuoteEngineReply.flowData.operatingContextStep ===
+          "number"
+            ? eventQuoteEngineReply.flowData.operatingContextStep
+            : 3,
+        data: eventQuoteEngineReply.flowData,
       },
       effective.restaurantId ?? null,
       effective.sessionId ?? null,

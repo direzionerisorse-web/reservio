@@ -5,7 +5,12 @@ import {
   upsertPhoneCallFromWebhook,
 } from "@/lib/phone/phone-call-db.server";
 import { verifyPhoneWebhookSecret } from "@/lib/phone/phone-call-context.server";
-import { normalizePhoneNumber, safePhoneText, isUuid } from "@/lib/phone/phone-call-utils";
+import {
+  isUuid,
+  normalizePhoneNumber,
+  normalizeTenantPhoneRecordingPath,
+  safePhoneText,
+} from "@/lib/phone/phone-call-utils";
 import type {
   PhoneCallDirection,
   PhoneCallProvider,
@@ -59,6 +64,15 @@ function parsePayload(body: Record<string, unknown>) {
     return null;
   }
 
+  const rawRecordingPath = safePhoneText(body.recording_storage_path, 700);
+  const recordingStoragePath = rawRecordingPath
+    ? normalizeTenantPhoneRecordingPath(restaurantId, rawRecordingPath)
+    : null;
+
+  if (rawRecordingPath && !recordingStoragePath) {
+    return null;
+  }
+
   return {
     restaurant_id: restaurantId,
     direction: (direction === "outbound" ? "outbound" : "inbound") as PhoneCallDirection,
@@ -70,7 +84,7 @@ function parsePayload(body: Record<string, unknown>) {
     started_at: parseIsoDate(body.started_at),
     ended_at: parseIsoDate(body.ended_at),
     duration_seconds: parseDuration(body.duration_seconds),
-    recording_storage_path: safePhoneText(body.recording_storage_path, 700) || null,
+    recording_storage_path: recordingStoragePath,
     recording_external_url: safePhoneText(body.recording_external_url, 1200) || null,
     recording_status: recordingStatuses.includes(recordingStatus)
       ? recordingStatus
@@ -128,4 +142,3 @@ export async function POST(request: NextRequest) {
     );
   }
 }
-
