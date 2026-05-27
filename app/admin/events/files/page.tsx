@@ -49,6 +49,24 @@ type RestaurantFileDownloadResponse = {
   error?: string;
 };
 
+type RestaurantFileCleanupItem = {
+  id: string;
+  restaurantId?: string | null;
+  originalFileName: string;
+  action: "would_delete" | "deleted" | "failed";
+  error: string | null;
+};
+
+type RestaurantFileCleanupResponse = {
+  ok?: boolean;
+  dryRun?: boolean;
+  found?: number;
+  deleted?: number;
+  failed?: number;
+  items?: RestaurantFileCleanupItem[];
+  error?: string;
+};
+
 type RestaurantFileStatus = "temporary" | "attached" | "archived" | "deleted";
 
 type RestaurantFile = {
@@ -519,6 +537,9 @@ export default function EventFilesPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [openingFileId, setOpeningFileId] = useState("");
+  const [cleanupLoading, setCleanupLoading] = useState<"dry" | "run" | "">("");
+  const [cleanupResult, setCleanupResult] =
+    useState<RestaurantFileCleanupResponse | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -653,6 +674,67 @@ export default function EventFilesPage() {
       setNotice("");
     } finally {
       setOpeningFileId("");
+    }
+  }
+
+  async function runCleanup(dryRun: boolean) {
+    if (!rid || cleanupLoading) return;
+
+    setCleanupLoading(dryRun ? "dry" : "run");
+    setCleanupResult(null);
+    setError("");
+    setNotice("");
+
+    try {
+      const res = await fetch("/api/admin/restaurant-files/cleanup", {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "content-type": "application/json",
+          "x-restaurant-id": rid,
+        },
+        body: JSON.stringify({
+          restaurantId: rid,
+          limit: 80,
+          dryRun,
+        }),
+      });
+
+      const payload = (await res.json().catch(() => null)) as
+        | RestaurantFileCleanupResponse
+        | null;
+
+      if (!res.ok) {
+        throw new Error(
+          safeText(payload?.error) || "Pulizia file non disponibile.",
+        );
+      }
+
+      setCleanupResult(payload);
+
+      if (dryRun) {
+        setNotice(
+          Number(payload?.found || 0) > 0
+            ? `Trovati ${payload?.found} file temporanei scaduti.`
+            : "Non ci sono file temporanei scaduti da pulire.",
+        );
+      } else {
+        setNotice(
+          `Pulizia completata: ${payload?.deleted || 0} file eliminati, ${
+            payload?.failed || 0
+          } non riusciti.`,
+        );
+        await loadFiles();
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Pulizia file non riuscita.",
+      );
+      setNotice("");
+    } finally {
+      setCleanupLoading("");
     }
   }
 
@@ -834,6 +916,113 @@ export default function EventFilesPage() {
                 File collegati al lavoro su menu eventi e preventivi.
               </p>
             </div>
+          </div>
+
+          <div className="mt-4 rounded-2xl border border-white/[0.06] bg-black/10 p-4">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Pulizia temporanei
+                </div>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
+                  Controlla i file temporanei scaduti e, se serve, elimina solo
+                  quelli non collegati. I file collegati, archiviati o già
+                  eliminati non vengono toccati.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => void runCleanup(true)}
+                  disabled={!rid || Boolean(cleanupLoading)}
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/[0.055] px-4 py-3 text-sm font-semibold text-slate-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  {cleanupLoading === "dry" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Search className="h-4 w-4" />
+                  )}
+                  Controlla scaduti
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void runCleanup(false)}
+                  disabled={!rid || Boolean(cleanupLoading)}
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-rose-300/12 px-4 py-3 text-sm font-semibold text-rose-100 ring-1 ring-rose-300/24 transition hover:bg-rose-300/18 disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  {cleanupLoading === "run" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
+                  Pulisci scaduti
+                </button>
+              </div>
+            </div>
+
+            {cleanupResult ? (
+              <div className="mt-4 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4">
+                <div className="grid gap-3 text-sm sm:grid-cols-3">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                      Trovati
+                    </div>
+                    <div className="mt-1 text-lg font-semibold text-slate-50">
+                      {cleanupResult.found || 0}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                      Eliminati
+                    </div>
+                    <div className="mt-1 text-lg font-semibold text-emerald-100">
+                      {cleanupResult.deleted || 0}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                      Non riusciti
+                    </div>
+                    <div className="mt-1 text-lg font-semibold text-rose-100">
+                      {cleanupResult.failed || 0}
+                    </div>
+                  </div>
+                </div>
+
+                {cleanupResult.items?.length ? (
+                  <div className="mt-4 space-y-2">
+                    {cleanupResult.items.slice(0, 8).map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex flex-col gap-1 rounded-xl border border-white/[0.05] bg-black/10 px-3 py-2 text-xs text-slate-300 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <span className="truncate">
+                          {item.originalFileName || item.id}
+                        </span>
+                        <span
+                          className={
+                            item.action === "failed"
+                              ? "font-medium text-rose-100"
+                              : item.action === "deleted"
+                                ? "font-medium text-emerald-100"
+                                : "font-medium text-slate-400"
+                          }
+                        >
+                          {item.action === "would_delete"
+                            ? "Da eliminare"
+                            : item.action === "deleted"
+                              ? "Eliminato"
+                              : item.error || "Non riuscito"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </section>
 

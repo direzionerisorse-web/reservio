@@ -572,6 +572,7 @@ Cosa puo fare:
 - preparare versioni cliente, email, WhatsApp, interne o stampabili partendo da un menu evento salvato;
 - mantenere note di controllo su prezzo, servizio, allergeni e condizioni;
 - mantenere una traccia operativa interna di import, salvataggi, allegati, uso per preventivo e riscritture, utile a Nora per non perdere il contesto del lavoro;
+- controllare e pulire dalla libreria allegati i file temporanei scaduti, senza toccare quelli gia collegati o archiviati;
 - evitare che una carta pubblica del locale diventi automaticamente un menu evento.
 
 Cosa puo chiedere a Nora:
@@ -591,6 +592,7 @@ Regole importanti:
 - quando usa un menu importato per un preventivo, apre una bozza nel builder e non invia nulla al cliente;
 - quando prepara una versione WhatsApp o email, il testo e solo pronto da copiare o rifinire: non viene inviato automaticamente;
 - la traccia operativa e interna al locale e non sostituisce conferme su prezzi, allergeni, disponibilita o invii;
+- la pulizia allegati riguarda solo file temporanei scaduti; allegati collegati e archiviati restano protetti;
 - nessuna bozza evento diventa visibile al cliente senza conferma.
 
 ## Eventi

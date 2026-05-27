@@ -90,12 +90,12 @@
 - Step aperto prodotto: `N.menu.local.public.actions.1`.
 - Stato: non iniziato in questo blocco.
 - Criterio di chiusura: API admin check/ready/publish/pause/token con checklist fail-closed per Menu del Locale, senza pubblicazione automatica non confermata.
-- Step aperto File Intelligence: `N.events.files.cleanup_job.1`.
-- Stato: non iniziato in questo blocco.
-- Criterio di chiusura: job protetto per temporanei scaduti, batch piccolo, solo file `temporary`, report finale, nessun tocco ad `attached`/`archived`.
-- Step aperto File Intelligence: `N.events.files.cleanup_ui.1`.
-- Stato: non iniziato in questo blocco.
-- Criterio di chiusura: UI dry-run/pulizia temporanei scaduti su `/admin/events/files`, solo owner/admin/manager.
+- Step chiuso localmente File Intelligence: `N.events.files.cleanup_job.1`.
+- Stato: job protetto per pulizia file temporanei scaduti aggiunto.
+- Chiusura locale: nuova route `app/api/jobs/restaurant-files/cleanup/route.ts`, protetta da `SCHEDULED_ACTIONS_SECRET` o fallback `CRON_SECRET`, supporta `dryRun/dry` e `limit`, usa batch piccolo, legge solo `restaurant_files.status='temporary'` scaduti, elimina da Storage `restaurant-files`, marca il record con RPC tenant-aware `restaurant_file_mark_deleted` usando sempre il `restaurant_id` della riga e restituisce report finale. Non tocca `attached`, `archived` o `deleted`.
+- Step chiuso localmente File Intelligence: `N.events.files.cleanup_ui.1`.
+- Stato: UI dry-run e pulizia temporanei scaduti aggiunta alla libreria allegati.
+- Chiusura locale: `/admin/events/files` ora espone controllo scaduti e pulizia reale tramite `POST /api/admin/restaurant-files/cleanup`; l'API resta protetta da sessione, membership e ruolo owner/admin/manager, filtra sempre il `restaurant_id` del locale e condivide la stessa funzione server del job.
 - Step chiuso localmente eventi/preventivi: `N.events.menus.import.use_for_quote.1`.
 - Stato: menu evento importato/salvato ora usabile in modo governato per preparare una bozza preventivo nel builder Eventi.
 - Chiusura locale: Nora legge `restaurant_event_menus` filtrato per `restaurant_id`, intercetta le richieste menu-specifiche prima del motore preventivi generico, seleziona il menu solo se il match e univoco, chiede scelta numerica se piu menu sono compatibili, porta nel builder voci/prezzi/coperti e conserva `builderTarget` nel flow per continuare il preventivo senza perdere contesto. La bozza resta non ufficiale: nessun preventivo creato, nessun invio cliente, prezzo/disponibilita/allergeni/menu cliente sempre da confermare.
@@ -281,6 +281,7 @@
 - API upload allegati: `app/api/admin/restaurant-files/upload/route.ts`.
 - API attach allegati: `app/api/admin/restaurant-files/attach/route.ts`.
 - API cleanup file temporanei: `app/api/admin/restaurant-files/cleanup/route.ts`.
+- Job cleanup file temporanei: `app/api/jobs/restaurant-files/cleanup/route.ts`.
 - API libreria allegati: `app/api/admin/restaurant-files/route.ts`.
 - Pagina `/admin/events/files`: `app/admin/events/files/page.tsx`.
 - API signed download: `app/api/admin/restaurant-files/download/route.ts`.
@@ -296,8 +297,8 @@
 
 ## File Intelligence - Priorita Aperte
 - Priorita 1 `N.menu.local.public.actions.1`: API admin check/ready/publish/pause/token con checklist bloccanti/avvisi.
-- Priorita 2 `N.events.files.cleanup_job.1`: creare job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, con `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`; batch piccolo, solo temporary scaduti, non tocca attached/archived, report finale.
-- Priorita 3 `N.events.files.cleanup_ui.1`: aggiungere UI dryRun/pulizia temporanei scaduti su `/admin/events/files`, solo owner/admin/manager.
+- Priorita 2 `N.events.files.cleanup_job.1`: chiusa localmente; job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, batch piccolo, solo temporanei scaduti, report finale, nessun tocco ad `attached`/`archived`.
+- Priorita 3 `N.events.files.cleanup_ui.1`: chiusa localmente; UI dry-run/pulizia temporanei scaduti su `/admin/events/files`, con enforcement owner/admin/manager lato API.
 - Priorita 4 `N.events.menus.import.use_for_quote.1`: chiusa localmente; usare menu importato/salvato per bozza preventivo cliente/event inquiry.
 - Priorita 5 `N.events.menus.import.rewrite.1`: chiusa localmente; riscrittura cliente/email/WhatsApp/interna/stampabile da menu evento importato/salvato, senza invii esterni automatici.
 - Priorita 6 `N.events.menus.import.memory.1`: chiusa localmente; memoria operativa tenant-safe per `event_menu_imported`, `event_menu_saved`, `event_menu_used_for_quote`, `event_menu_missing_fields`, `event_menu_rewrite_preference`, `event_menu_excel_imported`, `event_file_attached`, `event_file_cleanup_done`, `restaurant_menu_imported`, `restaurant_menu_saved`.
@@ -347,7 +348,7 @@
 - Menu Intelligence Layer futuro: il Menu del Locale deve evolvere da QR/carta pubblica a archivio operativo di schede piatto collegate a Nora, Director, eventi, preventivi, allergeni confermati, traduzioni, foto, food cost e margini. Nora potra proporre aggiunte/modifiche a piatti e prezzi, ma prezzo, allergeni, pubblicazione e visibilita cliente richiedono conferma operativa.
 - Decisione V1: mantenere per ora `restaurant_menus.sections` JSONB come modello editoriale, rafforzandolo con tipi, normalizzatori e validazione profonda prima di nuove migration.
 - Prossimo blocco serio consigliato se si resta sul Menu del Locale: `N.menu.local.public.actions.1`, API admin di pubblicazione con checklist prima del runtime pubblico.
-- Prossimo blocco File Intelligence: `N.events.files.cleanup_job.1`, job protetto per temporanei scaduti.
+- Prossimo blocco File Intelligence cleanup gia chiuso localmente; se si resta sul Menu del Locale, proseguire con `N.menu.local.public.actions.1`.
 - WePAX deve poter gestire il menu reale del locale separato dai menu eventi.
 - Tipologie da supportare: menu a la carte, carta vini, carta cocktail, aperitivi, buffet, tapas, taglieri, stuzzichini, finger food, caffetteria, dessert, gelateria, pizzeria, sushi, burger/street food, fine dining, degustazioni, menu bambini, listini stagionali, menu pranzo, menu cena, delivery/asporto.
 - Flusso futuro: Nora legge file -> classifica come menu del locale/carta vini/cocktail/eventi/preventivo -> se menu del locale apre `/admin/menu/import-review` e salva in `restaurant_menus` solo dopo conferma -> se menu eventi apre `/admin/events/menus/import-review` e salva in `restaurant_event_menus` -> se preventivo apre builder preventivo/event inquiry.
@@ -355,7 +356,7 @@
 - Card future: `Salva nel menu del locale`, `Apri revisione menu`, `Tieni come listino`, `Usa per preventivo evento`, `Annulla`.
 - Il modulo deve separare menu del locale, menu eventi, menu personalizzati, preventivi, listini e allegati.
 - Tabelle future possibili V2: `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`, `restaurant_menu_publications`.
-- Primo step implementativo consigliato: `N.menu.local.public.actions.1`, oppure `N.events.files.cleanup_job.1` se si vuole chiudere prima la gestione allegati temporanei.
+- Primo step implementativo consigliato dopo cleanup file: `N.menu.local.public.actions.1`.
 - Backlog riordini separato, non da aprire ora: `N.reorders.department_referents.bulk_dispatch.1`, per preparare/inviare i link a tutti i reparti con referenti configurabili.
 
 ## Backlog Strategico Fonti Ufficiali
