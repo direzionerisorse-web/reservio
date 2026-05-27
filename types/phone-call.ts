@@ -1,11 +1,37 @@
 export type PhoneCallDirection = "inbound" | "outbound";
 
 export type PhoneCallProvider =
+  | "android_test"
   | "asterisk"
   | "twilio"
   | "sip"
   | "manual"
   | "unknown";
+
+export type RestaurantPhoneChannelStatus =
+  | "test"
+  | "active"
+  | "paused"
+  | "disabled";
+
+export type RestaurantPhoneChannel = {
+  id: string;
+  restaurant_id: string;
+  provider: PhoneCallProvider;
+  label: string;
+  external_number: string | null;
+  external_channel_id: string | null;
+  device_id: string | null;
+  webhook_secret_sha256?: string | null;
+  status: RestaurantPhoneChannelStatus;
+  consent_required: boolean;
+  recording_enabled: boolean;
+  transcription_enabled: boolean;
+  fallback_phone_number: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
 
 export type PhoneCallRecordingStatus =
   | "pending"
@@ -114,4 +140,3 @@ export type PhoneCallAdminContext = {
   userId: string;
   role: string;
 };
-

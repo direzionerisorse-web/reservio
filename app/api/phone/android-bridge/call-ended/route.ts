@@ -5,9 +5,9 @@ import {
   upsertPhoneCallFromWebhook,
 } from "@/lib/phone/phone-call-db.server";
 import {
-  getAndroidBridgeTokenFromHeaders,
-  resolvePhoneAndroidBridgeDevice,
-} from "@/lib/phone/phone-android-bridge.server";
+  getPhoneChannelTokenFromHeaders,
+  resolvePhoneChannelBySecret,
+} from "@/lib/phone/phone-channel-resolver.server";
 import { normalizePhoneNumber, safePhoneText } from "@/lib/phone/phone-call-utils";
 import type { PhoneCallDirection, PhoneCallIntent } from "@/types/phone-call";
 
@@ -86,7 +86,7 @@ function buildSummary(callType: AndroidCallType, phoneNumber: string | null) {
 
 export async function POST(request: NextRequest) {
   try {
-    const token = getAndroidBridgeTokenFromHeaders(request.headers);
+    const token = getPhoneChannelTokenFromHeaders(request.headers);
     const body = (await request.json().catch(() => null)) as Record<
       string,
       unknown
@@ -96,9 +96,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "Dati mancanti." }, { status: 400 });
     }
 
-    const device = resolvePhoneAndroidBridgeDevice(token, body.device_id);
-    if (!device) {
+    const channel = await resolvePhoneChannelBySecret({
+      token,
+      provider: "android_test",
+      deviceId: body.device_id,
+      allowEnvFallback: true,
+    });
+    if (!channel) {
       return NextResponse.json({ ok: false, error: "Non autorizzato." }, { status: 401 });
+    }
+    const deviceId = channel.deviceId || safePhoneText(body.device_id, 120);
+    if (!deviceId) {
+      return NextResponse.json(
+        { ok: false, error: "Dispositivo non configurato." },
+        { status: 400 },
+      );
     }
 
     const callType = parseCallType(body.call_type ?? body.type);
@@ -112,7 +124,7 @@ export async function POST(request: NextRequest) {
     const durationSeconds = parseDuration(body.duration_seconds ?? body.durationSeconds);
     const callLogId = safePhoneText(body.call_log_id ?? body.callLogId, 120);
     const providerCallId = buildProviderCallId({
-      deviceId: device.deviceId,
+      deviceId,
       callLogId,
       startedAt,
       phoneNumberNormalized: normalizedPhoneNumber,
@@ -133,13 +145,13 @@ export async function POST(request: NextRequest) {
     }
 
     const { id, created } = await upsertPhoneCallFromWebhook({
-      restaurant_id: device.restaurantId,
+      restaurant_id: channel.restaurantId,
       direction,
-      provider: "manual",
+      provider: "android_test",
       provider_call_id: providerCallId,
-      from_number: direction === "inbound" ? visibleNumber : device.businessNumber,
+      from_number: direction === "inbound" ? visibleNumber : channel.externalNumber,
       from_number_normalized: direction === "inbound" ? normalizedPhoneNumber : null,
-      to_number: direction === "outbound" ? visibleNumber : device.businessNumber,
+      to_number: direction === "outbound" ? visibleNumber : channel.externalNumber,
       caller_name: callerName,
       started_at: startedAt,
       ended_at: endedAt,
@@ -157,14 +169,16 @@ export async function POST(request: NextRequest) {
     });
 
     await insertPhoneCallAuditEvent({
-      restaurant_id: device.restaurantId,
+      restaurant_id: channel.restaurantId,
       phone_call_audit_id: id,
       event_type: created
         ? "android_bridge_call_inserted"
         : "android_bridge_call_updated",
       payload: {
-        device_id: device.deviceId,
-        device_label: device.label,
+        channel_id: channel.id,
+        channel_source: channel.source,
+        device_id: deviceId,
+        device_label: channel.label,
         call_type: callType,
         call_log_id: callLogId || undefined,
         provider_call_id: providerCallId,

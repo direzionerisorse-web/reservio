@@ -264,6 +264,7 @@ Cosa puo chiedere a Nora:
 
 Regole importanti:
 - il Registro Telefonate non crea automaticamente clienti, prenotazioni o eventi;
+- i canali telefonici sono collegati al ristorante lato server: il telefono o provider non deve scegliere liberamente il ristorante;
 - il ponte Android registra solo gli eventi chiamata di test: non risponde al telefono, non legge SMS e non gestisce SPID/CIE;
 - i collegamenti e gli stati sono controlli interni del ristoratore;
 - ignorare una telefonata richiede un motivo;

@@ -2,8 +2,8 @@
 
 ## Contesto
 - Modulo futuro: Nora Receptionist Telefonica / Registro Telefonate.
-- Step corrente: `N.phone.ui.register.v1`.
-- Stato: UI Registro Telefonate chiusa localmente; base Step 2, hardening RLS e hardening audio gia applicati/pushati. La UI usa solo le API admin esistenti e non introduce runtime Nora telefonico o provider specifici.
+- Step corrente: `N.phone.channel-config.v1`.
+- Stato: canali telefonici SaaS chiusi localmente; base Step 2, hardening RLS/audio, UI Registro Telefonate e bridge Android test sono gia applicati/pushati. Il nuovo layer mappa provider/canali a `restaurant_id` lato server e non introduce runtime Nora telefonico.
 - Obiettivo V1: creare una base prudente per registrare chiamate, metadati, consenso, audio, trascrizione, intento rilevato, dati estratti, collegamenti prudenti e audit trail.
 
 Questo documento e canonico per il modulo telefonate. Non e un prompt runtime e non deve essere importato nel codice.
@@ -189,8 +189,17 @@ Comandi di verifica consigliati prima del push:
 ## Android Bridge passivo
 - Step chiuso localmente: `N.phone.bridge.android-test.1`.
 - Obiettivo: usare temporaneamente uno smartphone Android con SIM reale per popolare il Registro Telefonate con eventi chiamata, senza registrazione audio, senza risposta automatica Nora e senza toccare SMS/SPID/CIE.
-- File applicati: `app/api/phone/android-bridge/call-ended/route.ts`, `lib/phone/phone-android-bridge.server.ts`.
-- Configurazione: il telefono manda un token dedicato via `Authorization: Bearer ...` o `x-android-bridge-token`; WePAX risolve `restaurant_id` lato server tramite `PHONE_ANDROID_BRIDGE_TOKEN` + `PHONE_ANDROID_BRIDGE_RESTAURANT_ID` oppure `PHONE_ANDROID_BRIDGE_DEVICES`. Il payload Android non deve contenere `restaurant_id`.
+- File applicati: `app/api/phone/android-bridge/call-ended/route.ts`, poi consolidato nel resolver canali `lib/phone/phone-channel-resolver.server.ts`.
+- Configurazione: il telefono manda un token dedicato via `Authorization: Bearer ...` o `x-android-bridge-token`; WePAX risolve `restaurant_id` lato server tramite `restaurant_phone_channels`. Le env `PHONE_ANDROID_BRIDGE_TOKEN` + `PHONE_ANDROID_BRIDGE_RESTAURANT_ID` restano solo fallback di bootstrapping/test. Il payload Android non deve contenere `restaurant_id`.
 - Payload minimo previsto: `device_id`, `call_type` (`incoming`, `outgoing`, `missed`, `rejected`), `phone_number`, `started_at`, `ended_at`, `duration_seconds`, `call_log_id`, `caller_name`.
-- Scrittura: il bridge salva su `phone_call_audits` come provider `manual`, con `provider_call_id` stabile `android:<device_id>:...`, `review_status='to_review'`, `detected_intent='missed_call'` per perse/rifiutate e `unknown` per ricevute/uscite. Registra audit event `android_bridge_call_inserted/updated`.
+- Scrittura: il bridge salva su `phone_call_audits` come provider `android_test`, con `provider_call_id` stabile `android:<device_id>:...`, `review_status='to_review'`, `detected_intent='missed_call'` per perse/rifiutate e `unknown` per ricevute/uscite. Registra audit event `android_bridge_call_inserted/updated`.
 - Vincoli: nessun audio, nessun URL esterno, nessuna trascrizione automatica, nessuna creazione/modifica cliente/prenotazione/evento, nessun `restaurant_id` dal client, fail-closed se token/config/payload non sono validi.
+
+## Canali telefonici SaaS
+- Step chiuso localmente: `N.phone.channel-config.v1`.
+- Obiettivo: smettere di trattare il bridge Android come modello e introdurre il layer SaaS corretto per mappare ogni canale telefonico a un ristorante lato server.
+- File applicati: migration `20260527143000_restaurant_phone_channels_v1.sql`, helper `lib/phone/phone-channel-resolver.server.ts`, API admin `app/api/admin/phone-channels/route.ts`.
+- Tabella: `restaurant_phone_channels` contiene `restaurant_id`, provider (`android_test`, `sip`, `twilio`, `asterisk`, `manual`, `unknown`), numero/canale esterno, device opzionale, secret hashato `webhook_secret_sha256`, stato (`test`, `active`, `paused`, `disabled`), consenso/registrazione/trascrizione e fallback umano.
+- API admin: `GET /api/admin/phone-channels` lista i canali del ristorante attivo senza esporre hash o `restaurant_id`; `POST /api/admin/phone-channels` crea un canale per il ristorante della sessione, genera un secret e lo restituisce una sola volta. Richiede ruoli owner/admin/manager e non accetta `restaurant_id` dal client.
+- Resolver runtime: i webhook risolvono il tenant tramite secret del canale e vincoli opzionali come `device_id`/`external_channel_id`. Il bridge Android usa ora questo resolver; le vecchie env Android restano solo fallback di bootstrapping/test.
+- Vincoli: nessun cross-tenant, nessun secret in chiaro nel DB, nessun `restaurant_id` nei payload pubblici, canali `paused/disabled` fail-closed, nessun automatismo su clienti/prenotazioni/eventi.
