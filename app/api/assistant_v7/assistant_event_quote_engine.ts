@@ -34,6 +34,18 @@ type EventQuoteMemoryHint = {
   theme: "event_preparation" | "followup" | "service_order" | "menu_guardrail";
 };
 
+type EventQuoteCandidate = {
+  index: number;
+  inquiryId: string;
+  label: string;
+  customer: string;
+  dateLabel: string;
+  guests: number | null;
+  statusLabel: string;
+  priority: "alta" | "media" | "bassa";
+  missingFields: string[];
+};
+
 type TenantDepartmentLike = {
   id?: string | null;
   key?: string | null;
@@ -152,6 +164,23 @@ function wantsOverview(message: string) {
   ]);
 }
 
+function ordinalSelection(message: string) {
+  const text = normalizeText(message);
+  const digit = text.match(/\b([1-6])\b/u);
+  if (digit) return Number(digit[1]);
+
+  const ordinals: Array<[RegExp, number]> = [
+    [/\b(prima|primo|uno|1a|1o)\b/u, 1],
+    [/\b(seconda|secondo|due|2a|2o)\b/u, 2],
+    [/\b(terza|terzo|tre|3a|3o)\b/u, 3],
+    [/\b(quarta|quarto|quattro|4a|4o)\b/u, 4],
+    [/\b(quinta|quinto|cinque|5a|5o)\b/u, 5],
+    [/\b(sesta|sesto|sei|6a|6o)\b/u, 6],
+  ];
+
+  return ordinals.find(([pattern]) => pattern.test(text))?.[1] || null;
+}
+
 function searchTerms(message: string) {
   const text = normalizeText(message);
   const ignored = new Set([
@@ -201,6 +230,18 @@ function searchTerms(message: string) {
     "parto",
     "prossima",
     "mossa",
+    "prima",
+    "primo",
+    "seconda",
+    "secondo",
+    "terza",
+    "terzo",
+    "quarta",
+    "quarto",
+    "quinta",
+    "quinto",
+    "sesta",
+    "sesto",
   ]);
 
   return text
@@ -426,6 +467,129 @@ function missingFields(row: EventInquiryLite) {
   return missing;
 }
 
+function inquiryStatusLabel(row: EventInquiryLite) {
+  if (row.status === "contacted") return "in lavorazione";
+  if (row.status === "new") return "da richiamare";
+  return row.status || "da controllare";
+}
+
+function daysSince(value: string | null) {
+  const raw = compactText(value, 80);
+  if (!raw) return null;
+  const timestamp = Date.parse(raw);
+  if (!Number.isFinite(timestamp)) return null;
+  return Math.max(0, Math.floor((Date.now() - timestamp) / 86_400_000));
+}
+
+function inquiryPriority(row: EventInquiryLite): "alta" | "media" | "bassa" {
+  const missing = missingFields(row);
+  const staleDays = daysSince(row.updated_at || row.created_at);
+  const hasCoreMissing = missing.some((item) =>
+    ["contatto cliente", "data", "orario", "numero persone"].includes(item),
+  );
+
+  if (row.status === "new" && (hasCoreMissing || (staleDays != null && staleDays >= 1))) {
+    return "alta";
+  }
+  if (hasCoreMissing || row.status === "new") return "media";
+  return "bassa";
+}
+
+function inquiryFreshnessLabel(row: EventInquiryLite) {
+  const days = daysSince(row.updated_at || row.created_at);
+  if (days == null) return null;
+  if (days === 0) return "aggiornata oggi";
+  if (days === 1) return "ferma da ieri";
+  return `ferma da ${days} giorni`;
+}
+
+function fieldChecklist(row: EventInquiryLite) {
+  const people = pax(row);
+  return [
+    {
+      key: "customer",
+      label: "Cliente",
+      value: row.full_name || null,
+      status: row.full_name ? "da verificare" : "mancante",
+    },
+    {
+      key: "contact",
+      label: "Contatto",
+      value: [row.phone, row.email].filter(Boolean).join(" · ") || null,
+      status: row.phone || row.email ? "da verificare" : "mancante",
+    },
+    {
+      key: "date",
+      label: "Data",
+      value: row.preferred_date ? fmtDate(row.preferred_date) : null,
+      status: row.preferred_date ? "da verificare" : "mancante",
+    },
+    {
+      key: "time",
+      label: "Orario",
+      value: row.preferred_time ? fmtTime(row.preferred_time) : null,
+      status: row.preferred_time ? "da verificare" : "mancante",
+    },
+    {
+      key: "guests",
+      label: "Persone",
+      value: people > 0 ? String(people) : null,
+      status: people > 0 ? "da verificare" : "mancante",
+    },
+    {
+      key: "area",
+      label: "Area",
+      value: areaLabel(row) || null,
+      status: areaLabel(row) ? "da verificare" : "non indicata",
+    },
+    {
+      key: "request",
+      label: "Richiesta",
+      value: row.message || null,
+      status: row.message ? "da verificare" : "mancante",
+    },
+  ];
+}
+
+function recommendedQuoteActions(row: EventInquiryLite) {
+  const missing = missingFields(row);
+  const actions: string[] = [];
+
+  if (missing.includes("contatto cliente")) actions.push("recuperare un contatto cliente");
+  if (missing.some((item) => ["data", "orario", "numero persone"].includes(item))) {
+    actions.push("completare data, orario e persone");
+  }
+  actions.push("verificare disponibilita e prezzo finale");
+  actions.push("controllare menu e allergeni prima del messaggio cliente");
+  if (!missing.includes("contatto cliente")) actions.push("preparare risposta cliente non inviata");
+  actions.push("salvare l'ordine di servizio interno solo dopo conferma");
+
+  return Array.from(new Set(actions)).slice(0, 5);
+}
+
+function candidateFromInquiry(row: EventInquiryLite, index: number): EventQuoteCandidate {
+  const people = pax(row);
+  return {
+    index,
+    inquiryId: row.id,
+    label: eventLabel(row),
+    customer: row.full_name || "Cliente senza nome",
+    dateLabel: `${fmtDate(row.preferred_date)} ${fmtTime(row.preferred_time)}`,
+    guests: people || null,
+    statusLabel: inquiryStatusLabel(row),
+    priority: inquiryPriority(row),
+    missingFields: missingFields(row),
+  };
+}
+
+function candidateLine(candidate: EventQuoteCandidate) {
+  const missing = candidate.missingFields.length
+    ? `, manca: ${candidate.missingFields.slice(0, 3).join(", ")}`
+    : "";
+  const guests = candidate.guests ? `, ${candidate.guests} persone` : "";
+  return `${candidate.index}. ${candidate.customer}: ${candidate.label}, ${candidate.dateLabel}${guests} (${candidate.statusLabel}, priorita ${candidate.priority}${missing})`;
+}
+
 function buildCustomerDraft(row: EventInquiryLite) {
   const who = row.full_name || "Cliente";
   const people = pax(row);
@@ -578,11 +742,17 @@ function buildServiceOrderPreparedAction(args: {
 }
 
 function inquiryLine(row: EventInquiryLite) {
-  const people = pax(row);
-  const name = row.full_name || "Cliente senza nome";
-  const when = `${fmtDate(row.preferred_date)} ${fmtTime(row.preferred_time)}`;
-  const status = row.status === "contacted" ? "in lavorazione" : "da richiamare";
-  return `- ${name}: ${eventLabel(row)}, ${when}${people ? `, ${people} persone` : ""} (${status})`;
+  const candidate = candidateFromInquiry(row, 1);
+  const freshness = inquiryFreshnessLabel(row);
+  const prefix = `- ${candidate.customer}: ${candidate.label}, ${candidate.dateLabel}${
+    candidate.guests ? `, ${candidate.guests} persone` : ""
+  }`;
+  const missing = candidate.missingFields.length
+    ? `, manca: ${candidate.missingFields.slice(0, 3).join(", ")}`
+    : "";
+  return `${prefix} (${candidate.statusLabel}, priorita ${candidate.priority}${
+    freshness ? `, ${freshness}` : ""
+  }${missing})`;
 }
 
 function buildQuotePacket(args: {
@@ -621,6 +791,10 @@ function buildQuotePacket(args: {
     },
     draftCustomerMessage: buildCustomerDraft(row),
     missingFields: missing,
+    fieldChecklist: fieldChecklist(row),
+    priority: inquiryPriority(row),
+    recommendedNextActions: recommendedQuoteActions(row),
+    freshnessLabel: inquiryFreshnessLabel(row),
     memoryHints,
     serviceOrderPreparedAction,
     safeguards: [
@@ -652,6 +826,9 @@ function buildSingleInquiryAnswer(args: {
   const contact = [row.phone, row.email].filter(Boolean).join(" · ");
   const memoryLines = memoryHints.slice(0, 3).map(memoryHintLine);
   const serviceOrderPreparedAction = packet.serviceOrderPreparedAction as ReturnType<typeof buildServiceOrderPreparedAction>;
+  const recommendedActions = packet.recommendedNextActions as string[];
+  const priority = packet.priority as string;
+  const freshness = packet.freshnessLabel as string | null;
 
   return [
     "Ho preparato il pacchetto preventivo dalla richiesta reale.",
@@ -664,6 +841,7 @@ function buildSingleInquiryAnswer(args: {
     `- ${fmtDate(row.preferred_date)} · ${fmtTime(row.preferred_time)}${
       people ? ` · ${people} persone` : ""
     }`,
+    `- Priorita operativa: ${priority}${freshness ? `, ${freshness}` : ""}`,
     areaLabel(row) ? `- Area: ${areaLabel(row)}` : null,
     row.message ? `- Richiesta: ${row.message}` : "- Richiesta: da completare",
     memoryLines.length ? "" : null,
@@ -680,6 +858,9 @@ function buildSingleInquiryAnswer(args: {
     "- eventuale ordine di servizio interno.",
     missing.length ? "" : null,
     missing.length ? `Mi mancano ancora: ${missing.join(", ")}.` : null,
+    "",
+    "Prossime mosse consigliate:",
+    ...recommendedActions.map((item) => `- ${item};`),
     "",
     "Bozza ordine di servizio interna:",
     `- pronta per ${serviceOrderPreparedAction.departments.map((dept) => dept.label).join(", ")};`,
@@ -849,6 +1030,7 @@ function matchingInquiries(rows: EventInquiryLite[], terms: string[]) {
 function buildTargetSelectionAnswer(rows: EventInquiryLite[], terms: string[]) {
   const matches = matchingInquiries(rows, terms);
   const choices = (matches.length ? matches : rows).slice(0, 6);
+  const candidates = choices.map((row, index) => candidateFromInquiry(row, index + 1));
 
   if (!rows.length) return buildOverviewAnswer(rows);
 
@@ -857,13 +1039,47 @@ function buildTargetSelectionAnswer(rows: EventInquiryLite[], terms: string[]) {
       ? "Ho trovato piu richieste evento compatibili. Per non preparare il preventivo sulla scheda sbagliata, dimmi quale devo usare."
       : "Non trovo una richiesta evento aperta con quelle parole. Ti mostro quelle aperte, cosi scegliamo quella giusta.",
     "",
-    ...choices.map(inquiryLine),
+    ...candidates.map(candidateLine),
     rows.length > choices.length ? `- altre ${rows.length - choices.length} richieste nella pagina Eventi` : "",
     "",
-    "Puoi scrivermi il nome del cliente, telefono, data o qualche parola della richiesta.",
+    'Puoi rispondere con "la seconda", il nome del cliente, telefono, data o qualche parola della richiesta.',
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+function hasActiveEventQuoteCandidates(activeFlowData?: Record<string, unknown> | null) {
+  const eventQuoteEngine = asRecord(activeFlowData?.eventQuoteEngine);
+  const rawCandidates = eventQuoteEngine?.candidateInquiries;
+  return Array.isArray(rawCandidates) && rawCandidates.length > 0;
+}
+
+function messageSelectsActiveEventQuoteCandidate(args: {
+  message: string;
+  activeFlowData?: Record<string, unknown> | null;
+}) {
+  return !!ordinalSelection(args.message) && hasActiveEventQuoteCandidates(args.activeFlowData);
+}
+
+function activeFlowCandidateSelection(args: {
+  message: string;
+  activeFlowData?: Record<string, unknown> | null;
+  rows: EventInquiryLite[];
+}) {
+  const selectedIndex = ordinalSelection(args.message);
+  if (!selectedIndex) return null;
+
+  const eventQuoteEngine = asRecord(args.activeFlowData?.eventQuoteEngine);
+  const rawCandidates = eventQuoteEngine?.candidateInquiries;
+  if (!Array.isArray(rawCandidates)) return null;
+
+  const selected = rawCandidates
+    .map((item) => asRecord(item))
+    .find((item) => Number(item?.index) === selectedIndex);
+  const inquiryId = compactText(selected?.inquiryId, 120);
+  if (!inquiryId) return null;
+
+  return args.rows.find((row) => row.id === inquiryId) || null;
 }
 
 export async function handleEventQuoteEngineReply(args: {
@@ -872,8 +1088,17 @@ export async function handleEventQuoteEngineReply(args: {
   restaurantId?: string | null;
   tenantDepartments?: TenantDepartmentLike[] | null;
   tenantAreas?: TenantAreaLike[] | null;
+  activeFlowData?: Record<string, unknown> | null;
 }): Promise<EventQuoteEngineReply | null> {
-  if (!shouldHandleEventQuoteEngine(args.message)) return null;
+  if (
+    !shouldHandleEventQuoteEngine(args.message) &&
+    !messageSelectsActiveEventQuoteCandidate({
+      message: args.message,
+      activeFlowData: args.activeFlowData,
+    })
+  ) {
+    return null;
+  }
 
   const restaurantId = compactText(args.restaurantId, 120);
   if (!restaurantId || !isUuid(restaurantId)) {
@@ -941,12 +1166,22 @@ export async function handleEventQuoteEngineReply(args: {
     ]);
     const terms = searchTerms(args.message);
     const overview = wantsOverview(args.message);
-    const selected = overview ? null : pickBestInquiry(rows, terms);
+    const selectedFromActiveChoice = activeFlowCandidateSelection({
+      message: args.message,
+      activeFlowData: args.activeFlowData,
+      rows,
+    });
+    const selected = overview ? null : selectedFromActiveChoice || pickBestInquiry(rows, terms);
 
     if (!selected) {
       const answer = overview || !terms.length
         ? buildOverviewAnswer(rows)
         : buildTargetSelectionAnswer(rows, terms);
+      const candidateRows = matchingInquiries(rows, terms);
+      const choices = (candidateRows.length ? candidateRows : rows).slice(0, 6);
+      const candidateInquiries = choices.map((row, index) =>
+        candidateFromInquiry(row, index + 1),
+      );
       return {
         answer,
         action: { type: "navigate", target: "/admin/events/inquiries" },
@@ -958,7 +1193,8 @@ export async function handleEventQuoteEngineReply(args: {
             mode: overview || !terms.length ? "overview" : "needs_target",
             openCount: rows.length,
             searchTerms: terms,
-            candidateCount: matchingInquiries(rows, terms).length,
+            candidateCount: candidateRows.length,
+            candidateInquiries,
             memoryHintsCount: memoryHints.length,
             writeApplied: false,
             externalSendApplied: false,

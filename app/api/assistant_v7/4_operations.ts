@@ -4626,6 +4626,7 @@ export async function runAssistantOperatorV7(
     message: normalizedUserMessage,
     db: getDbClientOrNull(),
     restaurantId: effective.restaurantId ?? null,
+    activeFlowData: activeOperatingContextData,
   });
 
   if (eventQuoteEngineReply) {

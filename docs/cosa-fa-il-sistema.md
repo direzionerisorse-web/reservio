@@ -665,8 +665,10 @@ Regole importanti:
 - Nora deve preparare e spiegare, non inviare o pubblicare senza conferma.
 - Nora puo leggere le richieste evento aperte del ristorante e preparare un pacchetto preventivo con dati cliente, data, orario, persone, richiesta, campi mancanti e bozza messaggio cliente;
 - se piu richieste evento somigliano alla frase del ristoratore, Nora non sceglie a caso: mostra le candidate e chiede quale usare;
+- quando Nora mostra piu candidate, il ristoratore puo rispondere anche con "la prima" o "la seconda": Nora rilegge le richieste del locale e lavora solo sulla candidata scelta;
 - se piu menu evento combaciano con la richiesta, Nora chiede quale usare prima di aprire la bozza preventivo;
 - Nora puo preparare testi cliente, email, WhatsApp, interni e stampabili da un menu evento salvato, ma non li invia fuori WePAX;
+- nel pacchetto preventivo Nora indica anche priorita operativa, richiesta ferma o aggiornata di recente, campi da verificare e prossime mosse consigliate;
 - nel pacchetto preventivo Nora puo includere poche memorie operative gia salvate sul tenant, per esempio follow-up, preparazione evento, ordine interno o attenzioni menu/prezzo, ma solo come promemoria morbidi;
 - prepara anche una bozza interna di ordine di servizio collegata al preventivo, usando reparti reali del tenant e l'area richiesta quando disponibile;
 - la bozza messaggio cliente non viene inviata automaticamente;
