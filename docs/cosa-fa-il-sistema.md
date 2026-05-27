@@ -246,6 +246,7 @@ Il Registro Telefonate serve a controllare chiamate, trascrizioni e richieste ar
 Cosa puo fare il ristoratore:
 - aprire il Registro Telefonate dalla dashboard admin;
 - vedere elenco chiamate con nome o numero, orario, durata, intento rilevato e stato di revisione;
+- ricevere chiamate di prova da un telefono Android collegato come ponte passivo;
 - filtrare per testo, stato, tipo richiesta e periodo;
 - aprire il dettaglio della chiamata;
 - leggere il suggerimento contestuale di Nora e la prossima mossa consigliata;
@@ -263,6 +264,7 @@ Cosa puo chiedere a Nora:
 
 Regole importanti:
 - il Registro Telefonate non crea automaticamente clienti, prenotazioni o eventi;
+- il ponte Android registra solo gli eventi chiamata di test: non risponde al telefono, non legge SMS e non gestisce SPID/CIE;
 - i collegamenti e gli stati sono controlli interni del ristoratore;
 - ignorare una telefonata richiede un motivo;
 - chiudere come risolta una telefonata senza collegamenti richiede una nota;

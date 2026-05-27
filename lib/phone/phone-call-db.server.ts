@@ -55,6 +55,8 @@ export async function upsertPhoneCallFromWebhook(data: {
   recording_status: string;
   consent_notice_played: boolean;
   consent_notice_text: string | null;
+  detected_intent?: PhoneCallIntent;
+  transcript_summary?: string | null;
 }): Promise<{ id: string; created: boolean }> {
   assertRestaurantId(data.restaurant_id);
   if (!data.provider_call_id) {
@@ -90,6 +92,10 @@ export async function upsertPhoneCallFromWebhook(data: {
         recording_status: data.recording_status,
         consent_notice_played: data.consent_notice_played,
         consent_notice_text: data.consent_notice_text,
+        ...(data.detected_intent ? { detected_intent: data.detected_intent } : {}),
+        ...(data.transcript_summary !== undefined
+          ? { transcript_summary: data.transcript_summary }
+          : {}),
       })
       .eq("id", existing.id)
       .eq("restaurant_id", data.restaurant_id);
@@ -103,8 +109,9 @@ export async function upsertPhoneCallFromWebhook(data: {
     .insert({
       ...data,
       transcription_status: "pending",
-      detected_intent: "unknown",
+      detected_intent: data.detected_intent ?? "unknown",
       extracted_data: {},
+      transcript_summary: data.transcript_summary ?? null,
       review_status: "to_review",
     })
     .select("id")

@@ -185,3 +185,12 @@ Comandi di verifica consigliati prima del push:
 - Vincoli rispettati: la UI non invia `restaurant_id`, non espone `recording_external_url`, non crea clienti/prenotazioni/eventi, non invia messaggi e non introduce Nora Phone Receptionist. Il backend continua a ricavare tenant e permessi dalla sessione, filtrando per `restaurant_id` e fallendo chiuso. `Ignorata` richiede motivo; `Risolta` senza collegamenti richiede nota; `Collegata` richiede un collegamento reale gia presente.
 - Responsive: desktop split-view con dettaglio a destra; mobile lista principale e dettaglio full-screen con sezioni espandibili e action bar sticky.
 - Prossimo passo naturale: prova runtime con sessione reale e dati chiamata; poi Event Quote polish runtime o collegamenti manuali piu ricchi nel Registro Telefonate.
+
+## Android Bridge passivo
+- Step chiuso localmente: `N.phone.bridge.android-test.1`.
+- Obiettivo: usare temporaneamente uno smartphone Android con SIM reale per popolare il Registro Telefonate con eventi chiamata, senza registrazione audio, senza risposta automatica Nora e senza toccare SMS/SPID/CIE.
+- File applicati: `app/api/phone/android-bridge/call-ended/route.ts`, `lib/phone/phone-android-bridge.server.ts`.
+- Configurazione: il telefono manda un token dedicato via `Authorization: Bearer ...` o `x-android-bridge-token`; WePAX risolve `restaurant_id` lato server tramite `PHONE_ANDROID_BRIDGE_TOKEN` + `PHONE_ANDROID_BRIDGE_RESTAURANT_ID` oppure `PHONE_ANDROID_BRIDGE_DEVICES`. Il payload Android non deve contenere `restaurant_id`.
+- Payload minimo previsto: `device_id`, `call_type` (`incoming`, `outgoing`, `missed`, `rejected`), `phone_number`, `started_at`, `ended_at`, `duration_seconds`, `call_log_id`, `caller_name`.
+- Scrittura: il bridge salva su `phone_call_audits` come provider `manual`, con `provider_call_id` stabile `android:<device_id>:...`, `review_status='to_review'`, `detected_intent='missed_call'` per perse/rifiutate e `unknown` per ricevute/uscite. Registra audit event `android_bridge_call_inserted/updated`.
+- Vincoli: nessun audio, nessun URL esterno, nessuna trascrizione automatica, nessuna creazione/modifica cliente/prenotazione/evento, nessun `restaurant_id` dal client, fail-closed se token/config/payload non sono validi.

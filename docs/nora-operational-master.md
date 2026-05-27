@@ -163,6 +163,9 @@
 - Step chiuso localmente telefono: `N.phone.ui.register.v1`.
 - Stato: UI Registro Telefonate aggiunta, in attesa di controlli utente e push.
 - Chiusura locale: nuova pagina `app/admin/phone-calls/page.tsx` raggiungibile dalla dashboard admin. Usa le API admin esistenti, non passa `restaurant_id` dal client, mostra elenco/filtri rapidi/dettaglio/audio firmato/box Nora/azioni consigliate/trascrizione/dati rilevati/timeline audit tenant-scoped e consente solo revisione manuale dello stato chiamata. Mobile: lista principale e dettaglio full-screen con action bar sticky. Non crea automaticamente clienti, prenotazioni o eventi e non introduce runtime Nora telefonico. `Ignorata` richiede motivo; `Risolta` senza collegamento richiede nota; `Collegata` richiede collegamento reale.
+- Step chiuso localmente telefono: `N.phone.bridge.android-test.1`.
+- Stato: bridge Android passivo aggiunto per test con SIM reale prima della scelta numero/provider definitiva.
+- Chiusura locale: nuova route `app/api/phone/android-bridge/call-ended/route.ts` e helper `phone-android-bridge.server.ts`. Il telefono manda solo token dedicato e dati chiamata; WePAX risolve `restaurant_id` lato server da env, salva eventi chiamata senza audio/trascrizione, registra audit `android_bridge_call_inserted/updated`, usa provider `manual`, marca perse/rifiutate come `missed_call` e lascia tutto `to_review`. Nessuna risposta Nora, nessun SMS/SPID/CIE toccato, nessun `restaurant_id` dal client e nessun automatismo su clienti/prenotazioni/eventi.
 - Prossimo filone consigliato dopo verifica/push: Event Quote polish runtime oppure collegamenti manuali piu ricchi nel Registro Telefonate, senza aprire Nora Phone Receptionist prima di canale/provider/regole reali.
 - Step aperto service orders: `N.nora.service-orders.actor-audit.1`.
 - Stato: aperto.
