@@ -611,8 +611,11 @@ Regole importanti:
 - se il ristoratore continua a parlare di un preventivo, Nora resta su evento, cliente e proposta senza cambiare discorso;
 - Nora deve preparare e spiegare, non inviare o pubblicare senza conferma.
 - Nora puo leggere le richieste evento aperte del ristorante e preparare un pacchetto preventivo con dati cliente, data, orario, persone, richiesta, campi mancanti e bozza messaggio cliente;
+- se piu richieste evento somigliano alla frase del ristoratore, Nora non sceglie a caso: mostra le candidate e chiede quale usare;
+- nel pacchetto preventivo Nora puo includere poche memorie operative gia salvate sul tenant, per esempio follow-up, preparazione evento, ordine interno o attenzioni menu/prezzo, ma solo come promemoria morbidi;
+- prepara anche una bozza interna di ordine di servizio collegata al preventivo, usando reparti reali del tenant e l'area richiesta quando disponibile;
 - la bozza messaggio cliente non viene inviata automaticamente;
-- prezzo finale, disponibilita, menu visibile al cliente, allergeni e invio restano da confermare.
+- prezzo finale, disponibilita, menu visibile al cliente, allergeni, invio e salvataggio dell'ordine di servizio restano da confermare.
 
 ## Staff
 

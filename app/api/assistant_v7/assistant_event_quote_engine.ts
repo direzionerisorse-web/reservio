@@ -27,10 +27,42 @@ type EventInquiryLite = {
   meta: Record<string, unknown> | null;
 };
 
+type EventQuoteMemoryHint = {
+  kind: string | null;
+  title: string;
+  summary: string | null;
+  theme: "event_preparation" | "followup" | "service_order" | "menu_guardrail";
+};
+
+type TenantDepartmentLike = {
+  id?: string | null;
+  key?: string | null;
+  label?: string | null;
+  name?: string | null;
+} | null;
+
+type TenantAreaLike = {
+  id?: string | null;
+  key?: string | null;
+  label?: string | null;
+  name?: string | null;
+} | null;
+
 const EVENT_INQUIRY_SELECT =
   "id,restaurant_id,event_id,full_name,phone,email,adults,children,guests_total,preferred_date,preferred_time,message,status,source,created_at,updated_at,meta";
 
+const EVENT_MEMORY_SELECT =
+  "kind,title,summary,details,evidence,created_at,service_date,category";
+
 const OPEN_QUOTE_STATUSES = ["new", "contacted"];
+const EVENT_MEMORY_KINDS = [
+  "event_inquiry_confirmed",
+  "nora_persistent_operational_decision",
+  "nora_operational_reminder",
+  "nora_local_preference",
+  "nora_procedure_preference",
+  "handover_note",
+];
 
 function compactText(value: unknown, max = 700) {
   return String(value || "")
@@ -182,6 +214,96 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
+function stringifyForSearch(value: unknown) {
+  if (value == null) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return "";
+  }
+}
+
+function simpleHash(value: string) {
+  let hash = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
+  }
+  return hash.toString(36);
+}
+
+function keyFromLabel(value: unknown) {
+  return normalizeText(value)
+    .replace(/[^a-z0-9]+/gi, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60);
+}
+
+function getLocalISODate() {
+  const d = new Date();
+  const tzOffsetMs = d.getTimezoneOffset() * 60_000;
+  const local = new Date(d.getTime() - tzOffsetMs);
+  return local.toISOString().slice(0, 10);
+}
+
+function serviceDateForInquiry(row: EventInquiryLite) {
+  const raw = compactText(row.preferred_date, 30);
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : getLocalISODate();
+}
+
+function normalizeTenantDepartments(departments?: TenantDepartmentLike[] | null) {
+  if (!Array.isArray(departments)) return [];
+  return departments
+    .map((dept) => {
+      if (!dept) return null;
+      const label = compactText(dept.label || dept.name, 80);
+      if (!label) return null;
+      return {
+        id: compactText(dept.id, 120) || null,
+        key: compactText(dept.key, 60) || keyFromLabel(label) || "reparto",
+        label,
+      };
+    })
+    .filter((dept): dept is { id: string | null; key: string; label: string } => Boolean(dept));
+}
+
+function normalizeTenantAreas(areas?: TenantAreaLike[] | null) {
+  if (!Array.isArray(areas)) return [];
+  return areas
+    .map((area) => {
+      if (!area) return null;
+      const label = compactText(area.label || area.name, 80);
+      if (!label) return null;
+      return {
+        id: compactText(area.id, 120) || null,
+        key: compactText(area.key, 60) || keyFromLabel(label) || "area",
+        label,
+      };
+    })
+    .filter((area): area is { id: string | null; key: string; label: string } => Boolean(area));
+}
+
+function serviceOrderDepartmentsForQuote(departments?: TenantDepartmentLike[] | null) {
+  const normalized = normalizeTenantDepartments(departments);
+  return normalized.length
+    ? normalized
+    : [{ id: null, key: "generale", label: "Generale" }];
+}
+
+function serviceOrderAreasForQuote(row: EventInquiryLite, areas?: TenantAreaLike[] | null) {
+  const label = areaLabel(row);
+  if (!label) return [];
+  const normalized = normalizeTenantAreas(areas);
+  const labelKey = normalizeText(label);
+  const matched = normalized.find((area) => {
+    const areaKey = normalizeText(area.label);
+    return areaKey === labelKey || areaKey.includes(labelKey) || labelKey.includes(areaKey);
+  });
+  if (matched) return [matched];
+  return [{ id: null, key: keyFromLabel(label) || "area_evento", label }];
+}
+
 function normalizeInquiry(row: Record<string, unknown>): EventInquiryLite | null {
   const id = compactText(row.id, 120);
   const restaurantId = compactText(row.restaurant_id, 120);
@@ -323,6 +445,138 @@ function buildCustomerDraft(row: EventInquiryLite) {
   return lines.join("\n");
 }
 
+function classifyMemoryTheme(text: string): EventQuoteMemoryHint["theme"] | null {
+  if (/\b(ordine di servizio|reparto|staff|sala|cucina|consegna)\b/u.test(text)) {
+    return "service_order";
+  }
+  if (/\b(menu|allergen|prezzo|food cost|margine|listino)\b/u.test(text)) {
+    return "menu_guardrail";
+  }
+  if (/\b(follow up|follow-up|richiam|ricontroll|promemoria|da seguire)\b/u.test(text)) {
+    return "followup";
+  }
+  if (/\b(evento|eventi|preventiv|banchetto|cerimonia|festa|compleanno|richiesta evento)\b/u.test(text)) {
+    return "event_preparation";
+  }
+  return null;
+}
+
+function normalizeMemoryHint(row: Record<string, unknown>): EventQuoteMemoryHint | null {
+  const title = compactText(row.title, 160);
+  const summary = compactText(row.summary || row.details, 260) || null;
+  const kind = compactText(row.kind, 80) || null;
+  const text = normalizeText([
+    row.kind,
+    row.category,
+    row.title,
+    row.summary,
+    row.details,
+    stringifyForSearch(row.evidence),
+  ].join(" "));
+  const theme = classifyMemoryTheme(text);
+
+  if (!theme || (!title && !summary)) return null;
+
+  return {
+    kind,
+    title: title || summary || "Memoria evento",
+    summary,
+    theme,
+  };
+}
+
+function memoryHintLine(hint: EventQuoteMemoryHint) {
+  const label =
+    hint.theme === "service_order"
+      ? "ordine interno"
+      : hint.theme === "menu_guardrail"
+        ? "menu/prezzo"
+        : hint.theme === "followup"
+          ? "follow-up"
+          : "preparazione";
+  const text = hint.summary && normalizeText(hint.summary) !== normalizeText(hint.title)
+    ? `${hint.title} - ${hint.summary}`
+    : hint.title;
+  return `- ${label}: ${compactText(text, 180)}`;
+}
+
+function buildServiceOrderPreparedAction(args: {
+  row: EventInquiryLite;
+  memoryHints: EventQuoteMemoryHint[];
+  tenantDepartments?: TenantDepartmentLike[] | null;
+  tenantAreas?: TenantAreaLike[] | null;
+}) {
+  const row = args.row;
+  const serviceDate = serviceDateForInquiry(row);
+  const departments = serviceOrderDepartmentsForQuote(args.tenantDepartments);
+  const areas = serviceOrderAreasForQuote(row, args.tenantAreas);
+  const people = pax(row);
+  const missing = missingFields(row);
+  const memoryLines = args.memoryHints.slice(0, 3).map(memoryHintLine);
+  const sourceMessage = compactText(
+    [
+      "Preparare ordine di servizio interno collegato al pacchetto preventivo evento.",
+      `Cliente: ${row.full_name || "nome da completare"}.`,
+      `Evento: ${eventLabel(row)}.`,
+      `Data e ora: ${fmtDate(row.preferred_date)} alle ${fmtTime(row.preferred_time)}.`,
+      people ? `Persone: ${people}.` : "Persone: da confermare.",
+      areaLabel(row) ? `Area richiesta: ${areaLabel(row)}.` : "",
+      row.message ? `Richiesta cliente: ${row.message}.` : "Richiesta cliente: da completare.",
+      memoryLines.length
+        ? `Memoria operativa da rileggere come promemoria, non come regola: ${memoryLines.join(" ")}`
+        : "",
+      missing.length ? `Campi mancanti prima del preventivo/invio: ${missing.join(", ")}.` : "",
+      "Prezzo finale, disponibilita, menu cliente, allergeni e invio restano da confermare.",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    1600,
+  );
+  const requestId = `nora-event-quote-engine-service-order:${serviceDate}:${simpleHash(
+    [row.id, serviceDate, sourceMessage].join("|"),
+  )}`;
+  const criticalities = Array.from(
+    new Set([
+      "Bozza interna da preventivo evento: salvare solo dopo conferma del ristoratore.",
+      "Prezzo finale, disponibilita, menu cliente, allergeni e invio restano da confermare.",
+      missing.length ? `Dati mancanti: ${missing.join(", ")}.` : "",
+      args.memoryHints.length
+        ? "Memorie operative incluse solo come promemoria morbido, non come regole del locale."
+        : "",
+    ].filter(Boolean)),
+  ).slice(0, 6);
+
+  const message = [
+    `ORDINE DI SERVIZIO DA PREVENTIVO · ${serviceDate}`,
+    "",
+    "ISTRUZIONI PER REPARTI",
+    "",
+    ...departments.flatMap((dept) => [`• ${dept.label}`, sourceMessage, ""]),
+    areas.length ? "AREE / ZONE COINVOLTE" : null,
+    ...areas.map((area) => `- ${area.label}`),
+    areas.length ? "" : null,
+    "CRITICITA DA CONTROLLARE",
+    ...criticalities.map((item) => `- ${item}`),
+    "",
+    "NOTE INTERNE",
+    "Creato da Nora solo se il ristoratore conferma il salvataggio.",
+  ]
+    .filter((line) => line !== null && line !== undefined)
+    .join("\n")
+    .trim();
+
+  return {
+    requestId,
+    serviceDate,
+    title: "Bozza ordine di servizio da preventivo evento",
+    message,
+    departments,
+    areas,
+    criticalities,
+    sourceMessage,
+  };
+}
+
 function inquiryLine(row: EventInquiryLite) {
   const people = pax(row);
   const name = row.full_name || "Cliente senza nome";
@@ -331,10 +585,23 @@ function inquiryLine(row: EventInquiryLite) {
   return `- ${name}: ${eventLabel(row)}, ${when}${people ? `, ${people} persone` : ""} (${status})`;
 }
 
-function buildQuotePacket(row: EventInquiryLite) {
+function buildQuotePacket(args: {
+  row: EventInquiryLite;
+  memoryHints?: EventQuoteMemoryHint[];
+  tenantDepartments?: TenantDepartmentLike[] | null;
+  tenantAreas?: TenantAreaLike[] | null;
+}) {
+  const row = args.row;
+  const memoryHints = args.memoryHints || [];
   const missing = missingFields(row);
   const people = pax(row);
   const serviceDate = row.preferred_date || null;
+  const serviceOrderPreparedAction = buildServiceOrderPreparedAction({
+    row,
+    memoryHints,
+    tenantDepartments: args.tenantDepartments,
+    tenantAreas: args.tenantAreas,
+  });
 
   return {
     inquiryId: row.id,
@@ -354,6 +621,8 @@ function buildQuotePacket(row: EventInquiryLite) {
     },
     draftCustomerMessage: buildCustomerDraft(row),
     missingFields: missing,
+    memoryHints,
+    serviceOrderPreparedAction,
     safeguards: [
       "prezzo finale da confermare",
       "disponibilita data da confermare",
@@ -364,15 +633,25 @@ function buildQuotePacket(row: EventInquiryLite) {
       shouldPrepareAfterQuoteConfirmation: true,
       serviceDate,
       source: "event_quote_engine",
+      preparedActionRequestId: serviceOrderPreparedAction.requestId,
     },
   };
 }
 
-function buildSingleInquiryAnswer(row: EventInquiryLite) {
-  const packet = buildQuotePacket(row);
+function buildSingleInquiryAnswer(args: {
+  row: EventInquiryLite;
+  memoryHints?: EventQuoteMemoryHint[];
+  tenantDepartments?: TenantDepartmentLike[] | null;
+  tenantAreas?: TenantAreaLike[] | null;
+}) {
+  const row = args.row;
+  const memoryHints = args.memoryHints || [];
+  const packet = buildQuotePacket(args);
   const missing = packet.missingFields as string[];
   const people = pax(row);
   const contact = [row.phone, row.email].filter(Boolean).join(" · ");
+  const memoryLines = memoryHints.slice(0, 3).map(memoryHintLine);
+  const serviceOrderPreparedAction = packet.serviceOrderPreparedAction as ReturnType<typeof buildServiceOrderPreparedAction>;
 
   return [
     "Ho preparato il pacchetto preventivo dalla richiesta reale.",
@@ -387,6 +666,9 @@ function buildSingleInquiryAnswer(row: EventInquiryLite) {
     }`,
     areaLabel(row) ? `- Area: ${areaLabel(row)}` : null,
     row.message ? `- Richiesta: ${row.message}` : "- Richiesta: da completare",
+    memoryLines.length ? "" : null,
+    memoryLines.length ? "Memoria operativa utile, da trattare come promemoria e non come regola:" : null,
+    ...memoryLines,
     "",
     "Bozza messaggio cliente, non inviata:",
     buildCustomerDraft(row),
@@ -398,6 +680,13 @@ function buildSingleInquiryAnswer(row: EventInquiryLite) {
     "- eventuale ordine di servizio interno.",
     missing.length ? "" : null,
     missing.length ? `Mi mancano ancora: ${missing.join(", ")}.` : null,
+    "",
+    "Bozza ordine di servizio interna:",
+    `- pronta per ${serviceOrderPreparedAction.departments.map((dept) => dept.label).join(", ")};`,
+    serviceOrderPreparedAction.areas.length
+      ? `- area: ${serviceOrderPreparedAction.areas.map((area) => area.label).join(", ")};`
+      : "- area: da confermare se serve;",
+    '- la salvo negli Ordini di servizio solo se mi confermi dopo questa risposta.',
     "",
     "Ti apro la scheda evento: da li puoi lavorare il preventivo senza inviare nulla automaticamente.",
   ]
@@ -454,6 +743,82 @@ async function readOpenEventInquiries(args: {
     .filter((row): row is EventInquiryLite => Boolean(row));
 }
 
+async function readEventQuoteMemoryHints(args: {
+  db: any;
+  restaurantId: string;
+}): Promise<EventQuoteMemoryHint[]> {
+  const { data, error } = await args.db
+    .from("ops_memory_items")
+    .select(EVENT_MEMORY_SELECT)
+    .eq("restaurant_id", args.restaurantId)
+    .in("kind", EVENT_MEMORY_KINDS)
+    .order("created_at", { ascending: false })
+    .limit(24);
+
+  if (error) {
+    console.warn("[nora event quote engine] memory hints read failed", error.message);
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const hints: EventQuoteMemoryHint[] = [];
+  for (const row of Array.isArray(data) ? data : []) {
+    const hint = normalizeMemoryHint(row as Record<string, unknown>);
+    if (!hint) continue;
+    const key = normalizeText(`${hint.theme} ${hint.title} ${hint.summary || ""}`);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    hints.push(hint);
+    if (hints.length >= 4) break;
+  }
+
+  return hints;
+}
+
+async function readTenantQuoteDepartments(args: {
+  db: any;
+  restaurantId: string;
+  provided?: TenantDepartmentLike[] | null;
+}): Promise<TenantDepartmentLike[]> {
+  if (Array.isArray(args.provided)) return args.provided;
+
+  const { data, error } = await args.db
+    .from("ops_departments")
+    .select("id,name,is_active,sort_order")
+    .eq("restaurant_id", args.restaurantId)
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true })
+    .order("name", { ascending: true });
+
+  if (error || !Array.isArray(data)) return [];
+
+  return data.map((row: Record<string, unknown>) => ({
+    id: compactText(row.id, 120) || null,
+    label: compactText(row.name, 80),
+  })).filter((row) => row.label);
+}
+
+async function readTenantQuoteAreas(args: {
+  db: any;
+  restaurantId: string;
+  provided?: TenantAreaLike[] | null;
+}): Promise<TenantAreaLike[]> {
+  if (Array.isArray(args.provided)) return args.provided;
+
+  const { data, error } = await args.db
+    .from("restaurant_areas")
+    .select("id,name")
+    .eq("restaurant_id", args.restaurantId)
+    .order("name", { ascending: true });
+
+  if (error || !Array.isArray(data)) return [];
+
+  return data.map((row: Record<string, unknown>) => ({
+    id: compactText(row.id, 120) || null,
+    label: compactText(row.name, 80),
+  })).filter((row) => row.label);
+}
+
 function pickBestInquiry(rows: EventInquiryLite[], terms: string[]) {
   const scored = rows
     .map((row) => ({ row, score: scoreInquiry(row, terms) }))
@@ -465,17 +830,48 @@ function pickBestInquiry(rows: EventInquiryLite[], terms: string[]) {
   if (best.score <= 0) return null;
 
   const second = scored[1];
-  if (second && second.score === best.score && best.score < terms.length) {
+  if (second && second.score === best.score) {
     return null;
   }
 
   return best.row;
 }
 
+function matchingInquiries(rows: EventInquiryLite[], terms: string[]) {
+  if (!terms.length) return [];
+  return rows
+    .map((row) => ({ row, score: scoreInquiry(row, terms) }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((item) => item.row);
+}
+
+function buildTargetSelectionAnswer(rows: EventInquiryLite[], terms: string[]) {
+  const matches = matchingInquiries(rows, terms);
+  const choices = (matches.length ? matches : rows).slice(0, 6);
+
+  if (!rows.length) return buildOverviewAnswer(rows);
+
+  return [
+    matches.length
+      ? "Ho trovato piu richieste evento compatibili. Per non preparare il preventivo sulla scheda sbagliata, dimmi quale devo usare."
+      : "Non trovo una richiesta evento aperta con quelle parole. Ti mostro quelle aperte, cosi scegliamo quella giusta.",
+    "",
+    ...choices.map(inquiryLine),
+    rows.length > choices.length ? `- altre ${rows.length - choices.length} richieste nella pagina Eventi` : "",
+    "",
+    "Puoi scrivermi il nome del cliente, telefono, data o qualche parola della richiesta.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 export async function handleEventQuoteEngineReply(args: {
   message: string;
   db: any | null;
   restaurantId?: string | null;
+  tenantDepartments?: TenantDepartmentLike[] | null;
+  tenantAreas?: TenantAreaLike[] | null;
 }): Promise<EventQuoteEngineReply | null> {
   if (!shouldHandleEventQuoteEngine(args.message)) return null;
 
@@ -523,16 +919,34 @@ export async function handleEventQuoteEngineReply(args: {
   }
 
   try {
-    const rows = await readOpenEventInquiries({
-      db: args.db,
-      restaurantId,
-    });
+    const [rows, memoryHints, tenantDepartments, tenantAreas] = await Promise.all([
+      readOpenEventInquiries({
+        db: args.db,
+        restaurantId,
+      }),
+      readEventQuoteMemoryHints({
+        db: args.db,
+        restaurantId,
+      }),
+      readTenantQuoteDepartments({
+        db: args.db,
+        restaurantId,
+        provided: args.tenantDepartments,
+      }),
+      readTenantQuoteAreas({
+        db: args.db,
+        restaurantId,
+        provided: args.tenantAreas,
+      }),
+    ]);
     const terms = searchTerms(args.message);
     const overview = wantsOverview(args.message);
     const selected = overview ? null : pickBestInquiry(rows, terms);
 
     if (!selected) {
-      const answer = buildOverviewAnswer(rows);
+      const answer = overview || !terms.length
+        ? buildOverviewAnswer(rows)
+        : buildTargetSelectionAnswer(rows, terms);
       return {
         answer,
         action: { type: "navigate", target: "/admin/events/inquiries" },
@@ -541,9 +955,11 @@ export async function handleEventQuoteEngineReply(args: {
           operatingContextDomain: "events",
           operatingContextStep: 2,
           eventQuoteEngine: {
-            mode: "overview",
+            mode: overview || !terms.length ? "overview" : "needs_target",
             openCount: rows.length,
             searchTerms: terms,
+            candidateCount: matchingInquiries(rows, terms).length,
+            memoryHintsCount: memoryHints.length,
             writeApplied: false,
             externalSendApplied: false,
           },
@@ -552,25 +968,38 @@ export async function handleEventQuoteEngineReply(args: {
           eventQuoteEngine: {
             attempted: true,
             ok: true,
-            mode: "overview",
+            mode: overview || !terms.length ? "overview" : "needs_target",
             selectedInquiryId: null,
             openCount: rows.length,
             searchTerms: terms,
+            candidateCount: matchingInquiries(rows, terms).length,
+            memoryHintsCount: memoryHints.length,
           },
         },
       };
     }
 
-    const packet = buildQuotePacket(selected);
+    const packet = buildQuotePacket({
+      row: selected,
+      memoryHints,
+      tenantDepartments,
+      tenantAreas,
+    });
     const target = `/admin/events/manage/${encodeURIComponent(selected.id)}`;
 
     return {
-      answer: buildSingleInquiryAnswer(selected),
+      answer: buildSingleInquiryAnswer({
+        row: selected,
+        memoryHints,
+        tenantDepartments,
+        tenantAreas,
+      }),
       action: { type: "navigate", target },
       flowData: {
         topic: "event_quote_engine",
         operatingContextDomain: "events",
         operatingContextStep: 3,
+        serviceOrderPreparedAction: packet.serviceOrderPreparedAction,
         eventQuoteEngine: {
           mode: "quote_packet",
           inquiryId: selected.id,
@@ -586,6 +1015,14 @@ export async function handleEventQuoteEngineReply(args: {
             "ordine di servizio interno",
           ],
         },
+        eventQuoteServiceOrderDraft: {
+          prepared: true,
+          source: "event_quote_engine",
+          saveRequiresConfirmation: true,
+          tenantDepartmentCount: normalizeTenantDepartments(tenantDepartments).length,
+          tenantAreaCount: normalizeTenantAreas(tenantAreas).length,
+          memoryHintsCount: memoryHints.length,
+        },
       },
       meta: {
         eventQuoteEngine: {
@@ -594,6 +1031,8 @@ export async function handleEventQuoteEngineReply(args: {
           mode: "quote_packet",
           selectedInquiryId: selected.id,
           missingFields: packet.missingFields,
+          memoryHintsCount: memoryHints.length,
+          serviceOrderDraftPrepared: true,
           writeApplied: false,
           externalSendApplied: false,
         },
