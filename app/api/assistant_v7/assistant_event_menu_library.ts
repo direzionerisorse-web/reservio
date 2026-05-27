@@ -3,6 +3,7 @@
 // Primo livello: elenco, apertura, riepilogo e creazione base menu dalla chat.
 
 import type { AssistantAction } from "./1_core";
+import { recordEventMenuOperationalMemory } from "@/lib/restaurant-files/event-menu-operational-memory.server";
 
 type EventMenuLibraryRow = {
   id: string;
@@ -45,6 +46,26 @@ type EventMenuLibraryUseIntent = {
   total: number | null;
   hasGuestSignal: boolean;
 };
+
+type EventMenuLibraryMatch =
+  | {
+      status: "matched";
+      menu: EventMenuLibraryMenu;
+      candidates: EventMenuLibraryMenu[];
+      topScore: number;
+    }
+  | {
+      status: "ambiguous";
+      menu: null;
+      candidates: EventMenuLibraryMenu[];
+      topScore: number;
+    }
+  | {
+      status: "not_found";
+      menu: null;
+      candidates: EventMenuLibraryMenu[];
+      topScore: number;
+    };
 
 type EventMenuLibraryReply = {
   answer: string;
@@ -763,6 +784,79 @@ function menuToMeta(
   };
 }
 
+function intentToFlow(intent?: EventMenuLibraryUseIntent | null) {
+  if (!intent) return null;
+  return {
+    adults: intent.adults,
+    children: intent.children,
+    total: intent.total,
+    hasGuestSignal: intent.hasGuestSignal,
+  };
+}
+
+function readUseIntentFromFlow(
+  flowData?: Record<string, unknown> | null,
+): EventMenuLibraryUseIntent | null {
+  const raw = flowData?.selectedMenuUseIntent;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+
+  const record = raw as Record<string, unknown>;
+  const adults =
+    record.adults == null ? null : safeInteger(record.adults, 0);
+  const children =
+    record.children == null ? null : safeInteger(record.children, 0);
+  const total =
+    record.total == null ? null : safeInteger(record.total, 0);
+
+  return {
+    adults,
+    children,
+    total,
+    hasGuestSignal: record.hasGuestSignal === true,
+  };
+}
+
+function buildEventMenuQuoteDraft(args: {
+  menu: EventMenuLibraryMenu;
+  useIntent: EventMenuLibraryUseIntent;
+  builderTarget: string;
+}) {
+  const adults = args.useIntent.adults ?? args.menu.sampleAdults;
+  const children = args.useIntent.children ?? args.menu.sampleChildren;
+  const total = args.useIntent.total ?? adults + children;
+
+  return {
+    source: "restaurant_event_menus",
+    mode: "event_menu_quote_draft",
+    menuId: args.menu.id,
+    menuName: args.menu.name,
+    target: args.menu.target,
+    builderTarget: args.builderTarget,
+    adults,
+    children,
+    total,
+    adultPrice: args.menu.adultPrice,
+    childPrice: args.menu.childPrice,
+    itemCount: args.menu.items.length,
+    writeApplied: false,
+    externalSendApplied: false,
+    saveRequiresConfirmation: true,
+    requiresConfirmation: [
+      "prezzo finale",
+      "disponibilita data",
+      "allergeni/menu cliente",
+      "invio al cliente",
+      "salvataggio preventivo definitivo",
+    ],
+    safeguards: [
+      "bozza builder preparata da menu eventi salvato",
+      "nessun preventivo ufficiale creato",
+      "nessun messaggio cliente inviato",
+      "prezzi e allergeni da confermare",
+    ],
+  };
+}
+
 function detectNumericMenuChoice(message: string): number | null {
   const raw = compactText(message, 20);
   if (!/^\d{1,2}$/.test(raw)) return null;
@@ -771,10 +865,10 @@ function detectNumericMenuChoice(message: string): number | null {
   return Number.isFinite(n) && n >= 1 ? n : null;
 }
 
-function findBestMenu(args: {
+function findMenuMatch(args: {
   menus: EventMenuLibraryMenu[];
   query: string;
-}): EventMenuLibraryMenu | null {
+}): EventMenuLibraryMatch {
   const scored = args.menus
     .map((menu) => ({
       menu,
@@ -783,9 +877,34 @@ function findBestMenu(args: {
     .sort((a, b) => b.score - a.score);
 
   const best = scored[0];
-  if (!best || best.score < 7) return null;
+  if (!best || best.score < 7) {
+    return {
+      status: "not_found",
+      menu: null,
+      candidates: scored.slice(0, 8).map((item) => item.menu),
+      topScore: best?.score ?? 0,
+    };
+  }
 
-  return best.menu;
+  const tied = scored
+    .filter((item) => item.score === best.score)
+    .map((item) => item.menu);
+
+  if (tied.length > 1) {
+    return {
+      status: "ambiguous",
+      menu: null,
+      candidates: tied.slice(0, 8),
+      topScore: best.score,
+    };
+  }
+
+  return {
+    status: "matched",
+    menu: best.menu,
+    candidates: scored.slice(0, 8).map((item) => item.menu),
+    topScore: best.score,
+  };
 }
 
 function buildMenuPageTarget(menu?: EventMenuLibraryMenu | null) {
@@ -837,7 +956,13 @@ function buildMenuUseAnswer(args: {
         "Puoi correggere adulti, bambini e prezzi appena si apre la scheda.",
       ];
 
-  return [buildMenuShortCard(args.menu), "", ...guestLine].join("\n");
+  return [
+    buildMenuShortCard(args.menu),
+    "",
+    ...guestLine,
+    "",
+    "Lo apro come bozza nel builder Eventi: non creo un preventivo ufficiale, non invio nulla al cliente e non considero definitivi prezzo, disponibilita o allergeni finche non li confermi.",
+  ].join("\n");
 }
 
 function buildMenuCreatedAnswer(menu: EventMenuLibraryMenu) {
@@ -891,6 +1016,25 @@ function buildNoMatchAnswer(args: {
     ...available.map((menu, index) => `${index + 1}. **${menu.name}**`),
     "",
     "Puoi scrivermi il nome del menu oppure scegliere il numero.",
+  ].join("\n");
+}
+
+function buildAmbiguousMenuAnswer(args: {
+  query: string;
+  candidates: EventMenuLibraryMenu[];
+}) {
+  return [
+    args.query
+      ? `Ho trovato piu menu compatibili con **${args.query}**.`
+      : "Ho trovato piu menu compatibili.",
+    "Per non preparare il preventivo sulla base sbagliata, scegli quale usare.",
+    "",
+    ...args.candidates.slice(0, 8).map((menu, index) => {
+      const price = menu.adultPrice > 0 ? ` · adulto ${formatEuro(menu.adultPrice)}` : "";
+      return `${index + 1}. **${menu.name}** · ${menu.target}${price}`;
+    }),
+    "",
+    "Rispondimi con il numero del menu giusto.",
   ].join("\n");
 }
 
@@ -1037,12 +1181,50 @@ export async function handleEventMenuLibraryReply(args: {
       previousMode === "use" || previousMode === "review"
         ? previousMode
         : "open";
-    const useIntent = readGuestUseIntent(args.message);
+    const useIntent =
+      mode === "use"
+        ? readUseIntentFromFlow(args.activeFlowData) ??
+          readGuestUseIntent(args.message)
+        : readGuestUseIntent(args.message);
     const target = buildMenuTargetForMode({
       menu: chosen,
       mode,
       useIntent,
     });
+    const eventMenuQuoteDraft =
+      mode === "use"
+        ? buildEventMenuQuoteDraft({
+            menu: chosen,
+            useIntent,
+            builderTarget: target,
+          })
+        : null;
+    const quoteMemory =
+      mode === "use"
+        ? await recordEventMenuOperationalMemory({
+            db: args.db,
+            restaurantId,
+            kind: "event_menu_used_for_quote",
+            title: `Menu usato per bozza preventivo: ${chosen.name}`,
+            summary: `${chosen.name} aperto nel builder Eventi come bozza preventivo.`,
+            details:
+              "Prezzo finale, disponibilita, allergeni, menu cliente e invio restano da confermare.",
+            entityType: "restaurant_event_menu",
+            entityId: chosen.id,
+            entityLabel: chosen.name,
+            source: "nora_event_menu_library",
+            dedupParts: [chosen.id, target, useIntent.total],
+            evidence: {
+              builderTarget: target,
+              adults: useIntent.adults,
+              children: useIntent.children,
+              total: useIntent.total,
+              hasGuestSignal: useIntent.hasGuestSignal,
+            },
+            importance: 3,
+            confidence: 0.74,
+          })
+        : null;
 
     return {
       answer:
@@ -1063,7 +1245,9 @@ export async function handleEventMenuLibraryReply(args: {
         selectedMenuId: chosen.id,
         selectedMenuName: chosen.name,
         selectedMenuMode: mode,
-        selectedMenuUseIntent: useIntent,
+        selectedMenuUseIntent: intentToFlow(useIntent),
+        builderTarget: mode === "use" ? target : undefined,
+        eventMenuQuoteDraft,
         eventMenuCandidates: previousCandidates.map(menuToFlowCandidate),
       },
       meta: {
@@ -1073,6 +1257,8 @@ export async function handleEventMenuLibraryReply(args: {
           choice: numericChoice,
           mode,
           menu: menuToMeta(chosen, mode === "use" ? useIntent : null),
+          eventMenuQuoteDraft,
+          operationalMemory: quoteMemory,
           menus: previousCandidates.map((menu) => menuToMeta(menu)),
         },
       },
@@ -1105,12 +1291,42 @@ export async function handleEventMenuLibraryReply(args: {
     };
   }
 
-  const bestMenu = findBestMenu({
+  const match = findMenuMatch({
     menus,
     query: detected.query,
   });
 
-  if (!bestMenu) {
+  if (match.status === "ambiguous") {
+    return {
+      answer: buildAmbiguousMenuAnswer({
+        query: detected.query,
+        candidates: match.candidates,
+      }),
+      action: { type: "none" },
+      flowData: {
+        topic: "event_menu_library",
+        eventMenuLibraryStep: 1,
+        requestedMenuName: detected.query,
+        availableMenuCount: menus.length,
+        selectedMenuMode: detected.mode,
+        selectedMenuUseIntent: intentToFlow(detected.useIntent),
+        eventMenuCandidates: match.candidates.map(menuToFlowCandidate),
+      },
+      meta: {
+        eventMenuLibrary: {
+          detected: true,
+          status: "ambiguous",
+          requestedMenuName: detected.query,
+          mode: detected.mode,
+          topScore: match.topScore,
+          menuCount: menus.length,
+          menus: match.candidates.map((menu) => menuToMeta(menu)),
+        },
+      },
+    };
+  }
+
+  if (match.status === "not_found") {
     return {
       answer: buildNoMatchAnswer({
         query: detected.query,
@@ -1123,6 +1339,7 @@ export async function handleEventMenuLibraryReply(args: {
         requestedMenuName: detected.query,
         availableMenuCount: menus.length,
         selectedMenuMode: detected.mode,
+        selectedMenuUseIntent: intentToFlow(detected.useIntent),
         eventMenuCandidates: menus.slice(0, 12).map(menuToFlowCandidate),
       },
       meta: {
@@ -1131,11 +1348,14 @@ export async function handleEventMenuLibraryReply(args: {
           status: "not_found",
           requestedMenuName: detected.query,
           menuCount: menus.length,
+          topScore: match.topScore,
           menus: menus.slice(0, 12).map((menu) => menuToMeta(menu)),
         },
       },
     };
   }
+
+  const bestMenu = match.menu;
 
   const selectedMode: "open" | "review" | "use" =
     detected.mode === "use" || detected.mode === "review"
@@ -1147,6 +1367,40 @@ export async function handleEventMenuLibraryReply(args: {
     mode: selectedMode,
     useIntent: detected.useIntent,
   });
+  const eventMenuQuoteDraft =
+    selectedMode === "use"
+      ? buildEventMenuQuoteDraft({
+          menu: bestMenu,
+          useIntent: detected.useIntent,
+          builderTarget: target,
+        })
+      : null;
+  const quoteMemory =
+    selectedMode === "use"
+      ? await recordEventMenuOperationalMemory({
+          db: args.db,
+          restaurantId,
+          kind: "event_menu_used_for_quote",
+          title: `Menu usato per bozza preventivo: ${bestMenu.name}`,
+          summary: `${bestMenu.name} aperto nel builder Eventi come bozza preventivo.`,
+          details:
+            "Prezzo finale, disponibilita, allergeni, menu cliente e invio restano da confermare.",
+          entityType: "restaurant_event_menu",
+          entityId: bestMenu.id,
+          entityLabel: bestMenu.name,
+          source: "nora_event_menu_library",
+          dedupParts: [bestMenu.id, target, detected.useIntent.total],
+          evidence: {
+            builderTarget: target,
+            adults: detected.useIntent.adults,
+            children: detected.useIntent.children,
+            total: detected.useIntent.total,
+            hasGuestSignal: detected.useIntent.hasGuestSignal,
+          },
+          importance: 3,
+          confidence: 0.74,
+        })
+      : null;
 
   const nextActionLabel =
     detected.mode === "use"
@@ -1173,7 +1427,9 @@ export async function handleEventMenuLibraryReply(args: {
       selectedMenuId: bestMenu.id,
       selectedMenuName: bestMenu.name,
       selectedMenuMode: selectedMode,
-      selectedMenuUseIntent: detected.useIntent,
+      selectedMenuUseIntent: intentToFlow(detected.useIntent),
+      builderTarget: selectedMode === "use" ? target : undefined,
+      eventMenuQuoteDraft,
       eventMenuCandidates: menus.slice(0, 12).map(menuToFlowCandidate),
     },
     meta: {
@@ -1185,6 +1441,8 @@ export async function handleEventMenuLibraryReply(args: {
           bestMenu,
           selectedMode === "use" ? detected.useIntent : null,
         ),
+        eventMenuQuoteDraft,
+        operationalMemory: quoteMemory,
         menus: menus.slice(0, 12).map((menu) => menuToMeta(menu)),
       },
     },

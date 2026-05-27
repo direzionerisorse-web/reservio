@@ -96,21 +96,21 @@
 - Step aperto File Intelligence: `N.events.files.cleanup_ui.1`.
 - Stato: non iniziato in questo blocco.
 - Criterio di chiusura: UI dry-run/pulizia temporanei scaduti su `/admin/events/files`, solo owner/admin/manager.
-- Step aperto eventi/preventivi: `N.events.menus.import.use_for_quote.1`.
-- Stato: parzialmente coperto da bridge Archivio -> builder eventi, ma non chiuso come uso completo del menu importato per preventivo cliente/event inquiry.
-- Criterio di chiusura: menu importato usabile in modo governato dentro il flusso preventivo/evento, con prezzo/invio/allergeni sempre da confermare.
+- Step chiuso localmente eventi/preventivi: `N.events.menus.import.use_for_quote.1`.
+- Stato: menu evento importato/salvato ora usabile in modo governato per preparare una bozza preventivo nel builder Eventi.
+- Chiusura locale: Nora legge `restaurant_event_menus` filtrato per `restaurant_id`, intercetta le richieste menu-specifiche prima del motore preventivi generico, seleziona il menu solo se il match e univoco, chiede scelta numerica se piu menu sono compatibili, porta nel builder voci/prezzi/coperti e conserva `builderTarget` nel flow per continuare il preventivo senza perdere contesto. La bozza resta non ufficiale: nessun preventivo creato, nessun invio cliente, prezzo/disponibilita/allergeni/menu cliente sempre da confermare.
 - Step chiuso localmente: `N.events.quote.engine.v1`.
 - Stato: controlli del primo blocco passati e push precedente gia fatto; questo polish memoria/target resta nel prossimo push corposo, non come micro-push.
 - Chiusura locale: nuovo `assistant_event_quote_engine.ts`, agganciato in `4_operations.ts`, legge richieste reali da `event_inquiries` filtrate per `restaurant_id` e stati aperti, prepara riepilogo preventivi aperti o pacchetto preventivo per una richiesta riconosciuta, con bozza messaggio cliente non inviata, campi mancanti e conferme obbligatorie. Naviga alla scheda evento o alla lista richieste senza cambiare stati, senza inviare messaggi e senza inventare prezzi/allergeni/disponibilita. Se piu richieste combaciano con la frase del ristoratore, Nora non seleziona arbitrariamente e chiede quale usare.
 - Estensione locale stesso blocco: il pacchetto preventivo legge anche pochi hint da `ops_memory_items`, filtrati per `restaurant_id` e kind governati, per riportare memoria evento/follow-up/ordine interno/menu-prezzo come promemoria morbido. Nessuna memoria viene scritta, nessuna preferenza diventa regola rigida e prezzo/disponibilita/allergeni restano da confermare.
 - Estensione ordine di servizio: quando seleziona una richiesta evento precisa, l'engine prepara anche `serviceOrderPreparedAction` nel flow, con reparti attivi da `ops_departments` e area della richiesta se agganciabile a `restaurant_areas`. Il writer esistente salva solo dopo conferma del ristoratore; nessun invio staff automatico.
 - Vincoli: `restaurant_id` obbligatorio, DB obbligatorio, fail-closed se manca tenant o lettura sicura, nessun preventivo ufficiale creato, nessun invio esterno, nessun cambio `event_inquiries.status`, nessuna creazione automatica cliente/prenotazione/evento.
-- Step aperto eventi/preventivi: `N.events.menus.import.rewrite.1`.
-- Stato: non iniziato in questo blocco.
-- Criterio di chiusura: riscritture cliente/email/WhatsApp/interna/stampabile da menu evento/import, senza invii esterni automatici.
-- Step aperto memoria file/eventi: `N.events.menus.import.memory.1`.
-- Stato: non iniziato in questo blocco.
-- Criterio di chiusura: memoria tenant-safe per import, salvataggi, attach, cleanup, uso per quote e preferenze di riscrittura, senza dati cliente inutili.
+- Step chiuso localmente eventi/preventivi: `N.events.menus.import.rewrite.1`.
+- Stato: Nora puo preparare riscritture governate da menu evento importati/salvati.
+- Chiusura locale: nuovo gestore deterministico `assistant_event_menu_rewrite.ts`, agganciato prima della libreria menu nel router operativo. Legge solo `restaurant_event_menus` filtrata per `restaurant_id`, usa il menu gia selezionato nel flow o cerca per nome, chiede scelta numerica se piu menu combaciano e prepara versioni cliente, email, WhatsApp, interna/staff e stampabile. Non invia WhatsApp/email, non crea preventivi ufficiali, non conferma prezzo/disponibilita/allergeni e non salva testi come definitivi.
+- Step chiuso localmente memoria file/eventi: `N.events.menus.import.memory.1`.
+- Stato: memoria operativa soft-fail e tenant-safe aggiunta alla pipeline Menu Eventi/Menu del Locale.
+- Chiusura locale: nuova migration `20260527120000_ops_memory_event_menu_file_kinds.sql` estende `ops_memory_items_kind_check` ai kind file/menu; nuovo helper `event-menu-operational-memory.server.ts` scrive in `ops_memory_items` con `restaurant_id`, `visibility=ops`, dedup stabile, redazione bassa, fonte/evidenza e senza bloccare il flusso se la memoria non e disponibile. Coperti import Menu Eventi, import Menu del Locale, salvataggio Menu Eventi, salvataggio Menu del Locale, uso menu per bozza preventivo, preferenze di riscrittura, Excel multi-menu, attach file e cleanup temporanei. Nessun dato cliente inutile, nessuna promessa visibile di memoria al ristoratore.
 - Step chiuso e pushato: `N.nora.voice.human_cleanup.1`.
 - Stato: controlli locali passati e push confermato.
 - Chiusura locale: nuovo guardiano finale `assistant_nora_final_voice_guard.ts`, agganciato in `buildReply` per coprire risposte modello, fallback e ritorni deterministici anticipati. Ripulisce aperture da chatbot, frasi di chiusura generiche e parole interne gia mappate dal visible language guard, senza cambiare dati, azioni o promesse operative.
@@ -298,9 +298,9 @@
 - Priorita 1 `N.menu.local.public.actions.1`: API admin check/ready/publish/pause/token con checklist bloccanti/avvisi.
 - Priorita 2 `N.events.files.cleanup_job.1`: creare job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, con `New-Item -ItemType File -Force .\app\api\jobs\restaurant-files\cleanup\route.ts`; batch piccolo, solo temporary scaduti, non tocca attached/archived, report finale.
 - Priorita 3 `N.events.files.cleanup_ui.1`: aggiungere UI dryRun/pulizia temporanei scaduti su `/admin/events/files`, solo owner/admin/manager.
-- Priorita 4 `N.events.menus.import.use_for_quote.1`: usare menu importato per preventivo cliente/event inquiry.
-- Priorita 5 `N.events.menus.import.rewrite.1`: riscrittura cliente/email/WhatsApp/interna/stampabile.
-- Priorita 6 `N.events.menus.import.memory.1`: memoria operativa tenant-safe per `event_menu_imported`, `event_menu_saved`, `event_menu_used_for_quote`, `event_menu_missing_fields`, `event_menu_rewrite_preference`, `event_menu_excel_imported`, `event_file_attached`, `event_file_cleanup_done`, `restaurant_menu_imported`, `restaurant_menu_saved`.
+- Priorita 4 `N.events.menus.import.use_for_quote.1`: chiusa localmente; usare menu importato/salvato per bozza preventivo cliente/event inquiry.
+- Priorita 5 `N.events.menus.import.rewrite.1`: chiusa localmente; riscrittura cliente/email/WhatsApp/interna/stampabile da menu evento importato/salvato, senza invii esterni automatici.
+- Priorita 6 `N.events.menus.import.memory.1`: chiusa localmente; memoria operativa tenant-safe per `event_menu_imported`, `event_menu_saved`, `event_menu_used_for_quote`, `event_menu_missing_fields`, `event_menu_rewrite_preference`, `event_menu_excel_imported`, `event_file_attached`, `event_file_cleanup_done`, `restaurant_menu_imported`, `restaurant_menu_saved`.
 
 ## Nora Intent Routing - Da Verificare e Correggere
 - `N.nora.director.do-first-routing.1` avviato sugli Ordini di servizio: quando l'utente scrive "voglio fare un ordine di servizio", "crea un ordine di servizio", "fammi un ordine di servizio" o frasi simili, Nora non deve finire nel layer Groq con un briefing lungo e ragionato.

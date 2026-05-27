@@ -158,7 +158,7 @@ function buildActionPresentation(args: {
       return {
         label: "Usa per un preventivo",
         subtitle:
-          "Porta questa bozza nel builder e prepara una proposta economica.",
+          "Porta questa bozza nel builder: prezzo, allergeni e invio restano da confermare.",
         badge: "Preventivo",
         actionLabel: "Usa",
         quickReply: `usa "${name}" per un preventivo evento`,

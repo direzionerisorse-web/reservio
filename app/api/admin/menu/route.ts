@@ -11,6 +11,7 @@ import {
   type RestaurantMenuDbRow,
 } from "@/lib/restaurant-menu/restaurant-menu-normalize";
 import { inferReorderCandidatesFromMenu } from "@/lib/reorders/menu-reorder-candidates";
+import { recordEventMenuOperationalMemory } from "@/lib/restaurant-files/event-menu-operational-memory.server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const runtime = "nodejs";
@@ -480,6 +481,32 @@ export async function POST(req: NextRequest) {
       userId,
       payload,
     });
+    const operationalMemory = menuId
+      ? null
+      : await recordEventMenuOperationalMemory({
+          db: supabase,
+          restaurantId,
+          kind: "restaurant_menu_saved",
+          title: `Carta del locale salvata: ${menu.name}`,
+          summary: `${menu.sections.length} sezione/i salvate nel Menu del Locale.`,
+          details:
+            "Carta salvata come bozza interna del locale; pubblicazione, prezzi finali e allergeni restano da confermare nei flussi dedicati.",
+          entityType: "restaurant_menu",
+          entityId: menu.id,
+          entityLabel: menu.name,
+          source: "restaurant_menu_save",
+          dedupParts: [menu.id, menu.updatedAt || "created"],
+          evidence: {
+            kind: menu.kind,
+            status: menu.status,
+            sectionCount: menu.sections.length,
+            sourceFileId: menu.sourceFileId || null,
+            attachedFile: Boolean(attachedFile),
+            reorderCandidateCount: reorderCandidates.count,
+          },
+          importance: 3,
+          confidence: 0.78,
+        });
 
     return NextResponse.json(
       {
@@ -487,6 +514,7 @@ export async function POST(req: NextRequest) {
         menu,
         attachedFile,
         reorderCandidates,
+        operationalMemory,
       },
       {
         headers: {

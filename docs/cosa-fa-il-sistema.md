@@ -568,17 +568,29 @@ Il sistema mantiene separati Menu del Locale, Menu Eventi e preventivi.
 Cosa puo fare:
 - usare l'Archivio piatti come base per preparare una bozza evento;
 - portare voci selezionate nel builder Eventi;
+- usare un menu evento importato o salvato come base per una bozza preventivo;
+- preparare versioni cliente, email, WhatsApp, interne o stampabili partendo da un menu evento salvato;
 - mantenere note di controllo su prezzo, servizio, allergeni e condizioni;
+- mantenere una traccia operativa interna di import, salvataggi, allegati, uso per preventivo e riscritture, utile a Nora per non perdere il contesto del lavoro;
 - evitare che una carta pubblica del locale diventi automaticamente un menu evento.
 
 Cosa puo chiedere a Nora:
 - "Nora, prepara una base per un menu evento partendo dall'Archivio piatti";
 - "Nora, usa le pizze come base per una proposta evento";
 - "Nora, cerca i dessert in Archivio per un preventivo".
+- "Nora, usa il menu Battesimo per un preventivo da 40 persone";
+- "Nora, che menu eventi posso usare per questo preventivo?";
+- "Nora, riscrivi il menu Battesimo per il cliente";
+- "Nora, prepara la versione WhatsApp di questo menu evento";
+- "Nora, fammelo in versione interna per sala e cucina";
 
 Regole importanti:
 - Nora prepara una base, non crea un preventivo definitivo;
 - il ristoratore controlla prezzi, quantita, servizio e condizioni;
+- se piu menu eventi possono essere quello giusto, Nora chiede quale usare invece di sceglierne uno a caso;
+- quando usa un menu importato per un preventivo, apre una bozza nel builder e non invia nulla al cliente;
+- quando prepara una versione WhatsApp o email, il testo e solo pronto da copiare o rifinire: non viene inviato automaticamente;
+- la traccia operativa e interna al locale e non sostituisce conferme su prezzi, allergeni, disponibilita o invii;
 - nessuna bozza evento diventa visibile al cliente senza conferma.
 
 ## Eventi
@@ -592,6 +604,8 @@ Cosa puo fare il ristoratore:
 - lavorare su menu evento;
 - importare file e listini evento;
 - preparare basi menu nel builder;
+- usare un menu evento importato o salvato come partenza per un preventivo;
+- trasformare un menu evento salvato in testo cliente, email, WhatsApp, traccia interna o versione stampabile;
 - stampare o consultare menu evento;
 - tenere separati eventi, preventivi e carta pubblica del locale.
 
@@ -603,6 +617,9 @@ Cosa puo chiedere a Nora:
 - "Nora, mi dai una mano a mandare un preventivo?";
 - "Nora, che preventivi evento ho aperti?";
 - "Nora, preparami il preventivo per William";
+- "Nora, usa questo menu evento per il preventivo";
+- "Nora, riscrivi questo menu evento in versione email";
+- "Nora, prepara una versione stampabile del menu evento";
 - "Nora, da cosa parto sui preventivi?";
 
 Regole importanti:
@@ -612,6 +629,8 @@ Regole importanti:
 - Nora deve preparare e spiegare, non inviare o pubblicare senza conferma.
 - Nora puo leggere le richieste evento aperte del ristorante e preparare un pacchetto preventivo con dati cliente, data, orario, persone, richiesta, campi mancanti e bozza messaggio cliente;
 - se piu richieste evento somigliano alla frase del ristoratore, Nora non sceglie a caso: mostra le candidate e chiede quale usare;
+- se piu menu evento combaciano con la richiesta, Nora chiede quale usare prima di aprire la bozza preventivo;
+- Nora puo preparare testi cliente, email, WhatsApp, interni e stampabili da un menu evento salvato, ma non li invia fuori WePAX;
 - nel pacchetto preventivo Nora puo includere poche memorie operative gia salvate sul tenant, per esempio follow-up, preparazione evento, ordine interno o attenzioni menu/prezzo, ma solo come promemoria morbidi;
 - prepara anche una bozza interna di ordine di servizio collegata al preventivo, usando reparti reali del tenant e l'area richiesta quando disponibile;
 - la bozza messaggio cliente non viene inviata automaticamente;

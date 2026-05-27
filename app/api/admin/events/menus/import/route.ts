@@ -10,6 +10,7 @@ import { extractEventMenuDraft } from "@/lib/restaurant-files/extract-event-menu
 import { normalizeRestaurantExcel } from "@/lib/restaurant-files/normalize-restaurant-excel.server";
 import { parseRestaurantFile } from "@/lib/restaurant-files/parse-restaurant-file.server";
 import { splitExcelEventMenus } from "@/lib/restaurant-files/split-excel-event-menus.server";
+import { recordEventMenuOperationalMemory } from "@/lib/restaurant-files/event-menu-operational-memory.server";
 
 import { buildEventMenuImportMeta } from "@/app/api/assistant_v7/assistant_event_menu_import_choice_cards";
 import { buildEventMenuReviewPageChoiceMeta } from "@/app/api/assistant_v7/assistant_event_menu_review_page_choice_card";
@@ -380,6 +381,43 @@ function normalizeTone(value: unknown): "balanced" | "premium" | "practical" {
   return "balanced";
 }
 
+function normalizeForDestination(value: unknown) {
+  return safeText(value, 1600)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function getReviewDestination(args: {
+  classification: ReturnType<typeof classifyRestaurantDocument>;
+  draft: ReturnType<typeof extractEventMenuDraft>["draft"];
+  review: ReturnType<typeof buildEventMenuImportReview>;
+}): "event_menus" | "restaurant_menu" {
+  const text = normalizeForDestination(
+    [
+      args.classification.kind,
+      args.classification.suggestedUse,
+      args.draft?.sourceKind,
+      args.draft?.target,
+      args.draft?.notes,
+      args.review.operationalAdvice,
+      ...args.review.missing,
+    ].join(" "),
+  );
+
+  return text.includes("menu del locale") ||
+    text.includes("a la carte") ||
+    text.includes("alla carta") ||
+    text.includes("servizio ristorante") ||
+    text.includes("carta vini") ||
+    text.includes("listino")
+    ? "restaurant_menu"
+    : "event_menus";
+}
+
 export async function POST(req: NextRequest) {
   try {
     const access = await assertMenuImportAccess(req);
@@ -469,6 +507,73 @@ const parsedFile = await parseRestaurantFile({
       tone,
     });
 
+    const memoryDb = supabaseAdmin();
+    const importMemory = await recordEventMenuOperationalMemory({
+      db: memoryDb,
+      restaurantId: access.restaurantId,
+      kind:
+        getReviewDestination({ classification, draft: draftResult.draft, review }) ===
+        "restaurant_menu"
+          ? "restaurant_menu_imported"
+          : "event_menu_imported",
+      title: draftResult.draft?.name
+        ? `Menu importato: ${draftResult.draft.name}`
+        : `File menu importato: ${parsedFile.fileName}`,
+      summary: review.summary || safeText(parsedFile.text, 420) || null,
+      details: review.operationalAdvice || null,
+      entityType: "restaurant_file",
+      entityId: storedFile?.id || null,
+      entityLabel: parsedFile.fileName,
+      source: "event_menu_import",
+      dedupParts: [
+        parsedFile.fileName,
+        classification.kind,
+        draftResult.draft?.name,
+      ],
+      evidence: {
+        classificationKind: classification.kind,
+        classificationConfidence: classification.confidence,
+        importReady: review.ok,
+        sourceFileId: storedFile?.id || null,
+        sourceFileName: parsedFile.fileName,
+        destination: getReviewDestination({
+          classification,
+          draft: draftResult.draft,
+          review,
+        }),
+      },
+      importance: review.ok ? 3 : 2,
+      confidence: review.ok ? 0.74 : 0.52,
+    });
+
+    const missingMemory =
+      draftResult.draft?.missingFields.length
+        ? await recordEventMenuOperationalMemory({
+            db: memoryDb,
+            restaurantId: access.restaurantId,
+            kind: "event_menu_missing_fields",
+            title: `Punti da completare: ${draftResult.draft.name}`,
+            summary: draftResult.draft.missingFields.slice(0, 8).join(", "),
+            details: draftResult.draft.warnings.slice(0, 8).join(" · ") || null,
+            entityType: "restaurant_file",
+            entityId: storedFile?.id || null,
+            entityLabel: draftResult.draft.name,
+            source: "event_menu_import",
+            dedupParts: [
+              parsedFile.fileName,
+              draftResult.draft.name,
+              draftResult.draft.missingFields.join("|"),
+            ],
+            evidence: {
+              sourceFileId: storedFile?.id || null,
+              sourceFileName: parsedFile.fileName,
+              missingFields: draftResult.draft.missingFields.slice(0, 12),
+            },
+            importance: 3,
+            confidence: 0.68,
+          })
+        : null;
+
     const importChoice = buildEventMenuImportMeta({
       review,
       draft: draftResult.draft,
@@ -483,26 +588,51 @@ const parsedFile = await parseRestaurantFile({
           })
         : null;
 
+    const excelMemory =
+      splitResult?.ok && splitResult.candidates.length > 0
+        ? await recordEventMenuOperationalMemory({
+            db: memoryDb,
+            restaurantId: access.restaurantId,
+            kind: "event_menu_excel_imported",
+            title: `Excel menu eventi importato: ${parsedFile.fileName}`,
+            summary: `${splitResult.candidates.length} base/i menu candidate rilevate.`,
+            details: splitResult.answer || null,
+            entityType: "restaurant_file",
+            entityId: storedFile?.id || null,
+            entityLabel: parsedFile.fileName,
+            source: "event_menu_import",
+            dedupParts: [parsedFile.fileName, splitResult.strategy],
+            evidence: {
+              sourceFileId: storedFile?.id || null,
+              sourceFileName: parsedFile.fileName,
+              strategy: splitResult.strategy,
+              candidateCount: splitResult.candidates.length,
+            },
+            importance: 3,
+            confidence: 0.7,
+          })
+        : null;
+
     const shouldOpenLargeReview = shouldBuildLargeReviewPage({
       isExcel,
       splitResult,
     });
 
     const reviewPagePayloadBase =
-  shouldOpenLargeReview && splitResult
-    ? buildEventMenuReviewPagePayload({
-        splitResult,
-        fileName: parsedFile.fileName,
-        preselect: "recommended",
-      })
-    : null;
+      shouldOpenLargeReview && splitResult
+        ? buildEventMenuReviewPagePayload({
+            splitResult,
+            fileName: parsedFile.fileName,
+            preselect: "recommended",
+          })
+        : null;
 
-const reviewPagePayload = reviewPagePayloadBase
-  ? {
-      ...reviewPagePayloadBase,
-      sourceFile: storedFile,
-    }
-  : null;
+    const reviewPagePayload = reviewPagePayloadBase
+      ? {
+          ...reviewPagePayloadBase,
+          sourceFile: storedFile,
+        }
+      : null;
 
     const reviewPageChoice = reviewPagePayload
       ? buildEventMenuReviewPageChoiceMeta({
@@ -527,7 +657,7 @@ const reviewPagePayload = reviewPagePayloadBase
           role: access.role,
         },
         sourceFile: storedFile,
-parsed: summarizeParsedFile(parsedFile),
+        parsed: summarizeParsedFile(parsedFile),
         excel: summarizeExcelResult(excelResult),
         classification,
         draft: draftResult.draft,
@@ -539,6 +669,11 @@ parsed: summarizeParsedFile(parsedFile),
         review,
         choiceCard: importChoice.assistantChoiceCard,
         choiceMeta: importChoice.eventMenuImport,
+        operationalMemory: {
+          import: importMemory,
+          missingFields: missingMemory,
+          excel: excelMemory,
+        },
         split: splitResult
           ? {
               ok: splitResult.ok,

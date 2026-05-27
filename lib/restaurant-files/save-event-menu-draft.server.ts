@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ExtractedEventMenuDraft } from "./extract-event-menu-draft.server";
+import { recordEventMenuOperationalMemory } from "./event-menu-operational-memory.server";
 
 export type SavedEventMenuRow = {
   id: string;
@@ -304,9 +305,34 @@ export async function saveEventMenuDraftToLibrary(
     };
   }
 
+  const menu = normalizeSavedMenu(data as unknown as SavedEventMenuRow);
+  await recordEventMenuOperationalMemory({
+    db: input.db,
+    restaurantId: input.restaurantId,
+    kind: "event_menu_saved",
+    title: `Menu eventi salvato: ${menu.name}`,
+    summary: `${menu.items.length} portata/e salvate per ${menu.target}.`,
+    details: menu.notes || null,
+    entityType: "restaurant_event_menu",
+    entityId: menu.id,
+    entityLabel: menu.name,
+    source: input.source || "nora_import",
+    dedupParts: [menu.id, menu.updatedAt || menu.createdAt || menu.name],
+    evidence: {
+      menuId: menu.id,
+      source: menu.source,
+      itemCount: menu.items.length,
+      adultPrice: menu.adultPrice,
+      childPrice: menu.childPrice,
+      warnings: validation.warnings.slice(0, 8),
+    },
+    importance: validation.warnings.length ? 3 : 2,
+    confidence: 0.78,
+  });
+
   return {
     ok: true,
-    menu: normalizeSavedMenu(data as unknown as SavedEventMenuRow),
+    menu,
     warnings: validation.warnings,
   };
 }

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { recordEventMenuOperationalMemory } from "@/lib/restaurant-files/event-menu-operational-memory.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -257,10 +258,38 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const attachMemory =
+      linkedType === "event_menu" || linkedType === "restaurant_menu"
+        ? await recordEventMenuOperationalMemory({
+            db: supabase,
+            restaurantId: access.restaurantId,
+            kind: "event_file_attached",
+            title:
+              linkedType === "restaurant_menu"
+                ? "File collegato al Menu del Locale"
+                : "File collegato a un menu evento",
+            summary: `File ${fileId} collegato a ${linkedType}.`,
+            entityType: linkedType,
+            entityId: linkedId,
+            entityLabel: linkedType,
+            source: "restaurant_file_attach",
+            dedupParts: [fileId, linkedType, linkedId],
+            evidence: {
+              fileId,
+              linkedType,
+              linkedId,
+              role: access.role,
+            },
+            importance: 2,
+            confidence: 0.74,
+          })
+        : null;
+
     return NextResponse.json(
       {
         ok: true,
         file: data,
+        operationalMemory: attachMemory,
       },
       {
         headers: {

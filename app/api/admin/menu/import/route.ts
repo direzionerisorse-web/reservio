@@ -8,6 +8,7 @@ import { extractEventMenuDraft } from "@/lib/restaurant-files/extract-event-menu
 import { extractRestaurantMenuLineDetailsFromText } from "@/lib/restaurant-files/extract-restaurant-menu-lines.server";
 import { normalizeRestaurantExcel } from "@/lib/restaurant-files/normalize-restaurant-excel.server";
 import { parseRestaurantFile } from "@/lib/restaurant-files/parse-restaurant-file.server";
+import { recordEventMenuOperationalMemory } from "@/lib/restaurant-files/event-menu-operational-memory.server";
 import { splitExcelEventMenus } from "@/lib/restaurant-files/split-excel-event-menus.server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -605,6 +606,38 @@ export async function POST(req: NextRequest) {
     const reviewInstruction = reviewPagePayload
       ? buildReviewInstruction(reviewPagePayload)
       : null;
+    const operationalMemory = await recordEventMenuOperationalMemory({
+      db: supabaseAdmin(),
+      restaurantId: access.restaurantId,
+      kind: "restaurant_menu_imported",
+      title: `Carta del locale importata: ${safeText(parsedFile.fileName || file.name, 160)}`,
+      summary: review.summary || safeText(parsedFile.text, 420) || null,
+      details: review.operationalAdvice || null,
+      entityType: "restaurant_file",
+      entityId: storedFile.id,
+      entityLabel: storedFile.originalFileName,
+      source: "restaurant_menu_import",
+      dedupParts: [
+        storedFile.id,
+        draftResult.draft?.sourceKind || classification.kind,
+        review.ok ? "ready" : "needs_review",
+      ],
+      evidence: {
+        importReady: review.ok && Boolean(reviewPagePayload),
+        destination: "restaurant_menu",
+        classificationKind: classification.kind,
+        draftKind: draftResult.draft?.sourceKind || null,
+        missingFields: draftResult.draft?.missingFields?.slice(0, 12) || [],
+        warnings: [
+          ...parsedFile.warnings,
+          ...classification.warnings,
+          ...draftResult.warnings,
+          ...(excelResult?.warnings ?? []),
+        ].slice(0, 12),
+      },
+      importance: review.ok ? 3 : 2,
+      confidence: review.ok ? 0.72 : 0.52,
+    });
     const status = parsedFile.ok ? 200 : 422;
 
     return NextResponse.json(
@@ -631,6 +664,7 @@ export async function POST(req: NextRequest) {
           error: draftResult.error ?? null,
         },
         review,
+        operationalMemory,
         split: splitResult
           ? {
               ok: splitResult.ok,

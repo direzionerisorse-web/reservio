@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { recordEventMenuOperationalMemory } from "@/lib/restaurant-files/event-menu-operational-memory.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -363,6 +364,38 @@ export async function POST(req: NextRequest) {
 
     const deleted = items.filter((item) => item.action === "deleted").length;
     const failed = items.filter((item) => item.action === "failed").length;
+    const cleanupMemory =
+      deleted > 0
+        ? await recordEventMenuOperationalMemory({
+            db: supabaseAdmin(),
+            restaurantId: access.restaurantId,
+            kind: "event_file_cleanup_done",
+            title: "Pulizia file temporanei eventi completata",
+            summary: `${deleted} file temporanei eliminati, ${failed} non riusciti.`,
+            details: items
+              .filter((item) => item.action === "deleted")
+              .slice(0, 12)
+              .map((item) => item.originalFileName || item.id)
+              .join(", "),
+            entityType: "restaurant_files",
+            entityLabel: "File temporanei eventi",
+            source: "restaurant_files_cleanup",
+            dedupParts: [
+              new Date().toISOString().slice(0, 10),
+              deleted,
+              failed,
+              items.map((item) => item.id).join("|"),
+            ],
+            evidence: {
+              deleted,
+              failed,
+              dryRun: false,
+              itemCount: items.length,
+            },
+            importance: failed > 0 ? 3 : 2,
+            confidence: 0.76,
+          })
+        : null;
 
     return NextResponse.json(
       {
@@ -373,6 +406,7 @@ export async function POST(req: NextRequest) {
         deleted,
         failed,
         items,
+        operationalMemory: cleanupMemory,
       },
       {
         status: failed === 0 ? 200 : 207,
