@@ -11,6 +11,8 @@ type ReminderReply = {
 type PreparedReminder = {
   title: string;
   body: string;
+  displayTitle?: string | null;
+  displayBody?: string | null;
   runAt: string;
   runLabel: string;
   deliveryMode: "in_app";
@@ -34,6 +36,17 @@ function compactText(value: unknown, max = 500) {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, Math.max(0, max));
+}
+
+function titleCaseName(value: string) {
+  return value
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => {
+      if (part.length <= 2 && part === part.toUpperCase()) return part;
+      return `${part.slice(0, 1).toUpperCase()}${part.slice(1).toLowerCase()}`;
+    })
+    .join(" ");
 }
 
 function getAppOrigin() {
@@ -382,6 +395,81 @@ function extractReminderBody(message: string) {
   return body;
 }
 
+function cleanReminderTask(body: string) {
+  return compactText(body, 900)
+    .replace(/^(?:che\s+)?(?:devo|dobbiamo|bisogna|serve)\s+/iu, "")
+    .replace(/^(?:di|a)\s+/iu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractReminderPerson(body: string) {
+  const cleaned = cleanReminderTask(body).toLowerCase();
+  const match = cleaned.match(/\b(?:a|al|alla|per|con)\s+([a-zàèéìòù][\p{L}'-]{1,40})(?:\s|$|[.,;:])/iu);
+  const raw = match?.[1] ? compactText(match[1], 80) : "";
+  if (!raw) return "";
+  const blocked = new Set([
+    "cliente",
+    "clienti",
+    "preventivo",
+    "evento",
+    "riordini",
+    "staff",
+    "domani",
+    "stasera",
+  ]);
+  return blocked.has(raw.toLowerCase()) ? "" : titleCaseName(raw);
+}
+
+function buildReminderDisplay(args: {
+  title: string;
+  body: string;
+  category: string;
+  entityLabel?: string | null;
+}) {
+  const task = cleanReminderTask(args.body);
+  const person = extractReminderPerson(args.body);
+  const lower = normalizeText(`${args.title} ${args.body} ${args.category} ${args.entityLabel || ""}`);
+
+  if (args.category === "events" && lower.includes("preventiv")) {
+    return {
+      title: person ? `Preventivo da mandare a ${person}` : "Preventivo da preparare",
+      body: person
+        ? `Prepara o invia il preventivo per ${person}.`
+        : task
+          ? `${task.slice(0, 1).toUpperCase()}${task.slice(1)}.`
+          : "Riprendi il preventivo e controlla cosa manca prima di inviarlo.",
+    };
+  }
+
+  if (args.category === "events") {
+    return {
+      title: person ? `Evento da seguire: ${person}` : "Evento da seguire",
+      body: task ? `${task.slice(0, 1).toUpperCase()}${task.slice(1)}.` : "Riprendi la richiesta evento.",
+    };
+  }
+
+  if (args.category === "reorders") {
+    return {
+      title: "Riordini da controllare",
+      body: task ? `${task.slice(0, 1).toUpperCase()}${task.slice(1)}.` : "Controlla i riordini aperti.",
+    };
+  }
+
+  if (args.category === "staff") {
+    return {
+      title: "Staff da controllare",
+      body: task ? `${task.slice(0, 1).toUpperCase()}${task.slice(1)}.` : "Controlla squadra, turni o presenze.",
+    };
+  }
+
+  const fallbackTitle = args.entityLabel ? `Promemoria ${args.entityLabel}` : "Promemoria operativo";
+  return {
+    title: fallbackTitle,
+    body: task ? `${task.slice(0, 1).toUpperCase()}${task.slice(1)}.` : compactText(args.body, 900),
+  };
+}
+
 function readPreparedReminder(activeFlowData?: Record<string, unknown> | null) {
   const raw = activeFlowData?.scheduledReminderAction;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -393,10 +481,14 @@ function readPreparedReminder(activeFlowData?: Record<string, unknown> | null) {
   const sourceEntityType = compactText(record.sourceEntityType, 80) || "operational_reminder";
   const category = compactText(record.category, 80) || "operations";
   const entityLabel = compactText(record.entityLabel, 160) || null;
+  const displayTitle = compactText(record.displayTitle, 180) || null;
+  const displayBody = compactText(record.displayBody, 900) || null;
   if (!title || !body || !runAt) return null;
   return {
     title,
     body,
+    displayTitle,
+    displayBody,
     runAt,
     runLabel,
     deliveryMode: "in_app" as const,
@@ -477,10 +569,18 @@ function buildPreparedReminder(message: string): PreparedReminder | null {
   const body = extractReminderBody(message);
   if (body.length < 4) return null;
   const context = classifyScheduledContext(message, body);
+  const display = buildReminderDisplay({
+    title: context.title,
+    body,
+    category: context.category,
+    entityLabel: context.entityLabel,
+  });
 
   return {
     title: context.title,
     body,
+    displayTitle: display.title,
+    displayBody: display.body,
     runAt: when.runAt,
     runLabel: when.runLabel,
     deliveryMode: "in_app",
@@ -1334,6 +1434,8 @@ export async function handleScheduledReminderReply(args: {
           payload: {
             title: pending.title,
             body: pending.body,
+            displayTitle: pending.displayTitle,
+            displayBody: pending.displayBody,
             channel: "in_app",
             category: pending.category,
             entityLabel: pending.entityLabel,
@@ -1367,12 +1469,14 @@ export async function handleScheduledReminderReply(args: {
           "Fatto.",
           "",
           `Ho programmato il promemoria ${pending.runLabel}.`,
-          `Promemoria: ${pending.body}.`,
+          `Promemoria: ${pending.displayTitle || pending.title}.`,
+          pending.displayBody ? pending.displayBody : "",
           "",
           "Canale: interno WePAX.",
+          "Alla scadenza lo trovi anche nel Centro Direzione.",
           deliveryLine,
-        ].join("\n"),
-        action: { type: "none" },
+        ].filter(Boolean).join("\n"),
+        action: { type: "navigate", target: "/admin/director" },
         flowData: {
           topic: "scheduled_reminder",
           operatingContextDomain: "operations",
@@ -1429,10 +1533,11 @@ export async function handleScheduledReminderReply(args: {
           "Hai ragione.",
           "",
           `Correggo il promemoria: ${updated.runLabel}.`,
-          `Cosa: ${updated.body}.`,
+          `Cosa: ${updated.displayTitle || updated.title}.`,
+          updated.displayBody ? updated.displayBody : "",
           "",
           'Scrivi "confermo" e lo salvo.',
-        ].join("\n"),
+        ].filter(Boolean).join("\n"),
         action: { type: "none" },
         flowData: {
           ...(args.activeFlowData || {}),
@@ -1488,7 +1593,8 @@ export async function handleScheduledReminderReply(args: {
       "Preparo il promemoria.",
       "",
       `Quando: ${prepared.runLabel}.`,
-      `Cosa: ${prepared.body}.`,
+      `Cosa: ${prepared.displayTitle || prepared.title}.`,
+      prepared.displayBody ? prepared.displayBody : "",
       prepared.sourceEntityType !== "operational_reminder"
         ? `Tipo: ${prepared.entityLabel || prepared.category}.`
         : "",
@@ -1496,7 +1602,7 @@ export async function handleScheduledReminderReply(args: {
       'Scrivi "confermo" e lo salvo.',
       "",
       "Lo salvo come promemoria interno WePAX. Se QStash e configurato, aggancio il controllo alla scadenza; Telegram parte solo se il ristorante ha il canale collegato.",
-    ].join("\n"),
+    ].filter(Boolean).join("\n"),
     action: { type: "none" },
     flowData: {
       topic: "scheduled_reminder",

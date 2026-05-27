@@ -5,6 +5,7 @@
 import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { DirectorAutoRefresh } from "./DirectorAutoRefresh";
 
 type DirectorCardStatus = "open" | "ack" | "done" | "dismissed" | string;
 
@@ -1211,6 +1212,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
 
   return (
     <div className="min-h-[calc(100vh-0px)] bg-zinc-950 text-white">
+      <DirectorAutoRefresh />
       <div className="mx-auto max-w-7xl px-4 py-6">
         <div className="flex flex-col gap-2">
           <div className="text-xl font-semibold tracking-tight">

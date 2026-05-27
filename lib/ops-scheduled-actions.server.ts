@@ -37,6 +37,14 @@ function safeStr(value: unknown, max = 500) {
   return s.length > max ? s.slice(0, max) : s;
 }
 
+function titleCaseName(value: string) {
+  return value
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1).toLowerCase()}`)
+    .join(" ");
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== "object") return false;
   const proto = Object.getPrototypeOf(value);
@@ -379,6 +387,91 @@ function htmlEscape(value: unknown) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function normalizeReminderText(value: unknown) {
+  return safeStr(value, 1400)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}\s:.,-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function cleanReminderTask(body: string) {
+  return safeStr(body, 900)
+    .replace(/^(?:che\s+)?(?:devo|dobbiamo|bisogna|serve)\s+/iu, "")
+    .replace(/^(?:di|a)\s+/iu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractReminderPerson(body: string) {
+  const cleaned = cleanReminderTask(body).toLowerCase();
+  const match = cleaned.match(/\b(?:a|al|alla|per|con)\s+([a-zàèéìòù][\p{L}'-]{1,40})(?:\s|$|[.,;:])/iu);
+  const raw = match?.[1] ? safeStr(match[1], 80) : "";
+  if (!raw) return "";
+  const blocked = new Set([
+    "cliente",
+    "clienti",
+    "preventivo",
+    "evento",
+    "riordini",
+    "staff",
+    "domani",
+    "stasera",
+  ]);
+  return blocked.has(raw.toLowerCase()) ? "" : titleCaseName(raw);
+}
+
+function buildReminderDisplay(args: {
+  title: string;
+  body: string;
+  category: string;
+  entityLabel?: string | null;
+}) {
+  const explicitTitle = safeStr((args as Record<string, unknown>).title, 180);
+  const task = cleanReminderTask(args.body);
+  const person = extractReminderPerson(args.body);
+  const lower = normalizeReminderText(`${args.title} ${args.body} ${args.category} ${args.entityLabel || ""}`);
+
+  if (args.category === "events" && lower.includes("preventiv")) {
+    return {
+      title: person ? `Preventivo da mandare a ${person}` : "Preventivo da preparare",
+      body: person
+        ? `Prepara o invia il preventivo per ${person}.`
+        : task
+          ? `${task.slice(0, 1).toUpperCase()}${task.slice(1)}.`
+          : "Riprendi il preventivo e controlla cosa manca prima di inviarlo.",
+    };
+  }
+
+  if (args.category === "events") {
+    return {
+      title: person ? `Evento da seguire: ${person}` : "Evento da seguire",
+      body: task ? `${task.slice(0, 1).toUpperCase()}${task.slice(1)}.` : "Riprendi la richiesta evento.",
+    };
+  }
+
+  if (args.category === "reorders") {
+    return {
+      title: "Riordini da controllare",
+      body: task ? `${task.slice(0, 1).toUpperCase()}${task.slice(1)}.` : "Controlla i riordini aperti.",
+    };
+  }
+
+  if (args.category === "staff") {
+    return {
+      title: "Staff da controllare",
+      body: task ? `${task.slice(0, 1).toUpperCase()}${task.slice(1)}.` : "Controlla squadra, turni o presenze.",
+    };
+  }
+
+  return {
+    title: explicitTitle || (args.entityLabel ? `Promemoria ${args.entityLabel}` : "Promemoria operativo"),
+    body: task ? `${task.slice(0, 1).toUpperCase()}${task.slice(1)}.` : safeStr(args.body, 900),
+  };
 }
 
 function readNotifyChannels(value: unknown) {
@@ -834,11 +927,20 @@ async function runReminderCreate(args: {
     throw new Error("invalid_reminder_payload");
   }
 
+  const display = buildReminderDisplay({
+    title: safeStr(payload.displayTitle, 180) || title,
+    body: safeStr(payload.displayBody, 900) || body,
+    category,
+    entityLabel: safeStr(payload.entityLabel, 160) || null,
+  });
+  const visibleTitle = safeStr(payload.displayTitle, 180) || display.title || title;
+  const visibleBody = safeStr(payload.displayBody, 900) || display.body || body;
+
   if (args.dryRun) {
     return {
       dryRun: true,
-      title,
-      body,
+      title: visibleTitle,
+      body: visibleBody,
       dedupKey,
       channel: "in_app",
     };
@@ -871,8 +973,8 @@ async function runReminderCreate(args: {
       scope: "restaurant",
       service_date: isoDateOnly(runAt),
       event_time: runAt,
-      title,
-      summary: body,
+      title: visibleTitle,
+      summary: visibleBody,
       details: body,
       entity_type: sourceEntityType || null,
       entity_id: sourceEntityId || null,
@@ -903,9 +1005,9 @@ async function runReminderCreate(args: {
       channel: "in_app",
       status: "queued",
       priority: Number(payload.priority || 3),
-      title,
-      body,
-      message: body,
+      title: visibleTitle,
+      body: visibleBody,
+      message: visibleBody,
       dedup_key: dedupKey,
       payload: {
         source: "ops_scheduled_actions",
@@ -926,8 +1028,8 @@ async function runReminderCreate(args: {
     db: args.db,
     job: args.job,
     restaurantId,
-    title,
-    body,
+    title: visibleTitle,
+    body: visibleBody,
     category,
     runAt,
     dedupKey,
@@ -951,8 +1053,8 @@ async function runReminderCreate(args: {
   if (telegramTarget.ok && telegramTarget.chatId) {
     const sent = await sendTelegramReminder({
       chatId: telegramTarget.chatId,
-      title,
-      body,
+      title: visibleTitle,
+      body: visibleBody,
       runAt,
     });
 
@@ -963,9 +1065,9 @@ async function runReminderCreate(args: {
         channel: "telegram",
         status: sent.ok ? "sent" : "failed",
         priority: Number(payload.priority || 3),
-        title,
-        body,
-        message: body,
+        title: visibleTitle,
+        body: visibleBody,
+        message: visibleBody,
         card_id: cardId,
         sent_at: sent.ok ? new Date().toISOString() : null,
         error: sent.ok ? null : safeStr(sent.error, 500),
@@ -1002,8 +1104,8 @@ async function runReminderCreate(args: {
       status: "skipped",
       priority: Number(payload.priority || 3),
       title,
-      body,
-      message: body,
+      body: visibleBody,
+      message: visibleBody,
       card_id: cardId,
       error: telegramTarget.reason,
       error_message: telegramTarget.reason,
