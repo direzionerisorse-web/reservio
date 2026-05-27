@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Hourglass,
   ListChecks,
+  PhoneCall,
   Printer,
   Search,
   SlidersHorizontal,
@@ -465,13 +466,22 @@ export default function DashboardStandalone() {
           </div>
         </div>
 
-        <button
-          onClick={() => window.print()}
-          className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold shadow-lg shadow-cyan-500/40 text-sm transition-transform hover:-translate-y-[1px] active:translate-y-0"
-        >
-          <Printer className="w-4 h-4" />
-          Stampa
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => router.push("/admin/phone-calls")}
+            className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 border border-white/15 bg-slate-900/80 hover:bg-slate-800 text-slate-100 font-semibold text-sm transition-transform hover:-translate-y-[1px] active:translate-y-0"
+          >
+            <PhoneCall className="w-4 h-4" />
+            Registro telefonate
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold shadow-lg shadow-cyan-500/40 text-sm transition-transform hover:-translate-y-[1px] active:translate-y-0"
+          >
+            <Printer className="w-4 h-4" />
+            Stampa
+          </button>
+        </div>
       </header>
 
       {/* BARRA DI RICERCA + FILTRI (stile 3) */}

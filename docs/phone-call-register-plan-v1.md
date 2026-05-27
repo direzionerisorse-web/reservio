@@ -2,8 +2,8 @@
 
 ## Contesto
 - Modulo futuro: Nora Receptionist Telefonica / Registro Telefonate.
-- Step corrente: `N.phone.step2.runtime-smoke-and-canonical-close.1`.
-- Stato: chiuso localmente come smoke statico/canonico; base Step 2 e hardening RLS applicati e pushati, hardening audio aggiunto localmente e controlli utente passati. Resta solo eventuale prova runtime su ambiente esterno/deploy prima di progettare una UI Registro Telefonate.
+- Step corrente: `N.phone.ui.register.v1`.
+- Stato: UI Registro Telefonate chiusa localmente; base Step 2, hardening RLS e hardening audio gia applicati/pushati. La UI usa solo le API admin esistenti e non introduce runtime Nora telefonico o provider specifici.
 - Obiettivo V1: creare una base prudente per registrare chiamate, metadati, consenso, audio, trascrizione, intento rilevato, dati estratti, collegamenti prudenti e audit trail.
 
 Questo documento e canonico per il modulo telefonate. Non e un prompt runtime e non deve essere importato nel codice.
@@ -177,4 +177,11 @@ Comandi di verifica consigliati prima del push:
 - Esito smoke statico: webhook senza secret e fail-closed; `call-ended` e idempotente su `restaurant_id + provider + provider_call_id`; `transcription` ritorna 404 se la chiamata non esiste; API admin ricavano il tenant dalla sessione e non accettano `restaurant_id` dal client; audio esce solo come URL firmato server-side; `recording_external_url` non viene esposto dalle API admin; nessun flusso crea o modifica automaticamente clienti, prenotazioni o eventi.
 - Checklist runtime esterna opzionale prima della UI: ripetere su ambiente configurato webhook senza secret, `call-ended` 201 poi 200 con stesso `restaurant_id + provider + provider_call_id`, `transcription` 404 su chiamata inesistente, API admin con sessione reale, audio firmato e nessun automatismo su clienti/prenotazioni/eventi.
 
-Solo dopo una prova runtime su deploy si potra passare alla UI Registro Telefonate. Per priorita prodotto, il prossimo filone consigliato resta Event Quote Engine V1/memoria Nora.
+## UI Registro Telefonate
+- Step chiuso localmente: `N.phone.ui.register.v1`.
+- File UI applicato: `app/admin/phone-calls/page.tsx`.
+- Accesso applicato: pulsante `Registro telefonate` in `app/admin/page.tsx`.
+- Chiusura locale: pagina admin con elenco chiamate, filtri per testo/stato/intento/periodo, filtri rapidi, KPI compatti, dettaglio chiamata, box Nora contestuale, cosa fare ora, dati mancanti, audio firmato quando disponibile, riepilogo, trascrizione espandibile, dati rilevati, collegamenti esistenti, timeline audit tenant-scoped e aggiornamento manuale dello stato revisione.
+- Vincoli rispettati: la UI non invia `restaurant_id`, non espone `recording_external_url`, non crea clienti/prenotazioni/eventi, non invia messaggi e non introduce Nora Phone Receptionist. Il backend continua a ricavare tenant e permessi dalla sessione, filtrando per `restaurant_id` e fallendo chiuso. `Ignorata` richiede motivo; `Risolta` senza collegamenti richiede nota; `Collegata` richiede un collegamento reale gia presente.
+- Responsive: desktop split-view con dettaglio a destra; mobile lista principale e dettaglio full-screen con sezioni espandibili e action bar sticky.
+- Prossimo passo naturale: prova runtime con sessione reale e dati chiamata; poi Event Quote polish runtime o collegamenti manuali piu ricchi nel Registro Telefonate.

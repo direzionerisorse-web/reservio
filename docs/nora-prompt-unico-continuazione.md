@@ -124,11 +124,12 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `N.events.quote.engine.v1` chiuso localmente e da controllare: nuovo `assistant_event_quote_engine.ts`, agganciato in `4_operations.ts`, legge `event_inquiries` del tenant per richieste aperte `new/contacted`, prepara quadro preventivi o pacchetto preventivo per una richiesta riconosciuta, con bozza messaggio cliente non inviata, campi mancanti e conferme obbligatorie. Non cambia status, non invia, non crea preventivo ufficiale, non inventa prezzi/allergeni/disponibilita. Se piu richieste combaciano, Nora chiede quale usare invece di scegliere a caso. Il pacchetto legge anche pochi hint da `ops_memory_items`, sempre filtrati per `restaurant_id`, solo come promemoria morbidi su eventi/follow-up/ordine interno/menu-prezzo; non scrive memoria e non trasforma preferenze in regole. Quando seleziona una richiesta precisa prepara anche `serviceOrderPreparedAction` usando reparti tenant e area richiesta, ma il writer salva solo dopo conferma. Il polish corrente resta nel prossimo push corposo, non come micro-push.
 - `N.phone.step2.integration-apply.1` chiuso e pushato: base Registro Telefonate senza UI, con migration `phone_call_audits`/`phone_call_audit_events`, webhook provider-agnostic, API admin tenant-safe, `restaurant_members` e URL audio firmati server-side. Non e ancora runtime Nora telefonico e non modifica clienti/prenotazioni/eventi automaticamente.
 - `N.phone.step2.rls-hardening.1` chiuso e pushato: nuova migration restringe scritture dirette DB sul registro telefonate ai ruoli `owner`, `admin`, `manager`, lasciando `service_role` alle API/webhook server e lettura tenant-safe ai membri.
-- `N.phone.step2.runtime-smoke-and-canonical-close.1` chiuso localmente come smoke statico/canonico: nessuna nuova UI; `recording_storage_path` del Registro Telefonate e accettato e firmato solo sotto prefisso `<restaurant_id>/...`, senza URL assoluti o traversal. Verificato staticamente: webhook fail-closed senza secret, `call-ended` idempotente, `transcription` 404 se chiamata inesistente, API admin senza `restaurant_id` client, `recording_external_url` non esposto, audio solo firmato e nessun automatismo su clienti/prenotazioni/eventi. Prima di progettare UI Registro Telefonate serve prova runtime su deploy/ambiente configurato.
+- `N.phone.step2.runtime-smoke-and-canonical-close.1` chiuso localmente come smoke statico/canonico: `recording_storage_path` del Registro Telefonate e accettato e firmato solo sotto prefisso `<restaurant_id>/...`, senza URL assoluti o traversal. Verificato staticamente: webhook fail-closed senza secret, `call-ended` idempotente, `transcription` 404 se chiamata inesistente, API admin senza `restaurant_id` client, `recording_external_url` non esposto, audio solo firmato e nessun automatismo su clienti/prenotazioni/eventi.
+- `N.phone.ui.register.v1` chiuso localmente: nuova pagina `/admin/phone-calls`, accessibile dalla dashboard admin, con elenco chiamate, filtri rapidi, dettaglio, box Nora, cosa fare ora, audio firmato, riepilogo, trascrizione espandibile, dati rilevati, dati mancanti, collegamenti esistenti, timeline audit tenant-scoped e revisione manuale stato. Desktop split-view; mobile lista principale e dettaglio full-screen con action bar sticky. La UI usa solo API admin tenant-safe, non passa `restaurant_id`, non crea clienti/prenotazioni/eventi e non introduce runtime Nora telefonico. `Ignorata` richiede motivo; `Risolta` senza collegamenti richiede nota; `Collegata` richiede collegamento reale.
 - `N.ops.scheduled-actions.qstash-delivery.1` chiuso e pushato: niente cron frequente; promemoria entro 7 giorni via QStash delayed delivery verso `/api/jobs/scheduled-actions/run-one`; Vercel production/preview contiene QStash Marketplace e produzione ha `APP_BASE_URL`, `SCHEDULED_ACTIONS_SECRET` e Telegram. Checker locale: `scripts/check-reminder-delivery-env.mjs`.
 - Fix da verificare sul prossimo deploy: dopo il primo test reale Nora ha salvato il promemoria interno ma QStash ha rifiutato l'aggancio. Il runtime deve usare `QSTASH_URL` del Marketplace se presente e pubblicare a `/v2/publish/<destination-url>` con destinazione pubblica WePAX; log server non sensibili indicano status/reason se QStash rifiuta.
 - `W.legacy.inprogress3.concept-recovery.1` chiuso localmente: archivio storico `INPROGRESS3-GPT - Copia.zip` letto solo come fonte concettuale, senza importare codice/file. Guida canonica: `docs/legacy-inprogress3-concept-recovery-v1.md`. Idee recuperabili: Event Quote Engine, Table Stay Timer, Print Center, QR Preview Safe Page, Weather Operational Signals, PWA Staff Mode. Vietato recuperare hardcode, chiavi, tenant-less, restore client-side, localStorage security e JS all-in-one.
-- Step aperti principali da non dimenticare: `N.menu.local.public.actions.1`, `N.nora.service-orders.actor-audit.1`, `N.nora.service-orders.dispatch-send.1`, `N.sources.official.1`, `N.voice.phone_receptionist.1`, `POS.bridge.foundation.1`, `N.events.quote.engine.v1`, `N.cockpit.table-stay-signals.v1`, `W.ops.print-center.v1`, `N.weather.operational-signals.v1`, `W.staff.pwa-mode.v1`.
+- Step aperti principali da non dimenticare: `N.nora.service-orders.actor-audit.1`, `N.nora.service-orders.dispatch-send.1`, `N.sources.official.1`, `N.voice.phone_receptionist.1`, `POS.bridge.foundation.1`, `N.events.quote.engine.v1`, `N.cockpit.table-stay-signals.v1`, `W.ops.print-center.v1`, `N.weather.operational-signals.v1`, `W.staff.pwa-mode.v1`.
 - Nota env promemoria: il repo ora censisce `.env.example` e `scripts/check-reminder-delivery-env.mjs`. Produzione Vercel e linkata a `reservios-projects/reservio` e contiene `APP_BASE_URL`, `SCHEDULED_ACTIONS_SECRET`, QStash Marketplace (`QSTASH_TOKEN`, `QSTASH_URL`, signing keys) e Telegram. Se `vercel env pull` scrive `QSTASH_TOKEN=""` in locale, e un placeholder sensibile: verificare con `npx vercel env ls production` e usare il checker locale, che lo riconosce se vede anche le chiavi QStash correlate.
 
 ### Canonico 2026-05-15 - Riordini, Reparti e Foglio Acquisti Digitale
@@ -158,12 +159,12 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `N.menu.local.api.hardening.1` e chiuso: `GET/PATCH/DELETE /api/admin/menu/[id]`, modifica parziale, archiviazione soft, publish guard e pulizia candidati riordino su archivio.
 - `N.menu.local.import.1` e chiuso: `POST /api/admin/menu/import` importa carta/listino verso `/admin/menu/import-review`, con storage privato e uploader Menu del Locale collegato alla route dedicata.
 - `N.menu.local.review.polish.1` e chiuso: review Menu del Locale con localStorage dedicato, fallback legacy, update via route dettaglio e testi piu coerenti da ristoratore.
-- Menu del Locale non e ancora runtime completo: mancano public menu/QR, archiviazione UI completa e workflow Nora completo con salvataggio confermato.
+- Menu del Locale non e ancora runtime completo: API/route pubbliche/QR admin sono presenti; restano archiviazione UI completa, rifiniture asset pubblici e workflow Nora completo con salvataggio confermato.
 - Decisione V1: mantenere `restaurant_menus.sections` JSONB; tipi, API hardening, import dedicato e review polish sono chiusi prima di nuove migration.
 - `N.events.menus.import_review_context_polish.1` e chiuso: review Menu Eventi con destinazione corretta Menu del Locale vs Eventi, localStorage coerente, niente salvataggio di carte/listini nei menu eventi e card Nora senza "revisione grande" dove non serve.
 - `N.menu.local.public.plan.1` e chiuso: piano pubblicazione/QR fail-closed in `docs/restaurant-menu-publication-plan-v1.md`; un menu non e pubblico solo perche esiste, serve azione esplicita e `publication_status='published'`.
 - `N.menu.local.public.schema.1` e chiuso: migration campi pubblicazione, token, slug, audit e `public_version`; normalizzatore/API admin leggono i campi; archiviazione porta anche `publication_status='archived'`; nessun runtime pubblico aggiunto.
-- Priorita 1: `N.menu.local.public.actions.1`, API admin check/ready/publish/pause/token con checklist fail-closed
+- Priorita 1 `N.menu.local.public.actions.1` chiusa localmente: API admin check/ready/publish/pause/token con checklist fail-closed gia presenti e verificate staticamente nel repo reale.
 - Pattern da tenere nel disegno futuro: menu aggiornabile in tempo reale, QR pubblico, link condivisibile, foto, allergeni strutturati, lingue/traduzioni, sezioni multiple, disponibilita, nascondi/mostra voce, prezzi multipli, varianti, stampa, menu stagionali, pranzo/cena/asporto, vini, cocktail, caffetteria, dessert, bambini e Nora per modifiche rapide.
 - Menu Intelligence Layer futuro: WePAX deve trattare il menu come archivio operativo vivo, non come solo QR. Schede piatto con ingredienti, allergeni suggeriti/confermati, prezzo, food cost, margine, foto e traduzioni; Nora puo aiutare a creare/modificare, ma prezzo, allergeni, pubblicazione e visibilita cliente richiedono conferma.
 - Benchmark prodotto `N.menu.local.product_benchmark.1`: Menumal e prodotti simili solo come ispirazione di pattern, senza copiare UI, testi, brand, codice o struttura.
@@ -270,11 +271,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `docs/nora-brain-ai-continuity.md`
 
 ### Prossimo focus consigliato
-- prossimo step operativo consigliato: `N.menu.local.public.actions.1`
-- obiettivo: creare API admin check/ready/publish/pause/token con checklist bloccanti/avvisi, senza creare ancora la pagina pubblica
-- metodo: partire da `docs/restaurant-menu-publication-plan-v1.md`, poi leggere `restaurant_menus`, `lib/restaurant-menu/restaurant-menu-normalize.ts`, `app/api/admin/menu/[id]/route.ts`
+- prossimo step operativo consigliato: Event Quote polish runtime oppure collegamenti manuali piu ricchi nel Registro Telefonate, perche `N.menu.local.public.actions.1` risulta gia chiuso nel repo reale e `N.phone.ui.register.v1` e chiuso localmente.
+- contesto Menu del Locale: le API admin check/ready/publish/pause/token, route pubbliche e QR admin sono gia presenti; non duplicarle.
+- metodo se si torna sul Menu: partire da `docs/restaurant-menu-publication-plan-v1.md`, poi leggere `restaurant_menus`, `lib/restaurant-menu/restaurant-menu-normalize.ts`, `app/api/admin/menu/[id]/route.ts` e le route publication reali.
 - dopo: controlli mirati sui file toccati, poi `npm run typecheck`, poi `npm run build`, poi commit/push solo con verde e conferma
-- poi: proseguire con `N.menu.local.public.actions.1`; cleanup file job/UI e gia chiuso localmente
+- poi: cleanup file job/UI, `N.menu.local.public.actions.1` e UI Registro Telefonate sono gia chiusi localmente; scegliere Event Quote polish runtime o rifinitura Registro Telefonate solo se emerge un dettaglio reale.
 - non riaprire sezioni gia chiuse se non c'e un bug reale
 
 ### Istruzione operativa per il prossimo terminale
@@ -286,10 +287,10 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - verifica cosa esiste gia davvero
 - scegli uno step serio utile e chiudilo end-to-end
 - prompt operativo da tenere vivo: Nora deve rispondere sempre come AI proprietaria del ristorante che tiene insieme breve termine, presente del turno e futuro utile; non basta rispondere al messaggio isolato
-- non riaprire `N.arch.1` adesso: il prossimo passo reale sono le azioni admin di pubblicazione del Menu del Locale
+- non riaprire `N.arch.1` adesso: il prossimo passo reale e Event Quote polish runtime o rifinitura Registro Telefonate basata su prova reale.
 - prossimo focus consigliato:
-- `N.menu.local.public.actions.1`
-- aggiungere check/ready/publish/pause/token con checklist fail-closed senza rendere ancora pubblico il menu
+- Event Quote polish runtime oppure rifinitura Registro Telefonate da prova reale
+- non duplicare le API pubblicazione Menu del Locale gia presenti
 - tenere protetta la separazione Menu del Locale / Menu Eventi / Preventivi
 - non ampliare davvero le fonti ufficiali prima di una fase dedicata
 - mantenere fail-closed, tenant-safe, deterministic-first
@@ -325,7 +326,7 @@ Direzione viva:
 Stato reale da assumere come base:
 - aggiornamento dominante 2026-05-13: File Intelligence reale per Menu Eventi, allegati e Nora widget; questo supera i vecchi focus come prossimo step operativo
 - se ci sono indicazioni storiche successive su memoria/voce/restaurant, tenerle come storico gia chiuso o backlog, non come prossimo step
-- prossimo step reale consigliato: `N.menu.local.public.actions.1`
+- prossimo step reale consigliato: Event Quote polish runtime oppure rifinitura Registro Telefonate da prova reale; `N.menu.local.public.actions.1` e gia presente e chiuso nel repo reale
 - la pipeline File Intelligence e reale ma non definitiva: DOCX complessi ancora da rifinire, classificazione menu non perfetta, Menu del Locale non ancora runtime completo
 - `N.arch.1` resta fermo volutamente
 - `N.memory.5` ha promosso rischi forti del day context nel grounding operativo

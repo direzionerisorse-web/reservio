@@ -213,6 +213,23 @@ export async function getPhoneCallById(
   return data ? stripPhoneSensitiveFields(data as PhoneCallAudit) : null;
 }
 
+export async function listPhoneCallAuditEvents(
+  phoneCallAuditId: string,
+  restaurantId: string,
+): Promise<PhoneCallAuditEvent[]> {
+  assertRestaurantId(restaurantId);
+  const { data, error } = await adminClient()
+    .from("phone_call_audit_events")
+    .select("*")
+    .eq("restaurant_id", restaurantId)
+    .eq("phone_call_audit_id", phoneCallAuditId)
+    .order("created_at", { ascending: false })
+    .limit(30);
+
+  if (error) throw new PhoneCallDbError("Timeline telefonata non leggibile.");
+  return (data ?? []) as PhoneCallAuditEvent[];
+}
+
 async function assertLinkedRowBelongsToRestaurant(
   table: "customers" | "reservations" | "event_inquiries",
   id: string | null | undefined,

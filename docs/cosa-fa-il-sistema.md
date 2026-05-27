@@ -239,6 +239,37 @@ Regole importanti:
 - Nora non deve inventare ricordi cliente;
 - se una memoria non esiste o non e pertinente, deve restare prudente.
 
+## Registro Telefonate
+
+Il Registro Telefonate serve a controllare chiamate, trascrizioni e richieste arrivate al locale.
+
+Cosa puo fare il ristoratore:
+- aprire il Registro Telefonate dalla dashboard admin;
+- vedere elenco chiamate con nome o numero, orario, durata, intento rilevato e stato di revisione;
+- filtrare per testo, stato, tipo richiesta e periodo;
+- aprire il dettaglio della chiamata;
+- leggere il suggerimento contestuale di Nora e la prossima mossa consigliata;
+- ascoltare l'audio solo tramite link firmato temporaneo quando disponibile;
+- leggere riepilogo, trascrizione e dati operativi rilevati;
+- consultare la timeline degli aggiornamenti della chiamata;
+- vedere se la chiamata e collegata a cliente, prenotazione o richiesta evento;
+- segnare una telefonata come da controllare, collegata, risolta o ignorata.
+
+Cosa puo chiedere a Nora:
+- "Nora, portami al Registro Telefonate";
+- "Nora, aiutami a capire quali chiamate devo controllare";
+- "Nora, riassumimi questa telefonata";
+- "Nora, questa chiamata sembra una richiesta evento?".
+
+Regole importanti:
+- il Registro Telefonate non crea automaticamente clienti, prenotazioni o eventi;
+- i collegamenti e gli stati sono controlli interni del ristoratore;
+- ignorare una telefonata richiede un motivo;
+- chiudere come risolta una telefonata senza collegamenti richiede una nota;
+- l'audio esterno del provider non viene mostrato direttamente;
+- se manca audio, trascrizione o consenso, il sistema lo mostra come dato da verificare;
+- ogni lettura resta legata al ristorante attivo.
+
 ## Menu del Locale
 
 ### Le mie carte

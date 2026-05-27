@@ -87,9 +87,9 @@
 - Vincoli: tenant-safe, `restaurant_id` obbligatorio, niente cross-tenant, fail-closed, nessuna memoria libera su norme, privacy, HACCP legale, CCNL, prezzi, allergeni, pagamenti, food cost o dati sensibili.
 - Chiusura locale: nuovo `assistant_nora_memory_growth_engine.ts`, aggancio pre-model e post-model in `3_groq_and_rag.ts`, prompt block dedicato e meta di audit per decisione primaria, candidati persistenti, segnali da verificare, goal candidate, session-only e discard.
 - Nota: il motore non crea tabelle, non scrive memoria direttamente e non addestra modelli. Coordina segnali gia governati: correzioni titolare, decisioni operative persistenti, distillazione astratta dello stile provider e possibili goal futuri. Le scritture restano nei writer esistenti e devono essere verificate prima di promettere memoria al ristoratore.
-- Step aperto prodotto: `N.menu.local.public.actions.1`.
-- Stato: non iniziato in questo blocco.
-- Criterio di chiusura: API admin check/ready/publish/pause/token con checklist fail-closed per Menu del Locale, senza pubblicazione automatica non confermata.
+- Step chiuso localmente prodotto: `N.menu.local.public.actions.1`.
+- Stato: presente nel repo reale e verificato staticamente.
+- Chiusura locale: API admin `check`, `ready`, `publish`, `pause` e `regenerate-token` sono presenti sotto `app/api/admin/menu/[id]/publication/*`, condividono helper `restaurant-menu-publication.ts` e accesso admin tenant-safe `restaurant-menu-admin-access.ts`, filtrano sempre `restaurant_id`, richiedono membership owner/admin/manager, salvano checklist bloccanti/avvisi, bloccano carte archiviate, pubblicano solo con azione esplicita e `publication_status='published'`, rigenerano token con retry su duplicati e non espongono allegati sorgente privati. UI admin e route pubbliche `/m/[token]` e `/r/[slug]/menu` gia presenti; QR resta solo lato admin.
 - Step chiuso localmente File Intelligence: `N.events.files.cleanup_job.1`.
 - Stato: job protetto per pulizia file temporanei scaduti aggiunto.
 - Chiusura locale: nuova route `app/api/jobs/restaurant-files/cleanup/route.ts`, protetta da `SCHEDULED_ACTIONS_SECRET` o fallback `CRON_SECRET`, supporta `dryRun/dry` e `limit`, usa batch piccolo, legge solo `restaurant_files.status='temporary'` scaduti, elimina da Storage `restaurant-files`, marca il record con RPC tenant-aware `restaurant_file_mark_deleted` usando sempre il `restaurant_id` della riga e restituisce report finale. Non tocca `attached`, `archived` o `deleted`.
@@ -160,7 +160,10 @@
 - Step finale base telefono: `N.phone.step2.runtime-smoke-and-canonical-close.1`.
 - Stato: chiuso localmente come smoke statico/canonico, nessuna nuova UI.
 - Chiusura locale: audio telefono hardenizzato; `recording_storage_path` viene accettato e firmato solo se sta sotto prefisso `<restaurant_id>/...`, senza URL assoluti o traversal. Verifica statica confermata: webhook fail-closed senza secret, `call-ended` idempotente su `restaurant_id + provider + provider_call_id`, `transcription` 404 se chiamata inesistente, API admin senza `restaurant_id` client, `recording_external_url` non esposto, URL audio solo firmato, nessun automatismo su clienti/prenotazioni/eventi.
-- Nota: prima di progettare UI Registro Telefonate serve comunque una prova runtime su deploy/ambiente configurato. Per priorita prodotto, il prossimo filone consigliato e `N.events.quote.engine.v1`, gia chiuso localmente e da consolidare.
+- Step chiuso localmente telefono: `N.phone.ui.register.v1`.
+- Stato: UI Registro Telefonate aggiunta, in attesa di controlli utente e push.
+- Chiusura locale: nuova pagina `app/admin/phone-calls/page.tsx` raggiungibile dalla dashboard admin. Usa le API admin esistenti, non passa `restaurant_id` dal client, mostra elenco/filtri rapidi/dettaglio/audio firmato/box Nora/azioni consigliate/trascrizione/dati rilevati/timeline audit tenant-scoped e consente solo revisione manuale dello stato chiamata. Mobile: lista principale e dettaglio full-screen con action bar sticky. Non crea automaticamente clienti, prenotazioni o eventi e non introduce runtime Nora telefonico. `Ignorata` richiede motivo; `Risolta` senza collegamento richiede nota; `Collegata` richiede collegamento reale.
+- Prossimo filone consigliato dopo verifica/push: Event Quote polish runtime oppure collegamenti manuali piu ricchi nel Registro Telefonate, senza aprire Nora Phone Receptionist prima di canale/provider/regole reali.
 - Step aperto service orders: `N.nora.service-orders.actor-audit.1`.
 - Stato: aperto.
 - Criterio di chiusura: rafforzare actor/audit quando il contesto assistant espone l'utente auth server-side.
@@ -296,7 +299,7 @@
 - Splitter righe menu rafforzato su testo normalizzato da DOCX/PDF/TXT ed Excel: sezioni piu ampie, prezzi anche senza euro, allergeni collegati alla voce, legenda allergeni/coperto fuori dagli articoli e riportati in note.
 
 ## File Intelligence - Priorita Aperte
-- Priorita 1 `N.menu.local.public.actions.1`: API admin check/ready/publish/pause/token con checklist bloccanti/avvisi.
+- Priorita 1 `N.menu.local.public.actions.1`: chiusa localmente; API admin check/ready/publish/pause/token con checklist bloccanti/avvisi gia presenti e verificate staticamente.
 - Priorita 2 `N.events.files.cleanup_job.1`: chiusa localmente; job protetto da secret in `app/api/jobs/restaurant-files/cleanup/route.ts`, batch piccolo, solo temporanei scaduti, report finale, nessun tocco ad `attached`/`archived`.
 - Priorita 3 `N.events.files.cleanup_ui.1`: chiusa localmente; UI dry-run/pulizia temporanei scaduti su `/admin/events/files`, con enforcement owner/admin/manager lato API.
 - Priorita 4 `N.events.menus.import.use_for_quote.1`: chiusa localmente; usare menu importato/salvato per bozza preventivo cliente/event inquiry.
@@ -342,13 +345,13 @@
 - Stato `N.events.menus.import_review_context_polish.1`: chiuso. La review Menu Eventi distingue file singolo, Excel multi-menu, carta/listino e menu evento; la destinazione `restaurant_menu` usa `wepax:restaurant-menu-import-review:v1`; carte/listini non sono selezionabili o salvabili in `restaurant_event_menus`; tolti i riferimenti "revisione grande" dal flusso Nora/card dove non servono.
 - Stato `N.menu.local.public.plan.1`: chiuso con `docs/restaurant-menu-publication-plan-v1.md`. Regola: un menu non e mai pubblico solo perche esiste; serve `publication_status='published'` dopo azione esplicita. Link belli `/r/[restaurantSlug]/menu` e `/r/[restaurantSlug]/menu/[menuSlug]`; link QR `/m/[publicToken]`; allegati sorgente sempre privati; pagina pubblica fail-closed e gentile.
 - Stato `N.menu.local.public.schema.1`: chiuso con migration `supabase/migrations/20260515170000_restaurant_menu_publication_v1.sql`, campi `publication_status`, `public_slug`, `public_token`, audit pubblicazione e `public_version`; normalizzatore e API admin leggono i campi; archiviazione porta anche `publication_status='archived'`; nessun runtime pubblico aggiunto.
-- Stato reale: esistono `/admin/menu`, `/admin/menu/import-review`, `GET/POST /api/admin/menu`, `GET/PATCH/DELETE /api/admin/menu/[id]`, `POST /api/admin/menu/import`, migration `restaurant_menus` con `sections` JSONB, `linked_type=restaurant_menu` per `restaurant_files`, normalizzatore condiviso e primo bridge candidati riordino. Non esistono ancora public menu/QR, archiviazione UI completa e workflow Nora completo di salvataggio confermato.
+- Stato reale: esistono `/admin/menu`, `/admin/menu/import-review`, `GET/POST /api/admin/menu`, `GET/PATCH/DELETE /api/admin/menu/[id]`, `POST /api/admin/menu/import`, API admin pubblicazione `check/ready/publish/pause/regenerate-token`, route pubbliche `/m/[token]` e `/r/[slug]/menu`, QR SVG admin, migration `restaurant_menus` con `sections` JSONB, `linked_type=restaurant_menu` per `restaurant_files`, normalizzatore condiviso e primo bridge candidati riordino. Restano futuri archiviazione UI completa, Nora Menu completo e Menu Intelligence Layer.
 - Benchmark prodotto `N.menu.local.product_benchmark.1`: usare Menumal e prodotti simili solo come ispirazione di pattern, senza copiare UI, testi, brand, codice, naming o struttura visiva.
 - Pattern utili da tradurre in WePAX: menu aggiornabile in tempo reale, QR pubblico, link condivisibile, foto piatti, allergeni strutturati, lingue/traduzioni, sezioni multiple, disponibilita piatti, nascondi/mostra voce, prezzi multipli, varianti, stampa, stagionalita, pranzo/cena/asporto, carta vini, carta cocktail, caffetteria, dessert, menu bambini e modifiche rapide via Nora.
 - Menu Intelligence Layer futuro: il Menu del Locale deve evolvere da QR/carta pubblica a archivio operativo di schede piatto collegate a Nora, Director, eventi, preventivi, allergeni confermati, traduzioni, foto, food cost e margini. Nora potra proporre aggiunte/modifiche a piatti e prezzi, ma prezzo, allergeni, pubblicazione e visibilita cliente richiedono conferma operativa.
 - Decisione V1: mantenere per ora `restaurant_menus.sections` JSONB come modello editoriale, rafforzandolo con tipi, normalizzatori e validazione profonda prima di nuove migration.
-- Prossimo blocco serio consigliato se si resta sul Menu del Locale: `N.menu.local.public.actions.1`, API admin di pubblicazione con checklist prima del runtime pubblico.
-- Prossimo blocco File Intelligence cleanup gia chiuso localmente; se si resta sul Menu del Locale, proseguire con `N.menu.local.public.actions.1`.
+- Prossimo blocco serio se si resta sul Menu del Locale: rifiniture runtime/UI pubblicazione oppure Nora Menu; `N.menu.local.public.actions.1` e gia chiuso localmente.
+- Prossimo blocco File Intelligence cleanup gia chiuso localmente; se si resta sul Menu del Locale, non duplicare `N.menu.local.public.actions.1` gia chiuso, valutare rifiniture runtime/UI pubblicazione o Nora Menu.
 - WePAX deve poter gestire il menu reale del locale separato dai menu eventi.
 - Tipologie da supportare: menu a la carte, carta vini, carta cocktail, aperitivi, buffet, tapas, taglieri, stuzzichini, finger food, caffetteria, dessert, gelateria, pizzeria, sushi, burger/street food, fine dining, degustazioni, menu bambini, listini stagionali, menu pranzo, menu cena, delivery/asporto.
 - Flusso futuro: Nora legge file -> classifica come menu del locale/carta vini/cocktail/eventi/preventivo -> se menu del locale apre `/admin/menu/import-review` e salva in `restaurant_menus` solo dopo conferma -> se menu eventi apre `/admin/events/menus/import-review` e salva in `restaurant_event_menus` -> se preventivo apre builder preventivo/event inquiry.
@@ -356,7 +359,7 @@
 - Card future: `Salva nel menu del locale`, `Apri revisione menu`, `Tieni come listino`, `Usa per preventivo evento`, `Annulla`.
 - Il modulo deve separare menu del locale, menu eventi, menu personalizzati, preventivi, listini e allegati.
 - Tabelle future possibili V2: `restaurant_menu_collections`, `restaurant_menu_sections`, `restaurant_menu_items`, `restaurant_menu_item_prices`, `restaurant_menu_item_allergens`, `restaurant_menu_imports`, `restaurant_menu_publications`.
-- Primo step implementativo consigliato dopo cleanup file: `N.menu.local.public.actions.1`.
+- Primo step implementativo consigliato dopo cleanup file, pubblicazione Menu e UI Registro Telefonate gia chiusi: Event Quote polish runtime oppure rifinitura Registro Telefonate basata su prova reale.
 - Backlog riordini separato, non da aprire ora: `N.reorders.department_referents.bulk_dispatch.1`, per preparare/inviare i link a tutti i reparti con referenti configurabili.
 
 ## Backlog Strategico Fonti Ufficiali

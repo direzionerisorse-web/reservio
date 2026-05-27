@@ -4,6 +4,7 @@ import {
   getPhoneCallById,
   getSignedPhoneAudioUrl,
   insertPhoneCallAuditEvent,
+  listPhoneCallAuditEvents,
   updatePhoneCallReview,
 } from "@/lib/phone/phone-call-db.server";
 import {
@@ -23,6 +24,30 @@ const reviewStatuses: PhoneCallReviewStatus[] = [
   "resolved",
   "ignored",
 ];
+
+function hasAnyLink(params: {
+  customerId?: string | null;
+  reservationId?: string | null;
+  eventInquiryId?: string | null;
+  existing: {
+    customer_id: string | null;
+    reservation_id: string | null;
+    event_inquiry_id: string | null;
+  };
+}) {
+  const customerId =
+    params.customerId === undefined ? params.existing.customer_id : params.customerId;
+  const reservationId =
+    params.reservationId === undefined
+      ? params.existing.reservation_id
+      : params.reservationId;
+  const eventInquiryId =
+    params.eventInquiryId === undefined
+      ? params.existing.event_inquiry_id
+      : params.eventInquiryId;
+
+  return Boolean(customerId || reservationId || eventInquiryId);
+}
 
 function nullableUuid(value: unknown): string | null | undefined {
   if (value === undefined) return undefined;
@@ -67,6 +92,7 @@ export async function GET(
       context.restaurantId,
       item.recording_storage_path,
     );
+    const events = await listPhoneCallAuditEvents(id, context.restaurantId);
 
     return NextResponse.json(
       {
@@ -76,6 +102,7 @@ export async function GET(
           recording_external_url: undefined,
           audio_url: audioUrl,
         },
+        events,
       },
       { headers: { "cache-control": "no-store" } },
     );
@@ -126,6 +153,8 @@ export async function PATCH(
       body.transcript_summary === undefined
         ? undefined
         : safePhoneText(body.transcript_summary, 2000) || null;
+    const reviewNote = safePhoneText(body.review_note, 700);
+    const ignoreReason = safePhoneText(body.ignore_reason, 700);
 
     if (
       body.customer_id !== undefined &&
@@ -175,6 +204,40 @@ export async function PATCH(
       return NextResponse.json({ ok: true, id, changed: false });
     }
 
+    if (reviewStatus === "ignored" && !ignoreReason) {
+      return NextResponse.json(
+        { ok: false, error: "Per ignorare una telefonata serve un motivo." },
+        { status: 400 },
+      );
+    }
+
+    if (
+      reviewStatus === "linked" &&
+      !hasAnyLink({ customerId, reservationId, eventInquiryId, existing })
+    ) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Collega prima un cliente, una prenotazione o una richiesta evento.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (
+      reviewStatus === "resolved" &&
+      !hasAnyLink({ customerId, reservationId, eventInquiryId, existing }) &&
+      !reviewNote
+    ) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Per segnare risolta una telefonata senza collegamenti serve una nota.",
+        },
+        { status: 400 },
+      );
+    }
+
     await updatePhoneCallReview({
       id,
       restaurantId: context.restaurantId,
@@ -197,6 +260,8 @@ export async function PATCH(
         reservation_id: reservationId,
         event_inquiry_id: eventInquiryId,
         transcript_summary_changed: transcriptSummary !== undefined,
+        review_note: reviewNote || undefined,
+        ignore_reason: ignoreReason || undefined,
       },
       created_by: context.userId,
     });
