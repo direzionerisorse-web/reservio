@@ -28,11 +28,13 @@ Ultimo stato locale comunicato:
 
 - main pulito;
 - origin/main allineato;
-- ultimo commit noto prima di questo audit: d468329 docs(mobile): add mobile operating canon.
+- typecheck verde;
+- build verde;
+- ultimo commit noto del blocco ruoli: f717924 fix(auth): use central restaurant selection role mapping.
 
-Nota successiva:
+Nota storica:
 
-il primo canonico mobile risultava troncato nel repo e va completato con commit correttivo prima o insieme a questo audit.
+il primo canonico mobile risultava troncato nel repo ed è stato completato con commit correttivo insieme al blocco documentale accessi.
 
 ## File verificati
 
@@ -41,14 +43,18 @@ File principali verificati:
 - app/admin/settings/page.tsx;
 - app/api/admin/members/upsert/route.ts;
 - app/api/join/accept/route.ts;
+- app/api/team/route.ts;
 - app/join/page.tsx;
+- app/login/pageInner.tsx;
+- app/admin/select-restaurant/page.tsx;
 - app/admin/layout.tsx;
 - components/AdminSidebar.tsx;
+- lib/auth/role-permissions.ts;
 - docs/mobile-operating-system.md.
 
 ## Stato reale ruoli
 
-La pagina impostazioni dichiara questi ruoli:
+La pagina impostazioni dichiarava storicamente questi ruoli:
 
 - owner;
 - director;
@@ -57,30 +63,26 @@ La pagina impostazioni dichiara questi ruoli:
 - staff;
 - waiter.
 
-La API admin per inserire o aggiornare membri accetta invece solo:
+Le API principali sono state riallineate alla mappa centrale ruoli.
+
+I ruoli DB supportati restano:
 
 - owner;
 - admin;
 - manager;
 - staff.
 
-La API di accettazione invito accetta anche lei solo:
+Quindi la decisione prudente attuale è:
 
-- owner;
-- admin;
-- manager;
-- staff.
-
-Quindi oggi esiste un disallineamento reale:
-
-- director e waiter sono visibili o previsti lato UI;
-- director e waiter non sono ruoli pienamente supportati dalle API principali;
-- direttore viene normalizzato a manager;
-- waiter non è tra i ruoli accettati dalle API principali.
+- director non viene introdotto come ruolo DB reale;
+- direttore viene trattato come manager;
+- waiter non viene introdotto come ruolo DB reale;
+- cameriere, sala e operatore vengono trattati come staff;
+- eventuali profili più fini per sala/reparto verranno valutati più avanti senza rompere i ruoli DB.
 
 ## Problema principale
 
-Oggi non conviene costruire Nora Mobile o una sidebar mobile con permessi complessi finché i ruoli non sono allineati.
+Non conviene costruire Nora Mobile, una sidebar filtrata o permessi complessi finché i ruoli non sono governati da una fonte centrale.
 
 Il rischio è creare una UI che mostra ruoli o accessi che poi il backend non salva, non riconosce o normalizza in modo diverso.
 
@@ -317,9 +319,9 @@ Non dovrebbe poter:
 
 Ruolo: cameriere / sala.
 
-Questo ruolo ha senso nel prodotto, ma oggi non è pienamente supportato dalle API principali.
+Questo ruolo ha senso nel prodotto, ma oggi non viene introdotto come ruolo DB reale.
 
-Se viene introdotto davvero, deve essere un ruolo operativo molto limitato.
+Se verrà introdotto davvero, dovrà essere un ruolo operativo molto limitato.
 
 Può:
 
@@ -348,30 +350,31 @@ Non dovrebbe poter:
 - modificare HACCP salvo compilazioni assegnate;
 - vedere dati di altri reparti non necessari.
 
+Decisione prudente attuale:
+
+waiter resta per ora un profilo operativo da ricondurre a staff, non un ruolo DB.
+
 ## Director
 
-Il ruolo director oggi appare nella UI ma non è accettato dalle API principali.
+Il ruolo director ha senso come linguaggio operativo, ma non viene introdotto come ruolo DB reale.
 
-Decisione da prendere.
+Decisione prudente attuale:
 
-Opzione A: non usare director come ruolo DB.
-
-Usare manager come ruolo tecnico e mostrare Direttore come etichetta operativa.
+usare manager come ruolo tecnico per Direttore e mostrare eventualmente Manager / Direttore in UI.
 
 Vantaggi:
 
 - patch più semplice;
 - nessuna migrazione ruoli;
 - minore rischio;
-- coerente con backend attuale.
+- coerente con backend attuale;
+- non rompe login e inviti.
 
 Svantaggi:
 
 - meno precisione tra manager e direttore.
 
-Opzione B: introdurre director come ruolo reale.
-
-Richiede:
+Eventuale introduzione futura di director reale richiede:
 
 - aggiornare API membri;
 - aggiornare API inviti;
@@ -381,25 +384,11 @@ Richiede:
 - verificare dati esistenti;
 - testare login e inviti.
 
-Vantaggi:
-
-- ruolo più preciso.
-
-Svantaggi:
-
-- patch più ampia;
-- rischio maggiore;
-- richiede audit completo.
-
-Scelta prudente consigliata ora:
-
-usare manager come ruolo tecnico per Direttore e rimandare director reale a uno step successivo se serve davvero.
-
 ## Waiter come ruolo reale
 
 Il ruolo waiter ha senso operativo per il mobile e per la sala.
 
-Ma oggi non è ancora sicuro introdurlo subito come ruolo backend reale senza audit completo.
+Ma oggi non viene introdotto subito come ruolo backend reale.
 
 Opzione A: non usare ancora waiter come ruolo DB.
 
@@ -415,7 +404,7 @@ Svantaggi:
 
 - meno precisione tra staff generico e cameriere.
 
-Opzione B: introdurre waiter come ruolo reale.
+Opzione B: introdurre waiter come ruolo reale in futuro.
 
 Richiede:
 
@@ -438,9 +427,129 @@ Svantaggi:
 - richiede più lavoro;
 - rischio di rompere flusso inviti se fatto male.
 
-Scelta prudente consigliata ora:
+Scelta prudente attuale:
 
-prima creare mappa permessi centrale, poi decidere se waiter resta profilo operativo sopra staff oppure diventa ruolo DB reale.
+prima consolidare mappa permessi centrale, guard e sidebar; poi decidere se waiter resta profilo operativo sopra staff oppure diventa ruolo DB reale.
+
+## Aggiornamento 2026-05-28 — mappa ruoli centrale
+
+Stato: chiuso e pushato su main.
+
+Blocco chiuso:
+
+N.access.role-map.integration.safe.1
+
+File centrale:
+
+- lib/auth/role-permissions.ts.
+
+Ruoli DB supportati:
+
+- owner;
+- admin;
+- manager;
+- staff.
+
+Alias operativi governati:
+
+- proprietario -> owner;
+- titolare -> owner;
+- amministratore -> admin;
+- director -> manager;
+- direttore -> manager;
+- responsabile -> manager;
+- waiter -> staff;
+- cameriere -> staff;
+- sala -> staff;
+- operatore -> staff.
+
+Funzioni centrali disponibili:
+
+- normalizeRole;
+- roleLabel;
+- roleRank;
+- hasAtLeastRole;
+- hasPermission;
+- canAccessRoute;
+- canManageTeam;
+- canManageSettings;
+- canUseOperationalNora;
+- mapRoleToAppRole;
+- isElevatedRole;
+- isServiceRole;
+- listRolePermissions.
+
+Commit consolidati:
+
+- 2623fcb feat(auth): add central role permission map;
+- 68e51cc fix(auth): normalize team api roles;
+- e4987bc fix(auth): normalize join invite roles;
+- 332fbc6 fix(auth): normalize member upsert roles;
+- 4264281 fix(auth): use central login role mapping;
+- f717924 fix(auth): use central restaurant selection role mapping.
+
+File consolidati:
+
+- lib/auth/role-permissions.ts;
+- app/api/team/route.ts;
+- app/api/join/accept/route.ts;
+- app/api/admin/members/upsert/route.ts;
+- app/login/pageInner.tsx;
+- app/admin/select-restaurant/page.tsx.
+
+Risultato operativo:
+
+- la mappa centrale ruoli e permessi vive in lib/auth/role-permissions.ts;
+- app/api/team/route.ts usa normalizeRole e isElevatedRole;
+- app/api/join/accept/route.ts usa normalizeRole centrale;
+- app/api/admin/members/upsert/route.ts usa normalizeRole centrale;
+- app/login/pageInner.tsx usa mapRoleToAppRole centrale;
+- app/admin/select-restaurant/page.tsx usa mapRoleToAppRole centrale;
+- sono state rimosse normalizzazioni locali duplicate;
+- non sono stati introdotti nuovi ruoli DB;
+- non è stato introdotto director come ruolo DB reale;
+- non è stato introdotto waiter come ruolo DB reale;
+- non è stata modificata la UI impostazioni in questo blocco;
+- non è stata modificata la sidebar in questo blocco;
+- non è stato introdotto Mobile Hub in questo blocco.
+
+Controlli finali comunicati:
+
+- npm run typecheck verde;
+- npm run build verde;
+- git status clean;
+- origin/main allineato.
+
+## Aggiornamento 2026-05-28 — bonifica settings e globals
+
+Stato: chiuso e pushato su main.
+
+Commit:
+
+- 96fd469 fix(settings): clean accessibility and editor warnings.
+
+File consolidati:
+
+- app/admin/settings/page.tsx;
+- app/globals.css.
+
+Risultato:
+
+- pannello Problems pulito;
+- accessibilità campi sistemata in app/admin/settings/page.tsx;
+- warning/editor/Edge Tools risolti;
+- progress bar senza inline style;
+- CSS consolidato in app/globals.css;
+- lint mirato verde;
+- typecheck verde;
+- build verde;
+- repo pulito.
+
+Nota importante:
+
+app/admin/settings/page.tsx e app/globals.css sono file delicati.
+
+Non riaprire questi file dentro step ruoli/accessi se non con micro-patch dedicata, diff letto prima del commit, lint mirato, typecheck e build quando necessario.
 
 ## Pagine e accessi proposti
 
@@ -675,50 +784,72 @@ Non fare ora:
 - refactor massivo auth;
 - cambio ruoli DB senza audit;
 - sidebar mobile completa;
-- permessi granulari su tutto in un colpo solo.
+- permessi granulari su tutto in un colpo solo;
+- modifiche larghe su app/admin/settings/page.tsx;
+- modifiche larghe su app/globals.css.
 
-## Primo passo tecnico consigliato dopo questo audit
+## Stato tecnico attuale
 
-Creare una mappa ruoli e permessi centrale.
+Mappa centrale ruoli:
 
-Possibili file da valutare:
+- creata.
 
-- lib/auth/roles.ts;
-- lib/auth/permissions.ts;
-- lib/auth/role-permissions.ts.
+Integrazione API/team/login/select restaurant:
 
-Obiettivo:
+- chiusa.
 
-- una sola fonte per ruoli supportati;
-- etichette ruoli coerenti;
-- normalizzazione ruoli coerente;
-- permessi per area;
-- helper per capire se un ruolo può vedere una route;
-- base futura per sidebar, mobile hub, Nora e API.
+UI impostazioni:
+
+- bonificata per accessibilità/editor warnings;
+- non riallineata ai ruoli nel blocco role-map;
+- da trattare solo con step dedicato e micro-patch.
+
+Sidebar:
+
+- non ancora filtrata per ruolo.
+
+Guard route:
+
+- non ancora introdotti in modo centralizzato.
+
+API sensibili:
+
+- non ancora tutte protette con permessi granulari centralizzati.
+
+Mobile Hub:
+
+- non ancora introdotto.
+
+Nora Mobile:
+
+- non ancora introdotta.
 
 ## Strategia prudente proposta
 
-Step successivi:
+Step successivi consigliati:
 
-1. creare canonico accessi e inviti;
-2. creare mappa ruoli e permessi centrale;
-3. allineare UI impostazioni ai ruoli realmente supportati;
-4. decidere se waiter resta profilo operativo o ruolo DB;
-5. filtrare sidebar in base al ruolo;
-6. proteggere pagine principali;
-7. proteggere API sensibili;
-8. solo dopo costruire Mobile Hub e Nora Mobile.
+1. mantenere lib/auth/role-permissions.ts come fonte centrale;
+2. evitare nuove normalizzazioni locali dei ruoli;
+3. valutare una prima guard route leggera;
+4. valutare sidebar filtrata per ruolo solo dopo avere letto bene AdminSidebar;
+5. proteggere API sensibili una alla volta;
+6. non introdurre director o waiter come ruoli DB senza nuovo audit;
+7. non costruire Mobile Hub prima di guard e permessi più maturi;
+8. non toccare settings/globals senza step dedicato.
 
 ## Decisione provvisoria raccomandata
 
-Per il prossimo blocco si consiglia:
+Ruoli tecnici attuali:
 
 - owner = titolare;
 - admin = amministratore alto;
 - manager = direttore / responsabile operativo;
-- staff = personale operativo limitato;
-- waiter = non introdotto ancora come ruolo DB finché non si decide la strategia permessi;
-- director = non introdotto ancora come ruolo DB; usare manager come ruolo tecnico.
+- staff = personale operativo limitato.
+
+Ruoli non introdotti come DB:
+
+- waiter;
+- director.
 
 In UI si può mostrare:
 
@@ -734,7 +865,7 @@ oppure, in futuro:
 
 - waiter come ruolo reale.
 
-Ma solo dopo aver aggiornato API, inviti, guard e permessi.
+Ma solo dopo aver aggiornato API, inviti, guard, sidebar, permessi e test.
 
 ## Criterio finale
 
