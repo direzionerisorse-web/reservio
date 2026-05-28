@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
 import NoraAvatar from "@/components/assistant-widget/NoraAvatar";
@@ -15,7 +16,7 @@ type MobileModule = {
   badge?: string;
 };
 
-const brandLogoUrl = "/brand/wepax-director-ai-new-logo.png";
+const brandWordmarkUrl = "/brand/wepax-wordmark-mobile-silver.png";
 
 function SearchIcon() {
   return (
@@ -187,34 +188,25 @@ export default function AdminMobilePage() {
 
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] bg-white text-[#172026] shadow-2xl shadow-black/25">
-            <header className="shrink-0 bg-[#155E63] px-5 pb-4 pt-4 text-white">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <div
-            aria-hidden="true"
-            className="h-[52px] w-[52px] shrink-0 rounded-[16px] bg-transparent"
-            style={{
-              backgroundImage: `url(${brandLogoUrl})`,
-              backgroundRepeat: "no-repeat",
-              backgroundPosition: "50% 43%",
-              backgroundSize: "250%",
-              filter: "contrast(1.08) brightness(1.12)",
-            }}
-          />
-
+      <header className="shrink-0 bg-[#070A0C] px-5 pb-5 pt-5 text-white">
+        <div className="flex min-w-0 items-center justify-between gap-4">
           <div className="min-w-0">
-            <div
-              className="truncate text-[2rem] font-semibold leading-none text-white"
-              style={{
-                fontFamily: "Georgia, 'Times New Roman', serif",
-                letterSpacing: "0.22em",
-              }}
-            >
-              WePaX
-            </div>
-
-            <p className="mt-1.5 truncate text-[0.92rem] font-semibold tracking-[0.02em] text-white/82">
+            <Image
+  src={brandWordmarkUrl}
+  alt="WePAX"
+  width={205}
+  height={36}
+  priority
+  className="h-9 w-auto max-w-[205px] object-contain"
+  draggable={false}
+/>
+            <p className="mt-3 truncate text-[0.95rem] font-semibold tracking-[0.02em] text-white/72">
               {restaurantDisplayName} · ristorante attivo
             </p>
+          </div>
+
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.06] text-[0.68rem] font-bold tracking-[0.18em] text-[#2DD4BF] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.04),0_12px_30px_rgba(0,0,0,0.28)]">
+            AI
           </div>
         </div>
       </header>
@@ -243,7 +235,7 @@ export default function AdminMobilePage() {
               </span>
             </div>
             <p className="mt-0.5 truncate text-sm font-medium text-[#155E63]">
-              {restaurantDisplayName} · AI Operativo
+              {restaurantDisplayName} · assistente operativo
             </p>
           </div>
 
