@@ -1946,12 +1946,12 @@ const handleSave = useCallback(async () => {
 
           {/* PROGRESS BAR */}
           <div className="mt-4">
-            <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-cyan-500 to-emerald-500 transition-all duration-300"
-                style={{ width: `${stepProgress}%` }}
-              ></div>
-            </div>
+            <progress
+  aria-label="Avanzamento impostazioni"
+  className="settings-progress-bar"
+  max={100}
+  value={stepProgress}
+/>
           </div>
 
           {/* STEP TABS */}
@@ -2087,14 +2087,14 @@ const handleSave = useCallback(async () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold mb-2">
-                    Fuso orario
-                  </label>
-                  <select
-                    value={timezone}
-                    onChange={(e) => setTimezone(e.target.value)}
+                 <label htmlFor="settings-timezone" className="block text-sm font-semibold mb-2">
+  Fuso orario
+</label>
+<select
+  id="settings-timezone"
+  value={timezone}
+  onChange={(e) => setTimezone(e.target.value)}
                     className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    style={{ colorScheme: "dark" }}
                   >
                     <option value="Europe/Rome">Europe/Rome (CET)</option>
                     <option value="Europe/London">Europe/London (GMT)</option>
@@ -2108,12 +2108,13 @@ const handleSave = useCallback(async () => {
 
               <div className="mt-6 grid grid-cols-1 md:grid-cols-4 gap-4 border-t border-white/10 pt-6">
                 <div>
-                  <label className="block text-sm font-semibold mb-2">
-                    Capienza globale
-                  </label>
-                  <input
-                    type="number"
-                    value={globalCapacity}
+                  <label htmlFor="settings-global-capacity" className="block text-sm font-semibold mb-2">
+  Capienza globale
+</label>
+<input
+  id="settings-global-capacity"
+  type="number"
+  value={globalCapacity}
                     onChange={(e) =>
                       setGlobalCapacity(safeInt(e.target.value, 200, 1, 5000))
                     }
@@ -2125,12 +2126,13 @@ const handleSave = useCallback(async () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold mb-2">
-                    Capienza per slot
-                  </label>
-                  <input
-                    type="number"
-                    value={capacityPerSlot}
+                  <label htmlFor="settings-capacity-per-slot" className="block text-sm font-semibold mb-2">
+  Capienza per slot
+</label>
+<input
+  id="settings-capacity-per-slot"
+  type="number"
+  value={capacityPerSlot}
                     onChange={(e) =>
                       setCapacityPerSlot(
                         Math.min(
@@ -2148,12 +2150,13 @@ const handleSave = useCallback(async () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold mb-2">
-                    Step slot (minuti)
-                  </label>
-                  <input
-                    type="number"
-                    value={slotStepMinutes}
+                  <label htmlFor="settings-slot-step-minutes" className="block text-sm font-semibold mb-2">
+  Step slot (minuti)
+</label>
+<input
+  id="settings-slot-step-minutes"
+  type="number"
+  value={slotStepMinutes}
                     onChange={(e) =>
                       setSlotStepMinutes(safeInt(e.target.value, 15, 5, 120))
                     }
@@ -2391,8 +2394,9 @@ const handleSave = useCallback(async () => {
 
                           <div className="grid grid-cols-3 gap-2 pt-3 border-t border-white/10">
                             <input
-                              type="time"
-                              value={newWindow.start}
+  aria-label="Ora inizio finestra"
+  type="time"
+  value={newWindow.start}
                               onChange={(e) =>
                                 setNewWindow({
                                   ...newWindow,
@@ -2400,11 +2404,11 @@ const handleSave = useCallback(async () => {
                                 })
                               }
                               className="px-2 py-1 bg-white/5 border border-white/15 rounded text-xs"
-                              style={{ colorScheme: "dark" }}
                             />
                             <input
-                              type="time"
-                              value={newWindow.end}
+  aria-label="Ora fine finestra"
+  type="time"
+  value={newWindow.end}
                               onChange={(e) =>
                                 setNewWindow({
                                   ...newWindow,
@@ -2412,7 +2416,6 @@ const handleSave = useCallback(async () => {
                                 })
                               }
                               className="px-2 py-1 bg-white/5 border border-white/15 rounded text-xs"
-                              style={{ colorScheme: "dark" }}
                             />
                             <button
                               type="button"
@@ -2442,8 +2445,9 @@ const handleSave = useCallback(async () => {
                             </label>
                             {newWindow.cap !== null && (
                               <input
-                                type="number"
-                                value={newWindow.cap}
+  aria-label="Capienza custom finestra oraria"
+  type="number"
+  value={newWindow.cap}
                                 onChange={(e) =>
                                   setNewWindow({
                                     ...newWindow,
@@ -2892,12 +2896,13 @@ const handleSave = useCallback(async () => {
                       )}
                     </button>
                     <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleLogoFileSelect}
-                      className="hidden"
-                    />
+  ref={fileInputRef}
+  type="file"
+  accept="image/*"
+  aria-label="Seleziona file logo"
+  onChange={handleLogoFileSelect}
+  className="hidden"
+/>
                   </div>
                   <p className="text-xs text-slate-400 mt-2">
                     PNG/WEBP consigliato
@@ -2939,12 +2944,13 @@ const handleSave = useCallback(async () => {
                       )}
                     </button>
                     <input
-                      ref={coverInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleCoverFileSelect}
-                      className="hidden"
-                    />
+  ref={coverInputRef}
+  type="file"
+  accept="image/*"
+  aria-label="Seleziona file copertina"
+  onChange={handleCoverFileSelect}
+  className="hidden"
+/>
                   </div>
                   <p className="text-xs text-slate-400 mt-2">
                     Immagine orizzontale consigliata
@@ -3024,27 +3030,28 @@ const handleSave = useCallback(async () => {
 
                 <div className="mt-3 grid grid-cols-1 md:grid-cols-5 gap-2">
                   <input
-                    value={newMember.full_name || ""}
+  aria-label="Nome nuovo membro"
+  value={newMember.full_name || ""}
                     onChange={(e) =>
                       setNewMember((p) => ({ ...p, full_name: e.target.value }))
                     }
                     placeholder="nome (es. Mario Rossi)"
                     className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
-                    style={{ colorScheme: "dark" }}
                   />
 
                   <input
-                    value={newMember.email}
+  aria-label="Email nuovo membro"
+  value={newMember.email}
                     onChange={(e) =>
                       setNewMember((p) => ({ ...p, email: e.target.value }))
                     }
                     placeholder="email (es. mario@...)"
                     className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
-                    style={{ colorScheme: "dark" }}
                   />
 
                   <select
-                    value={newMember.role}
+  aria-label="Ruolo nuovo membro"
+  value={newMember.role}
                     onChange={(e) =>
                       setNewMember((p) => ({
                         ...p,
@@ -3052,7 +3059,6 @@ const handleSave = useCallback(async () => {
                       }))
                     }
                     className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 outline-none focus:border-white/20"
-                    style={{ colorScheme: "dark" }}
                   >
                     {TEAM_ROLES.map((r) => (
                       <option
@@ -3066,17 +3072,18 @@ const handleSave = useCallback(async () => {
                   </select>
 
                   <input
-                    value={newMember.phone}
+  aria-label="Telefono WhatsApp nuovo membro"
+  value={newMember.phone}
                     onChange={(e) =>
                       setNewMember((p) => ({ ...p, phone: e.target.value }))
                     }
                     placeholder="telefono WhatsApp (es. +39...)"
                     className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
-                    style={{ colorScheme: "dark" }}
                   />
 
                   <input
-                    value={newMember.telegram_chat_id}
+  aria-label="Telegram Chat ID nuovo membro"
+  value={newMember.telegram_chat_id}
                     onChange={(e) =>
                       setNewMember((p) => ({
                         ...p,
@@ -3085,7 +3092,6 @@ const handleSave = useCallback(async () => {
                     }
                     placeholder="telegram_chat_id (opzionale)"
                     className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
-                    style={{ colorScheme: "dark" }}
                   />
                 </div>
 
@@ -3174,12 +3180,12 @@ const handleSave = useCallback(async () => {
                         </div>
 
                         <select
-                          value={(m.role || "staff").toLowerCase()}
+  aria-label={`Ruolo di ${m.full_name || m.email || "membro"}`}
+  value={(m.role || "staff").toLowerCase()}
                           onChange={(e) =>
                             upsertLocal(m.id, { role: e.target.value as any })
                           }
                           className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 outline-none focus:border-white/20"
-                          style={{ colorScheme: "dark" }}
                         >
                           {TEAM_ROLES.map((r) => (
                             <option key={r.value} value={r.value}>
@@ -3189,17 +3195,18 @@ const handleSave = useCallback(async () => {
                         </select>
 
                         <input
-                          value={m.phone || ""}
+  aria-label={`Telefono WhatsApp di ${m.full_name || m.email || "membro"}`}
+  value={m.phone || ""}
                           onChange={(e) =>
                             upsertLocal(m.id, { phone: e.target.value })
                           }
                           placeholder="WhatsApp +39..."
                           className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
-                          style={{ colorScheme: "dark" }}
                         />
 
                         <input
-                          value={m.telegram_chat_id || ""}
+  aria-label={`Telegram Chat ID di ${m.full_name || m.email || "membro"}`}
+  value={m.telegram_chat_id || ""}
                           onChange={(e) =>
                             upsertLocal(m.id, {
                               telegram_chat_id: e.target.value,
@@ -3207,17 +3214,16 @@ const handleSave = useCallback(async () => {
                           }
                           placeholder="telegram_chat_id"
                           className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
-                          style={{ colorScheme: "dark" }}
                         />
 
                         <input
-                          value={m.full_name || ""}
+  aria-label={`Nome completo di ${m.email || "membro"}`}
+  value={m.full_name || ""}
                           onChange={(e) =>
                             upsertLocal(m.id, { full_name: e.target.value })
                           }
                           placeholder="Nome"
                           className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
-                          style={{ colorScheme: "dark" }}
                         />
                       </div>
 
@@ -3416,17 +3422,20 @@ const handleSave = useCallback(async () => {
 
                 <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 space-y-3">
                   <div>
-                    <label className="block text-sm font-semibold text-slate-100 mb-2">
-                      Telegram User ID (Direttore)
-                    </label>
-                    <input
-                      type="text"
-                      value={telegramUserId}
-                      onChange={(e) => setTelegramUserId(e.target.value)}
-                      placeholder="Inserisci il tuo Telegram User ID"
-                      className="w-full px-4 py-2 rounded-xl border border-white/10 bg-white/[0.03] text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
-                      style={{ colorScheme: "dark" }}
-                    />
+                    <label
+  htmlFor="settings-director-telegram-user-id"
+  className="block text-sm font-semibold text-slate-100 mb-2"
+>
+  Telegram User ID (Direttore)
+</label>
+<input
+  id="settings-director-telegram-user-id"
+  type="text"
+  value={telegramUserId}
+  onChange={(e) => setTelegramUserId(e.target.value)}
+  placeholder="Inserisci il tuo Telegram User ID"
+  className="w-full px-4 py-2 rounded-xl border border-white/10 bg-white/[0.03] text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
+/>
                     <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                       Per ottenere il tuo ID: scrivi a{" "}
                       <code className="bg-white/5 px-2 py-0.5 rounded text-cyan-300 font-mono">
@@ -3984,12 +3993,12 @@ const handleSave = useCallback(async () => {
                     {progress}%
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-cyan-500 to-emerald-500 transition-all duration-300"
-                    style={{ width: `${progress}%` }}
-                  ></div>
-                </div>
+                <progress
+  aria-label="Completamento globale impostazioni"
+  className="settings-progress-bar settings-progress-bar-lg"
+  max={100}
+  value={progress}
+/>
               </div>
 
               <button
