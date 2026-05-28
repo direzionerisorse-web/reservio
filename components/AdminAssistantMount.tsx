@@ -13,6 +13,7 @@ const AssistantWidget = dynamic(() => import("./AssistantWidget"), {
 
 const ADMIN_DASH_CANONICAL = "/admin/admin-dashboard";
 const ADMIN_DASH_LEGACY = "/admin-dashboard";
+const ADMIN_MOBILE_ROOT = "/admin/mobile";
 
 function canonicalizeAdminDashboardPath(to: string) {
   const t = (to || "").trim();
@@ -29,6 +30,11 @@ function canonicalizeAdminDashboardPath(to: string) {
 function safeStr(x: any, fallback = "") {
   const s = String(x ?? "").trim();
   return s || fallback;
+}
+
+function isAdminMobileShellRoute(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return pathname === ADMIN_MOBILE_ROOT || pathname.startsWith(`${ADMIN_MOBILE_ROOT}/`);
 }
 
 /**
@@ -83,6 +89,10 @@ export default function AdminAssistantMount() {
 
   const isAdminRoute = useMemo(() => {
     if (!pathname) return false;
+
+    // Nora Mobile è una shell dedicata: non deve montare il vecchio widget flottante.
+    if (isAdminMobileShellRoute(pathname)) return false;
+
     return (
       pathname.startsWith("/admin") ||
       pathname === ADMIN_DASH_LEGACY ||

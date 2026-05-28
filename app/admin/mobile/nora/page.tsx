@@ -9,7 +9,7 @@ const quickPrompts = [
 
 export default function AdminMobileNoraPage() {
   return (
-    <main className="mx-auto flex min-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[1.75rem] border border-white/10 bg-slate-950 text-white shadow-2xl shadow-black/40">
+    <main className="mx-auto flex h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[1.75rem] border border-white/10 bg-slate-950 text-white shadow-2xl shadow-black/40">
       <header className="shrink-0 border-b border-white/10 bg-slate-950/95 px-4 py-4 backdrop-blur">
         <div className="flex items-center gap-3">
           <Link
@@ -43,7 +43,7 @@ export default function AdminMobileNoraPage() {
       </header>
 
       <section className="flex-1 overflow-y-auto bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.10),transparent_34%),linear-gradient(180deg,rgba(15,23,42,1),rgba(2,6,23,1))] px-4 py-5">
-        <div className="space-y-4">
+        <div className="space-y-4 pb-2">
           <div className="max-w-[86%] rounded-3xl rounded-tl-md border border-white/10 bg-white/[0.06] px-4 py-3 text-sm leading-6 text-slate-100">
             Benissimo, sono pronta. Da dove vuoi partire?
             <div className="mt-1 text-[0.68rem] text-slate-400">Adesso</div>
@@ -74,23 +74,23 @@ export default function AdminMobileNoraPage() {
         </div>
       </section>
 
-      <section className="shrink-0 border-t border-white/10 bg-slate-950 px-4 py-3">
-        <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+      <section className="shrink-0 border-t border-white/10 bg-slate-950 px-4 pb-[calc(0.875rem+env(safe-area-inset-bottom))] pt-3">
+        <div className="mb-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {quickPrompts.map((prompt) => (
             <button
               key={prompt}
               type="button"
-              className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-200"
+              className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-200 transition hover:bg-white/10"
             >
               {prompt}
             </button>
           ))}
         </div>
 
-        <div className="flex items-end gap-2 rounded-[1.5rem] border border-white/10 bg-white/[0.05] p-2">
+        <div className="flex items-end gap-2 rounded-[1.5rem] border border-white/10 bg-white/[0.05] p-2 shadow-lg shadow-black/20">
           <button
             type="button"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-2xl text-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-2xl text-white transition hover:bg-white/10"
             aria-label="Aggiungi"
           >
             +
@@ -108,7 +108,7 @@ export default function AdminMobileNoraPage() {
 
           <button
             type="button"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-300 text-lg font-bold text-slate-950"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-300 text-lg font-bold text-slate-950 transition hover:bg-emerald-200"
             aria-label="Invia"
           >
             ›
