@@ -1,6 +1,7 @@
 // app/api/admin/team/route.ts
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { isElevatedRole, normalizeRole } from "@/lib/auth/role-permissions";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -38,8 +39,6 @@ async function getUserFromToken(token: string) {
   return data?.user || null;
 }
 
-const ELEVATED_ROLES = new Set(["owner", "director", "manager", "admin"]);
-
 async function requireTeamAdmin(
   admin: ReturnType<typeof supabaseAdmin>,
   restaurantId: string,
@@ -53,8 +52,8 @@ async function requireTeamAdmin(
     .maybeSingle();
 
   if (error) throw error;
-  const role = String((data as any)?.role || "").toLowerCase();
-  if (!ELEVATED_ROLES.has(role)) {
+  const role = normalizeRole((data as any)?.role);
+  if (!isElevatedRole(role)) {
     throw new Error("Non autorizzato (ruolo insufficiente)");
   }
 }
@@ -63,13 +62,6 @@ function normEmail(s: any) {
   return String(s || "")
     .trim()
     .toLowerCase();
-}
-
-function safeRole(s: any) {
-  const r = String(s || "staff")
-    .trim()
-    .toLowerCase();
-  return r || "staff";
 }
 
 function getOrigin(req: Request) {
@@ -161,7 +153,7 @@ export async function POST(req: Request) {
       auth_user_id: invitedUserId,
       email,
       full_name: String(body?.full_name || "").trim() || null,
-      role: safeRole(body?.role),
+      role: normalizeRole(body?.role),
       phone: String(body?.phone || "").trim() || null,
       telegram_chat_id: String(body?.telegram_chat_id || "").trim() || null,
     };
@@ -201,7 +193,7 @@ export async function PUT(req: Request) {
 
     const patch = {
       full_name: String(body?.full_name || "").trim() || null,
-      role: safeRole(body?.role),
+      role: normalizeRole(body?.role),
       phone: String(body?.phone || "").trim() || null,
       telegram_chat_id: String(body?.telegram_chat_id || "").trim() || null,
     };
