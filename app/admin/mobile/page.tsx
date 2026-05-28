@@ -32,31 +32,6 @@ function SearchIcon() {
   );
 }
 
-function CameraIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-    >
-      <path d="M4 8a3 3 0 0 1 3-3h1.2L10 3h4l1.8 2H17a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8Z" />
-      <circle cx="12" cy="13" r="4" />
-    </svg>
-  );
-}
-
-function DotsIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
-      <circle cx="12" cy="5" r="1.8" />
-      <circle cx="12" cy="12" r="1.8" />
-      <circle cx="12" cy="19" r="1.8" />
-    </svg>
-  );
-}
-
 function ChevronIcon() {
   return (
     <svg
@@ -212,35 +187,26 @@ export default function AdminMobilePage() {
 
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] bg-white text-[#172026] shadow-2xl shadow-black/25">
-      <header className="shrink-0 bg-[#155E63] px-4 pb-3 pt-4 text-white">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 p-1 shadow-sm">
-              <div
-                className="h-full w-full rounded-xl"
-                style={{
-                  backgroundImage: `url(${brandLogoUrl})`,
-                  backgroundRepeat: "no-repeat",
-                  backgroundPosition: "50% 48%",
-                  backgroundSize: "255%",
-                  boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.14)",
-                }}
-              />
-            </div>
+      <header className="shrink-0 bg-[#155E63] px-5 pb-5 pt-5 text-white">
+        <div className="flex min-w-0 items-center gap-4">
+          <div
+            aria-hidden="true"
+            className="h-[58px] w-[58px] shrink-0 rounded-[18px] border border-white/18 bg-[#0F4E52] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.10),0_10px_24px_rgba(0,0,0,0.18)]"
+            style={{
+              backgroundImage: `url(${brandLogoUrl})`,
+              backgroundRepeat: "no-repeat",
+              backgroundPosition: "50% 43%",
+              backgroundSize: "235%",
+            }}
+          />
 
-            <div className="min-w-0">
-              <div className="truncate text-[1.35rem] font-extrabold tracking-[0.16em] text-white/95">
-                WEPAX
-              </div>
-              <p className="mt-0.5 truncate text-xs font-medium text-white/80">
-                {restaurantDisplayName} · ristorante attivo
-              </p>
+          <div className="min-w-0">
+            <div className="truncate font-serif text-[2rem] font-black leading-none tracking-[0.28em] text-white">
+              WEPAX
             </div>
-          </div>
-
-          <div className="flex items-center gap-5 text-white/90">
-            <CameraIcon />
-            <DotsIcon />
+            <p className="mt-2 truncate text-[0.95rem] font-semibold tracking-[0.02em] text-white/82">
+              {restaurantDisplayName} · ristorante attivo
+            </p>
           </div>
         </div>
       </header>
