@@ -5,19 +5,12 @@ import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { mapRoleToAppRole } from "@/lib/auth/role-permissions";
 import { useRestaurantStore } from "@/lib/store";
 
 const bg1 = "/brand/wepax-director-ai-new-logo.png";
 
 type AppRole = "admin" | "manager" | "staff" | "customer";
-
-function mapMembershipRoleToAppRole(role: string): AppRole {
-  if (role === "owner") return "admin";
-  if (role === "admin") return "admin";
-  if (role === "manager") return "manager";
-  if (role === "staff") return "staff";
-  return "customer";
-}
 
 type Lang = "it" | "en" | "es" | "fr" | "de" | "pt-BR";
 
@@ -337,7 +330,7 @@ export default function LoginInner({
     if (memberships.length === 1 && memberships[0]?.restaurant?.id) {
       const m = memberships[0];
       const r = m.restaurant!;
-      const appRole = mapMembershipRoleToAppRole(m.role);
+      const appRole = mapRoleToAppRole(m.role);
 
       await setActiveRestaurant(authUserId, r.id);
 
