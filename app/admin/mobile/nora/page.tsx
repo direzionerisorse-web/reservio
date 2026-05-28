@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-
+import NoraAvatar from "@/components/assistant-widget/NoraAvatar";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 const quickReplies = [
@@ -77,9 +77,7 @@ export default function AdminMobileNoraPage() {
             <BackIcon />
           </Link>
 
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg font-extrabold">
-            N
-          </div>
+          <NoraAvatar className="h-11 w-11 shrink-0 rounded-full bg-white/20 ring-1 ring-white/30" priority />
 
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-semibold leading-tight">Nora</h1>

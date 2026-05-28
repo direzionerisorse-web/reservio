@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
+import NoraAvatar from "@/components/assistant-widget/NoraAvatar";
 
 import { useActiveRestaurantDisplayName } from "./_components/useActiveRestaurantDisplayName";
 
@@ -183,9 +184,7 @@ export default function AdminMobilePage() {
           href="/admin/mobile/nora"
           className="flex items-center gap-3 border-b border-[#EEF0F2] bg-[#E2FBF4] px-4 py-3 active:bg-[#D6F6ED]"
         >
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#155E63] text-xl font-extrabold text-white">
-            N
-          </div>
+          <NoraAvatar className="h-14 w-14 shrink-0 rounded-full bg-[#155E63] ring-2 ring-white/80" />
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
