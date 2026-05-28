@@ -1,181 +1,242 @@
 import Link from "next/link";
 
-type QuickAction = {
+type MobileCard = {
   title: string;
   description: string;
   href: string;
-  action: string;
-  accent: string;
+  tone: string;
+  icon: JSX.Element;
+  badge?: string;
 };
 
-const quickActions: QuickAction[] = [
+function NoraSparkIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M12 3l1.8 4.7L18.5 9l-4.7 1.3L12 15l-1.8-4.7L5.5 9l4.7-1.3L12 3z" />
+      <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
+      <path d="M5 14l.7 1.6L7.3 16l-1.6.7L5 18.3l-.7-1.6L2.7 16l1.6-.4L5 14z" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <rect x="3" y="5" width="18" height="16" rx="3" />
+      <path d="M16 3v4M8 3v4M3 10h18" />
+    </svg>
+  );
+}
+
+function TableIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M4 10h16" />
+      <path d="M6 10V7a2 2 0 012-2h8a2 2 0 012 2v3" />
+      <path d="M7 10v8M17 10v8M10 18h4" />
+    </svg>
+  );
+}
+
+function PulseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M3 12h4l2.2-4 3.2 8 2.4-5H21" />
+    </svg>
+  );
+}
+
+function PhoneIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1A19.3 19.3 0 015.2 13 19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7l.4 2.8a2 2 0 01-.6 1.8l-1.6 1.6a16 16 0 006.2 6.2l1.6-1.6a2 2 0 011.8-.6l2.8.4A2 2 0 0122 16.9z" />
+    </svg>
+  );
+}
+
+function PartyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M6 4v6a3 3 0 003 3h6" />
+      <path d="M18 4l-4 4" />
+      <path d="M10 14l-6 6" />
+      <path d="M14 10l6 6" />
+    </svg>
+  );
+}
+
+function ShieldIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M12 3l7 3v5c0 5-3.4 8.8-7 10-3.6-1.2-7-5-7-10V6l7-3z" />
+      <path d="M9.5 12.5l1.7 1.7 3.8-4.2" />
+    </svg>
+  );
+}
+
+const mobileCards: MobileCard[] = [
   {
     title: "Prenotazioni",
-    description: "Scorciatoia verso la pagina esistente, in attesa della vista mobile dedicata.",
+    description: "Scorciatoia veloce alla pagina esistente, in attesa della vista mobile dedicata.",
     href: "/admin/prenotazioni",
-    action: "Apri",
-    accent: "from-sky-400/20 to-cyan-300/10 border-sky-300/20",
+    tone: "from-sky-500/18 via-cyan-400/10 to-slate-900",
+    icon: <CalendarIcon />,
+    badge: "Oggi",
   },
   {
     title: "Tavoli",
     description: "Vai alla planimetria attuale. La versione mobile vera arriverà in un blocco dedicato.",
     href: "/admin/tables/advanced-page",
-    action: "Apri",
-    accent: "from-emerald-400/20 to-lime-300/10 border-emerald-300/20",
+    tone: "from-emerald-500/18 via-teal-400/10 to-slate-900",
+    icon: <TableIcon />,
   },
   {
     title: "Sala live",
     description: "Apri il cockpit attuale per controllare la situazione del servizio.",
     href: "/admin/cockpit-live",
-    action: "Apri",
-    accent: "from-violet-400/20 to-fuchsia-300/10 border-violet-300/20",
+    tone: "from-violet-500/18 via-fuchsia-400/10 to-slate-900",
+    icon: <PulseIcon />,
+    badge: "Live",
   },
   {
     title: "Richiami",
     description: "Controlla telefonate, note e prossime azioni da gestire.",
-    href: "/admin/phone-calls",
-    action: "Apri",
-    accent: "from-amber-400/20 to-orange-300/10 border-amber-300/20",
+    href: "/admin/customers",
+    tone: "from-amber-500/18 via-orange-400/10 to-slate-900",
+    icon: <PhoneIcon />,
   },
   {
     title: "Eventi",
     description: "Apri richieste, feste, preventivi e lavori ancora da seguire.",
-    href: "/admin/events",
-    action: "Apri",
-    accent: "from-rose-400/20 to-pink-300/10 border-rose-300/20",
+    href: "/admin/events/inquiries",
+    tone: "from-rose-500/18 via-pink-400/10 to-slate-900",
+    icon: <PartyIcon />,
   },
   {
     title: "HACCP",
     description: "Vai ai controlli e alle attività importanti per il servizio.",
     href: "/admin/haccp",
-    action: "Apri",
-    accent: "from-teal-400/20 to-emerald-300/10 border-teal-300/20",
+    tone: "from-cyan-500/18 via-emerald-400/10 to-slate-900",
+    icon: <ShieldIcon />,
   },
 ];
 
 export default function AdminMobilePage() {
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-4 pb-8">
-      <section className="overflow-hidden rounded-[2rem] border border-emerald-300/20 bg-gradient-to-br from-slate-900 via-slate-950 to-black shadow-2xl shadow-black/40">
-        <div className="relative px-5 py-6">
-          <div className="absolute right-0 top-0 h-44 w-44 rounded-full bg-emerald-400/10 blur-3xl" />
-          <div className="absolute bottom-0 left-0 h-44 w-44 rounded-full bg-sky-400/10 blur-3xl" />
+    <main className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col gap-4 text-white">
+      <section className="overflow-hidden rounded-[2rem] border border-white/10 bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.16),transparent_28%),radial-gradient(circle_at_80%_10%,rgba(16,185,129,0.18),transparent_22%),linear-gradient(180deg,rgba(2,6,23,1),rgba(15,23,42,1))] shadow-2xl shadow-black/30">
+        <div className="px-4 pb-5 pt-4">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-slate-200">
+              WePAX Mobile
+            </div>
+            <div className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-emerald-100">
+              attivo
+            </div>
+          </div>
 
-          <div className="relative space-y-5">
-            <div className="inline-flex rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-100">
-              WePAX mobile
+          <div className="flex items-start gap-3">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-emerald-300/25 bg-gradient-to-br from-emerald-300/20 to-sky-300/10 text-emerald-100 shadow-lg shadow-emerald-950/20">
+              <NoraSparkIcon />
             </div>
 
-            <div className="space-y-3">
-              <h1 className="text-3xl font-semibold tracking-tight text-white">
-                Nora pronta per il servizio
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[1.65rem] font-semibold leading-tight tracking-tight text-white">
+                Nora Mobile
               </h1>
+              <p className="mt-1 text-sm leading-6 text-slate-300">
+                Il tuo accesso rapido al ristorante: Nora, prenotazioni, tavoli, servizio e richiami.
+              </p>
+            </div>
+          </div>
 
-              <p className="text-base leading-7 text-slate-300">
-                Dal telefono non devi cercare in mezzo al gestionale. Apri Nora,
-                chiedi cosa ti serve e arrivi subito al punto giusto.
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2">
+              <div className="text-[0.68rem] uppercase tracking-[0.16em] text-slate-400">Stato</div>
+              <div className="mt-1 text-sm font-medium text-white">Pronto</div>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2">
+              <div className="text-[0.68rem] uppercase tracking-[0.16em] text-slate-400">Vista</div>
+              <div className="mt-1 text-sm font-medium text-white">Mobile</div>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2">
+              <div className="text-[0.68rem] uppercase tracking-[0.16em] text-slate-400">Focus</div>
+              <div className="mt-1 text-sm font-medium text-white">Servizio</div>
+            </div>
+          </div>
+
+          <Link
+            href="/admin/mobile/nora"
+            className="mt-4 flex items-center justify-between gap-3 rounded-[1.7rem] border border-emerald-300/20 bg-gradient-to-br from-emerald-300/14 via-cyan-300/8 to-white/[0.03] px-4 py-4 shadow-xl shadow-black/20 transition active:scale-[0.99]"
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-300/15 text-emerald-100">
+                  <NoraSparkIcon />
+                </div>
+                <div>
+                  <div className="text-base font-semibold text-white">Apri Nora</div>
+                  <div className="text-xs uppercase tracking-[0.16em] text-emerald-100/80">
+                    assistente operativo
+                  </div>
+                </div>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-slate-200">
+                Chiedi come è messa la sala, controlla il servizio e fatti guidare senza girare nei menu.
               </p>
             </div>
 
-            <Link
-              href="/admin/mobile/nora"
-              className="flex w-full items-center justify-center rounded-2xl bg-emerald-300 px-5 py-4 text-base font-bold text-slate-950 shadow-lg shadow-emerald-300/10 transition hover:bg-emerald-200"
-            >
-              Apri Nora
-            </Link>
-
-            <div className="rounded-[1.5rem] border border-white/10 bg-white/[0.04] p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <div className="text-sm font-semibold text-white">Nora</div>
-                  <div className="text-xs text-emerald-200">
-                    collegata al ristorante attivo
-                  </div>
-                </div>
-                <div className="h-3 w-3 rounded-full bg-emerald-300 shadow-lg shadow-emerald-300/40" />
-              </div>
-
-              <div className="space-y-3">
-                <div className="max-w-[88%] rounded-2xl rounded-tl-sm bg-white/10 px-4 py-3 text-sm leading-6 text-slate-100">
-                  Dimmi cosa ti serve per il servizio.
-                </div>
-                <div className="ml-auto max-w-[86%] rounded-2xl rounded-tr-sm bg-emerald-300 px-4 py-3 text-sm font-medium leading-6 text-slate-950">
-                  Com’è messa la sala stasera?
-                </div>
-              </div>
-
-              <Link
-                href="/admin/mobile/nora"
-                className="mt-4 flex rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-300 transition hover:bg-white/10"
-              >
-                Scrivi a Nora...
-              </Link>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-300 text-xl font-bold text-slate-950 shadow-lg shadow-emerald-950/30">
+              ›
             </div>
-          </div>
+          </Link>
         </div>
       </section>
 
-      <section className="rounded-[1.5rem] border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm leading-6 text-amber-50">
-        Le schede sotto aprono ancora le pagine esistenti. Le viste mobile vere
-        verranno create una alla volta, senza rompere il lavoro già stabile.
-      </section>
+      <section className="space-y-3">
+        <div className="px-1">
+          <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-400">
+            Accessi rapidi
+          </h2>
+        </div>
 
-      <section className="grid gap-3">
-        {quickActions.map((item) => (
+        {mobileCards.map((card) => (
           <Link
-            key={item.href}
-            href={item.href}
-            className={`group rounded-[1.4rem] border bg-gradient-to-br ${item.accent} p-4 transition hover:bg-white/[0.06]`}
+            key={card.title}
+            href={card.href}
+            className={`relative overflow-hidden rounded-[1.7rem] border border-white/10 bg-gradient-to-br ${card.tone} p-4 shadow-xl shadow-black/20 transition active:scale-[0.99]`}
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 space-y-1">
-                <h2 className="text-lg font-semibold text-white">
-                  {item.title}
-                </h2>
-                <p className="text-sm leading-6 text-slate-300">
-                  {item.description}
-                </p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.06] text-slate-100 backdrop-blur">
+                  {card.icon}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-lg font-semibold leading-tight text-white">
+                      {card.title}
+                    </h3>
+                    {card.badge ? (
+                      <span className="rounded-full border border-white/10 bg-white/[0.08] px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-200">
+                        {card.badge}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <p className="mt-2 text-sm leading-6 text-slate-200">
+                    {card.description}
+                  </p>
+                </div>
               </div>
 
-              <div className="shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white">
-                {item.action}
+              <div className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-white">
+                Apri
               </div>
             </div>
           </Link>
         ))}
       </section>
-
-      <section className="grid gap-3 sm:grid-cols-2">
-        <Link
-          href="/admin/service/start"
-          className="rounded-[1.4rem] border border-white/10 bg-white/[0.04] p-4 transition hover:bg-white/[0.07]"
-        >
-          <div className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-200">
-            Servizio
-          </div>
-          <h2 className="mt-3 text-lg font-semibold text-white">
-            Apri servizio
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-300">
-            Vai alla preparazione operativa prima di iniziare.
-          </p>
-        </Link>
-
-        <Link
-          href="/admin/service/end"
-          className="rounded-[1.4rem] border border-white/10 bg-white/[0.04] p-4 transition hover:bg-white/[0.07]"
-        >
-          <div className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-200">
-            Chiusura
-          </div>
-          <h2 className="mt-3 text-lg font-semibold text-white">
-            Chiudi servizio
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-300">
-            Controlla note, chiusure e attività da lasciare in ordine.
-          </p>
-        </Link>
-      </section>
-    </div>
+    </main>
   );
 }
