@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 
 import AdminSidebar from "@/components/AdminSidebar";
@@ -141,7 +141,11 @@ function AdminShellSkeleton({ message }: { message: string }) {
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const supabase = useMemo(() => supabaseBrowser(), []);
+
+  const isMobileShellRoute =
+    pathname === "/admin/mobile" || pathname.startsWith("/admin/mobile/");
 
   const user = useRestaurantStore((s: any) => s.user);
   const setUser = useRestaurantStore((s: any) => s.setUser);
@@ -369,14 +373,24 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         `}</style>
 
         <div className="h-screen w-full overflow-hidden bg-slate-950 text-white">
-          <div className="admin-shell-sidebar">
-            <AdminSidebar />
-          </div>
+          {!isMobileShellRoute ? (
+            <div className="admin-shell-sidebar">
+              <AdminSidebar />
+            </div>
+          ) : null}
 
           <main
             id="admin-content"
-            className="admin-shell-main h-screen overflow-y-auto px-6 py-10 transition-[padding-left] duration-300"
-            style={{ paddingLeft: "var(--admin-sidebar-w)" }}
+            className={
+              isMobileShellRoute
+                ? "admin-shell-main h-screen overflow-y-auto px-3 py-4"
+                : "admin-shell-main h-screen overflow-y-auto px-6 py-10 transition-[padding-left] duration-300"
+            }
+            style={
+              isMobileShellRoute
+                ? undefined
+                : { paddingLeft: "var(--admin-sidebar-w)" }
+            }
           >
             {children}
           </main>
