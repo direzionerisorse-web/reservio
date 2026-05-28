@@ -3,6 +3,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { mapRoleToAppRole } from "@/lib/auth/role-permissions";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -14,16 +15,6 @@ type RestaurantPick = {
   timezone?: string | null;
   role: string;
 };
-
-function mapMembershipRoleToAppRole(
-  role: string,
-): "admin" | "manager" | "staff" | "customer" {
-  if (role === "owner") return "admin";
-  if (role === "admin") return "admin";
-  if (role === "manager") return "manager";
-  if (role === "staff") return "staff";
-  return "customer";
-}
 
 type MembershipRow = {
   role: string;
@@ -156,7 +147,7 @@ function SelectRestaurantInner() {
       }
 
       // 3) Salvo lato client (cookie + store) per far filtrare TUTTE le pagine multi-tenant
-      const appRole = mapMembershipRoleToAppRole(r.role);
+      const appRole = mapRoleToAppRole(r.role);
       const ttl = 7 * 24 * 60 * 60;
 
       setCookie("auth-token", u.id, ttl); // Nota: qui è solo “segnaposto”, l’autentico auth è Supabase session
