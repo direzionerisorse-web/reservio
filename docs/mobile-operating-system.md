@@ -127,33 +127,87 @@ Priorità:
 
 In futuro può essere creata una sezione mobile dedicata.
 
-Possibili route:
+Route consigliata per il primo blocco:
 
-- /admin/mobile
-- /m
+- /admin/mobile.
+
+Route alternative da valutare solo dopo:
+
+- /m;
+- /m/nora.
+
+Per ora la scelta più prudente è partire da /admin/mobile, perché resta dentro l’area admin esistente, usa lo stesso login e non apre scorciatoie pubbliche.
 
 Il Mobile Hub può contenere:
 
-- Oggi
-- Prenotazioni
-- Tavoli
-- Nora
-- Eventi
-- HACCP
-- Richiami / Telefonate
+- Oggi;
+- Prenotazioni;
+- Tavoli;
+- Nora;
+- Eventi;
+- HACCP;
+- Richiami / Telefonate;
+- Servizio.
 
 Il Mobile Hub non deve sostituire il desktop.
 
 Deve essere l’ingresso rapido per chi lavora dal telefono.
 
+## Mobile Hub V0
+
+Il primo runtime mobile non deve essere Nora completa.
+
+Il primo runtime mobile consigliato è un Mobile Hub V0 leggero.
+
+Obiettivo:
+
+dare al ristoratore e allo staff un ingresso rapido, leggibile e operativo da telefono.
+
+Il Mobile Hub V0 deve fare poche cose e farle bene:
+
+- mostrare card grandi;
+- aprire pagine già esistenti;
+- evitare funzioni nuove non ancora governate;
+- non duplicare logica;
+- non introdurre nuove API;
+- non accettare restaurant_id dal client;
+- rispettare il login esistente;
+- restare dentro i permessi già governati.
+
+Card consigliate per V0:
+
+- Oggi;
+- Prenotazioni;
+- Tavoli;
+- Nora;
+- Richiami;
+- Eventi;
+- HACCP;
+- Servizio.
+
+Per V0 le card possono essere semplici collegamenti a pagine esistenti.
+
+Esempi:
+
+- Prenotazioni -> /admin/prenotazioni oppure /admin/reservations/oggi;
+- Tavoli -> /admin/tables/advanced-page;
+- Cockpit / Oggi -> /admin/cockpit-live;
+- Richiami -> /admin/phone-calls;
+- Eventi -> /admin/events;
+- HACCP -> /admin/haccp;
+- Inizio servizio -> /admin/service/start;
+- Fine servizio -> /admin/service/end.
+
+Nora può comparire come card, ma la sua esperienza mobile dedicata va costruita in un blocco successivo.
+
 ## Nora Mobile
 
 Nora Mobile deve essere una shell mobile separata, simile a una chat operativa, ma dentro WePAX.
 
-Possibili route:
+Possibili route future:
 
-- /admin/mobile/nora
-- /m/nora
+- /admin/mobile/nora;
+- /m/nora.
 
 Nora Mobile non deve essere un secondo gestionale.
 
@@ -176,6 +230,28 @@ Nora Mobile deve usare le stesse API e gli stessi permessi del sistema principal
 Non deve avere scorciatoie non autorizzate.
 
 Non deve accettare restaurant_id dal client per operazioni admin sensibili.
+
+## Differenza tra Mobile Hub e Nora Mobile
+
+Mobile Hub è l’ingresso operativo rapido.
+
+Nora Mobile è l’assistente operativo dentro quell’ingresso.
+
+Mobile Hub risponde alla domanda:
+
+dove devo andare subito?
+
+Nora Mobile risponde alla domanda:
+
+cosa devo fare adesso?
+
+Per questo ordine consigliato:
+
+1. Mobile Hub V0;
+2. accessi rapidi alle pagine esistenti;
+3. prima card Nora;
+4. poi shell Nora Mobile dedicata;
+5. poi azioni assistite da Nora con conferma.
 
 ## Azioni sensibili
 
@@ -217,27 +293,87 @@ Regole:
 
 ## Auth, ruoli e inviti
 
-Prima di costruire Nora Mobile o Mobile Hub va verificato il sistema accessi.
+Prima di costruire Nora Mobile o Mobile Hub è stato necessario verificare il sistema accessi.
 
-Domande da chiudere:
+Il blocco accessi, team, ruoli e inviti è stato trattato nel documento:
 
-- ogni persona accede con email e password propria?
-- il titolare invita i membri?
-- esiste un flusso invito completo?
-- come viene accettato un invito?
-- restaurant_members usa auth_user_id, user_id o entrambi?
-- user_settings.active_restaurant_id è ancora usato?
-- come viene scelto il ristorante attivo se un utente appartiene a più ristoranti?
-- quali ruoli sono realmente supportati dalle API?
-- quali ruoli sono visibili nella UI?
-- ci sono ruoli dichiarati ma non accettati dalle API?
-- quali permessi ha ciascun ruolo?
+- docs/access-team-invites-audit.md.
 
-I ruoli non vanno inventati.
+Risultato del blocco accessi:
 
-Prima si verifica il repo reale.
+- mappa ruoli centrale creata;
+- ruoli DB supportati confermati;
+- normalizzazioni locali duplicate ridotte;
+- login allineato alla mappa centrale;
+- scelta ristorante allineata alla mappa centrale;
+- API team allineata alla mappa centrale;
+- API inviti allineata alla mappa centrale;
+- API members upsert allineata alla mappa centrale;
+- director non introdotto come ruolo DB reale;
+- waiter non introdotto come ruolo DB reale.
 
-Poi si decide la mappa ruoli definitiva.
+Ruoli tecnici attuali:
+
+- owner;
+- admin;
+- manager;
+- staff.
+
+Alias operativi governati:
+
+- titolare -> owner;
+- proprietario -> owner;
+- amministratore -> admin;
+- direttore -> manager;
+- responsabile -> manager;
+- cameriere -> staff;
+- sala -> staff;
+- operatore -> staff.
+
+Decisione prudente attuale:
+
+- manager resta il ruolo tecnico per Direttore;
+- staff resta il ruolo tecnico per personale operativo e sala;
+- waiter e director possono restare parole operative o etichette UI, ma non ruoli DB finché non viene fatto un nuovo audit.
+
+## Stato tecnico aggiornato al 2026-05-28
+
+Blocco mobile canonico:
+
+- creato;
+- completato dopo correzione del documento iniziale troncato.
+
+Blocco accessi:
+
+- completato;
+- documentato;
+- pushato su main.
+
+Mappa ruoli centrale:
+
+- creata in lib/auth/role-permissions.ts;
+- integrata in API team;
+- integrata in inviti;
+- integrata in members upsert;
+- integrata nel login;
+- integrata nella scelta ristorante.
+
+Controlli comunicati:
+
+- npm run typecheck verde;
+- npm run build verde;
+- git status clean;
+- origin/main allineato.
+
+Ultimi commit rilevanti:
+
+- 2623fcb feat(auth): add central role permission map;
+- 68e51cc fix(auth): normalize team api roles;
+- e4987bc fix(auth): normalize join invite roles;
+- 332fbc6 fix(auth): normalize member upsert roles;
+- 4264281 fix(auth): use central login role mapping;
+- f717924 fix(auth): use central restaurant selection role mapping;
+- 456343f docs(access): record central role map integration.
 
 ## Registro Telefonate
 
@@ -308,28 +444,90 @@ Le spiegazioni tecniche restano in chat, nei commit o nei documenti tecnici inte
 
 Non rendere tutto mobile in un unico colpo.
 
-Sequenza consigliata:
+Sequenza consigliata aggiornata:
 
-1. creare questo canonico;
+1. creare canonico mobile;
 2. fare audit accessi, ruoli e inviti;
-3. scegliere una prima pagina operativa mobile;
-4. applicare patch minima;
-5. controllare lint, typecheck e build quando serve;
-6. verificare runtime reale;
-7. preparare riepilogo per Codex quando torna operativo.
+3. creare e integrare mappa ruoli centrale;
+4. registrare lo stato nei documenti;
+5. creare Mobile Hub V0;
+6. collegare card a pagine operative esistenti;
+7. verificare mobile reale da telefono;
+8. solo dopo costruire Nora Mobile dedicata;
+9. poi introdurre azioni assistite da Nora con conferma;
+10. preparare riepilogo per Codex quando torna operativo.
 
-## Primo blocco dopo questo canonico
+## Prossimo blocco consigliato
 
 Prossimo step consigliato:
 
-N.access.team.invites.audit.1 — Verifica accessi, ruoli e inviti.
+N.mobile.hub.v0
 
 Obiettivo:
 
-capire e documentare come titolare, direttore, admin, manager, staff e cameriere accedono davvero a WePAX.
+creare un ingresso mobile leggero in /admin/mobile, senza introdurre nuove API e senza duplicare il sistema.
 
-Non patchare ruoli prima dell’audit.
+Perimetro consigliato:
 
-Non inventare flussi auth.
+- nuova pagina /admin/mobile;
+- card grandi e leggibili;
+- link verso pagine esistenti;
+- nessuna nuova logica sensibile;
+- nessuna modifica a Nora runtime;
+- nessuna modifica a permessi DB;
+- nessuna modifica a settings;
+- nessuna modifica a globals salvo necessità reale e dedicata;
+- niente restaurant_id passato dal client;
+- nessuna scorciatoia non autorizzata.
 
-Non rompere login esistente.
+Card minime consigliate:
+
+- Oggi;
+- Prenotazioni;
+- Tavoli;
+- Nora;
+- Richiami;
+- Eventi;
+- HACCP;
+- Servizio.
+
+Controlli consigliati per il blocco:
+
+- git diff --check;
+- lint mirato sulla nuova pagina;
+- npm run typecheck;
+- npm run build se il blocco è pronto.
+
+## Cosa non fare ora
+
+Non fare ora:
+
+- Nora Mobile completa;
+- PBX proprietario;
+- Asterisk;
+- richiesta vocale pubblica cliente;
+- cambio ruoli DB;
+- director come ruolo DB;
+- waiter come ruolo DB;
+- refactor massivo auth;
+- sidebar mobile completa;
+- permessi granulari su tutto in un colpo solo;
+- nuove API sensibili non necessarie;
+- riscrittura di settings;
+- riscrittura di globals.
+
+## Criterio finale
+
+Il mobile deve servire il lavoro durante il servizio.
+
+Deve essere più rapido del desktop quando il ristoratore è in movimento.
+
+Deve mostrare poche cose, ma giuste.
+
+Deve rispettare gli stessi permessi del sistema principale.
+
+Deve portare Nora vicino al servizio, senza farle saltare le regole.
+
+Prima si apre una porta mobile pulita.
+
+Poi ci entra Nora.
