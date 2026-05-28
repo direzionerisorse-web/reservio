@@ -2,8 +2,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { normalizeRole } from "@/lib/auth/role-permissions";
 
-type MemberRole = "owner" | "admin" | "manager" | "staff";
 
 type RequestBody = {
   restaurant_id?: string;
@@ -17,8 +17,6 @@ type RequestBody = {
   telegramChatId?: string;
 };
 
-const ALLOWED_ROLES: MemberRole[] = ["owner", "admin", "manager", "staff"];
-
 function json(status: number, payload: Record<string, unknown>) {
   return NextResponse.json(payload, { status });
 }
@@ -27,24 +25,6 @@ function cleanText(value: unknown, max = 500) {
   const text = String(value ?? "").trim();
   if (!text) return "";
   return text.length > max ? text.slice(0, max) : text;
-}
-
-function normalizeRole(value: unknown): MemberRole {
-  const role = cleanText(value, 40).toLowerCase();
-
-  if (role === "proprietario") return "owner";
-  if (role === "direttore") return "manager";
-  if (role === "responsabile") return "manager";
-  if (role === "staff") return "staff";
-  if (role === "admin") return "admin";
-  if (role === "manager") return "manager";
-  if (role === "owner") return "owner";
-
-  return "staff";
-}
-
-function isAllowedRole(value: string): value is MemberRole {
-  return ALLOWED_ROLES.includes(value as MemberRole);
 }
 
 function getBearerToken(req: NextRequest) {
@@ -116,13 +96,6 @@ export async function POST(req: NextRequest) {
       return json(400, {
         ok: false,
         error: "Inserisci almeno nome o email.",
-      });
-    }
-
-    if (!isAllowedRole(role)) {
-      return json(400, {
-        ok: false,
-        error: "Ruolo non valido.",
       });
     }
 
