@@ -1,10 +1,9 @@
 // app/api/join/accept/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { normalizeRole } from "@/lib/auth/role-permissions";
 
 export const dynamic = "force-dynamic";
-
-type InviteRole = "owner" | "admin" | "manager" | "staff";
 
 type InviteRow = {
   id: string;
@@ -39,21 +38,6 @@ function safeStr(value: unknown, max = 500) {
 
 function cleanEmail(value: unknown) {
   return safeStr(value, 320).toLowerCase();
-}
-
-function normalizeRole(value: unknown): InviteRole {
-  const role = safeStr(value, 40).toLowerCase();
-
-  if (
-    role === "owner" ||
-    role === "admin" ||
-    role === "manager" ||
-    role === "staff"
-  ) {
-    return role;
-  }
-
-  return "staff";
 }
 
 function parseCookieSessionValue(raw: string | undefined): string {
