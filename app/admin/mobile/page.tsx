@@ -187,24 +187,32 @@ export default function AdminMobilePage() {
 
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] bg-white text-[#172026] shadow-2xl shadow-black/25">
-      <header className="shrink-0 bg-[#155E63] px-5 pb-5 pt-5 text-white">
-        <div className="flex min-w-0 items-center gap-4">
+            <header className="shrink-0 bg-[#155E63] px-5 pb-4 pt-4 text-white">
+        <div className="flex min-w-0 items-center gap-3.5">
           <div
             aria-hidden="true"
-            className="h-[58px] w-[58px] shrink-0 rounded-[18px] border border-white/18 bg-[#0F4E52] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.10),0_10px_24px_rgba(0,0,0,0.18)]"
+            className="h-[52px] w-[52px] shrink-0 rounded-[16px] bg-transparent"
             style={{
               backgroundImage: `url(${brandLogoUrl})`,
               backgroundRepeat: "no-repeat",
               backgroundPosition: "50% 43%",
-              backgroundSize: "235%",
+              backgroundSize: "250%",
+              filter: "contrast(1.08) brightness(1.12)",
             }}
           />
 
           <div className="min-w-0">
-            <div className="truncate font-serif text-[2rem] font-black leading-none tracking-[0.28em] text-white">
-              WEPAX
+            <div
+              className="truncate text-[2rem] font-semibold leading-none text-white"
+              style={{
+                fontFamily: "Georgia, 'Times New Roman', serif",
+                letterSpacing: "0.22em",
+              }}
+            >
+              WePaX
             </div>
-            <p className="mt-2 truncate text-[0.95rem] font-semibold tracking-[0.02em] text-white/82">
+
+            <p className="mt-1.5 truncate text-[0.92rem] font-semibold tracking-[0.02em] text-white/82">
               {restaurantDisplayName} · ristorante attivo
             </p>
           </div>
@@ -235,7 +243,7 @@ export default function AdminMobilePage() {
               </span>
             </div>
             <p className="mt-0.5 truncate text-sm font-medium text-[#155E63]">
-              {restaurantDisplayName} · assistente operativo
+              {restaurantDisplayName} · AI Operativo
             </p>
           </div>
 
