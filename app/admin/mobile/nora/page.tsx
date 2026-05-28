@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+
+import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 const quickReplies = [
   "Sì, conferma tutte",
@@ -59,6 +63,8 @@ function SendIcon() {
 }
 
 export default function AdminMobileNoraPage() {
+  const restaurantDisplayName = useActiveRestaurantDisplayName();
+
   return (
     <main className="mx-auto flex h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] bg-[#F7F3EA] text-[#172026] shadow-2xl shadow-black/25">
       <header className="shrink-0 bg-[#155E63] text-white">
@@ -77,7 +83,9 @@ export default function AdminMobileNoraPage() {
 
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-semibold leading-tight">Nora</h1>
-            <p className="truncate text-xs text-white/80">online · ristorante attivo</p>
+            <p className="truncate text-xs text-white/80">
+              online · {restaurantDisplayName}
+            </p>
           </div>
 
           <div className="flex items-center gap-5 text-white/90">
@@ -97,7 +105,8 @@ export default function AdminMobileNoraPage() {
         <div className="space-y-2">
           <div className="flex justify-start">
             <div className="max-w-[78%] rounded-lg rounded-tl-sm bg-white px-3 py-2 text-[0.95rem] leading-6 text-[#172026] shadow-sm">
-              Ciao! Sono Nora, pronta per il servizio. Cosa ti serve?
+              Ciao! Sono Nora, pronta per il servizio. Sto lavorando su{" "}
+              <strong>{restaurantDisplayName}</strong>. Cosa ti serve?
               <div className="mt-1 text-left text-[0.68rem] text-[#6B7A80]">
                 18:32
               </div>

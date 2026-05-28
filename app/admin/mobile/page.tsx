@@ -1,5 +1,9 @@
+"use client";
+
 import type { ReactNode } from "react";
 import Link from "next/link";
+
+import { useActiveRestaurantDisplayName } from "./_components/useActiveRestaurantDisplayName";
 
 type MobileModule = {
   title: string;
@@ -147,11 +151,18 @@ const modules: MobileModule[] = [
 ];
 
 export default function AdminMobilePage() {
+  const restaurantDisplayName = useActiveRestaurantDisplayName();
+
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] bg-white text-[#172026] shadow-2xl shadow-black/25">
       <header className="shrink-0 bg-[#155E63] px-4 pb-3 pt-4 text-white">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold tracking-tight">WePAX</h1>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-tight">WePAX</h1>
+            <p className="mt-0.5 truncate text-xs font-medium text-white/80">
+              {restaurantDisplayName} · ristorante attivo
+            </p>
+          </div>
 
           <div className="flex items-center gap-5 text-white/90">
             <CameraIcon />
@@ -184,7 +195,7 @@ export default function AdminMobilePage() {
               </span>
             </div>
             <p className="mt-0.5 truncate text-sm font-medium text-[#155E63]">
-              Chiedi qualcosa al tuo assistente operativo…
+              {restaurantDisplayName} · assistente operativo
             </p>
           </div>
 
