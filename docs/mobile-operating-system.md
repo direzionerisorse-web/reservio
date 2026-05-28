@@ -518,16 +518,133 @@ Non fare ora:
 
 ## Criterio finale
 
-Il mobile deve servire il lavoro durante il servizio.
+WePAX Mobile deve aiutare il ristoratore durante il servizio.
 
-Deve essere più rapido del desktop quando il ristoratore è in movimento.
+Se una funzione mobile aumenta confusione, densità o rischio operativo, non va fatta in quella forma.
 
-Deve mostrare poche cose, ma giuste.
+Se una funzione mobile rende più chiaro cosa guardare, cosa fare e cosa confermare, allora va nella direzione giusta.
 
-Deve rispettare gli stessi permessi del sistema principale.
+## Identità ristorante su mobile
 
-Deve portare Nora vicino al servizio, senza farle saltare le regole.
+WePAX Mobile e Nora Mobile devono mostrare sempre il ristorante attivo.
 
-Prima si apre una porta mobile pulita.
+Motivo:
 
-Poi ci entra Nora.
+un titolare, amministratore o manager può avere accesso a più ristoranti.
+
+La UI mobile deve quindi rendere chiaro quale locale è collegato in quel momento, prima di qualunque azione operativa.
+
+Questo vale soprattutto per:
+
+- Mobile Hub;
+- Nora Mobile;
+- card Direttore;
+- messaggi operativi;
+- azioni assistite;
+- conferme prima del salvataggio.
+
+Regole:
+
+- mostrare il nome del ristorante attivo nel Mobile Hub;
+- mostrare il nome del ristorante attivo nella testata di Nora Mobile;
+- mostrare il nome del ristorante attivo nelle conferme di azioni sensibili, quando serve;
+- non mostrare UUID o dati tecnici;
+- usare fallback prudente solo se il nome non è disponibile;
+- se il ristorante attivo non è verificato, non permettere azioni sensibili;
+- in futuro, se l’utente ha più ristoranti, prevedere cambio ristorante esplicito e confermato;
+- non accettare restaurant_id dal client per operazioni admin sensibili.
+
+Copy consigliato:
+
+- “Solstitium · ristorante attivo”;
+- “Nora · Solstitium”;
+- “Stai lavorando su Solstitium”;
+- “Tocca per cambiare ristorante” solo quando il cambio è davvero supportato.
+
+Step futuro consigliato:
+
+```txt
+N.mobile.identity.restaurant-context.runtime.1
+```
+
+Obiettivo runtime:
+
+- leggere il nome del ristorante attivo dal contesto già esistente;
+- mostrarlo in /admin/mobile;
+- mostrarlo in /admin/mobile/nora;
+- mostrarlo nelle conferme operative quando l’azione può impattare un locale specifico;
+- usare fallback “ristorante attivo” se il nome non è disponibile;
+- non creare nuove API se il dato è già disponibile lato store/context;
+- non introdurre azioni sensibili nuove;
+- mantenere comportamento tenant-safe e fail-closed.
+
+## Nora Mobile come app installabile
+
+WePAX Mobile deve poter evolvere in esperienza installabile da telefono.
+
+Direzione consigliata:
+
+- PWA installabile;
+- icona WePAX/Nora;
+- theme color coerente con palette mobile proprietaria;
+- splash screen pulito;
+- ingresso consigliato da /admin/mobile;
+- nessuna scorciatoia pubblica non governata;
+- accesso sempre vincolato a login, membership, ruolo e ristorante attivo.
+
+Regola:
+
+l’icona sul telefono non equivale a permesso permanente.
+
+Se un manager perde accesso al ristorante, l’app può restare installata sul telefono, ma l’accesso ai dati deve essere negato.
+
+Step futuri consigliati:
+
+```txt
+N.mobile.pwa.install.1
+N.mobile.access.revoke.audit.1
+N.mobile.access.revoke.hardening.1
+```
+
+## Director Cards come messaggi Nora Mobile
+
+Le card Direttore su mobile non devono sembrare pannelli da dashboard compressi.
+
+Su Nora Mobile devono poter arrivare come messaggi operativi.
+
+Esempio:
+
+```txt
+Nora
+Sala quasi piena
+
+Hai 54 coperti su 60 disponibili.
+Alle 20:30 hai 3 prenotazioni ravvicinate e 1 tavolo da liberare.
+
+Ti consiglio:
+1. bloccare nuove prenotazioni online dopo le 20:15;
+2. spostare eventuali richieste alle 21:15;
+3. avvisare la sala di preparare Tavolo 12 e Tavolo 14.
+
+Azioni:
+- Mostra dettagli
+- Applica suggerimento
+```
+
+Regole:
+
+- prima fase read-only;
+- nessuna azione automatica senza conferma;
+- messaggi brevi;
+- linguaggio da ristoratore;
+- spiegazione concreta del rischio;
+- pulsanti chiari;
+- conferma obbligatoria per azioni sensibili;
+- sempre tenant-safe;
+- sempre legato al ristorante attivo.
+
+Step futuro consigliato:
+
+```txt
+N.mobile.director.cards.1
+```
