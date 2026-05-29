@@ -10,9 +10,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `f37981f`
-- Ultimo commit main noto al passaggio: `f37981f`
-- Ultimo commit reale noto: `f37981f feat(mobile): bridge nora mobile voice runtime`
+- Ultimo commit Nora pushato noto: `9008dc3`
+- Ultimo commit main noto al passaggio: `9008dc3`
+- Ultimo commit reale noto: `9008dc3 fix(mobile): improve nora speech recognition capture`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-05-29 - Mobile Hub / Nora Mobile / Nora Desktop Align
@@ -81,6 +81,51 @@ Obiettivo prossimo:
 - rifinitura stato microfono;
 - fallback browser non supportato;
 - eventuale valutazione autosend controllato dopo trascrizione, solo se utile e senza fingere telefonia.
+
+### Aggiornamento 2026-05-29 - Nora Mobile Voice Controls / Spoken Replies / Reduce Mode
+
+- Blocco chiuso e pushato su `main`.
+- Commit reali:
+  - `519bb5e fix(mobile): refine nora voice controls`
+  - `db947cd feat(mobile): add nora spoken replies and reduce mode`
+  - `9008dc3 fix(mobile): improve nora speech recognition capture`
+
+Step chiusi:
+
+- `N.mobile.nora.voice-controls-refine.2`
+- `N.mobile.nora.voice-output-and-reduce.3`
+- `N.mobile.nora.speech-recognition-capture.4`
+
+Risultato operativo:
+
+- Nora Mobile ha menu tre puntini ripristinato.
+- Nora Mobile consente di spegnere il microfono.
+- Nora Mobile consente modalità `Solo lettura`.
+- Nora Mobile consente modalità `Leggi e ascolta`.
+- Nora Mobile consente `Ferma voce`.
+- Nora Mobile consente `Riduci Nora`.
+- Nora Mobile può leggere a voce le risposte quando il runtime/browser lo consente.
+- Il microfono browser resta supportato solo dove realmente disponibile.
+- Il test reale su dispositivo/browser mobile ha mostrato che la trascrizione browser non è affidabile ovunque.
+- Quando il microfono non è disponibile, Nora deve restare utilizzabile in scrittura.
+
+Decisione di prodotto:
+
+- Non introdurre adesso registrazione audio lato server.
+- Non introdurre adesso worker di trascrizione.
+- Non salvare file audio.
+- Non trasformare il microfono mobile in telefonia.
+- Non promettere input vocale dove il browser non lo consente.
+- Spostare il lavoro successivo sulla base mobile installabile/PWA.
+
+File consolidati:
+
+- `app/admin/mobile/nora/page.tsx`
+- `app/admin/mobile/nora/useNoraMobileVoiceRuntime.ts`
+
+Prossimo step canonico:
+
+- `N.mobile.pwa.foundation.1`
 
 ### Direzione vera del ramo
 - Nora deve diventare AI proprietaria di WePAX e del singolo ristorante

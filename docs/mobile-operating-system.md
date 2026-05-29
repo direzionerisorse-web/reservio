@@ -1,9 +1,9 @@
 # WePAX Mobile Operating System
 
-Stato: canonico operativo  
-Area: WePAX Mobile / Nora Mobile / Nora Desktop  
-Ultimo aggiornamento: 2026-05-29  
-Repository: MasterPro-73/reservio  
+Stato: canonico operativo
+Area: WePAX Mobile / Nora Mobile / Nora Desktop
+Ultimo aggiornamento: 2026-05-29
+Repository: MasterPro-73/reservio
 Branch: main
 
 ## Scopo
@@ -252,8 +252,8 @@ Non deve promettere azioni salvate se non sono state davvero salvate.
 
 ## Nora Mobile Voice Runtime Bridge
 
-Stato: chiuso e pushato.  
-Data chiusura: 2026-05-29.  
+Stato: chiuso e pushato.
+Data chiusura: 2026-05-29.
 Commit finale reale: `f37981f feat(mobile): bridge nora mobile voice runtime`.
 
 Lo step `N.mobile.nora.voice-runtime-bridge.1` ha collegato Nora Mobile alla voce reale senza introdurre telefonia finta.
@@ -288,6 +288,47 @@ File consolidati:
 Prossimo step consigliato:
 
 - `N.mobile.nora.voice-runtime-polish.2`, con verifica reale da telefono e rifinitura UX microfono.
+
+## Nora Mobile Voice Controls / Spoken Replies / Reduce Mode
+
+Stato: chiuso e pushato.
+Data chiusura: 2026-05-29.
+Commit reali:
+
+- `519bb5e fix(mobile): refine nora voice controls`;
+- `db947cd feat(mobile): add nora spoken replies and reduce mode`;
+- `9008dc3 fix(mobile): improve nora speech recognition capture`.
+
+Risultato operativo:
+
+- ripristinato menu tre puntini in Nora Mobile;
+- aggiunta possibilità di spegnere il microfono;
+- aggiunta modalità `Solo lettura`;
+- aggiunta modalità `Leggi e ascolta`;
+- aggiunto comando `Ferma voce`;
+- aggiunto comando `Riduci Nora`;
+- Nora Mobile può rispondere a voce quando il browser/runtime lo consente;
+- il microfono browser resta disponibile solo dove realmente supportato;
+- test reale da browser mobile ha mostrato che la trascrizione voce non è affidabile su tutti i dispositivi/browser;
+- quando il microfono non è disponibile, Nora deve restare chiara e far continuare l’utente in scrittura.
+
+Decisione operativa:
+
+- non introdurre ora registrazione audio lato server;
+- non introdurre ora worker di trascrizione;
+- non salvare audio;
+- non promettere input vocale dove il browser non lo consente;
+- mantenere la voce come funzione prudente e progressiva;
+- portare il prossimo lavoro sulla base mobile installabile.
+
+File consolidati:
+
+- `app/admin/mobile/nora/page.tsx`;
+- `app/admin/mobile/nora/useNoraMobileVoiceRuntime.ts`.
+
+Prossimo step consigliato:
+
+- `N.mobile.pwa.foundation.1`, per preparare WePAX Mobile come superficie installabile, prudente, login-safe e coerente con Mobile Hub / Nora Mobile.
 
 ## Brand mobile WePAX
 

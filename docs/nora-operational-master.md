@@ -37,7 +37,9 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `f37981f`
+- Ultimo commit Nora pushato noto: `9008dc3`
+- Ultimo commit main noto al momento del passaggio: `9008dc3`
+- Ultimo commit reale noto: `9008dc3 fix(mobile): improve nora speech recognition capture`
 - Ultimo commit main noto al momento del passaggio: `f37981f`
 - Ultimo commit reale noto: `f37981f feat(mobile): bridge nora mobile voice runtime`
 
@@ -145,6 +147,52 @@ Prossimo step canonico:
 Prossimo blocco operativo prudente dopo i canonici:
 
 - `N.mobile.next.runtime-polish.1`
+
+## Blocco Nora Mobile Voice Controls / Spoken Replies / Reduce Mode
+
+- Stato: chiuso e pushato.
+- Data chiusura: 2026-05-29.
+- Commit reali:
+  - `519bb5e fix(mobile): refine nora voice controls`
+  - `db947cd feat(mobile): add nora spoken replies and reduce mode`
+  - `9008dc3 fix(mobile): improve nora speech recognition capture`
+
+Step chiusi:
+
+- `N.mobile.nora.voice-controls-refine.2`
+- `N.mobile.nora.voice-output-and-reduce.3`
+- `N.mobile.nora.speech-recognition-capture.4`
+
+Risultato operativo:
+
+- Nora Mobile ha menu tre puntini ripristinato.
+- Nora Mobile consente di spegnere il microfono.
+- Nora Mobile consente modalità `Solo lettura`.
+- Nora Mobile consente modalità `Leggi e ascolta`.
+- Nora Mobile consente `Ferma voce`.
+- Nora Mobile consente `Riduci Nora`.
+- Nora Mobile può leggere a voce le risposte quando il runtime/browser lo consente.
+- Il microfono browser resta supportato solo dove realmente disponibile.
+- Il test reale su dispositivo/browser mobile ha mostrato che la trascrizione browser non è affidabile ovunque.
+- Quando il microfono non è disponibile, Nora deve restare utilizzabile in scrittura.
+
+Decisione di prodotto:
+
+- Non introdurre adesso registrazione audio lato server.
+- Non introdurre adesso worker di trascrizione.
+- Non salvare file audio.
+- Non trasformare il microfono mobile in telefonia.
+- Non promettere input vocale dove il browser non lo consente.
+- Spostare il lavoro successivo sulla base mobile installabile/PWA.
+
+File consolidati:
+
+- `app/admin/mobile/nora/page.tsx`
+- `app/admin/mobile/nora/useNoraMobileVoiceRuntime.ts`
+
+Prossimo step canonico:
+
+- `N.mobile.pwa.foundation.1`
 
 ## Registro Step Aperti, Sospesi E Non Conclusi
 - Regola di lavoro: se uno step non viene chiuso nello stesso blocco, va segnato qui con stato, file coinvolti, criterio di chiusura e prossimo punto. Quando lo step viene chiuso, spostarlo o marcarlo chiuso nel relativo capitolo canonico.
