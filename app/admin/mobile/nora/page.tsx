@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import NoraAvatar from "@/components/assistant-widget/NoraAvatar";
@@ -18,6 +18,8 @@ import { getTenantId } from "@/lib/ops/tenant";
 import { useRestaurantStore } from "@/lib/store";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 import { useNoraMobileVoiceRuntime } from "./useNoraMobileVoiceRuntime";
+
+const VOICE_OUTPUT_STORAGE_KEY = "wepax:nora-mobile-voice-output";
 
 const quickReplies = [
   "Fammi un briefing per il servizio",
@@ -110,6 +112,15 @@ function readNavigateTarget(action: unknown) {
   if (type === "open_calendar") return "/admin/calendar";
 
   return "";
+}
+
+function cleanAssistantTextForSpeech(text: string) {
+  return String(text || "")
+    .replace(/\[(.*?)\]\([^)]*\)/g, "$1")
+    .replace(/[`*_#>~]/g, "")
+    .replace(/[•]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function BackIcon() {
@@ -208,6 +219,8 @@ export default function AdminMobileNoraPage() {
   const [loading, setLoading] = useState(false);
   const [uiMessage, setUiMessage] = useState<string | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: "welcome",
@@ -216,6 +229,26 @@ export default function AdminMobileNoraPage() {
       timestamp: Date.now(),
     },
   ]);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(VOICE_OUTPUT_STORAGE_KEY);
+      setVoiceOutputEnabled(stored === "on");
+    } catch {
+      setVoiceOutputEnabled(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        VOICE_OUTPUT_STORAGE_KEY,
+        voiceOutputEnabled ? "on" : "off",
+      );
+    } catch {
+      //
+    }
+  }, [voiceOutputEnabled]);
 
   const focusInput = useCallback(() => {
     window.setTimeout(() => {
@@ -239,6 +272,15 @@ export default function AdminMobileNoraPage() {
     focusInput();
   }, [focusInput, restaurantDisplayName]);
 
+  const clearConversation = useCallback(() => {
+    setMessages([]);
+    setInput("");
+    setUiMessage("Conversazione pulita. Scrivi a Nora quando vuoi.");
+    setOptionsOpen(false);
+    inputOriginRef.current = "text";
+    focusInput();
+  }, [focusInput]);
+
   const handleVoiceTranscript = useCallback(
     (text: string) => {
       const transcript = String(text || "").trim();
@@ -254,6 +296,7 @@ export default function AdminMobileNoraPage() {
 
   const voice = useNoraMobileVoiceRuntime({
     disabled: loading,
+    voiceOutputEnabled,
     onTranscriptAction: handleVoiceTranscript,
   });
 
@@ -267,6 +310,43 @@ export default function AdminMobileNoraPage() {
         timestamp: Date.now(),
       },
     ]);
+  }, []);
+
+  const toggleVoiceOutput = useCallback(() => {
+    if (!voice.canSpeak && !voiceOutputEnabled) {
+      setUiMessage(
+        "La voce di Nora non è disponibile su questo browser. Puoi continuare in solo lettura.",
+      );
+      setOptionsOpen(false);
+      return;
+    }
+
+    setVoiceOutputEnabled((current) => !current);
+    setUiMessage(
+      voiceOutputEnabled
+        ? "Solo lettura attiva."
+        : "Risposte vocali attive.",
+    );
+    setOptionsOpen(false);
+
+    if (voiceOutputEnabled) {
+      void voice.stopSpeaking();
+    }
+  }, [voice, voiceOutputEnabled]);
+
+  const reduceNora = useCallback(async () => {
+    await voice.stopListening();
+    await voice.stopSpeaking();
+    setReduced(true);
+    setOptionsOpen(false);
+    setUiMessage(null);
+  }, [voice]);
+
+  const reopenNora = useCallback(() => {
+    setReduced(false);
+    window.setTimeout(() => {
+      inputRef.current?.focus?.();
+    }, 0);
   }, []);
 
   const sendMessage = useCallback(
@@ -285,6 +365,7 @@ export default function AdminMobileNoraPage() {
       setUiMessage(null);
       setOptionsOpen(false);
       await voice.stopListening();
+      await voice.stopSpeaking();
 
       const userMessage: ChatMessage = {
         id: generateId(),
@@ -345,6 +426,10 @@ export default function AdminMobileNoraPage() {
 
         appendAssistantMessage(answer);
 
+        if (voiceOutputEnabled) {
+          void voice.speak(cleanAssistantTextForSpeech(answer));
+        }
+
         const action = getAssistantResponseAction(data);
         const navigateTo =
           getAssistantResponseNavigateTo(data) || readNavigateTarget(action);
@@ -369,6 +454,7 @@ export default function AdminMobileNoraPage() {
       restaurantId,
       router,
       voice,
+      voiceOutputEnabled,
     ],
   );
 
@@ -406,6 +492,57 @@ export default function AdminMobileNoraPage() {
       ? "bg-white text-[#155E63] shadow-sm active:bg-[#E2FBF4]"
       : "bg-[#EDF2F4] text-[#9AA7AD]";
 
+  if (reduced) {
+    return (
+      <main className="mx-auto flex h-[calc(100dvh-2rem)] w-full max-w-3xl items-end justify-end bg-transparent p-4">
+        <div className="w-full max-w-sm rounded-[1.75rem] bg-[#155E63] p-3 text-white shadow-2xl shadow-black/25">
+          <div className="flex items-center gap-3">
+            <NoraAvatar
+              className="h-12 w-12 shrink-0 rounded-full bg-white/20 ring-1 ring-white/30"
+              priority
+            />
+
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-base font-semibold">Nora ridotta</div>
+              <div className="truncate text-xs text-white/80">
+                {restaurantDisplayName}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={reopenNora}
+              className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#155E63] active:bg-[#E2FBF4]"
+            >
+              Riapri Nora
+            </button>
+          </div>
+
+          <div className="mt-3 flex gap-2">
+            <Link
+              href="/admin/mobile"
+              className="flex-1 rounded-full bg-white/12 px-4 py-2 text-center text-sm font-semibold text-white active:bg-white/20"
+            >
+              Mobile Hub
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => {
+                setReduced(false);
+                setOptionsOpen(false);
+                void voice.stopSpeaking();
+              }}
+              className="flex-1 rounded-full bg-white/12 px-4 py-2 text-sm font-semibold text-white active:bg-white/20"
+            >
+              Apri chat
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto flex h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] bg-[#F7F3EA] text-[#172026] shadow-2xl shadow-black/25">
       <header className="shrink-0 bg-[#155E63] text-white">
@@ -434,19 +571,19 @@ export default function AdminMobileNoraPage() {
 
           <div className="relative">
             <button
-  type="button"
-  onClick={() => setOptionsOpen((current) => !current)}
-  className="flex h-10 w-10 items-center justify-center rounded-full text-white/90 active:bg-white/10"
-  aria-label={optionsOpen ? "Chiudi opzioni Nora" : "Apri opzioni Nora"}
-  aria-haspopup="menu"
->
-  <DotsIcon />
-</button>
+              type="button"
+              onClick={() => setOptionsOpen((current) => !current)}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-white/90 active:bg-white/10"
+              aria-label={optionsOpen ? "Chiudi opzioni Nora" : "Apri opzioni Nora"}
+              aria-haspopup="menu"
+            >
+              <DotsIcon />
+            </button>
 
             {optionsOpen ? (
               <div
                 role="menu"
-                className="absolute right-0 top-12 z-30 w-64 overflow-hidden rounded-2xl bg-white py-2 text-sm text-[#172026] shadow-2xl ring-1 ring-black/10"
+                className="absolute right-0 top-12 z-30 w-72 overflow-hidden rounded-2xl bg-white py-2 text-sm text-[#172026] shadow-2xl ring-1 ring-black/10"
               >
                 <button
                   type="button"
@@ -455,6 +592,27 @@ export default function AdminMobileNoraPage() {
                   className="block w-full px-4 py-3 text-left font-semibold active:bg-[#E2FBF4]"
                 >
                   Nuova richiesta
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={toggleVoiceOutput}
+                  className="block w-full px-4 py-3 text-left font-semibold active:bg-[#E2FBF4]"
+                >
+                  {voiceOutputEnabled ? "Solo lettura" : "Leggi e ascolta"}
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    void voice.stopSpeaking();
+                    setOptionsOpen(false);
+                  }}
+                  className="block w-full px-4 py-3 text-left font-semibold active:bg-[#E2FBF4]"
+                >
+                  Ferma voce
                 </button>
 
                 <button
@@ -469,14 +627,25 @@ export default function AdminMobileNoraPage() {
                   Spegni microfono
                 </button>
 
-                <Link
-                  href="/admin"
+                <button
+                  type="button"
                   role="menuitem"
-                  onClick={() => setOptionsOpen(false)}
-                  className="block px-4 py-3 font-semibold active:bg-[#E2FBF4]"
+                  onClick={() => {
+                    void reduceNora();
+                  }}
+                  className="block w-full px-4 py-3 text-left font-semibold active:bg-[#E2FBF4]"
                 >
-                  Apri WePAX desktop
-                </Link>
+                  Riduci Nora
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={clearConversation}
+                  className="block w-full px-4 py-3 text-left font-semibold active:bg-[#E2FBF4]"
+                >
+                  Pulisci
+                </button>
 
                 <Link
                   href="/admin/mobile"

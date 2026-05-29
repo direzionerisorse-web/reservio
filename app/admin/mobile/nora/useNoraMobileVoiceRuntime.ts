@@ -20,6 +20,7 @@ type NoraMobileVoiceStatus = "idle" | "ready" | "listening" | "error";
 
 type UseNoraMobileVoiceRuntimeArgs = {
   disabled?: boolean;
+  voiceOutputEnabled?: boolean;
   onTranscriptAction: (text: string, isFinal: boolean) => void;
 };
 
@@ -35,6 +36,7 @@ function getSpeechRecognitionCtor() {
 
 export function useNoraMobileVoiceRuntime({
   disabled = false,
+  voiceOutputEnabled = false,
   onTranscriptAction,
 }: UseNoraMobileVoiceRuntimeArgs) {
   const [hasSpeechInput, setHasSpeechInput] = useState(false);
@@ -44,6 +46,7 @@ export function useNoraMobileVoiceRuntime({
   const [status, setStatus] = useState<NoraMobileVoiceStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [voiceActive, setVoiceActive] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const localVoiceRuntimeRef = useRef<LocalVoiceRuntime | null>(null);
@@ -109,7 +112,7 @@ export function useNoraMobileVoiceRuntime({
   const voiceRuntime = useMemo(() => {
     return buildVoiceRuntimeConfig({
       hasSpeechInput,
-      voiceOutputEnabled: false,
+      voiceOutputEnabled,
       localAvailable: localVoiceAvailable,
       premiumAvailable: PREMIUM_VOICE_AVAILABLE,
       localCanTranscribe: localVoiceCanTranscribe,
@@ -120,7 +123,18 @@ export function useNoraMobileVoiceRuntime({
     localVoiceAvailable,
     localVoiceCanTranscribe,
     localVoiceCanSpeak,
+    voiceOutputEnabled,
   ]);
+
+  const stopSpeaking = useCallback(async () => {
+    const runtime = localVoiceRuntimeRef.current || getLocalVoiceRuntime();
+
+    try {
+      await runtime?.stopSpeaking?.();
+    } finally {
+      setSpeaking(false);
+    }
+  }, []);
 
   const stopListening = useCallback(async () => {
     browserVoiceListeningRef.current = false;
@@ -236,6 +250,8 @@ export function useNoraMobileVoiceRuntime({
   const startListening = useCallback(async () => {
     if (disabled) return;
 
+    await stopSpeaking();
+
     if (!voiceRuntime.listenSupported) {
       setVoiceActive(false);
       setStatus("error");
@@ -323,6 +339,7 @@ export function useNoraMobileVoiceRuntime({
     disabled,
     scheduleStopAfterTranscript,
     startBrowserListening,
+    stopSpeaking,
     voiceRuntime.engine,
     voiceRuntime.listenSupported,
   ]);
@@ -336,8 +353,41 @@ export function useNoraMobileVoiceRuntime({
     await startListening();
   }, [startListening, stopListening, voiceActive]);
 
+  const speak = useCallback(
+    async (text: string) => {
+      const clean = String(text || "").trim();
+      if (!clean || !voiceOutputEnabled || !voiceRuntime.canSpeakReplies) {
+        return;
+      }
+
+      const runtime = localVoiceRuntimeRef.current || getLocalVoiceRuntime();
+
+      if (!runtime?.speak) return;
+
+      await stopListening();
+      setSpeaking(true);
+
+      try {
+        await runtime.speak(clean, {
+          lang: "it-IT",
+          profileId: voiceRuntime.profileId,
+        });
+      } finally {
+        setSpeaking(false);
+      }
+    },
+    [
+      stopListening,
+      voiceOutputEnabled,
+      voiceRuntime.canSpeakReplies,
+      voiceRuntime.profileId,
+    ],
+  );
+
   const statusLabel = useMemo(() => {
     if (error) return error;
+
+    if (speaking) return "Nora sta parlando.";
 
     if (!voiceRuntime.listenSupported) {
       return "Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.";
@@ -346,23 +396,40 @@ export function useNoraMobileVoiceRuntime({
     if (voiceActive && status === "listening") return "Sto ascoltando…";
     if (voiceActive && status === "ready") return "Microfono acceso.";
 
-    return "Microfono spento. Puoi scrivere a Nora oppure usare la voce.";
-  }, [error, status, voiceActive, voiceRuntime.listenSupported]);
+    if (voiceOutputEnabled && voiceRuntime.canSpeakReplies) {
+      return "Risposte vocali attive. Puoi leggere o ascoltare Nora.";
+    }
+
+    return "Solo lettura. Puoi scrivere a Nora oppure usare la voce.";
+  }, [
+    error,
+    speaking,
+    status,
+    voiceActive,
+    voiceOutputEnabled,
+    voiceRuntime.canSpeakReplies,
+    voiceRuntime.listenSupported,
+  ]);
 
   useEffect(() => {
     return () => {
       void stopListening();
+      void stopSpeaking();
     };
-  }, [stopListening]);
+  }, [stopListening, stopSpeaking]);
 
   return {
+    canSpeak: voiceRuntime.canSpeakReplies,
     error,
     isActive: voiceActive,
     isListening: voiceActive && status === "listening",
+    isSpeaking: speaking,
     listenSupported: voiceRuntime.listenSupported,
+    speak,
     status,
     statusLabel,
     stopListening,
+    stopSpeaking,
     toggleListening,
     voiceRuntime,
   };
