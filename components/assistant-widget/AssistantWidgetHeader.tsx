@@ -170,27 +170,27 @@ export default function AssistantWidgetHeader({
   const restaurantLabel = titleParts.restaurant || subtitle || "";
 
   return (
-    <header className="relative overflow-hidden border-b border-[#f0dfc5]/10 bg-[linear-gradient(180deg,rgba(10,16,25,0.99),rgba(11,17,26,0.95))] px-5 pb-3 pt-4">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(223,197,158,0.10),transparent_24%),radial-gradient(circle_at_top_right,rgba(176,210,188,0.08),transparent_24%)]" />
+    <header className="relative overflow-hidden border-b border-white/8 bg-[#070A0C] px-5 pb-3 pt-4">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(45,212,191,0.10),transparent_28%),radial-gradient(circle_at_top_right,rgba(255,255,255,0.06),transparent_24%)]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[#f0dfc5]/28" />
 
       <div className="relative flex items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4.5">
           <div className={`relative shrink-0 ${accentRingClass || ""}`}>
-            <div className="absolute inset-[-18px] rounded-[32px] bg-[#dfc59a]/14 blur-2xl" />
-            <NoraAvatar className="relative h-[84px] w-[84px] shrink-0 p-0 shadow-none" />
+            <div className="absolute inset-[-10px] rounded-[28px] bg-[#2DD4BF]/12 blur-xl" />
+<NoraAvatar className="relative h-[64px] w-[64px] shrink-0 rounded-full bg-[#155E63] p-0 ring-2 ring-white/10 shadow-[0_14px_28px_rgba(0,0,0,0.22)]" />
           </div>
 
           <div className="min-w-0 pt-1">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="nora-ui-serif shrink-0 text-[24px] font-semibold leading-none tracking-[0.02em] text-[#fff4e4]">
+              <span className="nora-ui-serif shrink-0 text-[23px] font-semibold leading-none tracking-[0.01em] text-white">
                 {assistantLabel}
               </span>
 
               {restaurantLabel ? (
                 <>
                   <span className="text-[#f1dfc6]/24">•</span>
-                  <span className="min-w-0 truncate text-[17px] font-medium tracking-[0.01em] text-[#f4e9d8]/84">
+                  <span className="min-w-0 truncate text-[15px] font-semibold tracking-[0.01em] text-white/72">
                     {restaurantLabel}
                   </span>
                 </>
@@ -198,8 +198,8 @@ export default function AssistantWidgetHeader({
             </div>
 
             <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-[13px]">
-              <span className="text-[#efe3cf]/46">Ora sei in</span>
-              <span className="inline-flex items-center rounded-full border border-[#b9d4be]/28 bg-[#b9d4be]/12 px-2.5 py-0.5 font-semibold text-[#ebf7ee]">
+              <span className="text-white/42">Ora sei in</span>
+              <span className="inline-flex items-center rounded-full border border-[#2DD4BF]/24 bg-[#2DD4BF]/12 px-2.5 py-0.5 font-semibold text-[#DDFCF5]">
                 {currentPageLabel}
               </span>
 
