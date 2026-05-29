@@ -37,9 +37,9 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `48a8977`
-- Ultimo commit main noto al momento del passaggio: `48a8977`
-- Ultimo commit reale noto: `48a8977 fix(nora): refine desktop compact controls`
+- Ultimo commit Nora pushato noto: `f37981f`
+- Ultimo commit main noto al momento del passaggio: `f37981f`
+- Ultimo commit reale noto: `f37981f feat(mobile): bridge nora mobile voice runtime`
 
 ## Regole Vive
 - Uno step alla volta
@@ -103,6 +103,40 @@ Commit rilevanti del blocco:
 - `4464b96 fix(nora): lighten desktop chat body`
 - `68e5993 fix(nora): compact desktop header controls`
 - `48a8977 fix(nora): refine desktop compact controls`
+
+## Blocco Nora Mobile Voice Runtime Bridge
+
+- Stato: chiuso e pushato.
+- Data chiusura: 2026-05-29.
+- Commit finale reale: `f37981f feat(mobile): bridge nora mobile voice runtime`.
+
+Step chiuso:
+
+- `N.mobile.nora.voice-runtime-bridge.1`
+
+Risultato operativo:
+
+- Nora Mobile ora usa input reale e invio reale verso `/api/assistant_v7`;
+- il microfono mobile non è decorativo: riusa il runtime voce già presente nella Nora desktop;
+- il parlato viene trascritto in italiano e portato nell’input;
+- la richiesta mantiene `inputMode` coerente `voice` quando arriva da microfono;
+- rimossi telefono ed emoji finti dalla UI mobile;
+- nessuna telefonia AI introdotta;
+- nessuna registrazione audio;
+- nessuna nuova API sensibile;
+- nessuna modifica DB/Supabase;
+- nessun cambio ruoli;
+- tenant safety mantenuta tramite ristorante attivo e header coerenti.
+
+File consolidati:
+
+- `app/admin/mobile/nora/page.tsx`;
+- `app/admin/mobile/nora/useNoraMobileVoiceRuntime.ts`.
+
+Regola futura:
+
+Non riaprire questo step salvo bug reale.  
+La telefonia resta un modulo separato futuro e non va confusa con il microfono browser/runtime di Nora Mobile.
 
 Prossimo step canonico:
 

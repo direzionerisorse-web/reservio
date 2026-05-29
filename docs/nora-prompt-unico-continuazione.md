@@ -10,9 +10,9 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `48a8977`
-- Ultimo commit main noto al passaggio: `48a8977`
-- Ultimo commit reale noto: `48a8977 fix(nora): refine desktop compact controls`
+- Ultimo commit Nora pushato noto: `f37981f`
+- Ultimo commit main noto al passaggio: `f37981f`
+- Ultimo commit reale noto: `f37981f feat(mobile): bridge nora mobile voice runtime`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-05-29 - Mobile Hub / Nora Mobile / Nora Desktop Align
@@ -46,6 +46,41 @@ Step corrente:
 Prossimo blocco prudente dopo i canonici:
 
 - `N.mobile.next.runtime-polish.1`
+
+### Aggiornamento 2026-05-29 - Nora Mobile Voice Runtime Bridge
+
+- Blocco chiuso e pushato su `main`.
+- Step chiuso: `N.mobile.nora.voice-runtime-bridge.1`.
+- Commit finale reale: `f37981f feat(mobile): bridge nora mobile voice runtime`.
+
+Nora Mobile ora non è più solo una shell dimostrativa.
+
+Risultato:
+
+- input testuale reale;
+- invio reale verso `/api/assistant_v7`;
+- microfono reale collegato al runtime voce esistente;
+- trascrizione browser/runtime in italiano verso input;
+- `inputMode` `voice` quando la richiesta nasce dal microfono;
+- context `source: "mobile_nora"`;
+- rimossi telefono ed emoji finti;
+- nessuna telefonia;
+- nessuna registrazione audio;
+- nessun salvataggio audio;
+- nessuna nuova API;
+- nessun DB;
+- nessun cambio ruoli o permessi.
+
+Prossimo step prudente:
+
+- `N.mobile.nora.voice-runtime-polish.2`
+
+Obiettivo prossimo:
+
+- verifica reale da telefono;
+- rifinitura stato microfono;
+- fallback browser non supportato;
+- eventuale valutazione autosend controllato dopo trascrizione, solo se utile e senza fingere telefonia.
 
 ### Direzione vera del ramo
 - Nora deve diventare AI proprietaria di WePAX e del singolo ristorante

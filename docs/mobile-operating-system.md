@@ -250,6 +250,45 @@ Non deve mostrare dati tecnici al ristoratore.
 
 Non deve promettere azioni salvate se non sono state davvero salvate.
 
+## Nora Mobile Voice Runtime Bridge
+
+Stato: chiuso e pushato.  
+Data chiusura: 2026-05-29.  
+Commit finale reale: `f37981f feat(mobile): bridge nora mobile voice runtime`.
+
+Lo step `N.mobile.nora.voice-runtime-bridge.1` ha collegato Nora Mobile alla voce reale senza introdurre telefonia finta.
+
+Risultato operativo:
+
+- Nora Mobile non è più solo una shell statica;
+- rimossa l’icona telefono non collegata a telefonata reale;
+- rimossa l’icona emoji non utile;
+- aggiunto microfono reale nella barra di input;
+- riusato il runtime voce esistente in `lib/voice/localVoiceRuntime.ts`;
+- supportato SpeechRecognition / webkitSpeechRecognition quando disponibile;
+- trascrizione in italiano verso input Nora Mobile;
+- input testuale reale;
+- invio reale verso `/api/assistant_v7`;
+- context con `source: "mobile_nora"`;
+- `inputMode` coerente `text` / `voice`;
+- header `x-restaurant-id` e `x-tenant-id`;
+- fallback prudente se il microfono non è disponibile:
+  `Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.`;
+- nessuna registrazione audio;
+- nessun file audio salvato;
+- nessuna nuova API;
+- nessuna modifica DB;
+- nessun cambio ruoli o permessi.
+
+File consolidati:
+
+- `app/admin/mobile/nora/page.tsx`;
+- `app/admin/mobile/nora/useNoraMobileVoiceRuntime.ts`.
+
+Prossimo step consigliato:
+
+- `N.mobile.nora.voice-runtime-polish.2`, con verifica reale da telefono e rifinitura UX microfono.
+
 ## Brand mobile WePAX
 
 Il blocco brand mobile è stato chiuso.
