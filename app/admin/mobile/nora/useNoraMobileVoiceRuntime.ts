@@ -8,7 +8,6 @@ import {
   getLocalVoiceAvailability,
   getLocalVoiceRuntime,
   PREMIUM_VOICE_AVAILABLE,
-  WAKE_WORD,
 } from "@/lib/voice/localVoiceRuntime";
 import type {
   LocalVoiceRuntime,
@@ -34,6 +33,22 @@ function getSpeechRecognitionCtor() {
   );
 }
 
+function readSpeechErrorMessage(errorCode: string) {
+  if (errorCode === "not-allowed" || errorCode === "service-not-allowed") {
+    return "Il microfono non è autorizzato. Controlla i permessi del browser e riprova.";
+  }
+
+  if (errorCode === "no-speech") {
+    return "Non ho sentito la voce. Premi il microfono e parla vicino al telefono.";
+  }
+
+  if (errorCode === "audio-capture") {
+    return "Il microfono non risulta disponibile. Controlla il dispositivo e riprova.";
+  }
+
+  return "Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.";
+}
+
 export function useNoraMobileVoiceRuntime({
   disabled = false,
   voiceOutputEnabled = false,
@@ -50,7 +65,6 @@ export function useNoraMobileVoiceRuntime({
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const localVoiceRuntimeRef = useRef<LocalVoiceRuntime | null>(null);
-  const localVoiceListeningRef = useRef(false);
   const browserVoiceListeningRef = useRef(false);
   const onTranscriptRef = useRef(onTranscriptAction);
 
@@ -138,7 +152,6 @@ export function useNoraMobileVoiceRuntime({
 
   const stopListening = useCallback(async () => {
     browserVoiceListeningRef.current = false;
-    localVoiceListeningRef.current = false;
     setVoiceActive(false);
 
     try {
@@ -163,26 +176,26 @@ export function useNoraMobileVoiceRuntime({
     setStatus((current) => (current === "error" ? current : "idle"));
   }, []);
 
-  const scheduleStopAfterTranscript = useCallback(() => {
-    window.setTimeout(() => {
-      void stopListening();
-    }, 300);
-  }, [stopListening]);
+  const startListening = useCallback(async () => {
+    if (disabled) return;
 
-  const startBrowserListening = useCallback(async () => {
+    await stopSpeaking();
+
     const SR = getSpeechRecognitionCtor();
 
     if (!SR) {
       setVoiceActive(false);
       setStatus("error");
-      setError(
-        "Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.",
-      );
+      setError("Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.");
       return;
     }
 
+    setError(null);
+    setStatus("ready");
+
     const recognition = new SR();
     recognitionRef.current = recognition;
+
     recognition.lang = "it-IT";
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
@@ -199,7 +212,10 @@ export function useNoraMobileVoiceRuntime({
       let finalText = "";
       let interimText = "";
 
-      for (let i = 0; i < (event?.results?.length || 0); i += 1) {
+      const startIndex =
+        typeof event?.resultIndex === "number" ? event.resultIndex : 0;
+
+      for (let i = startIndex; i < (event?.results?.length || 0); i += 1) {
         const part = String(event?.results?.[i]?.[0]?.transcript || "").trim();
         if (!part) continue;
 
@@ -216,17 +232,19 @@ export function useNoraMobileVoiceRuntime({
       setStatus("listening");
 
       if (finalTranscript) {
-        scheduleStopAfterTranscript();
+        window.setTimeout(() => {
+          void stopListening();
+        }, 250);
       }
     };
 
-    recognition.onerror = () => {
+    recognition.onerror = (event: any) => {
+      const code = String(event?.error || "").trim();
+
       browserVoiceListeningRef.current = false;
       setVoiceActive(false);
       setStatus("error");
-      setError(
-        "Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.",
-      );
+      setError(readSpeechErrorMessage(code));
     };
 
     recognition.onend = () => {
@@ -241,111 +259,12 @@ export function useNoraMobileVoiceRuntime({
       browserVoiceListeningRef.current = false;
       setVoiceActive(false);
       setStatus("error");
-      setError(
-        "Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.",
-      );
+      setError("Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.");
     }
-  }, [scheduleStopAfterTranscript]);
-
-  const startListening = useCallback(async () => {
-    if (disabled) return;
-
-    await stopSpeaking();
-
-    if (!voiceRuntime.listenSupported) {
-      setVoiceActive(false);
-      setStatus("error");
-      setError(
-        "Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.",
-      );
-      return;
-    }
-
-    setError(null);
-    setStatus("ready");
-
-    if (voiceRuntime.engine === "local") {
-      const runtime = localVoiceRuntimeRef.current || getLocalVoiceRuntime();
-
-      if (!runtime?.startListening) {
-        setVoiceActive(false);
-        setStatus("error");
-        setError(
-          "Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.",
-        );
-        return;
-      }
-
-      try {
-        await runtime.startListening({
-          lang: "it-IT",
-          wakeWord: WAKE_WORD,
-          onStatus: (nextStatus) => {
-            if (nextStatus === "listening") {
-              setVoiceActive(true);
-              setStatus("listening");
-              return;
-            }
-
-            if (nextStatus === "ready") {
-              setVoiceActive(true);
-              setStatus("ready");
-              return;
-            }
-
-            setVoiceActive(false);
-            setStatus("idle");
-          },
-          onResult: (payload) => {
-            const transcript = String(payload?.transcript || "").trim();
-            if (!transcript) return;
-
-            const isFinal = Boolean(payload?.isFinal);
-            onTranscriptRef.current(transcript, isFinal);
-            setVoiceActive(true);
-            setStatus("listening");
-
-            if (isFinal) {
-              scheduleStopAfterTranscript();
-            }
-          },
-          onError: () => {
-            localVoiceListeningRef.current = false;
-            setVoiceActive(false);
-            setStatus("error");
-            setError(
-              "Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.",
-            );
-          },
-        });
-
-        localVoiceListeningRef.current = true;
-        setVoiceActive(true);
-        setStatus("listening");
-        return;
-      } catch {
-        localVoiceListeningRef.current = false;
-        setVoiceActive(false);
-        setStatus("error");
-        setError(
-          "Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.",
-        );
-        return;
-      }
-    }
-
-    await startBrowserListening();
-  }, [
-    disabled,
-    scheduleStopAfterTranscript,
-    startBrowserListening,
-    stopSpeaking,
-    voiceRuntime.engine,
-    voiceRuntime.listenSupported,
-  ]);
+  }, [disabled, stopListening, stopSpeaking]);
 
   const toggleListening = useCallback(async () => {
-    if (voiceActive || localVoiceListeningRef.current || browserVoiceListeningRef.current) {
+    if (voiceActive || browserVoiceListeningRef.current) {
       await stopListening();
       return;
     }
@@ -356,6 +275,7 @@ export function useNoraMobileVoiceRuntime({
   const speak = useCallback(
     async (text: string) => {
       const clean = String(text || "").trim();
+
       if (!clean || !voiceOutputEnabled || !voiceRuntime.canSpeakReplies) {
         return;
       }
@@ -389,12 +309,12 @@ export function useNoraMobileVoiceRuntime({
 
     if (speaking) return "Nora sta parlando.";
 
-    if (!voiceRuntime.listenSupported) {
+    if (!hasSpeechInput) {
       return "Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.";
     }
 
-    if (voiceActive && status === "listening") return "Sto ascoltando…";
-    if (voiceActive && status === "ready") return "Microfono acceso.";
+    if (voiceActive && status === "listening") return "Sto ascoltando… parla ora.";
+    if (voiceActive && status === "ready") return "Microfono acceso. Parla ora.";
 
     if (voiceOutputEnabled && voiceRuntime.canSpeakReplies) {
       return "Risposte vocali attive. Puoi leggere o ascoltare Nora.";
@@ -403,12 +323,12 @@ export function useNoraMobileVoiceRuntime({
     return "Solo lettura. Puoi scrivere a Nora oppure usare la voce.";
   }, [
     error,
+    hasSpeechInput,
     speaking,
     status,
     voiceActive,
     voiceOutputEnabled,
     voiceRuntime.canSpeakReplies,
-    voiceRuntime.listenSupported,
   ]);
 
   useEffect(() => {
@@ -424,7 +344,7 @@ export function useNoraMobileVoiceRuntime({
     isActive: voiceActive,
     isListening: voiceActive && status === "listening",
     isSpeaking: speaking,
-    listenSupported: voiceRuntime.listenSupported,
+    listenSupported: hasSpeechInput,
     speak,
     status,
     statusLabel,
