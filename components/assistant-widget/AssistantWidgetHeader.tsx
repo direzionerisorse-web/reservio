@@ -1,7 +1,8 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { ChevronsUpDown, LayoutGrid } from "lucide-react";
+import { Maximize2, Mic, MicOff, MoreHorizontal, X } from "lucide-react";
 import NoraAvatar from "./NoraAvatar";
 import {
   type QuickCategoryKey,
@@ -168,6 +169,38 @@ export default function AssistantWidgetHeader({
   const titleParts = splitTitle(title);
   const assistantLabel = titleParts.assistant || "Nora";
   const restaurantLabel = titleParts.restaurant || subtitle || "";
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+
+const visibleHeaderButtons = useMemo(() => {
+  return headerButtons.filter((btn) => {
+    return (
+      btn.title === "Nora in ascolto" ||
+      btn.title === "Attiva ascolto vocale" ||
+      btn.title === "Apri in solo assistente" ||
+      btn.title === "Torna al pannello laterale" ||
+      btn.title === "Nascondi Nora"
+    );
+  });
+}, [headerButtons]);
+
+const hiddenHeaderButtons = useMemo(() => {
+  const visibleTitles = new Set(visibleHeaderButtons.map((btn) => btn.title));
+  return headerButtons.filter((btn) => !visibleTitles.has(btn.title));
+}, [headerButtons, visibleHeaderButtons]);
+
+const visibleButtonIcon = (button: AssistantHeaderButton) => {
+  if (button.title === "Nora in ascolto") return Mic;
+  if (button.title === "Attiva ascolto vocale") return MicOff;
+  if (
+    button.title === "Apri in solo assistente" ||
+    button.title === "Torna al pannello laterale"
+  ) {
+    return Maximize2;
+  }
+  if (button.title === "Nascondi Nora") return X;
+
+  return button.icon;
+};
 
   return (
     <header className="relative overflow-hidden border-b border-white/8 bg-[#070A0C] px-5 pb-3 pt-4">
@@ -216,41 +249,73 @@ export default function AssistantWidgetHeader({
           </div>
         </div>
 
-        <div className="ml-2 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+        <div className="relative ml-2 flex shrink-0 items-center justify-end gap-1.5">
+  <button
+    type="button"
+    onClick={() => setShowMoreMenu((prev) => !prev)}
+    title="Altre azioni"
+    aria-label="Altre azioni"
+    className="inline-flex h-10 w-10 items-center justify-center rounded-[14px] border border-white/14 bg-white/[0.04] text-white/82 transition-all hover:border-[#2DD4BF]/34 hover:bg-[#2DD4BF]/10 hover:text-[#DDFCF5]"
+  >
+    <MoreHorizontal className="h-[18px] w-[18px]" />
+  </button>
+
+  {visibleHeaderButtons.map((btn, idx) => {
+    const Icon = visibleButtonIcon(btn);
+
+    return (
+      <button
+        key={`${btn.title}-${idx}`}
+        type="button"
+        onClick={btn.onClick}
+        title={btn.title}
+        aria-label={btn.title}
+        className={`flex h-10 w-10 items-center justify-center rounded-[14px] border transition-all ${headerButtonClass(
+          btn.tone,
+          Boolean(btn.active),
+        )}`}
+      >
+        <Icon className="h-[16px] w-[16px]" />
+      </button>
+    );
+  })}
+
+  {showMoreMenu ? (
+    <div className="absolute right-0 top-12 z-30 w-64 overflow-hidden rounded-2xl border border-white/12 bg-[#0B0F12] py-1.5 shadow-[0_24px_70px_rgba(0,0,0,0.45)]">
+      <button
+        type="button"
+        onClick={() => {
+          onToggleUtilityBarAction();
+          setShowMoreMenu(false);
+        }}
+        className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-[12px] font-semibold text-white/78 transition hover:bg-white/[0.06] hover:text-white"
+      >
+        <MoreHorizontal className="h-4 w-4 text-[#2DD4BF]" />
+        <span>{utilityToggleLabel}</span>
+      </button>
+
+      {hiddenHeaderButtons.map((btn, idx) => {
+        const Icon = btn.icon;
+
+        return (
           <button
+            key={`${btn.title}-menu-${idx}`}
             type="button"
-            onClick={onToggleUtilityBarAction}
-            title={utilityToggleLabel}
-            aria-label={utilityToggleLabel}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-[14px] border transition-all ${headerButtonClass(
-              "utility",
-              showUtilityBar,
-            )}`}
+            onClick={() => {
+              btn.onClick();
+              setShowMoreMenu(false);
+            }}
+            className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-[12px] font-semibold text-white/78 transition hover:bg-white/[0.06] hover:text-white"
+            title={btn.title}
           >
-            <LayoutGrid className="h-[15px] w-[15px]" />
-            <ChevronsUpDown className="ml-[-2px] h-[12px] w-[12px] opacity-65" />
+            <Icon className="h-4 w-4 text-[#2DD4BF]" />
+            <span>{btn.title}</span>
           </button>
-
-          {headerButtons.map((btn, idx) => {
-            const Icon = btn.icon;
-
-            return (
-              <button
-                key={`${btn.title}-${idx}`}
-                type="button"
-                onClick={btn.onClick}
-                title={btn.title}
-                aria-label={btn.title}
-                className={`flex h-10 w-10 items-center justify-center rounded-[14px] border transition-all ${headerButtonClass(
-                  btn.tone,
-                  Boolean(btn.active),
-                )}`}
-              >
-                <Icon className="h-[16px] w-[16px]" />
-              </button>
-            );
-          })}
-        </div>
+        );
+      })}
+    </div>
+  ) : null}
+</div>
       </div>
 
       {showUtilityBar ? (
