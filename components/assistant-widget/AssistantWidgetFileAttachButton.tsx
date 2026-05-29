@@ -647,26 +647,28 @@ export function AssistantWidgetFileAttachButton({
   return (
     <div className="shrink-0">
       <input
-        ref={inputRef}
-        type="file"
-        className="hidden"
-        accept={`${ACCEPTED_FILE_TYPES},${ACCEPTED_FILE_EXTENSIONS}`}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void handleFile(file);
-        }}
-      />
+  ref={inputRef}
+  type="file"
+  className="hidden"
+  accept={`${ACCEPTED_FILE_TYPES},${ACCEPTED_FILE_EXTENSIONS}`}
+  aria-label="Aggiungi file a Nora"
+  title="Aggiungi file"
+  onChange={(event) => {
+    const file = event.target.files?.[0];
+    if (file) void handleFile(file);
+  }}
+/>
 
       <button
         type="button"
         onClick={openPicker}
         disabled={uploading}
         className={[
-          "inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border transition-all",
-          uploading
-            ? "cursor-wait border-[#d9c2a4]/22 bg-[#d9c2a4]/[0.12] text-[#fff2df]"
-            : "border-[#f0dfc5]/16 bg-white/[0.055] text-[#fff2df] hover:border-[#f0dfc5]/30 hover:bg-white/[0.08] hover:text-white",
-        ].join(" ")}
+  "inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border transition-all",
+  uploading
+    ? "cursor-wait border-[#D5DEE1] bg-[#F2F5F6] text-[#155E63]"
+    : "border-[#155E63]/24 bg-[#F7FDFC] text-[#155E63] shadow-[0_8px_18px_rgba(21,94,99,0.08)] hover:border-[#2DD4BF] hover:bg-[#E2FBF4]",
+].join(" ")}
         aria-label="Aggiungi file"
         title="Aggiungi file"
       >

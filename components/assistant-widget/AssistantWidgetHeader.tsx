@@ -203,7 +203,7 @@ const visibleButtonIcon = (button: AssistantHeaderButton) => {
 };
 
   return (
-    <header className="relative overflow-hidden border-b border-white/8 bg-[#070A0C] px-5 pb-3 pt-4">
+    <header className="relative z-30 overflow-visible border-b border-white/8 bg-[#070A0C] px-5 pb-3 pt-4">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(45,212,191,0.10),transparent_28%),radial-gradient(circle_at_top_right,rgba(255,255,255,0.06),transparent_24%)]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[#f0dfc5]/28" />
 
@@ -281,7 +281,7 @@ const visibleButtonIcon = (button: AssistantHeaderButton) => {
   })}
 
   {showMoreMenu ? (
-    <div className="absolute right-0 top-12 z-30 w-64 overflow-hidden rounded-2xl border border-white/12 bg-[#0B0F12] py-1.5 shadow-[0_24px_70px_rgba(0,0,0,0.45)]">
+    <div className="absolute right-0 top-12 z-50 w-64 overflow-hidden rounded-2xl border border-white/12 bg-[#0B0F12] py-1.5 shadow-[0_24px_70px_rgba(0,0,0,0.45)]">
       <button
         type="button"
         onClick={() => {
