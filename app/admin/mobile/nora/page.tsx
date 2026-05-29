@@ -126,6 +126,16 @@ function BackIcon() {
   );
 }
 
+function DotsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+      <circle cx="12" cy="5" r="1.8" />
+      <circle cx="12" cy="12" r="1.8" />
+      <circle cx="12" cy="19" r="1.8" />
+    </svg>
+  );
+}
+
 function MicIcon() {
   return (
     <svg
@@ -197,6 +207,7 @@ export default function AdminMobileNoraPage() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [uiMessage, setUiMessage] = useState<string | null>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: "welcome",
@@ -211,6 +222,22 @@ export default function AdminMobileNoraPage() {
       inputRef.current?.focus?.();
     }, 0);
   }, []);
+
+  const resetConversation = useCallback(() => {
+    setMessages([
+      {
+        id: "welcome",
+        role: "assistant",
+        content: `Ciao! Sono Nora, pronta per il servizio. Sto lavorando su ${restaurantDisplayName}. Cosa ti serve?`,
+        timestamp: Date.now(),
+      },
+    ]);
+    setInput("");
+    setUiMessage(null);
+    setOptionsOpen(false);
+    inputOriginRef.current = "text";
+    focusInput();
+  }, [focusInput, restaurantDisplayName]);
 
   const handleVoiceTranscript = useCallback(
     (text: string) => {
@@ -256,6 +283,7 @@ export default function AdminMobileNoraPage() {
 
       setLoading(true);
       setUiMessage(null);
+      setOptionsOpen(false);
       await voice.stopListening();
 
       const userMessage: ChatMessage = {
@@ -372,7 +400,7 @@ export default function AdminMobileNoraPage() {
 
   const canSend = !loading && !!input.trim();
 
-  const micClass = voice.isListening
+  const micClass = voice.isActive
     ? "bg-[#155E63] text-white shadow-[0_10px_22px_rgba(21,94,99,0.24)]"
     : voice.listenSupported
       ? "bg-white text-[#155E63] shadow-sm active:bg-[#E2FBF4]"
@@ -404,8 +432,62 @@ export default function AdminMobileNoraPage() {
             </p>
           </div>
 
-          <div className="rounded-full bg-white/12 px-3 py-1 text-xs font-semibold text-white/90">
-            Mobile
+          <div className="relative">
+            <button
+  type="button"
+  onClick={() => setOptionsOpen((current) => !current)}
+  className="flex h-10 w-10 items-center justify-center rounded-full text-white/90 active:bg-white/10"
+  aria-label={optionsOpen ? "Chiudi opzioni Nora" : "Apri opzioni Nora"}
+  aria-haspopup="menu"
+>
+  <DotsIcon />
+</button>
+
+            {optionsOpen ? (
+              <div
+                role="menu"
+                className="absolute right-0 top-12 z-30 w-64 overflow-hidden rounded-2xl bg-white py-2 text-sm text-[#172026] shadow-2xl ring-1 ring-black/10"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={resetConversation}
+                  className="block w-full px-4 py-3 text-left font-semibold active:bg-[#E2FBF4]"
+                >
+                  Nuova richiesta
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    void voice.stopListening();
+                    setOptionsOpen(false);
+                  }}
+                  className="block w-full px-4 py-3 text-left font-semibold active:bg-[#E2FBF4]"
+                >
+                  Spegni microfono
+                </button>
+
+                <Link
+                  href="/admin"
+                  role="menuitem"
+                  onClick={() => setOptionsOpen(false)}
+                  className="block px-4 py-3 font-semibold active:bg-[#E2FBF4]"
+                >
+                  Apri WePAX desktop
+                </Link>
+
+                <Link
+                  href="/admin/mobile"
+                  role="menuitem"
+                  onClick={() => setOptionsOpen(false)}
+                  className="block px-4 py-3 font-semibold active:bg-[#E2FBF4]"
+                >
+                  Torna al Mobile Hub
+                </Link>
+              </div>
+            ) : null}
           </div>
         </div>
       </header>
@@ -489,12 +571,18 @@ export default function AdminMobileNoraPage() {
             disabled={loading || !voice.listenSupported}
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition ${micClass} disabled:cursor-not-allowed`}
             aria-label={
-              voice.listenSupported ? "Usa microfono" : "Microfono non disponibile"
+              voice.isActive
+                ? "Spegni microfono"
+                : voice.listenSupported
+                  ? "Usa microfono"
+                  : "Microfono non disponibile"
             }
             title={
-              voice.listenSupported
-                ? "Usa microfono"
-                : "Il microfono non è disponibile su questo browser"
+              voice.isActive
+                ? "Spegni microfono"
+                : voice.listenSupported
+                  ? "Usa microfono"
+                  : "Il microfono non è disponibile su questo browser"
             }
           >
             <MicIcon />
