@@ -1,61 +1,156 @@
 "use client";
 
 import Link from "next/link";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+
 import NoraAvatar from "@/components/assistant-widget/NoraAvatar";
+import {
+  RESTAURANT_ID_STORAGE_KEYS,
+  getCookie,
+  getLocalStorageValue,
+  getSessionStorageValue,
+  getStructuredStorageRestaurantValue,
+  pickStoreSnapshot,
+  safeStr,
+} from "@/components/assistant-widget/restaurant";
+import { getTenantId } from "@/lib/ops/tenant";
+import { useRestaurantStore } from "@/lib/store";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
+import { useNoraMobileVoiceRuntime } from "./useNoraMobileVoiceRuntime";
 
 const quickReplies = [
-  "Sì, conferma tutte",
-  "Mostra dettagli",
+  "Fammi un briefing per il servizio",
+  "Com’è messa la sala",
   "Situazione HACCP",
 ];
 
+type InputOrigin = "text" | "voice";
+
+type ChatMessage = {
+  id: string;
+  role: "assistant" | "user";
+  content: string;
+  timestamp: number;
+};
+
+type AssistantResponseMeta = Record<string, unknown> & {
+  flowSuggested?: {
+    type?: string;
+    step?: number;
+    data?: Record<string, unknown>;
+  };
+};
+
+type AssistantApiResponse = {
+  ok: boolean;
+  answer?: string;
+  action?: unknown;
+  navigateTo?: string | null;
+  reply?: {
+    answer?: string;
+    action?: unknown;
+    navigateTo?: string | null;
+    meta?: AssistantResponseMeta;
+  };
+  meta?: AssistantResponseMeta;
+  error?: string;
+};
+
+function generateId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function formatMessageTime(timestamp: number) {
+  try {
+    return new Intl.DateTimeFormat("it-IT", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(timestamp));
+  } catch {
+    return "";
+  }
+}
+
+function getAssistantResponseAnswer(data: AssistantApiResponse) {
+  return (
+    String(data?.answer || "").trim() ||
+    String(data?.reply?.answer || "").trim()
+  );
+}
+
+function getAssistantResponseAction(data: AssistantApiResponse) {
+  return data?.action || data?.reply?.action || null;
+}
+
+function getAssistantResponseNavigateTo(data: AssistantApiResponse) {
+  const direct = typeof data?.navigateTo === "string" ? data.navigateTo : "";
+  const reply =
+    typeof data?.reply?.navigateTo === "string" ? data.reply.navigateTo : "";
+
+  return direct || reply || "";
+}
+
+function readNavigateTarget(action: unknown) {
+  if (!action || typeof action !== "object") return "";
+
+  const data = action as Record<string, unknown>;
+  const type = String(data.type || "").trim();
+
+  if (type === "navigate" && typeof data.target === "string") {
+    return data.target.trim();
+  }
+
+  if (type === "open_new_reservation") return "/admin/reservations/manage";
+  if (type === "open_tables") return "/admin/tables/advanced-page";
+  if (type === "open_calendar") return "/admin/calendar";
+
+  return "";
+}
+
 function BackIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      viewBox="0 0 24 24"
+      className="h-6 w-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <path d="m15 18-6-6 6-6" />
     </svg>
   );
 }
 
-function PhoneIcon() {
+function MicIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M22 16.9v2.4a2 2 0 0 1-2.2 2 19 19 0 0 1-8.3-3 18.5 18.5 0 0 1-5.8-5.8 19 19 0 0 1-3-8.3A2 2 0 0 1 4.7 2h2.4a2 2 0 0 1 2 1.7l.4 2.5a2 2 0 0 1-.5 1.7L7.8 9.1a15 15 0 0 0 7.1 7.1l1.2-1.2a2 2 0 0 1 1.7-.5l2.5.4a2 2 0 0 1 1.7 2Z" />
-    </svg>
-  );
-}
-
-function DotsIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
-      <circle cx="12" cy="5" r="1.8" />
-      <circle cx="12" cy="12" r="1.8" />
-      <circle cx="12" cy="19" r="1.8" />
-    </svg>
-  );
-}
-
-function SmileIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M8 10h.01M16 10h.01M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2" />
-    </svg>
-  );
-}
-
-function PaperclipIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9">
-      <path d="m21.4 11.6-8.9 8.9a6 6 0 0 1-8.5-8.5l9.5-9.5a4 4 0 0 1 5.7 5.7L9.8 17.6a2 2 0 0 1-2.8-2.8l8.7-8.7" />
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+      <path d="M12 19v3" />
     </svg>
   );
 }
 
 function SendIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <path d="m22 2-7 20-4-9-9-4 20-7Z" />
       <path d="M22 2 11 13" />
     </svg>
@@ -63,7 +158,225 @@ function SendIcon() {
 }
 
 export default function AdminMobileNoraPage() {
+  const router = useRouter();
   const restaurantDisplayName = useActiveRestaurantDisplayName();
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const inputOriginRef = useRef<InputOrigin>("text");
+
+  const restaurantStoreSnapshot = useRestaurantStore((state: unknown) =>
+    pickStoreSnapshot(state),
+  );
+
+  const restaurantId = useMemo(() => {
+    return (
+      safeStr(restaurantStoreSnapshot.id) ||
+      safeStr(getTenantId()) ||
+      safeStr(getCookie("active-restaurant-id")) ||
+      safeStr(getCookie("restaurant_id")) ||
+      safeStr(getCookie("restaurantId")) ||
+      safeStr(getCookie("tenantId")) ||
+      safeStr(getLocalStorageValue(...RESTAURANT_ID_STORAGE_KEYS)) ||
+      safeStr(getSessionStorageValue(...RESTAURANT_ID_STORAGE_KEYS)) ||
+      safeStr(
+        getStructuredStorageRestaurantValue("id", [
+          "selectedRestaurant",
+          "currentRestaurant",
+          "restaurant",
+          "wepax:restaurant",
+          "wepax_restaurant",
+          "restaurantContext",
+          "activeRestaurant",
+          "tenant",
+          "tenantContext",
+        ]),
+      ) ||
+      ""
+    );
+  }, [restaurantStoreSnapshot.id]);
+
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [uiMessage, setUiMessage] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
+    {
+      id: "welcome",
+      role: "assistant",
+      content: `Ciao! Sono Nora, pronta per il servizio. Sto lavorando su ${restaurantDisplayName}. Cosa ti serve?`,
+      timestamp: Date.now(),
+    },
+  ]);
+
+  const focusInput = useCallback(() => {
+    window.setTimeout(() => {
+      inputRef.current?.focus?.();
+    }, 0);
+  }, []);
+
+  const handleVoiceTranscript = useCallback(
+    (text: string) => {
+      const transcript = String(text || "").trim();
+      if (!transcript) return;
+
+      inputOriginRef.current = "voice";
+      setInput(transcript);
+      setUiMessage(null);
+      focusInput();
+    },
+    [focusInput],
+  );
+
+  const voice = useNoraMobileVoiceRuntime({
+    disabled: loading,
+    onTranscriptAction: handleVoiceTranscript,
+  });
+
+  const appendAssistantMessage = useCallback((content: string) => {
+    setMessages((current) => [
+      ...current,
+      {
+        id: generateId(),
+        role: "assistant",
+        content,
+        timestamp: Date.now(),
+      },
+    ]);
+  }, []);
+
+  const sendMessage = useCallback(
+    async (rawText: string, origin: InputOrigin = "text") => {
+      const trimmed = String(rawText || "").trim();
+      if (!trimmed || loading) return;
+
+      if (!restaurantId) {
+        appendAssistantMessage(
+          "Prima devo capire qual è il ristorante attivo. Riapri il locale e poi scrivimi di nuovo.",
+        );
+        return;
+      }
+
+      setLoading(true);
+      setUiMessage(null);
+      await voice.stopListening();
+
+      const userMessage: ChatMessage = {
+        id: generateId(),
+        role: "user",
+        content: trimmed,
+        timestamp: Date.now(),
+      };
+
+      setMessages((current) => [...current, userMessage]);
+      setInput("");
+
+      try {
+        const context = {
+          pathname: "/admin/mobile/nora",
+          pageKey: "mobile_nora",
+          moduleKey: "mobile",
+          source: "mobile_nora",
+          inputMode: origin,
+        };
+
+        const res = await fetch("/api/assistant_v7", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-restaurant-id": restaurantId,
+            "x-tenant-id": restaurantId,
+          },
+          body: JSON.stringify({
+            message: trimmed,
+            restaurantId,
+            tenantId: restaurantId,
+            context,
+            options: {
+              autoCreateReservations: true,
+              autoSendWhatsApp: false,
+              includeOperationalContext: true,
+              restaurantId,
+              tenantId: restaurantId,
+            },
+          }),
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const data = (await res.json()) as AssistantApiResponse;
+
+        if (!data?.ok) {
+          throw new Error(
+            String(data?.error || "").trim() || "Risposta non disponibile.",
+          );
+        }
+
+        const answer =
+          getAssistantResponseAnswer(data) ||
+          "Ho ricevuto la richiesta, ma non ho una risposta completa. Riprova tra pochi secondi.";
+
+        appendAssistantMessage(answer);
+
+        const action = getAssistantResponseAction(data);
+        const navigateTo =
+          getAssistantResponseNavigateTo(data) || readNavigateTarget(action);
+
+        if (navigateTo) {
+          router.push(navigateTo);
+        }
+      } catch {
+        appendAssistantMessage(
+          "Non sono riuscita a leggere bene la richiesta. Puoi riscriverla in modo più semplice?",
+        );
+      } finally {
+        inputOriginRef.current = "text";
+        setLoading(false);
+        focusInput();
+      }
+    },
+    [
+      appendAssistantMessage,
+      focusInput,
+      loading,
+      restaurantId,
+      router,
+      voice,
+    ],
+  );
+
+  const handleSend = useCallback(async () => {
+    const origin = inputOriginRef.current;
+    await sendMessage(input, origin);
+  }, [input, sendMessage]);
+
+  const handleQuickReply = useCallback(
+    async (reply: string) => {
+      inputOriginRef.current = "text";
+      await sendMessage(reply, "text");
+    },
+    [sendMessage],
+  );
+
+  const handleMicClick = useCallback(async () => {
+    if (!voice.listenSupported) {
+      setUiMessage(
+        "Il microfono non è disponibile su questo browser. Puoi scrivere a Nora.",
+      );
+      return;
+    }
+
+    inputOriginRef.current = "voice";
+    setUiMessage(null);
+    await voice.toggleListening();
+  }, [voice]);
+
+  const canSend = !loading && !!input.trim();
+
+  const micClass = voice.isListening
+    ? "bg-[#155E63] text-white shadow-[0_10px_22px_rgba(21,94,99,0.24)]"
+    : voice.listenSupported
+      ? "bg-white text-[#155E63] shadow-sm active:bg-[#E2FBF4]"
+      : "bg-[#EDF2F4] text-[#9AA7AD]";
 
   return (
     <main className="mx-auto flex h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] bg-[#F7F3EA] text-[#172026] shadow-2xl shadow-black/25">
@@ -77,18 +390,22 @@ export default function AdminMobileNoraPage() {
             <BackIcon />
           </Link>
 
-          <NoraAvatar className="h-11 w-11 shrink-0 rounded-full bg-white/20 ring-1 ring-white/30" priority />
+          <NoraAvatar
+            className="h-11 w-11 shrink-0 rounded-full bg-white/20 ring-1 ring-white/30"
+            priority
+          />
 
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-semibold leading-tight">Nora</h1>
+            <h1 className="truncate text-lg font-semibold leading-tight">
+              Nora
+            </h1>
             <p className="truncate text-xs text-white/80">
               online · {restaurantDisplayName}
             </p>
           </div>
 
-          <div className="flex items-center gap-5 text-white/90">
-            <PhoneIcon />
-            <DotsIcon />
+          <div className="rounded-full bg-white/12 px-3 py-1 text-xs font-semibold text-white/90">
+            Mobile
           </div>
         </div>
       </header>
@@ -101,40 +418,55 @@ export default function AdminMobileNoraPage() {
         </div>
 
         <div className="space-y-2">
-          <div className="flex justify-start">
-            <div className="max-w-[78%] rounded-lg rounded-tl-sm bg-white px-3 py-2 text-[0.95rem] leading-6 text-[#172026] shadow-sm">
-              Ciao! Sono Nora, pronta per il servizio. Sto lavorando su{" "}
-              <strong>{restaurantDisplayName}</strong>. Cosa ti serve?
-              <div className="mt-1 text-left text-[0.68rem] text-[#6B7A80]">
-                18:32
-              </div>
-            </div>
-          </div>
+          {messages.map((message) => {
+            const isUser = message.role === "user";
 
-          <div className="flex justify-end">
-            <div className="max-w-[78%] rounded-lg rounded-tr-sm bg-[#E2FBF4] px-3 py-2 text-[0.95rem] leading-6 text-[#172026] shadow-sm">
-              Com’è messa la sala stasera?
-              <div className="mt-1 text-right text-[0.68rem] text-[#6B7A80]">
-                18:33 ✓✓
+            return (
+              <div
+                key={message.id}
+                className={isUser ? "flex justify-end" : "flex justify-start"}
+              >
+                <div
+                  className={
+                    isUser
+                      ? "max-w-[78%] rounded-lg rounded-tr-sm bg-[#E2FBF4] px-3 py-2 text-[0.95rem] leading-6 text-[#172026] shadow-sm"
+                      : "max-w-[82%] rounded-lg rounded-tl-sm bg-white px-3 py-2 text-[0.95rem] leading-6 text-[#172026] shadow-sm"
+                  }
+                >
+                  <div className="whitespace-pre-wrap">{message.content}</div>
+                  <div
+                    className={
+                      isUser
+                        ? "mt-1 text-right text-[0.68rem] text-[#6B7A80]"
+                        : "mt-1 text-left text-[0.68rem] text-[#6B7A80]"
+                    }
+                  >
+                    {formatMessageTime(message.timestamp)}
+                    {isUser ? " ✓" : ""}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            );
+          })}
 
-          <div className="flex justify-start">
-            <div className="max-w-[82%] rounded-lg rounded-tl-sm bg-white px-3 py-2 text-[0.95rem] leading-6 text-[#172026] shadow-sm">
-              Hai <strong>24 coperti confermati</strong> su 60 disponibili. 3 prenotazioni in attesa di conferma per le 20:30. Vuoi che le gestisca?
-              <div className="mt-1 text-left text-[0.68rem] text-[#6B7A80]">
-                18:33
+          {loading ? (
+            <div className="flex justify-start">
+              <div className="max-w-[82%] rounded-lg rounded-tl-sm bg-white px-3 py-2 text-[0.95rem] leading-6 text-[#6B7A80] shadow-sm">
+                Sto controllando…
               </div>
             </div>
-          </div>
+          ) : null}
 
           <div className="flex flex-wrap gap-2 pt-1">
             {quickReplies.map((reply) => (
               <button
                 key={reply}
                 type="button"
-                className="rounded-full border border-[#155E63] bg-white px-3 py-2 text-sm font-semibold text-[#155E63] shadow-sm active:bg-[#E2FBF4]"
+                disabled={loading}
+                onClick={() => {
+                  void handleQuickReply(reply);
+                }}
+                className="rounded-full border border-[#155E63] bg-white px-3 py-2 text-sm font-semibold text-[#155E63] shadow-sm active:bg-[#E2FBF4] disabled:opacity-55"
               >
                 {reply}
               </button>
@@ -144,30 +476,55 @@ export default function AdminMobileNoraPage() {
       </section>
 
       <section className="shrink-0 bg-[#F8FAFC] px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2">
-        <div className="flex items-center gap-2">
+        <div className="mb-1 min-h-5 px-3 text-xs leading-5 text-[#6B7A80]">
+          {uiMessage || voice.statusLabel}
+        </div>
+
+        <div className="flex items-end gap-2">
           <button
             type="button"
-            className="flex h-11 w-9 shrink-0 items-center justify-center text-[#6B7A80]"
-            aria-label="Emoji"
+            onClick={() => {
+              void handleMicClick();
+            }}
+            disabled={loading || !voice.listenSupported}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition ${micClass} disabled:cursor-not-allowed`}
+            aria-label={
+              voice.listenSupported ? "Usa microfono" : "Microfono non disponibile"
+            }
+            title={
+              voice.listenSupported
+                ? "Usa microfono"
+                : "Il microfono non è disponibile su questo browser"
+            }
           >
-            <SmileIcon />
+            <MicIcon />
           </button>
 
-          <div className="flex min-h-11 flex-1 items-center rounded-full bg-white px-4 text-[0.95rem] text-[#6B7A80] shadow-sm">
-            Scrivi a Nora…
-          </div>
+          <textarea
+            ref={inputRef}
+            value={input}
+            onChange={(event) => {
+              inputOriginRef.current = "text";
+              setInput(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                void handleSend();
+              }
+            }}
+            rows={1}
+            placeholder="Scrivi a Nora…"
+            className="min-h-11 max-h-28 flex-1 resize-none rounded-3xl bg-white px-4 py-3 text-[0.95rem] leading-5 text-[#172026] shadow-sm outline-none placeholder:text-[#6B7A80]"
+          />
 
           <button
             type="button"
-            className="flex h-11 w-9 shrink-0 items-center justify-center text-[#6B7A80]"
-            aria-label="Allega"
-          >
-            <PaperclipIcon />
-          </button>
-
-          <button
-            type="button"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2DD4BF] text-[#172026] shadow-sm"
+            onClick={() => {
+              void handleSend();
+            }}
+            disabled={!canSend}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2DD4BF] text-[#172026] shadow-sm transition active:scale-95 disabled:bg-[#D5DEE1] disabled:text-[#7B8A90]"
             aria-label="Invia"
           >
             <SendIcon />
