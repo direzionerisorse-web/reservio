@@ -21,13 +21,24 @@ const noraUiSerif = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "WEPAX Director AI",
-  description: "Restaurant reservation and loyalty program",
+  title: "WePAX",
+  description: "Sistema operativo del ristorante",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "WePAX",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: "/brand/wepax-mark-mobile.png",
+    apple: "/brand/wepax-mark-mobile.png",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#155E63",
 };
 
 export default function RootLayout({
