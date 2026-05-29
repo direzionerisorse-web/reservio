@@ -20,17 +20,30 @@ Il mobile non deve duplicare il sistema.
 
 Il mobile deve rendere più rapido il lavoro durante il servizio.
 
+Regola canonica aggiornata:
+
+- su desktop e PC resta il sistema operativo WePAX completo;
+- su telefono l’esperienza installabile deve aprire Nora Mobile;
+- Nora Mobile deve dare accesso alle funzioni operative in modalità mobile;
+- il telefono non deve installare il sistema operativo completo;
+- il telefono non deve aprire automaticamente pagine desktop compresse;
+- quando una funzione non ha ancora una superficie mobile pronta, Nora deve guidare l’utente dentro la shell mobile senza fingere che la pagina sia già adatta al telefono.
+
 ## Visione prodotto
 
 WePAX desktop è il ponte di comando.
 
-WePAX mobile è lo strumento operativo da sala.
+WePAX mobile non è la copia piccola del ponte di comando.
 
-Nora mobile è il direttore tascabile.
+Nora Mobile è il direttore tascabile.
 
 Il desktop resta il posto giusto per lavoro ampio, controllo, configurazioni, tabelle, storico e gestione completa.
 
 Il mobile deve servire quando il ristoratore o lo staff sono in movimento, hanno poco tempo e devono capire subito cosa guardare, cosa aprire e cosa confermare.
+
+La PWA installabile da telefono deve quindi portare direttamente a Nora Mobile.
+
+Il Mobile Hub può restare come pagina ponte interna e ingresso rapido, ma non è il cuore dell’app installata sul telefono.
 
 ## Regola principale
 
@@ -147,7 +160,7 @@ Priorità:
 
 ## Mobile Hub
 
-Il Mobile Hub è l’ingresso rapido da telefono.
+Il Mobile Hub è una pagina ponte interna da telefono.
 
 Route attuale:
 
@@ -156,6 +169,14 @@ Route attuale:
 La scelta prudente è restare dentro l’area admin esistente, usare lo stesso login e non aprire scorciatoie pubbliche.
 
 Il Mobile Hub contiene accessi rapidi verso aree operative già governate.
+
+Il Mobile Hub non è il sistema operativo completo installato sul telefono.
+
+Il Mobile Hub non è la destinazione principale della PWA installabile.
+
+La PWA mobile deve aprire direttamente Nora Mobile:
+
+- `/admin/mobile/nora`.
 
 Può contenere:
 
@@ -228,6 +249,8 @@ Route attuale:
 
 Nora Mobile non è un secondo gestionale.
 
+Nora Mobile è la destinazione principale dell’app installabile da telefono.
+
 Deve essere una scorciatoia intelligente per:
 
 - leggere lo stato del ristorante;
@@ -249,6 +272,16 @@ Non deve avere scorciatoie non autorizzate.
 Non deve mostrare dati tecnici al ristoratore.
 
 Non deve promettere azioni salvate se non sono state davvero salvate.
+
+Quando Nora Mobile deve aprire una funzione operativa, la destinazione deve essere adatta al telefono.
+
+Regola di navigazione mobile:
+
+- aprire superfici mobile-ready quando esistono;
+- non aprire automaticamente pagine desktop dense dentro la PWA mobile;
+- non comprimere tabelle, pannelli laterali o dashboard desktop dentro il telefono;
+- se la superficie mobile non esiste ancora, Nora deve restare nella shell mobile e guidare il ristoratore passo passo;
+- le azioni sensibili restano sempre confermate prima del salvataggio.
 
 ## Nora Mobile Voice Runtime Bridge
 
@@ -742,17 +775,28 @@ Copy consigliato:
 
 ## Nora Mobile come app installabile
 
-WePAX Mobile deve poter evolvere in esperienza installabile da telefono.
+Nora Mobile deve essere l’esperienza installabile da telefono.
 
-Direzione consigliata futura:
+Il sistema operativo WePAX completo resta pensato per desktop e PC.
+
+Sul telefono non si installa il sistema operativo completo.
+
+Sul telefono si installa Nora Mobile, con accesso alle sue funzioni operative in forma mobile.
+
+Direzione attuale:
 
 - PWA installabile;
 - icona WePAX/Nora;
 - theme color coerente con palette mobile proprietaria;
 - splash screen pulito;
-- ingresso consigliato da `/admin/mobile`;
+- ingresso diretto da `/admin/mobile/nora`;
+- Mobile Hub disponibile come ponte interno su `/admin/mobile`;
 - nessuna scorciatoia pubblica non governata;
-- accesso sempre vincolato a login, membership, ruolo e ristorante attivo.
+- accesso sempre vincolato a login, membership, ruolo e ristorante attivo;
+- nessun service worker;
+- nessuna cache offline;
+- nessuna promessa da app nativa;
+- nessuna apertura automatica di pagine desktop dentro la shell mobile.
 
 Regola:
 
@@ -762,9 +806,62 @@ Se un manager perde accesso al ristorante, l’app può restare installata sul t
 
 Blocchi futuri consigliati:
 
-- `N.mobile.pwa.install.1`
+- `N.mobile.pwa.nora-entry-mobile-guard.2`
+- `N.mobile.pwa.install-instructions.2`
 - `N.mobile.access.revoke.audit.1`
 - `N.mobile.access.revoke.hardening.1`
+
+## PWA Foundation / Nora Mobile Entry
+
+Stato: chiuso lato fondazione tecnica e in rifinitura verso ingresso Nora.
+
+Data aggiornamento: 2026-05-29.
+
+Commit foundation reale:
+
+- `04429f5 feat(mobile): add installable pwa foundation`.
+
+Step collegato:
+
+- `N.mobile.pwa.foundation.1`;
+- `N.mobile.pwa.nora-entry-mobile-guard.2`.
+
+Risultato fondazione:
+
+- `app/layout.tsx` dichiara manifest, Apple Web App, icone e theme color;
+- `app/manifest.ts` genera `/manifest.webmanifest`;
+- la PWA usa `display: standalone`;
+- nessun service worker;
+- nessuna cache offline;
+- nessuna nuova API;
+- nessuna modifica DB;
+- nessun cambio ruoli;
+- nessuna scorciatoia fuori login.
+
+Correzione canonica:
+
+la PWA mobile non deve installare il sistema operativo WePAX completo.
+
+La PWA mobile deve aprire Nora Mobile.
+
+Regola finale:
+
+- desktop e PC: WePAX sistema operativo completo;
+- telefono: Nora Mobile installabile;
+- Mobile Hub: pagina ponte interna;
+- funzioni operative: solo superfici mobile-ready o guida dentro Nora;
+- nessuna apertura automatica di pagine desktop dense nella PWA mobile;
+- nessuna promessa offline o app nativa se non esiste davvero.
+
+Comportamento atteso:
+
+quando Nora Mobile riceve una destinazione desktop non ancora ottimizzata per telefono, deve restare dentro Nora e guidare il ristoratore.
+
+Copy operativo ammesso:
+
+“Da telefono ti tengo su Nora, così non apro una schermata desktop poco comoda. Posso guidarti qui, passo passo.”
+
+Questo messaggio è ammesso perché spiega il limite operativo senza usare termini tecnici.
 
 ## Director Cards come messaggi Nora Mobile
 

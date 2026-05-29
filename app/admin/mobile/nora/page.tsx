@@ -114,6 +114,27 @@ function readNavigateTarget(action: unknown) {
   return "";
 }
 
+function getMobileSafeNavigateTarget(target: string) {
+  const cleanTarget = String(target || "").trim();
+
+  if (!cleanTarget) return "";
+
+  if (cleanTarget === "/admin/mobile") return cleanTarget;
+  if (cleanTarget === "/admin/mobile/nora") return cleanTarget;
+
+  return "";
+}
+
+function describeBlockedDesktopTarget(target: string) {
+  const cleanTarget = String(target || "").trim();
+
+  if (!cleanTarget.startsWith("/admin/")) {
+    return "";
+  }
+
+  return "Da telefono ti tengo su Nora, così non apro una schermata desktop poco comoda. Posso guidarti qui, passo passo.";
+}
+
 function cleanAssistantTextForSpeech(text: string) {
   return String(text || "")
     .replace(/\[(.*?)\]\([^)]*\)/g, "$1")
@@ -435,7 +456,17 @@ export default function AdminMobileNoraPage() {
           getAssistantResponseNavigateTo(data) || readNavigateTarget(action);
 
         if (navigateTo) {
-          router.push(navigateTo);
+          const mobileTarget = getMobileSafeNavigateTarget(navigateTo);
+
+          if (mobileTarget) {
+            router.push(mobileTarget);
+          } else {
+            const blockedMessage = describeBlockedDesktopTarget(navigateTo);
+
+            if (blockedMessage) {
+              appendAssistantMessage(blockedMessage);
+            }
+          }
         }
       } catch {
         appendAssistantMessage(

@@ -42,6 +42,8 @@
 - Ultimo commit reale noto: `9008dc3 fix(mobile): improve nora speech recognition capture`
 - Ultimo commit main noto al momento del passaggio: `f37981f`
 - Ultimo commit reale noto: `f37981f feat(mobile): bridge nora mobile voice runtime`
+- Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
+- Step corrente: `N.mobile.pwa.nora-entry-mobile-guard.2`
 
 ## Regole Vive
 - Uno step alla volta
@@ -148,6 +150,61 @@ Prossimo blocco operativo prudente dopo i canonici:
 
 - `N.mobile.next.runtime-polish.1`
 
+## Blocco Mobile PWA Foundation / Nora Mobile Entry
+
+- Stato: fondazione PWA chiusa e pushata; ingresso Nora Mobile in rifinitura.
+- Data canonica: 2026-05-29.
+- Commit foundation reale: `04429f5 feat(mobile): add installable pwa foundation`.
+
+Step collegati:
+
+- `N.mobile.pwa.foundation.1`
+- `N.mobile.pwa.nora-entry-mobile-guard.2`
+
+Direzione corretta:
+
+- WePAX completo resta pensato per desktop e PC.
+- Sul telefono non si installa il sistema operativo completo.
+- Sul telefono si installa Nora Mobile.
+- Nora Mobile deve aprire funzioni operative solo in esperienza mobile-ready.
+- Mobile Hub resta pagina ponte interna, non destinazione principale della PWA installabile.
+- Le pagine desktop dense non devono essere aperte automaticamente dentro la PWA mobile.
+- Se una funzione non ha ancora una superficie mobile pronta, Nora resta nella shell mobile e guida il ristoratore passo passo.
+
+Risultato foundation:
+
+- `app/layout.tsx` dichiara manifest, Apple Web App, icone e theme color.
+- `app/manifest.ts` genera `/manifest.webmanifest`.
+- `display` è `standalone`.
+- nessun service worker;
+- nessuna cache offline;
+- nessuna nuova API;
+- nessun DB;
+- nessun cambio ruoli;
+- nessuna scorciatoia fuori login.
+
+Rifinitura corrente:
+
+- `app/manifest.ts` deve presentare l’esperienza installabile come Nora Mobile, non come sistema operativo completo.
+- `start_url` deve puntare a `/admin/mobile/nora`.
+- `scope` deve restare nel perimetro mobile admin.
+- `app/admin/mobile/nora/page.tsx` deve impedire la navigazione automatica verso pagine desktop non mobile-ready.
+- Il messaggio al ristoratore deve essere operativo e semplice, senza termini tecnici.
+
+Regola di prodotto:
+
+Nora Mobile non è una copia della Nora desktop.
+
+Nora Mobile è l’ingresso operativo da telefono.
+
+Nora Desktop resta adatta al lavoro più ampio.
+
+Le due esperienze devono condividere dati, regole, permessi e ristorante attivo, ma non devono forzare lo stesso layout.
+
+Prossimo step consigliato dopo chiusura:
+
+- `N.mobile.pwa.install-instructions.2`, solo dopo verifica che l’app installata apra Nora Mobile.
+
 ## Blocco Nora Mobile Voice Controls / Spoken Replies / Reduce Mode
 
 - Stato: chiuso e pushato.
@@ -184,6 +241,8 @@ Decisione di prodotto:
 - Non trasformare il microfono mobile in telefonia.
 - Non promettere input vocale dove il browser non lo consente.
 - Spostare il lavoro successivo sulla base mobile installabile/PWA.
+- La PWA mobile deve aprire Nora Mobile, non il sistema operativo completo.
+- Le funzioni aperte da Nora Mobile devono essere mobile-ready oppure restare guidate dentro la shell Nora.
 
 File consolidati:
 
@@ -192,7 +251,7 @@ File consolidati:
 
 Prossimo step canonico:
 
-- `N.mobile.pwa.foundation.1`
+- `N.mobile.pwa.nora-entry-mobile-guard.2`
 
 ## Registro Step Aperti, Sospesi E Non Conclusi
 - Regola di lavoro: se uno step non viene chiuso nello stesso blocco, va segnato qui con stato, file coinvolti, criterio di chiusura e prossimo punto. Quando lo step viene chiuso, spostarlo o marcarlo chiuso nel relativo capitolo canonico.

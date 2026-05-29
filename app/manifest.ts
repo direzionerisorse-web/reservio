@@ -2,11 +2,11 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "WePAX",
-    short_name: "WePAX",
-    description: "Sistema operativo del ristorante",
-    start_url: "/admin/mobile",
-    scope: "/",
+    name: "Nora WePAX",
+    short_name: "Nora",
+    description: "Nora mobile per il servizio del ristorante",
+    start_url: "/admin/mobile/nora",
+    scope: "/admin/mobile/",
     display: "standalone",
     background_color: "#F7F3EA",
     theme_color: "#155E63",
