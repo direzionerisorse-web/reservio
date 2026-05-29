@@ -278,10 +278,10 @@ export function MessageBubble({
   if (isSystem) {
     return (
       <div className="flex justify-center py-1.5">
-        <div className="max-w-[74%] rounded-2xl border border-[#f0dec4]/14 bg-[rgba(16,22,30,0.72)] px-4 py-2 text-center text-[12.5px] leading-5 text-[#f2e8d8]/76 shadow-[0_8px_24px_rgba(0,0,0,0.12)] backdrop-blur-sm">
+        <div className="max-w-[74%] rounded-2xl border border-[#DDE5E7] bg-white px-4 py-2 text-center text-[12.5px] leading-5 text-[#172026] shadow-[0_8px_18px_rgba(23,32,38,0.06)]">
           <div>{renderedContent}</div>
           {timeLabel ? (
-            <div className="mt-1 text-[10px] text-[#f2e8d8]/34">
+            <div className="mt-1 text-[10px] text-[#6B7A80]">
               {timeLabel}
             </div>
           ) : null}
@@ -300,7 +300,7 @@ export function MessageBubble({
         >
           {!isUser ? (
             <div className="mb-0.5 shrink-0">
-              <NoraAvatar className="h-[32px] w-[32px] shrink-0 rounded-full ring-1 ring-[#f4dfc2]/18 shadow-[0_8px_18px_rgba(0,0,0,0.14)]" />
+              <NoraAvatar className="h-[34px] w-[34px] shrink-0 rounded-full bg-[#155E63] ring-2 ring-white shadow-[0_8px_18px_rgba(23,32,38,0.10)]" />
             </div>
           ) : null}
 
@@ -310,16 +310,16 @@ export function MessageBubble({
               "shadow-[0_8px_20px_rgba(0,0,0,0.10)]",
               "font-[system-ui,-apple-system,BlinkMacSystemFont,'Segoe_UI',sans-serif]",
               isUser
-                ? "rounded-[18px] rounded-br-[5px] bg-[#20c78a] text-[#07140f]"
-                : "rounded-[18px] rounded-bl-[5px] border border-[#e5d8c5]/38 bg-[#f3efe6] text-[#202833]",
+  ? "rounded-[18px] rounded-br-[5px] bg-[#E2FBF4] text-[#172026]"
+  : "rounded-[18px] rounded-bl-[5px] border border-[#E5E9EA] bg-white text-[#172026]",
             ].join(" ")}
           >
             {!isUser ? (
-              <div className="pointer-events-none absolute left-[-5px] bottom-[8px] h-3 w-3 rotate-45 border-b border-l border-[#e5d8c5]/38 bg-[#f3efe6]" />
+              <div className="pointer-events-none absolute left-[-5px] bottom-[8px] h-3 w-3 rotate-45 border-b border-l border-[#E5E9EA] bg-white" />
             ) : null}
 
             {isUser ? (
-              <div className="pointer-events-none absolute right-[-5px] bottom-[8px] h-3 w-3 rotate-45 bg-[#20c78a]" />
+              <div className="pointer-events-none absolute right-[-5px] bottom-[8px] h-3 w-3 rotate-45 bg-[#E2FBF4]" />
             ) : null}
 
             <div
@@ -381,7 +381,7 @@ export function MessageBubble({
               {timeLabel ? (
                 <div
                   className={`ml-2 shrink-0 translate-y-[1px] text-[10.5px] leading-none ${
-                    isUser ? "text-[#073527]/48" : "text-slate-500/72"
+                    isUser ? "text-[#155E63]/70" : "text-[#6B7A80]"
                   }`}
                 >
                   {timeLabel}
