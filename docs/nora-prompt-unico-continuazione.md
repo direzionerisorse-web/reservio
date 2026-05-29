@@ -10,9 +10,42 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `62e1baf`
-- Ultimo commit main noto al passaggio: `62e1baf`
+- Ultimo commit Nora pushato noto: `48a8977`
+- Ultimo commit main noto al passaggio: `48a8977`
+- Ultimo commit reale noto: `48a8977 fix(nora): refine desktop compact controls`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-05-29 - Mobile Hub / Nora Mobile / Nora Desktop Align
+
+- Blocco chiuso e pushato su `main`.
+- Mobile Hub presente in `/admin/mobile`.
+- Nora Mobile presente in `/admin/mobile/nora`.
+- Brand header mobile WePAX rifinito con asset puliti e wordmark ottimizzato.
+- Nora Desktop alleggerita e allineata alla direzione mobile.
+- Chat body desktop più chiaro.
+- Controlli header desktop compatti.
+- Esperienza più coerente tra telefono e desktop.
+- Nessuna nuova API sensibile.
+- Nessuna nuova azione automatica dichiarata.
+- Nessun cambio ruoli DB.
+- Nessuna scorciatoia fuori login.
+- Ultimo commit reale noto: `48a8977 fix(nora): refine desktop compact controls`.
+
+Step chiusi:
+
+- `N.mobile.brand.header.final.1`
+- `N.desktop.nora.visual.align.1`
+- `N.desktop.nora.chatbody.light.1`
+- `N.desktop.nora.controls.compact.1`
+- `N.desktop.nora.controls.compact.2`
+
+Step corrente:
+
+- `N.mobile.nora.desktop.canon.update.1`
+
+Prossimo blocco prudente dopo i canonici:
+
+- `N.mobile.next.runtime-polish.1`
 
 ### Direzione vera del ramo
 - Nora deve diventare AI proprietaria di WePAX e del singolo ristorante

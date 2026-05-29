@@ -5,10 +5,11 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `2752619`
-- Ultimo commit main noto al passaggio: `0c38f15`
-- Step corrente: `N.labor.negotiation.3`
-- Stato step: chiuso localmente; lane colloquio candidate collegata prima dei fallback, non pushata
+- Ultimo commit Nora pushato noto in continuita: `48a8977`
+- Ultimo commit main noto al passaggio: `48a8977`
+- Ultimo commit reale noto: `48a8977 fix(nora): refine desktop compact controls`
+- Step corrente: `N.mobile.nora.desktop.canon.update.1`
+- Stato step: aggiornamento canonici dopo chiusura Mobile Hub / Nora Mobile / Nora Desktop Align
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -28,6 +29,36 @@
 - niente `blocco unico` esposto al proprietario: parlare di fascia serale, fascia principale, parte principale del servizio e giorni
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
+
+## Aggiornamento 2026-05-29 - Mobile Hub / Nora Mobile / Nora Desktop Align
+
+- Stato: blocco chiuso e pushato su `main`.
+- Ultimo commit reale noto: `48a8977 fix(nora): refine desktop compact controls`.
+- Mobile Hub e presente in `/admin/mobile` come ingresso rapido da telefono.
+- Nora Mobile e presente in `/admin/mobile/nora` come shell chat mobile chiara, con avatar Nora e ristorante attivo.
+- Il brand header mobile WePAX e stato rifinito con asset puliti e wordmark ottimizzato.
+- Nora Desktop e stata alleggerita e allineata visivamente alla nuova direzione mobile.
+- Chat body desktop piu chiaro, controlli header compatti, esperienza piu coerente tra telefono e desktop.
+- Nessuna nuova capacita automatica dichiarata: il blocco ha lavorato su accesso, shell, leggibilita e coerenza visiva.
+- Nessuna nuova API sensibile.
+- Nessun cambio ruoli DB.
+- Nessuna scorciatoia fuori login.
+
+Step chiusi nel blocco:
+
+- `N.mobile.brand.header.final.1`
+- `N.desktop.nora.visual.align.1`
+- `N.desktop.nora.chatbody.light.1`
+- `N.desktop.nora.controls.compact.1`
+- `N.desktop.nora.controls.compact.2`
+
+Prossimo step canonico:
+
+- `N.mobile.nora.desktop.canon.update.1`
+
+Prossimo blocco prudente dopo i canonici:
+
+- `N.mobile.next.runtime-polish.1`
 
 ## Backlog Fonti Ufficiali Future
 - Da affrontare dopo gli step Nora proprietaria AI e Nora Brain/Director

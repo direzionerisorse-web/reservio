@@ -1,9 +1,9 @@
 # WePAX Mobile Operating System
 
-Stato: canonico operativo
-Area: WePAX Mobile / Nora Mobile
-Ultimo aggiornamento: 2026-05-28
-Repository: MasterPro-73/reservio
+Stato: canonico operativo  
+Area: WePAX Mobile / Nora Mobile / Nora Desktop  
+Ultimo aggiornamento: 2026-05-29  
+Repository: MasterPro-73/reservio  
 Branch: main
 
 ## Scopo
@@ -14,7 +14,7 @@ WePAX non deve essere solo una piattaforma desktop adattata male al telefono.
 
 WePAX deve funzionare bene sia da desktop sia da mobile, con logiche diverse quando serve.
 
-Desktop e mobile devono usare lo stesso ristorante, gli stessi permessi, le stesse API tenant-safe e gli stessi dati reali.
+Desktop e mobile devono usare lo stesso ristorante, gli stessi permessi, le stesse API sicure e gli stessi dati reali.
 
 Il mobile non deve duplicare il sistema.
 
@@ -27,6 +27,10 @@ WePAX desktop è il ponte di comando.
 WePAX mobile è lo strumento operativo da sala.
 
 Nora mobile è il direttore tascabile.
+
+Il desktop resta il posto giusto per lavoro ampio, controllo, configurazioni, tabelle, storico e gestione completa.
+
+Il mobile deve servire quando il ristoratore o lo staff sono in movimento, hanno poco tempo e devono capire subito cosa guardare, cosa aprire e cosa confermare.
 
 ## Regola principale
 
@@ -83,9 +87,9 @@ Una pagina è accettabile su mobile solo se:
 
 ## Colori e leggibilità
 
-Il tema scuro va bene.
+Il tema scuro può restare utile dove serve concentrazione o controllo.
 
-Il tema scuro deve però avere contrasto operativo forte.
+Il mobile operativo, però, deve essere leggibile anche durante il servizio, con luce variabile, telefono in mano e poco tempo.
 
 Gli elementi importanti devono saltare subito all’occhio:
 
@@ -104,6 +108,24 @@ Gli elementi importanti devono saltare subito all’occhio:
 Il colore non deve essere solo estetico.
 
 Il colore deve aiutare il ristoratore a decidere cosa guardare prima.
+
+## Palette mobile approvata
+
+Per il blocco Mobile Hub / Nora Mobile è stata approvata una direzione chiara, proprietaria e leggibile.
+
+Riferimento operativo:
+
+- topbar blu WePAX;
+- fondo chiaro;
+- card bianche o molto leggere;
+- testo scuro leggibile;
+- accenti verdi/blu per azioni e stato;
+- avatar Nora riconoscibile;
+- logo WePAX pulito negli header;
+- nessun effetto da gestionale pesante;
+- nessun rumore visivo inutile.
+
+Il mobile deve sembrare uno strumento operativo moderno, non una dashboard compressa.
 
 ## Priorità mobile operative
 
@@ -125,20 +147,17 @@ Priorità:
 
 ## Mobile Hub
 
-In futuro può essere creata una sezione mobile dedicata.
+Il Mobile Hub è l’ingresso rapido da telefono.
 
-Route consigliata per il primo blocco:
+Route attuale:
 
-- /admin/mobile.
+- `/admin/mobile`.
 
-Route alternative da valutare solo dopo:
+La scelta prudente è restare dentro l’area admin esistente, usare lo stesso login e non aprire scorciatoie pubbliche.
 
-- /m;
-- /m/nora.
+Il Mobile Hub contiene accessi rapidi verso aree operative già governate.
 
-Per ora la scelta più prudente è partire da /admin/mobile, perché resta dentro l’area admin esistente, usa lo stesso login e non apre scorciatoie pubbliche.
-
-Il Mobile Hub può contenere:
+Può contenere:
 
 - Oggi;
 - Prenotazioni;
@@ -149,32 +168,32 @@ Il Mobile Hub può contenere:
 - Richiami / Telefonate;
 - Servizio.
 
-Il Mobile Hub non deve sostituire il desktop.
+Il Mobile Hub non sostituisce il desktop.
 
 Deve essere l’ingresso rapido per chi lavora dal telefono.
 
 ## Mobile Hub V0
 
-Il primo runtime mobile non deve essere Nora completa.
+Il Mobile Hub V0 è stato creato e chiuso.
 
-Il primo runtime mobile consigliato è un Mobile Hub V0 leggero.
-
-Obiettivo:
+Obiettivo raggiunto:
 
 dare al ristoratore e allo staff un ingresso rapido, leggibile e operativo da telefono.
 
-Il Mobile Hub V0 deve fare poche cose e farle bene:
+Il Mobile Hub V0 deve continuare a fare poche cose e farle bene:
 
 - mostrare card grandi;
 - aprire pagine già esistenti;
 - evitare funzioni nuove non ancora governate;
 - non duplicare logica;
-- non introdurre nuove API;
-- non accettare restaurant_id dal client;
+- non introdurre scorciatoie sensibili;
 - rispettare il login esistente;
-- restare dentro i permessi già governati.
+- restare dentro i permessi già governati;
+- mostrare il ristorante attivo;
+- non mostrare UUID o dati tecnici;
+- non confondere il ristoratore con voci non pronte.
 
-Card consigliate per V0:
+Card operative del primo blocco:
 
 - Oggi;
 - Prenotazioni;
@@ -185,51 +204,95 @@ Card consigliate per V0:
 - HACCP;
 - Servizio.
 
-Per V0 le card possono essere semplici collegamenti a pagine esistenti.
+Per il primo blocco le card restano collegamenti rapidi a pagine esistenti o aree operative già presenti.
 
 Esempi:
 
-- Prenotazioni -> /admin/prenotazioni oppure /admin/reservations/oggi;
-- Tavoli -> /admin/tables/advanced-page;
-- Cockpit / Oggi -> /admin/cockpit-live;
-- Richiami -> /admin/phone-calls;
-- Eventi -> /admin/events;
-- HACCP -> /admin/haccp;
-- Inizio servizio -> /admin/service/start;
-- Fine servizio -> /admin/service/end.
-
-Nora può comparire come card, ma la sua esperienza mobile dedicata va costruita in un blocco successivo.
+- Prenotazioni -> `/admin/prenotazioni`;
+- Tavoli -> `/admin/tables/advanced-page`;
+- Cockpit / Oggi -> `/admin/cockpit-live`;
+- Richiami -> `/admin/phone-calls`;
+- Eventi -> `/admin/events`;
+- HACCP -> `/admin/haccp`;
+- Inizio servizio -> `/admin/service/start`;
+- Fine servizio -> `/admin/service/end`;
+- Nora -> `/admin/mobile/nora`.
 
 ## Nora Mobile
 
-Nora Mobile deve essere una shell mobile separata, simile a una chat operativa, ma dentro WePAX.
+Nora Mobile è la shell mobile dedicata di Nora dentro WePAX.
 
-Possibili route future:
+Route attuale:
 
-- /admin/mobile/nora;
-- /m/nora.
+- `/admin/mobile/nora`.
 
-Nora Mobile non deve essere un secondo gestionale.
+Nora Mobile non è un secondo gestionale.
 
 Deve essere una scorciatoia intelligente per:
 
 - leggere lo stato del ristorante;
 - vedere prenotazioni di oggi;
 - controllare tavoli;
-- creare prenotazioni con conferma;
+- preparare prenotazioni con conferma;
 - modificare prenotazioni con conferma;
 - cercare clienti;
-- segnare check-in;
+- segnare check-in quando il flusso è sicuro;
 - preparare messaggi;
 - vedere richiami o telefonate da gestire;
 - aprire pagine operative quando serve;
 - guidare l’utente durante il servizio.
 
-Nora Mobile deve usare le stesse API e gli stessi permessi del sistema principale.
+Nora Mobile deve usare le stesse regole del sistema principale.
 
 Non deve avere scorciatoie non autorizzate.
 
-Non deve accettare restaurant_id dal client per operazioni admin sensibili.
+Non deve mostrare dati tecnici al ristoratore.
+
+Non deve promettere azioni salvate se non sono state davvero salvate.
+
+## Brand mobile WePAX
+
+Il blocco brand mobile è stato chiuso.
+
+Il logo storico `public/brand/wepax-director-ai-new-logo.png` resta utile come immagine ampia di brand, ma non è adatto come logo piccolo da header mobile.
+
+Per mobile/header sono stati preparati asset più puliti:
+
+- simbolo WePAX centrato;
+- wordmark WePAX orizzontale;
+- resa più leggibile in spazi piccoli;
+- nessun ritaglio brutto del logo completo;
+- nessun effetto blocco nero pesante.
+
+La testata mobile deve comunicare subito:
+
+- identità WePAX;
+- ristorante attivo;
+- accesso rapido a Nora;
+- contesto operativo chiaro.
+
+## Nora Desktop Align
+
+Il blocco Nora Desktop Align è stato chiuso.
+
+Obiettivo raggiunto:
+
+allineare Nora desktop alla nuova esperienza mobile senza trasformare il desktop in mobile.
+
+Risultato operativo:
+
+- shell desktop più chiara;
+- chat body più leggero;
+- controlli compatti;
+- header meno rumoroso;
+- maggiore coerenza con Nora Mobile;
+- esperienza più pulita e meno “widget incollato”.
+
+Nora desktop resta adatta al lavoro più ampio.
+
+Nora mobile resta adatta al servizio rapido da telefono.
+
+Le due esperienze devono sembrare sorelle, non due prodotti diversi.
 
 ## Differenza tra Mobile Hub e Nora Mobile
 
@@ -245,13 +308,17 @@ Nora Mobile risponde alla domanda:
 
 cosa devo fare adesso?
 
-Per questo ordine consigliato:
+Ordine di maturazione aggiornato:
 
-1. Mobile Hub V0;
-2. accessi rapidi alle pagine esistenti;
-3. prima card Nora;
-4. poi shell Nora Mobile dedicata;
-5. poi azioni assistite da Nora con conferma.
+1. canonico mobile creato;
+2. accessi, ruoli e inviti verificati;
+3. Mobile Hub V0 creato;
+4. card operative collegate;
+5. brand header mobile rifinito;
+6. Nora Mobile dedicata creata;
+7. Nora desktop alleggerita e allineata;
+8. prossime rifiniture: verifica reale da telefono e piccoli miglioramenti operativi;
+9. solo dopo, nuove azioni assistite da Nora con conferma.
 
 ## Azioni sensibili
 
@@ -270,23 +337,28 @@ Esempi:
 - pubblicare menu;
 - modificare allergeni;
 - chiudere servizio;
-- registrare non conformità HACCP.
+- registrare non conformità HACCP;
+- inviare messaggi a clienti o staff;
+- cambiare disponibilità pubblica;
+- archiviare dati operativi.
 
 La conferma deve essere breve, leggibile e operativa.
 
 Deve mostrare cosa succederà prima di salvare.
 
-## Tenant safety
+Nora non deve dichiarare che qualcosa è stato fatto se ha solo preparato una proposta.
 
-Tutte le route admin devono restare tenant-safe.
+## Sicurezza del ristorante attivo
+
+Tutte le route admin devono restare sicure per il ristorante attivo.
 
 Regole:
 
-- restaurant_id lato server quando serve;
-- nessun restaurant_id accettato dal client nelle API admin sensibili;
-- nessun cross-tenant leak;
+- il ristorante attivo va risolto lato sistema;
+- nessuna scorciatoia non autorizzata;
+- nessun dato di altri ristoranti;
 - controlli permessi prima delle azioni;
-- fail-closed;
+- comportamento prudente se manca contesto;
 - dati minimi necessari;
 - nessun fallback che mostri dati di altri ristoranti;
 - nessuna azione se il ristorante attivo non è verificato.
@@ -297,7 +369,7 @@ Prima di costruire Nora Mobile o Mobile Hub è stato necessario verificare il si
 
 Il blocco accessi, team, ruoli e inviti è stato trattato nel documento:
 
-- docs/access-team-invites-audit.md.
+- `docs/access-team-invites-audit.md`.
 
 Risultato del blocco accessi:
 
@@ -336,12 +408,13 @@ Decisione prudente attuale:
 - staff resta il ruolo tecnico per personale operativo e sala;
 - waiter e director possono restare parole operative o etichette UI, ma non ruoli DB finché non viene fatto un nuovo audit.
 
-## Stato tecnico aggiornato al 2026-05-28
+## Stato aggiornato al 2026-05-29
 
 Blocco mobile canonico:
 
 - creato;
-- completato dopo correzione del documento iniziale troncato.
+- completato dopo correzione del documento iniziale troncato;
+- ora riallineato al blocco Mobile Hub / Nora Mobile / Nora Desktop Align.
 
 Blocco accessi:
 
@@ -351,29 +424,63 @@ Blocco accessi:
 
 Mappa ruoli centrale:
 
-- creata in lib/auth/role-permissions.ts;
+- creata in `lib/auth/role-permissions.ts`;
 - integrata in API team;
 - integrata in inviti;
 - integrata in members upsert;
 - integrata nel login;
 - integrata nella scelta ristorante.
 
-Controlli comunicati:
+Mobile Hub:
 
-- npm run typecheck verde;
-- npm run build verde;
+- creato in `/admin/mobile`;
+- alleggerito per uso da telefono;
+- reso indipendente dalla sidebar admin desktop;
+- collegato alle principali aree operative;
+- rifinito con header brand WePAX;
+- mostra il ristorante attivo.
+
+Nora Mobile:
+
+- creata in `/admin/mobile/nora`;
+- impostata come shell chat mobile chiara;
+- dotata di avatar Nora;
+- allineata al ristorante attivo;
+- pensata come esperienza rapida da servizio.
+
+Brand mobile:
+
+- creati asset puliti per mobile/header;
+- rifinito il wordmark WePAX;
+- evitato uso del logo completo tagliato male negli spazi piccoli.
+
+Nora desktop:
+
+- allineata visivamente alla direzione mobile;
+- chat body alleggerito;
+- controlli header compattati;
+- esperienza più coerente con Nora Mobile.
+
+Controlli comunicati nel blocco:
+
+- controlli mirati passati nei singoli step;
 - git status clean;
 - origin/main allineato.
 
-Ultimi commit rilevanti:
+Ultimi commit rilevanti del blocco mobile/Nora:
 
-- 2623fcb feat(auth): add central role permission map;
-- 68e51cc fix(auth): normalize team api roles;
-- e4987bc fix(auth): normalize join invite roles;
-- 332fbc6 fix(auth): normalize member upsert roles;
-- 4264281 fix(auth): use central login role mapping;
-- f717924 fix(auth): use central restaurant selection role mapping;
-- 456343f docs(access): record central role map integration.
+- `c226008 feat(mobile): add admin mobile hub`;
+- `2413e4c fix(mobile): render mobile hub without admin sidebar`;
+- `9f4b2da feat(mobile): add nora mobile shell`;
+- `18564e3 fix(mobile): use optimized wepax wordmark image`;
+- `d90c057 fix(nora): align desktop visual shell with mobile`;
+- `4464b96 fix(nora): lighten desktop chat body`;
+- `68e5993 fix(nora): compact desktop header controls`;
+- `48a8977 fix(nora): refine desktop compact controls`.
+
+Ultimo commit reale noto:
+
+- `48a8977 fix(nora): refine desktop compact controls`.
 
 ## Registro Telefonate
 
@@ -410,8 +517,6 @@ Obiettivi:
 - percorso più chiaro;
 - meno attrito;
 - disponibilità leggibile;
-- conferma chiara;
-- privacy e marketing comprensibili;
 - richiesta evento/preventivo più elegante;
 - nessuna sensazione da gestionale;
 - tono da ristorante vero.
@@ -433,76 +538,66 @@ Evitare:
 - payload;
 - tenant;
 - refactor;
-- step successivo;
 - spiegazioni da sviluppatore.
 
 Nei file pubblici e nelle UI deve esserci solo testo utile all’utente finale.
 
-Le spiegazioni tecniche restano in chat, nei commit o nei documenti tecnici interni quando servono.
+Le spiegazioni tecniche restano in chat, nei commit o nei documenti interni quando servono.
 
 ## Strategia di avanzamento
 
 Non rendere tutto mobile in un unico colpo.
 
-Sequenza consigliata aggiornata:
+Sequenza aggiornata:
 
-1. creare canonico mobile;
-2. fare audit accessi, ruoli e inviti;
-3. creare e integrare mappa ruoli centrale;
-4. registrare lo stato nei documenti;
-5. creare Mobile Hub V0;
-6. collegare card a pagine operative esistenti;
-7. verificare mobile reale da telefono;
-8. solo dopo costruire Nora Mobile dedicata;
-9. poi introdurre azioni assistite da Nora con conferma;
-10. preparare riepilogo per Codex quando torna operativo.
+1. canonico mobile creato;
+2. audit accessi, ruoli e inviti chiuso;
+3. mappa ruoli centrale creata e integrata;
+4. Mobile Hub V0 creato;
+5. card operative collegate alle pagine esistenti;
+6. Nora Mobile dedicata creata;
+7. brand header mobile rifinito;
+8. Nora desktop allineata visivamente;
+9. controlli compatti desktop rifiniti;
+10. canonici riallineati al blocco chiuso;
+11. prossima fase: prova reale da telefono e rifiniture leggere;
+12. solo dopo, azioni assistite Nora più profonde con conferma.
 
 ## Prossimo blocco consigliato
 
-Prossimo step consigliato:
+Prossimo blocco consigliato:
 
-N.mobile.hub.v0
+`N.mobile.next.runtime-polish.1`
 
 Obiettivo:
 
-creare un ingresso mobile leggero in /admin/mobile, senza introdurre nuove API e senza duplicare il sistema.
+fare una rifinitura prudente dopo prova reale da telefono, senza introdurre nuove azioni sensibili.
 
 Perimetro consigliato:
 
-- nuova pagina /admin/mobile;
-- card grandi e leggibili;
-- link verso pagine esistenti;
-- nessuna nuova logica sensibile;
-- nessuna modifica a Nora runtime;
-- nessuna modifica a permessi DB;
-- nessuna modifica a settings;
-- nessuna modifica a globals salvo necessità reale e dedicata;
-- niente restaurant_id passato dal client;
-- nessuna scorciatoia non autorizzata.
-
-Card minime consigliate:
-
-- Oggi;
-- Prenotazioni;
-- Tavoli;
-- Nora;
-- Richiami;
-- Eventi;
-- HACCP;
-- Servizio.
+- provare `/admin/mobile` da telefono reale;
+- provare `/admin/mobile/nora` da telefono reale;
+- verificare leggibilità di header, card, pulsanti e spaziature;
+- verificare che il ristorante attivo sia sempre chiaro;
+- correggere solo piccoli attriti visivi o operativi;
+- non aggiungere nuove API;
+- non aggiungere nuove azioni automatiche;
+- non modificare ruoli DB;
+- non modificare permessi;
+- non duplicare logica desktop;
+- mantenere Nora sincera su ciò che può preparare e ciò che può salvare davvero.
 
 Controlli consigliati per il blocco:
 
-- git diff --check;
-- lint mirato sulla nuova pagina;
-- npm run typecheck;
-- npm run build se il blocco è pronto.
+- `git diff --check`;
+- lint mirato sui file toccati;
+- `npm run typecheck`;
+- `npm run build` solo quando il blocco è pronto.
 
 ## Cosa non fare ora
 
 Non fare ora:
 
-- Nora Mobile completa;
 - PBX proprietario;
 - Asterisk;
 - richiesta vocale pubblica cliente;
@@ -514,7 +609,11 @@ Non fare ora:
 - permessi granulari su tutto in un colpo solo;
 - nuove API sensibili non necessarie;
 - riscrittura di settings;
-- riscrittura di globals.
+- riscrittura di globals;
+- invii automatici a clienti o staff;
+- azioni Nora senza conferma;
+- PWA pubblica non governata;
+- scorciatoie fuori login.
 
 ## Criterio finale
 
@@ -552,7 +651,7 @@ Regole:
 - usare fallback prudente solo se il nome non è disponibile;
 - se il ristorante attivo non è verificato, non permettere azioni sensibili;
 - in futuro, se l’utente ha più ristoranti, prevedere cambio ristorante esplicito e confermato;
-- non accettare restaurant_id dal client per operazioni admin sensibili.
+- non accettare scorciatoie che possano portare a dati di altri ristoranti.
 
 Copy consigliato:
 
@@ -561,34 +660,17 @@ Copy consigliato:
 - “Stai lavorando su Solstitium”;
 - “Tocca per cambiare ristorante” solo quando il cambio è davvero supportato.
 
-Step futuro consigliato:
-
-```txt
-N.mobile.identity.restaurant-context.runtime.1
-```
-
-Obiettivo runtime:
-
-- leggere il nome del ristorante attivo dal contesto già esistente;
-- mostrarlo in /admin/mobile;
-- mostrarlo in /admin/mobile/nora;
-- mostrarlo nelle conferme operative quando l’azione può impattare un locale specifico;
-- usare fallback “ristorante attivo” se il nome non è disponibile;
-- non creare nuove API se il dato è già disponibile lato store/context;
-- non introdurre azioni sensibili nuove;
-- mantenere comportamento tenant-safe e fail-closed.
-
 ## Nora Mobile come app installabile
 
 WePAX Mobile deve poter evolvere in esperienza installabile da telefono.
 
-Direzione consigliata:
+Direzione consigliata futura:
 
 - PWA installabile;
 - icona WePAX/Nora;
 - theme color coerente con palette mobile proprietaria;
 - splash screen pulito;
-- ingresso consigliato da /admin/mobile;
+- ingresso consigliato da `/admin/mobile`;
 - nessuna scorciatoia pubblica non governata;
 - accesso sempre vincolato a login, membership, ruolo e ristorante attivo.
 
@@ -598,13 +680,11 @@ l’icona sul telefono non equivale a permesso permanente.
 
 Se un manager perde accesso al ristorante, l’app può restare installata sul telefono, ma l’accesso ai dati deve essere negato.
 
-Step futuri consigliati:
+Blocchi futuri consigliati:
 
-```txt
-N.mobile.pwa.install.1
-N.mobile.access.revoke.audit.1
-N.mobile.access.revoke.hardening.1
-```
+- `N.mobile.pwa.install.1`
+- `N.mobile.access.revoke.audit.1`
+- `N.mobile.access.revoke.hardening.1`
 
 ## Director Cards come messaggi Nora Mobile
 
@@ -614,37 +694,36 @@ Su Nora Mobile devono poter arrivare come messaggi operativi.
 
 Esempio:
 
-```txt
 Nora
+
 Sala quasi piena
 
 Hai 54 coperti su 60 disponibili.
+
 Alle 20:30 hai 3 prenotazioni ravvicinate e 1 tavolo da liberare.
 
 Ti consiglio:
+
 1. bloccare nuove prenotazioni online dopo le 20:15;
 2. spostare eventuali richieste alle 21:15;
 3. avvisare la sala di preparare Tavolo 12 e Tavolo 14.
 
 Azioni:
+
 - Mostra dettagli
 - Applica suggerimento
-```
 
 Regole:
 
-- prima fase read-only;
+- prima fase in lettura;
 - nessuna azione automatica senza conferma;
 - messaggi brevi;
 - linguaggio da ristoratore;
 - spiegazione concreta del rischio;
 - pulsanti chiari;
 - conferma obbligatoria per azioni sensibili;
-- sempre tenant-safe;
 - sempre legato al ristorante attivo.
 
-Step futuro consigliato:
+Blocco futuro consigliato:
 
-```txt
-N.mobile.director.cards.1
-```
+`N.mobile.director.cards.1`

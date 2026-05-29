@@ -37,8 +37,9 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `2752619`
-- Ultimo commit main noto al momento del passaggio: `0c38f15`
+- Ultimo commit Nora pushato noto: `48a8977`
+- Ultimo commit main noto al momento del passaggio: `48a8977`
+- Ultimo commit reale noto: `48a8977 fix(nora): refine desktop compact controls`
 
 ## Regole Vive
 - Uno step alla volta
@@ -62,6 +63,54 @@
 - Regola File Intelligence: non upload passivo. Lettura, comprensione, proposta, conferma, azione, allegato tracciato
 - Non tutto cio che contiene menu deve finire nei menu eventi: un menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria o listino del locale deve andare verso il futuro modulo Menu del Locale, non essere forzato in `restaurant_event_menus`
 - Niente `Vai a Eventi` automatico quando il messaggio Nora riguarda import file
+
+## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
+
+- Stato: chiuso e pushato.
+- Data canonica di riallineamento: 2026-05-29.
+- Ultimo commit reale noto del blocco: `48a8977 fix(nora): refine desktop compact controls`.
+
+Step chiusi:
+
+- `N.mobile.brand.header.final.1`
+- `N.desktop.nora.visual.align.1`
+- `N.desktop.nora.chatbody.light.1`
+- `N.desktop.nora.controls.compact.1`
+- `N.desktop.nora.controls.compact.2`
+
+Risultato operativo:
+
+- Mobile Hub presente in `/admin/mobile`.
+- Nora Mobile presente in `/admin/mobile/nora`.
+- Mobile Hub alleggerito per uso da telefono.
+- Nora Mobile impostata come shell chat chiara, con avatar Nora e ristorante attivo.
+- Brand header mobile rifinito con asset WePAX puliti.
+- Nora Desktop allineata visivamente alla direzione mobile.
+- Chat body desktop alleggerito.
+- Controlli desktop compattati.
+- Esperienza mobile e desktop più coerente, senza introdurre nuove azioni automatiche.
+- Nessuna nuova API sensibile introdotta in questo blocco.
+- Nessun cambio ruoli DB.
+- Nessuna scorciatoia fuori login.
+
+Commit rilevanti del blocco:
+
+- `c226008 feat(mobile): add admin mobile hub`
+- `2413e4c fix(mobile): render mobile hub without admin sidebar`
+- `9f4b2da feat(mobile): add nora mobile shell`
+- `18564e3 fix(mobile): use optimized wepax wordmark image`
+- `d90c057 fix(nora): align desktop visual shell with mobile`
+- `4464b96 fix(nora): lighten desktop chat body`
+- `68e5993 fix(nora): compact desktop header controls`
+- `48a8977 fix(nora): refine desktop compact controls`
+
+Prossimo step canonico:
+
+- `N.mobile.nora.desktop.canon.update.1`
+
+Prossimo blocco operativo prudente dopo i canonici:
+
+- `N.mobile.next.runtime-polish.1`
 
 ## Registro Step Aperti, Sospesi E Non Conclusi
 - Regola di lavoro: se uno step non viene chiuso nello stesso blocco, va segnato qui con stato, file coinvolti, criterio di chiusura e prossimo punto. Quando lo step viene chiuso, spostarlo o marcarlo chiuso nel relativo capitolo canonico.
