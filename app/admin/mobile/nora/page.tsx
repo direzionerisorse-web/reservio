@@ -23,8 +23,11 @@ const VOICE_OUTPUT_STORAGE_KEY = "wepax:nora-mobile-voice-output";
 
 const quickReplies = [
   "Fammi un briefing per il servizio",
-  "Com’è messa la sala",
-  "Situazione HACCP",
+  "Nuova prenotazione",
+  "Calendario di oggi",
+  "Modifica prenotazione",
+  "Rubrica clienti",
+  "Nuovo evento",
 ];
 
 type InputOrigin = "text" | "voice";
@@ -733,6 +736,9 @@ export default function AdminMobileNoraPage() {
                 <p className="mt-1 text-sm leading-6 text-[#5F6E74]">
                   Così apri Nora dalla schermata Home, senza cercare ogni volta il sito.
                 </p>
+                <p className="mt-2 text-xs leading-5 text-[#6B7A80]">
+                  Fallo da questa pagina Nora su app.wepax.it, non dalla pagina pubblica wepax.it.
+                </p>
               </div>
 
               <button
@@ -760,7 +766,7 @@ export default function AdminMobileNoraPage() {
               </div>
 
               <p className="text-xs leading-5 text-[#6B7A80]">
-                Nora resta protetta: per usarla servono accesso al locale e connessione.
+                Nora resta protetta: per usarla servono accesso al locale e connessione. Se avevi già aggiunto WePAX dalla pagina pubblica, rimuovi quell’icona e aggiungi Nora da qui.
               </p>
             </div>
           </div>
