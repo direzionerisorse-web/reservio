@@ -253,7 +253,8 @@ function normalizeLooseServiceDate(raw: string): string | null {
   const msg = normalizeText(raw);
 
   if (msg.includes("oggi")) return normalizeDateInput("oggi");
-  if (msg.includes("domani")) return normalizeDateInput("domani");
+  if (msg.includes("stasera")) return normalizeDateInput("oggi");
+  
   if (msg.includes("dopodomani")) return normalizeDateInput("dopodomani");
 
   return null;
@@ -1203,6 +1204,7 @@ function extractDate(msg: string, debug: string[]) {
 
     const isExplicitDateToken =
       clean === "oggi" ||
+      clean === "stasera" ||
       clean === "domani" ||
       clean === "dopodomani" ||
       /^\d{1,2}\/\d{1,2}(\/\d{2,4})?$/.test(clean) ||
@@ -1761,3 +1763,6 @@ export function parseUserMessageHeuristics(message: string): ParsedIntent {
     debug: ["no_match"],
   };
 }
+
+
+

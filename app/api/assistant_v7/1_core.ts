@@ -390,6 +390,7 @@ export function normalizeDateInput(raw: string | null | undefined): string | nul
   if (!d) return null;
 
   if (d === "oggi") return todayISO();
+  if (d === "stasera") return todayISO();
   if (d === "domani") return addDaysISO(1);
   if (d === "dopodomani") return addDaysISO(2);
 
@@ -1186,3 +1187,4 @@ export function buildReply(
     meta: safeMeta,
   };
 }
+
