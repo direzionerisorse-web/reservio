@@ -132,7 +132,7 @@ function describeBlockedDesktopTarget(target: string) {
     return "";
   }
 
-  return "Da telefono ti tengo su Nora, così non apro una schermata desktop poco comoda. Posso guidarti qui, passo passo.";
+  return "Da telefono ti tengo su Nora: quella schermata è più comoda da computer. Dimmi cosa vuoi controllare e ti guido qui, passo passo.";
 }
 
 function cleanAssistantTextForSpeech(text: string) {
@@ -367,14 +367,17 @@ export default function AdminMobileNoraPage() {
     setUiMessage(null);
   }, [voice]);
 
-  const openInstallHelp = useCallback(() => {
+  const openInstallHelp = useCallback(async () => {
+    await voice.stopListening();
+    await voice.stopSpeaking();
     setOptionsOpen(false);
     setInstallHelpOpen(true);
     setUiMessage(null);
-  }, []);
+  }, [voice]);
 
   const reopenNora = useCallback(() => {
     setReduced(false);
+    setInstallHelpOpen(false);
     window.setTimeout(() => {
       inputRef.current?.focus?.();
     }, 0);
@@ -395,6 +398,7 @@ export default function AdminMobileNoraPage() {
       setLoading(true);
       setUiMessage(null);
       setOptionsOpen(false);
+      setInstallHelpOpen(false);
       await voice.stopListening();
       await voice.stopSpeaking();
 
@@ -522,6 +526,7 @@ export default function AdminMobileNoraPage() {
 
     inputOriginRef.current = "voice";
     setUiMessage(null);
+    setInstallHelpOpen(false);
     await voice.toggleListening();
   }, [voice]);
 
@@ -564,7 +569,7 @@ export default function AdminMobileNoraPage() {
               href="/admin/mobile"
               className="flex-1 rounded-full bg-white/12 px-4 py-2 text-center text-sm font-semibold text-white active:bg-white/20"
             >
-              Mobile Hub
+              Moduli mobile
             </Link>
 
             <button
@@ -855,6 +860,7 @@ export default function AdminMobileNoraPage() {
             value={input}
             onChange={(event) => {
               inputOriginRef.current = "text";
+              setInstallHelpOpen(false);
               setInput(event.target.value);
             }}
             onKeyDown={(event) => {
