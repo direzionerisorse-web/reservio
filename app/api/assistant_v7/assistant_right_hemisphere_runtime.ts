@@ -92,6 +92,23 @@ import { buildRecoveryPolicy } from "./assistant_recovery_policy";
 import { buildResponseStrategy } from "./assistant_response_strategy";
 import { applyTaskRuntimeResponseStrategyBias } from "./assistant_task_runtime_response_strategy";
 import type { TaskRuntimeActionHint } from "./assistant_task_runtime_clarification";
+import {
+  buildNoraIdentityBlockString,
+  buildNoraIdentityMeta,
+} from "./assistant_nora_identity";
+import {
+  buildNoraLayerInputFromContext,
+  buildNoraPromptLayerRegistry,
+  type NoraRuntimeSignals,
+} from "./assistant_nora_prompt_layer_registry";
+import {
+  buildNoraRequestArbitration,
+  type NoraArbitratorInput,
+} from "./assistant_nora_request_arbitrator";
+import {
+  buildNoraReasoningCore,
+  type NoraReasoningSignals,
+} from "./assistant_nora_reasoning_core";
 
 type PostClarificationConsumeLike = {
   activeFlowType: LightOperationalFlowType;
@@ -132,6 +149,14 @@ export function buildRightHemispherePromptPayload(args: {
   noraWebContext?: NoraWebContextResult | null;
   noraDomainWorkingMemory?: NoraDomainWorkingMemoryDecision | null;
   noraLaborInterviewBands?: NoraLaborInterviewBandsContext | null;
+  activeFlowType?: string | null;
+  taskStateActive?: boolean;
+  pendingAction?: string | null;
+  isResetIntent?: boolean;
+  isCorrectionIntent?: boolean;
+  isNavigationCommand?: boolean;
+  isDirectConfirmation?: boolean;
+  whatsappCommandDetected?: boolean;
 }) {
   const rightHemisphereMode = resolveRightHemisphereMode({
     interlocutorAdaptation: args.interlocutorAdaptation,
@@ -497,10 +522,110 @@ export function buildRightHemispherePromptPayload(args: {
     ownerOperatingResponseContract: noraOwnerOperatingResponseContract,
   });
   const noraLaborInterviewBands = args.noraLaborInterviewBands ?? null;
+
+  const noraIdentityBlock = buildNoraIdentityBlockString();
+  const noraIdentityMeta = buildNoraIdentityMeta();
+
+  const noraRegistrySignals: NoraRuntimeSignals = {
+    regulatedRequest: restaurantSourceGovernance.regulatedRequest,
+    sourceBacked: restaurantSourceGovernance.sourceBacked,
+    regulatedTopics: restaurantSourceGovernance.regulatedTopicLabels,
+    hasMemoryItems:
+      (args.memoryContextItems?.length ?? 0) > 0 ||
+      (args.memoryDayContextItems?.length ?? 0) > 0,
+    hasStyleMemory: false,
+    hasCorrections: false,
+    activeFlowType: args.activeFlowType ?? null,
+    taskStateActive: !!args.taskStateActive,
+    directorCardsPresent: !!args.directorContextUsed,
+    operationalSignalsPresent: !!args.operationalSignalsUsed,
+    whatsappCommandDetected: !!args.whatsappCommandDetected,
+    customerMessageDetected: false,
+    laborTopicDetected: !!noraLaborInterviewBands?.shouldUse,
+    hospitalityContextActive: !!restaurantOperationsKnowledgeBlock,
+    localVoiceContextActive: noraLocalVoice.shouldUse,
+    includeRehearsalLayers: false,
+  };
+
+  const noraLayerInput = buildNoraLayerInputFromContext(noraRegistrySignals);
+  const noraPromptLayerRegistry =
+    buildNoraPromptLayerRegistry(noraLayerInput);
+  const noraArbitratorInput: NoraArbitratorInput = {
+    userMessage: args.userMessage,
+    activeFlowType: args.activeFlowType ?? null,
+    taskStateActive: !!args.taskStateActive,
+    pendingAction: args.pendingAction ?? null,
+    isResetIntent: !!args.isResetIntent,
+    isCorrectionIntent: !!args.isCorrectionIntent,
+    isNavigationCommand: !!args.isNavigationCommand,
+    isDirectConfirmation: !!args.isDirectConfirmation,
+    regulatedRequest: restaurantSourceGovernance.regulatedRequest,
+    regulatedTopics: restaurantSourceGovernance.regulatedTopicLabels,
+    laborTopicDetected: !!noraLaborInterviewBands?.shouldUse,
+    whatsappCommandDetected: !!args.whatsappCommandDetected,
+    customerMessageDetected: false,
+    domainFromMessage: args.noraDomainWorkingMemory?.active?.domain ?? null,
+    domainFromPage: null,
+    domainFinal: args.noraDomainWorkingMemory?.active?.domain ?? null,
+    registryActiveLayerIds: noraPromptLayerRegistry.activeLayerIds,
+  };
+
+  const noraArbitration = buildNoraRequestArbitration(noraArbitratorInput);
+  const noraReasoningSignals: NoraReasoningSignals = {
+    compassMode: noraReasoningCompass.mode,
+    compassPosition: noraReasoningCompass.positionRule,
+    compassCriterion: noraReasoningCompass.criterionRule,
+    compassRisk: noraReasoningCompass.riskRule,
+    directorPlanMode: noraDirectorResponsePlan.mode,
+    directorPlanSummary: noraDirectorResponsePlan.summary,
+    temporalHorizonFocus: null,
+    persistentPriorityKind: null,
+    persistentPriorityLine: null,
+    workingMemoryDomain: args.noraDomainWorkingMemory?.active?.domain ?? null,
+    workingMemoryPosture: args.noraDomainWorkingMemory?.active?.posture ?? null,
+    localPatternDetected: noraRestaurantWorkingMemory.shouldUse,
+    localPatternSummary: noraRestaurantWorkingMemory.summary,
+    operationalSignalsCount: args.operationalSignalsUsed ? 1 : 0,
+    directorCardsPresent: !!args.directorContextUsed,
+    isRegulated: restaurantSourceGovernance.regulatedRequest,
+    laborTopicDetected: !!noraLaborInterviewBands?.shouldUse,
+    sourceBacked: restaurantSourceGovernance.sourceBacked,
+  };
+
+  const noraReasoningCore = buildNoraReasoningCore({
+    arbitration: noraArbitration,
+    signals: noraReasoningSignals,
+  });
   const noraHumanResponseRehearsal = buildNoraHumanResponseRehearsal();
 
   return {
     rightHemisphereMode,
+    ...noraIdentityMeta,
+    noraPromptLayerRegistryVersion: noraPromptLayerRegistry.version,
+    noraPromptLayerRegistryActiveLayers:
+      noraPromptLayerRegistry.activeLayerIds.join(","),
+    noraPromptLayerRegistryInactiveLayers:
+      noraPromptLayerRegistry.inactiveLayerIds.join(","),
+    noraPromptLayerRegistryAudit: noraPromptLayerRegistry.auditSummary,
+    noraArbitratorVersion: noraArbitration.version,
+    noraArbitratorKind: noraArbitration.kind,
+    noraArbitratorDomain: noraArbitration.winningDomain,
+    noraArbitratorConfidence: noraArbitration.confidence,
+    noraArbitratorReason: noraArbitration.reason,
+    noraArbitratorLockFlow: String(noraArbitration.lockActiveFlow),
+    noraArbitratorRequiresConfirmation: String(
+      noraArbitration.requiresConfirmation,
+    ),
+    noraArbitratorRegulated: String(noraArbitration.isRegulated),
+    noraReasoningCoreVersion: noraReasoningCore.version,
+    noraReasoningCoreMode: noraReasoningCore.mode,
+    noraReasoningCorePosture: noraReasoningCore.posture,
+    noraReasoningCoreTruthBoundary: String(
+      noraReasoningCore.truthBoundaryActive,
+    ),
+    noraReasoningCoreProactive: String(noraReasoningCore.isProactive),
+    noraReasoningCoreReason: noraReasoningCore.reason,
+    noraReasoningCorePromptBlock: noraReasoningCore.promptBlock,
     conversationalFewShotsUsed: !!conversationalFewShotsBlock,
     restaurantOperationsKnowledgeUsed: !!restaurantOperationsKnowledgeBlock,
     tenantRestaurantConvergenceUsed: tenantRestaurantConvergence.shouldUse,
@@ -2227,7 +2352,9 @@ export function buildRightHemispherePromptPayload(args: {
     noraHumanResponseRehearsalSummary:
       noraHumanResponseRehearsal.summary,
     promptRagBlocks: [
+      noraIdentityBlock,
       rightHemisphereRuntimeBlock,
+      noraReasoningCore.promptBlock,
       restaurantOperationsKnowledgeBlock,
       noraRestaurantWorkingMemory.promptBlock,
       noraRestaurantOperatingPreferences.promptBlock,
@@ -2304,6 +2431,32 @@ export function buildRightHemispherePromptPayloadMeta(
   payload: RightHemispherePromptPayload,
 ) {
   return {
+    noraIdentityVersion: payload.noraIdentityVersion,
+    noraIdentityActive: payload.noraIdentityActive,
+    noraPromptLayerRegistryVersion:
+      payload.noraPromptLayerRegistryVersion,
+    noraPromptLayerRegistryActiveLayers:
+      payload.noraPromptLayerRegistryActiveLayers,
+    noraPromptLayerRegistryInactiveLayers:
+      payload.noraPromptLayerRegistryInactiveLayers,
+    noraPromptLayerRegistryAudit:
+      payload.noraPromptLayerRegistryAudit,
+    noraArbitratorVersion: payload.noraArbitratorVersion,
+    noraArbitratorKind: payload.noraArbitratorKind,
+    noraArbitratorDomain: payload.noraArbitratorDomain,
+    noraArbitratorConfidence: payload.noraArbitratorConfidence,
+    noraArbitratorReason: payload.noraArbitratorReason,
+    noraArbitratorLockFlow: payload.noraArbitratorLockFlow,
+    noraArbitratorRequiresConfirmation:
+      payload.noraArbitratorRequiresConfirmation,
+    noraArbitratorRegulated: payload.noraArbitratorRegulated,
+    noraReasoningCoreVersion: payload.noraReasoningCoreVersion,
+    noraReasoningCoreMode: payload.noraReasoningCoreMode,
+    noraReasoningCorePosture: payload.noraReasoningCorePosture,
+    noraReasoningCoreTruthBoundary:
+      payload.noraReasoningCoreTruthBoundary,
+    noraReasoningCoreProactive: payload.noraReasoningCoreProactive,
+    noraReasoningCoreReason: payload.noraReasoningCoreReason,
     noraConversationFewShotsUsed: payload.conversationalFewShotsUsed,
     noraRestaurantOperationsKnowledgeUsed:
       payload.restaurantOperationsKnowledgeUsed,

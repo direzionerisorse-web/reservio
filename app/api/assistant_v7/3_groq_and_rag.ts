@@ -2964,6 +2964,25 @@ export async function processUserMessageWithGroqBrain(
     noraWebContext,
     noraDomainWorkingMemory,
     noraLaborInterviewBands,
+    activeFlowType: activeFlowAtStart?.type || null,
+    taskStateActive: !!activeTaskState,
+    pendingAction:
+      activeFlowAtStart?.data &&
+      typeof activeFlowAtStart.data === "object" &&
+      !Array.isArray(activeFlowAtStart.data)
+        ? String(
+            (activeFlowAtStart.data as Record<string, unknown>).pendingAction ||
+              (activeFlowAtStart.data as Record<string, unknown>).pendingActionKind ||
+              (activeFlowAtStart.data as Record<string, unknown>).pendingConfirmation ||
+              "",
+          )
+        : null,
+    isResetIntent: false,
+    isCorrectionIntent: !!noraCorrectionCapture.shouldUse,
+    isNavigationCommand: parsed.type === "open_section",
+    isDirectConfirmation:
+      conversationContinuationDecision.kind === "confirmation",
+    whatsappCommandDetected: false,
   });
 
   const lightOperationalContinuationPromptBlock =
