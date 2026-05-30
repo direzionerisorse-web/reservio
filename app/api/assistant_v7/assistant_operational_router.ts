@@ -219,7 +219,7 @@ export function isReservationIntentForDeterministicRouting(
   }
 
   const hasCreateVerb =
-    /\b(aggiungi|inserisci|crea|prenota|prenotami|segnami|metti)\b/.test(msg);
+    /\b(aggiungi|inserisci|crea|prenota|prenotami|segnami|metti|registra|registrami|segna|nuova prenotazione|devo registrare|voglio prenotare|vorrei prenotare)\b/.test(msg);
 
   const hasReservationBody =
     /\b(prenotazione|booking|tavolo|pax|persone|coperti|posti|a nome|telefono|cellulare|whatsapp|oggi|domani|dopodomani|alle\s+\d{1,2})\b/.test(
