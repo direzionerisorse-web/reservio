@@ -4,13 +4,15 @@ type BrandMarkProps = {
   compact?: boolean;
 };
 
+const brandLogoSrc = "/brand/wepax-director-ai.svg";
+
 export default function BrandMark({ compact = false }: BrandMarkProps) {
   if (compact) {
     return (
       <div className="flex items-center gap-4 sm:gap-5">
         <div className="flex h-[76px] w-[76px] items-center justify-center rounded-[1.45rem] bg-[#fbf7f0] p-3 shadow-[0_16px_40px_rgba(84,68,43,0.12)]">
           <Image
-            src="/brand/wepax-director-ai-logo.svg"
+            src={brandLogoSrc}
             alt="WEPAX Director AI"
             width={420}
             height={520}
@@ -35,7 +37,7 @@ export default function BrandMark({ compact = false }: BrandMarkProps) {
     <div className="w-full max-w-[220px] rounded-[2rem] bg-[#fbf7f0] p-4 shadow-[0_22px_60px_rgba(84,68,43,0.12)]">
       <div className="overflow-hidden rounded-[1.4rem] bg-white/45 p-3">
         <Image
-          src="/brand/wepax-director-ai-logo.svg"
+          src={brandLogoSrc}
           alt="WEPAX Director AI"
           width={420}
           height={520}
