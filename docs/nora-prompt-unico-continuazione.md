@@ -14,7 +14,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Ultimo commit main noto al passaggio: `9008dc3`
 - Ultimo commit reale noto voice controls: `9008dc3 fix(mobile): improve nora speech recognition capture`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
-- Step corrente: `N.mobile.pwa.nora-entry-mobile-guard.2`
+- Step corrente: `N.mobile.pwa.install-instructions.2`
+- Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-05-29 - Mobile Hub / Nora Mobile / Nora Desktop Align
@@ -129,6 +130,46 @@ Prossimo passo dopo chiusura e controlli:
 - verificare build;
 - pushare lo step;
 - poi valutare `N.mobile.pwa.install-instructions.2` oppure una prima superficie mobile-ready collegata da Nora.
+
+### Aggiornamento 2026-05-30 - Nora Mobile Install Instructions
+
+- Blocco chiuso e pushato su `main`.
+- Commit finale reale: `037b1d3 feat(mobile): add nora install instructions`.
+- Step chiuso: `N.mobile.pwa.install-instructions.2`.
+
+Risultato operativo:
+
+- Nora Mobile espone nel menu tre puntini la voce “Aggiungi Nora al telefono”.
+- La voce apre un pannello interno alla shell mobile.
+- Il pannello spiega come aggiungere Nora alla schermata Home.
+- Su iPhone indica Safari, Condividi e “Aggiungi a schermata Home”.
+- Su Android indica Chrome, menu e “Installa app” o “Aggiungi a schermata Home”.
+- Il testo evita termini tecnici e non parla al ristoratore di PWA, service worker, cache o app nativa.
+- Il testo chiarisce che Nora resta protetta e richiede accesso al locale e connessione.
+- Nessuna nuova API.
+- Nessun DB.
+- Nessun cambio ruoli.
+- Nessuna scorciatoia fuori login.
+- Nessuna promessa offline.
+
+Regola confermata:
+
+- Desktop e PC: WePAX sistema operativo completo.
+- Telefono: Nora Mobile installabile.
+- Mobile Hub: ponte interno.
+- Nora Mobile non duplica Nora Desktop.
+- Le funzioni operative aperte da Nora Mobile devono essere mobile-ready.
+- Se una funzione non è ancora pronta da telefono, Nora resta nella shell mobile e guida il ristoratore.
+- Nessuna pagina desktop densa va aperta automaticamente dentro la PWA mobile.
+
+Prossimo passo consigliato:
+
+- verificare da telefono reale la voce “Aggiungi Nora al telefono”;
+- provare aggiunta a schermata Home da iPhone/Safari e Android/Chrome;
+- poi scegliere tra:
+  - `N.mobile.nora.runtime-polish.3`;
+  - prima superficie mobile-ready collegata da Nora;
+  - rifinitura Mobile Hub come ponte interno.
 
 ### Aggiornamento 2026-05-29 - Nora Mobile Voice Controls / Spoken Replies / Reduce Mode
 

@@ -43,7 +43,8 @@
 - Ultimo commit main noto al momento del passaggio: `f37981f`
 - Ultimo commit reale noto: `f37981f feat(mobile): bridge nora mobile voice runtime`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
-- Step corrente: `N.mobile.pwa.nora-entry-mobile-guard.2`
+- Step corrente: `N.mobile.pwa.install-instructions.2`
+- Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
 
 ## Regole Vive
 - Uno step alla volta
@@ -204,6 +205,45 @@ Le due esperienze devono condividere dati, regole, permessi e ristorante attivo,
 Prossimo step consigliato dopo chiusura:
 
 - `N.mobile.pwa.install-instructions.2`, solo dopo verifica che l’app installata apra Nora Mobile.
+
+## Blocco Nora Mobile Install Instructions
+
+- Stato: chiuso e pushato.
+- Data chiusura: 2026-05-30.
+- Commit finale reale: `037b1d3 feat(mobile): add nora install instructions`.
+
+Step chiuso:
+
+- `N.mobile.pwa.install-instructions.2`
+
+Risultato operativo:
+
+- Nora Mobile espone nel menu tre puntini la voce “Aggiungi Nora al telefono”.
+- La voce apre un pannello interno alla shell mobile.
+- Il pannello spiega come aggiungere Nora alla schermata Home.
+- Su iPhone indica Safari, Condividi e “Aggiungi a schermata Home”.
+- Su Android indica Chrome, menu e “Installa app” o “Aggiungi a schermata Home”.
+- Il testo evita termini tecnici e non parla al ristoratore di PWA, service worker, cache o app nativa.
+- Il testo chiarisce che Nora resta protetta e richiede accesso al locale e connessione.
+- Nessuna nuova API.
+- Nessun DB.
+- Nessun cambio ruoli.
+- Nessuna scorciatoia fuori login.
+- Nessuna promessa offline.
+
+Regola confermata:
+
+- Desktop e PC: WePAX sistema operativo completo.
+- Telefono: Nora Mobile installabile.
+- Mobile Hub: ponte interno, non cuore dell’app installata.
+- Funzioni operative mobile: solo superfici mobile-ready o guida dentro Nora.
+- Pagine desktop dense: non aperte automaticamente dentro Nora Mobile.
+
+Prossimo step consigliato:
+
+- prova reale da telefono della voce “Aggiungi Nora al telefono”;
+- verifica installazione da iPhone/Safari e Android/Chrome;
+- poi scegliere una prima superficie mobile-ready collegata da Nora oppure una rifinitura runtime mobile.
 
 ## Blocco Nora Mobile Voice Controls / Spoken Replies / Reduce Mode
 

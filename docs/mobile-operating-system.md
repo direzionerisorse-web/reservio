@@ -863,6 +863,53 @@ Copy operativo ammesso:
 
 Questo messaggio è ammesso perché spiega il limite operativo senza usare termini tecnici.
 
+## Nora Mobile Install Instructions
+
+Stato: chiuso e pushato.
+
+Data chiusura: 2026-05-30.
+
+Commit finale reale:
+
+- `037b1d3 feat(mobile): add nora install instructions`.
+
+Step chiuso:
+
+- `N.mobile.pwa.install-instructions.2`.
+
+Risultato operativo:
+
+- Nora Mobile espone nel menu tre puntini la voce “Aggiungi Nora al telefono”;
+- la voce apre un pannello interno alla shell mobile;
+- il pannello spiega come aggiungere Nora alla schermata Home;
+- su iPhone indica Safari, Condividi e “Aggiungi a schermata Home”;
+- su Android indica Chrome, menu e “Installa app” o “Aggiungi a schermata Home”;
+- il testo non parla di PWA, service worker, cache, app nativa o termini tecnici;
+- il testo chiarisce che Nora resta protetta e richiede accesso al locale e connessione;
+- nessuna nuova API;
+- nessun DB;
+- nessun cambio ruoli;
+- nessuna scorciatoia fuori login;
+- nessuna promessa offline.
+
+Regola confermata:
+
+sul telefono non si installa il sistema operativo completo WePAX.
+
+Sul telefono si aggiunge Nora Mobile.
+
+Copy operativo approvato:
+
+- “Aggiungi Nora al telefono”
+- “Così apri Nora dalla schermata Home, senza cercare ogni volta il sito.”
+- “Nora resta protetta: per usarla servono accesso al locale e connessione.”
+
+Prossimo step consigliato:
+
+- verificare da telefono reale che la voce sia chiara e leggibile;
+- provare aggiunta a schermata Home su iPhone/Safari e Android/Chrome;
+- solo dopo valutare una prima superficie mobile-ready collegata da Nora.
+
 ## Director Cards come messaggi Nora Mobile
 
 Le card Direttore su mobile non devono sembrare pannelli da dashboard compressi.
