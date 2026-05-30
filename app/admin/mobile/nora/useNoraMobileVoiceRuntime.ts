@@ -221,7 +221,7 @@ export function useNoraMobileVoiceRuntime({
     recognitionRef.current = recognition;
 
     recognition.lang = "it-IT";
-    recognition.interimResults = true;
+    recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
     try {
@@ -260,36 +260,26 @@ export function useNoraMobileVoiceRuntime({
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
       let finalText = "";
-      let interimText = "";
 
       for (let i = 0; i < (event?.results?.length || 0); i += 1) {
-        const part = String(event?.results?.[i]?.[0]?.transcript || "").trim();
-        if (!part) continue;
+        const result = event?.results?.[i];
+        const part = String(result?.[0]?.transcript || "").trim();
 
-        if (event?.results?.[i]?.isFinal) {
-          finalText += `${part} `;
-        } else {
-          interimText += `${part} `;
-        }
+        if (!part || !result?.isFinal) continue;
+
+        finalText += `${part} `;
       }
 
       const finalTranscript = finalText.trim();
-      const liveText = `${finalText}${interimText}`.trim();
 
-      if (!liveText) return;
+      if (!finalTranscript) return;
 
       receivedTranscriptRef.current = true;
       clearNoSpeechTimeout();
       setError(null);
       setStatus("listening");
 
-      onTranscriptRef.current(liveText, finalTranscript.length > 0);
-
-      if (finalTranscript) {
-        window.setTimeout(() => {
-          void stopListening();
-        }, 350);
-      }
+      onTranscriptRef.current(finalTranscript, true);
     };
 
     recognition.onnomatch = () => {
@@ -391,7 +381,7 @@ export function useNoraMobileVoiceRuntime({
     }
 
     if (voiceActive && status === "listening") {
-      return "Sto ascoltando… parla ora.";
+      return "Sto ascoltando… parla con una frase breve e poi fermati.";
     }
 
     if (voiceActive && status === "ready") {
