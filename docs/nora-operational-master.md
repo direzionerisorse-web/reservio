@@ -37,14 +37,12 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `9008dc3`
-- Ultimo commit main noto al momento del passaggio: `9008dc3`
-- Ultimo commit reale noto: `9008dc3 fix(mobile): improve nora speech recognition capture`
-- Ultimo commit main noto al momento del passaggio: `f37981f`
-- Ultimo commit reale noto: `f37981f feat(mobile): bridge nora mobile voice runtime`
+- Ultimo commit Nora pushato noto: `63a33f6`
+- Ultimo commit main noto al momento del passaggio: `63a33f6`
+- Ultimo commit reale noto: `63a33f6 feat(nora): wire canon foundation through right hemisphere runtime`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
-- Step corrente: `N.mobile.pwa.install-instructions.2`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
+- Step corrente: `N.nora.canon.docs.sync.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -68,6 +66,46 @@
 - Regola File Intelligence: non upload passivo. Lettura, comprensione, proposta, conferma, azione, allegato tracciato
 - Non tutto cio che contiene menu deve finire nei menu eventi: un menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria o listino del locale deve andare verso il futuro modulo Menu del Locale, non essere forzato in `restaurant_event_menus`
 - Niente `Vai a Eventi` automatico quando il messaggio Nora riguarda import file
+
+## Blocco Nora Canon Foundation / Brain Runtime Wiring
+
+- Stato: chiuso e pushato.
+- Data chiusura: 2026-05-30.
+- Commit finale reale: `63a33f6 feat(nora): wire canon foundation through right hemisphere runtime`.
+
+Step chiuso:
+
+- `N.nora.canon.foundation.runtime.wire.1`
+
+Risultato operativo:
+
+- Nora ha ora una catena runtime piu ordinata:
+  `canon -> identity -> registry -> arbitrator -> reasoning core -> right hemisphere runtime -> groq pipeline`.
+- `docs/nora.canon.md` resta il patto madre e non viene caricato intero nel prompt.
+- `assistant_nora_identity.ts` distilla l'identita stabile di Nora.
+- `assistant_nora_prompt_layer_registry.ts` decide quali layer sono attivi.
+- `assistant_nora_request_arbitrator.ts` assegna tipo richiesta, dominio vincente e continuita del flow.
+- `assistant_nora_reasoning_core.ts` coordina la prossima mossa operativa.
+- `assistant_right_hemisphere_runtime.ts` e il punto corretto di aggancio dei blocchi Nora Brain.
+- `3_groq_and_rag.ts` passa solo segnali reali e compatti al right hemisphere runtime.
+- Typecheck passato con `npm run typecheck`.
+
+File consolidati:
+
+- `docs/nora.canon.md`
+- `app/api/assistant_v7/assistant_nora_identity.ts`
+- `app/api/assistant_v7/assistant_nora_prompt_layer_registry.ts`
+- `app/api/assistant_v7/assistant_nora_request_arbitrator.ts`
+- `app/api/assistant_v7/assistant_nora_reasoning_core.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+
+Regola futura:
+
+- Non aggiungere nuovi blocchi lunghi direttamente in `3_groq_and_rag.ts`.
+- I blocchi Nora Brain vanno composti in `assistant_right_hemisphere_runtime.ts`.
+- `3_groq_and_rag.ts` deve restare orchestratore, passare segnali reali e ricevere payload compatti.
+- Se i meta devono essere letti dal `ReturnType`, dichiarare le chiavi esplicitamente nel return object e non solo tramite spread da `Record<string, string>`.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

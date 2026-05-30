@@ -10,13 +10,47 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `9008dc3`
-- Ultimo commit main noto al passaggio: `9008dc3`
-- Ultimo commit reale noto voice controls: `9008dc3 fix(mobile): improve nora speech recognition capture`
+- Ultimo commit Nora pushato noto: `63a33f6`
+- Ultimo commit main noto al passaggio: `63a33f6`
+- Ultimo commit reale noto: `63a33f6 feat(nora): wire canon foundation through right hemisphere runtime`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
-- Step corrente: `N.mobile.pwa.install-instructions.2`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
+- Step corrente: `N.nora.canon.docs.sync.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-05-30 - Nora Canon Foundation / Brain Runtime Wiring
+
+- Blocco chiuso e pushato su `main`.
+- Commit finale reale: `63a33f6 feat(nora): wire canon foundation through right hemisphere runtime`.
+- Step chiuso: `N.nora.canon.foundation.runtime.wire.1`.
+- Typecheck passato con `npm run typecheck`.
+
+Catena runtime Nora Brain:
+
+```text
+docs/nora.canon.md
+  -> assistant_nora_identity.ts
+  -> assistant_nora_prompt_layer_registry.ts
+  -> assistant_nora_request_arbitrator.ts
+  -> assistant_nora_reasoning_core.ts
+  -> assistant_right_hemisphere_runtime.ts
+  -> 3_groq_and_rag.ts
+```
+
+Regole operative confermate:
+
+- Il canon guida Nora ma non viene incollato intero nel prompt.
+- Identity e reasoning core entrano in `promptRagBlocks`.
+- Registry, arbitrator e reasoning core producono meta audit leggibili.
+- `3_groq_and_rag.ts` non deve diventare deposito di blocchi prompt lunghi.
+- Per nuovi layer Nora Brain usare prima `assistant_right_hemisphere_runtime.ts`.
+- Quando si espongono meta usati da `buildRightHemispherePromptPayloadMeta`, dichiarare chiavi esplicite nel return object; evitare solo spread generici `Record<string, string>` se poi le chiavi devono essere lette dal `ReturnType`.
+- Nora resta deterministic-first, tenant-safe, fail-closed e con Groq solo come turbo linguistico.
+
+Prossimo step:
+
+- aggiornare canonici con `N.nora.canon.docs.sync.1`.
+- non riaprire runtime salvo bug reale o test mirato.
 
 ### Aggiornamento 2026-05-29 - Mobile Hub / Nora Mobile / Nora Desktop Align
 

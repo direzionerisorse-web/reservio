@@ -5,11 +5,11 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `48a8977`
-- Ultimo commit main noto al passaggio: `48a8977`
-- Ultimo commit reale noto: `48a8977 fix(nora): refine desktop compact controls`
-- Step corrente: `N.mobile.nora.desktop.canon.update.1`
-- Stato step: aggiornamento canonici dopo chiusura Mobile Hub / Nora Mobile / Nora Desktop Align
+- Ultimo commit Nora pushato noto in continuita: `63a33f6`
+- Ultimo commit main noto al passaggio: `63a33f6`
+- Ultimo commit reale noto: `63a33f6 feat(nora): wire canon foundation through right hemisphere runtime`
+- Step corrente: `N.nora.canon.docs.sync.1`
+- Stato step: aggiornamento canonici dopo chiusura Nora Canon Foundation / Brain Runtime Wiring
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,6 +30,43 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
+## Aggiornamento 2026-05-30 - Nora Canon Foundation / Brain Runtime Wiring
+
+- Stato: blocco runtime chiuso e pushato su `main`.
+- Ultimo commit reale noto: `63a33f6 feat(nora): wire canon foundation through right hemisphere runtime`.
+- Step chiuso: `N.nora.canon.foundation.runtime.wire.1`.
+- Typecheck passato con `npm run typecheck`.
+- Repo pulito e allineato a `origin/main`.
+
+Catena runtime consolidata:
+
+- `docs/nora.canon.md`
+- `assistant_nora_identity.ts`
+- `assistant_nora_prompt_layer_registry.ts`
+- `assistant_nora_request_arbitrator.ts`
+- `assistant_nora_reasoning_core.ts`
+- `assistant_right_hemisphere_runtime.ts`
+- `3_groq_and_rag.ts`
+
+Risultato:
+
+- Il canon resta documento madre e non viene caricato intero nel prompt.
+- Identity, registry, arbitrator e reasoning core entrano nel runtime tramite right hemisphere.
+- `3_groq_and_rag.ts` passa segnali reali e compatti: active flow, task state, pending action, correzione, navigazione, conferma diretta e comando WhatsApp.
+- `assistant_right_hemisphere_runtime.ts` costruisce identity, registry, arbitration e reasoning core.
+- `promptRagBlocks` include `noraIdentityBlock` e `noraReasoningCore.promptBlock`.
+- I meta nuovi sono proprietà esplicite del return object, non spread generici da `Record<string, string>`, così TypeScript vede le chiavi nel `ReturnType`.
+
+Regola stabile:
+
+- Non riaprire `3_groq_and_rag.ts` per aggiungere blocchi prompt lunghi.
+- Nuovi layer Nora Brain devono passare quasi sempre da `assistant_right_hemisphere_runtime.ts`.
+- Nessun nuovo DB, nessuna nuova API, nessuna scrittura memoria, nessun cambio ruoli.
+
+Prossimo step prudente:
+
+- `N.nora.canon.docs.sync.1`
+- Poi eventuale runtime refinement solo dopo prova reale di risposte Nora su continuita flow, tema regolato, messaggio cliente, domanda operativa e correzione.
 ## Aggiornamento 2026-05-29 - Mobile Hub / Nora Mobile / Nora Desktop Align
 
 - Stato: blocco chiuso e pushato su `main`.
