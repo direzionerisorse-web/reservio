@@ -240,6 +240,7 @@ export default function AdminMobileNoraPage() {
   const [loading, setLoading] = useState(false);
   const [uiMessage, setUiMessage] = useState<string | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
@@ -289,6 +290,7 @@ export default function AdminMobileNoraPage() {
     setInput("");
     setUiMessage(null);
     setOptionsOpen(false);
+    setInstallHelpOpen(false);
     inputOriginRef.current = "text";
     focusInput();
   }, [focusInput, restaurantDisplayName]);
@@ -298,6 +300,7 @@ export default function AdminMobileNoraPage() {
     setInput("");
     setUiMessage("Conversazione pulita. Scrivi a Nora quando vuoi.");
     setOptionsOpen(false);
+    setInstallHelpOpen(false);
     inputOriginRef.current = "text";
     focusInput();
   }, [focusInput]);
@@ -360,8 +363,15 @@ export default function AdminMobileNoraPage() {
     await voice.stopSpeaking();
     setReduced(true);
     setOptionsOpen(false);
+    setInstallHelpOpen(false);
     setUiMessage(null);
   }, [voice]);
+
+  const openInstallHelp = useCallback(() => {
+    setOptionsOpen(false);
+    setInstallHelpOpen(true);
+    setUiMessage(null);
+  }, []);
 
   const reopenNora = useCallback(() => {
     setReduced(false);
@@ -672,6 +682,15 @@ export default function AdminMobileNoraPage() {
                 <button
                   type="button"
                   role="menuitem"
+                  onClick={openInstallHelp}
+                  className="block w-full px-4 py-3 text-left font-semibold active:bg-[#E2FBF4]"
+                >
+                  Aggiungi Nora al telefono
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
                   onClick={clearConversation}
                   className="block w-full px-4 py-3 text-left font-semibold active:bg-[#E2FBF4]"
                 >
@@ -698,6 +717,49 @@ export default function AdminMobileNoraPage() {
             Oggi
           </span>
         </div>
+
+        {installHelpOpen ? (
+          <div className="mb-3 rounded-2xl bg-white p-4 text-[#172026] shadow-sm ring-1 ring-black/5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold">
+                  Aggiungi Nora al telefono
+                </h2>
+                <p className="mt-1 text-sm leading-6 text-[#5F6E74]">
+                  Così apri Nora dalla schermata Home, senza cercare ogni volta il sito.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setInstallHelpOpen(false)}
+                className="rounded-full bg-[#F0F4F5] px-3 py-1.5 text-xs font-semibold text-[#155E63] active:bg-[#E2FBF4]"
+              >
+                Chiudi
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-sm leading-6 text-[#172026]">
+              <div className="rounded-xl bg-[#F7F3EA] px-3 py-3">
+                <div className="font-semibold">Su iPhone</div>
+                <div className="mt-1 text-[#5F6E74]">
+                  Apri Nora con Safari, tocca Condividi e scegli “Aggiungi a schermata Home”.
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#F7F3EA] px-3 py-3">
+                <div className="font-semibold">Su Android</div>
+                <div className="mt-1 text-[#5F6E74]">
+                  Apri Nora con Chrome, tocca il menu e scegli “Installa app” o “Aggiungi a schermata Home”.
+                </div>
+              </div>
+
+              <p className="text-xs leading-5 text-[#6B7A80]">
+                Nora resta protetta: per usarla servono accesso al locale e connessione.
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         <div className="space-y-2">
           {messages.map((message) => {
