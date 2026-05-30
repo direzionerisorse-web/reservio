@@ -62,6 +62,14 @@ type AssistantApiResponse = {
   error?: string;
 };
 
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{
+    outcome: "accepted" | "dismissed";
+    platform: string;
+  }>;
+};
+
 function generateId() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
@@ -244,6 +252,9 @@ export default function AdminMobileNoraPage() {
   const [uiMessage, setUiMessage] = useState<string | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [installCompleted, setInstallCompleted] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
@@ -274,6 +285,31 @@ export default function AdminMobileNoraPage() {
       //
     }
   }, [voiceOutputEnabled]);
+
+    useEffect(() => {
+    const handleBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+      setInstallCompleted(false);
+    };
+
+    const handleAppInstalled = () => {
+      setInstallPrompt(null);
+      setInstallCompleted(true);
+      setUiMessage("Nora è stata aggiunta al telefono.");
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
+
+    return () => {
+      window.removeEventListener(
+        "beforeinstallprompt",
+        handleBeforeInstallPrompt,
+      );
+      window.removeEventListener("appinstalled", handleAppInstalled);
+    };
+  }, []);
 
   const focusInput = useCallback(() => {
     window.setTimeout(() => {
@@ -377,6 +413,36 @@ export default function AdminMobileNoraPage() {
     setInstallHelpOpen(true);
     setUiMessage(null);
   }, [voice]);
+
+    const installNora = useCallback(async () => {
+    if (!installPrompt) {
+      setInstallHelpOpen(true);
+      setUiMessage(
+        "Se non compare il pulsante di installazione, usa il menu del browser e scegli “Installa app” o “Aggiungi a schermata Home”.",
+      );
+      return;
+    }
+
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+
+      setInstallPrompt(null);
+
+      if (choice.outcome === "accepted") {
+        setInstallCompleted(true);
+        setUiMessage("Nora è stata aggiunta al telefono.");
+      } else {
+        setUiMessage(
+          "Installazione non completata. Puoi riprovare dal menu di Nora.",
+        );
+      }
+    } catch {
+      setUiMessage(
+        "Non riesco ad aprire l’installazione automatica. Usa il menu del browser e scegli “Installa app” o “Aggiungi a schermata Home”.",
+      );
+    }
+  }, [installPrompt]);
 
   const reopenNora = useCallback(() => {
     setReduced(false);
@@ -739,6 +805,23 @@ export default function AdminMobileNoraPage() {
                 <p className="mt-2 text-xs leading-5 text-[#6B7A80]">
                   Fallo da questa pagina Nora su app.wepax.it, non dalla pagina pubblica wepax.it.
                 </p>
+                                {installPrompt ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void installNora();
+                    }}
+                    className="mt-4 rounded-full bg-[#155E63] px-4 py-2 text-sm font-semibold text-white active:bg-[#104D51]"
+                  >
+                    Installa Nora adesso
+                  </button>
+                ) : null}
+
+                {installCompleted ? (
+                  <p className="mt-3 rounded-xl bg-[#E2FBF4] px-3 py-2 text-xs font-semibold leading-5 text-[#155E63]">
+                    Nora risulta già aggiunta o pronta dalla schermata Home.
+                  </p>
+                ) : null}
               </div>
 
               <button
