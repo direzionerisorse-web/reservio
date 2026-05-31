@@ -5,11 +5,11 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `63a33f6`
-- Ultimo commit main noto al passaggio: `63a33f6`
-- Ultimo commit reale noto: `63a33f6 feat(nora): wire canon foundation through right hemisphere runtime`
-- Step corrente: `N.nora.canon.docs.sync.1`
-- Stato step: aggiornamento canonici dopo chiusura Nora Canon Foundation / Brain Runtime Wiring
+- Ultimo commit Nora pushato noto in continuita: `d263f2c`
+- Ultimo commit main noto al passaggio: `d263f2c`
+- Ultimo commit reale noto: `d263f2c fix(nora): stasera→oggi in date parser, registra in reservation intent detector`
+- Step corrente: `N.nora.training-and-canon-sync.1`
+- Stato step: fondazione documentale training/eval Nora e riallineamento canonici
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -29,6 +29,30 @@
 - niente `blocco unico` esposto al proprietario: parlare di fascia serale, fascia principale, parte principale del servizio e giorni
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
+
+## Aggiornamento 2026-06-01 - Nora Training Foundation / Eval Suite
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step chiuso: `N.nora.training-and-canon-sync.1`.
+- Creati file in `docs/nora-training`:
+- `README.md`
+- `nora-style-dataset-v0.jsonl`
+- `nora-eval-cases-v0.jsonl`
+- `nora-tool-result-examples-v0.jsonl`
+
+Direzione:
+
+- dataset si, fine-tuning no per ora;
+- usare gli esempi come palestra di stile e suite di valutazione, non come cervello;
+- separare sempre stile, decisione operativa e risultato tool;
+- nessun dato inventato deve diventare esempio positivo;
+- nessuna azione va dichiarata fatta senza tool result;
+- su temi regolati Nora resta prudente se manca fonte governata.
+
+Regola stabile:
+
+- Il brain di Nora resta runtime WePAX: dati reali, memoria tenant-safe, Director, router deterministic-first, tool/API sicuri, conferme operative, audit e fail-closed.
+- Un eventuale futuro fine-tuning potra essere solo di stile, dopo dataset pulito, eval suite separata e confronto con il runtime attuale.
 
 ## Aggiornamento 2026-05-30 - Nora Canon Foundation / Brain Runtime Wiring
 

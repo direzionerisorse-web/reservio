@@ -37,12 +37,12 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `63a33f6`
-- Ultimo commit main noto al momento del passaggio: `63a33f6`
-- Ultimo commit reale noto: `63a33f6 feat(nora): wire canon foundation through right hemisphere runtime`
+- Ultimo commit Nora pushato noto: `d263f2c`
+- Ultimo commit main noto al momento del passaggio: `d263f2c`
+- Ultimo commit reale noto: `d263f2c fix(nora): stasera→oggi in date parser, registra in reservation intent detector`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.nora.canon.docs.sync.1`
+- Step corrente: `N.nora.training-and-canon-sync.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -106,6 +106,30 @@ Regola futura:
 - I blocchi Nora Brain vanno composti in `assistant_right_hemisphere_runtime.ts`.
 - `3_groq_and_rag.ts` deve restare orchestratore, passare segnali reali e ricevere payload compatti.
 - Se i meta devono essere letti dal `ReturnType`, dichiarare le chiavi esplicitamente nel return object e non solo tramite spread da `Record<string, string>`.
+
+## Blocco Nora Training Foundation / Eval Suite
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-01.
+
+Step chiuso:
+
+- `N.nora.training-and-canon-sync.1`
+
+Risultato operativo:
+
+- Creata la cartella `docs/nora-training`.
+- Aggiunti `README.md`, `nora-style-dataset-v0.jsonl`, `nora-eval-cases-v0.jsonl` e `nora-tool-result-examples-v0.jsonl`.
+- Il materiale serve solo come fondazione documentale per stile, valutazione e futuri esempi con risultato tool.
+- Non abilita fine-tuning, non modifica il runtime, non chiama provider e non diventa fonte di verita operativa.
+- Gli esempi style restano prudenti: niente dati inventati, niente salvataggi finti, niente invii finti, una sola domanda bloccante quando manca un dato.
+- Gli esempi tool result distinguono il caso in cui Nora puo dichiarare un'azione fatta solo dopo un risultato esplicito del sistema.
+
+Regola futura:
+
+- Prima di valutare un fine-tuning servono almeno 100 esempi style puliti, 50 eval case separati, tool result examples distinti e confronto con il runtime attuale.
+- Un eventuale fine-tuning potra essere solo `Nora Style Fine-Tune`, non `Nora Brain Fine-Tune`.
+- Il brain resta nel runtime WePAX: dati reali, memoria tenant-safe, Director, router deterministic-first, tool/API, conferme, audit e fail-closed.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

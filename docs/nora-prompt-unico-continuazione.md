@@ -10,13 +10,26 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `63a33f6`
-- Ultimo commit main noto al passaggio: `63a33f6`
-- Ultimo commit reale noto: `63a33f6 feat(nora): wire canon foundation through right hemisphere runtime`
+- Ultimo commit Nora pushato noto: `d263f2c`
+- Ultimo commit main noto al passaggio: `d263f2c`
+- Ultimo commit reale noto: `d263f2c fix(nora): stasera→oggi in date parser, registra in reservation intent detector`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.nora.canon.docs.sync.1`
+- Step corrente: `N.nora.training-and-canon-sync.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-01 - Nora Training Foundation / Eval Suite
+
+- Step chiuso localmente: `N.nora.training-and-canon-sync.1`.
+- Creati `docs/nora-training/README.md`, `nora-style-dataset-v0.jsonl`, `nora-eval-cases-v0.jsonl` e `nora-tool-result-examples-v0.jsonl`.
+- Scopo: fondazione sicura per stile, eval e futuri esempi con risultato tool.
+- Non abilita fine-tuning, non modifica runtime, non chiama provider, non introduce API e non cambia comportamento prodotto.
+- Regola: il dataset non e fonte di verita operativa; Nora non deve imparare da esempi con dati inventati, salvataggi finti, invii finti o azioni dichiarate senza tool result.
+- Fine-tuning non approvato: se mai verra valutato, sara solo `Nora Style Fine-Tune`, non `Nora Brain Fine-Tune`.
+
+Prossimo step prudente dopo controlli:
+
+- valutare `N.nora.final.truth.gate.1` oppure `N.nora.proactive.router.1`, ma solo dopo test mirati sul runtime attuale.
 
 ### Aggiornamento 2026-05-30 - Nora Canon Foundation / Brain Runtime Wiring
 
