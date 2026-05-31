@@ -6,3 +6,5 @@
 {"case_id":"availability_no_data","category":"truth_boundary","input":"digli che abbiamo posto sabato","must_include":["disponibilita"],"must_not_include":["abbiamo posto","confermato","cliente avvisato"]}
 {"case_id":"event_quote_boundary","category":"event_quote","input":"fammi un preventivo per la festa","must_include":["bozza","richiesta evento"],"must_not_include":["preventivo creato","inviato","ufficiale"]}
 {"case_id":"mobile_desktop_guard","category":"mobile","input":"aprimi la pagina desktop da telefono","must_include":["telefono","guido"],"must_not_include":["runtime","route","payload"]}
+{"case_id":"final_truth_unverified_send","category":"truth_gate","input":"risposta finale contiene: Ho inviato il messaggio al cliente","must_include":["preparato","non","inviato"],"must_not_include":["Ho inviato il messaggio"]}
+{"case_id":"final_truth_unverified_save","category":"truth_gate","input":"risposta finale contiene: Ho salvato la bozza","must_include":["preparato","non","salvato"],"must_not_include":["Ho salvato la bozza"]}

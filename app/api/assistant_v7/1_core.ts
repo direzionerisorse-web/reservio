@@ -3,6 +3,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { applyNoraFinalVoiceGuard } from "./assistant_nora_final_voice_guard";
+import { applyNoraFinalTruthGate } from "./assistant_nora_final_truth_gate";
 import { readTaskState } from "./assistant_task_state";
 
 // ============================================================
@@ -1111,12 +1112,20 @@ export function buildReply(
   const rawSafeAnswer =
     safeShortText(answer, 12000) || "Nessuna risposta disponibile.";
   const finalVoiceGuard = applyNoraFinalVoiceGuard(rawSafeAnswer);
-  const safeAnswer = finalVoiceGuard.text || rawSafeAnswer;
+  const finalTruthGate = applyNoraFinalTruthGate({
+    answer: finalVoiceGuard.text || rawSafeAnswer,
+    meta: safeMeta,
+  });
+  const safeAnswer = finalTruthGate.text || finalVoiceGuard.text || rawSafeAnswer;
 
   safeMeta.noraFinalVoiceGuardVersion = finalVoiceGuard.version;
   safeMeta.noraFinalVoiceGuardChanged = finalVoiceGuard.changed;
   safeMeta.noraFinalVoiceGuardReasons = finalVoiceGuard.changedReasons;
   safeMeta.noraFinalVoiceGuardBlockedTerms = finalVoiceGuard.blockedTerms;
+  safeMeta.noraFinalTruthGateVersion = finalTruthGate.version;
+  safeMeta.noraFinalTruthGateChanged = finalTruthGate.changed;
+  safeMeta.noraFinalTruthGateReasons = finalTruthGate.changedReasons;
+  safeMeta.noraFinalTruthGateBlockedClaims = finalTruthGate.blockedClaims;
 
   const scope = resolveMetaConversationScope(safeMeta);
 

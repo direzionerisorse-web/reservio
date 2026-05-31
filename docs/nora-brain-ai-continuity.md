@@ -8,8 +8,8 @@
 - Ultimo commit Nora pushato noto in continuita: `d263f2c`
 - Ultimo commit main noto al passaggio: `d263f2c`
 - Ultimo commit reale noto: `d263f2c fix(nora): stasera→oggi in date parser, registra in reservation intent detector`
-- Step corrente: `N.nora.training-and-canon-sync.1`
-- Stato step: fondazione documentale training/eval Nora e riallineamento canonici
+- Step corrente: `N.nora.final.truth.gate.1`
+- Stato step: final gate runtime per bloccare falsi successi visibili
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -53,6 +53,25 @@ Regola stabile:
 
 - Il brain di Nora resta runtime WePAX: dati reali, memoria tenant-safe, Director, router deterministic-first, tool/API sicuri, conferme operative, audit e fail-closed.
 - Un eventuale futuro fine-tuning potra essere solo di stile, dopo dataset pulito, eval suite separata e confronto con il runtime attuale.
+
+## Aggiornamento 2026-06-01 - Nora Final Truth Gate
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step chiuso: `N.nora.final.truth.gate.1`.
+- Nuovo file runtime: `app/api/assistant_v7/assistant_nora_final_truth_gate.ts`.
+- Aggancio: `buildReply` in `app/api/assistant_v7/1_core.ts`, subito dopo il final voice guard.
+
+Risultato:
+
+- Nora passa attraverso una rete finale che controlla claim visibili su salvataggio, invio, pubblicazione, conferma e azione completata.
+- Se il claim non ha meta coerenti, la frase viene trasformata in una versione prudente: preparato/pronto, ma non considerato salvato/inviato/pubblicato/confermato finche il sistema non lo conferma.
+- Le frasi gia prudenti restano intatte.
+- I meta della reply tracciano versione, cambio, motivi e claim bloccati.
+
+Regola:
+
+- Il gate non deve diventare una scusa per writer pigri: quando un'azione riesce davvero, la reply deve portare meta espliciti.
+- Se il gate ammorbidisce una risposta legittima, il fix corretto e aggiungere prova nei meta del writer, non allargare frasi visibili.
 
 ## Aggiornamento 2026-05-30 - Nora Canon Foundation / Brain Runtime Wiring
 

@@ -42,7 +42,7 @@
 - Ultimo commit reale noto: `d263f2c fix(nora): stasera→oggi in date parser, registra in reservation intent detector`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.nora.training-and-canon-sync.1`
+- Step corrente: `N.nora.final.truth.gate.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -130,6 +130,28 @@ Regola futura:
 - Prima di valutare un fine-tuning servono almeno 100 esempi style puliti, 50 eval case separati, tool result examples distinti e confronto con il runtime attuale.
 - Un eventuale fine-tuning potra essere solo `Nora Style Fine-Tune`, non `Nora Brain Fine-Tune`.
 - Il brain resta nel runtime WePAX: dati reali, memoria tenant-safe, Director, router deterministic-first, tool/API, conferme, audit e fail-closed.
+
+## Blocco Nora Final Truth Gate
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-01.
+
+Step chiuso:
+
+- `N.nora.final.truth.gate.1`
+
+Risultato operativo:
+
+- Nuovo `assistant_nora_final_truth_gate.ts`, agganciato in `buildReply` dopo il final voice guard.
+- Il gate controlla la risposta finale visibile e intercetta claim espliciti non provati su salvataggio, invio, pubblicazione, conferma o azione completata.
+- Se nei meta della risposta non c'e un segnale coerente (`saved`, `writeApplied`, `externalSendApplied`, `sent`, `published`, `confirmed`, id creato o applicazione reale), Nora ammorbidisce la frase invece di dichiarare un falso successo.
+- Il gate non modifica frasi prudenti tipo "non ho inviato", "da confermare", "serve conferma", "resta da salvare" o "non lo considero inviato".
+- I meta della reply espongono versione, cambiamento, motivi e claim bloccati.
+
+Regola futura:
+
+- I router e i writer devono continuare a passare meta espliciti quando un'azione e davvero riuscita; il final truth gate e l'ultima rete, non sostituisce tool/API, audit o controlli DB.
+- Se una frase legittima viene ammorbidita per mancanza di meta, correggere il writer o il meta della reply, non disattivare il gate.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

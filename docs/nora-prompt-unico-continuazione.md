@@ -15,8 +15,21 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Ultimo commit reale noto: `d263f2c fix(nora): stasera→oggi in date parser, registra in reservation intent detector`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.nora.training-and-canon-sync.1`
+- Step corrente: `N.nora.final.truth.gate.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-01 - Nora Final Truth Gate
+
+- Step chiuso localmente: `N.nora.final.truth.gate.1`.
+- Nuovo `assistant_nora_final_truth_gate.ts`, agganciato in `buildReply` dopo `assistant_nora_final_voice_guard.ts`.
+- Controlla la risposta finale visibile e ammorbidisce claim non provati su salvataggio, invio, pubblicazione, conferma o azione completata.
+- Non sostituisce i writer: se un'azione e davvero avvenuta, il router/writer deve passare meta coerenti (`saved`, `writeApplied`, `externalSendApplied`, `sent`, `published`, `confirmed`, id creato o applicazione reale).
+- Non modifica frasi prudenti come "non ho inviato", "da confermare" o "serve conferma".
+- Meta reply aggiunti: `noraFinalTruthGateVersion`, `noraFinalTruthGateChanged`, `noraFinalTruthGateReasons`, `noraFinalTruthGateBlockedClaims`.
+
+Prossimo step prudente:
+
+- test mirati su risposte Nora reali e poi valutare `N.nora.proactive.router.1`.
 
 ### Aggiornamento 2026-06-01 - Nora Training Foundation / Eval Suite
 
@@ -29,7 +42,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 Prossimo step prudente dopo controlli:
 
-- valutare `N.nora.final.truth.gate.1` oppure `N.nora.proactive.router.1`, ma solo dopo test mirati sul runtime attuale.
+- dopo il final truth gate, valutare `N.nora.proactive.router.1` solo dopo test mirati sul runtime attuale.
 
 ### Aggiornamento 2026-05-30 - Nora Canon Foundation / Brain Runtime Wiring
 
