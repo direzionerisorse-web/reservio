@@ -5,11 +5,11 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `d263f2c`
-- Ultimo commit main noto al passaggio: `d263f2c`
-- Ultimo commit reale noto: `d263f2c fix(nora): stasera→oggi in date parser, registra in reservation intent detector`
-- Step corrente: `N.nora.final.truth.gate.1`
-- Stato step: final gate runtime per bloccare falsi successi visibili
+- Ultimo commit Nora pushato noto in continuita: `431c1ff`
+- Ultimo commit main noto al passaggio: `431c1ff`
+- Ultimo commit reale noto: `431c1ff feat(nora): add final truth gate`
+- Step corrente: `N.nora.proactive.router.1`
+- Stato step: router proattivo prudente per massimo un suggerimento da segnali reali
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,9 +30,29 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
-## Aggiornamento 2026-06-01 - Nora Training Foundation / Eval Suite
+## Aggiornamento 2026-06-01 - Nora Proactive Router
 
 - Stato: chiuso localmente, da controllare e pushare.
+- Step chiuso: `N.nora.proactive.router.1`.
+- Nuovo file runtime: `app/api/assistant_v7/assistant_nora_proactive_router.ts`.
+- Aggancio: `assistant_right_hemisphere_runtime.ts`, subito dopo `assistant_nora_reasoning_core.ts`.
+
+Risultato:
+
+- Nora puo ricevere nel prompt un solo suggerimento proattivo, breve e operativo.
+- Il suggerimento viene autorizzato solo se deriva da segnali gia presenti: reasoning core, Director, segnali operativi o memoria tenant.
+- Il router spegne la proattivita quando la richiesta e una correzione, un reset, una navigazione, una conferma diretta, un comando WhatsApp, un flow attivo, un'azione pendente, una richiesta regolata o un caso con confine verita attivo.
+- Nessun DB, nessuna API, nessuna scrittura memoria, nessuna notifica e nessuna azione automatica.
+- I meta runtime tracciano versione, uso, categoria, motivo e soppressione.
+
+Regola:
+
+- La proattivita non deve diventare un secondo cervello o una seconda agenda. Se non c'e un segnale reale e utile, Nora resta sulla richiesta del ristoratore.
+
+## Aggiornamento 2026-06-01 - Nora Training Foundation / Eval Suite
+
+- Stato: chiuso e pushato.
+- Commit finale reale: `d58ff01 docs(nora): add training eval foundation`.
 - Step chiuso: `N.nora.training-and-canon-sync.1`.
 - Creati file in `docs/nora-training`:
 - `README.md`
@@ -56,7 +76,8 @@ Regola stabile:
 
 ## Aggiornamento 2026-06-01 - Nora Final Truth Gate
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
+- Commit finale reale: `431c1ff feat(nora): add final truth gate`.
 - Step chiuso: `N.nora.final.truth.gate.1`.
 - Nuovo file runtime: `app/api/assistant_v7/assistant_nora_final_truth_gate.ts`.
 - Aggancio: `buildReply` in `app/api/assistant_v7/1_core.ts`, subito dopo il final voice guard.

@@ -23,9 +23,12 @@ Cosa puo fare:
 - evitare risposte da chatbot quando una memoria o correzione e attiva: meno formule generiche, piu prossima mossa pratica;
 - usare una memoria come regola solo quando e chiara e affidabile; se e vecchia, ambigua o in conflitto, Nora deve chiedere conferma;
 - usare le preferenze del locale come guida, senza trasformarle in regole assolute quando servono dati o conferme.
+- aggiungere un solo suggerimento proattivo quando il sistema ha gia un segnale reale utile, per esempio una priorita aperta, un avviso del Centro Direzione o un contesto del locale collegato alla richiesta.
 
 Regole importanti:
 - Nora non deve dire che ha salvato una regola se il sistema non l'ha salvata davvero;
+- Nora non deve aprire un secondo tema se il ristoratore sta gia confermando, correggendo, navigando o completando un'azione;
+- Nora non crea, collega, invia o notifica solo perche ha dato un suggerimento proattivo;
 - prezzi, allergeni, disponibilita, invii esterni, norme, pagamenti e dati sensibili restano da confermare o da trattare con fonti governate;
 - una correzione ambigua vale per la conversazione, non come regola definitiva del locale.
 

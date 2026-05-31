@@ -10,39 +10,46 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `d263f2c`
-- Ultimo commit main noto al passaggio: `d263f2c`
-- Ultimo commit reale noto: `d263f2c fix(nora): stasera→oggi in date parser, registra in reservation intent detector`
+- Ultimo commit Nora pushato noto: `431c1ff`
+- Ultimo commit main noto al passaggio: `431c1ff`
+- Ultimo commit reale noto: `431c1ff feat(nora): add final truth gate`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.nora.final.truth.gate.1`
+- Step corrente: `N.nora.proactive.router.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-01 - Nora Proactive Router
+
+- Step chiuso localmente: `N.nora.proactive.router.1`.
+- Nuovo `assistant_nora_proactive_router.ts`, agganciato in `assistant_right_hemisphere_runtime.ts` dopo il reasoning core.
+- Il router ammette al massimo un suggerimento proattivo, solo se arriva da segnali reali gia caricati nel runtime: reasoning core, Director, segnali operativi o memoria tenant.
+- Viene soppresso quando ci sono flow attivi, task state, pending action, reset, correzioni, navigazione, conferme dirette, WhatsApp, richieste regolate, lavoro non source-backed o confini verita attivi.
+- Non legge DB, non scrive memoria, non invia messaggi, non crea record e non notifica.
+- Meta aggiunti: `noraProactiveRouterVersion`, `noraProactiveRouterUsed`, `noraProactiveRouterCategory`, `noraProactiveRouterReason`, `noraProactiveRouterSuppressedReason`.
+
+Prossimo step prudente:
+
+- controlli mirati su runtime Nora e poi valutare se tornare a UI/sidebar Registro Telefonate o a polish Event Quote runtime.
 
 ### Aggiornamento 2026-06-01 - Nora Final Truth Gate
 
-- Step chiuso localmente: `N.nora.final.truth.gate.1`.
+- Step chiuso e pushato: `N.nora.final.truth.gate.1`.
+- Commit finale reale: `431c1ff feat(nora): add final truth gate`.
 - Nuovo `assistant_nora_final_truth_gate.ts`, agganciato in `buildReply` dopo `assistant_nora_final_voice_guard.ts`.
 - Controlla la risposta finale visibile e ammorbidisce claim non provati su salvataggio, invio, pubblicazione, conferma o azione completata.
 - Non sostituisce i writer: se un'azione e davvero avvenuta, il router/writer deve passare meta coerenti (`saved`, `writeApplied`, `externalSendApplied`, `sent`, `published`, `confirmed`, id creato o applicazione reale).
 - Non modifica frasi prudenti come "non ho inviato", "da confermare" o "serve conferma".
 - Meta reply aggiunti: `noraFinalTruthGateVersion`, `noraFinalTruthGateChanged`, `noraFinalTruthGateReasons`, `noraFinalTruthGateBlockedClaims`.
 
-Prossimo step prudente:
-
-- test mirati su risposte Nora reali e poi valutare `N.nora.proactive.router.1`.
-
 ### Aggiornamento 2026-06-01 - Nora Training Foundation / Eval Suite
 
-- Step chiuso localmente: `N.nora.training-and-canon-sync.1`.
+- Step chiuso e pushato: `N.nora.training-and-canon-sync.1`.
+- Commit finale reale: `d58ff01 docs(nora): add training eval foundation`.
 - Creati `docs/nora-training/README.md`, `nora-style-dataset-v0.jsonl`, `nora-eval-cases-v0.jsonl` e `nora-tool-result-examples-v0.jsonl`.
 - Scopo: fondazione sicura per stile, eval e futuri esempi con risultato tool.
 - Non abilita fine-tuning, non modifica runtime, non chiama provider, non introduce API e non cambia comportamento prodotto.
 - Regola: il dataset non e fonte di verita operativa; Nora non deve imparare da esempi con dati inventati, salvataggi finti, invii finti o azioni dichiarate senza tool result.
 - Fine-tuning non approvato: se mai verra valutato, sara solo `Nora Style Fine-Tune`, non `Nora Brain Fine-Tune`.
-
-Prossimo step prudente dopo controlli:
-
-- dopo il final truth gate, valutare `N.nora.proactive.router.1` solo dopo test mirati sul runtime attuale.
 
 ### Aggiornamento 2026-05-30 - Nora Canon Foundation / Brain Runtime Wiring
 

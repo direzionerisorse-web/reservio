@@ -109,6 +109,7 @@ import {
   buildNoraReasoningCore,
   type NoraReasoningSignals,
 } from "./assistant_nora_reasoning_core";
+import { buildNoraProactiveRouter } from "./assistant_nora_proactive_router";
 
 type PostClarificationConsumeLike = {
   activeFlowType: LightOperationalFlowType;
@@ -596,6 +597,26 @@ export function buildRightHemispherePromptPayload(args: {
     arbitration: noraArbitration,
     signals: noraReasoningSignals,
   });
+  const noraProactiveRouter = buildNoraProactiveRouter({
+    userMessage: args.userMessage,
+    restaurantId: args.restaurantId,
+    activeFlowType: args.activeFlowType,
+    taskStateActive: args.taskStateActive,
+    pendingAction: args.pendingAction,
+    isResetIntent: args.isResetIntent,
+    isCorrectionIntent: args.isCorrectionIntent,
+    isNavigationCommand: args.isNavigationCommand,
+    isDirectConfirmation: args.isDirectConfirmation,
+    whatsappCommandDetected: args.whatsappCommandDetected,
+    regulatedRequest: restaurantSourceGovernance.regulatedRequest,
+    laborTopicDetected: !!noraLaborInterviewBands?.shouldUse,
+    sourceBacked: restaurantSourceGovernance.sourceBacked,
+    directorContextUsed: args.directorContextUsed,
+    operationalSignalsUsed: args.operationalSignalsUsed,
+    memoryContextCount: args.memoryContextItems?.length ?? 0,
+    memoryDayContextCount: args.memoryDayContextItems?.length ?? 0,
+    reasoningCore: noraReasoningCore,
+  });
   const noraHumanResponseRehearsal = buildNoraHumanResponseRehearsal();
 
   return {
@@ -626,6 +647,14 @@ export function buildRightHemispherePromptPayload(args: {
     noraReasoningCoreProactive: String(noraReasoningCore.isProactive),
     noraReasoningCoreReason: noraReasoningCore.reason,
     noraReasoningCorePromptBlock: noraReasoningCore.promptBlock,
+    noraProactiveRouterVersion: noraProactiveRouter.version,
+    noraProactiveRouterUsed: noraProactiveRouter.shouldUse,
+    noraProactiveRouterCategory: noraProactiveRouter.category,
+    noraProactiveRouterReason: noraProactiveRouter.reason,
+    noraProactiveRouterSuppressedReason:
+      noraProactiveRouter.suppressedReason || "",
+    noraProactiveRouterSuggestion:
+      noraProactiveRouter.suggestion || "",
     conversationalFewShotsUsed: !!conversationalFewShotsBlock,
     restaurantOperationsKnowledgeUsed: !!restaurantOperationsKnowledgeBlock,
     tenantRestaurantConvergenceUsed: tenantRestaurantConvergence.shouldUse,
@@ -2355,6 +2384,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraIdentityBlock,
       rightHemisphereRuntimeBlock,
       noraReasoningCore.promptBlock,
+      noraProactiveRouter.promptBlock,
       restaurantOperationsKnowledgeBlock,
       noraRestaurantWorkingMemory.promptBlock,
       noraRestaurantOperatingPreferences.promptBlock,
@@ -2457,6 +2487,12 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraReasoningCoreTruthBoundary,
     noraReasoningCoreProactive: payload.noraReasoningCoreProactive,
     noraReasoningCoreReason: payload.noraReasoningCoreReason,
+    noraProactiveRouterVersion: payload.noraProactiveRouterVersion,
+    noraProactiveRouterUsed: payload.noraProactiveRouterUsed,
+    noraProactiveRouterCategory: payload.noraProactiveRouterCategory,
+    noraProactiveRouterReason: payload.noraProactiveRouterReason,
+    noraProactiveRouterSuppressedReason:
+      payload.noraProactiveRouterSuppressedReason,
     noraConversationFewShotsUsed: payload.conversationalFewShotsUsed,
     noraRestaurantOperationsKnowledgeUsed:
       payload.restaurantOperationsKnowledgeUsed,
@@ -4261,6 +4297,12 @@ export function buildRightHemispherePromptPayloadLogMeta(
 ) {
   return {
     nora_conversation_few_shots_used: payload.conversationalFewShotsUsed,
+    nora_proactive_router_version: payload.noraProactiveRouterVersion,
+    nora_proactive_router_used: payload.noraProactiveRouterUsed,
+    nora_proactive_router_category: payload.noraProactiveRouterCategory,
+    nora_proactive_router_reason: payload.noraProactiveRouterReason,
+    nora_proactive_router_suppressed_reason:
+      payload.noraProactiveRouterSuppressedReason,
     nora_restaurant_operations_knowledge_used:
       payload.restaurantOperationsKnowledgeUsed,
     nora_tenant_restaurant_convergence_used:

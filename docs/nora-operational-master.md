@@ -37,12 +37,12 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `d263f2c`
-- Ultimo commit main noto al momento del passaggio: `d263f2c`
-- Ultimo commit reale noto: `d263f2c fix(nora): stasera→oggi in date parser, registra in reservation intent detector`
+- Ultimo commit Nora pushato noto: `431c1ff`
+- Ultimo commit main noto al momento del passaggio: `431c1ff`
+- Ultimo commit reale noto: `431c1ff feat(nora): add final truth gate`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.nora.final.truth.gate.1`
+- Step corrente: `N.nora.proactive.router.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -109,8 +109,9 @@ Regola futura:
 
 ## Blocco Nora Training Foundation / Eval Suite
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Data chiusura locale: 2026-06-01.
+- Stato: chiuso e pushato.
+- Data chiusura: 2026-06-01.
+- Commit finale reale: `d58ff01 docs(nora): add training eval foundation`.
 
 Step chiuso:
 
@@ -133,8 +134,9 @@ Regola futura:
 
 ## Blocco Nora Final Truth Gate
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Data chiusura locale: 2026-06-01.
+- Stato: chiuso e pushato.
+- Data chiusura: 2026-06-01.
+- Commit finale reale: `431c1ff feat(nora): add final truth gate`.
 
 Step chiuso:
 
@@ -152,6 +154,28 @@ Regola futura:
 
 - I router e i writer devono continuare a passare meta espliciti quando un'azione e davvero riuscita; il final truth gate e l'ultima rete, non sostituisce tool/API, audit o controlli DB.
 - Se una frase legittima viene ammorbidita per mancanza di meta, correggere il writer o il meta della reply, non disattivare il gate.
+
+## Blocco Nora Proactive Router
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-01.
+
+Step chiuso:
+
+- `N.nora.proactive.router.1`
+
+Risultato operativo:
+
+- Aggiunto `assistant_nora_proactive_router.ts`, helper deterministico e senza side effect.
+- Il router autorizza al massimo un suggerimento proattivo breve quando esiste un segnale reale gia presente nel runtime: reasoning core, Director, segnali operativi o memoria tenant.
+- Il suggerimento entra nel prompt solo se non ci sono flow attivi, azioni pendenti, conferme dirette, reset, correzioni, navigazione, comandi WhatsApp, richieste regolate o confini verita attivi.
+- Il router non legge DB, non scrive memoria, non invia notifiche, non crea record e non dichiara azioni completate.
+- `assistant_right_hemisphere_runtime.ts` espone meta audit: versione, uso, categoria, motivo e motivo di soppressione.
+
+Regola futura:
+
+- La proattivita di Nora deve restare agganciata a segnali reali e tenant-safe. Se non c'e un segnale concreto, Nora risponde alla richiesta e basta.
+- La proattivita non deve diventare rumore: massimo un accenno, mai una seconda agenda quando il ristoratore sta gia chiedendo un'azione precisa.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 
