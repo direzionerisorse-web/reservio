@@ -230,7 +230,7 @@ Per il primo blocco le card restano collegamenti rapidi a pagine esistenti o are
 Esempi:
 
 - Prenotazioni / Oggi -> `/admin/mobile/today`;
-- Tavoli -> `/admin/tables/advanced-page`;
+- Tavoli -> `/admin/mobile/tables`;
 - Cockpit / Oggi -> `/admin/cockpit-live`;
 - Richiami -> `/admin/mobile/phone-calls`;
 - Eventi -> `/admin/events`;
@@ -267,6 +267,36 @@ Regole:
 - nessuna modifica automatica viene eseguita dalla pagina V1;
 - le azioni rapide restano prudenti: chiamata telefonica e passaggio a Nora Mobile con prompt operativo;
 - se una parte secondaria dei dati non e disponibile, la pagina mostra il problema senza aprire dati cross-tenant o scorciatoie insicure.
+
+## Tavoli Mobile / Sala Rapida
+
+Stato: superficie mobile-ready V1 aggiunta.
+
+Route:
+
+- `/admin/mobile/tables`.
+
+Obiettivo:
+
+permettere al ristoratore di controllare la sala dal telefono senza aprire la planimetria desktop.
+
+Cosa mostra:
+
+- riepilogo tavoli totali, liberi, occupati, da controllare e prenotazioni senza tavolo;
+- ricerca per tavolo, area, cliente e note;
+- filtri rapidi: tutti, liberi, occupati, da controllare, senza tavolo;
+- filtri per area;
+- card tavolo leggibili con stato, area, capienza, prenotazione collegata, note importanti e segnali di attenzione;
+- dettaglio bottom sheet con sintesi Nora, dati sala, prenotazione collegata, note e azioni prudenti.
+
+Regole:
+
+- la pagina legge una API admin server-side dedicata;
+- il client non invia `restaurant_id`;
+- il tenant viene risolto dalla sessione e dal ristorante attivo;
+- la V1 non sposta tavoli, non assegna prenotazioni e non libera tavoli;
+- le azioni rapide restano prudenti: aprire `Oggi` o passare a Nora Mobile con prompt operativo;
+- la planimetria desktop resta il posto corretto per modifiche visuali, drag/drop e gestione avanzata.
 
 ## Nora Mobile
 

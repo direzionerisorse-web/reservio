@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `9803d53`
-- Ultimo commit reale noto: `9803d53 feat(mobile): add lightweight calls surface`
+- Ultimo commit main noto al momento del passaggio: `b3461d8`
+- Ultimo commit reale noto: `b3461d8 feat(mobile): add today reservations surface`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.today.reservations.surface.1`
+- Step corrente: `N.mobile.tables.quick-plan.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -205,8 +205,9 @@ Regola futura:
 
 ## Blocco Oggi Mobile / Prenotazioni Oggi
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data chiusura locale: 2026-06-01.
+- Commit finale reale: `b3461d8 feat(mobile): add today reservations surface`.
 
 Step chiuso:
 
@@ -226,6 +227,29 @@ Regola futura:
 
 - Le superfici mobile devono continuare a nascere una alla volta, con API tenant-safe e senza comprimere pagine desktop.
 - Azioni sensibili su prenotazioni, tavoli o clienti restano dietro tool reali, conferma e audit.
+
+## Blocco Tavoli Mobile / Sala Rapida
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-01.
+
+Step chiuso:
+
+- `N.mobile.tables.quick-plan.1`
+
+Risultato operativo:
+
+- Aggiunta la superficie mobile-ready `/admin/mobile/tables` per il controllo rapido della sala.
+- Il Mobile Hub apre `Tavoli` su `/admin/mobile/tables`, non sulla planimetria desktop.
+- Nora Mobile traduce `open_tables` e navigazioni verso `/admin/tables/advanced-page` nella superficie mobile.
+- Aggiunta API admin server-side `/api/admin/mobile/tables`, con tenant risolto da sessione e ristorante attivo.
+- Il client non invia `restaurant_id`.
+- La pagina mostra KPI rapidi, ricerca, filtri stato, filtri area, card tavoli, prenotazioni senza tavolo, dettaglio bottom sheet, sintesi Nora, dati sala, prenotazione collegata, note e segnali di attenzione.
+- La V1 non sposta tavoli, non assegna prenotazioni e non libera tavoli: permette lettura operativa, apertura di `Oggi` e passaggio a Nora Mobile con prompt prudente.
+
+Regola futura:
+
+- La planimetria desktop resta il posto delle modifiche avanzate. Da mobile si aggiungono prima superfici operative leggibili, poi eventuali azioni solo quando esistono tool reali, conferma e audit.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

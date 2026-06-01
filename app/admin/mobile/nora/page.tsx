@@ -120,7 +120,7 @@ function readNavigateTarget(action: unknown) {
   }
 
   if (type === "open_new_reservation") return "/admin/reservations/manage";
-  if (type === "open_tables") return "/admin/tables/advanced-page";
+  if (type === "open_tables") return "/admin/mobile/tables";
   if (type === "open_calendar") return "/admin/calendar";
 
   return "";
@@ -134,9 +134,11 @@ function getMobileSafeNavigateTarget(target: string) {
   if (cleanTarget === "/admin/mobile") return cleanTarget;
   if (cleanTarget === "/admin/mobile/nora") return cleanTarget;
   if (cleanTarget === "/admin/mobile/today") return cleanTarget;
+  if (cleanTarget === "/admin/mobile/tables") return cleanTarget;
   if (cleanTarget === "/admin/mobile/phone-calls") return cleanTarget;
   if (cleanTarget === "/admin/prenotazioni") return "/admin/mobile/today";
   if (cleanTarget === "/admin/reservations/oggi") return "/admin/mobile/today";
+  if (cleanTarget === "/admin/tables/advanced-page") return "/admin/mobile/tables";
   if (cleanTarget === "/admin/phone-calls") return "/admin/mobile/phone-calls";
 
   return "";

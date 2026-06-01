@@ -147,8 +147,8 @@ const modules: MobileModule[] = [
   },
   {
     title: "Tavoli",
-    description: "Planimetria e mappa sala",
-    href: "/admin/tables/advanced-page",
+    description: "Sala rapida, liberi e da controllare",
+    href: "/admin/mobile/tables",
     icon: <TablesIcon />,
     avatarClassName: "bg-emerald-100 text-emerald-700",
   },

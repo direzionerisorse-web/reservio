@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `9803d53`
-- Ultimo commit reale noto: `9803d53 feat(mobile): add lightweight calls surface`
-- Step corrente: `N.mobile.today.reservations.surface.1`
-- Stato step: superficie mobile Oggi per prenotazioni, API admin tenant-safe, nessuna modifica automatica
+- Ultimo commit main noto al passaggio: `b3461d8`
+- Ultimo commit reale noto: `b3461d8 feat(mobile): add today reservations surface`
+- Step corrente: `N.mobile.tables.quick-plan.1`
+- Stato step: superficie mobile Tavoli per sala rapida, API admin tenant-safe, nessuna modifica automatica
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,9 +30,31 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
-## Aggiornamento 2026-06-01 - Oggi Mobile / Prenotazioni Oggi
+## Aggiornamento 2026-06-01 - Tavoli Mobile / Sala Rapida
 
 - Stato: chiuso localmente, da controllare e pushare.
+- Step chiuso: `N.mobile.tables.quick-plan.1`.
+- Nuova route: `app/admin/mobile/tables/page.tsx`.
+- Nuova API: `app/api/admin/mobile/tables/route.ts`.
+- Agganci: `app/admin/mobile/page.tsx` e `app/admin/mobile/nora/page.tsx`.
+
+Risultato:
+
+- WePAX Mobile ha ora una superficie dedicata al controllo rapido dei tavoli.
+- Il Mobile Hub manda `Tavoli` a `/admin/mobile/tables`.
+- Nora Mobile apre `/admin/mobile/tables` quando il runtime punta alla planimetria desktop.
+- L'API risolve il tenant server-side da sessione e ristorante attivo, senza `restaurant_id` dal client.
+- La pagina mostra KPI rapidi, ricerca, filtri stato, filtri area, card tavoli, prenotazioni senza tavolo e dettaglio bottom sheet con sintesi Nora, dati sala, prenotazione collegata, note e segnali di attenzione.
+- La V1 non salva modifiche: da telefono legge la sala, apre `Oggi` o porta a Nora per la prossima azione.
+
+Regola:
+
+- La planimetria desktop resta per modifiche avanzate. Il mobile deve privilegiare lettura rapida, azioni confermate e superfici leggere.
+
+## Aggiornamento 2026-06-01 - Oggi Mobile / Prenotazioni Oggi
+
+- Stato: chiuso e pushato.
+- Commit finale reale: `b3461d8 feat(mobile): add today reservations surface`.
 - Step chiuso: `N.mobile.today.reservations.surface.1`.
 - Nuova route: `app/admin/mobile/today/page.tsx`.
 - Nuova API: `app/api/admin/mobile/today/route.ts`.
