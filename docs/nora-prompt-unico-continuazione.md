@@ -11,16 +11,31 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `860473a`
-- Ultimo commit reale noto: `860473a feat(nora): add proactive router signal`
+- Ultimo commit main noto al passaggio: `9803d53`
+- Ultimo commit reale noto: `9803d53 feat(mobile): add lightweight calls surface`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.phone-calls.light-surface.1`
+- Step corrente: `N.mobile.today.reservations.surface.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-01 - Oggi Mobile / Prenotazioni Oggi
+
+- Step chiuso localmente: `N.mobile.today.reservations.surface.1`.
+- Nuova route mobile-ready `/admin/mobile/today`.
+- Nuova API admin `/api/admin/mobile/today`, tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto dalla sessione e dal ristorante attivo.
+- Il Mobile Hub manda `Prenotazioni` alla nuova vista mobile.
+- Nora Mobile mappa `/admin/prenotazioni` e `/admin/reservations/oggi` verso `/admin/mobile/today`.
+- La pagina mostra KPI rapidi, ricerca, filtri, card prenotazioni, lista attesa, dettaglio bottom sheet, sintesi Nora, dati mancanti, note e azioni prudenti.
+- La V1 e read-only sulle prenotazioni: permette chiamata telefonica e passaggio a Nora Mobile con prompt operativo, senza salvare o modificare automaticamente.
+
+Prossimo step prudente:
+
+- controlli mirati e poi valutare Tavoli / plan rapido mobile o un polish runtime Nora collegato alle prenotazioni di oggi.
 
 ### Aggiornamento 2026-06-01 - Richiami Mobile / Registro Telefonate Leggero
 
-- Step chiuso localmente: `N.mobile.phone-calls.light-surface.1`.
+- Step chiuso e pushato: `N.mobile.phone-calls.light-surface.1`.
+- Commit finale reale: `9803d53 feat(mobile): add lightweight calls surface`.
 - Nuova route mobile-ready `/admin/mobile/phone-calls`.
 - Il Mobile Hub apre `Richiami` su `/admin/mobile/phone-calls`.
 - Nora Mobile mappa eventuali navigazioni verso `/admin/phone-calls` sulla route mobile, invece di bloccare o aprire una schermata desktop.

@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `860473a`
-- Ultimo commit reale noto: `860473a feat(nora): add proactive router signal`
-- Step corrente: `N.mobile.phone-calls.light-surface.1`
-- Stato step: superficie mobile leggera per richiami, senza centralino o telefonia Nora
+- Ultimo commit main noto al passaggio: `9803d53`
+- Ultimo commit reale noto: `9803d53 feat(mobile): add lightweight calls surface`
+- Step corrente: `N.mobile.today.reservations.surface.1`
+- Stato step: superficie mobile Oggi per prenotazioni, API admin tenant-safe, nessuna modifica automatica
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,9 +30,32 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
-## Aggiornamento 2026-06-01 - Richiami Mobile / Registro Telefonate Leggero
+## Aggiornamento 2026-06-01 - Oggi Mobile / Prenotazioni Oggi
 
 - Stato: chiuso localmente, da controllare e pushare.
+- Step chiuso: `N.mobile.today.reservations.surface.1`.
+- Nuova route: `app/admin/mobile/today/page.tsx`.
+- Nuova API: `app/api/admin/mobile/today/route.ts`.
+- Nuovo contesto server: `lib/mobile/mobile-admin-context.server.ts`.
+- Agganci: `app/admin/mobile/page.tsx` e `app/admin/mobile/nora/page.tsx`.
+
+Risultato:
+
+- WePAX Mobile ha ora una superficie dedicata alle prenotazioni di oggi.
+- Il Mobile Hub manda `Prenotazioni` a `/admin/mobile/today`.
+- Nora Mobile apre `/admin/mobile/today` quando il runtime punta alle prenotazioni desktop o alla pagina `oggi`.
+- L'API risolve il tenant server-side da sessione e ristorante attivo, senza `restaurant_id` dal client.
+- La pagina mostra KPI rapidi, ricerca, filtri, card, lista attesa e dettaglio bottom sheet con sintesi Nora, dati mancanti, note e azioni prudenti.
+- La V1 non salva modifiche: da telefono legge, chiama e porta a Nora per la prossima azione.
+
+Regola:
+
+- Le prossime superfici mobile devono seguire lo stesso schema: mobile reale, tenant-safe, azioni sensibili solo con tool reali e conferma.
+
+## Aggiornamento 2026-06-01 - Richiami Mobile / Registro Telefonate Leggero
+
+- Stato: chiuso e pushato.
+- Commit finale reale: `9803d53 feat(mobile): add lightweight calls surface`.
 - Step chiuso: `N.mobile.phone-calls.light-surface.1`.
 - Nuova route: `app/admin/mobile/phone-calls/page.tsx`.
 - Agganci: `app/admin/mobile/page.tsx` e `app/admin/mobile/nora/page.tsx`.

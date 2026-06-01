@@ -229,7 +229,7 @@ Per il primo blocco le card restano collegamenti rapidi a pagine esistenti o are
 
 Esempi:
 
-- Prenotazioni -> `/admin/prenotazioni`;
+- Prenotazioni / Oggi -> `/admin/mobile/today`;
 - Tavoli -> `/admin/tables/advanced-page`;
 - Cockpit / Oggi -> `/admin/cockpit-live`;
 - Richiami -> `/admin/mobile/phone-calls`;
@@ -238,6 +238,35 @@ Esempi:
 - Inizio servizio -> `/admin/service/start`;
 - Fine servizio -> `/admin/service/end`;
 - Nora -> `/admin/mobile/nora`.
+
+## Oggi Mobile / Prenotazioni Oggi
+
+Stato: superficie mobile-ready V1 aggiunta.
+
+Route:
+
+- `/admin/mobile/today`.
+
+Obiettivo:
+
+permettere al ristoratore di aprire da telefono le prenotazioni di oggi senza comprimere la pagina desktop.
+
+Cosa mostra:
+
+- riepilogo prenotazioni, coperti, conferme mancanti, prenotazioni senza tavolo e lista attesa;
+- ricerca per nome, telefono, area, note e stato;
+- filtri rapidi: tutte, da confermare, prossime, senza tavolo, con note;
+- card leggibili con orario, cliente, telefono, coperti, tavolo, area e problema principale;
+- dettaglio full-screen/bottom sheet con sintesi Nora, dati servizio, note, dati mancanti e azioni rapide.
+
+Regole:
+
+- la pagina legge una API admin server-side dedicata;
+- il client non invia `restaurant_id`;
+- il tenant viene risolto dalla sessione e dal ristorante attivo;
+- nessuna modifica automatica viene eseguita dalla pagina V1;
+- le azioni rapide restano prudenti: chiamata telefonica e passaggio a Nora Mobile con prompt operativo;
+- se una parte secondaria dei dati non e disponibile, la pagina mostra il problema senza aprire dati cross-tenant o scorciatoie insicure.
 
 ## Nora Mobile
 

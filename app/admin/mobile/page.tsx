@@ -139,8 +139,8 @@ function ShieldIcon() {
 const modules: MobileModule[] = [
   {
     title: "Prenotazioni",
-    description: "Consulta e gestisci le prenotazioni",
-    href: "/admin/prenotazioni",
+    description: "Oggi, conferme e tavoli da telefono",
+    href: "/admin/mobile/today",
     icon: <CalendarIcon />,
     avatarClassName: "bg-sky-100 text-sky-700",
     badge: "Oggi",

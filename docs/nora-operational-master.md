@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `860473a`
-- Ultimo commit reale noto: `860473a feat(nora): add proactive router signal`
+- Ultimo commit main noto al momento del passaggio: `9803d53`
+- Ultimo commit reale noto: `9803d53 feat(mobile): add lightweight calls surface`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.phone-calls.light-surface.1`
+- Step corrente: `N.mobile.today.reservations.surface.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -180,8 +180,9 @@ Regola futura:
 
 ## Blocco Richiami Mobile / Registro Telefonate Leggero
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data chiusura locale: 2026-06-01.
+- Commit finale reale: `9803d53 feat(mobile): add lightweight calls surface`.
 
 Step chiuso:
 
@@ -201,6 +202,30 @@ Regola futura:
 
 - Il Registro Telefonate resta valore interno leggero. La priorita mobile e Nora Mobile piu superfici mobile-ready una alla volta, non telefonia cliente.
 - Se una funzione ha una superficie mobile pronta, Nora Mobile puo aprirla; se non esiste, Nora resta nella shell e guida il ristoratore.
+
+## Blocco Oggi Mobile / Prenotazioni Oggi
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-01.
+
+Step chiuso:
+
+- `N.mobile.today.reservations.surface.1`
+
+Risultato operativo:
+
+- Aggiunta la superficie mobile-ready `/admin/mobile/today` per le prenotazioni di oggi.
+- Il Mobile Hub apre `Prenotazioni` su `/admin/mobile/today`, non sulla pagina desktop.
+- Nora Mobile traduce navigazioni verso `/admin/prenotazioni` e `/admin/reservations/oggi` nella nuova superficie mobile.
+- Aggiunta API admin server-side `/api/admin/mobile/today`, con tenant risolto da sessione e ristorante attivo.
+- Il client non invia `restaurant_id`.
+- La pagina mostra KPI rapidi, ricerca, filtri, card prenotazioni, lista attesa, dettaglio bottom sheet, sintesi Nora, dati mancanti, note e azioni prudenti.
+- La V1 non modifica prenotazioni: permette chiamata telefonica e passaggio a Nora Mobile con prompt operativo.
+
+Regola futura:
+
+- Le superfici mobile devono continuare a nascere una alla volta, con API tenant-safe e senza comprimere pagine desktop.
+- Azioni sensibili su prenotazioni, tavoli o clienti restano dietro tool reali, conferma e audit.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

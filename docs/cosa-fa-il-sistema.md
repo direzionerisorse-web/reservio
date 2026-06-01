@@ -62,6 +62,9 @@ La gestione prenotazioni serve a controllare richieste, tavoli, clienti, orari e
 
 Cosa puo fare il ristoratore:
 - vedere prenotazioni del giorno;
+- da telefono, aprire la vista `Oggi` mobile con prenotazioni, coperti, conferme mancanti, tavoli da assegnare e lista attesa;
+- cercare da telefono per nome, telefono, area o note senza usare tabelle larghe;
+- aprire il dettaglio mobile di una prenotazione e leggere dati servizio, note, cosa manca e suggerimento Nora;
 - vedere un box `Prossimo passo` che segnala conferme, lista d'attesa o note da passare alla sala;
 - aprire subito check-in e assegnazione tavoli dalla pagina di oggi;
 - consultare lo storico;
@@ -76,6 +79,8 @@ Cosa puo chiedere a Nora:
 - "Nora, che prenotazioni ho stasera?";
 - "Nora, riassumimi le note importanti di oggi";
 - "Nora, portami sulle prenotazioni di oggi";
+- "Nora, apri Oggi da telefono";
+- "Nora, controlliamo questa prenotazione da telefono";
 - "Nora, apri check-in per gli arrivi";
 - "Nora, andiamo ad assegnare i tavoli";
 - "Nora, prepara la sala per stasera";
@@ -86,6 +91,7 @@ Cosa puo chiedere a Nora:
 
 Regole importanti:
 - Nora non deve confermare al cliente se il sistema non ha salvato davvero;
+- la vista mobile `Oggi` non modifica prenotazioni da sola: aiuta a leggere, chiamare e passare a Nora per una prossima azione prudente;
 - le modifiche importanti richiedono controllo;
 - il ristoratore deve poter capire sempre cosa e stato registrato e cosa e solo proposto.
 
