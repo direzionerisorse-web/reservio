@@ -233,7 +233,7 @@ Esempi:
 - Tavoli -> `/admin/mobile/tables`;
 - Cockpit / Sala live -> `/admin/mobile/live`;
 - Richiami -> `/admin/mobile/phone-calls`;
-- Eventi -> `/admin/events`;
+- Eventi -> `/admin/mobile/events`;
 - HACCP -> `/admin/haccp`;
 - Inizio servizio -> `/admin/service/start`;
 - Fine servizio -> `/admin/service/end`;
@@ -326,6 +326,35 @@ Regole:
 - la V1 non modifica tavoli, prenotazioni o clienti;
 - le azioni rapide aprono `Tavoli`, `Oggi` o Nora Mobile;
 - il cockpit desktop resta il posto per analisi ampia, pannelli e viste dense.
+
+## Eventi Mobile / Richieste E Preventivi
+
+Stato: superficie mobile-ready V1 aggiunta.
+
+Route:
+
+- `/admin/mobile/events`.
+
+Obiettivo:
+
+permettere al ristoratore di controllare da telefono le richieste evento e preventivo senza aprire la board desktop.
+
+Cosa mostra:
+
+- riepilogo richieste totali, da richiamare, in lavorazione, confermate e passate da chiudere;
+- ricerca per cliente, telefono, email, tipo evento e messaggio;
+- filtri rapidi: tutte, da richiamare, in lavorazione, confermate, passate;
+- card richiesta con cliente, tipo evento, data, ora, persone, stato e prossima azione;
+- dettaglio bottom sheet con sintesi Nora, dati richiesta, dati mancanti, messaggio cliente e contatti rapidi.
+
+Regole:
+
+- la pagina legge una API admin server-side dedicata;
+- il client non invia `restaurant_id`;
+- il tenant viene risolto dalla sessione e dal ristorante attivo;
+- la V1 non cambia stato, non crea eventi, non prepara preventivi salvati e non invia messaggi;
+- le azioni rapide restano prudenti: chiamata, WhatsApp, email o passaggio a Nora Mobile con prompt operativo;
+- le schede evento e i preventivi restano governati dal modulo desktop/Event Quote finche non esiste un tool mobile confermato.
 
 ## Nora Mobile
 

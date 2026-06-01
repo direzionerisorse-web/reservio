@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `fd8bded`
-- Ultimo commit reale noto: `fd8bded feat(mobile): add quick tables surface`
-- Step corrente: `N.mobile.cockpit.live.surface.1`
-- Stato step: superficie mobile Sala live per priorita servizio, API admin tenant-safe, nessuna modifica automatica
+- Ultimo commit main noto al passaggio: `464c172`
+- Ultimo commit reale noto: `464c172 feat(mobile): add live service priorities`
+- Step corrente: `N.mobile.events.inquiries.surface.1`
+- Stato step: superficie mobile Eventi per richieste e preventivi, API admin tenant-safe, nessuna modifica automatica
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,9 +30,31 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
-## Aggiornamento 2026-06-01 - Sala Live Mobile / Priorita Servizio
+## Aggiornamento 2026-06-01 - Eventi Mobile / Richieste E Preventivi
 
 - Stato: chiuso localmente, da controllare e pushare.
+- Step chiuso: `N.mobile.events.inquiries.surface.1`.
+- Nuova route: `app/admin/mobile/events/page.tsx`.
+- Nuova API: `app/api/admin/mobile/events/route.ts`.
+- Agganci: `app/admin/mobile/page.tsx` e `app/admin/mobile/nora/page.tsx`.
+
+Risultato:
+
+- WePAX Mobile ha ora una superficie dedicata alle richieste evento e preventivi.
+- Il Mobile Hub manda `Eventi` a `/admin/mobile/events`.
+- Nora Mobile apre `/admin/mobile/events` quando il runtime punta a `/admin/events` o `/admin/events/inquiries`.
+- L'API risolve il tenant server-side da sessione e ristorante attivo, senza `restaurant_id` dal client.
+- La pagina mostra KPI rapidi, ricerca, filtri stato, card richieste e dettaglio bottom sheet con sintesi Nora, dati richiesta, dati mancanti, messaggio cliente e contatti rapidi.
+- La V1 non salva modifiche: da telefono legge le richieste, permette contatto manuale o porta a Nora per la prossima azione.
+
+Regola:
+
+- Event Quote e schede evento restano governati; da mobile nessuna creazione, collegamento o invio senza tool reale, conferma e audit.
+
+## Aggiornamento 2026-06-01 - Sala Live Mobile / Priorita Servizio
+
+- Stato: chiuso e pushato.
+- Commit finale reale: `464c172 feat(mobile): add live service priorities`.
 - Step chiuso: `N.mobile.cockpit.live.surface.1`.
 - Nuova route: `app/admin/mobile/live/page.tsx`.
 - Nuova API: `app/api/admin/mobile/live/route.ts`.

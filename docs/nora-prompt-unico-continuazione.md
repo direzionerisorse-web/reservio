@@ -11,16 +11,32 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `fd8bded`
-- Ultimo commit reale noto: `fd8bded feat(mobile): add quick tables surface`
+- Ultimo commit main noto al passaggio: `464c172`
+- Ultimo commit reale noto: `464c172 feat(mobile): add live service priorities`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.cockpit.live.surface.1`
+- Step corrente: `N.mobile.events.inquiries.surface.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-01 - Eventi Mobile / Richieste E Preventivi
+
+- Step chiuso localmente: `N.mobile.events.inquiries.surface.1`.
+- Nuova route mobile-ready `/admin/mobile/events`.
+- Nuova API admin `/api/admin/mobile/events`, tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto dalla sessione e dal ristorante attivo.
+- Il Mobile Hub manda `Eventi` alla nuova vista mobile, non alla board desktop.
+- Nora Mobile mappa `/admin/events` e `/admin/events/inquiries` verso `/admin/mobile/events`.
+- La pagina mostra KPI rapidi, ricerca, filtri stato, card richieste, dettaglio bottom sheet, sintesi Nora, dati richiesta, dati mancanti, messaggio cliente e contatti rapidi.
+- La V1 e prudente: non cambia stato, non crea eventi, non prepara preventivi salvati e non invia messaggi.
+- Le azioni da telefono restano manuali o guidate: chiamata, WhatsApp, email e passaggio a Nora Mobile con prompt operativo.
+
+Prossimo step prudente:
+
+- controlli mirati e poi valutare azioni confermate per Event Quote, sidebar mobile o altra superficie mobile-ready.
 
 ### Aggiornamento 2026-06-01 - Sala Live Mobile / Priorita Servizio
 
-- Step chiuso localmente: `N.mobile.cockpit.live.surface.1`.
+- Step chiuso e pushato: `N.mobile.cockpit.live.surface.1`.
+- Commit finale reale: `464c172 feat(mobile): add live service priorities`.
 - Nuova route mobile-ready `/admin/mobile/live`.
 - Nuova API admin `/api/admin/mobile/live`, tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto dalla sessione e dal ristorante attivo.
 - Il Mobile Hub manda `Sala live` alla nuova vista mobile.
@@ -31,7 +47,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 Prossimo step prudente:
 
-- controlli mirati e poi valutare Eventi mobile o azioni Nora confermate su sala/prenotazioni.
+- valutare Eventi mobile o azioni Nora confermate su sala/prenotazioni.
 
 ### Aggiornamento 2026-06-01 - Tavoli Mobile / Sala Rapida
 

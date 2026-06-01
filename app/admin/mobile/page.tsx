@@ -170,7 +170,7 @@ const modules: MobileModule[] = [
   {
     title: "Eventi",
     description: "Richieste, feste e preventivi",
-    href: "/admin/events/inquiries",
+    href: "/admin/mobile/events",
     icon: <PartyIcon />,
     avatarClassName: "bg-rose-100 text-rose-700",
   },

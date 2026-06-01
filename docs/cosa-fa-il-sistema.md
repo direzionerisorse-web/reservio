@@ -673,6 +673,10 @@ L'area Eventi serve a gestire richieste, menu, file, proposte e organizzazione d
 
 Cosa puo fare il ristoratore:
 - vedere richieste evento;
+- da telefono, aprire Eventi mobile per controllare richieste da richiamare, in lavorazione, confermate e passate da chiudere;
+- cercare da telefono per cliente, contatto, tipo evento o messaggio;
+- aprire il dettaglio mobile di una richiesta e leggere data, ora, persone, area, budget, messaggio e dati mancanti;
+- contattare rapidamente il cliente con chiamata, WhatsApp o email;
 - creare un nuovo evento;
 - gestire evento e dati principali;
 - lavorare su menu evento;
@@ -690,6 +694,9 @@ Cosa puo chiedere a Nora:
 - "Nora, quali voci dell'Archivio posso usare per questo evento?";
 - "Nora, mi dai una mano a mandare un preventivo?";
 - "Nora, che preventivi evento ho aperti?";
+- "Nora, apri le richieste evento da telefono";
+- "Nora, controlliamo questa richiesta evento";
+- "Nora, cosa manca per preparare il preventivo?";
 - "Nora, preparami il preventivo per William";
 - "Nora, usa questo menu evento per il preventivo";
 - "Nora, riscrivi questo menu evento in versione email";
@@ -701,6 +708,7 @@ Regole importanti:
 - un preventivo non e automaticamente un menu definitivo;
 - se il ristoratore continua a parlare di un preventivo, Nora resta su evento, cliente e proposta senza cambiare discorso;
 - Nora deve preparare e spiegare, non inviare o pubblicare senza conferma.
+- la vista mobile Eventi non crea eventi e non invia messaggi da sola: aiuta a leggere, contattare manualmente e passare a Nora per la prossima mossa;
 - Nora puo leggere le richieste evento aperte del ristorante e preparare un pacchetto preventivo con dati cliente, data, orario, persone, richiesta, campi mancanti e bozza messaggio cliente;
 - se piu richieste evento somigliano alla frase del ristoratore, Nora non sceglie a caso: mostra le candidate e chiede quale usare;
 - quando Nora mostra piu candidate, il ristoratore puo rispondere anche con "la prima" o "la seconda": Nora rilegge le richieste del locale e lavora solo sulla candidata scelta;

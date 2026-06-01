@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `fd8bded`
-- Ultimo commit reale noto: `fd8bded feat(mobile): add quick tables surface`
+- Ultimo commit main noto al momento del passaggio: `464c172`
+- Ultimo commit reale noto: `464c172 feat(mobile): add live service priorities`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.cockpit.live.surface.1`
+- Step corrente: `N.mobile.events.inquiries.surface.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -254,8 +254,9 @@ Regola futura:
 
 ## Blocco Sala Live Mobile / Priorita Servizio
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data chiusura locale: 2026-06-01.
+- Commit finale reale: `464c172 feat(mobile): add live service priorities`.
 
 Step chiuso:
 
@@ -274,6 +275,29 @@ Risultato operativo:
 Regola futura:
 
 - Il cockpit desktop resta per analisi ampia. Da telefono si mostrano priorita azionabili, poche e leggibili, con Nora come supporto operativo e non come automazione silenziosa.
+
+## Blocco Eventi Mobile / Richieste E Preventivi
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-01.
+
+Step chiuso:
+
+- `N.mobile.events.inquiries.surface.1`
+
+Risultato operativo:
+
+- Aggiunta la superficie mobile-ready `/admin/mobile/events` per richieste evento e preventivi.
+- Il Mobile Hub apre `Eventi` su `/admin/mobile/events`, non sulla board desktop.
+- Nora Mobile traduce navigazioni verso `/admin/events` e `/admin/events/inquiries` nella superficie mobile.
+- Aggiunta API admin server-side `/api/admin/mobile/events`, con tenant risolto da sessione e ristorante attivo.
+- Il client non invia `restaurant_id`.
+- La pagina mostra KPI rapidi, ricerca, filtri stato, card richieste, dettaglio bottom sheet, dati mancanti, messaggio cliente e contatti rapidi.
+- La V1 non cambia stato, non crea eventi, non prepara preventivi salvati e non invia messaggi: permette contatto manuale e passaggio a Nora Mobile con prompt prudente.
+
+Regola futura:
+
+- Event Quote e schede evento restano governati. Da mobile si puo leggere e preparare la prossima mossa; scritture e invii richiedono tool reali, conferma e audit.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 
