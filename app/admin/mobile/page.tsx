@@ -177,7 +177,7 @@ const modules: MobileModule[] = [
   {
     title: "HACCP",
     description: "Controlli e temperature",
-    href: "/admin/haccp",
+    href: "/admin/mobile/haccp",
     icon: <ShieldIcon />,
     avatarClassName: "bg-lime-100 text-lime-700",
   },

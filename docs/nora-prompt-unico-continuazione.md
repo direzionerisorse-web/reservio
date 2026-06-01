@@ -11,16 +11,32 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `464c172`
-- Ultimo commit reale noto: `464c172 feat(mobile): add live service priorities`
+- Ultimo commit main noto al passaggio: `d8c3f37`
+- Ultimo commit reale noto: `d8c3f37 feat(mobile): add event inquiries surface`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.events.inquiries.surface.1`
+- Step corrente: `N.mobile.haccp.surface.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-01 - HACCP Mobile / Controlli Del Giorno
+
+- Step chiuso localmente: `N.mobile.haccp.surface.1`.
+- Nuova route mobile-ready `/admin/mobile/haccp`.
+- Nuova API admin `/api/admin/mobile/haccp`, tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto dalla sessione e dal ristorante attivo.
+- Il Mobile Hub manda `HACCP` alla nuova vista mobile, non alla pagina desktop.
+- Nora Mobile mappa `/admin/haccp` verso `/admin/mobile/haccp`.
+- La pagina mostra data operativa, KPI rapidi, checklist apertura/chiusura, temperature asset, pulizie del giorno, criticita, mancanti e dettaglio bottom sheet.
+- La V1 e prudente: non salva temperature, checklist, pulizie o invii reparto.
+- Le azioni da telefono restano guidate: passaggio a Nora Mobile o apertura della pagina HACCP completa per le scritture governate.
+
+Prossimo step prudente:
+
+- controlli mirati e poi valutare sidebar mobile, Inizio/Fine servizio mobile o azioni confermate su superfici gia pronte.
 
 ### Aggiornamento 2026-06-01 - Eventi Mobile / Richieste E Preventivi
 
-- Step chiuso localmente: `N.mobile.events.inquiries.surface.1`.
+- Step chiuso e pushato: `N.mobile.events.inquiries.surface.1`.
+- Commit finale reale: `d8c3f37 feat(mobile): add event inquiries surface`.
 - Nuova route mobile-ready `/admin/mobile/events`.
 - Nuova API admin `/api/admin/mobile/events`, tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto dalla sessione e dal ristorante attivo.
 - Il Mobile Hub manda `Eventi` alla nuova vista mobile, non alla board desktop.
@@ -31,7 +47,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 Prossimo step prudente:
 
-- controlli mirati e poi valutare azioni confermate per Event Quote, sidebar mobile o altra superficie mobile-ready.
+- valutare azioni confermate per Event Quote, sidebar mobile o altra superficie mobile-ready.
 
 ### Aggiornamento 2026-06-01 - Sala Live Mobile / Priorita Servizio
 

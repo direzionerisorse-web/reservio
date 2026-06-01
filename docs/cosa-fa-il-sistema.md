@@ -771,8 +771,12 @@ L'area HACCP supporta controlli, temperature, checklist e invii ai reparti.
 
 Cosa puo fare il ristoratore:
 - leggere stato giornaliero;
+- da telefono, aprire HACCP mobile per vedere subito cosa manca e cosa e critico;
 - controllare temperature e asset;
+- controllare da telefono temperature mancanti o fuori range;
 - usare checklist per reparti;
+- leggere da telefono lo stato checklist apertura e chiusura;
+- controllare da telefono pulizie del giorno, mancanti o anomalie;
 - inviare richieste o controlli tramite link operativo quando disponibili;
 - leggere risposte strutturate;
 - vedere controlli recenti;
@@ -780,6 +784,8 @@ Cosa puo fare il ristoratore:
 
 Cosa puo chiedere a Nora:
 - "Nora, che controlli HACCP mancano oggi?";
+- "Nora, apri HACCP da telefono";
+- "Nora, controlliamo le criticita HACCP";
 - "Nora, c'e un asset fuori range?";
 - "Nora, cosa faccio se un frigo e fuori temperatura?";
 - "Nora, preparami una consegna chiara al reparto".
@@ -787,6 +793,7 @@ Cosa puo chiedere a Nora:
 Regole importanti:
 - sui temi regolati Nora deve restare prudente;
 - Nora puo indicare presidio immediato e cosa registrare;
+- la vista mobile HACCP non salva temperature, checklist, pulizie o invii reparto: mostra il quadro, apre Nora o rimanda alla pagina completa;
 - non sostituisce consulente, responsabile HACCP o verifica ufficiale.
 
 ## Riordini e acquisti

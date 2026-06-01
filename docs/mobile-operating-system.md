@@ -234,7 +234,7 @@ Esempi:
 - Cockpit / Sala live -> `/admin/mobile/live`;
 - Richiami -> `/admin/mobile/phone-calls`;
 - Eventi -> `/admin/mobile/events`;
-- HACCP -> `/admin/haccp`;
+- HACCP -> `/admin/mobile/haccp`;
 - Inizio servizio -> `/admin/service/start`;
 - Fine servizio -> `/admin/service/end`;
 - Nora -> `/admin/mobile/nora`.
@@ -355,6 +355,37 @@ Regole:
 - la V1 non cambia stato, non crea eventi, non prepara preventivi salvati e non invia messaggi;
 - le azioni rapide restano prudenti: chiamata, WhatsApp, email o passaggio a Nora Mobile con prompt operativo;
 - le schede evento e i preventivi restano governati dal modulo desktop/Event Quote finche non esiste un tool mobile confermato.
+
+## HACCP Mobile / Controlli Del Giorno
+
+Stato: superficie mobile-ready V1 aggiunta.
+
+Route:
+
+- `/admin/mobile/haccp`.
+
+Obiettivo:
+
+permettere al ristoratore di controllare da telefono il quadro HACCP del giorno senza aprire la pagina desktop completa.
+
+Cosa mostra:
+
+- data operativa;
+- riepilogo asset, controlli mancanti, criticita e risposte reparto;
+- stato checklist apertura e chiusura;
+- temperature asset con evidenza di mancanti e fuori range;
+- pulizie del giorno con evidenza di mancanti o anomalie;
+- dettaglio bottom sheet per temperatura o pulizia;
+- azioni prudenti verso Nora Mobile o pagina HACCP completa.
+
+Regole:
+
+- la pagina legge una API admin server-side dedicata;
+- il client non invia `restaurant_id`;
+- il tenant viene risolto dalla sessione e dal ristorante attivo;
+- la V1 non salva temperature, checklist, pulizie o invii reparto;
+- le scritture restano nella pagina HACCP completa o in futuri tool reali confermati;
+- Nora Mobile puo aiutare a decidere cosa controllare prima, ma non dichiara HACCP chiuso senza salvataggio reale.
 
 ## Nora Mobile
 

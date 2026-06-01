@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `464c172`
-- Ultimo commit reale noto: `464c172 feat(mobile): add live service priorities`
+- Ultimo commit main noto al momento del passaggio: `d8c3f37`
+- Ultimo commit reale noto: `d8c3f37 feat(mobile): add event inquiries surface`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.events.inquiries.surface.1`
+- Step corrente: `N.mobile.haccp.surface.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -278,8 +278,9 @@ Regola futura:
 
 ## Blocco Eventi Mobile / Richieste E Preventivi
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data chiusura locale: 2026-06-01.
+- Commit finale reale: `d8c3f37 feat(mobile): add event inquiries surface`.
 
 Step chiuso:
 
@@ -298,6 +299,29 @@ Risultato operativo:
 Regola futura:
 
 - Event Quote e schede evento restano governati. Da mobile si puo leggere e preparare la prossima mossa; scritture e invii richiedono tool reali, conferma e audit.
+
+## Blocco HACCP Mobile / Controlli Del Giorno
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-01.
+
+Step chiuso:
+
+- `N.mobile.haccp.surface.1`
+
+Risultato operativo:
+
+- Aggiunta la superficie mobile-ready `/admin/mobile/haccp` per il quadro HACCP del giorno.
+- Il Mobile Hub apre `HACCP` su `/admin/mobile/haccp`, non sulla pagina desktop.
+- Nora Mobile traduce navigazioni verso `/admin/haccp` nella superficie mobile.
+- Aggiunta API admin server-side `/api/admin/mobile/haccp`, con tenant risolto da sessione e ristorante attivo.
+- Il client non invia `restaurant_id`.
+- La pagina mostra data operativa, KPI rapidi, stato checklist apertura/chiusura, temperature asset, pulizie del giorno, criticita, mancanti e dettaglio bottom sheet.
+- La V1 non salva temperature, checklist, pulizie o invii reparto: permette lettura operativa, passaggio a Nora Mobile e apertura della pagina HACCP completa.
+
+Regola futura:
+
+- HACCP resta area regolata: Nora puo aiutare a capire priorita e cosa registrare, ma non dichiara chiusure o conformita se non esiste un salvataggio reale e verificabile.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

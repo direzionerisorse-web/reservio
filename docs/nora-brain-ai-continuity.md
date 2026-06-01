@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `464c172`
-- Ultimo commit reale noto: `464c172 feat(mobile): add live service priorities`
-- Step corrente: `N.mobile.events.inquiries.surface.1`
-- Stato step: superficie mobile Eventi per richieste e preventivi, API admin tenant-safe, nessuna modifica automatica
+- Ultimo commit main noto al passaggio: `d8c3f37`
+- Ultimo commit reale noto: `d8c3f37 feat(mobile): add event inquiries surface`
+- Step corrente: `N.mobile.haccp.surface.1`
+- Stato step: superficie mobile HACCP per controlli del giorno, API admin tenant-safe, nessuna modifica automatica
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,9 +30,31 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
-## Aggiornamento 2026-06-01 - Eventi Mobile / Richieste E Preventivi
+## Aggiornamento 2026-06-01 - HACCP Mobile / Controlli Del Giorno
 
 - Stato: chiuso localmente, da controllare e pushare.
+- Step chiuso: `N.mobile.haccp.surface.1`.
+- Nuova route: `app/admin/mobile/haccp/page.tsx`.
+- Nuova API: `app/api/admin/mobile/haccp/route.ts`.
+- Agganci: `app/admin/mobile/page.tsx` e `app/admin/mobile/nora/page.tsx`.
+
+Risultato:
+
+- WePAX Mobile ha ora una superficie dedicata al quadro HACCP del giorno.
+- Il Mobile Hub manda `HACCP` a `/admin/mobile/haccp`.
+- Nora Mobile apre `/admin/mobile/haccp` quando il runtime punta a `/admin/haccp`.
+- L'API risolve il tenant server-side da sessione e ristorante attivo, senza `restaurant_id` dal client.
+- La pagina mostra data operativa, KPI rapidi, checklist apertura/chiusura, temperature asset, pulizie del giorno, criticita, mancanti e dettaglio bottom sheet.
+- La V1 non salva modifiche: da telefono legge il quadro, porta a Nora o apre la pagina HACCP completa.
+
+Regola:
+
+- HACCP resta regolato e fail-closed: nessuna chiusura, conformita, temperatura o pulizia viene dichiarata salvata senza dato reale.
+
+## Aggiornamento 2026-06-01 - Eventi Mobile / Richieste E Preventivi
+
+- Stato: chiuso e pushato.
+- Commit finale reale: `d8c3f37 feat(mobile): add event inquiries surface`.
 - Step chiuso: `N.mobile.events.inquiries.surface.1`.
 - Nuova route: `app/admin/mobile/events/page.tsx`.
 - Nuova API: `app/api/admin/mobile/events/route.ts`.
