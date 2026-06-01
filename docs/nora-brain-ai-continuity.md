@@ -5,11 +5,11 @@
 
 ## Pipeline Unica
 - Branch di continuita: `main`
-- Ultimo commit Nora pushato noto in continuita: `431c1ff`
-- Ultimo commit main noto al passaggio: `431c1ff`
-- Ultimo commit reale noto: `431c1ff feat(nora): add final truth gate`
-- Step corrente: `N.nora.proactive.router.1`
-- Stato step: router proattivo prudente per massimo un suggerimento da segnali reali
+- Ultimo commit Nora pushato noto in continuita: `860473a`
+- Ultimo commit main noto al passaggio: `860473a`
+- Ultimo commit reale noto: `860473a feat(nora): add proactive router signal`
+- Step corrente: `N.mobile.phone-calls.light-surface.1`
+- Stato step: superficie mobile leggera per richiami, senza centralino o telefonia Nora
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,9 +30,26 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
-## Aggiornamento 2026-06-01 - Nora Proactive Router
+## Aggiornamento 2026-06-01 - Richiami Mobile / Registro Telefonate Leggero
 
 - Stato: chiuso localmente, da controllare e pushare.
+- Step chiuso: `N.mobile.phone-calls.light-surface.1`.
+- Nuova route: `app/admin/mobile/phone-calls/page.tsx`.
+- Agganci: `app/admin/mobile/page.tsx` e `app/admin/mobile/nora/page.tsx`.
+
+Risultato:
+
+- WePAX Mobile ha ora una superficie dedicata ai richiami, invece di aprire la pagina desktop del Registro Telefonate.
+- Il Mobile Hub manda `Richiami` a `/admin/mobile/phone-calls`.
+- Nora Mobile apre `/admin/mobile/phone-calls` quando il runtime punta al registro telefonate desktop.
+- Nora Mobile puo ricevere un prompt iniziale da query per preparare una nota operativa da dettare o completare.
+- La pagina mobile usa le API admin phone tenant-safe, non passa `restaurant_id`, non espone URL audio esterni e non crea/modifica clienti, prenotazioni o eventi.
+- La direzione prodotto resta: Nora Mobile e superfici mobile-ready, non PBX, non centralino, non telefonia cliente in questa fase.
+
+## Aggiornamento 2026-06-01 - Nora Proactive Router
+
+- Stato: chiuso e pushato.
+- Commit finale reale: `860473a feat(nora): add proactive router signal`.
 - Step chiuso: `N.nora.proactive.router.1`.
 - Nuovo file runtime: `app/api/assistant_v7/assistant_nora_proactive_router.ts`.
 - Aggancio: `assistant_right_hemisphere_runtime.ts`, subito dopo `assistant_nora_reasoning_core.ts`.

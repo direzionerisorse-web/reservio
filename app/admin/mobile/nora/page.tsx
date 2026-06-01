@@ -27,6 +27,7 @@ const quickReplies = [
   "Calendario di oggi",
   "Modifica prenotazione",
   "Rubrica clienti",
+  "Richiami da fare",
   "Nuovo evento",
 ];
 
@@ -132,6 +133,8 @@ function getMobileSafeNavigateTarget(target: string) {
 
   if (cleanTarget === "/admin/mobile") return cleanTarget;
   if (cleanTarget === "/admin/mobile/nora") return cleanTarget;
+  if (cleanTarget === "/admin/mobile/phone-calls") return cleanTarget;
+  if (cleanTarget === "/admin/phone-calls") return "/admin/mobile/phone-calls";
 
   return "";
 }
@@ -215,6 +218,7 @@ export default function AdminMobileNoraPage() {
   const restaurantDisplayName = useActiveRestaurantDisplayName();
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const inputOriginRef = useRef<InputOrigin>("text");
+  const initialPromptAppliedRef = useRef(false);
 
   const restaurantStoreSnapshot = useRestaurantStore((state: unknown) =>
     pickStoreSnapshot(state),
@@ -265,6 +269,20 @@ export default function AdminMobileNoraPage() {
       timestamp: Date.now(),
     },
   ]);
+
+  useEffect(() => {
+    if (initialPromptAppliedRef.current) return;
+    const prompt = new URLSearchParams(window.location.search)
+      .get("prompt")
+      ?.trim();
+    if (!prompt) return;
+
+    initialPromptAppliedRef.current = true;
+    setInput(prompt.slice(0, 600));
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+  }, []);
 
   useEffect(() => {
     try {

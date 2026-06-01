@@ -10,26 +10,38 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
-- Ultimo commit Nora pushato noto: `431c1ff`
-- Ultimo commit main noto al passaggio: `431c1ff`
-- Ultimo commit reale noto: `431c1ff feat(nora): add final truth gate`
+- Ultimo commit Nora pushato noto: `860473a`
+- Ultimo commit main noto al passaggio: `860473a`
+- Ultimo commit reale noto: `860473a feat(nora): add proactive router signal`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.nora.proactive.router.1`
+- Step corrente: `N.mobile.phone-calls.light-surface.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-01 - Richiami Mobile / Registro Telefonate Leggero
+
+- Step chiuso localmente: `N.mobile.phone-calls.light-surface.1`.
+- Nuova route mobile-ready `/admin/mobile/phone-calls`.
+- Il Mobile Hub apre `Richiami` su `/admin/mobile/phone-calls`.
+- Nora Mobile mappa eventuali navigazioni verso `/admin/phone-calls` sulla route mobile, invece di bloccare o aprire una schermata desktop.
+- Nora Mobile legge il parametro `prompt` e precompila l'input, cosi da poter partire da una nota operativa da dettare senza registrare audio lato server.
+- La pagina mobile usa le API admin phone esistenti, senza `restaurant_id` dal client.
+- La pagina mostra lista, ricerca, chip rapidi, dettaglio bottom sheet, sintesi, dati mancanti, dati rilevati, audio firmato se disponibile, trascrizione e azioni prudenti.
+- Nessun PBX, nessun centralino, nessuna risposta telefonica Nora, nessuna registrazione audio server-side, nessun automatismo su clienti/prenotazioni/eventi.
+
+Prossimo step prudente:
+
+- controlli mirati e poi scegliere una seconda superficie mobile-ready oppure tornare a Event Quote polish runtime.
 
 ### Aggiornamento 2026-06-01 - Nora Proactive Router
 
-- Step chiuso localmente: `N.nora.proactive.router.1`.
+- Step chiuso e pushato: `N.nora.proactive.router.1`.
+- Commit finale reale: `860473a feat(nora): add proactive router signal`.
 - Nuovo `assistant_nora_proactive_router.ts`, agganciato in `assistant_right_hemisphere_runtime.ts` dopo il reasoning core.
 - Il router ammette al massimo un suggerimento proattivo, solo se arriva da segnali reali gia caricati nel runtime: reasoning core, Director, segnali operativi o memoria tenant.
 - Viene soppresso quando ci sono flow attivi, task state, pending action, reset, correzioni, navigazione, conferme dirette, WhatsApp, richieste regolate, lavoro non source-backed o confini verita attivi.
 - Non legge DB, non scrive memoria, non invia messaggi, non crea record e non notifica.
 - Meta aggiunti: `noraProactiveRouterVersion`, `noraProactiveRouterUsed`, `noraProactiveRouterCategory`, `noraProactiveRouterReason`, `noraProactiveRouterSuppressedReason`.
-
-Prossimo step prudente:
-
-- controlli mirati su runtime Nora e poi valutare se tornare a UI/sidebar Registro Telefonate o a polish Event Quote runtime.
 
 ### Aggiornamento 2026-06-01 - Nora Final Truth Gate
 

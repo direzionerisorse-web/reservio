@@ -186,6 +186,14 @@ Comandi di verifica consigliati prima del push:
 - Responsive: desktop split-view con dettaglio a destra; mobile lista principale e dettaglio full-screen con sezioni espandibili e action bar sticky.
 - Prossimo passo naturale: prova runtime con sessione reale e dati chiamata; poi Event Quote polish runtime o collegamenti manuali piu ricchi nel Registro Telefonate.
 
+## Richiami Mobile
+- Step chiuso localmente: `N.mobile.phone-calls.light-surface.1`.
+- Route applicata: `app/admin/mobile/phone-calls/page.tsx`.
+- Obiettivo: dare al ristoratore una superficie da telefono per controllare richiami e note operative senza aprire il Registro Telefonate desktop nella PWA mobile.
+- Accesso: il Mobile Hub punta `Richiami` a `/admin/mobile/phone-calls`; Nora Mobile mappa `/admin/phone-calls` sulla route mobile.
+- Funzioni: chip da controllare/perse/eventi, ricerca, lista mobile, dettaglio bottom sheet, sintesi Nora, dati mancanti, dati rilevati, audio firmato se disponibile, trascrizione, `tel:` per richiamare, nota verso Nora Mobile e revisione prudente.
+- Vincoli: nessun PBX, nessun centralino, nessuna risposta telefonica Nora, nessuna registrazione audio server-side, nessun `restaurant_id` dal client, nessuna creazione/modifica automatica di clienti/prenotazioni/eventi.
+
 ## Android Bridge passivo
 - Step chiuso localmente: `N.phone.bridge.android-test.1`.
 - Obiettivo: usare temporaneamente uno smartphone Android con SIM reale per popolare il Registro Telefonate con eventi chiamata, senza registrazione audio, senza risposta automatica Nora e senza toccare SMS/SPID/CIE.

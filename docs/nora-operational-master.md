@@ -37,12 +37,12 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit Nora pushato noto: `431c1ff`
-- Ultimo commit main noto al momento del passaggio: `431c1ff`
-- Ultimo commit reale noto: `431c1ff feat(nora): add final truth gate`
+- Ultimo commit Nora pushato noto: `860473a`
+- Ultimo commit main noto al momento del passaggio: `860473a`
+- Ultimo commit reale noto: `860473a feat(nora): add proactive router signal`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.nora.proactive.router.1`
+- Step corrente: `N.mobile.phone-calls.light-surface.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -157,8 +157,9 @@ Regola futura:
 
 ## Blocco Nora Proactive Router
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Data chiusura locale: 2026-06-01.
+- Stato: chiuso e pushato.
+- Data chiusura: 2026-06-01.
+- Commit finale reale: `860473a feat(nora): add proactive router signal`.
 
 Step chiuso:
 
@@ -176,6 +177,30 @@ Regola futura:
 
 - La proattivita di Nora deve restare agganciata a segnali reali e tenant-safe. Se non c'e un segnale concreto, Nora risponde alla richiesta e basta.
 - La proattivita non deve diventare rumore: massimo un accenno, mai una seconda agenda quando il ristoratore sta gia chiedendo un'azione precisa.
+
+## Blocco Richiami Mobile / Registro Telefonate Leggero
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-01.
+
+Step chiuso:
+
+- `N.mobile.phone-calls.light-surface.1`
+
+Risultato operativo:
+
+- Aggiunta la superficie mobile-ready `/admin/mobile/phone-calls`.
+- Il Mobile Hub apre ora `Richiami` su `/admin/mobile/phone-calls`, non su una pagina desktop o clienti generica.
+- Nora Mobile traduce la navigazione verso `/admin/phone-calls` nella superficie mobile `/admin/mobile/phone-calls`.
+- Nora Mobile puo ricevere un prompt precompilato via query `prompt`, utile per aprire una nota operativa dettata dal telefono senza registrare audio server-side.
+- La pagina mobile legge le API admin phone gia esistenti, senza passare `restaurant_id` dal client.
+- La UI mobile mostra chip rapidi, ricerca, lista richiami, dettaglio bottom sheet, sintesi Nora, dati mancanti, dati rilevati, audio firmato se disponibile, trascrizione, azioni `Richiama`, `Dettalo a Nora`, `Risolto`, `Ignora`.
+- Nessun PBX, nessun centralino, nessuna risposta telefonica Nora, nessuna registrazione audio server-side e nessuna modifica automatica a clienti/prenotazioni/eventi.
+
+Regola futura:
+
+- Il Registro Telefonate resta valore interno leggero. La priorita mobile e Nora Mobile piu superfici mobile-ready una alla volta, non telefonia cliente.
+- Se una funzione ha una superficie mobile pronta, Nora Mobile puo aprirla; se non esiste, Nora resta nella shell e guida il ristoratore.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

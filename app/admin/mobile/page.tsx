@@ -162,8 +162,8 @@ const modules: MobileModule[] = [
   },
   {
     title: "Richiami",
-    description: "Telefonate e prossime azioni",
-    href: "/admin/customers",
+    description: "Chiamate, note e prossime azioni",
+    href: "/admin/mobile/phone-calls",
     icon: <PhoneIcon />,
     avatarClassName: "bg-amber-100 text-amber-700",
   },

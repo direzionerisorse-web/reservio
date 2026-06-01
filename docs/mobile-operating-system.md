@@ -232,7 +232,7 @@ Esempi:
 - Prenotazioni -> `/admin/prenotazioni`;
 - Tavoli -> `/admin/tables/advanced-page`;
 - Cockpit / Oggi -> `/admin/cockpit-live`;
-- Richiami -> `/admin/phone-calls`;
+- Richiami -> `/admin/mobile/phone-calls`;
 - Eventi -> `/admin/events`;
 - HACCP -> `/admin/haccp`;
 - Inizio servizio -> `/admin/service/start`;
@@ -617,6 +617,38 @@ Il Registro Telefonate deve aiutare il ristoratore a gestire:
 - collegamento a cliente o prenotazione;
 - priorità;
 - azione successiva.
+
+## Richiami Mobile
+
+Step chiuso localmente: `N.mobile.phone-calls.light-surface.1`.
+
+Route mobile:
+
+- `/admin/mobile/phone-calls`.
+
+Decisione:
+
+- da telefono non si apre piu la pagina desktop del Registro Telefonate;
+- il Mobile Hub apre una superficie leggera chiamata `Richiami`;
+- Nora Mobile puo portare a questa superficie quando la destinazione e il registro telefonate;
+- la pagina mobile usa le API admin tenant-safe gia esistenti e non passa `restaurant_id` dal client;
+- il registro resta interno: non e centralino, non e PBX, non e risposta telefonica Nora.
+
+Cosa deve fare:
+
+- mostrare richiami da controllare, perse ed eventi in chip semplici;
+- cercare nome, numero o nota;
+- aprire il dettaglio in bottom sheet;
+- far richiamare con `tel:` quando il numero esiste;
+- mostrare sintesi, dati mancanti, dati rilevati e trascrizione;
+- permettere solo revisione prudente: risolto o ignorato con motivo dove serve;
+- mandare il ristoratore a Nora Mobile per dettare una nota o farsi guidare.
+
+Regola:
+
+- se una funzione mobile non e pronta, Nora resta nella shell mobile e guida il ristoratore;
+- se una superficie mobile-ready esiste, Nora puo aprirla;
+- non introdurre registrazione audio server-side o telefonia cliente senza step dedicato.
 
 ## Pagina pubblica prenotazione / preventivo
 
