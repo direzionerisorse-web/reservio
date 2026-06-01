@@ -181,8 +181,8 @@ export default function MobileHaccpPage() {
   }, [loadHaccp]);
 
   const summary = data.summary;
-  const temperatureItems = data.temperatureItems ?? [];
-  const cleaningItems = data.cleaningItems ?? [];
+  const temperatureItems = useMemo(() => data.temperatureItems ?? [], [data.temperatureItems]);
+  const cleaningItems = useMemo(() => data.cleaningItems ?? [], [data.cleaningItems]);
   const criticalCount = summary?.criticalCount ?? 0;
   const missingCount = summary?.missingCount ?? 0;
 
