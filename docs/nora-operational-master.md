@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `d8c3f37`
-- Ultimo commit reale noto: `d8c3f37 feat(mobile): add event inquiries surface`
+- Ultimo commit main noto al momento del passaggio: `82b26a5`
+- Ultimo commit reale noto: `82b26a5 feat(mobile): add haccp daily surface`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.haccp.surface.1`
+- Step corrente: `N.mobile.service.surface.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -302,8 +302,9 @@ Regola futura:
 
 ## Blocco HACCP Mobile / Controlli Del Giorno
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data chiusura locale: 2026-06-01.
+- Commit finale reale: `82b26a5 feat(mobile): add haccp daily surface`.
 
 Step chiuso:
 
@@ -322,6 +323,29 @@ Risultato operativo:
 Regola futura:
 
 - HACCP resta area regolata: Nora puo aiutare a capire priorita e cosa registrare, ma non dichiara chiusure o conformita se non esiste un salvataggio reale e verificabile.
+
+## Blocco Servizio Mobile / Apertura E Chiusura
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-01.
+
+Step chiuso:
+
+- `N.mobile.service.surface.1`
+
+Risultato operativo:
+
+- Aggiunta la superficie mobile-ready `/admin/mobile/service` per il quadro apertura/chiusura servizio.
+- Il Mobile Hub apre `Servizio` su `/admin/mobile/service`.
+- Nora Mobile traduce navigazioni verso `/admin/service/start`, `/admin/service/end`, `/admin/ops/briefing` e `/admin/ops/debrief` nella superficie mobile.
+- Aggiunta API admin server-side `/api/admin/mobile/service`, con tenant risolto da sessione e ristorante attivo.
+- Il client non invia `restaurant_id`.
+- La pagina mostra data operativa, KPI rapidi, turno registrato se presente, blocco apertura, blocco chiusura, issue operative, note servizio e link rapidi a Oggi, Tavoli, Sala live, HACCP e Nora.
+- La V1 non crea shift, non salva apertura, non salva chiusura e non scrive memoria: permette lettura operativa, passaggio a Nora Mobile e apertura dei flussi completi.
+
+Regola futura:
+
+- Apertura e chiusura restano azioni governate: Nora puo guidare la prossima mossa, ma non dichiara servizio aperto o chiuso se non esiste un salvataggio reale e verificabile.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

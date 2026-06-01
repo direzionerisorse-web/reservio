@@ -136,6 +136,21 @@ function ShieldIcon() {
   );
 }
 
+function ServiceIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-6 w-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+    >
+      <path d="M4 6h16M4 12h16M4 18h10" />
+      <path d="m16 17 2 2 3-4" />
+    </svg>
+  );
+}
+
 const modules: MobileModule[] = [
   {
     title: "Prenotazioni",
@@ -180,6 +195,14 @@ const modules: MobileModule[] = [
     href: "/admin/mobile/haccp",
     icon: <ShieldIcon />,
     avatarClassName: "bg-lime-100 text-lime-700",
+  },
+  {
+    title: "Servizio",
+    description: "Apertura, chiusura e consegne",
+    href: "/admin/mobile/service",
+    icon: <ServiceIcon />,
+    avatarClassName: "bg-cyan-100 text-cyan-700",
+    badge: "Turno",
   },
 ];
 

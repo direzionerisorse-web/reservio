@@ -235,8 +235,9 @@ Esempi:
 - Richiami -> `/admin/mobile/phone-calls`;
 - Eventi -> `/admin/mobile/events`;
 - HACCP -> `/admin/mobile/haccp`;
-- Inizio servizio -> `/admin/service/start`;
-- Fine servizio -> `/admin/service/end`;
+- Servizio -> `/admin/mobile/service`;
+- Inizio servizio -> `/admin/mobile/service`;
+- Fine servizio -> `/admin/mobile/service`;
 - Nora -> `/admin/mobile/nora`.
 
 ## Oggi Mobile / Prenotazioni Oggi
@@ -386,6 +387,37 @@ Regole:
 - la V1 non salva temperature, checklist, pulizie o invii reparto;
 - le scritture restano nella pagina HACCP completa o in futuri tool reali confermati;
 - Nora Mobile puo aiutare a decidere cosa controllare prima, ma non dichiara HACCP chiuso senza salvataggio reale.
+
+## Servizio Mobile / Apertura E Chiusura
+
+Stato: superficie mobile-ready V1 aggiunta.
+
+Route:
+
+- `/admin/mobile/service`.
+
+Obiettivo:
+
+permettere al ristoratore di controllare da telefono cosa manca prima dell'apertura e cosa resta prima della chiusura, senza comprimere i wizard desktop.
+
+Cosa mostra:
+
+- data operativa;
+- KPI rapidi su prenotazioni, coperti, tavoli occupati e cose da controllare;
+- blocco `Preparare apertura` con prossima mossa e issue operative;
+- blocco `Chiudere turno` con prossima mossa e issue operative;
+- eventuale turno gia registrato e note servizio;
+- link rapidi a Oggi, Tavoli, Sala live, HACCP e Nora Mobile;
+- apertura delle pagine complete di inizio/fine servizio quando serve salvare davvero.
+
+Regole:
+
+- la pagina legge una API admin server-side dedicata;
+- il client non invia mai `restaurant_id`;
+- il tenant viene risolto dalla sessione e dal ristorante attivo;
+- la V1 non crea shift, non salva apertura, non salva chiusura e non scrive memoria;
+- i salvataggi restano nei flussi completi `/admin/service/start` e `/admin/service/end` o in futuri tool reali confermati;
+- Nora Mobile puo guidare la prossima mossa, ma non dichiara servizio aperto o chiuso senza prova di salvataggio reale.
 
 ## Nora Mobile
 

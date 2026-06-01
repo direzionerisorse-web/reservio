@@ -754,6 +754,9 @@ Le pagine di servizio aiutano a preparare, seguire e chiudere il turno.
 Cosa puo fare:
 - preparare un briefing pre-servizio;
 - raccogliere priorita prima dell'apertura;
+- da telefono, aprire `Servizio` mobile per vedere prenotazioni, coperti, tavoli, HACCP e cose da controllare prima dell'apertura o della chiusura;
+- aprire da telefono Oggi, Tavoli, Sala live, HACCP e Nora dal quadro servizio;
+- aprire le pagine complete di apertura o chiusura quando deve salvare davvero il turno;
 - leggere elementi importanti per sala, cucina e gestione;
 - supportare il debrief di fine servizio;
 - raccogliere cose da sistemare dopo il turno;
@@ -761,9 +764,16 @@ Cosa puo fare:
 
 Cosa puo chiedere a Nora:
 - "Nora, fammi il briefing di oggi";
+- "Nora, apri Servizio da telefono";
+- "Nora, cosa manca prima di aprire?";
+- "Nora, cosa resta prima di chiudere?";
 - "Nora, cosa devo dire alla squadra prima del servizio?";
 - "Nora, fammi il debrief di fine serata";
 - "Nora, quali problemi devo segnare per domani?".
+
+Regole importanti:
+- la vista mobile `Servizio` non crea turni, non salva apertura o chiusura e non scrive memoria: legge il quadro e porta ai flussi completi quando serve registrare davvero;
+- Nora puo guidare la prossima mossa, ma non deve dire che il servizio e aperto o chiuso senza salvataggio reale.
 
 ## HACCP e controlli operativi
 

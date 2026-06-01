@@ -138,6 +138,7 @@ function getMobileSafeNavigateTarget(target: string) {
   if (cleanTarget === "/admin/mobile/live") return cleanTarget;
   if (cleanTarget === "/admin/mobile/events") return cleanTarget;
   if (cleanTarget === "/admin/mobile/haccp") return cleanTarget;
+  if (cleanTarget === "/admin/mobile/service") return cleanTarget;
   if (cleanTarget === "/admin/mobile/phone-calls") return cleanTarget;
   if (cleanTarget === "/admin/prenotazioni") return "/admin/mobile/today";
   if (cleanTarget === "/admin/reservations/oggi") return "/admin/mobile/today";
@@ -148,6 +149,18 @@ function getMobileSafeNavigateTarget(target: string) {
   }
   if (cleanTarget === "/admin/haccp" || cleanTarget.startsWith("/admin/haccp?")) {
     return "/admin/mobile/haccp";
+  }
+  if (
+    cleanTarget === "/admin/service/start" ||
+    cleanTarget.startsWith("/admin/service/start?") ||
+    cleanTarget === "/admin/service/end" ||
+    cleanTarget.startsWith("/admin/service/end?") ||
+    cleanTarget === "/admin/ops/briefing" ||
+    cleanTarget.startsWith("/admin/ops/briefing?") ||
+    cleanTarget === "/admin/ops/debrief" ||
+    cleanTarget.startsWith("/admin/ops/debrief?")
+  ) {
+    return "/admin/mobile/service";
   }
   if (cleanTarget === "/admin/phone-calls") return "/admin/mobile/phone-calls";
 

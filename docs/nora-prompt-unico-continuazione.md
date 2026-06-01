@@ -11,16 +11,32 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `d8c3f37`
-- Ultimo commit reale noto: `d8c3f37 feat(mobile): add event inquiries surface`
+- Ultimo commit main noto al passaggio: `82b26a5`
+- Ultimo commit reale noto: `82b26a5 feat(mobile): add haccp daily surface`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.haccp.surface.1`
+- Step corrente: `N.mobile.service.surface.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-01 - Servizio Mobile / Apertura E Chiusura
+
+- Step chiuso localmente: `N.mobile.service.surface.1`.
+- Nuova route mobile-ready `/admin/mobile/service`.
+- Nuova API admin `/api/admin/mobile/service`, tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto dalla sessione e dal ristorante attivo.
+- Il Mobile Hub manda `Servizio` alla nuova vista mobile.
+- Nora Mobile mappa `/admin/service/start`, `/admin/service/end`, `/admin/ops/briefing` e `/admin/ops/debrief` verso `/admin/mobile/service`.
+- La pagina mostra data operativa, KPI rapidi, apertura, chiusura, issue operative, note servizio e link a Oggi, Tavoli, Sala live, HACCP e Nora.
+- La V1 e prudente: non crea turni, non salva apertura, non salva chiusura e non scrive memoria.
+- Le scritture restano nei flussi completi `/admin/service/start` e `/admin/service/end` o in futuri tool reali confermati.
+
+Prossimo step prudente:
+
+- controlli mirati e poi valutare sidebar mobile oppure una prima azione confermata su una superficie mobile gia pronta.
 
 ### Aggiornamento 2026-06-01 - HACCP Mobile / Controlli Del Giorno
 
-- Step chiuso localmente: `N.mobile.haccp.surface.1`.
+- Step chiuso e pushato: `N.mobile.haccp.surface.1`.
+- Commit finale reale: `82b26a5 feat(mobile): add haccp daily surface`.
 - Nuova route mobile-ready `/admin/mobile/haccp`.
 - Nuova API admin `/api/admin/mobile/haccp`, tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto dalla sessione e dal ristorante attivo.
 - Il Mobile Hub manda `HACCP` alla nuova vista mobile, non alla pagina desktop.
