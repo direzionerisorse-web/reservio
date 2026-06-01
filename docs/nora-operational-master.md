@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `b3461d8`
-- Ultimo commit reale noto: `b3461d8 feat(mobile): add today reservations surface`
+- Ultimo commit main noto al momento del passaggio: `fd8bded`
+- Ultimo commit reale noto: `fd8bded feat(mobile): add quick tables surface`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.tables.quick-plan.1`
+- Step corrente: `N.mobile.cockpit.live.surface.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -230,8 +230,9 @@ Regola futura:
 
 ## Blocco Tavoli Mobile / Sala Rapida
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data chiusura locale: 2026-06-01.
+- Commit finale reale: `fd8bded feat(mobile): add quick tables surface`.
 
 Step chiuso:
 
@@ -250,6 +251,29 @@ Risultato operativo:
 Regola futura:
 
 - La planimetria desktop resta il posto delle modifiche avanzate. Da mobile si aggiungono prima superfici operative leggibili, poi eventuali azioni solo quando esistono tool reali, conferma e audit.
+
+## Blocco Sala Live Mobile / Priorita Servizio
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-01.
+
+Step chiuso:
+
+- `N.mobile.cockpit.live.surface.1`
+
+Risultato operativo:
+
+- Aggiunta la superficie mobile-ready `/admin/mobile/live` per le priorita vive del servizio.
+- Il Mobile Hub apre `Sala live` su `/admin/mobile/live`, non sul cockpit desktop.
+- Nora Mobile traduce navigazioni verso `/admin/cockpit-live` nella superficie mobile.
+- Aggiunta API admin server-side `/api/admin/mobile/live`, con tenant risolto da sessione e ristorante attivo.
+- Il client non invia `restaurant_id`.
+- La pagina mostra KPI rapidi, ricerca, filtri severita, card priorita, dettaglio bottom sheet, link a `Tavoli`/`Oggi` e prompt Nora.
+- La V1 non modifica tavoli, prenotazioni o clienti: serve per capire cosa guardare prima e passare alla superficie corretta.
+
+Regola futura:
+
+- Il cockpit desktop resta per analisi ampia. Da telefono si mostrano priorita azionabili, poche e leggibili, con Nora come supporto operativo e non come automazione silenziosa.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

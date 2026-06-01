@@ -154,8 +154,8 @@ const modules: MobileModule[] = [
   },
   {
     title: "Sala live",
-    description: "Situazione del servizio in corso",
-    href: "/admin/cockpit-live",
+    description: "Priorità e anomalie del servizio",
+    href: "/admin/mobile/live",
     icon: <PulseIcon />,
     avatarClassName: "bg-violet-100 text-violet-700",
     badge: "Live",

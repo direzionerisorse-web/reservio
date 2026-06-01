@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `b3461d8`
-- Ultimo commit reale noto: `b3461d8 feat(mobile): add today reservations surface`
-- Step corrente: `N.mobile.tables.quick-plan.1`
-- Stato step: superficie mobile Tavoli per sala rapida, API admin tenant-safe, nessuna modifica automatica
+- Ultimo commit main noto al passaggio: `fd8bded`
+- Ultimo commit reale noto: `fd8bded feat(mobile): add quick tables surface`
+- Step corrente: `N.mobile.cockpit.live.surface.1`
+- Stato step: superficie mobile Sala live per priorita servizio, API admin tenant-safe, nessuna modifica automatica
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,9 +30,31 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
-## Aggiornamento 2026-06-01 - Tavoli Mobile / Sala Rapida
+## Aggiornamento 2026-06-01 - Sala Live Mobile / Priorita Servizio
 
 - Stato: chiuso localmente, da controllare e pushare.
+- Step chiuso: `N.mobile.cockpit.live.surface.1`.
+- Nuova route: `app/admin/mobile/live/page.tsx`.
+- Nuova API: `app/api/admin/mobile/live/route.ts`.
+- Agganci: `app/admin/mobile/page.tsx` e `app/admin/mobile/nora/page.tsx`.
+
+Risultato:
+
+- WePAX Mobile ha ora una superficie dedicata alle priorita vive del servizio.
+- Il Mobile Hub manda `Sala live` a `/admin/mobile/live`.
+- Nora Mobile apre `/admin/mobile/live` quando il runtime punta al cockpit desktop.
+- L'API risolve il tenant server-side da sessione e ristorante attivo, senza `restaurant_id` dal client.
+- La pagina mostra KPI rapidi, ricerca, filtri severita, card priorita e dettaglio bottom sheet con link a `Tavoli`/`Oggi` e prompt Nora.
+- La V1 non salva modifiche: da telefono legge le priorita, apre la superficie corretta o porta a Nora per la prossima azione.
+
+Regola:
+
+- Il mobile live deve restare una lista di priorita leggibili, non una copia del cockpit desktop.
+
+## Aggiornamento 2026-06-01 - Tavoli Mobile / Sala Rapida
+
+- Stato: chiuso e pushato.
+- Commit finale reale: `fd8bded feat(mobile): add quick tables surface`.
 - Step chiuso: `N.mobile.tables.quick-plan.1`.
 - Nuova route: `app/admin/mobile/tables/page.tsx`.
 - Nuova API: `app/api/admin/mobile/tables/route.ts`.

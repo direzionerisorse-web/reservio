@@ -192,6 +192,26 @@ Regole importanti:
 
 ## Centro di controllo e live cockpit
 
+Il centro live serve a capire cosa richiede attenzione durante il servizio.
+
+Cosa puo fare il ristoratore:
+- da telefono, aprire `Sala live` mobile per vedere solo le priorita operative del momento;
+- vedere tavoli occupati troppo a lungo, tavoli da controllare, prenotazioni senza tavolo, conferme mancanti, note cliente e lista attesa;
+- filtrare le priorita tra urgente, da seguire e promemoria;
+- aprire il dettaglio mobile di una priorita e passare alla vista corretta, per esempio `Tavoli` o `Oggi`;
+- chiedere a Nora una prossima mossa prudente senza applicare modifiche automatiche.
+
+Cosa puo chiedere a Nora:
+- "Nora, apri Sala live da telefono";
+- "Nora, quali priorita ho adesso?";
+- "Nora, controlliamo questa priorita";
+- "Nora, cosa devo guardare prima durante il servizio?";
+
+Regole importanti:
+- la vista mobile `Sala live` non sostituisce il cockpit desktop completo;
+- non modifica tavoli, prenotazioni o clienti da sola;
+- le azioni sensibili restano da confermare nelle superfici governate o tramite tool reali di Nora.
+
 Il centro di controllo e la vista per capire cosa sta succedendo nel locale.
 
 Cosa puo fare:

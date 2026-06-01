@@ -11,16 +11,32 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `b3461d8`
-- Ultimo commit reale noto: `b3461d8 feat(mobile): add today reservations surface`
+- Ultimo commit main noto al passaggio: `fd8bded`
+- Ultimo commit reale noto: `fd8bded feat(mobile): add quick tables surface`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.tables.quick-plan.1`
+- Step corrente: `N.mobile.cockpit.live.surface.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-01 - Sala Live Mobile / Priorita Servizio
+
+- Step chiuso localmente: `N.mobile.cockpit.live.surface.1`.
+- Nuova route mobile-ready `/admin/mobile/live`.
+- Nuova API admin `/api/admin/mobile/live`, tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto dalla sessione e dal ristorante attivo.
+- Il Mobile Hub manda `Sala live` alla nuova vista mobile.
+- Nora Mobile mappa `/admin/cockpit-live` verso `/admin/mobile/live`.
+- La pagina mostra KPI rapidi, ricerca, filtri severita, card priorita, dettaglio bottom sheet, link a `Tavoli`/`Oggi` e prompt Nora.
+- Le priorita includono tavoli occupati troppo a lungo, tavoli bloccati, prenotazioni senza tavolo, conferme mancanti, note cliente e lista attesa.
+- La V1 e read-only: non modifica tavoli, prenotazioni o clienti.
+
+Prossimo step prudente:
+
+- controlli mirati e poi valutare Eventi mobile o azioni Nora confermate su sala/prenotazioni.
 
 ### Aggiornamento 2026-06-01 - Tavoli Mobile / Sala Rapida
 
-- Step chiuso localmente: `N.mobile.tables.quick-plan.1`.
+- Step chiuso e pushato: `N.mobile.tables.quick-plan.1`.
+- Commit finale reale: `fd8bded feat(mobile): add quick tables surface`.
 - Nuova route mobile-ready `/admin/mobile/tables`.
 - Nuova API admin `/api/admin/mobile/tables`, tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto dalla sessione e dal ristorante attivo.
 - Il Mobile Hub manda `Tavoli` alla nuova vista mobile.

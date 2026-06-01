@@ -231,7 +231,7 @@ Esempi:
 
 - Prenotazioni / Oggi -> `/admin/mobile/today`;
 - Tavoli -> `/admin/mobile/tables`;
-- Cockpit / Oggi -> `/admin/cockpit-live`;
+- Cockpit / Sala live -> `/admin/mobile/live`;
 - Richiami -> `/admin/mobile/phone-calls`;
 - Eventi -> `/admin/events`;
 - HACCP -> `/admin/haccp`;
@@ -297,6 +297,35 @@ Regole:
 - la V1 non sposta tavoli, non assegna prenotazioni e non libera tavoli;
 - le azioni rapide restano prudenti: aprire `Oggi` o passare a Nora Mobile con prompt operativo;
 - la planimetria desktop resta il posto corretto per modifiche visuali, drag/drop e gestione avanzata.
+
+## Sala Live Mobile / Priorita Servizio
+
+Stato: superficie mobile-ready V1 aggiunta.
+
+Route:
+
+- `/admin/mobile/live`.
+
+Obiettivo:
+
+dare al ristoratore una lista breve delle priorita vive del servizio, senza aprire il cockpit desktop.
+
+Cosa mostra:
+
+- riepilogo priorita aperte, urgenze, tavoli occupati, tavoli liberi e lista attesa;
+- ricerca per cliente, tavolo o nota;
+- filtri rapidi: tutto, urgente, da seguire, promemoria;
+- card priorita per tavoli occupati troppo a lungo, tavoli bloccati, prenotazioni senza tavolo, conferme mancanti, note cliente e lista attesa;
+- dettaglio bottom sheet con spiegazione operativa, severita, link alla superficie corretta e prompt Nora.
+
+Regole:
+
+- la pagina legge una API admin server-side dedicata;
+- il client non invia `restaurant_id`;
+- il tenant viene risolto dalla sessione e dal ristorante attivo;
+- la V1 non modifica tavoli, prenotazioni o clienti;
+- le azioni rapide aprono `Tavoli`, `Oggi` o Nora Mobile;
+- il cockpit desktop resta il posto per analisi ampia, pannelli e viste dense.
 
 ## Nora Mobile
 
