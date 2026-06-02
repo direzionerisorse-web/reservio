@@ -2,7 +2,7 @@
 
 Stato: canonico operativo
 Area: WePAX Mobile / Nora Mobile / Nora Desktop
-Ultimo aggiornamento: 2026-05-29
+Ultimo aggiornamento: 2026-06-02
 Repository: MasterPro-73/reservio
 Branch: main
 
@@ -215,6 +215,23 @@ Forma corretta:
 Regola:
 
 la navigazione mobile e un accesso operativo, non un secondo sistema desktop. Se una pagina non ha ancora superficie mobile-ready, non va aggiunta come scorciatoia finta.
+
+## Handoff Nora Mobile
+
+Stato: handoff prompt mobile V1 aggiunto.
+
+Obiettivo:
+
+quando una superficie mobile apre Nora con un prompt operativo, il prompt non deve viaggiare nella query string dell'URL.
+
+Regole:
+
+- le superfici mobile salvano il prompt operativo in `sessionStorage` del browser;
+- l'URL verso Nora Mobile contiene solo un id temporaneo di handoff;
+- Nora Mobile legge il prompt, lo porta nel campo input e pulisce l'URL;
+- il vecchio parametro `prompt` resta letto solo come fallback compatibile;
+- dati operativi come note cliente, telefono, email, riepiloghi chiamata o dati di servizio non devono diventare URL copiabili;
+- l'handoff non scrive DB, non invia messaggi, non crea memoria e non cambia tenant.
 
 ## Mobile Hub V0
 

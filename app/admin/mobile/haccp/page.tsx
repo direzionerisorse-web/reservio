@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { MobileQuickNav } from "../_components/MobileQuickNav";
+import { NoraMobilePromptLink } from "../_components/NoraMobilePromptLink";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 type ChecklistSummary = {
@@ -492,13 +493,14 @@ export default function MobileHaccpPage() {
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#DDE5E1] bg-white/96 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-3xl gap-2 overflow-x-auto">
-          <Link
-            href={`/admin/mobile/nora?prompt=${encodeURIComponent(buildNoraPrompt(data))}`}
+          <NoraMobilePromptLink
+            prompt={buildNoraPrompt(data)}
+            source="mobile-haccp"
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#155E63] px-4 py-3 text-sm font-bold text-white active:bg-[#104E52]"
           >
             <MessageCircle className="h-4 w-4" />
             Chiedi a Nora
-          </Link>
+          </NoraMobilePromptLink>
           <Link
             href={`/admin/haccp?date=${encodeURIComponent(date)}`}
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-2xl border border-[#DDE5E1] bg-white px-4 py-3 text-sm font-bold text-[#172026]"

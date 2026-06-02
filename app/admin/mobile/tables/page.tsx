@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { MobileQuickNav } from "../_components/MobileQuickNav";
+import { NoraMobilePromptLink } from "../_components/NoraMobilePromptLink";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 type MobileReservation = {
@@ -143,13 +144,14 @@ function buildNoraPrompt(table: MobileTable) {
 
 function NoraLink({ table }: { table: MobileTable }) {
   return (
-    <Link
-      href={`/admin/mobile/nora?prompt=${encodeURIComponent(buildNoraPrompt(table))}`}
+    <NoraMobilePromptLink
+      prompt={buildNoraPrompt(table)}
+      source="mobile-tables"
       className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#155E63] px-4 py-3 text-sm font-bold text-white active:bg-[#104E52]"
     >
       <MessageCircle className="h-4 w-4" />
       Nora
-    </Link>
+    </NoraMobilePromptLink>
   );
 }
 
@@ -383,11 +385,10 @@ export default function MobileTablesPage() {
         {filter === "unassigned" ? (
           unassigned.length ? (
             unassigned.map((reservation) => (
-              <Link
+              <NoraMobilePromptLink
                 key={reservation.id}
-                href={`/admin/mobile/nora?prompt=${encodeURIComponent(
-                  `Trova un tavolo per ${reservation.name}, ${reservation.pax} coperti alle ${reservation.time}. Prima controlla la sala e non salvare senza conferma.`,
-                )}`}
+                prompt={`Trova un tavolo per ${reservation.name}, ${reservation.pax} coperti alle ${reservation.time}. Prima controlla la sala e non salvare senza conferma.`}
+                source="mobile-tables-unassigned"
                 className="block rounded-3xl border border-[#E4DCF8] bg-[#FBF9FF] p-4 shadow-sm active:bg-white"
               >
                 <div className="flex items-start justify-between gap-3">
@@ -404,7 +405,7 @@ export default function MobileTablesPage() {
                   </div>
                   <ChevronRight className="h-5 w-5 shrink-0 text-[#A7B2AE]" />
                 </div>
-              </Link>
+              </NoraMobilePromptLink>
             ))
           ) : (
             <div className="rounded-3xl border border-[#DDE5E1] bg-white px-4 py-8 text-center">

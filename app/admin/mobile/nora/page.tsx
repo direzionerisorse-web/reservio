@@ -17,6 +17,7 @@ import {
 import { getTenantId } from "@/lib/ops/tenant";
 import { useRestaurantStore } from "@/lib/store";
 import { MobileQuickNav } from "../_components/MobileQuickNav";
+import { readNoraMobilePromptHandoff } from "../_components/NoraMobilePromptLink";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 import { useNoraMobileVoiceRuntime } from "./useNoraMobileVoiceRuntime";
 
@@ -305,13 +306,19 @@ export default function AdminMobileNoraPage() {
 
   useEffect(() => {
     if (initialPromptAppliedRef.current) return;
-    const prompt = new URLSearchParams(window.location.search)
-      .get("prompt")
-      ?.trim();
+    const params = new URLSearchParams(window.location.search);
+    const handoff = params.get("handoff")?.trim() || "";
+    const prompt =
+      readNoraMobilePromptHandoff(handoff) ||
+      params.get("prompt")?.trim() ||
+      "";
     if (!prompt) return;
 
     initialPromptAppliedRef.current = true;
     setInput(prompt.slice(0, 600));
+    if (handoff) {
+      window.history.replaceState(null, "", "/admin/mobile/nora");
+    }
     requestAnimationFrame(() => {
       inputRef.current?.focus();
     });

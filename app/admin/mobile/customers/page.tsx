@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { MobileQuickNav } from "../_components/MobileQuickNav";
+import { NoraMobilePromptLink } from "../_components/NoraMobilePromptLink";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 type MobileCustomerReservation = {
@@ -122,10 +123,6 @@ function buildNoraPrompt(item: MobileCustomer) {
   ]
     .filter(Boolean)
     .join(" ");
-}
-
-function noraHref(item: MobileCustomer) {
-  return `/admin/mobile/nora?prompt=${encodeURIComponent(buildNoraPrompt(item))}`;
 }
 
 export default function MobileCustomersPage() {
@@ -500,13 +497,14 @@ export default function MobileCustomersPage() {
                     Email
                   </a>
                 ) : null}
-                <Link
-                  href={noraHref(selected)}
+                <NoraMobilePromptLink
+                  prompt={buildNoraPrompt(selected)}
+                  source="mobile-customers"
                   className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#155E63] px-4 py-3 text-sm font-bold text-white active:bg-[#104E52]"
                 >
                   <MessageCircle className="h-4 w-4" />
                   Nora
-                </Link>
+                </NoraMobilePromptLink>
                 <Link
                   href={`/admin/customers?customerId=${encodeURIComponent(selected.id)}`}
                   className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#172026] px-4 py-3 text-sm font-bold text-white"

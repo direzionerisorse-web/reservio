@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { MobileQuickNav } from "../_components/MobileQuickNav";
+import { NoraMobilePromptLink } from "../_components/NoraMobilePromptLink";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 type InquiryStatus = "new" | "contacted" | "confirmed" | "cancelled" | "closed";
@@ -497,13 +498,14 @@ export default function MobileEventsPage() {
                     Email
                   </a>
                 ) : null}
-                <Link
-                  href={`/admin/mobile/nora?prompt=${encodeURIComponent(buildNoraPrompt(selected))}`}
+                <NoraMobilePromptLink
+                  prompt={buildNoraPrompt(selected)}
+                  source="mobile-events"
                   className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#155E63] px-4 py-3 text-sm font-bold text-white active:bg-[#104E52]"
                 >
                   <MessageCircle className="h-4 w-4" />
                   Nora
-                </Link>
+                </NoraMobilePromptLink>
               </div>
             </div>
           </section>

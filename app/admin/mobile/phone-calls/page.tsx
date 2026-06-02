@@ -27,6 +27,7 @@ import type {
   PhoneCallReviewStatus,
 } from "@/types/phone-call";
 import { MobileQuickNav } from "../_components/MobileQuickNav";
+import { NoraMobilePromptLink } from "../_components/NoraMobilePromptLink";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 type PhoneCallItem = PhoneCallAudit & {
@@ -325,13 +326,14 @@ export default function MobilePhoneCallsPage() {
             <strong className="block text-lg text-violet-700">{counts.events}</strong>
             <span className="text-xs text-[#6B7A80]">eventi</span>
           </span>
-          <Link
-            href="/admin/mobile/nora?prompt=Devo%20registrare%20una%20nota%20vocale%20operativa"
+          <NoraMobilePromptLink
+            prompt="Devo registrare una nota vocale operativa."
+            source="mobile-phone-calls-note"
             className="ml-auto flex shrink-0 items-center gap-2 rounded-2xl bg-[#155E63] px-4 py-2 text-sm font-bold text-white shadow-sm"
           >
             <Mic className="h-4 w-4" />
             Nota a Nora
-          </Link>
+          </NoraMobilePromptLink>
         </div>
 
         <label className="mt-3 flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 text-[#6B7A80] shadow-sm">
@@ -503,13 +505,14 @@ export default function MobilePhoneCallsPage() {
                     <PhoneCall className="h-5 w-5" />
                     Richiama
                   </a>
-                  <Link
-                    href={`/admin/mobile/nora?prompt=${encodeURIComponent(`Aiutami a gestire questo richiamo: ${selected.transcript_summary || phoneIntentLabel(selected.detected_intent)}`)}`}
+                  <NoraMobilePromptLink
+                    prompt={`Aiutami a gestire questo richiamo: ${selected.transcript_summary || phoneIntentLabel(selected.detected_intent)}`}
+                    source="mobile-phone-calls-detail"
                     className="flex items-center justify-center gap-2 rounded-2xl border border-[#DDE3E7] bg-white px-4 py-3 text-base font-bold text-[#172026]"
                   >
                     <Mic className="h-5 w-5" />
                     Dettalo a Nora
-                  </Link>
+                  </NoraMobilePromptLink>
                 </div>
               </section>
 

@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `51c55ab`
-- Ultimo commit reale noto: `51c55ab feat(mobile): add shared navigation shell`
-- Step corrente: `N.mobile.customers.essential-surface.1`
-- Stato step: Clienti mobile essenziale in corso, lettura tenant-safe e nessuna scrittura automatica
+- Ultimo commit main noto al passaggio: `2003e50`
+- Ultimo commit reale noto: `2003e50 feat(mobile): add customers surface`
+- Step corrente: `N.mobile.nora-prompt-handoff.1`
+- Stato step: handoff sicuro prompt Nora Mobile in corso, nessuna scrittura automatica
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,11 +30,28 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
+## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.nora-prompt-handoff.1`.
+
+Risultato atteso:
+
+- Le superfici mobile non mandano piu prompt operativi a Nora dentro query string.
+- Il prompt viene salvato temporaneamente in `sessionStorage` e recuperato da Nora Mobile tramite id handoff.
+- Nora Mobile pulisce l'URL dopo la lettura.
+- Il vecchio `?prompt=` resta solo fallback compatibile.
+
+Regola:
+
+- L'handoff non scrive DB, non salva memoria, non invia messaggi, non cambia tenant e non rende copiabili dati operativi in URL.
+
 ## Aggiornamento 2026-06-02 - Clienti Mobile / Rubrica Essenziale
 
-- Stato: in corso localmente.
-- Step corrente: `N.mobile.customers.essential-surface.1`.
-- Nuova superficie prevista: `/admin/mobile/customers`.
+- Stato: chiuso e pushato.
+- Commit finale reale: `2003e50 feat(mobile): add customers surface`.
+- Step chiuso: `N.mobile.customers.essential-surface.1`.
+- Nuova superficie: `/admin/mobile/customers`.
 
 Risultato atteso:
 

@@ -11,16 +11,30 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `51c55ab`
-- Ultimo commit reale noto: `51c55ab feat(mobile): add shared navigation shell`
+- Ultimo commit main noto al passaggio: `2003e50`
+- Ultimo commit reale noto: `2003e50 feat(mobile): add customers surface`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.customers.essential-surface.1`
+- Step corrente: `N.mobile.nora-prompt-handoff.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
+
+- Step chiuso localmente, da controllare e pushare: `N.mobile.nora-prompt-handoff.1`.
+- Obiettivo: sostituire i prompt operativi in query string verso Nora Mobile con handoff temporaneo in `sessionStorage`.
+- L'URL verso Nora deve contenere solo un id temporaneo, non dati cliente, note, telefono, email, riepiloghi chiamata o dettagli servizio.
+- Nora Mobile legge il prompt dal browser, lo porta nel campo input e pulisce l'URL.
+- Il vecchio parametro `prompt` resta fallback compatibile, non percorso primario.
+- Nessuna scrittura DB, nessuna memoria, nessun invio messaggi e nessun cambio tenant.
+
+Prossimo step prudente:
+
+- controlli mirati su tutte le superfici mobile che aprono Nora.
 
 ### Aggiornamento 2026-06-02 - Clienti Mobile / Rubrica Essenziale
 
-- Step corrente: `N.mobile.customers.essential-surface.1`.
+- Step chiuso e pushato: `N.mobile.customers.essential-surface.1`.
+- Commit finale reale: `2003e50 feat(mobile): add customers surface`.
 - Obiettivo: aggiungere una superficie mobile-ready per Clienti, con ricerca, contatti, note e storico essenziale leggibili da telefono.
 - La V1 deve restare read-only sui dati cliente: nessuna creazione, modifica, cancellazione, invio messaggi o memoria salvata automaticamente.
 - API admin mobile tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto server-side.

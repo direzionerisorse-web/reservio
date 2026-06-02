@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `51c55ab`
-- Ultimo commit reale noto: `51c55ab feat(mobile): add shared navigation shell`
+- Ultimo commit main noto al momento del passaggio: `2003e50`
+- Ultimo commit reale noto: `2003e50 feat(mobile): add customers surface`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.customers.essential-surface.1`
+- Step corrente: `N.mobile.nora-prompt-handoff.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -372,8 +372,9 @@ Regola futura:
 
 ## Blocco Clienti Mobile / Rubrica Essenziale
 
-- Stato: in corso localmente.
+- Stato: chiuso e pushato.
 - Data apertura locale: 2026-06-02.
+- Commit finale reale: `2003e50 feat(mobile): add customers surface`.
 
 Step corrente:
 
@@ -391,6 +392,28 @@ Regole:
 - Il client non deve inviare `restaurant_id`.
 - Nessuna creazione, modifica o cancellazione clienti nella V1.
 - Nora puo preparare un promemoria operativo sul cliente, ma non inventa preferenze o storico.
+
+## Blocco Nora Mobile / Prompt Handoff Sicuro
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data apertura locale: 2026-06-02.
+
+Step corrente:
+
+- `N.mobile.nora-prompt-handoff.1`
+
+Obiettivo operativo:
+
+- Eliminare i prompt operativi in chiaro dagli URL `admin/mobile/nora`.
+- Usare handoff temporaneo in `sessionStorage` per passare da superfici mobile a Nora Mobile.
+- Mantenere fallback compatibile per vecchi link `?prompt=`.
+
+Regole:
+
+- L'handoff non scrive DB, non salva memoria, non invia messaggi e non cambia tenant.
+- L'URL verso Nora deve contenere al massimo un id temporaneo.
+- Nora Mobile legge il prompt, lo mette nel campo input e pulisce l'URL.
+- Dati cliente, note, telefono, email, riepiloghi chiamata e dati di servizio non devono restare in query string.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

@@ -279,6 +279,7 @@ Regole importanti:
 - la vista Clienti mobile V1 legge dati e apre canali di contatto manuali, non crea e non modifica clienti;
 - WhatsApp ed email restano aperture manuali del canale: WePAX non dichiara messaggi inviati se non esiste un invio reale;
 - i prompt verso Nora da Clienti mobile devono restare minimali e non portare note, email o telefono completi in URL;
+- dalle superfici mobile, i prompt operativi verso Nora passano con handoff temporaneo del browser e non devono restare copiabili nella barra indirizzi;
 - Nora non deve inventare ricordi cliente;
 - se una memoria non esiste o non e pertinente, deve restare prudente.
 

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { MobileQuickNav } from "../_components/MobileQuickNav";
+import { NoraMobilePromptLink } from "../_components/NoraMobilePromptLink";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 type ServiceSummary = {
@@ -121,11 +122,6 @@ function buildNoraPrompt(kind: "opening" | "closing", data: MobileServiceRespons
     .join(" ");
 }
 
-function noraHref(prompt: string) {
-  const params = new URLSearchParams({ prompt });
-  return `/admin/mobile/nora?${params.toString()}`;
-}
-
 function toneForIssues(count: number) {
   if (count > 0) return "border-amber-200 bg-amber-50 text-amber-950";
   return "border-emerald-200 bg-emerald-50 text-emerald-950";
@@ -197,13 +193,14 @@ function ServiceActionCard({
           <ClipboardCheck className="h-4 w-4" />
           {cta}
         </Link>
-        <Link
-          href={noraHref(buildNoraPrompt(kind, data))}
+        <NoraMobilePromptLink
+          prompt={buildNoraPrompt(kind, data)}
+          source="mobile-service"
           className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-current/20 bg-white/65 px-3 text-sm font-black active:bg-white"
         >
           <MessageCircle className="h-4 w-4" />
           Nora
-        </Link>
+        </NoraMobilePromptLink>
       </div>
     </article>
   );
@@ -418,13 +415,14 @@ export default function MobileServicePage() {
 
       <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-3xl border-t border-[#DDE5E1] bg-white/96 px-4 py-3 shadow-2xl shadow-black/20 backdrop-blur">
         <div className="grid grid-cols-3 gap-2">
-          <Link
-            href={noraHref(buildNoraPrompt("opening", data))}
+          <NoraMobilePromptLink
+            prompt={buildNoraPrompt("opening", data)}
+            source="mobile-service"
             className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#E2FBF4] px-3 text-sm font-black text-[#155E63] active:bg-[#D6F6ED]"
           >
             <MessageCircle className="h-4 w-4" />
             Nora
-          </Link>
+          </NoraMobilePromptLink>
           <Link
             href={`/admin/service/start?date=${encodeURIComponent(date)}`}
             className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#071012] px-3 text-sm font-black text-white active:bg-[#122024]"

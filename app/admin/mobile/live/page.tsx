@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { MobileQuickNav } from "../_components/MobileQuickNav";
+import { NoraMobilePromptLink } from "../_components/NoraMobilePromptLink";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 type LivePriority = {
@@ -376,13 +377,14 @@ export default function MobileLivePage() {
                 >
                   {selected.actionLabel}
                 </Link>
-                <Link
-                  href={`/admin/mobile/nora?prompt=${encodeURIComponent(selected.noraPrompt)}`}
+                <NoraMobilePromptLink
+                  prompt={selected.noraPrompt}
+                  source="mobile-live"
                   className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#155E63] px-4 py-3 text-sm font-bold text-white active:bg-[#104E52]"
                 >
                   <MessageCircle className="h-4 w-4" />
                   Nora
-                </Link>
+                </NoraMobilePromptLink>
               </div>
             </div>
           </section>
