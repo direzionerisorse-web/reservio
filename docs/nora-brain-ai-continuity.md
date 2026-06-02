@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `8ba82f6`
-- Ultimo commit reale noto: `8ba82f6 feat(mobile): confirm phone call review actions`
-- Step corrente: `N.mobile.today.checkin-action.1`
-- Stato step: check-in arrivi da Oggi mobile chiuso localmente, da controllare e pushare
+- Ultimo commit main noto al passaggio: `2b1af23`
+- Ultimo commit reale noto: `2b1af23 feat(mobile): add today arrival check-in action`
+- Step corrente: `N.mobile.tables.fully-seated-action.1`
+- Stato step: tutti seduti da Tavoli mobile chiuso localmente, da controllare e pushare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -49,8 +49,9 @@ Regola:
 
 ## Aggiornamento 2026-06-02 - Oggi Mobile / Check-In Arrivi
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.today.checkin-action.1`.
+- Stato: chiuso e pushato.
+- Commit finale reale: `2b1af23 feat(mobile): add today arrival check-in action`.
+- Step chiuso: `N.mobile.today.checkin-action.1`.
 
 Risultato:
 
@@ -64,6 +65,25 @@ Risultato:
 Regola:
 
 - Le azioni mobile devono restare confermate, tenant-first e fail-closed. Se ruolo, data o prenotazione non sono verificabili, non si scrive.
+
+## Aggiornamento 2026-06-02 - Tavoli Mobile / Tutti Seduti
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.tables.fully-seated-action.1`.
+
+Risultato:
+
+- Tavoli mobile aggiunge l'azione reale `Tutti seduti` / `Togli tutti seduti`.
+- La scrittura passa da una route admin mobile dedicata e tenant-safe.
+- Il client non passa `restaurant_id`; il ristorante viene risolto dalla sessione e dal ristorante attivo.
+- La route modifica solo `fully_seated`, `fully_seated_at` e `updated_at` sul tavolo del tenant attivo.
+- La route registra evento tavolo `fully_seated_on` o `fully_seated_off`.
+- Se il tavolo risulta libero o non attivo e senza prenotazione collegata, non forza il segnale.
+- La UI usa pannello di conferma mobile prima della scrittura.
+
+Regola:
+
+- Tavoli mobile deve procedere per segnali interni piccoli e reversibili prima di portare azioni piu pesanti come checkout, spostamenti o assegnazioni.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

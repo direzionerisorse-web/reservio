@@ -126,6 +126,7 @@ Cosa puo fare il ristoratore:
 - filtrare da telefono per area, tavoli liberi, occupati o da controllare;
 - aprire il dettaglio mobile di un tavolo e leggere stato, capienza, cliente collegato, note e suggerimento Nora;
 - vedere un riepilogo operativo con tavoli occupati, prenotati, indisponibili e prenotazioni ancora senza tavolo;
+- da telefono, segnare o togliere il segnale `Tutti seduti` su un tavolo dopo conferma esplicita;
 - assegnare prenotazioni ai tavoli;
 - capire tavoli liberi, occupati o da controllare;
 - ragionare su unione tavoli, capienza e area giusta;
@@ -153,6 +154,7 @@ Cosa puo chiedere a Nora:
 
 Regole importanti:
 - Nora legge prenotazioni e tavoli reali del locale;
+- la vista mobile `Tavoli` puo aggiornare il segnale `Tutti seduti` solo con conferma del ristoratore;
 - la vista mobile `Tavoli` non sposta, assegna o libera tavoli da sola: serve a leggere la sala e passare a Nora o alle pagine governate per azioni da confermare;
 - puo preparare una proposta di assegnazione tavoli per le prenotazioni di oggi senza tavolo;
 - se il ristoratore conferma la proposta, Nora aggiorna davvero prenotazione e tavolo quando i dati non sono cambiati nel frattempo;

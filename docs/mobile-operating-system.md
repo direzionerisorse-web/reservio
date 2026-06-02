@@ -235,7 +235,7 @@ Regole:
 
 ## Azioni Di Revisione Mobile
 
-Stato: prime azioni mobile confermate aggiunte su Richiami e Oggi.
+Stato: prime azioni mobile confermate aggiunte su Richiami, Oggi e Tavoli.
 
 Regole:
 
@@ -244,6 +244,7 @@ Regole:
 - `Risolto` su Richiami senza collegamenti richiede nota esito;
 - `Ignora` su Richiami richiede motivo obbligatorio;
 - `Segna arrivata` su Oggi richiede conferma mobile prima di registrare l'arrivo;
+- `Tutti seduti` su Tavoli richiede conferma mobile prima di aggiornare il segnale sala;
 - le scritture restano su API admin tenant-safe e auditabili;
 - nessuna azione mobile crea automaticamente clienti, prenotazioni, eventi o messaggi.
 
@@ -352,6 +353,8 @@ Regole:
 - la pagina legge una API admin server-side dedicata;
 - il client non invia `restaurant_id`;
 - il tenant viene risolto dalla sessione e dal ristorante attivo;
+- `Tutti seduti` registra solo `fully_seated` e `fully_seated_at` dopo conferma esplicita;
+- se il tavolo risulta libero/non attivo e senza prenotazione collegata, il segnale non viene forzato;
 - la V1 non sposta tavoli, non assegna prenotazioni e non libera tavoli;
 - le azioni rapide restano prudenti: aprire `Oggi` o passare a Nora Mobile con prompt operativo;
 - la planimetria desktop resta il posto corretto per modifiche visuali, drag/drop e gestione avanzata.

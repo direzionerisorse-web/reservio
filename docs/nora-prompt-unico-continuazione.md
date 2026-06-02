@@ -11,11 +11,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `8ba82f6`
-- Ultimo commit reale noto: `8ba82f6 feat(mobile): confirm phone call review actions`
+- Ultimo commit main noto al passaggio: `2b1af23`
+- Ultimo commit reale noto: `2b1af23 feat(mobile): add today arrival check-in action`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.today.checkin-action.1`
+- Step corrente: `N.mobile.tables.fully-seated-action.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
@@ -30,7 +30,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 ### Aggiornamento 2026-06-02 - Oggi Mobile / Check-In Arrivi
 
-- Step chiuso localmente, da controllare e pushare: `N.mobile.today.checkin-action.1`.
+- Step chiuso e pushato: `N.mobile.today.checkin-action.1`.
+- Commit finale reale: `2b1af23 feat(mobile): add today arrival check-in action`.
 - La vista mobile `Oggi` aggiunge l'azione reale `Segna arrivata`.
 - L'azione usa una route admin mobile dedicata, tenant-safe: il client non passa `restaurant_id`.
 - La route accetta solo prenotazioni del ristorante attivo, del giorno corrente in `Europe/Rome`, non annullate, non completate e non in lista attesa.
@@ -38,9 +39,19 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - La UI usa pannello di conferma mobile prima della scrittura.
 - Per ora l'azione e riservata a `owner`, `admin` e `manager`.
 
+### Aggiornamento 2026-06-02 - Tavoli Mobile / Tutti Seduti
+
+- Step chiuso localmente, da controllare e pushare: `N.mobile.tables.fully-seated-action.1`.
+- La vista mobile `Tavoli` aggiunge l'azione reale `Tutti seduti` / `Togli tutti seduti`.
+- L'azione usa una route admin mobile dedicata, tenant-safe: il client non passa `restaurant_id`.
+- La scrittura modifica solo `fully_seated`, `fully_seated_at` e `updated_at` sul tavolo del ristorante attivo.
+- La route registra evento `fully_seated_on` o `fully_seated_off` su `table_events`.
+- Se il tavolo risulta libero/non attivo e senza prenotazione collegata, non forza il segnale e chiede controllo sala.
+- Nessuna assegnazione tavolo, checkout, prenotazione, cliente o messaggio viene modificato.
+
 Prossimo step prudente:
 
-- controlli mirati su Oggi mobile e route check-in; poi valutare azioni confermate su Tavoli/Sala o sidebar mobile se serve.
+- controlli mirati su Tavoli mobile e route fully seated; poi valutare prossima azione piccola su Sala/Tavoli o polish sidebar mobile.
 
 ### Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

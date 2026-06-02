@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `8ba82f6`
-- Ultimo commit reale noto: `8ba82f6 feat(mobile): confirm phone call review actions`
+- Ultimo commit main noto al momento del passaggio: `2b1af23`
+- Ultimo commit reale noto: `2b1af23 feat(mobile): add today arrival check-in action`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.today.checkin-action.1`
+- Step corrente: `N.mobile.tables.fully-seated-action.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -180,10 +180,11 @@ Regola futura:
 
 ## Blocco Oggi Mobile / Check-In Arrivi
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data chiusura locale: 2026-06-02.
+- Commit finale reale: `2b1af23 feat(mobile): add today arrival check-in action`.
 
-Step corrente:
+Step chiuso:
 
 - `N.mobile.today.checkin-action.1`
 
@@ -199,6 +200,29 @@ Risultato operativo:
 Regola futura:
 
 - Le prime azioni mobile devono restare piccole ma reali: una modifica alla volta, conferma chiara, tenant server-side, nessun dato tecnico nel client e fail-closed se prenotazione, ruolo o giorno non sono verificabili.
+
+## Blocco Tavoli Mobile / Tutti Seduti
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-02.
+
+Step corrente:
+
+- `N.mobile.tables.fully-seated-action.1`
+
+Risultato operativo:
+
+- Aggiunta azione reale `Tutti seduti` / `Togli tutti seduti` nella vista mobile `/admin/mobile/tables`.
+- L'azione usa una route admin mobile dedicata e tenant-safe: il client non invia `restaurant_id`, il ristorante viene risolto server-side.
+- La scrittura modifica solo `table_occupancy.fully_seated`, `fully_seated_at` e `updated_at`.
+- La route registra evento su `table_events` con `fully_seated_on` o `fully_seated_off`.
+- Se il tavolo risulta libero o non attivo e senza prenotazione collegata, l'azione fallisce chiusa e chiede controllo sala.
+- La UI mobile usa un pannello di conferma leggibile prima della scrittura.
+- Nessuna assegnazione tavolo, checkout, modifica prenotazione, cliente o messaggio viene eseguita da questa azione.
+
+Regola futura:
+
+- Su Tavoli mobile continuare con azioni piccole e reversibili prima di assegnazioni o checkout: segnali sala interni, conferma UI, audit e tenant server-side.
 
 ## Blocco Richiami Mobile / Registro Telefonate Leggero
 

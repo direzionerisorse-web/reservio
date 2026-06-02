@@ -79,6 +79,22 @@ type TablesResponse = {
   error?: string;
 };
 
+type FullySeatedResponse = {
+  ok: boolean;
+  item?: {
+    id: string;
+    statusLabel: string;
+    fullySeated: boolean;
+    fullySeatedAt: string;
+  };
+  error?: string;
+};
+
+type FullySeatedTarget = {
+  table: MobileTable;
+  fullySeated: boolean;
+};
+
 type QuickFilter = "all" | "free" | "occupied" | "attention" | "unassigned";
 
 const quickFilters: Array<{ id: QuickFilter; label: string }> = [
@@ -129,6 +145,14 @@ function mainSignal(table: MobileTable) {
   return table.reservation?.name || table.statusLabel;
 }
 
+function canToggleFullySeated(table: MobileTable) {
+  return (
+    table.fullySeated ||
+    table.status === "occupied" ||
+    Boolean(table.reservation)
+  );
+}
+
 function buildNoraPrompt(table: MobileTable) {
   const parts = [
     `Controlliamo ${tableTitle(table)}`,
@@ -168,6 +192,10 @@ export default function MobileTablesPage() {
   const [filter, setFilter] = useState<QuickFilter>("all");
   const [selectedArea, setSelectedArea] = useState("all");
   const [selectedTable, setSelectedTable] = useState<MobileTable | null>(null);
+  const [fullySeatedTarget, setFullySeatedTarget] =
+    useState<FullySeatedTarget | null>(null);
+  const [updatingFullySeated, setUpdatingFullySeated] = useState(false);
+  const [fullySeatedError, setFullySeatedError] = useState<string | null>(null);
 
   const loadTables = useCallback(async () => {
     setLoading(true);
@@ -183,7 +211,8 @@ export default function MobileTablesPage() {
         throw new Error(data.error || "Sala non disponibile.");
       }
 
-      setTables(Array.isArray(data.tables) ? data.tables : []);
+      const nextTables = Array.isArray(data.tables) ? data.tables : [];
+      setTables(nextTables);
       setAreas(Array.isArray(data.areas) ? data.areas : []);
       setUnassigned(
         Array.isArray(data.unassignedReservations)
@@ -192,6 +221,11 @@ export default function MobileTablesPage() {
       );
       setSummary(data.summary || null);
       setIssues(Array.isArray(data.issues) ? data.issues : []);
+      setSelectedTable((current) =>
+        current
+          ? nextTables.find((table) => table.id === current.id) ?? current
+          : current,
+      );
     } catch (err) {
       setTables([]);
       setAreas([]);
@@ -207,6 +241,73 @@ export default function MobileTablesPage() {
   useEffect(() => {
     void loadTables();
   }, [loadTables]);
+
+  const openFullySeatedConfirm = useCallback(
+    (table: MobileTable, fullySeated: boolean) => {
+      setFullySeatedError(null);
+      setFullySeatedTarget({ table, fullySeated });
+    },
+    [],
+  );
+
+  const submitFullySeated = useCallback(async () => {
+    if (!fullySeatedTarget) return;
+
+    setUpdatingFullySeated(true);
+    setFullySeatedError(null);
+
+    try {
+      const response = await fetch(
+        `/api/admin/mobile/tables/${encodeURIComponent(
+          fullySeatedTarget.table.id,
+        )}/fully-seated`,
+        {
+          method: "PATCH",
+          cache: "no-store",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            fullySeated: fullySeatedTarget.fullySeated,
+          }),
+        },
+      );
+      const data = (await response.json()) as FullySeatedResponse;
+
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || "Tavolo non aggiornato.");
+      }
+
+      const fullySeated = data.item?.fullySeated ?? fullySeatedTarget.fullySeated;
+      const fullySeatedAt = data.item?.fullySeatedAt || "";
+      setTables((current) =>
+        current.map((table) =>
+          table.id === fullySeatedTarget.table.id
+            ? {
+                ...table,
+                fullySeated,
+                fullySeatedAt,
+              }
+            : table,
+        ),
+      );
+      setSelectedTable((current) =>
+        current?.id === fullySeatedTarget.table.id
+          ? {
+              ...current,
+              fullySeated,
+              fullySeatedAt,
+            }
+          : current,
+      );
+      setFullySeatedTarget(null);
+      await loadTables();
+    } catch (err) {
+      setFullySeatedError(
+        err instanceof Error ? err.message : "Tavolo non aggiornato.",
+      );
+    } finally {
+      setUpdatingFullySeated(false);
+    }
+  }, [fullySeatedTarget, loadTables]);
 
   const filteredTables = useMemo(() => {
     const query = normalizeSearch(search);
@@ -538,6 +639,40 @@ export default function MobileTablesPage() {
                 </div>
               </div>
 
+              <div className="rounded-3xl border border-[#DDE5E1] bg-white p-4">
+                <h3 className="text-sm font-black uppercase tracking-[0.14em] text-[#66736E]">
+                  Cosa fare ora
+                </h3>
+                <div className="mt-3 grid gap-2">
+                  {canToggleFullySeated(selectedTable) ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openFullySeatedConfirm(
+                          selectedTable,
+                          !selectedTable.fullySeated,
+                        )
+                      }
+                      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-black ${
+                        selectedTable.fullySeated
+                          ? "border border-[#DDE5E1] bg-white text-[#172026]"
+                          : "bg-[#155E63] text-white active:bg-[#104E52]"
+                      }`}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      {selectedTable.fullySeated
+                        ? "Togli tutti seduti"
+                        : "Tutti seduti"}
+                    </button>
+                  ) : (
+                    <div className="rounded-2xl border border-[#DDE5E1] bg-[#F6F8F7] px-4 py-3 text-sm font-bold text-[#66736E]">
+                      Prima controlla o occupa il tavolo dalla sala.
+                    </div>
+                  )}
+                  <NoraLink table={selectedTable} />
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-2xl border border-[#DDE5E1] p-3">
                   <Users className="h-5 w-5 text-[#155E63]" />
@@ -634,8 +769,83 @@ export default function MobileTablesPage() {
                 >
                   Oggi
                 </Link>
+                {canToggleFullySeated(selectedTable) ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openFullySeatedConfirm(
+                        selectedTable,
+                        !selectedTable.fullySeated,
+                      )
+                    }
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#155E63] px-4 py-3 text-sm font-bold text-white active:bg-[#104E52]"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {selectedTable.fullySeated ? "Togli" : "Seduti"}
+                  </button>
+                ) : null}
                 <NoraLink table={selectedTable} />
               </div>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {fullySeatedTarget ? (
+        <div className="fixed inset-0 z-[70] flex items-end bg-black/45">
+          <section className="w-full rounded-t-[2rem] bg-white px-4 pb-5 pt-4 shadow-2xl">
+            <div className="mx-auto h-1.5 w-12 rounded-full bg-[#DDE5E1]" />
+            <div className="mt-5 flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E9F7F2] text-[#155E63]">
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-xl font-black text-[#172026]">
+                  {fullySeatedTarget.fullySeated
+                    ? "Segnare tutti seduti?"
+                    : "Togliere tutti seduti?"}
+                </h2>
+                <p className="mt-2 text-sm font-semibold leading-6 text-[#52615B]">
+                  Aggiorno {tableTitle(fullySeatedTarget.table)}
+                  {fullySeatedTarget.table.reservation
+                    ? `, ${fullySeatedTarget.table.reservation.name}`
+                    : ""}
+                  . Non assegno tavoli, non cambio prenotazioni e non invio
+                  messaggi.
+                </p>
+              </div>
+            </div>
+
+            {fullySeatedError ? (
+              <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-900">
+                {fullySeatedError}
+              </div>
+            ) : null}
+
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (updatingFullySeated) return;
+                  setFullySeatedTarget(null);
+                  setFullySeatedError(null);
+                }}
+                className="min-h-12 flex-1 rounded-2xl border border-[#DDE5E1] bg-white px-4 py-3 text-sm font-black text-[#52615B]"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                onClick={() => void submitFullySeated()}
+                disabled={updatingFullySeated}
+                className="min-h-12 flex-1 rounded-2xl bg-[#155E63] px-4 py-3 text-sm font-black text-white disabled:cursor-not-allowed disabled:bg-[#9DB8B4]"
+              >
+                {updatingFullySeated
+                  ? "Aggiorno..."
+                  : fullySeatedTarget.fullySeated
+                    ? "Segna seduti"
+                    : "Togli segnale"}
+              </button>
             </div>
           </section>
         </div>
