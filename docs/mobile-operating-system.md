@@ -235,7 +235,7 @@ Regole:
 
 ## Azioni Di Revisione Mobile
 
-Stato: prima azione mobile confermata aggiunta su Richiami.
+Stato: prime azioni mobile confermate aggiunte su Richiami e Oggi.
 
 Regole:
 
@@ -243,6 +243,7 @@ Regole:
 - quando il backend richiede motivo o nota, la UI mobile deve raccoglierli prima della chiamata API;
 - `Risolto` su Richiami senza collegamenti richiede nota esito;
 - `Ignora` su Richiami richiede motivo obbligatorio;
+- `Segna arrivata` su Oggi richiede conferma mobile prima di registrare l'arrivo;
 - le scritture restano su API admin tenant-safe e auditabili;
 - nessuna azione mobile crea automaticamente clienti, prenotazioni, eventi o messaggi.
 
@@ -320,8 +321,9 @@ Regole:
 - la pagina legge una API admin server-side dedicata;
 - il client non invia `restaurant_id`;
 - il tenant viene risolto dalla sessione e dal ristorante attivo;
-- nessuna modifica automatica viene eseguita dalla pagina V1;
-- le azioni rapide restano prudenti: chiamata telefonica e passaggio a Nora Mobile con prompt operativo;
+- `Segna arrivata` registra solo `checked_in_at` dopo conferma esplicita;
+- il check-in mobile non cambia stato, non crea clienti, non assegna tavoli e non invia messaggi;
+- le altre azioni rapide restano prudenti: chiamata telefonica e passaggio a Nora Mobile con prompt operativo;
 - se una parte secondaria dei dati non e disponibile, la pagina mostra il problema senza aprire dati cross-tenant o scorciatoie insicure.
 
 ## Tavoli Mobile / Sala Rapida

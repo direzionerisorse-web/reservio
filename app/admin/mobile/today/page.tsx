@@ -68,6 +68,18 @@ type TodayResponse = {
   error?: string;
 };
 
+type CheckInResponse = {
+  ok: boolean;
+  alreadyChecked?: boolean;
+  item?: {
+    id: string;
+    statusLabel: string;
+    checkedIn: boolean;
+    checkedInAt: string;
+  };
+  error?: string;
+};
+
 type QuickFilter = "all" | "pending" | "next" | "unassigned" | "notes";
 
 const quickFilters: Array<{ id: QuickFilter; label: string }> = [
@@ -122,6 +134,13 @@ function getMainIssue(item: TodayReservation) {
   return "Pronta";
 }
 
+function canMarkArrived(item: TodayReservation) {
+  return (
+    !item.checkedIn &&
+    !["completed", "cancelled", "waiting_list"].includes(item.status)
+  );
+}
+
 function buildNoraPrompt(item: TodayReservation) {
   const pieces = [
     `Controlliamo la prenotazione di ${item.name}`,
@@ -159,6 +178,11 @@ export default function MobileTodayPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<QuickFilter>("all");
   const [selected, setSelected] = useState<TodayReservation | null>(null);
+  const [checkInTarget, setCheckInTarget] = useState<TodayReservation | null>(
+    null,
+  );
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [checkInError, setCheckInError] = useState<string | null>(null);
 
   const loadToday = useCallback(async () => {
     setLoading(true);
@@ -176,9 +200,17 @@ export default function MobileTodayPage() {
 
       setDateIso(data.dateIso || "");
       setSummary(data.summary || null);
-      setReservations(Array.isArray(data.reservations) ? data.reservations : []);
+      const nextReservations = Array.isArray(data.reservations)
+        ? data.reservations
+        : [];
+      setReservations(nextReservations);
       setWaitingList(Array.isArray(data.waitingList) ? data.waitingList : []);
       setIssues(Array.isArray(data.issues) ? data.issues : []);
+      setSelected((current) =>
+        current
+          ? nextReservations.find((item) => item.id === current.id) ?? current
+          : current,
+      );
     } catch (err) {
       setReservations([]);
       setWaitingList([]);
@@ -197,6 +229,57 @@ export default function MobileTodayPage() {
   useEffect(() => {
     void loadToday();
   }, [loadToday]);
+
+  const submitCheckIn = useCallback(async () => {
+    if (!checkInTarget) return;
+
+    setCheckingIn(true);
+    setCheckInError(null);
+
+    try {
+      const response = await fetch(
+        `/api/admin/mobile/today/${encodeURIComponent(checkInTarget.id)}/check-in`,
+        {
+          method: "PATCH",
+          cache: "no-store",
+        },
+      );
+      const data = (await response.json()) as CheckInResponse;
+
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || "Arrivo non registrato.");
+      }
+
+      setReservations((current) =>
+        current.map((item) =>
+          item.id === checkInTarget.id
+            ? {
+                ...item,
+                checkedIn: true,
+                statusLabel: data.item?.statusLabel || "Arrivata",
+              }
+            : item,
+        ),
+      );
+      setSelected((current) =>
+        current?.id === checkInTarget.id
+          ? {
+              ...current,
+              checkedIn: true,
+              statusLabel: data.item?.statusLabel || "Arrivata",
+            }
+          : current,
+      );
+      setCheckInTarget(null);
+      await loadToday();
+    } catch (err) {
+      setCheckInError(
+        err instanceof Error ? err.message : "Arrivo non registrato.",
+      );
+    } finally {
+      setCheckingIn(false);
+    }
+  }, [checkInTarget, loadToday]);
 
   const filteredReservations = useMemo(() => {
     const query = normalizeForSearch(search);
@@ -497,6 +580,33 @@ export default function MobileTodayPage() {
                 </div>
               </div>
 
+              <div className="rounded-3xl border border-[#DDE5E1] bg-white p-4">
+                <h3 className="text-sm font-black uppercase tracking-[0.14em] text-[#66736E]">
+                  Cosa fare ora
+                </h3>
+                <div className="mt-3 grid gap-2">
+                  {canMarkArrived(selected) ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCheckInError(null);
+                        setCheckInTarget(selected);
+                      }}
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#155E63] px-4 py-3 text-sm font-black text-white active:bg-[#104E52]"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Segna arrivata
+                    </button>
+                  ) : (
+                    <div className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-black text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4" />
+                      Gia arrivata
+                    </div>
+                  )}
+                  <NoraLink item={selected} />
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-2xl border border-[#DDE5E1] p-3">
                   <Clock3 className="h-5 w-5 text-[#155E63]" />
@@ -587,8 +697,76 @@ export default function MobileTodayPage() {
                     Chiama
                   </a>
                 ) : null}
+                {canMarkArrived(selected) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckInError(null);
+                      setCheckInTarget(selected);
+                    }}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#155E63] px-4 py-3 text-sm font-bold text-white active:bg-[#104E52]"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Arrivata
+                  </button>
+                ) : null}
                 <NoraLink item={selected} />
               </div>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {checkInTarget ? (
+        <div className="fixed inset-0 z-[70] flex items-end bg-black/45">
+          <section className="w-full rounded-t-[2rem] bg-white px-4 pb-5 pt-4 shadow-2xl">
+            <div className="mx-auto h-1.5 w-12 rounded-full bg-[#DDE5E1]" />
+            <div className="mt-5 flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E9F7F2] text-[#155E63]">
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-xl font-black text-[#172026]">
+                  Segnare arrivata?
+                </h2>
+                <p className="mt-2 text-sm font-semibold leading-6 text-[#52615B]">
+                  Registro l'arrivo di {checkInTarget.name}
+                  {checkInTarget.time ? ` alle ${checkInTarget.time}` : ""},{" "}
+                  {checkInTarget.pax} coperti
+                  {checkInTarget.tableNumber
+                    ? `, tavolo ${checkInTarget.tableNumber}`
+                    : ", senza tavolo assegnato"}
+                  .
+                </p>
+              </div>
+            </div>
+
+            {checkInError ? (
+              <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-900">
+                {checkInError}
+              </div>
+            ) : null}
+
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (checkingIn) return;
+                  setCheckInTarget(null);
+                  setCheckInError(null);
+                }}
+                className="min-h-12 flex-1 rounded-2xl border border-[#DDE5E1] bg-white px-4 py-3 text-sm font-black text-[#52615B]"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                onClick={() => void submitCheckIn()}
+                disabled={checkingIn}
+                className="min-h-12 flex-1 rounded-2xl bg-[#155E63] px-4 py-3 text-sm font-black text-white disabled:cursor-not-allowed disabled:bg-[#9DB8B4]"
+              >
+                {checkingIn ? "Registro..." : "Segna arrivata"}
+              </button>
             </div>
           </section>
         </div>

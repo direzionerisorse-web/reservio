@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `a6d94c9`
-- Ultimo commit reale noto: `a6d94c9 feat(mobile): secure nora prompt handoff`
-- Step corrente: `N.mobile.phone-calls.review-actions.1`
-- Stato step: azioni revisione Richiami mobile chiuse localmente, da controllare e pushare
+- Ultimo commit main noto al passaggio: `8ba82f6`
+- Ultimo commit reale noto: `8ba82f6 feat(mobile): confirm phone call review actions`
+- Step corrente: `N.mobile.today.checkin-action.1`
+- Stato step: check-in arrivi da Oggi mobile chiuso localmente, da controllare e pushare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -32,8 +32,9 @@
 
 ## Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.phone-calls.review-actions.1`.
+- Stato: chiuso e pushato.
+- Commit finale reale: `8ba82f6 feat(mobile): confirm phone call review actions`.
+- Step chiuso: `N.mobile.phone-calls.review-actions.1`.
 
 Risultato:
 
@@ -45,6 +46,24 @@ Risultato:
 Regola:
 
 - Le azioni sensibili mobile non devono usare prompt nativi del browser e non devono creare automatismi su clienti, prenotazioni, eventi o messaggi.
+
+## Aggiornamento 2026-06-02 - Oggi Mobile / Check-In Arrivi
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.today.checkin-action.1`.
+
+Risultato:
+
+- Oggi mobile aggiunge l'azione reale `Segna arrivata`.
+- La scrittura passa da una route admin mobile dedicata e tenant-safe.
+- Il client non passa `restaurant_id`; il ristorante viene risolto dalla sessione e dal ristorante attivo.
+- La route accetta solo prenotazioni del giorno corrente in `Europe/Rome`, del tenant attivo, non annullate, non completate e non in lista attesa.
+- La scrittura modifica solo `checked_in_at`, senza cambiare stato, creare clienti, assegnare tavoli o inviare messaggi.
+- La UI usa pannello di conferma mobile prima della scrittura.
+
+Regola:
+
+- Le azioni mobile devono restare confermate, tenant-first e fail-closed. Se ruolo, data o prenotazione non sono verificabili, non si scrive.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

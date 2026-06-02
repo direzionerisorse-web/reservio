@@ -66,6 +66,7 @@ Cosa puo fare il ristoratore:
 - cercare da telefono per nome, telefono, area o note senza usare tabelle larghe;
 - aprire il dettaglio mobile di una prenotazione e leggere dati servizio, note, cosa manca e suggerimento Nora;
 - vedere un box `Prossimo passo` che segnala conferme, lista d'attesa o note da passare alla sala;
+- da telefono, segnare una prenotazione di oggi come arrivata dopo conferma esplicita;
 - aprire subito check-in e assegnazione tavoli dalla pagina di oggi;
 - consultare lo storico;
 - aprire il dettaglio di una prenotazione;
@@ -91,7 +92,8 @@ Cosa puo chiedere a Nora:
 
 Regole importanti:
 - Nora non deve confermare al cliente se il sistema non ha salvato davvero;
-- la vista mobile `Oggi` non modifica prenotazioni da sola: aiuta a leggere, chiamare e passare a Nora per una prossima azione prudente;
+- la vista mobile `Oggi` puo registrare l'arrivo solo con conferma del ristoratore e scrive solo l'orario di check-in;
+- la vista mobile `Oggi` non crea clienti, non assegna tavoli, non cambia stato e non invia messaggi da sola;
 - le modifiche importanti richiedono controllo;
 - il ristoratore deve poter capire sempre cosa e stato registrato e cosa e solo proposto.
 

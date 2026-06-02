@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `a6d94c9`
-- Ultimo commit reale noto: `a6d94c9 feat(mobile): secure nora prompt handoff`
+- Ultimo commit main noto al momento del passaggio: `8ba82f6`
+- Ultimo commit reale noto: `8ba82f6 feat(mobile): confirm phone call review actions`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.phone-calls.review-actions.1`
+- Step corrente: `N.mobile.today.checkin-action.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -177,6 +177,28 @@ Regola futura:
 
 - La proattivita di Nora deve restare agganciata a segnali reali e tenant-safe. Se non c'e un segnale concreto, Nora risponde alla richiesta e basta.
 - La proattivita non deve diventare rumore: massimo un accenno, mai una seconda agenda quando il ristoratore sta gia chiedendo un'azione precisa.
+
+## Blocco Oggi Mobile / Check-In Arrivi
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-02.
+
+Step corrente:
+
+- `N.mobile.today.checkin-action.1`
+
+Risultato operativo:
+
+- Aggiunta azione reale `Segna arrivata` nella vista mobile `/admin/mobile/today`.
+- L'azione usa una route admin mobile dedicata e tenant-safe: il client non invia `restaurant_id`, il ristorante viene risolto server-side.
+- La route accetta solo prenotazioni del ristorante attivo, del giorno corrente in `Europe/Rome`, non annullate, non completate e non in lista attesa.
+- La scrittura modifica solo `checked_in_at`, coerente con il check-in esistente: non cambia stato, non crea clienti, non assegna tavoli e non invia messaggi.
+- La UI mobile usa un pannello di conferma leggibile prima della scrittura.
+- L'azione e permessa solo a ruoli operativi alti (`owner`, `admin`, `manager`) finche non viene deciso esplicitamente di abilitarla allo staff.
+
+Regola futura:
+
+- Le prime azioni mobile devono restare piccole ma reali: una modifica alla volta, conferma chiara, tenant server-side, nessun dato tecnico nel client e fail-closed se prenotazione, ruolo o giorno non sono verificabili.
 
 ## Blocco Richiami Mobile / Registro Telefonate Leggero
 
@@ -418,10 +440,11 @@ Regole:
 
 ## Blocco Richiami Mobile / Azioni Revisione Confermate
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data apertura locale: 2026-06-02.
+- Commit finale reale: `8ba82f6 feat(mobile): confirm phone call review actions`.
 
-Step corrente:
+Step chiuso:
 
 - `N.mobile.phone-calls.review-actions.1`
 

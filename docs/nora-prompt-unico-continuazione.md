@@ -11,25 +11,36 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `a6d94c9`
-- Ultimo commit reale noto: `a6d94c9 feat(mobile): secure nora prompt handoff`
+- Ultimo commit main noto al passaggio: `8ba82f6`
+- Ultimo commit reale noto: `8ba82f6 feat(mobile): confirm phone call review actions`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.phone-calls.review-actions.1`
+- Step corrente: `N.mobile.today.checkin-action.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
 
-- Step chiuso localmente, da controllare e pushare: `N.mobile.phone-calls.review-actions.1`.
+- Step chiuso e pushato: `N.mobile.phone-calls.review-actions.1`.
+- Commit finale reale: `8ba82f6 feat(mobile): confirm phone call review actions`.
 - La vista mobile `Richiami` sostituisce prompt/confirm nativi con pannello mobile di conferma.
 - `Risolto` richiede nota esito quando la chiamata non ha cliente, prenotazione o evento collegato.
 - `Ignora` richiede motivo obbligatorio.
 - Il salvataggio usa la API admin reale `/api/admin/phone-calls/[id]`, tenant-safe e con audit `admin_review_updated`.
 - Nessun automatismo su clienti, prenotazioni, eventi o messaggi.
 
+### Aggiornamento 2026-06-02 - Oggi Mobile / Check-In Arrivi
+
+- Step chiuso localmente, da controllare e pushare: `N.mobile.today.checkin-action.1`.
+- La vista mobile `Oggi` aggiunge l'azione reale `Segna arrivata`.
+- L'azione usa una route admin mobile dedicata, tenant-safe: il client non passa `restaurant_id`.
+- La route accetta solo prenotazioni del ristorante attivo, del giorno corrente in `Europe/Rome`, non annullate, non completate e non in lista attesa.
+- La scrittura modifica solo `checked_in_at`: non cambia stato, non crea clienti, non assegna tavoli e non invia messaggi.
+- La UI usa pannello di conferma mobile prima della scrittura.
+- Per ora l'azione e riservata a `owner`, `admin` e `manager`.
+
 Prossimo step prudente:
 
-- controlli mirati su Richiami mobile e route phone-calls; poi valutare prime azioni confermate in altre superfici mobile.
+- controlli mirati su Oggi mobile e route check-in; poi valutare azioni confermate su Tavoli/Sala o sidebar mobile se serve.
 
 ### Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 
