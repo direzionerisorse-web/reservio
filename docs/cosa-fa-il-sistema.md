@@ -938,6 +938,22 @@ Cosa fanno:
 Regola importante:
 ogni funzione operativa deve essere collegata al ristorante giusto.
 
+## Navigazione mobile
+
+La navigazione mobile aiuta il ristoratore a muoversi tra le superfici da telefono senza usare una sidebar desktop compressa.
+
+Cosa puo fare:
+- passare da Nora a Oggi, Tavoli, Sala live, Eventi, HACCP, Servizio e Richiami;
+- vedere quale area mobile e aperta;
+- tornare al Mobile Hub quando serve;
+- restare dentro pagine mobile-ready gia governate.
+
+Regole importanti:
+- la navigazione mobile non salva nulla e non modifica dati;
+- non mostra identificativi tecnici del locale;
+- non apre scorciatoie verso funzioni non ancora pronte da telefono;
+- le azioni sensibili restano nelle pagine governate o nei tool reali di Nora.
+
 ## Nora trasversale
 
 Nora e il sistema lavorano su tutto il contesto operativo del locale, non solo sul Menu.

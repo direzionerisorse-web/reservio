@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `82b26a5`
-- Ultimo commit reale noto: `82b26a5 feat(mobile): add haccp daily surface`
-- Step corrente: `N.mobile.service.surface.1`
-- Stato step: superficie mobile Servizio per apertura/chiusura, API admin tenant-safe, nessuna scrittura automatica
+- Ultimo commit main noto al passaggio: `849041b`
+- Ultimo commit reale noto: `849041b feat(mobile): add service surface`
+- Step corrente: `N.mobile.navigation.shell.1`
+- Stato step: navigazione mobile condivisa per superfici mobile-ready, nessuna scrittura automatica
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,9 +30,28 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
-## Aggiornamento 2026-06-01 - Servizio Mobile / Apertura E Chiusura
+## Aggiornamento 2026-06-02 - Navigazione Mobile / Shell Operativa
 
 - Stato: chiuso localmente, da controllare e pushare.
+- Step chiuso: `N.mobile.navigation.shell.1`.
+- Nuovo componente: `app/admin/mobile/_components/MobileQuickNav.tsx`.
+- Agganci: Mobile Hub, Nora Mobile, Oggi, Tavoli, Sala live, Eventi, HACCP, Servizio e Richiami.
+
+Risultato:
+
+- WePAX Mobile ha ora una navigazione condivisa tra le superfici mobile-ready.
+- Il ristoratore puo passare rapidamente tra Hub, Nora, Oggi, Tavoli, Sala, Eventi, HACCP, Servizio e Richiami.
+- La navigazione e orizzontale, scrollabile e mostra lo stato attivo.
+- Non legge DB, non scrive dati, non passa `restaurant_id` e non espone route desktop non mobile-ready.
+
+Regola:
+
+- La navigazione mobile resta un accesso operativo sicuro. Nuove voci entrano solo quando esiste una superficie mobile reale e tenant-safe.
+
+## Aggiornamento 2026-06-01 - Servizio Mobile / Apertura E Chiusura
+
+- Stato: chiuso e pushato.
+- Commit finale reale: `849041b feat(mobile): add service surface`.
 - Step chiuso: `N.mobile.service.surface.1`.
 - Nuova route: `app/admin/mobile/service/page.tsx`.
 - Nuova API: `app/api/admin/mobile/service/route.ts`.

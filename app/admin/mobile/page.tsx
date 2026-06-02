@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import NoraAvatar from "@/components/assistant-widget/NoraAvatar";
+import { MobileQuickNav } from "./_components/MobileQuickNav";
 import { useActiveRestaurantDisplayName } from "./_components/useActiveRestaurantDisplayName";
 
 type MobileModule = {
@@ -240,6 +241,8 @@ export default function AdminMobilePage() {
           <div className="text-sm">Cerca in WePAX...</div>
         </div>
       </section>
+
+      <MobileQuickNav />
 
       <section className="flex-1 overflow-y-auto bg-white">
         <Link

@@ -16,6 +16,7 @@ import {
 } from "@/components/assistant-widget/restaurant";
 import { getTenantId } from "@/lib/ops/tenant";
 import { useRestaurantStore } from "@/lib/store";
+import { MobileQuickNav } from "../_components/MobileQuickNav";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 import { useNoraMobileVoiceRuntime } from "./useNoraMobileVoiceRuntime";
 
@@ -830,6 +831,8 @@ export default function AdminMobileNoraPage() {
           </div>
         </div>
       </header>
+
+      <MobileQuickNav />
 
       <section className="flex-1 overflow-y-auto bg-[#F7F3EA] px-3 py-3">
         <div className="mb-3 flex justify-center">

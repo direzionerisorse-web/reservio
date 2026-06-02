@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 
+import { MobileQuickNav } from "../_components/MobileQuickNav";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 type ChecklistSummary = {
@@ -238,6 +239,8 @@ export default function MobileHaccpPage() {
           <span>Controlli del giorno, senza salvataggi automatici</span>
         </div>
       </header>
+
+      <MobileQuickNav />
 
       <section className="space-y-3 border-b border-[#E7ECE9] bg-white px-4 py-3">
         <label className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#DDE5E1] bg-[#F8FAF9] px-3">

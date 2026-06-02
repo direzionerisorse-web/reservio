@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 
+import { MobileQuickNav } from "../_components/MobileQuickNav";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 type MobileReservation = {
@@ -278,6 +279,8 @@ export default function MobileTablesPage() {
           <span>Sala rapida da telefono</span>
         </div>
       </header>
+
+      <MobileQuickNav />
 
       <section className="shrink-0 overflow-x-auto border-b border-[#E7ECE9] bg-white px-4 py-3">
         <div className="flex min-w-max gap-2">

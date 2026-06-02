@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `82b26a5`
-- Ultimo commit reale noto: `82b26a5 feat(mobile): add haccp daily surface`
+- Ultimo commit main noto al momento del passaggio: `849041b`
+- Ultimo commit reale noto: `849041b feat(mobile): add service surface`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.service.surface.1`
+- Step corrente: `N.mobile.navigation.shell.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -326,8 +326,9 @@ Regola futura:
 
 ## Blocco Servizio Mobile / Apertura E Chiusura
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data chiusura locale: 2026-06-01.
+- Commit finale reale: `849041b feat(mobile): add service surface`.
 
 Step chiuso:
 
@@ -346,6 +347,27 @@ Risultato operativo:
 Regola futura:
 
 - Apertura e chiusura restano azioni governate: Nora puo guidare la prossima mossa, ma non dichiara servizio aperto o chiuso se non esiste un salvataggio reale e verificabile.
+
+## Blocco Navigazione Mobile / Shell Operativa
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-02.
+
+Step chiuso:
+
+- `N.mobile.navigation.shell.1`
+
+Risultato operativo:
+
+- Aggiunta una navigazione mobile condivisa per le superfici mobile-ready.
+- La navigazione espone Hub, Nora, Oggi, Tavoli, Sala, Eventi, HACCP, Servizio e Richiami.
+- La navigazione e orizzontale, scrollabile e mostra lo stato attivo.
+- Agganciata a Mobile Hub, Nora Mobile e alle pagine mobile Oggi, Tavoli, Sala live, Eventi, HACCP, Servizio e Richiami.
+- Non legge DB, non scrive dati, non passa `restaurant_id`, non apre funzioni desktop non mobile-ready.
+
+Regola futura:
+
+- Le nuove superfici mobile si aggiungono alla navigazione solo quando hanno route mobile reale e comportamento tenant-safe.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

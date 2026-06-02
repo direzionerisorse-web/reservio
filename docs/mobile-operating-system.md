@@ -193,6 +193,28 @@ Il Mobile Hub non sostituisce il desktop.
 
 Deve essere l’ingresso rapido per chi lavora dal telefono.
 
+## Navigazione Mobile
+
+Stato: shell mobile condivisa V1 aggiunta.
+
+Obiettivo:
+
+evitare che ogni superficie mobile resti isolata e permettere al ristoratore di passare rapidamente tra Nora, Oggi, Tavoli, Sala, Eventi, HACCP, Servizio e Richiami senza aprire una sidebar desktop compressa.
+
+Forma corretta:
+
+- navigazione orizzontale scrollabile;
+- tab leggibili;
+- stato attivo visibile;
+- nessun `restaurant_id` o dato tecnico nel client;
+- nessuna azione sensibile;
+- nessun salvataggio;
+- nessun menu amministrativo completo.
+
+Regola:
+
+la navigazione mobile e un accesso operativo, non un secondo sistema desktop. Se una pagina non ha ancora superficie mobile-ready, non va aggiunta come scorciatoia finta.
+
 ## Mobile Hub V0
 
 Il Mobile Hub V0 è stato creato e chiuso.

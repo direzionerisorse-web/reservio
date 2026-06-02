@@ -11,16 +11,30 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `82b26a5`
-- Ultimo commit reale noto: `82b26a5 feat(mobile): add haccp daily surface`
+- Ultimo commit main noto al passaggio: `849041b`
+- Ultimo commit reale noto: `849041b feat(mobile): add service surface`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.service.surface.1`
+- Step corrente: `N.mobile.navigation.shell.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-02 - Navigazione Mobile / Shell Operativa
+
+- Step chiuso localmente: `N.mobile.navigation.shell.1`.
+- Nuovo componente condiviso `MobileQuickNav`.
+- La navigazione mobile espone Hub, Nora, Oggi, Tavoli, Sala, Eventi, HACCP, Servizio e Richiami.
+- Agganciata a Mobile Hub, Nora Mobile e a tutte le superfici mobile-ready gia presenti.
+- La navigazione non legge DB, non scrive dati, non passa `restaurant_id` e non apre funzioni desktop non mobile-ready.
+- Serve a evitare che il ristoratore resti bloccato in una singola superficie mobile o debba tornare sempre indietro al browser.
+
+Prossimo step prudente:
+
+- controlli mirati e poi valutare clienti essenziali mobile oppure prime azioni confermate sulle superfici gia pronte.
 
 ### Aggiornamento 2026-06-01 - Servizio Mobile / Apertura E Chiusura
 
-- Step chiuso localmente: `N.mobile.service.surface.1`.
+- Step chiuso e pushato: `N.mobile.service.surface.1`.
+- Commit finale reale: `849041b feat(mobile): add service surface`.
 - Nuova route mobile-ready `/admin/mobile/service`.
 - Nuova API admin `/api/admin/mobile/service`, tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto dalla sessione e dal ristorante attivo.
 - Il Mobile Hub manda `Servizio` alla nuova vista mobile.

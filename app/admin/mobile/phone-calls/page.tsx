@@ -26,6 +26,7 @@ import type {
   PhoneCallIntent,
   PhoneCallReviewStatus,
 } from "@/types/phone-call";
+import { MobileQuickNav } from "../_components/MobileQuickNav";
 import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaurantDisplayName";
 
 type PhoneCallItem = PhoneCallAudit & {
@@ -307,6 +308,8 @@ export default function MobilePhoneCallsPage() {
           </button>
         </div>
       </header>
+
+      <MobileQuickNav />
 
       <section className="shrink-0 bg-[#F7F3EA] px-4 py-3">
         <div className="flex gap-2 overflow-x-auto pb-1">
