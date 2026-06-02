@@ -9,6 +9,7 @@ const mobileNavItems = [
   { label: "Tavoli", href: "/admin/mobile/tables", short: "Ta" },
   { label: "Sala", href: "/admin/mobile/live", short: "Sa" },
   { label: "Eventi", href: "/admin/mobile/events", short: "Ev" },
+  { label: "Clienti", href: "/admin/mobile/customers", short: "Cl" },
   { label: "HACCP", href: "/admin/mobile/haccp", short: "H" },
   { label: "Servizio", href: "/admin/mobile/service", short: "Se" },
   { label: "Richiami", href: "/admin/mobile/phone-calls", short: "Ri" },

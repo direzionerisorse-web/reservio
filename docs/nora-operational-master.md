@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `849041b`
-- Ultimo commit reale noto: `849041b feat(mobile): add service surface`
+- Ultimo commit main noto al momento del passaggio: `51c55ab`
+- Ultimo commit reale noto: `51c55ab feat(mobile): add shared navigation shell`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.navigation.shell.1`
+- Step corrente: `N.mobile.customers.essential-surface.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -350,8 +350,9 @@ Regola futura:
 
 ## Blocco Navigazione Mobile / Shell Operativa
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data chiusura locale: 2026-06-02.
+- Commit finale reale: `51c55ab feat(mobile): add shared navigation shell`.
 
 Step chiuso:
 
@@ -360,14 +361,36 @@ Step chiuso:
 Risultato operativo:
 
 - Aggiunta una navigazione mobile condivisa per le superfici mobile-ready.
-- La navigazione espone Hub, Nora, Oggi, Tavoli, Sala, Eventi, HACCP, Servizio e Richiami.
+- La navigazione espone Hub, Nora, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami.
 - La navigazione e orizzontale, scrollabile e mostra lo stato attivo.
-- Agganciata a Mobile Hub, Nora Mobile e alle pagine mobile Oggi, Tavoli, Sala live, Eventi, HACCP, Servizio e Richiami.
+- Agganciata a Mobile Hub, Nora Mobile e alle pagine mobile Oggi, Tavoli, Sala live, Eventi, Clienti, HACCP, Servizio e Richiami.
 - Non legge DB, non scrive dati, non passa `restaurant_id`, non apre funzioni desktop non mobile-ready.
 
 Regola futura:
 
 - Le nuove superfici mobile si aggiungono alla navigazione solo quando hanno route mobile reale e comportamento tenant-safe.
+
+## Blocco Clienti Mobile / Rubrica Essenziale
+
+- Stato: in corso localmente.
+- Data apertura locale: 2026-06-02.
+
+Step corrente:
+
+- `N.mobile.customers.essential-surface.1`
+
+Obiettivo operativo:
+
+- Aggiungere una superficie mobile-ready per la rubrica clienti essenziale.
+- Dare al ristoratore da telefono ricerca, contatti, note e storico essenziale senza comprimere la pagina desktop clienti.
+- Restare read-only lato dati cliente nella V1: chiamata, WhatsApp, email, Nora e apertura scheda completa sono azioni manuali o navigazioni, non scritture automatiche.
+
+Regole:
+
+- API admin mobile tenant-safe con tenant risolto server-side.
+- Il client non deve inviare `restaurant_id`.
+- Nessuna creazione, modifica o cancellazione clienti nella V1.
+- Nora puo preparare un promemoria operativo sul cliente, ma non inventa preferenze o storico.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `849041b`
-- Ultimo commit reale noto: `849041b feat(mobile): add service surface`
-- Step corrente: `N.mobile.navigation.shell.1`
-- Stato step: navigazione mobile condivisa per superfici mobile-ready, nessuna scrittura automatica
+- Ultimo commit main noto al passaggio: `51c55ab`
+- Ultimo commit reale noto: `51c55ab feat(mobile): add shared navigation shell`
+- Step corrente: `N.mobile.customers.essential-surface.1`
+- Stato step: Clienti mobile essenziale in corso, lettura tenant-safe e nessuna scrittura automatica
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,17 +30,35 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
+## Aggiornamento 2026-06-02 - Clienti Mobile / Rubrica Essenziale
+
+- Stato: in corso localmente.
+- Step corrente: `N.mobile.customers.essential-surface.1`.
+- Nuova superficie prevista: `/admin/mobile/customers`.
+
+Risultato atteso:
+
+- WePAX Mobile aggiunge una rubrica clienti essenziale, non una pagina desktop compressa.
+- Il ristoratore puo cercare clienti, leggere contatti, note e storico essenziale da telefono.
+- La pagina resta read-only sui dati cliente: chiamata, WhatsApp, email, Nora e scheda desktop sono aperture manuali o navigazioni.
+- API tenant-safe: tenant risolto server-side e nessun `restaurant_id` dal client.
+
+Regola:
+
+- Nora puo aiutare a ricordare cosa controllare prima di contattare il cliente, ma non inventa storico e non dichiara invii o modifiche senza strumenti reali.
+
 ## Aggiornamento 2026-06-02 - Navigazione Mobile / Shell Operativa
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
+- Commit finale reale: `51c55ab feat(mobile): add shared navigation shell`.
 - Step chiuso: `N.mobile.navigation.shell.1`.
 - Nuovo componente: `app/admin/mobile/_components/MobileQuickNav.tsx`.
-- Agganci: Mobile Hub, Nora Mobile, Oggi, Tavoli, Sala live, Eventi, HACCP, Servizio e Richiami.
+- Agganci: Mobile Hub, Nora Mobile, Oggi, Tavoli, Sala live, Eventi, Clienti, HACCP, Servizio e Richiami.
 
 Risultato:
 
 - WePAX Mobile ha ora una navigazione condivisa tra le superfici mobile-ready.
-- Il ristoratore puo passare rapidamente tra Hub, Nora, Oggi, Tavoli, Sala, Eventi, HACCP, Servizio e Richiami.
+- Il ristoratore puo passare rapidamente tra Hub, Nora, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami.
 - La navigazione e orizzontale, scrollabile e mostra lo stato attivo.
 - Non legge DB, non scrive dati, non passa `restaurant_id` e non espone route desktop non mobile-ready.
 

@@ -185,6 +185,7 @@ Può contenere:
 - Tavoli;
 - Nora;
 - Eventi;
+- Clienti;
 - HACCP;
 - Richiami / Telefonate;
 - Servizio.
@@ -199,7 +200,7 @@ Stato: shell mobile condivisa V1 aggiunta.
 
 Obiettivo:
 
-evitare che ogni superficie mobile resti isolata e permettere al ristoratore di passare rapidamente tra Nora, Oggi, Tavoli, Sala, Eventi, HACCP, Servizio e Richiami senza aprire una sidebar desktop compressa.
+evitare che ogni superficie mobile resti isolata e permettere al ristoratore di passare rapidamente tra Nora, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami senza aprire una sidebar desktop compressa.
 
 Forma corretta:
 
@@ -244,6 +245,7 @@ Card operative del primo blocco:
 - Nora;
 - Richiami;
 - Eventi;
+- Clienti;
 - HACCP;
 - Servizio.
 
@@ -256,6 +258,7 @@ Esempi:
 - Cockpit / Sala live -> `/admin/mobile/live`;
 - Richiami -> `/admin/mobile/phone-calls`;
 - Eventi -> `/admin/mobile/events`;
+- Clienti -> `/admin/mobile/customers`;
 - HACCP -> `/admin/mobile/haccp`;
 - Servizio -> `/admin/mobile/service`;
 - Inizio servizio -> `/admin/mobile/service`;
@@ -378,6 +381,37 @@ Regole:
 - la V1 non cambia stato, non crea eventi, non prepara preventivi salvati e non invia messaggi;
 - le azioni rapide restano prudenti: chiamata, WhatsApp, email o passaggio a Nora Mobile con prompt operativo;
 - le schede evento e i preventivi restano governati dal modulo desktop/Event Quote finche non esiste un tool mobile confermato.
+
+## Clienti Mobile / Rubrica Essenziale
+
+Stato: superficie mobile-ready V1 aggiunta.
+
+Route:
+
+- `/admin/mobile/customers`.
+
+Obiettivo:
+
+permettere al ristoratore di trovare rapidamente un cliente da telefono, leggere contatti, note e storico essenziale, senza aprire la pagina desktop clienti.
+
+Cosa mostra:
+
+- riepilogo clienti caricati, clienti con storico, contatti mancanti e clienti con note;
+- ricerca per nome, telefono, email, note e tag;
+- filtri rapidi: tutti, con note, prossimi, contatto mancante, marketing;
+- card cliente leggibili con nome, contatto principale, prossima prenotazione, storico, note e dati mancanti;
+- dettaglio bottom sheet con contatti, storico essenziale, note, tag e azioni manuali;
+- azioni prudenti: chiama, WhatsApp, email, chiedi a Nora, apri scheda desktop completa.
+
+Regole:
+
+- la pagina legge una API admin server-side dedicata;
+- il client non invia `restaurant_id`;
+- il tenant viene risolto dalla sessione e dal ristorante attivo;
+- la V1 non crea clienti, non modifica dati, non invia messaggi e non salva memoria;
+- contatto WhatsApp/email resta apertura manuale del canale, non invio automatico WePAX;
+- Nora puo riassumere cosa ricordare prima di contattare il cliente, ma non inventa preferenze o storico;
+- il prompt verso Nora non deve portare in query string note cliente, email o telefono completi.
 
 ## HACCP Mobile / Controlli Del Giorno
 
@@ -795,7 +829,7 @@ Ultimi commit rilevanti del blocco mobile/Nora:
 
 Ultimo commit reale noto:
 
-- `48a8977 fix(nora): refine desktop compact controls`.
+- `51c55ab feat(mobile): add shared navigation shell`.
 
 ## Registro Telefonate
 

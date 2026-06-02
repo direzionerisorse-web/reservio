@@ -260,17 +260,25 @@ L'area clienti serve a riconoscere persone, contatti e storico utile.
 
 Cosa puo fare:
 - cercare clienti;
+- aprire da telefono una vista Clienti mobile essenziale;
 - consultare dati di contatto;
+- leggere contatti, note e storico essenziale senza usare una pagina desktop compressa;
 - collegare prenotazioni e storico;
 - aiutare a capire preferenze o note operative quando presenti;
+- contattare manualmente il cliente via telefono, WhatsApp o email;
+- aprire la scheda desktop completa quando serve lavorare sui dati;
 - supportare messaggi e relazione con il cliente.
 
 Cosa puo chiedere a Nora:
+- "Nora, apri Clienti da telefono";
 - "Nora, cercami questo cliente";
 - "Nora, prepara un messaggio gentile per questo cliente";
 - "Nora, riassumimi cosa devo ricordare prima di chiamarlo".
 
 Regole importanti:
+- la vista Clienti mobile V1 legge dati e apre canali di contatto manuali, non crea e non modifica clienti;
+- WhatsApp ed email restano aperture manuali del canale: WePAX non dichiara messaggi inviati se non esiste un invio reale;
+- i prompt verso Nora da Clienti mobile devono restare minimali e non portare note, email o telefono completi in URL;
 - Nora non deve inventare ricordi cliente;
 - se una memoria non esiste o non e pertinente, deve restare prudente.
 

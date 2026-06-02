@@ -11,18 +11,31 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `849041b`
-- Ultimo commit reale noto: `849041b feat(mobile): add service surface`
+- Ultimo commit main noto al passaggio: `51c55ab`
+- Ultimo commit reale noto: `51c55ab feat(mobile): add shared navigation shell`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.navigation.shell.1`
+- Step corrente: `N.mobile.customers.essential-surface.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-02 - Clienti Mobile / Rubrica Essenziale
+
+- Step corrente: `N.mobile.customers.essential-surface.1`.
+- Obiettivo: aggiungere una superficie mobile-ready per Clienti, con ricerca, contatti, note e storico essenziale leggibili da telefono.
+- La V1 deve restare read-only sui dati cliente: nessuna creazione, modifica, cancellazione, invio messaggi o memoria salvata automaticamente.
+- API admin mobile tenant-safe: il client non passa `restaurant_id`, il ristorante viene risolto server-side.
+- Nora Mobile puo aprire Clienti e ricevere prompt contestuale sul cliente, ma deve restare prudente e non inventare storico o preferenze.
+
+Prossimo step prudente:
+
+- controlli mirati su Clienti mobile e poi chiusura/push dello step se verde.
 
 ### Aggiornamento 2026-06-02 - Navigazione Mobile / Shell Operativa
 
-- Step chiuso localmente: `N.mobile.navigation.shell.1`.
+- Step chiuso e pushato: `N.mobile.navigation.shell.1`.
+- Commit finale reale: `51c55ab feat(mobile): add shared navigation shell`.
 - Nuovo componente condiviso `MobileQuickNav`.
-- La navigazione mobile espone Hub, Nora, Oggi, Tavoli, Sala, Eventi, HACCP, Servizio e Richiami.
+- La navigazione mobile espone Hub, Nora, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami.
 - Agganciata a Mobile Hub, Nora Mobile e a tutte le superfici mobile-ready gia presenti.
 - La navigazione non legge DB, non scrive dati, non passa `restaurant_id` e non apre funzioni desktop non mobile-ready.
 - Serve a evitare che il ristoratore resti bloccato in una singola superficie mobile o debba tornare sempre indietro al browser.

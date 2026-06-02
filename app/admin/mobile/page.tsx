@@ -152,6 +152,22 @@ function ServiceIcon() {
   );
 }
 
+function CustomersIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-6 w-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+    >
+      <path d="M16 19a4 4 0 0 0-8 0" />
+      <circle cx="12" cy="8" r="3" />
+      <path d="M19 17a3 3 0 0 0-2.2-2.9M5 17a3 3 0 0 1 2.2-2.9" />
+    </svg>
+  );
+}
+
 const modules: MobileModule[] = [
   {
     title: "Prenotazioni",
@@ -189,6 +205,13 @@ const modules: MobileModule[] = [
     href: "/admin/mobile/events",
     icon: <PartyIcon />,
     avatarClassName: "bg-rose-100 text-rose-700",
+  },
+  {
+    title: "Clienti",
+    description: "Rubrica, note e storico essenziale",
+    href: "/admin/mobile/customers",
+    icon: <CustomersIcon />,
+    avatarClassName: "bg-indigo-100 text-indigo-700",
   },
   {
     title: "HACCP",

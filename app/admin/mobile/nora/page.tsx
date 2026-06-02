@@ -138,6 +138,7 @@ function getMobileSafeNavigateTarget(target: string) {
   if (cleanTarget === "/admin/mobile/tables") return cleanTarget;
   if (cleanTarget === "/admin/mobile/live") return cleanTarget;
   if (cleanTarget === "/admin/mobile/events") return cleanTarget;
+  if (cleanTarget === "/admin/mobile/customers") return cleanTarget;
   if (cleanTarget === "/admin/mobile/haccp") return cleanTarget;
   if (cleanTarget === "/admin/mobile/service") return cleanTarget;
   if (cleanTarget === "/admin/mobile/phone-calls") return cleanTarget;
@@ -164,6 +165,9 @@ function getMobileSafeNavigateTarget(target: string) {
     return "/admin/mobile/service";
   }
   if (cleanTarget === "/admin/phone-calls") return "/admin/mobile/phone-calls";
+  if (cleanTarget === "/admin/customers" || cleanTarget.startsWith("/admin/customers?")) {
+    return "/admin/mobile/customers";
+  }
 
   return "";
 }
