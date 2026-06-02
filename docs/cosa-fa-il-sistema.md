@@ -299,7 +299,8 @@ Cosa puo fare il ristoratore:
 - leggere riepilogo, trascrizione e dati operativi rilevati;
 - consultare la timeline degli aggiornamenti della chiamata;
 - vedere se la chiamata e collegata a cliente, prenotazione o richiesta evento;
-- segnare una telefonata come da controllare, collegata, risolta o ignorata.
+- segnare da telefono un richiamo come risolto con conferma;
+- ignorare da telefono un richiamo indicando un motivo obbligatorio;
 - usare Nora Mobile per dettare una nota operativa o farsi guidare, senza trasformare il microfono in telefonia.
 
 Cosa puo chiedere a Nora:
@@ -316,6 +317,7 @@ Regole importanti:
 - i collegamenti e gli stati sono controlli interni del ristoratore;
 - ignorare una telefonata richiede un motivo;
 - chiudere come risolta una telefonata senza collegamenti richiede una nota;
+- da mobile queste conferme avvengono in un pannello dedicato, non con finestre tecniche del browser;
 - l'audio esterno del provider non viene mostrato direttamente;
 - se manca audio, trascrizione o consenso, il sistema lo mostra come dato da verificare;
 - ogni lettura resta legata al ristorante attivo.

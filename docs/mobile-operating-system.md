@@ -218,7 +218,7 @@ la navigazione mobile e un accesso operativo, non un secondo sistema desktop. Se
 
 ## Handoff Nora Mobile
 
-Stato: handoff prompt mobile V1 aggiunto.
+Stato: handoff prompt mobile V1 aggiunto e pushato.
 
 Obiettivo:
 
@@ -232,6 +232,19 @@ Regole:
 - il vecchio parametro `prompt` resta letto solo come fallback compatibile;
 - dati operativi come note cliente, telefono, email, riepiloghi chiamata o dati di servizio non devono diventare URL copiabili;
 - l'handoff non scrive DB, non invia messaggi, non crea memoria e non cambia tenant.
+
+## Azioni Di Revisione Mobile
+
+Stato: prima azione mobile confermata aggiunta su Richiami.
+
+Regole:
+
+- le azioni sensibili da telefono devono usare pannelli di conferma leggibili, non prompt nativi del browser;
+- quando il backend richiede motivo o nota, la UI mobile deve raccoglierli prima della chiamata API;
+- `Risolto` su Richiami senza collegamenti richiede nota esito;
+- `Ignora` su Richiami richiede motivo obbligatorio;
+- le scritture restano su API admin tenant-safe e auditabili;
+- nessuna azione mobile crea automaticamente clienti, prenotazioni, eventi o messaggi.
 
 ## Mobile Hub V0
 

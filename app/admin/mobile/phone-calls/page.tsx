@@ -47,6 +47,16 @@ type DetailResponse = {
   error?: string;
 };
 
+type ReviewActionDraft = {
+  status: Extract<PhoneCallReviewStatus, "resolved" | "ignored">;
+  title: string;
+  description: string;
+  noteLabel: string;
+  notePlaceholder: string;
+  noteRequired: boolean;
+  confirmLabel: string;
+};
+
 const quickFilters: Array<{
   label: string;
   reviewStatus?: PhoneCallReviewStatus;
@@ -135,6 +145,10 @@ function nextActionLabel(item: PhoneCallItem) {
   return "Controlla";
 }
 
+function hasLinkedRecord(item: PhoneCallItem | null) {
+  return Boolean(item?.customer_id || item?.reservation_id || item?.event_inquiry_id);
+}
+
 function ExtractedDataSection({ item }: { item: PhoneCallItem }) {
   const data = getExtractedData(item.extracted_data);
   const rows = [
@@ -176,6 +190,8 @@ export default function MobilePhoneCallsPage() {
   const [reviewStatus, setReviewStatus] = useState<PhoneCallReviewStatus | "all">("all");
   const [detectedIntent, setDetectedIntent] = useState<PhoneCallIntent | "all">("all");
   const [error, setError] = useState<string | null>(null);
+  const [reviewAction, setReviewAction] = useState<ReviewActionDraft | null>(null);
+  const [reviewActionNote, setReviewActionNote] = useState("");
 
   const buildQuery = useCallback(() => {
     const params = new URLSearchParams();
@@ -242,21 +258,51 @@ export default function MobilePhoneCallsPage() {
     setDetectedIntent(filter.detectedIntent ?? "all");
   };
 
-  const updateStatus = async (status: PhoneCallReviewStatus) => {
+  const openReviewAction = (status: Extract<PhoneCallReviewStatus, "resolved" | "ignored">) => {
     if (!selected) return;
-    const hasLink = Boolean(selected.customer_id || selected.reservation_id || selected.event_inquiry_id);
-    let reviewNote: string | null = null;
-    let ignoreReason: string | null = null;
+    const linked = hasLinkedRecord(selected);
 
     if (status === "ignored") {
-      ignoreReason = window.prompt("Motivo per ignorare questo richiamo?")?.trim() || null;
-      if (!ignoreReason) return;
+      setReviewAction({
+        status,
+        title: "Ignorare il richiamo?",
+        description:
+          "Usalo solo per spam, duplicati o chiamate non utili. Il motivo resta nella timeline di revisione.",
+        noteLabel: "Motivo",
+        notePlaceholder: "Esempio: chiamata duplicata, numero errato, spam...",
+        noteRequired: true,
+        confirmLabel: "Ignora richiamo",
+      });
+      setReviewActionNote("");
+      return;
     }
 
-    if (status === "resolved" && !hasLink) {
-      reviewNote = window.prompt("Nota esito per chiuderlo senza collegamenti?")?.trim() || null;
-      if (!reviewNote) return;
-    }
+    setReviewAction({
+      status,
+      title: "Segnare come risolto?",
+      description: linked
+        ? "Il richiamo ha gia un collegamento. Puoi aggiungere una nota breve prima di chiuderlo."
+        : "Non ci sono collegamenti a cliente, prenotazione o evento. Serve una nota esito per chiuderlo.",
+      noteLabel: linked ? "Nota esito (facoltativa)" : "Nota esito",
+      notePlaceholder: linked
+        ? "Esempio: cliente richiamato, tutto chiarito..."
+        : "Esempio: informazione data al telefono, nessun record da collegare...",
+      noteRequired: !linked,
+      confirmLabel: "Segna risolto",
+    });
+    setReviewActionNote("");
+  };
+
+  const closeReviewAction = () => {
+    if (saving) return;
+    setReviewAction(null);
+    setReviewActionNote("");
+  };
+
+  const submitReviewAction = async () => {
+    if (!selected || !reviewAction) return;
+    const note = reviewActionNote.trim();
+    if (reviewAction.noteRequired && !note) return;
 
     setSaving(true);
     try {
@@ -264,9 +310,9 @@ export default function MobilePhoneCallsPage() {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          review_status: status,
-          review_note: reviewNote || undefined,
-          ignore_reason: ignoreReason || undefined,
+          review_status: reviewAction.status,
+          review_note: reviewAction.status === "resolved" && note ? note : undefined,
+          ignore_reason: reviewAction.status === "ignored" ? note : undefined,
         }),
       });
       const data = (await response.json()) as { ok?: boolean; error?: string };
@@ -275,6 +321,8 @@ export default function MobilePhoneCallsPage() {
       }
       await loadDetail(selected.id);
       await loadList();
+      setReviewAction(null);
+      setReviewActionNote("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Richiamo non aggiornato.");
     } finally {
@@ -557,7 +605,7 @@ export default function MobilePhoneCallsPage() {
                   <button
                     type="button"
                     disabled={saving || selected.review_status === "resolved"}
-                    onClick={() => void updateStatus("resolved")}
+                    onClick={() => openReviewAction("resolved")}
                     className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-3 py-3 text-sm font-bold text-white disabled:opacity-50"
                   >
                     <CheckCircle2 className="h-4 w-4" />
@@ -566,7 +614,7 @@ export default function MobilePhoneCallsPage() {
                   <button
                     type="button"
                     disabled={saving || selected.review_status === "ignored"}
-                    onClick={() => void updateStatus("ignored")}
+                    onClick={() => openReviewAction("ignored")}
                     className="rounded-2xl bg-slate-800 px-3 py-3 text-sm font-bold text-white disabled:opacity-50"
                   >
                     Ignora
@@ -587,13 +635,75 @@ export default function MobilePhoneCallsPage() {
                 <button
                   type="button"
                   disabled={saving || selected.review_status === "resolved"}
-                  onClick={() => void updateStatus("resolved")}
+                  onClick={() => openReviewAction("resolved")}
                   className="flex items-center justify-center gap-2 rounded-2xl bg-[#172026] px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
                 >
                   <Clock3 className="h-4 w-4" />
                   Chiudi
                 </button>
               </div>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {reviewAction ? (
+        <div className="fixed inset-0 z-[120] flex items-end bg-black/50 px-3 pb-3">
+          <section className="mx-auto w-full max-w-3xl rounded-[1.8rem] bg-white p-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#6B7A80]">
+                  Conferma revisione
+                </p>
+                <h2 className="mt-1 text-xl font-black text-[#172026]">
+                  {reviewAction.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={closeReviewAction}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F0F2F5]"
+                aria-label="Chiudi conferma revisione"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-sm font-medium leading-6 text-[#53636A]">
+              {reviewAction.description}
+            </p>
+
+            <label className="mt-4 block">
+              <span className="text-sm font-bold text-[#172026]">
+                {reviewAction.noteLabel}
+              </span>
+              <textarea
+                value={reviewActionNote}
+                onChange={(event) => setReviewActionNote(event.target.value)}
+                rows={4}
+                maxLength={700}
+                placeholder={reviewAction.notePlaceholder}
+                className="mt-2 w-full resize-none rounded-2xl border border-[#DDE3E7] bg-[#F8FAF9] px-3 py-3 text-base font-medium text-[#172026] outline-none placeholder:text-[#8A969B] focus:border-[#155E63]"
+              />
+            </label>
+
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={closeReviewAction}
+                disabled={saving}
+                className="min-h-12 rounded-2xl border border-[#DDE3E7] bg-white px-4 text-sm font-bold text-[#172026] disabled:opacity-50"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                onClick={() => void submitReviewAction()}
+                disabled={saving || (reviewAction.noteRequired && !reviewActionNote.trim())}
+                className="min-h-12 rounded-2xl bg-[#172026] px-4 text-sm font-bold text-white disabled:opacity-50"
+              >
+                {saving ? "Salvo..." : reviewAction.confirmLabel}
+              </button>
             </div>
           </section>
         </div>

@@ -11,16 +11,30 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `2003e50`
-- Ultimo commit reale noto: `2003e50 feat(mobile): add customers surface`
+- Ultimo commit main noto al passaggio: `a6d94c9`
+- Ultimo commit reale noto: `a6d94c9 feat(mobile): secure nora prompt handoff`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora-prompt-handoff.1`
+- Step corrente: `N.mobile.phone-calls.review-actions.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
+
+### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
+
+- Step chiuso localmente, da controllare e pushare: `N.mobile.phone-calls.review-actions.1`.
+- La vista mobile `Richiami` sostituisce prompt/confirm nativi con pannello mobile di conferma.
+- `Risolto` richiede nota esito quando la chiamata non ha cliente, prenotazione o evento collegato.
+- `Ignora` richiede motivo obbligatorio.
+- Il salvataggio usa la API admin reale `/api/admin/phone-calls/[id]`, tenant-safe e con audit `admin_review_updated`.
+- Nessun automatismo su clienti, prenotazioni, eventi o messaggi.
+
+Prossimo step prudente:
+
+- controlli mirati su Richiami mobile e route phone-calls; poi valutare prime azioni confermate in altre superfici mobile.
 
 ### Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 
-- Step chiuso localmente, da controllare e pushare: `N.mobile.nora-prompt-handoff.1`.
+- Step chiuso e pushato: `N.mobile.nora-prompt-handoff.1`.
+- Commit finale reale: `a6d94c9 feat(mobile): secure nora prompt handoff`.
 - Obiettivo: sostituire i prompt operativi in query string verso Nora Mobile con handoff temporaneo in `sessionStorage`.
 - L'URL verso Nora deve contenere solo un id temporaneo, non dati cliente, note, telefono, email, riepiloghi chiamata o dettagli servizio.
 - Nora Mobile legge il prompt dal browser, lo porta nel campo input e pulisce l'URL.

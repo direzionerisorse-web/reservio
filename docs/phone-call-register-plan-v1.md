@@ -194,6 +194,14 @@ Comandi di verifica consigliati prima del push:
 - Funzioni: chip da controllare/perse/eventi, ricerca, lista mobile, dettaglio bottom sheet, sintesi Nora, dati mancanti, dati rilevati, audio firmato se disponibile, trascrizione, `tel:` per richiamare, nota verso Nora Mobile e revisione prudente.
 - Vincoli: nessun PBX, nessun centralino, nessuna risposta telefonica Nora, nessuna registrazione audio server-side, nessun `restaurant_id` dal client, nessuna creazione/modifica automatica di clienti/prenotazioni/eventi.
 
+## Richiami Mobile / Azioni Revisione Confermate
+- Step chiuso localmente: `N.mobile.phone-calls.review-actions.1`.
+- File UI applicato: `app/admin/mobile/phone-calls/page.tsx`.
+- Obiettivo: sostituire prompt/confirm nativi del browser con conferme mobile vere per le azioni di revisione.
+- Funzioni: `Risolto` apre pannello di conferma; se il richiamo non ha collegamenti serve nota esito. `Ignora` apre pannello di conferma con motivo obbligatorio.
+- Scrittura: resta su `PATCH /api/admin/phone-calls/[id]`, con tenant risolto server-side, ruoli write e audit event `admin_review_updated`.
+- Vincoli: nessun `restaurant_id` dal client, nessuna creazione/modifica automatica di clienti/prenotazioni/eventi, nessun invio messaggi.
+
 ## Android Bridge passivo
 - Step chiuso localmente: `N.phone.bridge.android-test.1`.
 - Obiettivo: usare temporaneamente uno smartphone Android con SIM reale per popolare il Registro Telefonate con eventi chiamata, senza registrazione audio, senza risposta automatica Nora e senza toccare SMS/SPID/CIE.

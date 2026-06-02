@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `2003e50`
-- Ultimo commit reale noto: `2003e50 feat(mobile): add customers surface`
+- Ultimo commit main noto al momento del passaggio: `a6d94c9`
+- Ultimo commit reale noto: `a6d94c9 feat(mobile): secure nora prompt handoff`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora-prompt-handoff.1`
+- Step corrente: `N.mobile.phone-calls.review-actions.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -376,7 +376,7 @@ Regola futura:
 - Data apertura locale: 2026-06-02.
 - Commit finale reale: `2003e50 feat(mobile): add customers surface`.
 
-Step corrente:
+Step chiuso:
 
 - `N.mobile.customers.essential-surface.1`
 
@@ -395,10 +395,11 @@ Regole:
 
 ## Blocco Nora Mobile / Prompt Handoff Sicuro
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data apertura locale: 2026-06-02.
+- Commit finale reale: `a6d94c9 feat(mobile): secure nora prompt handoff`.
 
-Step corrente:
+Step chiuso:
 
 - `N.mobile.nora-prompt-handoff.1`
 
@@ -414,6 +415,27 @@ Regole:
 - L'URL verso Nora deve contenere al massimo un id temporaneo.
 - Nora Mobile legge il prompt, lo mette nel campo input e pulisce l'URL.
 - Dati cliente, note, telefono, email, riepiloghi chiamata e dati di servizio non devono restare in query string.
+
+## Blocco Richiami Mobile / Azioni Revisione Confermate
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data apertura locale: 2026-06-02.
+
+Step corrente:
+
+- `N.mobile.phone-calls.review-actions.1`
+
+Risultato operativo:
+
+- La vista mobile `Richiami` non usa piu prompt/confirm nativi del browser per chiudere o ignorare una chiamata.
+- `Risolto` apre un pannello di conferma mobile; se la chiamata non ha collegamenti, la nota esito e obbligatoria.
+- `Ignora` apre un pannello di conferma mobile con motivo obbligatorio.
+- Il salvataggio continua a usare la API admin reale `/api/admin/phone-calls/[id]`, con tenant ricavato server-side e audit `admin_review_updated`.
+- Nessuna creazione automatica di clienti, prenotazioni o eventi.
+
+Regola futura:
+
+- Le azioni mobile sensibili devono usare conferme in UI, non prompt del browser, e devono appoggiarsi solo a API/tool reali tenant-safe.
 
 ## Blocco Mobile Hub / Nora Mobile / Nora Desktop Align
 

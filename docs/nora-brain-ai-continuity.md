@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `2003e50`
-- Ultimo commit reale noto: `2003e50 feat(mobile): add customers surface`
-- Step corrente: `N.mobile.nora-prompt-handoff.1`
-- Stato step: handoff sicuro prompt Nora Mobile in corso, nessuna scrittura automatica
+- Ultimo commit main noto al passaggio: `a6d94c9`
+- Ultimo commit reale noto: `a6d94c9 feat(mobile): secure nora prompt handoff`
+- Step corrente: `N.mobile.phone-calls.review-actions.1`
+- Stato step: azioni revisione Richiami mobile chiuse localmente, da controllare e pushare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -30,10 +30,27 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
-## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
+## Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
 
 - Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.nora-prompt-handoff.1`.
+- Step corrente: `N.mobile.phone-calls.review-actions.1`.
+
+Risultato:
+
+- Richiami mobile usa pannelli di conferma per `Risolto` e `Ignora`.
+- `Risolto` senza collegamenti richiede nota esito.
+- `Ignora` richiede motivo obbligatorio.
+- La scrittura resta sulla API admin phone tenant-safe e produce audit.
+
+Regola:
+
+- Le azioni sensibili mobile non devono usare prompt nativi del browser e non devono creare automatismi su clienti, prenotazioni, eventi o messaggi.
+
+## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
+
+- Stato: chiuso e pushato.
+- Commit finale reale: `a6d94c9 feat(mobile): secure nora prompt handoff`.
+- Step chiuso: `N.mobile.nora-prompt-handoff.1`.
 
 Risultato atteso:
 
