@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `cba40b6`
-- Ultimo commit reale noto: `cba40b6 feat(mobile): add table fully seated action`
-- Step corrente: `N.mobile.navigation.drawer.1`
-- Stato step: drawer operativo mobile chiuso localmente, da controllare e pushare
+- Ultimo commit main noto al passaggio: `d3f09ca`
+- Ultimo commit reale noto: `d3f09ca feat(mobile): add operational navigation drawer`
+- Step corrente: `N.mobile.live.deep-links.1`
+- Stato step: deep link operativi di Sala live chiusi localmente, da controllare e pushare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -88,8 +88,9 @@ Regola:
 
 ## Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.navigation.drawer.1`.
+- Stato: chiuso e pushato.
+- Commit finale reale: `d3f09ca feat(mobile): add operational navigation drawer`.
+- Step chiuso: `N.mobile.navigation.drawer.1`.
 
 Risultato:
 
@@ -102,6 +103,23 @@ Risultato:
 Regola:
 
 - La shell mobile deve restare accesso operativo leggero. Nuove voci entrano solo quando la pagina mobile reale esiste.
+
+## Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.live.deep-links.1`.
+
+Risultato:
+
+- Sala live mobile mantiene priorita e bottom sheet, ma l'azione principale apre il dettaglio corretto quando il target reale e noto.
+- Le priorita tavolo portano a `Tavoli` con `?table=...`.
+- Le priorita prenotazione portano a `Oggi` con `?reservation=...`.
+- `Tavoli` e `Oggi` applicano il focus solo dopo il fetch tenant-scoped della lista.
+- Se l'id non e presente nei dati del tenant attivo, non viene aperto nessun dettaglio e non si scrive nulla.
+
+Regola:
+
+- I deep link mobile devono migliorare la velocita operativa senza diventare automazioni implicite: aprire, leggere, confermare; mai modificare senza tool reale e conferma.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

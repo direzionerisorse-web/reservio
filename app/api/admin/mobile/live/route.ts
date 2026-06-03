@@ -70,6 +70,7 @@ type LivePriority = {
   actionLabel: string;
   noraPrompt: string;
   target: "/admin/mobile/tables" | "/admin/mobile/today";
+  targetHref?: string;
 };
 
 function safeText(value: unknown, max = 240) {
@@ -154,6 +155,14 @@ function tableName(tableNumber: number | null, tableLabel: string) {
   if (tableLabel) return tableLabel;
   if (tableNumber !== null) return `Tavolo ${tableNumber}`;
   return "Tavolo";
+}
+
+function tableTargetHref(tableId: string) {
+  return `/admin/mobile/tables?table=${encodeURIComponent(tableId)}`;
+}
+
+function reservationTargetHref(reservationId: string) {
+  return `/admin/mobile/today?reservation=${encodeURIComponent(reservationId)}`;
 }
 
 function pushPriority(
@@ -301,6 +310,7 @@ export async function GET(request: NextRequest) {
           severity: "high",
           actionLabel: "Apri tavoli",
           target: "/admin/mobile/tables",
+          targetHref: tableTargetHref(table.id),
           noraPrompt: `Controlliamo ${label} in ${areaName}: risulta da verificare. Dimmi cosa controllare prima di usarlo.`,
         });
       }
@@ -316,6 +326,7 @@ export async function GET(request: NextRequest) {
           severity: minutesOccupied >= 150 ? "high" : "medium",
           actionLabel: "Apri tavolo",
           target: "/admin/mobile/tables",
+          targetHref: tableTargetHref(table.id),
           noraPrompt: `Controlliamo ${label}: risulta occupato da ${minutesOccupied} minuti. Suggerisci la prossima verifica operativa senza modificare nulla.`,
         });
       }
@@ -332,6 +343,7 @@ export async function GET(request: NextRequest) {
           severity: "medium",
           actionLabel: "Apri tavoli",
           target: "/admin/mobile/tables",
+          targetHref: tableTargetHref(table.id),
           noraPrompt: `Riepiloga la nota per ${linkedReservation.name}, ${label}: ${linkedReservation.specialRequests || linkedReservation.notes}.`,
         });
       }
@@ -347,6 +359,7 @@ export async function GET(request: NextRequest) {
           severity: "high",
           actionLabel: "Apri oggi",
           target: "/admin/mobile/today",
+          targetHref: reservationTargetHref(reservation.id),
           noraPrompt: `Trova una prossima mossa per ${reservation.name}, ${reservation.pax} coperti alle ${reservation.time || "orario non indicato"}, senza tavolo assegnato. Non salvare senza conferma.`,
         });
       }
@@ -360,6 +373,7 @@ export async function GET(request: NextRequest) {
           severity: "medium",
           actionLabel: "Apri oggi",
           target: "/admin/mobile/today",
+          targetHref: reservationTargetHref(reservation.id),
           noraPrompt: `Controlliamo la conferma mancante di ${reservation.name}, ${reservation.pax} coperti alle ${reservation.time || "orario non indicato"}.`,
         });
       }

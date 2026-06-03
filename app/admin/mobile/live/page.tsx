@@ -36,6 +36,7 @@ type LivePriority = {
   actionLabel: string;
   noraPrompt: string;
   target: "/admin/mobile/tables" | "/admin/mobile/today";
+  targetHref?: string;
 };
 
 type LiveResponse = {
@@ -372,7 +373,7 @@ export default function MobileLivePage() {
             <div className="fixed inset-x-0 bottom-0 z-50 border-t border-[#DDE5E1] bg-white/96 px-4 py-3 backdrop-blur">
               <div className="mx-auto flex max-w-3xl gap-2">
                 <Link
-                  href={selected.target}
+                  href={selected.targetHref || selected.target}
                   className="inline-flex min-h-11 flex-1 items-center justify-center rounded-2xl border border-[#DDE5E1] bg-white px-4 py-3 text-sm font-bold text-[#172026]"
                 >
                   {selected.actionLabel}

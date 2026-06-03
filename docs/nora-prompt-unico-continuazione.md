@@ -11,11 +11,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `cba40b6`
-- Ultimo commit reale noto: `cba40b6 feat(mobile): add table fully seated action`
+- Ultimo commit main noto al passaggio: `d3f09ca`
+- Ultimo commit reale noto: `d3f09ca feat(mobile): add operational navigation drawer`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.navigation.drawer.1`
+- Step corrente: `N.mobile.live.deep-links.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
@@ -50,18 +50,30 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Se il tavolo risulta libero/non attivo e senza prenotazione collegata, non forza il segnale e chiede controllo sala.
 - Nessuna assegnazione tavolo, checkout, prenotazione, cliente o messaggio viene modificato.
 
+### Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
+
+- Step chiuso localmente, da controllare e pushare: `N.mobile.live.deep-links.1`.
+- Commit precedente gia pushato: `d3f09ca feat(mobile): add operational navigation drawer`.
+- Il drawer operativo mobile e stato chiuso e pushato.
+- Sala live mobile ora puo aprire direttamente il dettaglio corretto in `Tavoli` o `Oggi` quando la priorita contiene un tavolo o una prenotazione reale.
+- Le priorita tavolo aprono `/admin/mobile/tables?table=...`.
+- Le priorita prenotazione aprono `/admin/mobile/today?reservation=...`.
+- Il focus viene applicato solo dopo il fetch tenant-scoped della pagina target; se l'elemento non esiste nei dati del tenant attivo non viene aperto nulla.
+- Nessuna scrittura, nessun `restaurant_id` dal client e nessuna azione sensibile automatica.
+
+Prossimo step prudente:
+
+- controlli mirati sulle quattro superfici toccate; poi valutare polish runtime mobile o prossima azione reale piccola.
+
 ### Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
 
-- Step chiuso localmente, da controllare e pushare: `N.mobile.navigation.drawer.1`.
+- Step chiuso e pushato: `N.mobile.navigation.drawer.1`.
+- Commit finale reale: `d3f09ca feat(mobile): add operational navigation drawer`.
 - `MobileQuickNav` mantiene la barra orizzontale rapida e aggiunge un drawer `Menu`.
 - Il drawer mostra Hub, Nora, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami.
 - Ogni voce ha descrizione operativa, icona e stato attivo.
 - Il drawer non legge DB, non scrive dati, non passa `restaurant_id` e non apre pagine desktop.
 - Serve a evitare una sidebar desktop compressa e a rendere le superfici mobile meno isolate.
-
-Prossimo step prudente:
-
-- controlli mirati sul componente navigazione mobile; poi valutare prossima azione piccola su Sala/Tavoli o runtime Nora Mobile.
 
 ### Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

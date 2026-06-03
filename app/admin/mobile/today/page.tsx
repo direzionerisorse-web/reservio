@@ -168,6 +168,7 @@ function NoraLink({ item }: { item: TodayReservation }) {
 
 export default function MobileTodayPage() {
   const restaurantDisplayName = useActiveRestaurantDisplayName();
+  const [focusReservationId, setFocusReservationId] = useState("");
   const [reservations, setReservations] = useState<TodayReservation[]>([]);
   const [waitingList, setWaitingList] = useState<WaitingListItem[]>([]);
   const [summary, setSummary] = useState<TodayResponse["summary"] | null>(null);
@@ -178,6 +179,8 @@ export default function MobileTodayPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<QuickFilter>("all");
   const [selected, setSelected] = useState<TodayReservation | null>(null);
+  const [appliedFocusReservationId, setAppliedFocusReservationId] =
+    useState("");
   const [checkInTarget, setCheckInTarget] = useState<TodayReservation | null>(
     null,
   );
@@ -229,6 +232,35 @@ export default function MobileTodayPage() {
   useEffect(() => {
     void loadToday();
   }, [loadToday]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setFocusReservationId(params.get("reservation") || "");
+  }, []);
+
+  useEffect(() => {
+    if (
+      !focusReservationId ||
+      appliedFocusReservationId === focusReservationId ||
+      loading
+    ) {
+      return;
+    }
+
+    const focusedReservation = reservations.find(
+      (item) => item.id === focusReservationId,
+    );
+
+    if (!focusedReservation) return;
+
+    setSelected(focusedReservation);
+    setAppliedFocusReservationId(focusReservationId);
+  }, [
+    appliedFocusReservationId,
+    focusReservationId,
+    loading,
+    reservations,
+  ]);
 
   const submitCheckIn = useCallback(async () => {
     if (!checkInTarget) return;

@@ -181,6 +181,7 @@ function NoraLink({ table }: { table: MobileTable }) {
 
 export default function MobileTablesPage() {
   const restaurantDisplayName = useActiveRestaurantDisplayName();
+  const [focusTableId, setFocusTableId] = useState("");
   const [tables, setTables] = useState<MobileTable[]>([]);
   const [areas, setAreas] = useState<AreaStat[]>([]);
   const [unassigned, setUnassigned] = useState<MobileReservation[]>([]);
@@ -192,6 +193,7 @@ export default function MobileTablesPage() {
   const [filter, setFilter] = useState<QuickFilter>("all");
   const [selectedArea, setSelectedArea] = useState("all");
   const [selectedTable, setSelectedTable] = useState<MobileTable | null>(null);
+  const [appliedFocusTableId, setAppliedFocusTableId] = useState("");
   const [fullySeatedTarget, setFullySeatedTarget] =
     useState<FullySeatedTarget | null>(null);
   const [updatingFullySeated, setUpdatingFullySeated] = useState(false);
@@ -241,6 +243,24 @@ export default function MobileTablesPage() {
   useEffect(() => {
     void loadTables();
   }, [loadTables]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setFocusTableId(params.get("table") || "");
+  }, []);
+
+  useEffect(() => {
+    if (!focusTableId || appliedFocusTableId === focusTableId || loading) {
+      return;
+    }
+
+    const focusedTable = tables.find((table) => table.id === focusTableId);
+
+    if (!focusedTable) return;
+
+    setSelectedTable(focusedTable);
+    setAppliedFocusTableId(focusTableId);
+  }, [appliedFocusTableId, focusTableId, loading, tables]);
 
   const openFullySeatedConfirm = useCallback(
     (table: MobileTable, fullySeated: boolean) => {

@@ -371,7 +371,7 @@ Regole:
 
 ## Sala Live Mobile / Priorita Servizio
 
-Stato: superficie mobile-ready V1 aggiunta.
+Stato: superficie mobile-ready V1 aggiunta, con deep link operativi verso dettagli Oggi/Tavoli.
 
 Route:
 
@@ -387,7 +387,8 @@ Cosa mostra:
 - ricerca per cliente, tavolo o nota;
 - filtri rapidi: tutto, urgente, da seguire, promemoria;
 - card priorita per tavoli occupati troppo a lungo, tavoli bloccati, prenotazioni senza tavolo, conferme mancanti, note cliente e lista attesa;
-- dettaglio bottom sheet con spiegazione operativa, severita, link alla superficie corretta e prompt Nora.
+- dettaglio bottom sheet con spiegazione operativa, severita, link alla superficie corretta e prompt Nora;
+- quando la priorita contiene un tavolo o una prenotazione reale, il link apre direttamente il dettaglio mobile corrispondente in `Tavoli` o `Oggi`.
 
 Regole:
 
@@ -396,6 +397,7 @@ Regole:
 - il tenant viene risolto dalla sessione e dal ristorante attivo;
 - la V1 non modifica tavoli, prenotazioni o clienti;
 - le azioni rapide aprono `Tavoli`, `Oggi` o Nora Mobile;
+- il focus su tavolo/prenotazione viene applicato solo dopo che la pagina target ha caricato dati tenant-scoped; se il record non e presente, non si apre nulla;
 - il cockpit desktop resta il posto per analisi ampia, pannelli e viste dense.
 
 ## Eventi Mobile / Richieste E Preventivi

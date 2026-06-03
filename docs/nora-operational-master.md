@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `cba40b6`
-- Ultimo commit reale noto: `cba40b6 feat(mobile): add table fully seated action`
+- Ultimo commit main noto al momento del passaggio: `d3f09ca`
+- Ultimo commit reale noto: `d3f09ca feat(mobile): add operational navigation drawer`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.navigation.drawer.1`
+- Step corrente: `N.mobile.live.deep-links.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -66,6 +66,25 @@
 - Regola File Intelligence: non upload passivo. Lettura, comprensione, proposta, conferma, azione, allegato tracciato
 - Non tutto cio che contiene menu deve finire nei menu eventi: un menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria o listino del locale deve andare verso il futuro modulo Menu del Locale, non essere forzato in `restaurant_event_menus`
 - Niente `Vai a Eventi` automatico quando il messaggio Nora riguarda import file
+
+## Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.live.deep-links.1`.
+- Commit precedente gia pushato: `d3f09ca feat(mobile): add operational navigation drawer`.
+
+Risultato:
+
+- La navigazione mobile con drawer e stata chiusa e pushata.
+- Sala live mobile mantiene la lista priorita, ma quando conosce il target reale apre direttamente il dettaglio corretto in `Tavoli` o `Oggi`.
+- Le priorita su tavoli bloccati, tavoli occupati a lungo e note collegate aprono `/admin/mobile/tables?table=...`.
+- Le priorita su prenotazioni senza tavolo o conferme mancanti aprono `/admin/mobile/today?reservation=...`.
+- `Tavoli` e `Oggi` leggono solo l'id di focus dalla query e aprono il pannello se l'elemento esiste nella lista tenant-scoped gia caricata.
+- Nessuna scrittura, nessun `restaurant_id` dal client, nessun collegamento automatico e nessuna azione sensibile introdotta.
+
+Regola:
+
+- I link mobile possono portare il ristoratore al dettaglio giusto, ma non devono trasformarsi in azioni implicite. Se il target non e presente nei dati del tenant attivo, la pagina resta fail-closed e non apre nulla.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 
@@ -227,10 +246,11 @@ Regola futura:
 
 ## Blocco Navigazione Mobile / Drawer Operativo
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Data chiusura locale: 2026-06-03.
+- Stato: chiuso e pushato.
+- Data chiusura: 2026-06-03.
+- Commit finale reale: `d3f09ca feat(mobile): add operational navigation drawer`.
 
-Step corrente:
+Step chiuso:
 
 - `N.mobile.navigation.drawer.1`
 

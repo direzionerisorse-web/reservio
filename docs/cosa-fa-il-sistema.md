@@ -203,6 +203,7 @@ Cosa puo fare il ristoratore:
 - vedere tavoli occupati troppo a lungo, tavoli da controllare, prenotazioni senza tavolo, conferme mancanti, note cliente e lista attesa;
 - filtrare le priorita tra urgente, da seguire e promemoria;
 - aprire il dettaglio mobile di una priorita e passare alla vista corretta, per esempio `Tavoli` o `Oggi`;
+- quando la priorita riguarda un tavolo o una prenotazione precisa, arrivare direttamente al dettaglio mobile corrispondente;
 - chiedere a Nora una prossima mossa prudente senza applicare modifiche automatiche.
 
 Cosa puo chiedere a Nora:
@@ -214,6 +215,7 @@ Cosa puo chiedere a Nora:
 Regole importanti:
 - la vista mobile `Sala live` non sostituisce il cockpit desktop completo;
 - non modifica tavoli, prenotazioni o clienti da sola;
+- apre il dettaglio preciso solo se quel tavolo o quella prenotazione esiste nei dati del ristorante attivo;
 - le azioni sensibili restano da confermare nelle superfici governate o tramite tool reali di Nora.
 
 Il centro di controllo e la vista per capire cosa sta succedendo nel locale.
