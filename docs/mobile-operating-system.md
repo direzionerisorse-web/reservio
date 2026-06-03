@@ -565,6 +565,7 @@ Regola di navigazione mobile:
 - aprire superfici mobile-ready quando esistono;
 - non aprire automaticamente pagine desktop dense dentro la PWA mobile;
 - non comprimere tabelle, pannelli laterali o dashboard desktop dentro il telefono;
+- conservare solo query operative validate sulle superfici mobile-ready, per esempio data HACCP/Servizio, filtro HACCP, prenotazione su Oggi o tavolo su Tavoli;
 - se la superficie mobile non esiste ancora, Nora deve restare nella shell mobile e guidare il ristoratore passo passo;
 - le azioni sensibili restano sempre confermate prima del salvataggio.
 

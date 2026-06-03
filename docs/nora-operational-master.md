@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `a62b739`
-- Ultimo commit reale noto: `a62b739 feat(mobile): deep link live priorities`
+- Ultimo commit main noto al momento del passaggio: `4ef88c8`
+- Ultimo commit reale noto: `4ef88c8 feat(mobile): add service issue links`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.service.issue-links.1`
+- Step corrente: `N.mobile.nora.safe-query-navigation.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -88,8 +88,9 @@ Regola:
 
 ## Aggiornamento 2026-06-03 - Servizio Mobile / Issue Operative Cliccabili
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.service.issue-links.1`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.service.issue-links.1`.
+- Commit finale reale: `4ef88c8 feat(mobile): add service issue links`.
 
 Risultato:
 
@@ -102,6 +103,24 @@ Risultato:
 Regola:
 
 - Le issue operative mobile possono guidare alla superficie corretta, ma la scrittura resta nei flussi completi o in futuri tool reali confermati.
+
+## Aggiornamento 2026-06-03 - Nora Mobile / Navigazione Query-Safe
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.nora.safe-query-navigation.1`.
+
+Risultato:
+
+- Nora Mobile continua a bloccare route desktop dense e URL non interni.
+- La whitelist mobile ora conserva solo query sicure sulle superfici mobile-ready:
+  `reservation` per Oggi, `table` per Tavoli, `date/filter` per HACCP e `date` per Servizio.
+- Le query vengono validate e ricostruite, non inoltrate alla cieca.
+- I mapping desktop governati verso mobile conservano la data quando serve, per esempio HACCP e start/end servizio.
+- `Servizio` mobile legge `?date=` in modo prudente, come gia fa HACCP per data/filtro.
+
+Regola:
+
+- Nora Mobile puo aprire una superficie mobile-ready con focus operativo, ma non deve aprire URL arbitrari, route desktop dense o query non previste.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 

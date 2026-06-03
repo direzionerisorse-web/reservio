@@ -965,6 +965,7 @@ Cosa puo fare:
 - passare da Nora a Oggi, Tavoli, Sala live, Eventi, HACCP, Servizio e Richiami;
 - aprire il menu mobile completo per vedere tutte le superfici operative pronte da telefono;
 - vedere quale area mobile e aperta;
+- aprire da Nora Mobile una superficie mobile con un focus sicuro, per esempio una data HACCP/Servizio, un filtro HACCP, una prenotazione in Oggi o un tavolo in Tavoli;
 - tornare al Mobile Hub quando serve;
 - restare dentro pagine mobile-ready gia governate.
 
@@ -972,6 +973,7 @@ Regole importanti:
 - la navigazione mobile non salva nulla e non modifica dati;
 - non mostra identificativi tecnici del locale;
 - non apre scorciatoie verso funzioni non ancora pronte da telefono;
+- conserva solo query operative previste e validate, non URL liberi o parametri arbitrari;
 - le azioni sensibili restano nelle pagine governate o nei tool reali di Nora.
 
 ## Nora trasversale

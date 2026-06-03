@@ -11,11 +11,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `a62b739`
-- Ultimo commit reale noto: `a62b739 feat(mobile): deep link live priorities`
+- Ultimo commit main noto al passaggio: `4ef88c8`
+- Ultimo commit reale noto: `4ef88c8 feat(mobile): add service issue links`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.service.issue-links.1`
+- Step corrente: `N.mobile.nora.safe-query-navigation.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
@@ -63,16 +63,27 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 ### Aggiornamento 2026-06-03 - Servizio Mobile / Issue Operative Cliccabili
 
-- Step chiuso localmente, da controllare e pushare: `N.mobile.service.issue-links.1`.
+- Step chiuso e pushato: `N.mobile.service.issue-links.1`.
+- Commit finale reale: `4ef88c8 feat(mobile): add service issue links`.
 - `Servizio` mobile riceve issue operative tipizzate dalla API admin mobile.
 - Le issue mostrano label, tono, azione e link alla superficie corretta.
 - Prenotazioni da controllare aprono `Oggi`; tavoli da controllare aprono `Tavoli`; HACCP apre `HACCP` con data e filtro quando serve.
 - La UI resta read-only: nessuna apertura/chiusura salvata, nessuna memoria scritta, nessuna modifica a tavoli, prenotazioni o HACCP.
 - Il client non passa `restaurant_id`; le issue derivano solo da query server-side tenant-scoped.
 
+### Aggiornamento 2026-06-03 - Nora Mobile / Navigazione Query-Safe
+
+- Step chiuso localmente, da controllare e pushare: `N.mobile.nora.safe-query-navigation.1`.
+- Nora Mobile accetta solo target interni e mobile-ready.
+- La whitelist conserva query sicure e validate:
+  `reservation` su Oggi, `table` su Tavoli, `date/filter` su HACCP e `date` su Servizio.
+- I mapping da desktop a mobile per HACCP e start/end servizio conservano la data quando presente.
+- `Servizio` mobile legge `?date=` e carica il quadro della data richiesta.
+- Query non previste, URL esterni, `//...` e route desktop non mobile-ready restano bloccati.
+
 Prossimo step prudente:
 
-- controlli mirati su Servizio/HACCP/API service; poi scegliere se aggiungere un'altra azione reale piccola o rifinire runtime Nora Mobile.
+- controlli mirati su Nora Mobile e Servizio; poi scegliere se aggiungere un'altra azione reale piccola o rifinire runtime Nora Mobile.
 
 ### Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
 

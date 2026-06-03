@@ -128,45 +128,105 @@ function readNavigateTarget(action: unknown) {
   return "";
 }
 
-function getMobileSafeNavigateTarget(target: string) {
+function isSafeDateParam(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function isSafeFocusParam(value: string) {
+  return /^[a-zA-Z0-9_-]{1,120}$/.test(value);
+}
+
+function isSafeHaccpFilter(value: string) {
+  return ["all", "missing", "critical", "done"].includes(value);
+}
+
+function parseInternalTarget(target: string) {
   const cleanTarget = String(target || "").trim();
+  if (!cleanTarget || !cleanTarget.startsWith("/") || cleanTarget.startsWith("//")) {
+    return null;
+  }
 
-  if (!cleanTarget) return "";
+  try {
+    return new URL(cleanTarget, "https://wepax.local");
+  } catch {
+    return null;
+  }
+}
 
-  if (cleanTarget === "/admin/mobile") return cleanTarget;
-  if (cleanTarget === "/admin/mobile/nora") return cleanTarget;
-  if (cleanTarget === "/admin/mobile/today") return cleanTarget;
-  if (cleanTarget === "/admin/mobile/tables") return cleanTarget;
-  if (cleanTarget === "/admin/mobile/live") return cleanTarget;
-  if (cleanTarget === "/admin/mobile/events") return cleanTarget;
-  if (cleanTarget === "/admin/mobile/customers") return cleanTarget;
-  if (cleanTarget === "/admin/mobile/haccp") return cleanTarget;
-  if (cleanTarget === "/admin/mobile/service") return cleanTarget;
-  if (cleanTarget === "/admin/mobile/phone-calls") return cleanTarget;
-  if (cleanTarget === "/admin/prenotazioni") return "/admin/mobile/today";
-  if (cleanTarget === "/admin/reservations/oggi") return "/admin/mobile/today";
-  if (cleanTarget === "/admin/tables/advanced-page") return "/admin/mobile/tables";
-  if (cleanTarget.startsWith("/admin/cockpit-live")) return "/admin/mobile/live";
-  if (cleanTarget === "/admin/events" || cleanTarget.startsWith("/admin/events/inquiries")) {
+function buildMobileTarget(pathname: string, sourceParams?: URLSearchParams) {
+  const params = new URLSearchParams();
+
+  if (pathname === "/admin/mobile/today") {
+    const reservation = sourceParams?.get("reservation") || "";
+    if (isSafeFocusParam(reservation)) params.set("reservation", reservation);
+  }
+
+  if (pathname === "/admin/mobile/tables") {
+    const table = sourceParams?.get("table") || "";
+    if (isSafeFocusParam(table)) params.set("table", table);
+  }
+
+  if (pathname === "/admin/mobile/haccp") {
+    const date = sourceParams?.get("date") || "";
+    const filter = sourceParams?.get("filter") || "";
+    if (isSafeDateParam(date)) params.set("date", date);
+    if (isSafeHaccpFilter(filter)) params.set("filter", filter);
+  }
+
+  if (pathname === "/admin/mobile/service") {
+    const date = sourceParams?.get("date") || "";
+    if (isSafeDateParam(date)) params.set("date", date);
+  }
+
+  const query = params.toString();
+  return query ? `${pathname}?${query}` : pathname;
+}
+
+function getMobileSafeNavigateTarget(target: string) {
+  const parsedTarget = parseInternalTarget(target);
+
+  if (!parsedTarget) return "";
+
+  const { pathname, searchParams } = parsedTarget;
+
+  if (pathname === "/admin/mobile") return pathname;
+  if (pathname === "/admin/mobile/nora") return pathname;
+  if (pathname === "/admin/mobile/today") {
+    return buildMobileTarget(pathname, searchParams);
+  }
+  if (pathname === "/admin/mobile/tables") {
+    return buildMobileTarget(pathname, searchParams);
+  }
+  if (pathname === "/admin/mobile/live") return pathname;
+  if (pathname === "/admin/mobile/events") return pathname;
+  if (pathname === "/admin/mobile/customers") return pathname;
+  if (pathname === "/admin/mobile/haccp") {
+    return buildMobileTarget(pathname, searchParams);
+  }
+  if (pathname === "/admin/mobile/service") {
+    return buildMobileTarget(pathname, searchParams);
+  }
+  if (pathname === "/admin/mobile/phone-calls") return pathname;
+  if (pathname === "/admin/prenotazioni") return "/admin/mobile/today";
+  if (pathname === "/admin/reservations/oggi") return "/admin/mobile/today";
+  if (pathname === "/admin/tables/advanced-page") return "/admin/mobile/tables";
+  if (pathname.startsWith("/admin/cockpit-live")) return "/admin/mobile/live";
+  if (pathname === "/admin/events" || pathname.startsWith("/admin/events/inquiries")) {
     return "/admin/mobile/events";
   }
-  if (cleanTarget === "/admin/haccp" || cleanTarget.startsWith("/admin/haccp?")) {
-    return "/admin/mobile/haccp";
+  if (pathname === "/admin/haccp") {
+    return buildMobileTarget("/admin/mobile/haccp", searchParams);
   }
   if (
-    cleanTarget === "/admin/service/start" ||
-    cleanTarget.startsWith("/admin/service/start?") ||
-    cleanTarget === "/admin/service/end" ||
-    cleanTarget.startsWith("/admin/service/end?") ||
-    cleanTarget === "/admin/ops/briefing" ||
-    cleanTarget.startsWith("/admin/ops/briefing?") ||
-    cleanTarget === "/admin/ops/debrief" ||
-    cleanTarget.startsWith("/admin/ops/debrief?")
+    pathname === "/admin/service/start" ||
+    pathname === "/admin/service/end" ||
+    pathname === "/admin/ops/briefing" ||
+    pathname === "/admin/ops/debrief"
   ) {
-    return "/admin/mobile/service";
+    return buildMobileTarget("/admin/mobile/service", searchParams);
   }
-  if (cleanTarget === "/admin/phone-calls") return "/admin/mobile/phone-calls";
-  if (cleanTarget === "/admin/customers" || cleanTarget.startsWith("/admin/customers?")) {
+  if (pathname === "/admin/phone-calls") return "/admin/mobile/phone-calls";
+  if (pathname === "/admin/customers") {
     return "/admin/mobile/customers";
   }
 

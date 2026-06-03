@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `a62b739`
-- Ultimo commit reale noto: `a62b739 feat(mobile): deep link live priorities`
-- Step corrente: `N.mobile.service.issue-links.1`
-- Stato step: issue operative cliccabili di Servizio mobile chiuse localmente, da controllare e pushare
+- Ultimo commit main noto al passaggio: `4ef88c8`
+- Ultimo commit reale noto: `4ef88c8 feat(mobile): add service issue links`
+- Step corrente: `N.mobile.nora.safe-query-navigation.1`
+- Stato step: navigazione query-safe di Nora Mobile chiusa localmente, da controllare e pushare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -124,8 +124,9 @@ Regola:
 
 ## Aggiornamento 2026-06-03 - Servizio Mobile / Issue Operative Cliccabili
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.service.issue-links.1`.
+- Stato: chiuso e pushato.
+- Commit finale reale: `4ef88c8 feat(mobile): add service issue links`.
+- Step chiuso: `N.mobile.service.issue-links.1`.
 
 Risultato:
 
@@ -137,6 +138,23 @@ Risultato:
 Regola:
 
 - Il quadro servizio mobile deve aiutare a scegliere dove guardare adesso, senza dichiarare servizio aperto/chiuso e senza salvare nulla al posto del ristoratore.
+
+## Aggiornamento 2026-06-03 - Nora Mobile / Navigazione Query-Safe
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.nora.safe-query-navigation.1`.
+
+Risultato:
+
+- Nora Mobile puo preservare query operative sicure verso superfici mobile-ready.
+- Sono consentiti solo parametri validati e specifici: `reservation`, `table`, `date`, `filter`.
+- I target desktop noti vengono ancora rimappati su mobile, conservando la data per HACCP e Servizio.
+- `Servizio` mobile legge `?date=` per caricare il quadro della data richiesta.
+- URL esterni, doppio slash, query non previste e pagine desktop non mobile-ready restano bloccati.
+
+Regola:
+
+- La navigazione mobile di Nora deve essere utile ma fail-closed: aprire focus operativi sicuri, mai URL o query libere.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 
