@@ -40,10 +40,18 @@ type ServiceSummary = {
   closingIssueCount: number;
 };
 
+type ServiceIssue = {
+  id: string;
+  label: string;
+  href: string;
+  actionLabel: string;
+  tone: "amber" | "rose" | "slate";
+};
+
 type ServiceBlock = {
   title: string;
   nextAction: string;
-  issues: string[];
+  issues: ServiceIssue[];
 };
 
 type ServiceMemoryItem = {
@@ -115,7 +123,9 @@ function buildNoraPrompt(kind: "opening" | "closing", data: MobileServiceRespons
     `HACCP temperature mancanti: ${summary.haccpMissingAssets}, fuori range: ${summary.haccpOutOfRangeAssets}.`,
     `Checklist apertura: ${checklistLabel(summary.openingChecklistStatus)}.`,
     `Checklist chiusura: ${checklistLabel(summary.closingChecklistStatus)}.`,
-    block.issues.length ? `Cose da controllare: ${block.issues.join(", ")}.` : "",
+    block.issues.length
+      ? `Cose da controllare: ${block.issues.map((issue) => issue.label).join(", ")}.`
+      : "",
     "Dimmi la prossima mossa prudente e non registrare apertura o chiusura.",
   ]
     .filter(Boolean)
@@ -125,6 +135,12 @@ function buildNoraPrompt(kind: "opening" | "closing", data: MobileServiceRespons
 function toneForIssues(count: number) {
   if (count > 0) return "border-amber-200 bg-amber-50 text-amber-950";
   return "border-emerald-200 bg-emerald-50 text-emerald-950";
+}
+
+function issueToneClasses(tone: ServiceIssue["tone"]) {
+  if (tone === "rose") return "border-rose-200 bg-rose-50 text-rose-900";
+  if (tone === "slate") return "border-slate-200 bg-slate-50 text-slate-800";
+  return "border-amber-200 bg-white/70 text-amber-950";
 }
 
 function ServiceActionCard({
@@ -175,11 +191,20 @@ function ServiceActionCard({
         <ul className="mt-3 space-y-2">
           {block.issues.slice(0, 4).map((issue) => (
             <li
-              key={issue}
-              className="flex items-start gap-2 rounded-2xl bg-white/60 px-3 py-2 text-sm font-semibold"
+              key={issue.id}
+              className={`rounded-2xl border px-3 py-2 text-sm font-semibold ${issueToneClasses(issue.tone)}`}
             >
-              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-              <span>{issue}</span>
+              <div className="flex items-start gap-2">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                <span className="min-w-0 flex-1">{issue.label}</span>
+              </div>
+              <Link
+                href={issue.href}
+                className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-xl bg-white/75 px-3 text-xs font-black active:bg-white"
+              >
+                {issue.actionLabel}
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
             </li>
           ))}
         </ul>

@@ -104,6 +104,14 @@ function todayRomeIso() {
   }).format(new Date());
 }
 
+function isDateIso(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function isFilter(value: string): value is Filter {
+  return filters.some((item) => item.id === value);
+}
+
 function formatDateTime(value: string) {
   if (!value) return "Non registrato";
   const date = new Date(value);
@@ -181,6 +189,15 @@ export default function MobileHaccpPage() {
   useEffect(() => {
     void loadHaccp();
   }, [loadHaccp]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedDate = params.get("date") || "";
+    const requestedFilter = params.get("filter") || "";
+
+    if (isDateIso(requestedDate)) setDate(requestedDate);
+    if (isFilter(requestedFilter)) setFilter(requestedFilter);
+  }, []);
 
   const summary = data.summary;
   const temperatureItems = useMemo(() => data.temperatureItems ?? [], [data.temperatureItems]);

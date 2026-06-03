@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `d3f09ca`
-- Ultimo commit reale noto: `d3f09ca feat(mobile): add operational navigation drawer`
+- Ultimo commit main noto al momento del passaggio: `a62b739`
+- Ultimo commit reale noto: `a62b739 feat(mobile): deep link live priorities`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.live.deep-links.1`
+- Step corrente: `N.mobile.service.issue-links.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -69,9 +69,9 @@
 
 ## Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.live.deep-links.1`.
-- Commit precedente gia pushato: `d3f09ca feat(mobile): add operational navigation drawer`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.live.deep-links.1`.
+- Commit finale reale: `a62b739 feat(mobile): deep link live priorities`.
 
 Risultato:
 
@@ -85,6 +85,23 @@ Risultato:
 Regola:
 
 - I link mobile possono portare il ristoratore al dettaglio giusto, ma non devono trasformarsi in azioni implicite. Se il target non e presente nei dati del tenant attivo, la pagina resta fail-closed e non apre nulla.
+
+## Aggiornamento 2026-06-03 - Servizio Mobile / Issue Operative Cliccabili
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.service.issue-links.1`.
+
+Risultato:
+
+- `Servizio` mobile trasforma le cose da controllare in issue operative tipizzate lato API.
+- Ogni issue espone label, destinazione, azione e tono, senza passare `restaurant_id` dal client.
+- Le issue su prenotazioni aprono `Oggi`, quelle sui tavoli aprono `Tavoli`, quelle HACCP aprono `HACCP` con data e filtro quando disponibile.
+- La pagina resta read-only: non crea shift, non salva apertura, non salva chiusura, non scrive memoria e non modifica prenotazioni, tavoli o HACCP.
+- Nora riceve ancora solo un riepilogo prudente delle issue, non un comando di salvataggio.
+
+Regola:
+
+- Le issue operative mobile possono guidare alla superficie corretta, ma la scrittura resta nei flussi completi o in futuri tool reali confermati.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 

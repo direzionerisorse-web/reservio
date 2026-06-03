@@ -11,11 +11,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `d3f09ca`
-- Ultimo commit reale noto: `d3f09ca feat(mobile): add operational navigation drawer`
+- Ultimo commit main noto al passaggio: `a62b739`
+- Ultimo commit reale noto: `a62b739 feat(mobile): deep link live priorities`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.live.deep-links.1`
+- Step corrente: `N.mobile.service.issue-links.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
@@ -52,8 +52,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 ### Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
 
-- Step chiuso localmente, da controllare e pushare: `N.mobile.live.deep-links.1`.
-- Commit precedente gia pushato: `d3f09ca feat(mobile): add operational navigation drawer`.
+- Step chiuso e pushato: `N.mobile.live.deep-links.1`.
+- Commit finale reale: `a62b739 feat(mobile): deep link live priorities`.
 - Il drawer operativo mobile e stato chiuso e pushato.
 - Sala live mobile ora puo aprire direttamente il dettaglio corretto in `Tavoli` o `Oggi` quando la priorita contiene un tavolo o una prenotazione reale.
 - Le priorita tavolo aprono `/admin/mobile/tables?table=...`.
@@ -61,9 +61,18 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Il focus viene applicato solo dopo il fetch tenant-scoped della pagina target; se l'elemento non esiste nei dati del tenant attivo non viene aperto nulla.
 - Nessuna scrittura, nessun `restaurant_id` dal client e nessuna azione sensibile automatica.
 
+### Aggiornamento 2026-06-03 - Servizio Mobile / Issue Operative Cliccabili
+
+- Step chiuso localmente, da controllare e pushare: `N.mobile.service.issue-links.1`.
+- `Servizio` mobile riceve issue operative tipizzate dalla API admin mobile.
+- Le issue mostrano label, tono, azione e link alla superficie corretta.
+- Prenotazioni da controllare aprono `Oggi`; tavoli da controllare aprono `Tavoli`; HACCP apre `HACCP` con data e filtro quando serve.
+- La UI resta read-only: nessuna apertura/chiusura salvata, nessuna memoria scritta, nessuna modifica a tavoli, prenotazioni o HACCP.
+- Il client non passa `restaurant_id`; le issue derivano solo da query server-side tenant-scoped.
+
 Prossimo step prudente:
 
-- controlli mirati sulle quattro superfici toccate; poi valutare polish runtime mobile o prossima azione reale piccola.
+- controlli mirati su Servizio/HACCP/API service; poi scegliere se aggiungere un'altra azione reale piccola o rifinire runtime Nora Mobile.
 
 ### Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
 

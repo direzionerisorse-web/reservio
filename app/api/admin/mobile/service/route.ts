@@ -60,6 +60,14 @@ type OpsMemoryRow = {
   created_at: string | null;
 };
 
+type ServiceIssue = {
+  id: string;
+  label: string;
+  href: string;
+  actionLabel: string;
+  tone: "amber" | "rose" | "slate";
+};
+
 function safeText(value: unknown, max = 240) {
   return String(value ?? "").trim().slice(0, max);
 }
@@ -136,6 +144,17 @@ function isOutOfRange(asset: HaccpAssetRow, log: HaccpTemperatureLogRow | undefi
   if (typeof asset.min_temp_c === "number" && log.temperature_c < asset.min_temp_c) return true;
   if (typeof asset.max_temp_c === "number" && log.temperature_c > asset.max_temp_c) return true;
   return false;
+}
+
+function haccpHref(dateIso: string, filter: "missing" | "critical" | "all" = "all") {
+  const params = new URLSearchParams({ date: dateIso });
+  if (filter !== "all") params.set("filter", filter);
+  return `/admin/mobile/haccp?${params.toString()}`;
+}
+
+function serviceFlowHref(kind: "start" | "end", dateIso: string) {
+  const path = kind === "start" ? "/admin/service/start" : "/admin/service/end";
+  return `${path}?date=${encodeURIComponent(dateIso)}`;
 }
 
 async function loadChecklistStatus(
@@ -274,22 +293,92 @@ export async function GET(request: NextRequest) {
     const outOfRangeAssets = assets.filter((asset) => isOutOfRange(asset, latestLogByAsset[asset.id])).length;
     const missingAssets = Math.max(assets.length - loggedAssets, 0);
 
-    const openingIssues = [
-      pendingReservations ? `${pendingReservations} prenotazioni da confermare` : "",
-      unassignedReservations ? `${unassignedReservations} prenotazioni senza tavolo` : "",
-      missingAssets ? `${missingAssets} temperature HACCP mancanti` : "",
-      openingChecklistStatus !== "completed" ? "Checklist apertura non chiusa" : "",
-      blockedTables ? `${blockedTables} tavoli da controllare` : "",
-    ].filter(Boolean);
+    const openingIssues: ServiceIssue[] = [
+      pendingReservations
+        ? {
+            id: "pending-reservations",
+            label: `${pendingReservations} prenotazioni da confermare`,
+            href: "/admin/mobile/today",
+            actionLabel: "Apri oggi",
+            tone: "amber",
+          }
+        : null,
+      unassignedReservations
+        ? {
+            id: "unassigned-reservations",
+            label: `${unassignedReservations} prenotazioni senza tavolo`,
+            href: "/admin/mobile/today",
+            actionLabel: "Apri oggi",
+            tone: "amber",
+          }
+        : null,
+      missingAssets
+        ? {
+            id: "missing-haccp-temperatures",
+            label: `${missingAssets} temperature HACCP mancanti`,
+            href: haccpHref(dateIso, "missing"),
+            actionLabel: "Apri HACCP",
+            tone: "amber",
+          }
+        : null,
+      openingChecklistStatus !== "completed"
+        ? {
+            id: "opening-checklist",
+            label: "Checklist apertura non chiusa",
+            href: haccpHref(dateIso),
+            actionLabel: "Apri HACCP",
+            tone: "amber",
+          }
+        : null,
+      blockedTables
+        ? {
+            id: "blocked-tables",
+            label: `${blockedTables} tavoli da controllare`,
+            href: "/admin/mobile/tables",
+            actionLabel: "Apri tavoli",
+            tone: "rose",
+          }
+        : null,
+    ].filter((issue): issue is ServiceIssue => Boolean(issue));
 
-    const closingIssues = [
-      occupiedTables ? `${occupiedTables} tavoli ancora occupati` : "",
-      closingChecklistStatus !== "completed" ? "Checklist chiusura non chiusa" : "",
-      outOfRangeAssets ? `${outOfRangeAssets} asset HACCP fuori range` : "",
+    const closingIssues: ServiceIssue[] = [
+      occupiedTables
+        ? {
+            id: "occupied-tables",
+            label: `${occupiedTables} tavoli ancora occupati`,
+            href: "/admin/mobile/tables",
+            actionLabel: "Apri tavoli",
+            tone: "amber",
+          }
+        : null,
+      closingChecklistStatus !== "completed"
+        ? {
+            id: "closing-checklist",
+            label: "Checklist chiusura non chiusa",
+            href: haccpHref(dateIso),
+            actionLabel: "Apri HACCP",
+            tone: "amber",
+          }
+        : null,
+      outOfRangeAssets
+        ? {
+            id: "out-of-range-haccp-assets",
+            label: `${outOfRangeAssets} asset HACCP fuori range`,
+            href: haccpHref(dateIso, "critical"),
+            actionLabel: "Apri HACCP",
+            tone: "rose",
+          }
+        : null,
       memoryItems.some((item) => item.scope === "service_end")
-        ? ""
-        : "Chiusura turno non ancora registrata",
-    ].filter(Boolean);
+        ? null
+        : {
+            id: "service-end-memory",
+            label: "Chiusura turno non ancora registrata",
+            href: serviceFlowHref("end", dateIso),
+            actionLabel: "Apri chiusura",
+            tone: "slate",
+          },
+    ].filter((issue): issue is ServiceIssue => Boolean(issue));
 
     return NextResponse.json(
       {
@@ -325,12 +414,12 @@ export async function GET(request: NextRequest) {
         },
         opening: {
           title: openingIssues.length ? "Apertura da completare" : "Apertura pronta",
-          nextAction: openingIssues[0] || "Apri il flusso se vuoi registrare l'apertura",
+          nextAction: openingIssues[0]?.label || "Apri il flusso se vuoi registrare l'apertura",
           issues: openingIssues,
         },
         closing: {
           title: closingIssues.length ? "Chiusura da completare" : "Chiusura pronta",
-          nextAction: closingIssues[0] || "Apri il flusso se vuoi registrare la chiusura",
+          nextAction: closingIssues[0]?.label || "Apri il flusso se vuoi registrare la chiusura",
           issues: closingIssues,
         },
         memoryItems: memoryItems.map((item) => ({

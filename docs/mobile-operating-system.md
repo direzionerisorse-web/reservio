@@ -493,7 +493,7 @@ Regole:
 
 ## Servizio Mobile / Apertura E Chiusura
 
-Stato: superficie mobile-ready V1 aggiunta.
+Stato: superficie mobile-ready V1 aggiunta, con issue operative cliccabili.
 
 Route:
 
@@ -507,10 +507,11 @@ Cosa mostra:
 
 - data operativa;
 - KPI rapidi su prenotazioni, coperti, tavoli occupati e cose da controllare;
-- blocco `Preparare apertura` con prossima mossa e issue operative;
-- blocco `Chiudere turno` con prossima mossa e issue operative;
+- blocco `Preparare apertura` con prossima mossa e issue operative cliccabili;
+- blocco `Chiudere turno` con prossima mossa e issue operative cliccabili;
 - eventuale turno gia registrato e note servizio;
 - link rapidi a Oggi, Tavoli, Sala live, HACCP e Nora Mobile;
+- apertura diretta della superficie corretta per le issue: Oggi per prenotazioni, Tavoli per sala, HACCP con data e filtro per controlli mancanti o critici;
 - apertura delle pagine complete di inizio/fine servizio quando serve salvare davvero.
 
 Regole:
@@ -519,6 +520,7 @@ Regole:
 - il client non invia mai `restaurant_id`;
 - il tenant viene risolto dalla sessione e dal ristorante attivo;
 - la V1 non crea shift, non salva apertura, non salva chiusura e non scrive memoria;
+- le issue sono calcolate server-side e non contengono `restaurant_id`;
 - i salvataggi restano nei flussi completi `/admin/service/start` e `/admin/service/end` o in futuri tool reali confermati;
 - Nora Mobile puo guidare la prossima mossa, ma non dichiara servizio aperto o chiuso senza prova di salvataggio reale.
 

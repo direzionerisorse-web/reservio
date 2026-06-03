@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `d3f09ca`
-- Ultimo commit reale noto: `d3f09ca feat(mobile): add operational navigation drawer`
-- Step corrente: `N.mobile.live.deep-links.1`
-- Stato step: deep link operativi di Sala live chiusi localmente, da controllare e pushare
+- Ultimo commit main noto al passaggio: `a62b739`
+- Ultimo commit reale noto: `a62b739 feat(mobile): deep link live priorities`
+- Step corrente: `N.mobile.service.issue-links.1`
+- Stato step: issue operative cliccabili di Servizio mobile chiuse localmente, da controllare e pushare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -106,8 +106,9 @@ Regola:
 
 ## Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.live.deep-links.1`.
+- Stato: chiuso e pushato.
+- Commit finale reale: `a62b739 feat(mobile): deep link live priorities`.
+- Step chiuso: `N.mobile.live.deep-links.1`.
 
 Risultato:
 
@@ -120,6 +121,22 @@ Risultato:
 Regola:
 
 - I deep link mobile devono migliorare la velocita operativa senza diventare automazioni implicite: aprire, leggere, confermare; mai modificare senza tool reale e conferma.
+
+## Aggiornamento 2026-06-03 - Servizio Mobile / Issue Operative Cliccabili
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.service.issue-links.1`.
+
+Risultato:
+
+- La API `Servizio` mobile restituisce issue operative tipizzate, non solo stringhe.
+- La UI mostra ogni issue con tono, label e azione verso `Oggi`, `Tavoli`, `HACCP` o flusso completo dove appropriato.
+- HACCP mobile puo aprirsi con `date` e `filter` da query per mostrare subito mancanti o critici.
+- Nessuna scrittura viene aggiunta; resta solo navigazione verso superfici governate.
+
+Regola:
+
+- Il quadro servizio mobile deve aiutare a scegliere dove guardare adesso, senza dichiarare servizio aperto/chiuso e senza salvare nulla al posto del ristoratore.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

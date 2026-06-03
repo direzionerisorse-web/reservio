@@ -773,6 +773,7 @@ Cosa puo fare:
 - raccogliere priorita prima dell'apertura;
 - da telefono, aprire `Servizio` mobile per vedere prenotazioni, coperti, tavoli, HACCP e cose da controllare prima dell'apertura o della chiusura;
 - aprire da telefono Oggi, Tavoli, Sala live, HACCP e Nora dal quadro servizio;
+- aprire direttamente la superficie corretta da una cosa da controllare, per esempio Oggi per prenotazioni, Tavoli per sala o HACCP con data e filtro per controlli mancanti o critici;
 - aprire le pagine complete di apertura o chiusura quando deve salvare davvero il turno;
 - leggere elementi importanti per sala, cucina e gestione;
 - supportare il debrief di fine servizio;
@@ -790,6 +791,7 @@ Cosa puo chiedere a Nora:
 
 Regole importanti:
 - la vista mobile `Servizio` non crea turni, non salva apertura o chiusura e non scrive memoria: legge il quadro e porta ai flussi completi quando serve registrare davvero;
+- le cose da controllare sono calcolate lato server sul ristorante attivo e non richiedono `restaurant_id` dal telefono;
 - Nora puo guidare la prossima mossa, ma non deve dire che il servizio e aperto o chiuso senza salvataggio reale.
 
 ## HACCP e controlli operativi
