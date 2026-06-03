@@ -35,7 +35,7 @@ type CommandAction = {
   id: string;
   label: string;
   description: string;
-  kind: "link" | "prompt";
+  kind: "link" | "prompt" | "reservationDraft";
   href?: string;
   prompt?: string;
   tone: "primary" | "green" | "amber" | "violet" | "slate";
@@ -45,11 +45,9 @@ const commandActions: CommandAction[] = [
   {
     id: "new-reservation",
     label: "Nuova prenotazione",
-    description: "Raccogli dati e prepara la prossima mossa.",
-    kind: "prompt",
+    description: "Compila una bozza guidata, senza salvare.",
+    kind: "reservationDraft",
     tone: "green",
-    prompt:
-      "Guidami per preparare una nuova prenotazione da telefono. Raccogli solo i dati necessari: nome, telefono, data, ora, coperti, preferenze e note. Non salvare nulla finche non confermo.",
   },
   {
     id: "new-event",
@@ -115,6 +113,26 @@ type ChatMessage = {
   role: "assistant" | "user";
   content: string;
   timestamp: number;
+};
+
+type ReservationDraft = {
+  name: string;
+  phone: string;
+  date: string;
+  time: string;
+  pax: string;
+  preference: string;
+  notes: string;
+};
+
+const emptyReservationDraft: ReservationDraft = {
+  name: "",
+  phone: "",
+  date: "",
+  time: "",
+  pax: "",
+  preference: "",
+  notes: "",
 };
 
 type AssistantResponseMeta = Record<string, unknown> & {
@@ -383,6 +401,45 @@ function commandActionClasses(tone: CommandAction["tone"]) {
   return "border-[#DDE5E1] bg-white text-[#172026]";
 }
 
+function buildReservationDraftSummary(draft: ReservationDraft) {
+  const lines = [
+    `Cliente: ${draft.name.trim() || "da completare"}`,
+    `Telefono: ${draft.phone.trim() || "da completare"}`,
+    `Data: ${draft.date.trim() || "da completare"}`,
+    `Ora: ${draft.time.trim() || "da completare"}`,
+    `Coperti: ${draft.pax.trim() || "da completare"}`,
+  ];
+
+  if (draft.preference.trim()) {
+    lines.push(`Preferenze: ${draft.preference.trim()}`);
+  }
+
+  if (draft.notes.trim()) {
+    lines.push(`Note: ${draft.notes.trim()}`);
+  }
+
+  return lines.join("\n");
+}
+
+function buildReservationDraftPrompt(draft: ReservationDraft) {
+  return [
+    "Prepara la prossima mossa per questa nuova prenotazione raccolta da telefono.",
+    "Non salvare, non creare record e non inviare messaggi: dimmi cosa manca e quale controllo fare prima.",
+    "",
+    buildReservationDraftSummary(draft),
+  ].join("\n");
+}
+
+function getReservationDraftMissingFields(draft: ReservationDraft) {
+  const missing: string[] = [];
+  if (!draft.name.trim()) missing.push("nome");
+  if (!draft.phone.trim()) missing.push("telefono");
+  if (!draft.date.trim()) missing.push("data");
+  if (!draft.time.trim()) missing.push("ora");
+  if (!draft.pax.trim()) missing.push("coperti");
+  return missing;
+}
+
 function BackIcon() {
   return (
     <svg
@@ -486,6 +543,10 @@ export default function AdminMobileNoraPage() {
   const [installCompleted, setInstallCompleted] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(false);
+  const [reservationDraftOpen, setReservationDraftOpen] = useState(false);
+  const [reservationDraft, setReservationDraft] = useState<ReservationDraft>(
+    emptyReservationDraft,
+  );
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: "welcome",
@@ -579,6 +640,7 @@ export default function AdminMobileNoraPage() {
     setUiMessage(null);
     setOptionsOpen(false);
     setInstallHelpOpen(false);
+    setReservationDraftOpen(false);
     inputOriginRef.current = "text";
     focusInput();
   }, [focusInput, restaurantDisplayName]);
@@ -589,6 +651,7 @@ export default function AdminMobileNoraPage() {
     setUiMessage("Conversazione pulita. Scrivi a Nora quando vuoi.");
     setOptionsOpen(false);
     setInstallHelpOpen(false);
+    setReservationDraftOpen(false);
     inputOriginRef.current = "text";
     focusInput();
   }, [focusInput]);
@@ -652,6 +715,7 @@ export default function AdminMobileNoraPage() {
     setReduced(true);
     setOptionsOpen(false);
     setInstallHelpOpen(false);
+    setReservationDraftOpen(false);
     setUiMessage(null);
   }, [voice]);
 
@@ -660,6 +724,7 @@ export default function AdminMobileNoraPage() {
     await voice.stopSpeaking();
     setOptionsOpen(false);
     setInstallHelpOpen(true);
+    setReservationDraftOpen(false);
     setUiMessage(null);
   }, [voice]);
 
@@ -702,7 +767,11 @@ export default function AdminMobileNoraPage() {
   }, []);
 
   const sendMessage = useCallback(
-    async (rawText: string, origin: InputOrigin = "text") => {
+    async (
+      rawText: string,
+      origin: InputOrigin = "text",
+      behavior?: { autoCreateReservations?: boolean },
+    ) => {
       const trimmed = String(rawText || "").trim();
       if (!trimmed || loading) return;
 
@@ -717,6 +786,7 @@ export default function AdminMobileNoraPage() {
       setUiMessage(null);
       setOptionsOpen(false);
       setInstallHelpOpen(false);
+      setReservationDraftOpen(false);
       await voice.stopListening();
       await voice.stopSpeaking();
 
@@ -752,7 +822,8 @@ export default function AdminMobileNoraPage() {
             tenantId: restaurantId,
             context,
             options: {
-              autoCreateReservations: true,
+              autoCreateReservations:
+                behavior?.autoCreateReservations ?? true,
               autoSendWhatsApp: false,
               includeOperationalContext: true,
               restaurantId,
@@ -833,6 +904,41 @@ export default function AdminMobileNoraPage() {
     },
     [sendMessage],
   );
+
+  const openReservationDraft = useCallback(() => {
+    setReservationDraftOpen(true);
+    setInstallHelpOpen(false);
+    setOptionsOpen(false);
+    setUiMessage(
+      "Bozza prenotazione aperta. La compilo qui, poi Nora prepara la prossima mossa senza salvare.",
+    );
+  }, []);
+
+  const updateReservationDraft = useCallback(
+    (field: keyof ReservationDraft, value: string) => {
+      setReservationDraft((current) => ({
+        ...current,
+        [field]: value,
+      }));
+    },
+    [],
+  );
+
+  const clearReservationDraft = useCallback(() => {
+    setReservationDraft(emptyReservationDraft);
+    setUiMessage("Bozza prenotazione svuotata.");
+  }, []);
+
+  const prepareReservationDraftWithNora = useCallback(async () => {
+    const missing = getReservationDraftMissingFields(reservationDraft);
+    const prompt = buildReservationDraftPrompt(reservationDraft);
+
+    if (missing.length > 0) {
+      setUiMessage(`Mancano ancora: ${missing.join(", ")}.`);
+    }
+
+    await sendMessage(prompt, "text", { autoCreateReservations: false });
+  }, [reservationDraft, sendMessage]);
 
   const handleMicClick = useCallback(async () => {
     if (!voice.listenSupported) {
@@ -1137,6 +1243,11 @@ export default function AdminMobileNoraPage() {
                   type="button"
                   disabled={loading}
                   onClick={() => {
+                    if (action.kind === "reservationDraft") {
+                      openReservationDraft();
+                      return;
+                    }
+
                     void handleQuickReply(action.prompt || action.label);
                   }}
                   className={`${className} disabled:opacity-55`}
@@ -1152,6 +1263,181 @@ export default function AdminMobileNoraPage() {
             })}
           </div>
         </section>
+
+        {reservationDraftOpen ? (
+          <section className="mb-3 rounded-2xl bg-white p-3 text-[#172026] shadow-sm ring-1 ring-black/5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-black uppercase tracking-[0.14em] text-emerald-700">
+                  Bozza prenotazione
+                </h2>
+                <p className="mt-1 text-sm font-semibold leading-5 text-[#5F6E74]">
+                  Raccogli i dati essenziali. Qui non viene salvato nulla.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setReservationDraftOpen(false)}
+                className="shrink-0 rounded-full bg-[#F0F4F5] px-3 py-1.5 text-xs font-semibold text-[#155E63] active:bg-[#E2FBF4]"
+              >
+                Chiudi
+              </button>
+            </div>
+
+            <div className="mt-3 grid gap-2">
+              <label className="block">
+                <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                  Nome cliente
+                </span>
+                <input
+                  value={reservationDraft.name}
+                  onChange={(event) =>
+                    updateReservationDraft("name", event.target.value)
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  placeholder="Es. Rossi"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                    Data
+                  </span>
+                  <input
+                    type="date"
+                    value={reservationDraft.date}
+                    onChange={(event) =>
+                      updateReservationDraft("date", event.target.value)
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                    Ora
+                  </span>
+                  <input
+                    type="time"
+                    value={reservationDraft.time}
+                    onChange={(event) =>
+                      updateReservationDraft("time", event.target.value)
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                    Coperti
+                  </span>
+                  <input
+                    inputMode="numeric"
+                    value={reservationDraft.pax}
+                    onChange={(event) =>
+                      updateReservationDraft("pax", event.target.value)
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                    placeholder="2"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                    Telefono
+                  </span>
+                  <input
+                    inputMode="tel"
+                    value={reservationDraft.phone}
+                    onChange={(event) =>
+                      updateReservationDraft("phone", event.target.value)
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                    placeholder="333..."
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                  Tavolo, area o preferenza
+                </span>
+                <input
+                  value={reservationDraft.preference}
+                  onChange={(event) =>
+                    updateReservationDraft("preference", event.target.value)
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  placeholder="Es. esterno, vicino finestra"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                  Note
+                </span>
+                <textarea
+                  value={reservationDraft.notes}
+                  onChange={(event) =>
+                    updateReservationDraft("notes", event.target.value)
+                  }
+                  rows={3}
+                  className="mt-1 w-full resize-none rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold leading-6 outline-none focus:border-[#155E63] focus:bg-white"
+                  placeholder="Richieste, allergie da verificare, occasione..."
+                />
+              </label>
+            </div>
+
+            <div className="mt-3 rounded-xl bg-[#F7F3EA] px-3 py-3 text-sm leading-6 text-[#172026]">
+              <div className="font-black text-[#155E63]">Riepilogo</div>
+              <div className="mt-1 whitespace-pre-wrap text-[#5F6E74]">
+                {buildReservationDraftSummary(reservationDraft)}
+              </div>
+            </div>
+
+            {getReservationDraftMissingFields(reservationDraft).length > 0 ? (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-950">
+                Mancano: {getReservationDraftMissingFields(reservationDraft).join(", ")}.
+              </p>
+            ) : (
+              <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold leading-5 text-emerald-900">
+                Dati base raccolti. Nora puo preparare controllo disponibilita e prossima mossa.
+              </p>
+            )}
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  void prepareReservationDraftWithNora();
+                }}
+                className="rounded-full bg-[#155E63] px-4 py-3 text-sm font-black text-white active:bg-[#104D51] disabled:opacity-55"
+              >
+                Prepara con Nora
+              </button>
+
+              <Link
+                href="/admin/mobile/today"
+                className="rounded-full bg-[#E2FBF4] px-4 py-3 text-center text-sm font-black text-[#155E63] active:bg-[#C9F7EC]"
+              >
+                Apri Oggi
+              </Link>
+
+              <button
+                type="button"
+                onClick={clearReservationDraft}
+                className="col-span-2 rounded-full bg-[#F0F4F5] px-4 py-3 text-sm font-black text-[#5F6E74] active:bg-[#E4ECEF]"
+              >
+                Svuota bozza
+              </button>
+            </div>
+          </section>
+        ) : null}
 
         <div className="space-y-2">
           {messages.map((message) => {

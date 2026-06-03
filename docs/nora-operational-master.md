@@ -42,7 +42,7 @@
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora.command-surface-polish.1`
+- Step corrente: `N.mobile.nora.reservation-draft.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -143,8 +143,9 @@ Regola:
 
 ## Aggiornamento 2026-06-04 - Nora Mobile / Quadro Comandi Operativo
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.nora.command-surface-polish.1`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.nora.command-surface-polish.1`.
+- Commit finale reale: `a0cbd55 feat(mobile): add nora command surface`.
 
 Risultato:
 
@@ -157,6 +158,25 @@ Risultato:
 Regola:
 
 - Un comando rapido mobile puo aprire una superficie reale o guidare una raccolta dati; non deve fingere salvataggi, creazioni o invii se non esiste un tool reale confermato.
+
+## Aggiornamento 2026-06-04 - Nora Mobile / Bozza Prenotazione Guidata
+
+- Stato: chiuso localmente, da controllare.
+- Step corrente: `N.mobile.nora.reservation-draft.1`.
+
+Risultato:
+
+- `Nuova prenotazione` in Nora Mobile apre una bozza guidata dentro la shell, invece di inviare subito un prompt generico.
+- La bozza raccoglie nome cliente, telefono, data, ora, coperti, preferenza tavolo/area e note.
+- La UI mostra riepilogo e dati mancanti prima di passare la traccia a Nora.
+- `Prepara con Nora` invia a Nora solo una richiesta di prossima mossa: controllo disponibilita, dati mancanti e prudenza operativa.
+- L'invio della bozza forza `autoCreateReservations=false`, cosi il runtime non puo trasformare questa raccolta in creazione automatica.
+- `Apri Oggi` porta alla superficie mobile prenotazioni per controllare il quadro reale.
+- La bozza resta locale nel browser: nessuna API nuova, nessun `restaurant_id` client-side, nessuna creazione prenotazione, nessun cliente creato e nessun messaggio inviato.
+
+Regola:
+
+- La raccolta mobile puo preparare meglio il lavoro, ma il salvataggio di una nuova prenotazione richiede un tool reale governato e conferma esplicita. Finche quel tool mobile non esiste, Nora deve dire cosa manca e dove controllare, non dichiarare prenotazioni create.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 

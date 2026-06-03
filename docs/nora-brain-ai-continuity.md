@@ -8,8 +8,8 @@
 - Ultimo commit Nora pushato noto in continuita: `860473a`
 - Ultimo commit main noto al passaggio: `0eaa3e8`
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
-- Step corrente: `N.mobile.nora.command-surface-polish.1`
-- Stato step: quadro comandi Nora Mobile chiuso localmente, da controllare e pushare
+- Step corrente: `N.mobile.nora.reservation-draft.1`
+- Stato step: bozza guidata nuova prenotazione Nora Mobile chiusa localmente, da controllare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -176,8 +176,9 @@ Regola:
 
 ## Aggiornamento 2026-06-04 - Nora Mobile / Quadro Comandi Operativo
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.nora.command-surface-polish.1`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.nora.command-surface-polish.1`.
+- Commit finale reale: `a0cbd55 feat(mobile): add nora command surface`.
 
 Risultato:
 
@@ -190,6 +191,25 @@ Risultato:
 Regola:
 
 - I comandi mobile devono rendere il servizio piu veloce, ma restare fail-closed: link solo a superfici reali, salvataggi solo con tool reale e conferma.
+
+## Aggiornamento 2026-06-04 - Nora Mobile / Bozza Prenotazione Guidata
+
+- Stato: chiuso localmente, da controllare.
+- Step corrente: `N.mobile.nora.reservation-draft.1`.
+
+Risultato:
+
+- Il comando `Nuova prenotazione` in Nora Mobile apre una bozza guidata locale.
+- La bozza raccoglie nome, telefono, data, ora, coperti, preferenza tavolo/area e note.
+- La UI mostra riepilogo e campi mancanti.
+- `Prepara con Nora` invia a Nora una traccia prudente per prossima mossa e controllo disponibilita, senza salvare.
+- La chiamata a Nora disattiva esplicitamente la creazione automatica prenotazioni per questo flusso.
+- `Apri Oggi` resta il passaggio verso la superficie mobile reale delle prenotazioni.
+- Nessuna API nuova, nessun DB/schema, nessun nuovo `restaurant_id` client-side, nessuna creazione prenotazione, cliente o messaggio.
+
+Regola:
+
+- Le bozze guidate mobile sono raccolta dati e preparazione operativa. Non devono essere descritte come salvataggi o creazioni finche non esiste un writer mobile tenant-safe con conferma e audit.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

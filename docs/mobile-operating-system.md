@@ -2,7 +2,7 @@
 
 Stato: canonico operativo
 Area: WePAX Mobile / Nora Mobile / Nora Desktop
-Ultimo aggiornamento: 2026-06-02
+Ultimo aggiornamento: 2026-06-04
 Repository: MasterPro-73/reservio
 Branch: main
 
@@ -539,7 +539,8 @@ Nora Mobile è la destinazione principale dell’app installabile da telefono.
 Deve essere una scorciatoia intelligente per:
 
 - usare comandi rapidi da telefono senza cercare pagine nel desktop;
-- avviare una nuova prenotazione o una nuova richiesta evento come raccolta dati guidata, senza salvataggio automatico;
+- avviare una nuova prenotazione con una bozza guidata mobile, senza salvataggio automatico;
+- avviare una nuova richiesta evento come raccolta dati guidata, senza salvataggio automatico;
 - aprire l'accoglienza/check-in sulla superficie mobile `Oggi`;
 - leggere lo stato del ristorante;
 - vedere prenotazioni di oggi;
@@ -570,8 +571,36 @@ Regola di navigazione mobile:
 - non comprimere tabelle, pannelli laterali o dashboard desktop dentro il telefono;
 - conservare solo query operative validate sulle superfici mobile-ready, per esempio data HACCP/Servizio, filtro HACCP, prenotazione su Oggi, tavolo su Tavoli, richiesta su Eventi o cliente su Clienti;
 - se la superficie mobile non esiste ancora, Nora deve restare nella shell mobile e guidare il ristoratore passo passo;
-- nuova prenotazione e nuovo evento da Nora Mobile restano raccolta dati guidata finche non esiste una UI/tool mobile reale di salvataggio;
+- nuova prenotazione da Nora Mobile usa una bozza locale con nome, telefono, data, ora, coperti, preferenze e note, poi Nora prepara il controllo successivo senza salvare;
+- nuovo evento da Nora Mobile resta raccolta dati guidata finche non esiste una UI/tool mobile reale di salvataggio;
 - le azioni sensibili restano sempre confermate prima del salvataggio.
+
+## Nora Mobile / Bozza Prenotazione
+
+Stato: bozza guidata V1 aggiunta localmente.
+
+Obiettivo:
+
+permettere al ristoratore di raccogliere una nuova prenotazione da telefono senza aprire pagine desktop dense e senza fingere un salvataggio.
+
+Cosa mostra:
+
+- pannello `Bozza prenotazione` dentro Nora Mobile;
+- campi per nome cliente, telefono, data, ora, coperti, tavolo/area/preferenza e note;
+- riepilogo leggibile dei dati raccolti;
+- avviso sui dati essenziali mancanti;
+- azione `Prepara con Nora` per chiedere la prossima mossa;
+- azione `Apri Oggi` per controllare il quadro reale delle prenotazioni.
+
+Regole:
+
+- la bozza resta locale nel browser;
+- non legge o scrive DB;
+- non chiama API di creazione prenotazione;
+- il client non passa `restaurant_id`;
+- non crea clienti, prenotazioni, messaggi o preventivi;
+- Nora puo indicare cosa manca e dove controllare, ma non deve dichiarare prenotazione creata;
+- il salvataggio futuro richiedera tool mobile reale, tenant server-side, conferma e audit.
 
 ## Nora Mobile Voice Runtime Bridge
 
