@@ -25,15 +25,90 @@ const VOICE_OUTPUT_STORAGE_KEY = "wepax:nora-mobile-voice-output";
 
 const quickReplies = [
   "Fammi un briefing per il servizio",
-  "Nuova prenotazione",
-  "Calendario di oggi",
-  "Modifica prenotazione",
-  "Rubrica clienti",
-  "Richiami da fare",
-  "Nuovo evento",
+  "Cosa devo controllare ora?",
+  "Prepara messaggio cliente",
 ];
 
 type InputOrigin = "text" | "voice";
+
+type CommandAction = {
+  id: string;
+  label: string;
+  description: string;
+  kind: "link" | "prompt";
+  href?: string;
+  prompt?: string;
+  tone: "primary" | "green" | "amber" | "violet" | "slate";
+};
+
+const commandActions: CommandAction[] = [
+  {
+    id: "new-reservation",
+    label: "Nuova prenotazione",
+    description: "Raccogli dati e prepara la prossima mossa.",
+    kind: "prompt",
+    tone: "green",
+    prompt:
+      "Guidami per preparare una nuova prenotazione da telefono. Raccogli solo i dati necessari: nome, telefono, data, ora, coperti, preferenze e note. Non salvare nulla finche non confermo.",
+  },
+  {
+    id: "new-event",
+    label: "Nuovo evento",
+    description: "Avvia una richiesta evento da verificare.",
+    kind: "prompt",
+    tone: "violet",
+    prompt:
+      "Guidami per raccogliere una nuova richiesta evento da telefono. Mi servono cliente, contatto, data, ora, persone, tipo evento, budget se disponibile e note. Non creare eventi o preventivi ufficiali senza conferma.",
+  },
+  {
+    id: "arrival-checkin",
+    label: "Accoglienza check-in",
+    description: "Apri Oggi per arrivi e conferme.",
+    kind: "link",
+    href: "/admin/mobile/today",
+    tone: "primary",
+  },
+  {
+    id: "live-room",
+    label: "Sala live",
+    description: "Priorita del servizio adesso.",
+    kind: "link",
+    href: "/admin/mobile/live",
+    tone: "amber",
+  },
+  {
+    id: "tables",
+    label: "Tavoli",
+    description: "Stato sala e tavoli da controllare.",
+    kind: "link",
+    href: "/admin/mobile/tables",
+    tone: "slate",
+  },
+  {
+    id: "service",
+    label: "Servizio",
+    description: "Apertura, chiusura e issue operative.",
+    kind: "link",
+    href: "/admin/mobile/service",
+    tone: "slate",
+  },
+  {
+    id: "events",
+    label: "Eventi",
+    description: "Richieste e preventivi da seguire.",
+    kind: "link",
+    href: "/admin/mobile/events",
+    tone: "violet",
+  },
+  {
+    id: "customers",
+    label: "Clienti",
+    description: "Rubrica essenziale e contatti.",
+    kind: "link",
+    href: "/admin/mobile/customers",
+    tone: "slate",
+  },
+];
 
 type ChatMessage = {
   id: string;
@@ -298,6 +373,14 @@ function cleanAssistantTextForSpeech(text: string) {
     .replace(/[•]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function commandActionClasses(tone: CommandAction["tone"]) {
+  if (tone === "primary") return "border-[#AEEFE5] bg-[#E2FBF4] text-[#0F4F53]";
+  if (tone === "green") return "border-emerald-200 bg-emerald-50 text-emerald-900";
+  if (tone === "amber") return "border-amber-200 bg-amber-50 text-amber-950";
+  if (tone === "violet") return "border-violet-200 bg-violet-50 text-violet-900";
+  return "border-[#DDE5E1] bg-white text-[#172026]";
 }
 
 function BackIcon() {
@@ -1022,6 +1105,53 @@ export default function AdminMobileNoraPage() {
             </div>
           </div>
         ) : null}
+
+        <section className="mb-3 rounded-2xl bg-white p-3 text-[#172026] shadow-sm ring-1 ring-black/5">
+          <h2 className="text-sm font-black uppercase tracking-[0.14em] text-[#155E63]">
+            Comandi rapidi
+          </h2>
+          <p className="mt-1 text-sm font-semibold leading-5 text-[#5F6E74]">
+            Apri superfici mobile pronte o fatti guidare da Nora senza salvataggi automatici.
+          </p>
+
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {commandActions.map((action) => {
+              const className = `min-h-[5.5rem] rounded-2xl border p-3 text-left shadow-sm active:scale-[0.99] ${commandActionClasses(action.tone)}`;
+
+              if (action.kind === "link" && action.href) {
+                return (
+                  <Link key={action.id} href={action.href} className={className}>
+                    <span className="block text-sm font-black leading-5">
+                      {action.label}
+                    </span>
+                    <span className="mt-1 block text-xs font-semibold leading-4 opacity-75">
+                      {action.description}
+                    </span>
+                  </Link>
+                );
+              }
+
+              return (
+                <button
+                  key={action.id}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    void handleQuickReply(action.prompt || action.label);
+                  }}
+                  className={`${className} disabled:opacity-55`}
+                >
+                  <span className="block text-sm font-black leading-5">
+                    {action.label}
+                  </span>
+                  <span className="mt-1 block text-xs font-semibold leading-4 opacity-75">
+                    {action.description}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
         <div className="space-y-2">
           {messages.map((message) => {

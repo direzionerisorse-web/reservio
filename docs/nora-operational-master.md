@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `f5245fd`
-- Ultimo commit reale noto: `f5245fd feat(mobile): preserve safe nora navigation query`
+- Ultimo commit main noto al momento del passaggio: `0eaa3e8`
+- Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.focus.events-customers.1`
+- Step corrente: `N.mobile.nora.command-surface-polish.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -125,8 +125,9 @@ Regola:
 
 ## Aggiornamento 2026-06-03 - Mobile / Focus Eventi E Clienti
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.focus.events-customers.1`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.focus.events-customers.1`.
+- Commit finale reale: `0eaa3e8 feat(mobile): focus event and customer details`.
 
 Risultato:
 
@@ -139,6 +140,23 @@ Risultato:
 Regola:
 
 - I focus mobile servono ad arrivare prima al dettaglio giusto; se il record non e presente nei dati del ristorante attivo, non si apre nulla.
+
+## Aggiornamento 2026-06-04 - Nora Mobile / Quadro Comandi Operativo
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.nora.command-surface-polish.1`.
+
+Risultato:
+
+- Nora Mobile aggiunge un quadro `Comandi rapidi` con azioni operative da telefono.
+- Le azioni con superficie mobile reale aprono direttamente Oggi, Tavoli, Sala live, Servizio, Eventi e Clienti.
+- `Accoglienza check-in` apre Oggi, dove il check-in usa il flusso reale confermato gia esistente.
+- `Nuova prenotazione` e `Nuovo evento` restano prompt guidati dentro Nora: raccolgono dati e preparano la prossima mossa, ma non salvano nulla senza tool reale e conferma.
+- I vecchi chip rapidi restano ridotti a richieste conversazionali generiche, per evitare duplicazioni con il quadro comandi.
+
+Regola:
+
+- Un comando rapido mobile puo aprire una superficie reale o guidare una raccolta dati; non deve fingere salvataggi, creazioni o invii se non esiste un tool reale confermato.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 

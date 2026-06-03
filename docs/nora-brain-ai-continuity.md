@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `f5245fd`
-- Ultimo commit reale noto: `f5245fd feat(mobile): preserve safe nora navigation query`
-- Step corrente: `N.mobile.focus.events-customers.1`
-- Stato step: focus Eventi/Clienti mobile chiuso localmente, da controllare e pushare
+- Ultimo commit main noto al passaggio: `0eaa3e8`
+- Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
+- Step corrente: `N.mobile.nora.command-surface-polish.1`
+- Stato step: quadro comandi Nora Mobile chiuso localmente, da controllare e pushare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -159,8 +159,9 @@ Regola:
 
 ## Aggiornamento 2026-06-03 - Mobile / Focus Eventi E Clienti
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.focus.events-customers.1`.
+- Stato: chiuso e pushato.
+- Commit finale reale: `0eaa3e8 feat(mobile): focus event and customer details`.
+- Step chiuso: `N.mobile.focus.events-customers.1`.
 
 Risultato:
 
@@ -172,6 +173,23 @@ Risultato:
 Regola:
 
 - Il focus mobile non e un permesso: e solo un modo per selezionare piu rapidamente un record gia presente nella risposta tenant-safe.
+
+## Aggiornamento 2026-06-04 - Nora Mobile / Quadro Comandi Operativo
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.nora.command-surface-polish.1`.
+
+Risultato:
+
+- Nora Mobile aggiunge un quadro comandi con azioni operative da telefono.
+- Le azioni con superficie mobile reale aprono route mobile-ready.
+- `Nuova prenotazione` e `Nuovo evento` sono prompt guidati, non salvataggi automatici.
+- `Accoglienza check-in` apre Oggi e usa il flusso check-in confermato gia esistente.
+- Il blocco riduce i chip generici duplicati e separa meglio navigazione reale da guida conversazionale.
+
+Regola:
+
+- I comandi mobile devono rendere il servizio piu veloce, ma restare fail-closed: link solo a superfici reali, salvataggi solo con tool reale e conferma.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

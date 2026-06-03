@@ -11,11 +11,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `f5245fd`
-- Ultimo commit reale noto: `f5245fd feat(mobile): preserve safe nora navigation query`
+- Ultimo commit main noto al passaggio: `0eaa3e8`
+- Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.focus.events-customers.1`
+- Step corrente: `N.mobile.nora.command-surface-polish.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
@@ -84,16 +84,26 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 ### Aggiornamento 2026-06-03 - Mobile / Focus Eventi E Clienti
 
-- Step chiuso localmente, da controllare e pushare: `N.mobile.focus.events-customers.1`.
+- Step chiuso e pushato: `N.mobile.focus.events-customers.1`.
+- Commit finale reale: `0eaa3e8 feat(mobile): focus event and customer details`.
 - `Eventi` mobile legge `?inquiry=...` e apre il dettaglio richiesta se esiste nella lista tenant-scoped.
 - `Clienti` mobile legge `?customer=...` e apre il dettaglio cliente se esiste nella lista tenant-scoped.
 - Nora Mobile conserva questi focus solo su route mobile-ready e con id validati.
 - I target desktop noti `/admin/customers?...` e `/admin/events/...` vengono rimappati su mobile quando contengono un id sicuro.
 - Nessuna scrittura, invio, modifica cliente, creazione evento o preventivo automatico.
 
+### Aggiornamento 2026-06-04 - Nora Mobile / Quadro Comandi Operativo
+
+- Step chiuso localmente, da controllare e pushare: `N.mobile.nora.command-surface-polish.1`.
+- Nora Mobile aggiunge un quadro `Comandi rapidi`.
+- I comandi con superficie mobile pronta aprono Oggi, Tavoli, Sala live, Servizio, Eventi e Clienti.
+- `Accoglienza check-in` apre Oggi, dove il check-in resta azione reale confermata.
+- `Nuova prenotazione` e `Nuovo evento` restano prompt guidati dentro Nora: raccolgono dati e preparano la prossima mossa, senza salvare o creare automaticamente.
+- I vecchi chip rapidi sono ridotti a richieste conversazionali generiche.
+
 Prossimo step prudente:
 
-- controlli mirati su Nora Mobile, Eventi e Clienti mobile; poi scegliere se aggiungere un'altra azione reale piccola o rifinire runtime Nora Mobile.
+- controlli mirati su Nora Mobile; poi valutare se costruire una prima UI mobile dedicata per bozza nuova prenotazione/evento o restare su azioni reali gia esistenti.
 
 ### Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
 

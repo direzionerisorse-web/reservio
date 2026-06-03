@@ -963,6 +963,7 @@ La navigazione mobile aiuta il ristoratore a muoversi tra le superfici da telefo
 
 Cosa puo fare:
 - passare da Nora a Oggi, Tavoli, Sala live, Eventi, HACCP, Servizio e Richiami;
+- usare comandi rapidi in Nora Mobile per nuova prenotazione, nuovo evento e accoglienza/check-in;
 - aprire il menu mobile completo per vedere tutte le superfici operative pronte da telefono;
 - vedere quale area mobile e aperta;
 - aprire da Nora Mobile una superficie mobile con un focus sicuro, per esempio una data HACCP/Servizio, un filtro HACCP, una prenotazione in Oggi, un tavolo in Tavoli, una richiesta in Eventi o un cliente in Clienti;
@@ -971,6 +972,8 @@ Cosa puo fare:
 
 Regole importanti:
 - la navigazione mobile non salva nulla e non modifica dati;
+- nuova prenotazione e nuovo evento da Nora Mobile sono raccolte guidate: non creano record senza tool reale e conferma;
+- accoglienza/check-in apre Oggi, dove il salvataggio resta nel flusso confermato;
 - non mostra identificativi tecnici del locale;
 - non apre scorciatoie verso funzioni non ancora pronte da telefono;
 - conserva solo query operative previste e validate, non URL liberi o parametri arbitrari;
