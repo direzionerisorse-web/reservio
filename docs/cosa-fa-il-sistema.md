@@ -967,6 +967,9 @@ Cosa puo fare:
 - compilare da Nora Mobile una bozza guidata di nuova prenotazione con nome, telefono, data, ora, coperti, preferenze e note;
 - vedere subito quali dati essenziali mancano nella bozza prenotazione;
 - passare la bozza a Nora per preparare la prossima mossa, senza salvarla;
+- compilare da Nora Mobile una bozza guidata di nuova richiesta evento con cliente, contatto, data, ora, persone, tipo evento, budget e note;
+- vedere subito quali dati essenziali mancano nella bozza evento;
+- passare la bozza evento a Nora per preparare la prossima mossa, senza creare preventivi o invii;
 - aprire il menu mobile completo per vedere tutte le superfici operative pronte da telefono;
 - vedere quale area mobile e aperta;
 - aprire da Nora Mobile una superficie mobile con un focus sicuro, per esempio una data HACCP/Servizio, un filtro HACCP, una prenotazione in Oggi, un tavolo in Tavoli, una richiesta in Eventi o un cliente in Clienti;
@@ -976,7 +979,7 @@ Cosa puo fare:
 Regole importanti:
 - la navigazione mobile non salva nulla e non modifica dati;
 - nuova prenotazione da Nora Mobile e una bozza locale: non crea prenotazioni, clienti o messaggi;
-- nuovo evento da Nora Mobile resta raccolta guidata: non crea record senza tool reale e conferma;
+- nuovo evento da Nora Mobile e una bozza locale: non crea richieste evento, preventivi, clienti o messaggi;
 - accoglienza/check-in apre Oggi, dove il salvataggio resta nel flusso confermato;
 - non mostra identificativi tecnici del locale;
 - non apre scorciatoie verso funzioni non ancora pronte da telefono;

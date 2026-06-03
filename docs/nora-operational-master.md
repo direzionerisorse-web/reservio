@@ -42,7 +42,7 @@
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora.reservation-draft.1`
+- Step corrente: `N.mobile.nora.event-draft.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -152,7 +152,7 @@ Risultato:
 - Nora Mobile aggiunge un quadro `Comandi rapidi` con azioni operative da telefono.
 - Le azioni con superficie mobile reale aprono direttamente Oggi, Tavoli, Sala live, Servizio, Eventi e Clienti.
 - `Accoglienza check-in` apre Oggi, dove il check-in usa il flusso reale confermato gia esistente.
-- `Nuova prenotazione` e `Nuovo evento` restano prompt guidati dentro Nora: raccolgono dati e preparano la prossima mossa, ma non salvano nulla senza tool reale e conferma.
+- `Nuova prenotazione` e `Nuovo evento` restano flussi guidati dentro Nora: raccolgono dati e preparano la prossima mossa, ma non salvano nulla senza tool reale e conferma.
 - I vecchi chip rapidi restano ridotti a richieste conversazionali generiche, per evitare duplicazioni con il quadro comandi.
 
 Regola:
@@ -161,8 +161,9 @@ Regola:
 
 ## Aggiornamento 2026-06-04 - Nora Mobile / Bozza Prenotazione Guidata
 
-- Stato: chiuso localmente, da controllare.
-- Step corrente: `N.mobile.nora.reservation-draft.1`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.nora.reservation-draft.1`.
+- Commit finale reale: `2f790bb feat(mobile): add nora reservation draft`.
 
 Risultato:
 
@@ -177,6 +178,24 @@ Risultato:
 Regola:
 
 - La raccolta mobile puo preparare meglio il lavoro, ma il salvataggio di una nuova prenotazione richiede un tool reale governato e conferma esplicita. Finche quel tool mobile non esiste, Nora deve dire cosa manca e dove controllare, non dichiarare prenotazioni create.
+
+## Aggiornamento 2026-06-04 - Nora Mobile / Bozza Evento Guidata
+
+- Stato: chiuso localmente, da controllare.
+- Step corrente: `N.mobile.nora.event-draft.1`.
+
+Risultato:
+
+- `Nuovo evento` in Nora Mobile apre una bozza guidata dentro la shell, invece di inviare subito un prompt generico.
+- La bozza raccoglie cliente, contatto, data, ora, persone, tipo evento, budget se noto e note.
+- La UI mostra riepilogo e dati mancanti prima di passare la traccia a Nora.
+- `Prepara con Nora` invia a Nora solo una richiesta di prossima mossa: controllo disponibilita, dati mancanti e prudenza su evento/preventivo.
+- `Apri Eventi` porta alla superficie mobile richieste evento per controllare il quadro reale.
+- La bozza resta locale nel browser: nessuna API nuova, nessun `restaurant_id` client-side, nessun evento creato, nessun preventivo creato e nessun messaggio inviato.
+
+Regola:
+
+- La raccolta evento mobile puo preparare il lavoro commerciale, ma non crea richieste, eventi, preventivi o invii. Il salvataggio futuro richiede tool mobile tenant-safe, conferma esplicita e audit.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 

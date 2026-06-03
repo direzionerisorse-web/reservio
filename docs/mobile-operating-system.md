@@ -540,7 +540,7 @@ Deve essere una scorciatoia intelligente per:
 
 - usare comandi rapidi da telefono senza cercare pagine nel desktop;
 - avviare una nuova prenotazione con una bozza guidata mobile, senza salvataggio automatico;
-- avviare una nuova richiesta evento come raccolta dati guidata, senza salvataggio automatico;
+- avviare una nuova richiesta evento con una bozza guidata mobile, senza salvataggio automatico;
 - aprire l'accoglienza/check-in sulla superficie mobile `Oggi`;
 - leggere lo stato del ristorante;
 - vedere prenotazioni di oggi;
@@ -572,7 +572,7 @@ Regola di navigazione mobile:
 - conservare solo query operative validate sulle superfici mobile-ready, per esempio data HACCP/Servizio, filtro HACCP, prenotazione su Oggi, tavolo su Tavoli, richiesta su Eventi o cliente su Clienti;
 - se la superficie mobile non esiste ancora, Nora deve restare nella shell mobile e guidare il ristoratore passo passo;
 - nuova prenotazione da Nora Mobile usa una bozza locale con nome, telefono, data, ora, coperti, preferenze e note, poi Nora prepara il controllo successivo senza salvare;
-- nuovo evento da Nora Mobile resta raccolta dati guidata finche non esiste una UI/tool mobile reale di salvataggio;
+- nuovo evento da Nora Mobile usa una bozza locale con cliente, contatto, data, ora, persone, tipo evento, budget e note, poi Nora prepara il controllo successivo senza salvare;
 - le azioni sensibili restano sempre confermate prima del salvataggio.
 
 ## Nora Mobile / Bozza Prenotazione
@@ -600,6 +600,33 @@ Regole:
 - il client non passa `restaurant_id`;
 - non crea clienti, prenotazioni, messaggi o preventivi;
 - Nora puo indicare cosa manca e dove controllare, ma non deve dichiarare prenotazione creata;
+- il salvataggio futuro richiedera tool mobile reale, tenant server-side, conferma e audit.
+
+## Nora Mobile / Bozza Evento
+
+Stato: bozza guidata V1 aggiunta localmente.
+
+Obiettivo:
+
+permettere al ristoratore di raccogliere una richiesta evento da telefono senza aprire pagine desktop dense e senza fingere creazione di evento, preventivo o messaggio.
+
+Cosa mostra:
+
+- pannello `Bozza evento` dentro Nora Mobile;
+- campi per cliente, contatto, data, ora, persone, tipo evento, budget se noto e note;
+- riepilogo leggibile dei dati raccolti;
+- avviso sui dati essenziali mancanti;
+- azione `Prepara con Nora` per chiedere la prossima mossa;
+- azione `Apri Eventi` per controllare il quadro reale delle richieste evento.
+
+Regole:
+
+- la bozza resta locale nel browser;
+- non legge o scrive DB;
+- non chiama API di creazione evento o preventivo;
+- il client non passa `restaurant_id`;
+- non crea clienti, richieste evento, preventivi o messaggi;
+- Nora puo indicare cosa manca e dove controllare, ma non deve dichiarare evento o preventivo creato;
 - il salvataggio futuro richiedera tool mobile reale, tenant server-side, conferma e audit.
 
 ## Nora Mobile Voice Runtime Bridge

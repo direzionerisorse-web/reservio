@@ -35,7 +35,7 @@ type CommandAction = {
   id: string;
   label: string;
   description: string;
-  kind: "link" | "prompt" | "reservationDraft";
+  kind: "link" | "prompt" | "reservationDraft" | "eventDraft";
   href?: string;
   prompt?: string;
   tone: "primary" | "green" | "amber" | "violet" | "slate";
@@ -52,11 +52,9 @@ const commandActions: CommandAction[] = [
   {
     id: "new-event",
     label: "Nuovo evento",
-    description: "Avvia una richiesta evento da verificare.",
-    kind: "prompt",
+    description: "Compila una richiesta guidata, senza salvare.",
+    kind: "eventDraft",
     tone: "violet",
-    prompt:
-      "Guidami per raccogliere una nuova richiesta evento da telefono. Mi servono cliente, contatto, data, ora, persone, tipo evento, budget se disponibile e note. Non creare eventi o preventivi ufficiali senza conferma.",
   },
   {
     id: "arrival-checkin",
@@ -132,6 +130,28 @@ const emptyReservationDraft: ReservationDraft = {
   time: "",
   pax: "",
   preference: "",
+  notes: "",
+};
+
+type EventDraft = {
+  customer: string;
+  contact: string;
+  date: string;
+  time: string;
+  people: string;
+  eventType: string;
+  budget: string;
+  notes: string;
+};
+
+const emptyEventDraft: EventDraft = {
+  customer: "",
+  contact: "",
+  date: "",
+  time: "",
+  people: "",
+  eventType: "",
+  budget: "",
   notes: "",
 };
 
@@ -440,6 +460,46 @@ function getReservationDraftMissingFields(draft: ReservationDraft) {
   return missing;
 }
 
+function buildEventDraftSummary(draft: EventDraft) {
+  const lines = [
+    `Cliente: ${draft.customer.trim() || "da completare"}`,
+    `Contatto: ${draft.contact.trim() || "da completare"}`,
+    `Data: ${draft.date.trim() || "da completare"}`,
+    `Ora: ${draft.time.trim() || "da completare"}`,
+    `Persone: ${draft.people.trim() || "da completare"}`,
+    `Tipo evento: ${draft.eventType.trim() || "da completare"}`,
+  ];
+
+  if (draft.budget.trim()) {
+    lines.push(`Budget: ${draft.budget.trim()}`);
+  }
+
+  if (draft.notes.trim()) {
+    lines.push(`Note: ${draft.notes.trim()}`);
+  }
+
+  return lines.join("\n");
+}
+
+function buildEventDraftPrompt(draft: EventDraft) {
+  return [
+    "Prepara la prossima mossa per questa nuova richiesta evento raccolta da telefono.",
+    "Non salvare, non creare evento, non creare preventivo e non inviare messaggi: dimmi cosa manca e quale controllo fare prima.",
+    "",
+    buildEventDraftSummary(draft),
+  ].join("\n");
+}
+
+function getEventDraftMissingFields(draft: EventDraft) {
+  const missing: string[] = [];
+  if (!draft.customer.trim()) missing.push("cliente");
+  if (!draft.contact.trim()) missing.push("contatto");
+  if (!draft.date.trim()) missing.push("data");
+  if (!draft.people.trim()) missing.push("persone");
+  if (!draft.eventType.trim()) missing.push("tipo evento");
+  return missing;
+}
+
 function BackIcon() {
   return (
     <svg
@@ -547,6 +607,8 @@ export default function AdminMobileNoraPage() {
   const [reservationDraft, setReservationDraft] = useState<ReservationDraft>(
     emptyReservationDraft,
   );
+  const [eventDraftOpen, setEventDraftOpen] = useState(false);
+  const [eventDraft, setEventDraft] = useState<EventDraft>(emptyEventDraft);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: "welcome",
@@ -641,6 +703,7 @@ export default function AdminMobileNoraPage() {
     setOptionsOpen(false);
     setInstallHelpOpen(false);
     setReservationDraftOpen(false);
+    setEventDraftOpen(false);
     inputOriginRef.current = "text";
     focusInput();
   }, [focusInput, restaurantDisplayName]);
@@ -652,6 +715,7 @@ export default function AdminMobileNoraPage() {
     setOptionsOpen(false);
     setInstallHelpOpen(false);
     setReservationDraftOpen(false);
+    setEventDraftOpen(false);
     inputOriginRef.current = "text";
     focusInput();
   }, [focusInput]);
@@ -716,6 +780,7 @@ export default function AdminMobileNoraPage() {
     setOptionsOpen(false);
     setInstallHelpOpen(false);
     setReservationDraftOpen(false);
+    setEventDraftOpen(false);
     setUiMessage(null);
   }, [voice]);
 
@@ -725,6 +790,7 @@ export default function AdminMobileNoraPage() {
     setOptionsOpen(false);
     setInstallHelpOpen(true);
     setReservationDraftOpen(false);
+    setEventDraftOpen(false);
     setUiMessage(null);
   }, [voice]);
 
@@ -787,6 +853,7 @@ export default function AdminMobileNoraPage() {
       setOptionsOpen(false);
       setInstallHelpOpen(false);
       setReservationDraftOpen(false);
+      setEventDraftOpen(false);
       await voice.stopListening();
       await voice.stopSpeaking();
 
@@ -907,6 +974,7 @@ export default function AdminMobileNoraPage() {
 
   const openReservationDraft = useCallback(() => {
     setReservationDraftOpen(true);
+    setEventDraftOpen(false);
     setInstallHelpOpen(false);
     setOptionsOpen(false);
     setUiMessage(
@@ -939,6 +1007,42 @@ export default function AdminMobileNoraPage() {
 
     await sendMessage(prompt, "text", { autoCreateReservations: false });
   }, [reservationDraft, sendMessage]);
+
+  const openEventDraft = useCallback(() => {
+    setEventDraftOpen(true);
+    setReservationDraftOpen(false);
+    setInstallHelpOpen(false);
+    setOptionsOpen(false);
+    setUiMessage(
+      "Bozza evento aperta. Raccolgo la richiesta qui, poi Nora prepara la prossima mossa senza salvare.",
+    );
+  }, []);
+
+  const updateEventDraft = useCallback(
+    (field: keyof EventDraft, value: string) => {
+      setEventDraft((current) => ({
+        ...current,
+        [field]: value,
+      }));
+    },
+    [],
+  );
+
+  const clearEventDraft = useCallback(() => {
+    setEventDraft(emptyEventDraft);
+    setUiMessage("Bozza evento svuotata.");
+  }, []);
+
+  const prepareEventDraftWithNora = useCallback(async () => {
+    const missing = getEventDraftMissingFields(eventDraft);
+    const prompt = buildEventDraftPrompt(eventDraft);
+
+    if (missing.length > 0) {
+      setUiMessage(`Mancano ancora: ${missing.join(", ")}.`);
+    }
+
+    await sendMessage(prompt, "text", { autoCreateReservations: false });
+  }, [eventDraft, sendMessage]);
 
   const handleMicClick = useCallback(async () => {
     if (!voice.listenSupported) {
@@ -1248,6 +1352,11 @@ export default function AdminMobileNoraPage() {
                       return;
                     }
 
+                    if (action.kind === "eventDraft") {
+                      openEventDraft();
+                      return;
+                    }
+
                     void handleQuickReply(action.prompt || action.label);
                   }}
                   className={`${className} disabled:opacity-55`}
@@ -1431,6 +1540,195 @@ export default function AdminMobileNoraPage() {
               <button
                 type="button"
                 onClick={clearReservationDraft}
+                className="col-span-2 rounded-full bg-[#F0F4F5] px-4 py-3 text-sm font-black text-[#5F6E74] active:bg-[#E4ECEF]"
+              >
+                Svuota bozza
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {eventDraftOpen ? (
+          <section className="mb-3 rounded-2xl bg-white p-3 text-[#172026] shadow-sm ring-1 ring-black/5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-black uppercase tracking-[0.14em] text-violet-700">
+                  Bozza evento
+                </h2>
+                <p className="mt-1 text-sm font-semibold leading-5 text-[#5F6E74]">
+                  Raccogli la richiesta cliente. Qui non viene salvato nulla.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setEventDraftOpen(false)}
+                className="shrink-0 rounded-full bg-[#F0F4F5] px-3 py-1.5 text-xs font-semibold text-[#155E63] active:bg-[#E2FBF4]"
+              >
+                Chiudi
+              </button>
+            </div>
+
+            <div className="mt-3 grid gap-2">
+              <label className="block">
+                <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                  Cliente
+                </span>
+                <input
+                  value={eventDraft.customer}
+                  onChange={(event) =>
+                    updateEventDraft("customer", event.target.value)
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  placeholder="Nome o azienda"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                  Contatto
+                </span>
+                <input
+                  inputMode="tel"
+                  value={eventDraft.contact}
+                  onChange={(event) =>
+                    updateEventDraft("contact", event.target.value)
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  placeholder="Telefono o email"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                    Data
+                  </span>
+                  <input
+                    type="date"
+                    value={eventDraft.date}
+                    onChange={(event) =>
+                      updateEventDraft("date", event.target.value)
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                    Ora
+                  </span>
+                  <input
+                    type="time"
+                    value={eventDraft.time}
+                    onChange={(event) =>
+                      updateEventDraft("time", event.target.value)
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                    Persone
+                  </span>
+                  <input
+                    inputMode="numeric"
+                    value={eventDraft.people}
+                    onChange={(event) =>
+                      updateEventDraft("people", event.target.value)
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                    placeholder="30"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                    Budget
+                  </span>
+                  <input
+                    value={eventDraft.budget}
+                    onChange={(event) =>
+                      updateEventDraft("budget", event.target.value)
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                    placeholder="Se noto"
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                  Tipo evento
+                </span>
+                <input
+                  value={eventDraft.eventType}
+                  onChange={(event) =>
+                    updateEventDraft("eventType", event.target.value)
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  placeholder="Compleanno, aziendale, comunione..."
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                  Note
+                </span>
+                <textarea
+                  value={eventDraft.notes}
+                  onChange={(event) =>
+                    updateEventDraft("notes", event.target.value)
+                  }
+                  rows={3}
+                  className="mt-1 w-full resize-none rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold leading-6 outline-none focus:border-[#155E63] focus:bg-white"
+                  placeholder="Menu, sala, esigenze, richiesta cliente..."
+                />
+              </label>
+            </div>
+
+            <div className="mt-3 rounded-xl bg-[#F7F3EA] px-3 py-3 text-sm leading-6 text-[#172026]">
+              <div className="font-black text-[#155E63]">Riepilogo</div>
+              <div className="mt-1 whitespace-pre-wrap text-[#5F6E74]">
+                {buildEventDraftSummary(eventDraft)}
+              </div>
+            </div>
+
+            {getEventDraftMissingFields(eventDraft).length > 0 ? (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-950">
+                Mancano: {getEventDraftMissingFields(eventDraft).join(", ")}.
+              </p>
+            ) : (
+              <p className="mt-2 rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold leading-5 text-violet-900">
+                Dati base raccolti. Nora puo preparare controllo disponibilita, dati mancanti e prossima mossa.
+              </p>
+            )}
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  void prepareEventDraftWithNora();
+                }}
+                className="rounded-full bg-[#155E63] px-4 py-3 text-sm font-black text-white active:bg-[#104D51] disabled:opacity-55"
+              >
+                Prepara con Nora
+              </button>
+
+              <Link
+                href="/admin/mobile/events"
+                className="rounded-full bg-violet-50 px-4 py-3 text-center text-sm font-black text-violet-900 active:bg-violet-100"
+              >
+                Apri Eventi
+              </Link>
+
+              <button
+                type="button"
+                onClick={clearEventDraft}
                 className="col-span-2 rounded-full bg-[#F0F4F5] px-4 py-3 text-sm font-black text-[#5F6E74] active:bg-[#E4ECEF]"
               >
                 Svuota bozza

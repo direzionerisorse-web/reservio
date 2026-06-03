@@ -8,8 +8,8 @@
 - Ultimo commit Nora pushato noto in continuita: `860473a`
 - Ultimo commit main noto al passaggio: `0eaa3e8`
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
-- Step corrente: `N.mobile.nora.reservation-draft.1`
-- Stato step: bozza guidata nuova prenotazione Nora Mobile chiusa localmente, da controllare
+- Step corrente: `N.mobile.nora.event-draft.1`
+- Stato step: bozza guidata nuovo evento Nora Mobile chiusa localmente, da controllare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -184,7 +184,7 @@ Risultato:
 
 - Nora Mobile aggiunge un quadro comandi con azioni operative da telefono.
 - Le azioni con superficie mobile reale aprono route mobile-ready.
-- `Nuova prenotazione` e `Nuovo evento` sono prompt guidati, non salvataggi automatici.
+- `Nuova prenotazione` e `Nuovo evento` sono flussi guidati, non salvataggi automatici.
 - `Accoglienza check-in` apre Oggi e usa il flusso check-in confermato gia esistente.
 - Il blocco riduce i chip generici duplicati e separa meglio navigazione reale da guida conversazionale.
 
@@ -194,8 +194,9 @@ Regola:
 
 ## Aggiornamento 2026-06-04 - Nora Mobile / Bozza Prenotazione Guidata
 
-- Stato: chiuso localmente, da controllare.
-- Step corrente: `N.mobile.nora.reservation-draft.1`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.nora.reservation-draft.1`.
+- Commit finale reale: `2f790bb feat(mobile): add nora reservation draft`.
 
 Risultato:
 
@@ -210,6 +211,24 @@ Risultato:
 Regola:
 
 - Le bozze guidate mobile sono raccolta dati e preparazione operativa. Non devono essere descritte come salvataggi o creazioni finche non esiste un writer mobile tenant-safe con conferma e audit.
+
+## Aggiornamento 2026-06-04 - Nora Mobile / Bozza Evento Guidata
+
+- Stato: chiuso localmente, da controllare.
+- Step corrente: `N.mobile.nora.event-draft.1`.
+
+Risultato:
+
+- Il comando `Nuovo evento` in Nora Mobile apre una bozza guidata locale.
+- La bozza raccoglie cliente, contatto, data, ora, persone, tipo evento, budget se noto e note.
+- La UI mostra riepilogo e campi mancanti.
+- `Prepara con Nora` invia a Nora una traccia prudente per prossima mossa, dati mancanti e controllo disponibilita/preventivo, senza salvare.
+- `Apri Eventi` resta il passaggio verso la superficie mobile reale delle richieste evento.
+- Nessuna API nuova, nessun DB/schema, nessun nuovo `restaurant_id` client-side, nessuna creazione evento, preventivo, cliente o messaggio.
+
+Regola:
+
+- Le bozze evento mobile sono raccolta dati e preparazione commerciale. Non devono essere descritte come richieste, preventivi o invii creati finche non esiste un writer mobile tenant-safe con conferma e audit.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

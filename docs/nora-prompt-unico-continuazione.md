@@ -15,7 +15,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora.reservation-draft.1`
+- Step corrente: `N.mobile.nora.event-draft.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
@@ -104,7 +104,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 ### Aggiornamento 2026-06-04 - Nora Mobile / Bozza Prenotazione Guidata
 
-- Step chiuso localmente, da controllare: `N.mobile.nora.reservation-draft.1`.
+- Step chiuso e pushato: `N.mobile.nora.reservation-draft.1`.
+- Commit finale reale: `2f790bb feat(mobile): add nora reservation draft`.
 - `Nuova prenotazione` apre una bozza mobile dentro Nora, non un prompt generico immediato.
 - La bozza raccoglie nome, telefono, data, ora, coperti, preferenza tavolo/area e note.
 - Mostra riepilogo e dati mancanti prima di passare la traccia a Nora.
@@ -113,9 +114,19 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `Apri Oggi` porta alla vista mobile prenotazioni per verificare il quadro reale.
 - Nessuna API nuova, nessun `restaurant_id` dal client, nessuna prenotazione/cliente creati, nessun messaggio inviato.
 
+### Aggiornamento 2026-06-04 - Nora Mobile / Bozza Evento Guidata
+
+- Step chiuso localmente, da controllare: `N.mobile.nora.event-draft.1`.
+- `Nuovo evento` apre una bozza mobile dentro Nora, non un prompt generico immediato.
+- La bozza raccoglie cliente, contatto, data, ora, persone, tipo evento, budget se noto e note.
+- Mostra riepilogo e dati mancanti prima di passare la traccia a Nora.
+- `Prepara con Nora` chiede a Nora la prossima mossa, i dati mancanti e il controllo prudente su evento/preventivo, senza salvare.
+- `Apri Eventi` porta alla vista mobile richieste evento per verificare il quadro reale.
+- Nessuna API nuova, nessun `restaurant_id` dal client, nessun evento/preventivo/cliente creato, nessun messaggio inviato.
+
 Prossimo step prudente:
 
-- controlli mirati su Nora Mobile; poi valutare se costruire una bozza evento analoga o una piccola azione reale confermata su superficie mobile gia matura.
+- controlli mirati su Nora Mobile; poi valutare una piccola azione reale confermata su una superficie mobile gia matura.
 
 ### Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
 
