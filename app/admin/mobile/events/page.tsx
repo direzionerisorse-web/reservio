@@ -132,8 +132,13 @@ function buildNoraPrompt(item: MobileEventInquiry) {
     .join(" ");
 }
 
+function isSafeFocusParam(value: string) {
+  return /^[a-zA-Z0-9_-]{1,120}$/.test(value);
+}
+
 export default function MobileEventsPage() {
   const restaurantDisplayName = useActiveRestaurantDisplayName();
+  const [focusInquiryId, setFocusInquiryId] = useState("");
   const [items, setItems] = useState<MobileEventInquiry[]>([]);
   const [summary, setSummary] = useState<EventsResponse["summary"] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -141,6 +146,7 @@ export default function MobileEventsPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<MobileEventInquiry | null>(null);
+  const [appliedFocusInquiryId, setAppliedFocusInquiryId] = useState("");
 
   const loadEvents = useCallback(async () => {
     setLoading(true);
@@ -178,6 +184,25 @@ export default function MobileEventsPage() {
   useEffect(() => {
     void loadEvents();
   }, [loadEvents]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const inquiry = params.get("inquiry") || "";
+    if (isSafeFocusParam(inquiry)) setFocusInquiryId(inquiry);
+  }, []);
+
+  useEffect(() => {
+    if (!focusInquiryId || appliedFocusInquiryId === focusInquiryId || loading) {
+      return;
+    }
+
+    const focusedInquiry = items.find((item) => item.id === focusInquiryId);
+
+    if (!focusedInquiry) return;
+
+    setSelected(focusedInquiry);
+    setAppliedFocusInquiryId(focusInquiryId);
+  }, [appliedFocusInquiryId, focusInquiryId, items, loading]);
 
   const quickStats = summary || {
     total: items.length,

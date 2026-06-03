@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `4ef88c8`
-- Ultimo commit reale noto: `4ef88c8 feat(mobile): add service issue links`
+- Ultimo commit main noto al momento del passaggio: `f5245fd`
+- Ultimo commit reale noto: `f5245fd feat(mobile): preserve safe nora navigation query`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora.safe-query-navigation.1`
+- Step corrente: `N.mobile.focus.events-customers.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -106,8 +106,9 @@ Regola:
 
 ## Aggiornamento 2026-06-03 - Nora Mobile / Navigazione Query-Safe
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.nora.safe-query-navigation.1`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.nora.safe-query-navigation.1`.
+- Commit finale reale: `f5245fd feat(mobile): preserve safe nora navigation query`.
 
 Risultato:
 
@@ -121,6 +122,23 @@ Risultato:
 Regola:
 
 - Nora Mobile puo aprire una superficie mobile-ready con focus operativo, ma non deve aprire URL arbitrari, route desktop dense o query non previste.
+
+## Aggiornamento 2026-06-03 - Mobile / Focus Eventi E Clienti
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.focus.events-customers.1`.
+
+Risultato:
+
+- `Eventi` mobile legge `?inquiry=...` e apre il dettaglio della richiesta se presente nella lista tenant-scoped.
+- `Clienti` mobile legge `?customer=...` e apre il dettaglio cliente se presente nella lista tenant-scoped.
+- Nora Mobile conserva questi focus solo come query validate su superfici mobile-ready.
+- I target desktop noti verso clienti/eventi vengono rimappati verso mobile con focus quando contengono un id sicuro.
+- Nessuna scrittura, invio, creazione evento, modifica cliente o preventivo automatico.
+
+Regola:
+
+- I focus mobile servono ad arrivare prima al dettaglio giusto; se il record non e presente nei dati del ristorante attivo, non si apre nulla.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 

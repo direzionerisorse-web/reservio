@@ -173,6 +173,16 @@ function buildMobileTarget(pathname: string, sourceParams?: URLSearchParams) {
     if (isSafeHaccpFilter(filter)) params.set("filter", filter);
   }
 
+  if (pathname === "/admin/mobile/events") {
+    const inquiry = sourceParams?.get("inquiry") || "";
+    if (isSafeFocusParam(inquiry)) params.set("inquiry", inquiry);
+  }
+
+  if (pathname === "/admin/mobile/customers") {
+    const customer = sourceParams?.get("customer") || "";
+    if (isSafeFocusParam(customer)) params.set("customer", customer);
+  }
+
   if (pathname === "/admin/mobile/service") {
     const date = sourceParams?.get("date") || "";
     if (isSafeDateParam(date)) params.set("date", date);
@@ -198,8 +208,12 @@ function getMobileSafeNavigateTarget(target: string) {
     return buildMobileTarget(pathname, searchParams);
   }
   if (pathname === "/admin/mobile/live") return pathname;
-  if (pathname === "/admin/mobile/events") return pathname;
-  if (pathname === "/admin/mobile/customers") return pathname;
+  if (pathname === "/admin/mobile/events") {
+    return buildMobileTarget(pathname, searchParams);
+  }
+  if (pathname === "/admin/mobile/customers") {
+    return buildMobileTarget(pathname, searchParams);
+  }
   if (pathname === "/admin/mobile/haccp") {
     return buildMobileTarget(pathname, searchParams);
   }
@@ -212,7 +226,33 @@ function getMobileSafeNavigateTarget(target: string) {
   if (pathname === "/admin/tables/advanced-page") return "/admin/mobile/tables";
   if (pathname.startsWith("/admin/cockpit-live")) return "/admin/mobile/live";
   if (pathname === "/admin/events" || pathname.startsWith("/admin/events/inquiries")) {
-    return "/admin/mobile/events";
+    const inquiry =
+      searchParams.get("inquiry") ||
+      searchParams.get("inquiryId") ||
+      searchParams.get("id") ||
+      "";
+    return buildMobileTarget(
+      "/admin/mobile/events",
+      new URLSearchParams(isSafeFocusParam(inquiry) ? { inquiry } : undefined),
+    );
+  }
+  if (pathname.startsWith("/admin/events/manage/")) {
+    const inquiry = pathname.split("/").filter(Boolean).pop() || "";
+    return buildMobileTarget(
+      "/admin/mobile/events",
+      new URLSearchParams(isSafeFocusParam(inquiry) ? { inquiry } : undefined),
+    );
+  }
+  if (pathname === "/admin/events/manage") {
+    const inquiry =
+      searchParams.get("inquiry") ||
+      searchParams.get("inquiryId") ||
+      searchParams.get("id") ||
+      "";
+    return buildMobileTarget(
+      "/admin/mobile/events",
+      new URLSearchParams(isSafeFocusParam(inquiry) ? { inquiry } : undefined),
+    );
   }
   if (pathname === "/admin/haccp") {
     return buildMobileTarget("/admin/mobile/haccp", searchParams);
@@ -227,7 +267,15 @@ function getMobileSafeNavigateTarget(target: string) {
   }
   if (pathname === "/admin/phone-calls") return "/admin/mobile/phone-calls";
   if (pathname === "/admin/customers") {
-    return "/admin/mobile/customers";
+    const customer =
+      searchParams.get("customer") ||
+      searchParams.get("customerId") ||
+      searchParams.get("id") ||
+      "";
+    return buildMobileTarget(
+      "/admin/mobile/customers",
+      new URLSearchParams(isSafeFocusParam(customer) ? { customer } : undefined),
+    );
   }
 
   return "";

@@ -125,8 +125,13 @@ function buildNoraPrompt(item: MobileCustomer) {
     .join(" ");
 }
 
+function isSafeFocusParam(value: string) {
+  return /^[a-zA-Z0-9_-]{1,120}$/.test(value);
+}
+
 export default function MobileCustomersPage() {
   const restaurantDisplayName = useActiveRestaurantDisplayName();
+  const [focusCustomerId, setFocusCustomerId] = useState("");
   const [items, setItems] = useState<MobileCustomer[]>([]);
   const [summary, setSummary] = useState<CustomersResponse["summary"] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -134,6 +139,7 @@ export default function MobileCustomersPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<MobileCustomer | null>(null);
+  const [appliedFocusCustomerId, setAppliedFocusCustomerId] = useState("");
 
   const loadCustomers = useCallback(async () => {
     setLoading(true);
@@ -170,6 +176,25 @@ export default function MobileCustomersPage() {
     }, 220);
     return () => window.clearTimeout(timeout);
   }, [loadCustomers]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const customer = params.get("customer") || "";
+    if (isSafeFocusParam(customer)) setFocusCustomerId(customer);
+  }, []);
+
+  useEffect(() => {
+    if (!focusCustomerId || appliedFocusCustomerId === focusCustomerId || loading) {
+      return;
+    }
+
+    const focusedCustomer = items.find((item) => item.id === focusCustomerId);
+
+    if (!focusedCustomer) return;
+
+    setSelected(focusedCustomer);
+    setAppliedFocusCustomerId(focusCustomerId);
+  }, [appliedFocusCustomerId, focusCustomerId, items, loading]);
 
   const visibleItems = useMemo(() => {
     const q = normalizeSearch(search);

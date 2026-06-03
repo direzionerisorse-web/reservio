@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `4ef88c8`
-- Ultimo commit reale noto: `4ef88c8 feat(mobile): add service issue links`
-- Step corrente: `N.mobile.nora.safe-query-navigation.1`
-- Stato step: navigazione query-safe di Nora Mobile chiusa localmente, da controllare e pushare
+- Ultimo commit main noto al passaggio: `f5245fd`
+- Ultimo commit reale noto: `f5245fd feat(mobile): preserve safe nora navigation query`
+- Step corrente: `N.mobile.focus.events-customers.1`
+- Stato step: focus Eventi/Clienti mobile chiuso localmente, da controllare e pushare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -141,8 +141,9 @@ Regola:
 
 ## Aggiornamento 2026-06-03 - Nora Mobile / Navigazione Query-Safe
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.nora.safe-query-navigation.1`.
+- Stato: chiuso e pushato.
+- Commit finale reale: `f5245fd feat(mobile): preserve safe nora navigation query`.
+- Step chiuso: `N.mobile.nora.safe-query-navigation.1`.
 
 Risultato:
 
@@ -155,6 +156,22 @@ Risultato:
 Regola:
 
 - La navigazione mobile di Nora deve essere utile ma fail-closed: aprire focus operativi sicuri, mai URL o query libere.
+
+## Aggiornamento 2026-06-03 - Mobile / Focus Eventi E Clienti
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.focus.events-customers.1`.
+
+Risultato:
+
+- `Eventi` mobile apre il dettaglio richiesta da `?inquiry=...` solo se l'id compare nei dati tenant-scoped caricati.
+- `Clienti` mobile apre il dettaglio cliente da `?customer=...` solo se l'id compare nei dati tenant-scoped caricati.
+- Nora Mobile rimappa target desktop clienti/eventi verso queste route mobile con query validate.
+- Nessuna scrittura o automatismo sensibile viene aggiunto.
+
+Regola:
+
+- Il focus mobile non e un permesso: e solo un modo per selezionare piu rapidamente un record gia presente nella risposta tenant-safe.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 
