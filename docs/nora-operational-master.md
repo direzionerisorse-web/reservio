@@ -38,11 +38,11 @@
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al momento del passaggio: `2b1af23`
-- Ultimo commit reale noto: `2b1af23 feat(mobile): add today arrival check-in action`
+- Ultimo commit main noto al momento del passaggio: `cba40b6`
+- Ultimo commit reale noto: `cba40b6 feat(mobile): add table fully seated action`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.tables.fully-seated-action.1`
+- Step corrente: `N.mobile.navigation.drawer.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -203,10 +203,11 @@ Regola futura:
 
 ## Blocco Tavoli Mobile / Tutti Seduti
 
-- Stato: chiuso localmente, da controllare e pushare.
+- Stato: chiuso e pushato.
 - Data chiusura locale: 2026-06-02.
+- Commit finale reale: `cba40b6 feat(mobile): add table fully seated action`.
 
-Step corrente:
+Step chiuso:
 
 - `N.mobile.tables.fully-seated-action.1`
 
@@ -223,6 +224,27 @@ Risultato operativo:
 Regola futura:
 
 - Su Tavoli mobile continuare con azioni piccole e reversibili prima di assegnazioni o checkout: segnali sala interni, conferma UI, audit e tenant server-side.
+
+## Blocco Navigazione Mobile / Drawer Operativo
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Data chiusura locale: 2026-06-03.
+
+Step corrente:
+
+- `N.mobile.navigation.drawer.1`
+
+Risultato operativo:
+
+- `MobileQuickNav` mantiene la barra rapida orizzontale ma aggiunge un drawer mobile `Menu`.
+- Il drawer mostra Hub, Nora, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami con descrizioni operative e stato attivo.
+- Il drawer non legge DB, non scrive dati, non passa `restaurant_id` e non apre route desktop non mobile-ready.
+- Il drawer blocca lo scroll del body mentre e aperto e si chiude quando l'utente sceglie una voce.
+- La barra rapida resta piu compatta: Hub e le prime aree operative restano visibili subito, le altre sono nel menu completo.
+
+Regola futura:
+
+- La navigazione mobile deve restare una shell operativa da telefono, non una sidebar desktop compressa. Nuove voci entrano solo quando esiste una superficie mobile reale e tenant-safe.
 
 ## Blocco Richiami Mobile / Registro Telefonate Leggero
 

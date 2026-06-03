@@ -6,10 +6,10 @@
 ## Pipeline Unica
 - Branch di continuita: `main`
 - Ultimo commit Nora pushato noto in continuita: `860473a`
-- Ultimo commit main noto al passaggio: `2b1af23`
-- Ultimo commit reale noto: `2b1af23 feat(mobile): add today arrival check-in action`
-- Step corrente: `N.mobile.tables.fully-seated-action.1`
-- Stato step: tutti seduti da Tavoli mobile chiuso localmente, da controllare e pushare
+- Ultimo commit main noto al passaggio: `cba40b6`
+- Ultimo commit reale noto: `cba40b6 feat(mobile): add table fully seated action`
+- Step corrente: `N.mobile.navigation.drawer.1`
+- Stato step: drawer operativo mobile chiuso localmente, da controllare e pushare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -68,8 +68,9 @@ Regola:
 
 ## Aggiornamento 2026-06-02 - Tavoli Mobile / Tutti Seduti
 
-- Stato: chiuso localmente, da controllare e pushare.
-- Step corrente: `N.mobile.tables.fully-seated-action.1`.
+- Stato: chiuso e pushato.
+- Commit finale reale: `cba40b6 feat(mobile): add table fully seated action`.
+- Step chiuso: `N.mobile.tables.fully-seated-action.1`.
 
 Risultato:
 
@@ -84,6 +85,23 @@ Risultato:
 Regola:
 
 - Tavoli mobile deve procedere per segnali interni piccoli e reversibili prima di portare azioni piu pesanti come checkout, spostamenti o assegnazioni.
+
+## Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
+
+- Stato: chiuso localmente, da controllare e pushare.
+- Step corrente: `N.mobile.navigation.drawer.1`.
+
+Risultato:
+
+- La navigazione mobile condivisa aggiunge un drawer `Menu`.
+- La barra rapida resta orizzontale e compatta.
+- Il drawer mostra tutte le superfici mobile-ready con icona, descrizione e stato attivo.
+- Nessuna lettura DB, nessuna scrittura, nessun `restaurant_id` dal client e nessuna route desktop introdotta.
+- Serve a rendere Hub, Nora e superfici mobile meno isolate senza trasformare il telefono in desktop compresso.
+
+Regola:
+
+- La shell mobile deve restare accesso operativo leggero. Nuove voci entrano solo quando la pagina mobile reale esiste.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

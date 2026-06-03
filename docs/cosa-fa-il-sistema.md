@@ -959,6 +959,7 @@ La navigazione mobile aiuta il ristoratore a muoversi tra le superfici da telefo
 
 Cosa puo fare:
 - passare da Nora a Oggi, Tavoli, Sala live, Eventi, HACCP, Servizio e Richiami;
+- aprire il menu mobile completo per vedere tutte le superfici operative pronte da telefono;
 - vedere quale area mobile e aperta;
 - tornare al Mobile Hub quando serve;
 - restare dentro pagine mobile-ready gia governate.

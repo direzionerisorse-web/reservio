@@ -196,7 +196,7 @@ Deve essere l’ingresso rapido per chi lavora dal telefono.
 
 ## Navigazione Mobile
 
-Stato: shell mobile condivisa V1 aggiunta.
+Stato: shell mobile condivisa V1 con drawer operativo aggiunta.
 
 Obiettivo:
 
@@ -205,8 +205,10 @@ evitare che ogni superficie mobile resti isolata e permettere al ristoratore di 
 Forma corretta:
 
 - navigazione orizzontale scrollabile;
+- drawer `Menu` con tutte le superfici mobile-ready;
 - tab leggibili;
 - stato attivo visibile;
+- descrizione breve per ogni voce del drawer;
 - nessun `restaurant_id` o dato tecnico nel client;
 - nessuna azione sensibile;
 - nessun salvataggio;
@@ -215,6 +217,14 @@ Forma corretta:
 Regola:
 
 la navigazione mobile e un accesso operativo, non un secondo sistema desktop. Se una pagina non ha ancora superficie mobile-ready, non va aggiunta come scorciatoia finta.
+
+Il drawer mobile deve sostituire l'idea di sidebar desktop su telefono:
+
+- apre Hub, Nora, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami;
+- non legge dati del ristorante;
+- non scrive nulla;
+- non espone route desktop dense;
+- serve solo a muoversi piu velocemente durante il servizio.
 
 ## Handoff Nora Mobile
 

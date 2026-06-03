@@ -11,11 +11,11 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Branch principale: `main`
 - Fonte canonica interna: `docs/nora-operational-master.md`
 - Ultimo commit Nora pushato noto: `860473a`
-- Ultimo commit main noto al passaggio: `2b1af23`
-- Ultimo commit reale noto: `2b1af23 feat(mobile): add today arrival check-in action`
+- Ultimo commit main noto al passaggio: `cba40b6`
+- Ultimo commit reale noto: `cba40b6 feat(mobile): add table fully seated action`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.tables.fully-seated-action.1`
+- Step corrente: `N.mobile.navigation.drawer.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
@@ -41,7 +41,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 ### Aggiornamento 2026-06-02 - Tavoli Mobile / Tutti Seduti
 
-- Step chiuso localmente, da controllare e pushare: `N.mobile.tables.fully-seated-action.1`.
+- Step chiuso e pushato: `N.mobile.tables.fully-seated-action.1`.
+- Commit finale reale: `cba40b6 feat(mobile): add table fully seated action`.
 - La vista mobile `Tavoli` aggiunge l'azione reale `Tutti seduti` / `Togli tutti seduti`.
 - L'azione usa una route admin mobile dedicata, tenant-safe: il client non passa `restaurant_id`.
 - La scrittura modifica solo `fully_seated`, `fully_seated_at` e `updated_at` sul tavolo del ristorante attivo.
@@ -49,9 +50,18 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Se il tavolo risulta libero/non attivo e senza prenotazione collegata, non forza il segnale e chiede controllo sala.
 - Nessuna assegnazione tavolo, checkout, prenotazione, cliente o messaggio viene modificato.
 
+### Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
+
+- Step chiuso localmente, da controllare e pushare: `N.mobile.navigation.drawer.1`.
+- `MobileQuickNav` mantiene la barra orizzontale rapida e aggiunge un drawer `Menu`.
+- Il drawer mostra Hub, Nora, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami.
+- Ogni voce ha descrizione operativa, icona e stato attivo.
+- Il drawer non legge DB, non scrive dati, non passa `restaurant_id` e non apre pagine desktop.
+- Serve a evitare una sidebar desktop compressa e a rendere le superfici mobile meno isolate.
+
 Prossimo step prudente:
 
-- controlli mirati su Tavoli mobile e route fully seated; poi valutare prossima azione piccola su Sala/Tavoli o polish sidebar mobile.
+- controlli mirati sul componente navigazione mobile; poi valutare prossima azione piccola su Sala/Tavoli o runtime Nora Mobile.
 
 ### Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 
