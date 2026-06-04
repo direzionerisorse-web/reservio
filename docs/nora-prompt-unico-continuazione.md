@@ -15,7 +15,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora.reservation-real-options.1`
+- Step corrente: `N.events.admin.real-menu-guest-total.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
@@ -151,6 +151,20 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 Prossimo step prudente:
 
 - controlli mirati su Nora Mobile e sulla nuova API; poi decidere se aggiungere salvataggio confermato mobile o completare altri campi desktop mancanti.
+
+### Aggiornamento 2026-06-04 - Eventi Admin / Menu Reali E Totale Ospiti
+
+- Step chiuso localmente, da controllare: `N.events.admin.real-menu-guest-total.1`.
+- Il salvataggio `Nuovo preventivo` non scrive piu `guests_total` su `event_inquiries`.
+- Il database calcola `guests_total` da `adults + children`.
+- Se il ristoratore compila solo `Persone totali`, quel totale viene trattato come adulti per richiesta e calcolo menu indicativo.
+- `/api/events/manage` risolve il ristorante attivo server-side per lista e creazione richiesta.
+- Il form `/admin/events/new` carica i menu reali salvati in `restaurant_event_menus` tramite la API admin menu eventi.
+- Se non ci sono menu salvati o la libreria non e leggibile, il form lo mostra senza usare finte basi.
+
+Prossimo step prudente:
+
+- controlli mirati su creazione nuovo preventivo evento e su caricamento menu salvati; poi proseguire con scheda evento/preventivo o mobile eventi usando solo strumenti reali.
 
 ### Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
 

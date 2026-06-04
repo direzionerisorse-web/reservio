@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -21,6 +22,23 @@ type EventInquiryRow = {
   updated_at: string | null;
   meta: Record<string, unknown> | null;
 };
+
+type RestaurantMemberRow = {
+  restaurant_id: string;
+  role: string | null;
+};
+
+type EventsAccessMode = "read" | "write";
+
+class EventsAccessError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "EventsAccessError";
+    this.status = status;
+  }
+}
 
 function safeText(input: unknown, max = 180) {
   return String(input ?? "")
@@ -91,6 +109,80 @@ function makeSupabaseAdmin() {
   });
 }
 
+async function getCurrentEventsAdminContext(mode: EventsAccessMode) {
+  const supabase = await supabaseServer();
+  if (!supabase) {
+    throw new EventsAccessError(500, "Accesso al ristorante non disponibile.");
+  }
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user?.id) {
+    throw new EventsAccessError(401, "Sessione non valida.");
+  }
+
+  const admin = makeSupabaseAdmin();
+
+  const { data: settings } = await admin
+    .from("user_settings")
+    .select("active_restaurant_id")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+
+  const activeRestaurantId =
+    typeof settings?.active_restaurant_id === "string"
+      ? settings.active_restaurant_id
+      : null;
+
+  const { data: memberships, error: membershipError } = await admin
+    .from("restaurant_members")
+    .select("restaurant_id,role")
+    .or(`auth_user_id.eq.${user.id},user_id.eq.${user.id}`)
+    .order("created_at", { ascending: true })
+    .limit(10);
+
+  if (membershipError) {
+    throw new EventsAccessError(403, "Accesso al ristorante non verificato.");
+  }
+
+  const rows = ((memberships ?? []) as RestaurantMemberRow[]).filter((row) =>
+    mode === "write" ? canWriteEvents(row.role) : canReadEvents(row.role),
+  );
+
+  if (!rows.length) {
+    throw new EventsAccessError(
+      403,
+      "Non hai accesso agli eventi di questo ristorante.",
+    );
+  }
+
+  const selected = activeRestaurantId
+    ? rows.find((row) => row.restaurant_id === activeRestaurantId)
+    : rows.length === 1
+      ? rows[0]
+      : null;
+
+  if (!selected) {
+    throw new EventsAccessError(
+      409,
+      "Seleziona un ristorante prima di lavorare sugli eventi.",
+    );
+  }
+
+  return {
+    restaurantId: selected.restaurant_id,
+    userId: user.id,
+    role: safeRole(selected.role),
+  };
+}
+
+function isEventsAccessError(error: unknown): error is EventsAccessError {
+  return error instanceof EventsAccessError;
+}
+
 function normalizeInquiryRow(row: unknown): EventInquiryRow | null {
   if (!row || typeof row !== "object" || Array.isArray(row)) return null;
 
@@ -129,24 +221,10 @@ function normalizeInquiryRow(row: unknown): EventInquiryRow | null {
   };
 }
 
-export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-
-  const restaurantId = safeText(
-    searchParams.get("restaurantId") ||
-      req.headers.get("x-restaurant-id") ||
-      req.headers.get("x-tenant-id") ||
-      "",
-  );
-
-  if (!restaurantId) {
-    return NextResponse.json(
-      { ok: false, reason: "missing_restaurant_id", rows: [] },
-      { status: 400 },
-    );
-  }
-
+export async function GET() {
   try {
+    const context = await getCurrentEventsAdminContext("read");
+    const restaurantId = context.restaurantId;
     const supabase = makeSupabaseAdmin();
 
     const { data, error } = await supabase
@@ -181,6 +259,17 @@ export async function GET(req: NextRequest) {
       rows,
     });
   } catch (error) {
+    if (isEventsAccessError(error)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: error.message,
+          rows: [],
+        },
+        { status: error.status },
+      );
+    }
+
     const message =
       error instanceof Error ? error.message : "unexpected_events_manage_error";
 
@@ -197,6 +286,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const context = await getCurrentEventsAdminContext("write");
+    const restaurantId = context.restaurantId;
     const body = (await req.json().catch(() => null)) as Record<
       string,
       unknown
@@ -207,24 +298,6 @@ export async function POST(req: NextRequest) {
         {
           ok: false,
           reason: "Dati richiesta non validi.",
-        },
-        { status: 400 },
-      );
-    }
-
-    const restaurantId = safeText(
-      body.restaurant_id ||
-        body.restaurantId ||
-        req.headers.get("x-restaurant-id") ||
-        req.headers.get("x-tenant-id") ||
-        "",
-    );
-
-    if (!restaurantId) {
-      return NextResponse.json(
-        {
-          ok: false,
-          reason: "Ristorante mancante.",
         },
         { status: 400 },
       );
@@ -312,8 +385,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const finalGuestsTotal =
-      guestsTotal > 0 ? guestsTotal : Math.max(0, adults + children);
+    const finalAdults =
+      adults + children > 0 ? adults : guestsTotal > 0 ? guestsTotal : 0;
+    const finalChildren = adults + children > 0 ? children : 0;
 
     const meta: Json = {
   source: "admin_event_new",
@@ -323,8 +397,8 @@ export async function POST(req: NextRequest) {
   area_label: preferredArea || null,
   preferred_area_id: preferredAreaId || null,
   customer_id: customerId || null,
-  adults,
-  children,
+  adults: finalAdults,
+  children: finalChildren,
   privacy_consent: privacyConsent,
   marketing_consent: marketingConsent,
 };
@@ -338,7 +412,8 @@ export async function POST(req: NextRequest) {
         full_name: fullName,
         phone: phone || null,
         email: email || null,
-        guests_total: finalGuestsTotal,
+        adults: finalAdults,
+        children: finalChildren,
         preferred_date: preferredDate,
         preferred_time: preferredTime,
         status: "new",
@@ -377,6 +452,16 @@ export async function POST(req: NextRequest) {
       inquiry,
     });
   } catch (error) {
+    if (isEventsAccessError(error)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: error.message,
+        },
+        { status: error.status },
+      );
+    }
+
     const message =
       error instanceof Error ? error.message : "Errore creazione richiesta evento.";
 
@@ -388,4 +473,16 @@ export async function POST(req: NextRequest) {
       { status: 500 },
     );
   }
+}
+
+function safeRole(value: unknown) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function canReadEvents(role: unknown) {
+  return ["owner", "admin", "manager", "staff"].includes(safeRole(role));
+}
+
+function canWriteEvents(role: unknown) {
+  return ["owner", "admin", "manager"].includes(safeRole(role));
 }

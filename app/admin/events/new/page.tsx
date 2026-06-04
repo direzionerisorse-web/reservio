@@ -71,6 +71,12 @@ type MenuPreset = {
   items: string[];
 };
 
+type EventMenusResponse = {
+  ok?: boolean;
+  menus?: unknown[];
+  error?: string;
+};
+
 type CopiedCustomer = {
   id?: string;
   name?: string;
@@ -88,78 +94,6 @@ type CustomerOption = {
 
 const EVENT_QUOTE_CUSTOMER_CLIPBOARD_KEY =
   "wepax:event-quote-customer-clipboard:v1";
-
-const MENU_PRESETS: MenuPreset[] = [
-  {
-    id: "menu-evento-classico",
-    name: "Menu Evento Classico",
-    target: "Compleanni / cene conviviali",
-    adultPrice: 45,
-    childPrice: 25,
-    notes: "Menu equilibrato, adatto a gruppi familiari e ricorrenze.",
-    items: [
-      "Antipasto misto della casa",
-      "Primo stagionale",
-      "Secondo con contorno",
-      "Dessert",
-      "Acqua, vino e caffè",
-    ],
-  },
-  {
-    id: "menu-battesimo",
-    name: "Menu Battesimo / Comunione",
-    target: "Eventi di famiglia",
-    adultPrice: 55,
-    childPrice: 30,
-    notes: "Struttura elegante ma gestibile, con servizio fluido.",
-    items: [
-      "Entrée di benvenuto",
-      "Antipasto servito",
-      "Due primi",
-      "Secondo principale",
-      "Torta / dessert finale",
-    ],
-  },
-  {
-    id: "menu-azienda",
-    name: "Menu Aziendale",
-    target: "Cene aziendali / gruppi business",
-    adultPrice: 50,
-    childPrice: 0,
-    notes: "Pensato per tempi chiari, servizio ordinato e proposta sobria.",
-    items: [
-      "Antipasto leggero",
-      "Primo unico o doppio primo",
-      "Secondo rapido da servizio",
-      "Dessert compatto",
-      "Bevande concordate",
-    ],
-  },
-  {
-    id: "menu-degustazione-premium",
-    name: "Menu Degustazione Premium",
-    target: "Eventi speciali / clienti alto valore",
-    adultPrice: 75,
-    childPrice: 35,
-    notes: "Per occasioni dove il menu è parte centrale dell’esperienza.",
-    items: [
-      "Percorso antipasti",
-      "Primo signature",
-      "Secondo premium",
-      "Dessert dedicato",
-      "Abbinamento vini opzionale",
-    ],
-  },
-  {
-    id: "menu-personalizzato",
-    name: "Menu personalizzato",
-    target: "Preventivo su misura",
-    adultPrice: 0,
-    childPrice: 0,
-    notes: "Menu da costruire in base alla richiesta del cliente.",
-    items: [],
-  },
-];
 
 const INITIAL_FORM: FormState = {
   fullName: "",
@@ -319,8 +253,32 @@ function isDateKey(value: string) {
   return !Number.isNaN(parsed.getTime());
 }
 
-function getPresetById(id: string) {
-  return MENU_PRESETS.find((preset) => preset.id === id) || null;
+function getPresetById(id: string, presets: MenuPreset[]) {
+  return presets.find((preset) => preset.id === id) || null;
+}
+
+function normalizeEventMenuPreset(value: unknown): MenuPreset | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+
+  const source = value as Record<string, unknown>;
+  const id = safeText(source.id);
+  const name = safeText(source.name);
+  if (!id || !name) return null;
+
+  const items = Array.isArray(source.items)
+    ? source.items.map((item) => safeText(item, 220)).filter(Boolean)
+    : [];
+
+  return {
+    id,
+    name,
+    target: safeText(source.target, 220) || "Evento su misura",
+    adultPrice: moneyFromText(String(source.adultPrice ?? source.adult_price ?? "")),
+    childPrice: moneyFromText(String(source.childPrice ?? source.child_price ?? "")),
+    notes:
+      safeText(source.notes, 1200) || "Proposta personalizzata del ristorante.",
+    items,
+  };
 }
 
 function buildMenuBlock(input: {
@@ -506,6 +464,9 @@ export default function AdminEventsNewPage() {
   const [areas, setAreas] = useState<RestaurantArea[]>([]);
   const [areasLoading, setAreasLoading] = useState(false);
   const [areasError, setAreasError] = useState<string | null>(null);
+  const [menuPresets, setMenuPresets] = useState<MenuPreset[]>([]);
+  const [menuPresetsLoading, setMenuPresetsLoading] = useState(false);
+  const [menuPresetsError, setMenuPresetsError] = useState<string | null>(null);
   const [copiedCustomer, setCopiedCustomer] = useState<CopiedCustomer | null>(null);
   const [customerOptions, setCustomerOptions] = useState<CustomerOption[]>([]);
   const [customersLoading, setCustomersLoading] = useState(false);
@@ -580,14 +541,17 @@ export default function AdminEventsNewPage() {
   const children = numberFromText(form.children);
   const guestsTotal = numberFromText(form.guestsTotal);
   const calculatedGuests = guestsTotal > 0 ? guestsTotal : adults + children;
+  const quoteAdults = adults + children > 0 ? adults : guestsTotal;
+  const quoteChildren = adults + children > 0 ? children : 0;
 
   const menuAdultPrice = moneyFromText(form.menuAdultPrice);
   const menuChildPrice = moneyFromText(form.menuChildPrice);
-  const menuQuoteTotal = adults * menuAdultPrice + children * menuChildPrice;
+  const menuQuoteTotal =
+    quoteAdults * menuAdultPrice + quoteChildren * menuChildPrice;
 
   const selectedMenuPreset = useMemo(() => {
-    return getPresetById(form.menuTemplateId);
-  }, [form.menuTemplateId]);
+    return getPresetById(form.menuTemplateId, menuPresets);
+  }, [form.menuTemplateId, menuPresets]);
 
   const selectedArea = useMemo(() => {
     if (!form.preferredAreaId) return null;
@@ -652,6 +616,77 @@ export default function AdminEventsNewPage() {
     }
 
     void loadCustomers();
+
+    return () => {
+      alive = false;
+    };
+  }, [rid]);
+
+  useEffect(() => {
+    let alive = true;
+
+    async function loadEventMenus() {
+      if (!rid) {
+        if (alive) {
+          setMenuPresets([]);
+          setMenuPresetsError(null);
+          setMenuPresetsLoading(false);
+        }
+        return;
+      }
+
+      setMenuPresetsLoading(true);
+      setMenuPresetsError(null);
+
+      try {
+        const qs = new URLSearchParams();
+        qs.set("restaurantId", rid);
+
+        const res = await fetch(`/api/admin/events/menus?${qs.toString()}`, {
+          method: "GET",
+          cache: "no-store",
+          headers: {
+            "x-restaurant-id": rid,
+          },
+        });
+
+        const payload = (await res.json().catch(() => null)) as
+          | EventMenusResponse
+          | null;
+
+        if (!res.ok || payload?.ok === false) {
+          throw new Error(payload?.error || "Menu eventi non disponibili.");
+        }
+
+        const nextMenus = Array.isArray(payload?.menus)
+          ? payload.menus
+              .map((item) => normalizeEventMenuPreset(item))
+              .filter((item): item is MenuPreset => item !== null)
+          : [];
+
+        if (alive) {
+          setMenuPresets(nextMenus);
+          setForm((old) => {
+            if (!old.menuTemplateId) return old;
+            const stillExists = nextMenus.some(
+              (menu) => menu.id === old.menuTemplateId,
+            );
+            return stillExists ? old : { ...old, menuTemplateId: "" };
+          });
+        }
+      } catch (e) {
+        if (alive) {
+          setMenuPresets([]);
+          setMenuPresetsError(
+            e instanceof Error ? e.message : "Menu eventi non disponibili.",
+          );
+        }
+      } finally {
+        if (alive) setMenuPresetsLoading(false);
+      }
+    }
+
+    void loadEventMenus();
 
     return () => {
       alive = false;
@@ -781,7 +816,7 @@ export default function AdminEventsNewPage() {
   };
 
   const handleMenuPresetChange = (presetId: string) => {
-    const preset = getPresetById(presetId);
+    const preset = getPresetById(presetId, menuPresets);
 
     setSavedName(null);
     setError(null);
@@ -819,8 +854,8 @@ export default function AdminEventsNewPage() {
       const menuBlock = buildMenuBlock({
         form,
         selectedPreset: selectedMenuPreset,
-        adults,
-        children,
+        adults: quoteAdults,
+        children: quoteChildren,
         total: calculatedGuests,
       });
 
@@ -833,15 +868,13 @@ export default function AdminEventsNewPage() {
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
         body: JSON.stringify({
-          restaurant_id: rid,
           full_name: form.fullName,
           phone: form.phone,
           email: form.email,
           preferred_date: form.preferredDate,
           preferred_time: form.preferredTime,
-          guests_total: calculatedGuests,
-          adults,
-          children,
+          adults: quoteAdults,
+          children: quoteChildren,
           event_type: form.eventType,
           preferred_area: selectedArea?.name || "",
           preferred_area_id: selectedArea?.id || "",
@@ -1293,15 +1326,36 @@ export default function AdminEventsNewPage() {
                     <select
                       value={form.menuTemplateId}
                       onChange={(e) => handleMenuPresetChange(e.target.value)}
+                      disabled={menuPresetsLoading || menuPresets.length === 0}
                       className="w-full rounded-2xl bg-slate-950/55 px-4 py-3 text-sm text-slate-100 outline-none ring-1 ring-white/[0.08] transition focus:ring-amber-300/45"
                     >
-                      <option value="">Nessun menu scelto</option>
-                      {MENU_PRESETS.map((preset) => (
+                      <option value="">
+                        {menuPresetsLoading
+                          ? "Caricamento menu salvati..."
+                          : menuPresets.length > 0
+                            ? "Nessun menu scelto"
+                            : "Nessun menu evento salvato"}
+                      </option>
+                      {menuPresets.map((preset) => (
                         <option key={preset.id} value={preset.id}>
                           {preset.name}
                         </option>
                       ))}
                     </select>
+
+                    {menuPresetsError ? (
+                      <p className="mt-2 text-xs font-semibold text-amber-100">
+                        {menuPresetsError}
+                      </p>
+                    ) : null}
+
+                    {!menuPresetsLoading &&
+                    !menuPresetsError &&
+                    menuPresets.length === 0 ? (
+                      <p className="mt-2 text-xs text-slate-500">
+                        Crea o importa prima una base in Menu eventi.
+                      </p>
+                    ) : null}
                   </div>
 
                   <div>

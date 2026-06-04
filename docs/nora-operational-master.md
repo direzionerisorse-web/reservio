@@ -42,7 +42,7 @@
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora.reservation-real-options.1`
+- Step corrente: `N.events.admin.real-menu-guest-total.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -219,7 +219,7 @@ Regola:
 ## Aggiornamento 2026-06-04 - Nora Mobile / Prenotazione Guidata Con Opzioni Reali
 
 - Stato: chiuso localmente, da controllare.
-- Step corrente: `N.mobile.nora.reservation-real-options.1`.
+- Step chiuso localmente: `N.mobile.nora.reservation-real-options.1`.
 
 Risultato:
 
@@ -234,6 +234,24 @@ Risultato:
 Regola:
 
 - Le funzioni guidate mobile non devono essere campi finti. Quando una scelta esiste gia nel desktop come dato governato del ristorante, la versione mobile deve usare lo stesso dato reale, server-side e tenant-safe.
+
+## Aggiornamento 2026-06-04 - Eventi Admin / Menu Reali E Totale Ospiti
+
+- Stato: chiuso localmente, da controllare.
+- Step corrente: `N.events.admin.real-menu-guest-total.1`.
+
+Risultato:
+
+- Il salvataggio `Nuovo preventivo` non scrive piu `guests_total` su `event_inquiries`.
+- `guests_total` resta colonna generata dal database da `adults + children`, coerente con la migration eventi.
+- Se il ristoratore compila solo `Persone totali`, il sistema tratta quel numero come adulti per la richiesta e per il calcolo indicativo del menu, evitando totale zero.
+- La route `/api/events/manage` risolve il ristorante attivo server-side e non accetta piu `restaurant_id` dal body per la creazione richiesta evento.
+- Il select `Menu preimpostato` in `/admin/events/new` carica i menu reali salvati in `restaurant_event_menus` tramite la API admin menu eventi.
+- Se non esistono menu evento salvati o la libreria non e leggibile, il form lo mostra chiaramente invece di fingere basi pronte.
+
+Regola:
+
+- Gli eventi devono collegarsi alla libreria reale dei menu evento salvati. I totali ospiti generati dal database non vanno scritti dal client o dalle route: si scrivono adulti e bambini, poi il database calcola `guests_total`.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 

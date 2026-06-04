@@ -8,8 +8,8 @@
 - Ultimo commit Nora pushato noto in continuita: `860473a`
 - Ultimo commit main noto al passaggio: `0eaa3e8`
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
-- Step corrente: `N.mobile.nora.reservation-real-options.1`
-- Stato step: prenotazione guidata mobile con aree e orari reali chiusa localmente, da controllare
+- Step corrente: `N.events.admin.real-menu-guest-total.1`
+- Stato step: nuovo preventivo evento con menu reali e totale ospiti generato chiuso localmente, da controllare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -252,7 +252,7 @@ Regola:
 ## Aggiornamento 2026-06-04 - Nora Mobile / Prenotazione Guidata Con Opzioni Reali
 
 - Stato: chiuso localmente, da controllare.
-- Step corrente: `N.mobile.nora.reservation-real-options.1`.
+- Step chiuso localmente: `N.mobile.nora.reservation-real-options.1`.
 
 Risultato:
 
@@ -266,6 +266,23 @@ Risultato:
 Regola:
 
 - Prima di aggiungere salvataggi mobile, la raccolta dati deve usare le stesse sorgenti operative del desktop. Campi liberi solo per preferenze e note, non per scelte governate come area e orario.
+
+## Aggiornamento 2026-06-04 - Eventi Admin / Menu Reali E Totale Ospiti
+
+- Stato: chiuso localmente, da controllare.
+- Step corrente: `N.events.admin.real-menu-guest-total.1`.
+
+Risultato:
+
+- `/api/events/manage` non scrive piu `guests_total` nella tabella `event_inquiries`.
+- Il totale ospiti resta generato dal database su `adults + children`.
+- Il nuovo preventivo evento usa il totale inserito come adulti quando adulti/bambini non sono compilati, cosi richiesta e calcolo menu restano coerenti.
+- La route eventi gestita risolve il ristorante attivo server-side per lettura e creazione.
+- `/admin/events/new` carica i menu evento reali salvati in `restaurant_event_menus`, invece di proporre basi statiche scollegate.
+
+Regola:
+
+- Menu eventi e preventivi devono usare librerie e dati salvati del tenant. `guests_total` e un dato derivato: non va scritto da client, Nora o route.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 
