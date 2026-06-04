@@ -272,6 +272,8 @@ Il Mobile Hub V0 deve continuare a fare poche cose e farle bene:
 - aprire pagine già esistenti;
 - evitare funzioni nuove non ancora governate;
 - non duplicare logica;
+- non ripetere la navigazione mobile condivisa dentro la pagina Hub;
+- non mostrare ricerche finte o controlli non collegati a una funzione reale;
 - non introdurre scorciatoie sensibili;
 - rispettare il login esistente;
 - restare dentro i permessi già governati;
@@ -538,9 +540,13 @@ Nora Mobile è la destinazione principale dell’app installabile da telefono.
 
 Deve essere una scorciatoia intelligente per:
 
-- usare comandi rapidi da telefono senza cercare pagine nel desktop;
+- usare azioni Nora da telefono senza cercare pagine nel desktop;
 - avviare una nuova prenotazione con una bozza guidata mobile, senza salvataggio automatico;
 - avviare una nuova richiesta evento con una bozza guidata mobile, senza salvataggio automatico;
+- iniziare un check-in/arrivo cliente da frase guidata, agendo solo quando il match e sicuro;
+- chiedere priorita immediate durante il servizio;
+- aggiornare o preparare segnali tavolo solo dentro flussi reali e prudenti;
+- preparare briefing servizio, messaggi cliente e note operative senza inviare o salvare automaticamente;
 - aprire l'accoglienza/check-in sulla superficie mobile `Oggi`;
 - leggere lo stato del ristorante;
 - vedere prenotazioni di oggi;
@@ -569,6 +575,8 @@ Regola di navigazione mobile:
 - aprire superfici mobile-ready quando esistono;
 - non aprire automaticamente pagine desktop dense dentro la PWA mobile;
 - non comprimere tabelle, pannelli laterali o dashboard desktop dentro il telefono;
+- non duplicare in Nora le stesse liste di moduli gia presenti nel drawer o nel Mobile Hub;
+- Hub, nav e Nora devono avere ruoli separati: Hub ingresso, nav spostamento, Nora lavoro operativo;
 - conservare solo query operative validate sulle superfici mobile-ready, per esempio data HACCP/Servizio, filtro HACCP, prenotazione su Oggi, tavolo su Tavoli, richiesta su Eventi o cliente su Clienti;
 - se la superficie mobile non esiste ancora, Nora deve restare nella shell mobile e guidare il ristoratore passo passo;
 - nuova prenotazione da Nora Mobile usa una bozza locale con nome, telefono, data, ora, coperti, preferenze e note, poi Nora prepara il controllo successivo senza salvare;

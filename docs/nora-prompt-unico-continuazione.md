@@ -15,7 +15,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora.event-draft.1`
+- Step corrente: `N.mobile.nora.command-center-dedupe.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
@@ -116,7 +116,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 ### Aggiornamento 2026-06-04 - Nora Mobile / Bozza Evento Guidata
 
-- Step chiuso localmente, da controllare: `N.mobile.nora.event-draft.1`.
+- Step chiuso e pushato: `N.mobile.nora.event-draft.1`.
+- Commit finale reale: `da8d062 feat(mobile): add nora event draft`.
 - `Nuovo evento` apre una bozza mobile dentro Nora, non un prompt generico immediato.
 - La bozza raccoglie cliente, contatto, data, ora, persone, tipo evento, budget se noto e note.
 - Mostra riepilogo e dati mancanti prima di passare la traccia a Nora.
@@ -124,9 +125,20 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - `Apri Eventi` porta alla vista mobile richieste evento per verificare il quadro reale.
 - Nessuna API nuova, nessun `restaurant_id` dal client, nessun evento/preventivo/cliente creato, nessun messaggio inviato.
 
+### Aggiornamento 2026-06-04 - Nora Mobile / Command Center Senza Duplicazioni
+
+- Step chiuso localmente, da controllare: `N.mobile.nora.command-center-dedupe.1`.
+- Il Mobile Hub non mostra piu la nav condivisa e non mostra piu la ricerca finta.
+- Il Mobile Hub resta ingresso pulito con Nora in evidenza e aree mobile.
+- Nora Mobile non duplica piu i moduli dentro il blocco comandi.
+- Il blocco `Comandi rapidi` diventa `Azioni Nora`.
+- Azioni Nora: nuova prenotazione, nuovo evento, segna arrivo, priorita adesso, segnale tavolo, briefing servizio, messaggio cliente e nota servizio.
+- Gli accessi ai moduli restano nella nav condivisa/drawer.
+- Nessuna API nuova, nessun DB/schema, nessun nuovo `restaurant_id` client-side.
+
 Prossimo step prudente:
 
-- controlli mirati su Nora Mobile; poi valutare una piccola azione reale confermata su una superficie mobile gia matura.
+- controlli mirati su Nora Mobile e Mobile Hub; poi valutare azione reale confermata su Oggi, Tavoli o Richiami.
 
 ### Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
 

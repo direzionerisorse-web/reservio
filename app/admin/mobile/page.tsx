@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 
 import NoraAvatar from "@/components/assistant-widget/NoraAvatar";
-import { MobileQuickNav } from "./_components/MobileQuickNav";
 import { useActiveRestaurantDisplayName } from "./_components/useActiveRestaurantDisplayName";
 
 type MobileModule = {
@@ -18,21 +17,6 @@ type MobileModule = {
 };
 
 const brandWordmarkUrl = "/brand/wepax-wordmark-mobile-silver.png";
-
-function SearchIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
-      <path d="m21 21-4.3-4.3" />
-      <circle cx="11" cy="11" r="7" />
-    </svg>
-  );
-}
 
 function ChevronIcon() {
   return (
@@ -258,19 +242,10 @@ export default function AdminMobilePage() {
         </div>
       </header>
 
-      <section className="shrink-0 bg-[#F7F3EA] px-3 py-3">
-        <div className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 text-[#6B7A80] shadow-sm">
-          <SearchIcon />
-          <div className="text-sm">Cerca in WePAX...</div>
-        </div>
-      </section>
-
-      <MobileQuickNav />
-
       <section className="flex-1 overflow-y-auto bg-white">
         <Link
           href="/admin/mobile/nora"
-          className="flex items-center gap-3 border-b border-[#EEF0F2] bg-[#E2FBF4] px-4 py-3 active:bg-[#D6F6ED]"
+          className="flex items-center gap-3 border-b border-[#EEF0F2] bg-[#E2FBF4] px-4 py-4 active:bg-[#D6F6ED]"
         >
           <NoraAvatar className="h-14 w-14 shrink-0 rounded-full bg-[#155E63] ring-2 ring-white/80" />
 
@@ -284,7 +259,7 @@ export default function AdminMobilePage() {
               </span>
             </div>
             <p className="mt-0.5 truncate text-sm font-medium text-[#155E63]">
-              {restaurantDisplayName} · assistente operativo
+              {restaurantDisplayName} · punto operativo da telefono
             </p>
           </div>
 
@@ -297,7 +272,7 @@ export default function AdminMobilePage() {
         </Link>
 
         <div className="bg-white px-4 pb-1 pt-4 text-xs font-bold uppercase tracking-[0.18em] text-[#6B7A80]">
-          Moduli
+          Aree mobile
         </div>
 
         <div className="divide-y divide-[#EEF0F2]">

@@ -8,8 +8,8 @@
 - Ultimo commit Nora pushato noto in continuita: `860473a`
 - Ultimo commit main noto al passaggio: `0eaa3e8`
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
-- Step corrente: `N.mobile.nora.event-draft.1`
-- Stato step: bozza guidata nuovo evento Nora Mobile chiusa localmente, da controllare
+- Step corrente: `N.mobile.nora.command-center-dedupe.1`
+- Stato step: command center Nora Mobile senza duplicazioni chiuso localmente, da controllare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -214,8 +214,9 @@ Regola:
 
 ## Aggiornamento 2026-06-04 - Nora Mobile / Bozza Evento Guidata
 
-- Stato: chiuso localmente, da controllare.
-- Step corrente: `N.mobile.nora.event-draft.1`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.nora.event-draft.1`.
+- Commit finale reale: `da8d062 feat(mobile): add nora event draft`.
 
 Risultato:
 
@@ -229,6 +230,23 @@ Risultato:
 Regola:
 
 - Le bozze evento mobile sono raccolta dati e preparazione commerciale. Non devono essere descritte come richieste, preventivi o invii creati finche non esiste un writer mobile tenant-safe con conferma e audit.
+
+## Aggiornamento 2026-06-04 - Nora Mobile / Command Center Senza Duplicazioni
+
+- Stato: chiuso localmente, da controllare.
+- Step corrente: `N.mobile.nora.command-center-dedupe.1`.
+
+Risultato:
+
+- Mobile Hub non ripete piu la nav condivisa e non mostra ricerca finta.
+- Nora Mobile mantiene la nav condivisa per spostarsi, ma il blocco centrale non ripete piu i moduli.
+- Il blocco comandi diventa `Azioni Nora`, con partenze operative: nuova prenotazione, nuovo evento, segna arrivo, priorita adesso, segnale tavolo, briefing servizio, messaggio cliente e nota servizio.
+- Le azioni conversazionali restano nel runtime Nora esistente e non introducono API, schema o scorciatoie tenant.
+- Salvataggi, invii, check-in e segnali tavolo restano soggetti ai tool reali gia governati, conferme e fail-closed.
+
+Regola:
+
+- Nora Mobile non deve sembrare un secondo Hub. Deve essere il posto dove il ristoratore lavora con Nora, mentre la navigazione serve solo a cambiare superficie.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

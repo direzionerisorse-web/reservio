@@ -57,52 +57,58 @@ const commandActions: CommandAction[] = [
     tone: "violet",
   },
   {
-    id: "arrival-checkin",
-    label: "Accoglienza check-in",
-    description: "Apri Oggi per arrivi e conferme.",
-    kind: "link",
-    href: "/admin/mobile/today",
+    id: "arrival-command",
+    label: "Segna arrivo",
+    description: "Trova l'arrivo di oggi e agisci solo se sicuro.",
+    kind: "prompt",
     tone: "primary",
+    prompt:
+      "Guidami a segnare un arrivo di oggi. Prima chiedimi nome, orario o tavolo se manca. Se riconosci una sola prenotazione reale, usa il flusso sicuro; se e ambiguo, mandami su Oggi.",
   },
   {
-    id: "live-room",
-    label: "Sala live",
-    description: "Priorita del servizio adesso.",
-    kind: "link",
-    href: "/admin/mobile/live",
+    id: "service-priority",
+    label: "Priorita adesso",
+    description: "Dimmi cosa guardare prima durante il servizio.",
+    kind: "prompt",
     tone: "amber",
+    prompt:
+      "Dammi la priorita operativa adesso da telefono. Usa il contesto reale disponibile, resta breve e portami alla superficie mobile giusta solo se serve.",
   },
   {
-    id: "tables",
-    label: "Tavoli",
-    description: "Stato sala e tavoli da controllare.",
-    kind: "link",
-    href: "/admin/mobile/tables",
+    id: "table-signal",
+    label: "Segnale tavolo",
+    description: "Tutto seduto, coperti reali o tavolo da controllare.",
+    kind: "prompt",
     tone: "slate",
+    prompt:
+      "Guidami su un segnale tavolo da telefono: tutti seduti, coperti reali o tavolo da controllare. Chiedimi il numero tavolo se manca e non forzare se i dati non sono coerenti.",
   },
   {
-    id: "service",
-    label: "Servizio",
-    description: "Apertura, chiusura e issue operative.",
-    kind: "link",
-    href: "/admin/mobile/service",
+    id: "service-briefing",
+    label: "Briefing servizio",
+    description: "Prepara consegne brevi per sala e cucina.",
+    kind: "prompt",
     tone: "slate",
+    prompt:
+      "Fammi un briefing operativo per il servizio. Leggi quello che sai, separa rischi e consegne, e non dichiarare aperture o ordini salvati senza conferma.",
   },
   {
-    id: "events",
-    label: "Eventi",
-    description: "Richieste e preventivi da seguire.",
-    kind: "link",
-    href: "/admin/mobile/events",
+    id: "customer-message",
+    label: "Messaggio cliente",
+    description: "Prepara testo, senza inviare.",
+    kind: "prompt",
     tone: "violet",
+    prompt:
+      "Prepara un messaggio cliente chiaro e gentile. Chiedimi destinatario e obiettivo se mancano. Non inviare nulla e non dire che il messaggio e stato inviato.",
   },
   {
-    id: "customers",
-    label: "Clienti",
-    description: "Rubrica essenziale e contatti.",
-    kind: "link",
-    href: "/admin/mobile/customers",
+    id: "service-note",
+    label: "Nota servizio",
+    description: "Trasforma una nota in prossima mossa.",
+    kind: "prompt",
     tone: "slate",
+    prompt:
+      "Aiutami a trasformare una nota di servizio in prossima mossa operativa. Se serve, dividila per Sala, Cucina, Bar o Accoglienza. Non salvare ordini senza conferma.",
   },
 ];
 
@@ -1318,28 +1324,15 @@ export default function AdminMobileNoraPage() {
 
         <section className="mb-3 rounded-2xl bg-white p-3 text-[#172026] shadow-sm ring-1 ring-black/5">
           <h2 className="text-sm font-black uppercase tracking-[0.14em] text-[#155E63]">
-            Comandi rapidi
+            Azioni Nora
           </h2>
           <p className="mt-1 text-sm font-semibold leading-5 text-[#5F6E74]">
-            Apri superfici mobile pronte o fatti guidare da Nora senza salvataggi automatici.
+            Parti da un lavoro concreto. Nora apre le superfici solo quando serve e non salva senza conferma.
           </p>
 
           <div className="mt-3 grid grid-cols-2 gap-2">
             {commandActions.map((action) => {
               const className = `min-h-[5.5rem] rounded-2xl border p-3 text-left shadow-sm active:scale-[0.99] ${commandActionClasses(action.tone)}`;
-
-              if (action.kind === "link" && action.href) {
-                return (
-                  <Link key={action.id} href={action.href} className={className}>
-                    <span className="block text-sm font-black leading-5">
-                      {action.label}
-                    </span>
-                    <span className="mt-1 block text-xs font-semibold leading-4 opacity-75">
-                      {action.description}
-                    </span>
-                  </Link>
-                );
-              }
 
               return (
                 <button

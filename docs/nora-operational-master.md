@@ -42,7 +42,7 @@
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora.event-draft.1`
+- Step corrente: `N.mobile.nora.command-center-dedupe.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -181,8 +181,9 @@ Regola:
 
 ## Aggiornamento 2026-06-04 - Nora Mobile / Bozza Evento Guidata
 
-- Stato: chiuso localmente, da controllare.
-- Step corrente: `N.mobile.nora.event-draft.1`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.nora.event-draft.1`.
+- Commit finale reale: `da8d062 feat(mobile): add nora event draft`.
 
 Risultato:
 
@@ -196,6 +197,23 @@ Risultato:
 Regola:
 
 - La raccolta evento mobile puo preparare il lavoro commerciale, ma non crea richieste, eventi, preventivi o invii. Il salvataggio futuro richiede tool mobile tenant-safe, conferma esplicita e audit.
+
+## Aggiornamento 2026-06-04 - Nora Mobile / Command Center Senza Duplicazioni
+
+- Stato: chiuso localmente, da controllare.
+- Step corrente: `N.mobile.nora.command-center-dedupe.1`.
+
+Risultato:
+
+- Il Mobile Hub non mostra piu anche la navigazione mobile condivisa e la ricerca finta: resta ingresso pulito con Nora in evidenza e aree mobile.
+- Nora Mobile non ripete piu le stesse card dei moduli dentro `Comandi rapidi`.
+- Il blocco centrale diventa `Azioni Nora`: nuova prenotazione, nuovo evento, segna arrivo, priorita adesso, segnale tavolo, briefing servizio, messaggio cliente e nota servizio.
+- Le azioni non sono link duplicati: sono partenze operative per Nora, con salvataggi e invii ancora governati da tool reali, conferme e fail-closed.
+- Gli accessi ai moduli restano nella navigazione mobile condivisa/drawer.
+
+Regola:
+
+- Hub, nav e Nora devono avere ruoli diversi: Hub = ingresso, nav = spostamento, Nora = lavoro operativo. Evitare liste duplicate di moduli dentro Nora se non aggiungono una mossa reale.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 

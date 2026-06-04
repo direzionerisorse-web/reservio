@@ -963,7 +963,7 @@ La navigazione mobile aiuta il ristoratore a muoversi tra le superfici da telefo
 
 Cosa puo fare:
 - passare da Nora a Oggi, Tavoli, Sala live, Eventi, HACCP, Servizio e Richiami;
-- usare comandi rapidi in Nora Mobile per nuova prenotazione, nuovo evento e accoglienza/check-in;
+- usare azioni Nora in Nora Mobile per nuova prenotazione, nuovo evento, arrivo cliente, priorita servizio, segnale tavolo, briefing, messaggio cliente e nota servizio;
 - compilare da Nora Mobile una bozza guidata di nuova prenotazione con nome, telefono, data, ora, coperti, preferenze e note;
 - vedere subito quali dati essenziali mancano nella bozza prenotazione;
 - passare la bozza a Nora per preparare la prossima mossa, senza salvarla;
@@ -978,8 +978,10 @@ Cosa puo fare:
 
 Regole importanti:
 - la navigazione mobile non salva nulla e non modifica dati;
+- Mobile Hub, menu mobile e Nora Mobile non devono ripetere la stessa lista nello stesso modo: Hub serve a entrare, il menu serve a spostarsi, Nora serve a lavorare;
 - nuova prenotazione da Nora Mobile e una bozza locale: non crea prenotazioni, clienti o messaggi;
 - nuovo evento da Nora Mobile e una bozza locale: non crea richieste evento, preventivi, clienti o messaggi;
+- le azioni Nora preparano o avviano flussi operativi, ma salvataggi, invii e modifiche restano vincolati a strumenti reali e conferme;
 - accoglienza/check-in apre Oggi, dove il salvataggio resta nel flusso confermato;
 - non mostra identificativi tecnici del locale;
 - non apre scorciatoie verso funzioni non ancora pronte da telefono;
