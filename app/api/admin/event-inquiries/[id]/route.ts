@@ -388,6 +388,48 @@ async function ensureEventServiceOrder(args: {
   };
 }
 
+async function findEventServiceOrderId(args: {
+  admin: any;
+  restaurantId: string;
+  inquiryId: string;
+  requestId?: string | null;
+}) {
+  const rid = safeStr(args.requestId, 140);
+
+  if (rid) {
+    const { data: byRequest, error: byRequestError } = await args.admin
+      .from("ops_service_orders")
+      .select("id,created_at")
+      .eq("restaurant_id", args.restaurantId)
+      .eq("request_id", rid)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!byRequestError && (byRequest as any)?.id) {
+      return String((byRequest as any).id);
+    }
+  }
+
+  const { data: byInquiry, error: byInquiryError } = await args.admin
+    .from("ops_service_orders")
+    .select("id,created_at")
+    .eq("restaurant_id", args.restaurantId)
+    .contains(
+      "targets",
+      { inquiry_id: args.inquiryId, source: "event_inquiries" } as any,
+    )
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!byInquiryError && (byInquiry as any)?.id) {
+    return String((byInquiry as any).id);
+  }
+
+  return null;
+}
+
 export async function GET(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
@@ -520,11 +562,18 @@ export async function GET(
       );
     }
 
+    const serviceOrderId = await findEventServiceOrderId({
+      admin,
+      restaurantId,
+      inquiryId,
+      requestId: safeStr((data as any)?.request_id, 140) || null,
+    });
+
     return NextResponse.json({
       ok: true,
       item: {
         ...(data as any),
-        service_order_id: null,
+        service_order_id: serviceOrderId,
       },
     });
   } catch {
@@ -550,15 +599,9 @@ export async function PATCH(
     }
 
     const body = await req.json().catch(() => null);
-    const restaurantId = String(body?.restaurant_id || "").trim();
+    const requestedRestaurantId = String(body?.restaurant_id || "").trim();
     const nextStatus = body?.status;
 
-    if (!restaurantId) {
-      return NextResponse.json(
-        { ok: false, error: "Ristorante mancante." },
-        { status: 400 },
-      );
-    }
     if (!isAllowedStatus(nextStatus)) {
       return NextResponse.json(
         { ok: false, error: "Stato non valido." },
@@ -582,7 +625,7 @@ export async function PATCH(
     if (!token) {
       devIdempoBump({
         endpoint: "admin/event-inquiries/patch",
-        restaurant_id: restaurantId || "unknown",
+        restaurant_id: requestedRestaurantId || "unknown",
         request_id: null,
         deduped: false,
         hit_type: "normal",
@@ -604,7 +647,7 @@ export async function PATCH(
     if (userErr || !user?.id) {
       devIdempoBump({
         endpoint: "admin/event-inquiries/patch",
-        restaurant_id: restaurantId || "unknown",
+        restaurant_id: requestedRestaurantId || "unknown",
         request_id: null,
         deduped: false,
         hit_type: "normal",
@@ -623,6 +666,56 @@ export async function PATCH(
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { "X-Client-Info": "wepax-admin-events-route" } },
     });
+
+    const { data: scopeRow, error: scopeErr } = await admin
+      .from("event_inquiries")
+      .select("id,restaurant_id")
+      .eq("id", inquiryId)
+      .maybeSingle();
+
+    if (scopeErr) {
+      devIdempoBump({
+        endpoint: "admin/event-inquiries/patch",
+        restaurant_id: requestedRestaurantId || "unknown",
+        request_id: requestId,
+        deduped: false,
+        hit_type: "normal",
+      });
+      return NextResponse.json(
+        { ok: false, error: "Errore lettura ristorante richiesta." },
+        { status: 500 },
+      );
+    }
+
+    const restaurantId = String((scopeRow as any)?.restaurant_id || "").trim();
+
+    if (!restaurantId) {
+      devIdempoBump({
+        endpoint: "admin/event-inquiries/patch",
+        restaurant_id: requestedRestaurantId || "unknown",
+        request_id: requestId,
+        deduped: false,
+        hit_type: "normal",
+      });
+      return NextResponse.json(
+        { ok: false, error: "Richiesta non trovata." },
+        { status: 404 },
+      );
+    }
+
+    if (requestedRestaurantId && requestedRestaurantId !== restaurantId) {
+      devIdempoBump({
+        endpoint: "admin/event-inquiries/patch",
+        restaurant_id: requestedRestaurantId,
+        request_id: requestId,
+        deduped: false,
+        hit_type: "normal",
+      });
+      return NextResponse.json(
+        { ok: false, error: "Ristorante non coerente con la richiesta." },
+        { status: 403 },
+      );
+    }
 
     const { data: mem, error: memErr } = await admin
       .from("restaurant_members")
@@ -686,6 +779,13 @@ export async function PATCH(
     // Idempotenza: se request_id coincide con quello già applicato, non tocchiamo nulla
     const prevReqId = safeStr((current as any)?.request_id, 140);
     if (requestId && prevReqId && safeStr(requestId, 140) === prevReqId) {
+      const serviceOrderId = await findEventServiceOrderId({
+        admin,
+        restaurantId,
+        inquiryId,
+        requestId,
+      });
+
       devIdempoBump({
         endpoint: "admin/event-inquiries/patch",
         restaurant_id: restaurantId,
@@ -695,8 +795,11 @@ export async function PATCH(
       });
       return NextResponse.json({
         ok: true,
-        inquiry: current as any,
-        service_order_id: null,
+        inquiry: {
+          ...(current as any),
+          service_order_id: serviceOrderId,
+        },
+        service_order_id: serviceOrderId,
         request_id: requestId,
         deduped: true,
       });
@@ -734,6 +837,7 @@ export async function PATCH(
     }
 
     let serviceOrderId: string | null = null;
+    let serviceOrderError: string | null = null;
 
     // confirmed -> crea Ordine di Servizio + Director Card (best-effort)
     if (nextStatus === "confirmed") {
@@ -770,9 +874,17 @@ export async function PATCH(
         });
 
         if (so?.id) serviceOrderId = String(so.id);
+        else {
+          serviceOrderError =
+            (so as any)?.error?.message ||
+            "Ordine di servizio non creato dopo la conferma.";
+        }
         soIdempotentHit = !!(so as any)?.idempotent_hit;
-      } catch {
-        // best-effort
+      } catch (error) {
+        serviceOrderError =
+          error instanceof Error
+            ? error.message
+            : "Ordine di servizio non creato dopo la conferma.";
       }
 
       const who =
@@ -867,6 +979,33 @@ export async function PATCH(
       }
     }
 
+    if (!serviceOrderId) {
+      serviceOrderId = await findEventServiceOrderId({
+        admin,
+        restaurantId,
+        inquiryId,
+        requestId,
+      });
+    }
+
+    if (nextStatus === "confirmed" && !serviceOrderId) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            serviceOrderError ||
+            "Preventivo confermato, ma ordine di servizio non collegato. Riapri la scheda e riprova.",
+          inquiry: {
+            ...((updated as any) ?? (current as any)),
+            service_order_id: null,
+          },
+          service_order_id: null,
+          request_id: requestId,
+        },
+        { status: 500 },
+      );
+    }
+
     devIdempoBump({
       endpoint: "admin/event-inquiries/patch",
       restaurant_id: restaurantId,
@@ -877,7 +1016,10 @@ export async function PATCH(
 
     return NextResponse.json({
       ok: true,
-      inquiry: (updated as any) ?? (current as any),
+      inquiry: {
+        ...((updated as any) ?? (current as any)),
+        service_order_id: serviceOrderId,
+      },
       service_order_id: serviceOrderId,
       request_id: requestId,
     });

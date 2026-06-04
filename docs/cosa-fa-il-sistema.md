@@ -63,6 +63,9 @@ La gestione prenotazioni serve a controllare richieste, tavoli, clienti, orari e
 Cosa puo fare il ristoratore:
 - vedere prenotazioni del giorno;
 - da telefono, aprire la vista `Oggi` mobile con prenotazioni, coperti, conferme mancanti, tavoli da assegnare e lista attesa;
+- da telefono, scegliere oggi, domani o una data specifica;
+- da telefono, leggere riepilogo per aree e orari con totale coperti;
+- passare dalle prenotazioni agli eventi/feste dello stesso giorno;
 - cercare da telefono per nome, telefono, area o note senza usare tabelle larghe;
 - aprire il dettaglio mobile di una prenotazione e leggere dati servizio, note, cosa manca e suggerimento Nora;
 - vedere un box `Prossimo passo` che segnala conferme, lista d'attesa o note da passare alla sala;
@@ -691,16 +694,23 @@ L'area Eventi serve a gestire richieste, menu, file, proposte e organizzazione d
 Cosa puo fare il ristoratore:
 - vedere richieste evento;
 - da telefono, aprire Eventi mobile per controllare richieste da richiamare, in lavorazione, confermate e passate da chiudere;
+- da telefono, scegliere oggi, domani o una data specifica;
+- da telefono, leggere feste/eventi per area, orario e persone;
+- passare dagli eventi alle prenotazioni dello stesso giorno;
 - cercare da telefono per cliente, contatto, tipo evento o messaggio;
 - aprire il dettaglio mobile di una richiesta e leggere data, ora, persone, area, budget, messaggio e dati mancanti;
 - contattare rapidamente il cliente con chiamata, WhatsApp o email;
-- creare un nuovo evento;
-- gestire evento e dati principali;
+- registrare una nuova richiesta/preventivo evento da cliente o da ristoratore;
+- completare i dati mancanti e salvarli nella scheda della richiesta;
+- confermare il preventivo e lavorare dalla scheda evento operativa;
+- aprire l'ordine di servizio preparato e collegato alla scheda quando la conferma va a buon fine;
 - lavorare su menu evento;
 - importare file e listini evento;
 - preparare basi menu nel builder;
 - nel nuovo preventivo, scegliere una base dai menu evento realmente salvati nella libreria del ristorante;
 - nel nuovo preventivo, scegliere l'orario da slot o fasce reali configurate nel ristorante, con indicazione di disponibilita;
+- salvare il menu scelto nel preventivo come dato strutturato della richiesta e come menu collegato alla scheda evento quando disponibile;
+- vedere in agenda, scheda evento e mobile il menu/preventivo indicativo collegato alla richiesta;
 - salvare una richiesta evento con persone totali senza errore sul totale ospiti: il sistema registra adulti e bambini e calcola il totale automaticamente;
 - usare un menu evento importato o salvato come partenza per un preventivo;
 - trasformare un menu evento salvato in testo cliente, email, WhatsApp, traccia interna o versione stampabile;
@@ -727,6 +737,9 @@ Regole importanti:
 - un menu evento non e automaticamente una carta pubblica;
 - un preventivo non e automaticamente un menu definitivo;
 - il nuovo preventivo usa i menu evento salvati nel ristorante, non basi finte scollegate;
+- il menu scelto nel nuovo preventivo non resta solo in una nota: segue la richiesta evento e diventa visibile nella scheda, nell'agenda e in Eventi mobile;
+- il percorso corretto e uno solo: richiesta/preventivo registrato, dati completati, conferma, scheda evento, ordine di servizio;
+- se la conferma non riesce a collegare l'ordine di servizio, il sistema deve mostrarlo come errore operativo e non fingere che tutto sia pronto;
 - l'ora del nuovo preventivo non e libera a minuti casuali: segue gli orari configurati del ristorante;
 - il totale ospiti della richiesta evento e calcolato dal sistema da adulti e bambini;
 - se il ristoratore continua a parlare di un preventivo, Nora resta su evento, cliente e proposta senza cambiare discorso;

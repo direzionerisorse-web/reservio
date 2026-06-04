@@ -42,7 +42,7 @@
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.events.admin.real-menu-guest-total.1`
+- Step corrente: `N.events.admin.connected-event-menu-flow.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -238,7 +238,7 @@ Regola:
 ## Aggiornamento 2026-06-04 - Eventi Admin / Menu Reali E Totale Ospiti
 
 - Stato: chiuso localmente, da controllare.
-- Step corrente: `N.events.admin.real-menu-guest-total.1`.
+- Step chiuso: `N.events.admin.real-menu-guest-total.1`.
 
 Risultato:
 
@@ -255,6 +255,32 @@ Risultato:
 Regola:
 
 - Gli eventi devono collegarsi alla libreria reale dei menu evento salvati e agli orari reali del ristorante. I totali ospiti generati dal database non vanno scritti dal client o dalle route: si scrivono adulti e bambini, poi il database calcola `guests_total`. Le colonne obbligatorie di idempotenza/dedupe vanno sempre valorizzate server-side.
+
+## Aggiornamento 2026-06-04 - Eventi Admin / Flusso Menu Collegato
+
+- Stato: chiuso localmente, da verificare e pushare.
+- Step corrente: `N.events.admin.connected-event-menu-flow.1`.
+
+Risultato:
+
+- Il nuovo preventivo admin non lascia piu il menu scelto solo dentro il testo della richiesta.
+- `/admin/events/new` invia a `/api/events/manage` l'istantanea strutturata del menu scelto dalla libreria `restaurant_event_menus`: id template, nome, target, prezzi, note, portate e totale indicativo.
+- `/api/events/manage` continua a risolvere `restaurant_id` lato server e salva l'istantanea in `event_inquiries.meta`.
+- Se nel preventivo c'e un menu, la route crea anche il menu operativo collegato in `event_menus` con stesso `restaurant_id` e `inquiry_id`.
+- La scheda evento usa prima `event_menus`; se manca, legge il fallback `meta.event_menu` come "Menu da preventivo", cosi la richiesta non risulta scollegata.
+- Agenda Eventi e Eventi Mobile espongono nome menu e preventivo indicativo dove disponibili.
+- La conferma di una richiesta deve rendere recuperabile l'ordine di servizio anche dopo reload della scheda; la GET della scheda non deve azzerare `service_order_id`.
+- Se la conferma non riesce a collegare l'ordine di servizio, la API deve restituire errore operativo invece di mostrare tutto come pronto.
+- La PATCH stato richiesta evento risolve il `restaurant_id` dalla richiesta lato server; un eventuale `restaurant_id` client e solo controllo di coerenza e non fonte di verita.
+- L'hub Eventi deve presentare un percorso unico: nuovo preventivo/richiesta, completamento dati, conferma, scheda evento, ordine di servizio. Niente ingressi ambigui tipo scheda separata che non chiariscono cosa viene salvato.
+- Eventi Mobile e Oggi Mobile devono permettere lettura semplice di oggi/domani/data specifica.
+- Eventi Mobile filtra server-side le richieste del giorno e mostra aree/orari/persone, con link alle prenotazioni dello stesso giorno.
+- Oggi Mobile usa davvero `?date=...`, mostra aree/orari/coperti e collega agli eventi/feste dello stesso giorno.
+
+Regola:
+
+- La libreria menu del ristorante (`restaurant_event_menus`), la richiesta evento (`event_inquiries`) e il menu della singola scheda (`event_menus`) devono restare collegati. Un menu scelto nel preventivo non deve sparire in una nota testuale.
+- Eventi non deve sembrare un insieme di moduli ministeriali: ogni ingresso deve dire se registra una richiesta/preventivo, lavora una scheda esistente, gestisce la libreria menu o apre un ordine di servizio.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 

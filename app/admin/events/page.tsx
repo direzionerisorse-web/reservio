@@ -618,7 +618,6 @@ export default function AdminEventsHubPage() {
   const [rows, setRows] = useState<HubEventRow[]>([]);
 
   const newInquiryHref = "/admin/events/new";
-  const newSheetHref = "/admin/events/manage?create=1";
   const agendaHref = "/admin/events/manage";
   const calendarHref = "/admin/events/manage?view=calendar";
 
@@ -705,12 +704,12 @@ export default function AdminEventsHubPage() {
             </div>
 
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white md:text-4xl">
-              Cosa c’è da fare sugli eventi
+              Richieste evento, preventivi e schede
             </h1>
 
             <p className="mt-2 max-w-2xl text-lg leading-7 text-slate-300">
-              Richieste nuove, preventivi aperti, servizi da preparare e date da
-              chiudere.
+              Il giro deve restare unico: registri la richiesta, completi i dati,
+              confermi e lavori dalla scheda evento con ordine di servizio.
             </p>
 
             {locked ? (
@@ -723,12 +722,12 @@ export default function AdminEventsHubPage() {
           <div className="flex flex-wrap gap-3">
             <SecondaryButton href={agendaHref} locked={locked}>
               <CalendarRange className="h-4 w-4" />
-              Apri agenda
+              Lavora richieste e schede
             </SecondaryButton>
 
             <PrimaryButton href={newInquiryHref} locked={locked}>
               <Plus className="h-4 w-4" />
-              Nuovo preventivo
+              Nuovo preventivo evento
             </PrimaryButton>
           </div>
         </div>
@@ -795,29 +794,29 @@ export default function AdminEventsHubPage() {
               href={newInquiryHref}
               icon={<Mail className="h-4 w-4" />}
               step={1}
-              title="Raccogli"
-              desc="Nome, contatto, data, ore, persone e prime richieste del cliente."
-              action="Inserisci richiesta"
+              title="Registra richiesta o preventivo"
+              desc="Il cliente chiede un preventivo, oppure il ristoratore lo inserisce: nome, contatto, data, ora, persone, area, menu e note."
+              action="Nuovo preventivo evento"
               locked={locked}
               tone="cyan"
             />
             <MethodRow
-              href="/admin/events/inquiries"
+              href={agendaHref}
               icon={<Clock3 className="h-4 w-4" />}
               step={2}
-              title="Segui"
-              desc="Richiama, completa i dettagli e chiudi la proposta con il cliente."
-              action="Vai alle richieste aperte"
+              title="Completa e salva"
+              desc="Se mancano dati, li completi nella richiesta/scheda. Tutto resta nello stesso percorso operativo, senza moduli scollegati."
+              action="Apri richieste e schede"
               locked={locked}
               tone="amber"
             />
             <MethodRow
-              href="/admin/events/bookings"
+              href={agendaHref}
               icon={<FileText className="h-4 w-4" />}
               step={3}
-              title="Prepara"
-              desc="Apri la scheda confermata, inserisci menu, note operative e collega al servizio."
-              action="Vai ai confermati"
+              title="Conferma e prepara servizio"
+              desc="Quando confermi, la scheda evento deve mostrare tutti i dettagli e agganciare l’ordine di servizio preparato."
+              action="Vai agli eventi confermati"
               locked={locked}
               tone="emerald"
             />
@@ -856,9 +855,9 @@ export default function AdminEventsHubPage() {
         >
           <div className="grid gap-2">
             <QuickLink
-              title="Richieste clienti"
-              desc="Da richiamare, seguire e confermare."
-              href="/admin/events/inquiries"
+              title="Richieste e schede"
+              desc="Un unico posto per richiamare, completare, confermare e preparare."
+              href={agendaHref}
               icon={<PhoneCall className="h-5 w-5" />}
               locked={locked}
               tone="rose"
@@ -875,7 +874,7 @@ export default function AdminEventsHubPage() {
 
             <QuickLink
               title="Menu eventi"
-              desc="Proposte e menu da usare nei preventivi."
+              desc="Libreria menu del ristorante da usare nei preventivi."
               href="/admin/events/menus"
               icon={<UtensilsCrossed className="h-5 w-5" />}
               locked={locked}
@@ -883,18 +882,18 @@ export default function AdminEventsHubPage() {
             />
 
             <QuickLink
-              title="Scheda già definita"
-              desc="Quando hai i dati, apri la lavorazione."
-              href={newSheetHref}
+              title="Nuovo preventivo evento"
+              desc="Inserisci e salva la richiesta con dati cliente, evento, area e menu."
+              href={newInquiryHref}
               icon={<FileText className="h-5 w-5" />}
               locked={locked}
               tone="amber"
             />
 
             <QuickLink
-              title="Servizi confermati"
-              desc="Agganciati al servizio e check-in."
-              href="/admin/events/bookings"
+              title="Eventi confermati"
+              desc="Schede confermate con ordine di servizio da controllare."
+              href={agendaHref}
               icon={<Users2 className="h-5 w-5" />}
               locked={locked}
               tone="emerald"

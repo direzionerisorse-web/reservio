@@ -62,6 +62,34 @@ function safeNumber(input: unknown, fallback = 0) {
   return fallback;
 }
 
+function safeMoney(input: unknown) {
+  const raw = safeText(input, 40)
+    .replace(/\./g, "")
+    .replace(",", ".");
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.max(0, parsed);
+}
+
+function normalizeMenuItems(input: unknown) {
+  if (Array.isArray(input)) {
+    return input
+      .map((item) => safeText(item, 220))
+      .filter(Boolean)
+      .slice(0, 80);
+  }
+
+  if (typeof input === "string") {
+    return input
+      .split(/\r?\n/)
+      .map((item) => safeText(item, 220))
+      .filter(Boolean)
+      .slice(0, 80);
+  }
+
+  return [];
+}
+
 function normalizeDate(input: unknown) {
   const raw = safeText(input, 20);
   if (!raw) return "";
@@ -333,6 +361,27 @@ export async function POST(req: NextRequest) {
     );
     const customerId = safeText(body.customer_id || body.customerId, 120);
     const message = safeText(body.message || body.notes, 5000);
+    const customerNotes = safeText(body.customer_notes || body.customerNotes, 3000);
+    const menuTemplateId = safeText(
+      body.menu_template_id || body.menuTemplateId || body.selected_menu_id,
+      120,
+    );
+    const menuName = safeText(body.menu_name || body.menuName, 180);
+    const menuTarget = safeText(body.menu_target || body.menuTarget, 220);
+    const menuAdultPrice = safeMoney(
+      body.menu_adult_price || body.menuAdultPrice,
+    );
+    const menuChildPrice = safeMoney(
+      body.menu_child_price || body.menuChildPrice,
+    );
+    const menuNotes = safeText(body.menu_notes || body.menuNotes, 1600);
+    const menuItems = normalizeMenuItems(body.menu_items || body.menuItems);
+    const quoteTotal = safeMoney(body.quote_total || body.quoteTotal);
+    const quoteAdults = safeNumber(body.quote_adults || body.quoteAdults, 0);
+    const quoteChildren = safeNumber(
+      body.quote_children || body.quoteChildren,
+      0,
+    );
     const privacyConsent = body.privacy_consent === true;
     const marketingConsent = body.marketing_consent === true;
 
@@ -391,18 +440,43 @@ export async function POST(req: NextRequest) {
     const finalChildren = adults + children > 0 ? children : 0;
 
     const meta: Json = {
-  source: "admin_event_new",
-  event_type: eventType || null,
-  event_type_label: eventType || null,
-  preferred_area: preferredArea || null,
-  area_label: preferredArea || null,
-  preferred_area_id: preferredAreaId || null,
-  customer_id: customerId || null,
-  adults: finalAdults,
-  children: finalChildren,
-  privacy_consent: privacyConsent,
-  marketing_consent: marketingConsent,
-};
+      source: "admin_event_new",
+      event_type: eventType || null,
+      event_type_label: eventType || null,
+      preferred_area: preferredArea || null,
+      area_label: preferredArea || null,
+      preferred_area_id: preferredAreaId || null,
+      customer_id: customerId || null,
+      customer_notes: customerNotes || null,
+      adults: finalAdults,
+      children: finalChildren,
+      privacy_consent: privacyConsent,
+      marketing_consent: marketingConsent,
+      event_menu: menuName
+        ? {
+            source: menuTemplateId ? "restaurant_event_menus" : "manual",
+            template_id: menuTemplateId || null,
+            name: menuName,
+            target: menuTarget || null,
+            adult_price: menuAdultPrice,
+            child_price: menuChildPrice,
+            notes: menuNotes || null,
+            items: menuItems,
+          }
+        : null,
+      menu_template_id: menuTemplateId || null,
+      menu_name: menuName || null,
+      menu_adult_price: menuAdultPrice || null,
+      menu_child_price: menuChildPrice || null,
+      menu_notes: menuNotes || null,
+      menu_items: menuItems,
+      quote: {
+        adults: quoteAdults || finalAdults,
+        children: quoteChildren || finalChildren,
+        total: quoteTotal,
+      },
+      quote_total: quoteTotal || null,
+    };
 
     const supabase = makeSupabaseAdmin();
 
@@ -448,6 +522,29 @@ export async function POST(req: NextRequest) {
         },
         { status: 500 },
       );
+    }
+
+    if (menuName) {
+      const { error: menuError } = await supabase.from("event_menus").insert({
+        restaurant_id: restaurantId,
+        inquiry_id: inquiry.id,
+        name: menuName,
+        notes: menuNotes || null,
+        items: menuItems,
+        template_id: menuTemplateId || null,
+      });
+
+      if (menuError) {
+        return NextResponse.json(
+          {
+            ok: false,
+            reason:
+              menuError.message ||
+              "Richiesta creata, ma menu evento non collegato.",
+          },
+          { status: 500 },
+        );
+      }
     }
 
     return NextResponse.json({

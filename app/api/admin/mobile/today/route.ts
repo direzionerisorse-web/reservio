@@ -177,7 +177,7 @@ export async function GET(request: NextRequest) {
     if (reservationsError) {
       console.error("[MOBILE_TODAY_RESERVATIONS]", reservationsError);
       return NextResponse.json(
-        { ok: false, error: "Prenotazioni di oggi non disponibili." },
+        { ok: false, error: "Prenotazioni del giorno non disponibili." },
         { status: 500 },
       );
     }
@@ -240,7 +240,7 @@ export async function GET(request: NextRequest) {
         error:
           error instanceof Error
             ? error.message
-            : "Prenotazioni di oggi non disponibili.",
+            : "Prenotazioni del giorno non disponibili.",
       },
       { status: isMobileAdminAccessError(error) ? error.status : 500 },
     );

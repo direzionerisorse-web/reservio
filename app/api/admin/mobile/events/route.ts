@@ -30,6 +30,13 @@ type EventInquiryRow = {
   meta: Record<string, unknown> | null;
 };
 
+type EventMenuSnapshot = {
+  name: string;
+  adultPrice: number;
+  childPrice: number;
+  quoteTotal: number;
+};
+
 function safeText(value: unknown, max = 240) {
   return String(value ?? "").trim().slice(0, max);
 }
@@ -73,6 +80,55 @@ function readMetaString(meta: unknown, keys: string[]) {
   return "";
 }
 
+function readMetaNumber(meta: unknown, keys: string[]) {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return 0;
+  const source = meta as Record<string, unknown>;
+  for (const key of keys) {
+    const value = source[key];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return Math.max(0, value);
+    }
+    if (typeof value === "string" && value.trim()) {
+      const parsed = Number(value.replace(",", "."));
+      if (Number.isFinite(parsed)) return Math.max(0, parsed);
+    }
+  }
+  return 0;
+}
+
+function readEventMenuSnapshot(meta: unknown): EventMenuSnapshot | null {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null;
+  const source = meta as Record<string, unknown>;
+  const menu =
+    source.event_menu && typeof source.event_menu === "object" && !Array.isArray(source.event_menu)
+      ? (source.event_menu as Record<string, unknown>)
+      : null;
+
+  const name =
+    readMetaString(menu, ["name", "menu_name"]) ||
+    readMetaString(source, ["menu_name", "event_menu_name"]);
+
+  if (!name) return null;
+
+  const quote =
+    source.quote && typeof source.quote === "object" && !Array.isArray(source.quote)
+      ? (source.quote as Record<string, unknown>)
+      : null;
+
+  return {
+    name,
+    adultPrice:
+      readMetaNumber(menu, ["adult_price", "adultPrice"]) ||
+      readMetaNumber(source, ["menu_adult_price", "event_menu_adult_price"]),
+    childPrice:
+      readMetaNumber(menu, ["child_price", "childPrice"]) ||
+      readMetaNumber(source, ["menu_child_price", "event_menu_child_price"]),
+    quoteTotal:
+      readMetaNumber(quote, ["total", "quote_total"]) ||
+      readMetaNumber(source, ["quote_total", "event_quote_total"]),
+  };
+}
+
 function titleCase(value: string, fallback = "") {
   const cleaned = safeText(value, 120)
     .replace(/\[(evento|event|tipo|type)\]/gi, "")
@@ -98,6 +154,10 @@ function getPax(row: EventInquiryRow) {
 function isPastDate(dateIso: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return false;
   return dateIso < new Date().toISOString().slice(0, 10);
+}
+
+function isDateIso(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
 function nextActionFor(input: {
@@ -140,6 +200,7 @@ function normalizeInquiry(row: EventInquiryRow) {
     "budget_range",
     "estimated_budget",
   ]);
+  const eventMenu = readEventMenuSnapshot(row.meta);
   const missing: string[] = [];
   const phone = safeText(row.phone, 80);
   const email = safeText(row.email, 140);
@@ -173,6 +234,10 @@ function normalizeInquiry(row: EventInquiryRow) {
     eventLabel,
     areaLabel,
     budget,
+    menuName: eventMenu?.name || "",
+    menuAdultPrice: eventMenu?.adultPrice || 0,
+    menuChildPrice: eventMenu?.childPrice || 0,
+    quoteTotal: eventMenu?.quoteTotal || 0,
     createdAt: safeText(row.created_at, 80),
     updatedAt: safeText(row.updated_at, 80),
     missing,
@@ -202,13 +267,20 @@ export async function GET(request: NextRequest) {
     const params = request.nextUrl.searchParams;
     const statusFilter = safeText(params.get("status"), 40).toLowerCase();
     const search = safeText(params.get("search"), 80).toLowerCase();
+    const dateFilter = safeText(params.get("date"), 20);
 
-    const { data, error } = await admin
+    let query = admin
       .from("event_inquiries")
       .select(
         "id,full_name,phone,email,adults,children,guests_total,preferred_date,preferred_time,status,message,event_id,created_at,updated_at,meta",
       )
-      .eq("restaurant_id", context.restaurantId)
+      .eq("restaurant_id", context.restaurantId);
+
+    if (isDateIso(dateFilter)) {
+      query = query.eq("preferred_date", dateFilter);
+    }
+
+    const { data, error } = await query
       .order("preferred_date", { ascending: true, nullsFirst: false })
       .order("preferred_time", { ascending: true, nullsFirst: false })
       .order("created_at", { ascending: false })

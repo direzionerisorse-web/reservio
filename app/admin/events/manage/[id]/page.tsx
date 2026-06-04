@@ -61,6 +61,10 @@ type EventMenuRow = {
   updated_at: string;
 };
 
+type DisplayEventMenu = EventMenuRow & {
+  fromMetaSnapshot?: boolean;
+};
+
 type MenuSection = {
   title: string;
   items: string[];
@@ -151,6 +155,15 @@ function safeRecord(value: unknown): Record<string, unknown> | null {
 
 function safeArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+function readMetaNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return Math.max(0, value);
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value.replace(",", "."));
+    return Number.isFinite(parsed) ? Math.max(0, parsed) : null;
+  }
+  return null;
 }
 
 function linkedCustomerIdFromMeta(meta: Record<string, unknown> | null | undefined) {
@@ -524,6 +537,51 @@ function normalizeMenuItems(value: unknown): string[] {
   }
 
   return out;
+}
+
+function buildMenuSnapshotFromMeta(row: InquiryDetail | null): DisplayEventMenu | null {
+  const meta = safeRecord(row?.meta);
+  if (!row?.id || !row.restaurant_id || !meta) return null;
+
+  const menu = safeRecord(meta.event_menu);
+  const name =
+    safeString(menu?.name) ||
+    safeString(meta.menu_name) ||
+    safeString(meta.event_menu_name);
+
+  if (!name) return null;
+
+  const adultPrice =
+    readMetaNumber(menu?.adult_price) ??
+    readMetaNumber(meta.menu_adult_price) ??
+    readMetaNumber(meta.event_menu_adult_price);
+  const childPrice =
+    readMetaNumber(menu?.child_price) ??
+    readMetaNumber(meta.menu_child_price) ??
+    readMetaNumber(meta.event_menu_child_price);
+  const notes = safeString(menu?.notes) || safeString(meta.menu_notes);
+  const priceNotes = [
+    adultPrice !== null ? `Prezzo adulto: ${adultPrice} €` : "",
+    childPrice !== null ? `Prezzo bambino: ${childPrice} €` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return {
+    id: `meta:${row.id}`,
+    inquiry_id: row.id,
+    restaurant_id: row.restaurant_id,
+    name,
+    notes: [notes, priceNotes].filter(Boolean).join("\n\n") || null,
+    items: safeArray(menu?.items).length ? menu?.items : meta.menu_items,
+    template_id:
+      safeString(menu?.template_id) ||
+      safeString(meta.menu_template_id) ||
+      null,
+    created_at: row.created_at || "",
+    updated_at: row.updated_at || row.created_at || "",
+    fromMetaSnapshot: true,
+  };
 }
 
 function inferMenuSectionTitle(item: string) {
@@ -1092,14 +1150,19 @@ export default function EventManageDetailPage() {
     return `/admin/events/menus/print/${encodeURIComponent(linkedMenu.id)}`;
   }, [linkedMenu?.id]);
 
-  const linkedMenuItems = useMemo(
-    () => normalizeMenuItems(linkedMenu?.items),
-    [linkedMenu?.items],
+  const effectiveMenu = useMemo<DisplayEventMenu | null>(
+    () => linkedMenu || buildMenuSnapshotFromMeta(row),
+    [linkedMenu, row],
   );
 
-  const linkedMenuSections = useMemo(
-    () => buildMenuSections(linkedMenuItems),
-    [linkedMenuItems],
+  const effectiveMenuItems = useMemo(
+    () => normalizeMenuItems(effectiveMenu?.items),
+    [effectiveMenu?.items],
+  );
+
+  const effectiveMenuSections = useMemo(
+    () => buildMenuSections(effectiveMenuItems),
+    [effectiveMenuItems],
   );
 
   const bookingsHref = useMemo(() => {
@@ -1112,7 +1175,7 @@ export default function EventManageDetailPage() {
   const summaryItems = useMemo(() => {
     const confirmed = String(row?.status || "").trim().toLowerCase() === "confirmed";
     const serviceLinked = Boolean(row?.service_order_id);
-    const menuLinked = Boolean(linkedMenu?.id);
+    const menuLinked = Boolean(effectiveMenu?.id);
     const contactUpdated = Boolean(latestCommunication);
     const participantsEnabled = Boolean(row?.event_id);
 
@@ -1148,13 +1211,13 @@ export default function EventManageDetailPage() {
         ok: participantsEnabled,
       },
     ];
-  }, [latestCommunication, linkedMenu?.id, row]);
+  }, [effectiveMenu?.id, latestCommunication, row]);
 
   const operationalChecklist = useMemo(() => {
     const hasContact = Boolean(row?.phone || row?.email);
     const hasDateTime = Boolean(row?.preferred_date && row?.preferred_time);
     const hasGuests = typeof row?.guests_total === "number" && row.guests_total > 0;
-    const menuLinked = Boolean(linkedMenu?.id);
+    const menuLinked = Boolean(effectiveMenu?.id);
     const confirmed = String(row?.status || "").trim().toLowerCase() === "confirmed";
     const serviceLinked = Boolean(row?.service_order_id);
     const registerLinked = Boolean(row?.event_id);
@@ -1201,7 +1264,7 @@ export default function EventManageDetailPage() {
         text: registerLinked ? "Registro disponibile" : "Da attivare solo se serve",
       },
     ];
-  }, [linkedMenu?.id, row]);
+  }, [effectiveMenu?.id, row]);
 
   const currentStatus = useMemo(() => {
     const s = String(row?.status || "").trim().toLowerCase();
@@ -1360,7 +1423,7 @@ export default function EventManageDetailPage() {
             className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
           >
             <UtensilsCrossed className="h-4 w-4" />
-            {linkedMenu ? "Modifica menu" : "Crea menu"}
+            {effectiveMenu ? "Modifica menu" : "Crea menu"}
           </Link>
 
           {row?.service_order_id ? (
@@ -1443,7 +1506,7 @@ export default function EventManageDetailPage() {
                 className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
               >
                 <UtensilsCrossed className="h-4 w-4" />
-                {linkedMenu ? "Apri menu" : "Crea menu"}
+                {effectiveMenu ? "Apri menu" : "Crea menu"}
               </Link>
 
               {row.event_id ? (
@@ -1769,7 +1832,7 @@ export default function EventManageDetailPage() {
                 className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
               >
                 <UtensilsCrossed className="h-4 w-4" />
-                {linkedMenu ? "Controlla menu" : "Crea menu"}
+                {effectiveMenu ? "Controlla menu" : "Crea menu"}
               </Link>
             </div>
 
@@ -1929,24 +1992,26 @@ export default function EventManageDetailPage() {
               <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-100">
                 {menuError}
               </div>
-            ) : linkedMenu ? (
+            ) : effectiveMenu ? (
               <div className="space-y-4">
                 <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <div className="text-lg font-semibold text-slate-50">
-                          {linkedMenu.name || "Menu evento"}
+                          {effectiveMenu.name || "Menu evento"}
                         </div>
 
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-200">
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Menu collegato
+                          {effectiveMenu.fromMetaSnapshot
+                            ? "Menu da preventivo"
+                            : "Menu collegato"}
                         </span>
                       </div>
 
                       <div className="mt-1 text-xs text-slate-400">
-                        Ultimo aggiornamento: {fmtDateTime(linkedMenu.updated_at)}
+                        Ultimo aggiornamento: {fmtDateTime(effectiveMenu.updated_at)}
                       </div>
                     </div>
 
@@ -1972,9 +2037,9 @@ export default function EventManageDetailPage() {
                   </div>
                 </div>
 
-                {String(linkedMenu.notes || "").trim() ? (
+                {String(effectiveMenu.notes || "").trim() ? (
                   <div className="rounded-2xl border border-violet-500/15 bg-black/10 p-4 whitespace-pre-wrap text-sm leading-6 text-slate-200">
-                    {linkedMenu.notes}
+                    {effectiveMenu.notes}
                   </div>
                 ) : null}
 
@@ -1983,11 +2048,11 @@ export default function EventManageDetailPage() {
                     Menu previsto
                   </div>
 
-                  {linkedMenuSections.length ? (
+                  {effectiveMenuSections.length ? (
                     <div className="grid gap-3 sm:grid-cols-2">
-                      {linkedMenuSections.map((section) => (
+                      {effectiveMenuSections.map((section) => (
                         <div
-                          key={`linked-menu-section:${section.title}`}
+                          key={`event-menu-section:${section.title}`}
                           className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3"
                         >
                           <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-violet-100">
@@ -1996,7 +2061,7 @@ export default function EventManageDetailPage() {
 
                           <div className="mt-2 space-y-1.5 text-sm leading-5 text-slate-300">
                             {section.items.map((item, idx) => (
-                              <div key={`linked-menu-item:${section.title}:${idx}`}>
+                              <div key={`event-menu-item:${section.title}:${idx}`}>
                                 {item}
                               </div>
                             ))}

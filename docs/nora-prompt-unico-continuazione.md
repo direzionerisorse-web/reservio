@@ -15,7 +15,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.events.admin.real-menu-guest-total.1`
+- Step corrente: `N.events.admin.connected-event-menu-flow.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
@@ -167,6 +167,21 @@ Prossimo step prudente:
 Prossimo step prudente:
 
 - controlli mirati su creazione nuovo preventivo evento e su caricamento menu salvati; poi proseguire con scheda evento/preventivo o mobile eventi usando solo strumenti reali.
+
+### Aggiornamento 2026-06-04 - Eventi Admin / Flusso Menu Collegato
+
+- Step chiuso localmente, da controllare: `N.events.admin.connected-event-menu-flow.1`.
+- `/admin/events/new` passa a `/api/events/manage` una snapshot strutturata del menu scelto dalla libreria reale: template id, nome, target, prezzi, note, portate, adulti/bambini e totale indicativo.
+- `/api/events/manage` resta tenant-safe con `restaurant_id` risolto server-side, salva la snapshot in `event_inquiries.meta` e crea `event_menus` collegato alla richiesta quando un menu e presente.
+- `/admin/events/manage/[id]` usa `event_menus` come sorgente primaria e `meta.event_menu` come fallback visibile "Menu da preventivo".
+- Agenda Eventi e mobile Eventi mostrano il menu/preventivo indicativo dove disponibile.
+- La GET della scheda evento recupera l'ordine di servizio collegato; non deve piu restituire sempre `service_order_id: null`.
+- Se la conferma non riesce ad agganciare l'ordine di servizio, la API restituisce errore operativo invece di lasciare la scheda apparentemente pronta.
+- La PATCH stato evento risolve il tenant dalla richiesta lato server; il `restaurant_id` passato dal client, se presente, serve solo a bloccare mismatch.
+- L'hub Eventi deve spiegare il percorso unico: richiesta/preventivo registrato, dati completati, conferma, scheda evento, ordine di servizio.
+- Eventi Mobile ora ha selezione oggi/domani/data specifica, filtro data server-side, riepilogo aree/orari/persone e link alle prenotazioni dello stesso giorno.
+- Oggi Mobile ora usa `?date=...`, permette oggi/domani/data specifica, riepiloga aree/orari/coperti e linka agli eventi/feste dello stesso giorno.
+- Regola nuova: un menu selezionato in fase preventivo non deve restare solo dentro `message`; deve diventare dato strutturato e, quando possibile, menu operativo collegato alla scheda.
 
 ### Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
 

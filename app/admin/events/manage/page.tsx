@@ -663,6 +663,20 @@ function getAreaLabel(item: Inquiry) {
   );
 }
 
+function getMenuLabel(item: Inquiry) {
+  const meta = item.meta;
+  if (!meta) return "";
+
+  const menu = safeRecord(meta.event_menu);
+
+  return (
+    safeString(menu?.name) ||
+    safeString(meta.menu_name) ||
+    safeString(meta.event_menu_name) ||
+    ""
+  );
+}
+
 function cleanEventLabel(value: string | null) {
   const raw = String(value || "")
     .replace(/\[(evento|event|tipo|type)\]/gi, "")
@@ -954,13 +968,15 @@ function InquiryCard({
   const whatsAppHref = getWhatsAppHref(item);
   const hasBookings = Boolean(item.event_id);
   const areaLabel = getAreaLabel(item);
+  const menuLabel = getMenuLabel(item);
   const eventTypeLabel = getEventTypeLabel(item);
   const initials = getInitials(item.full_name);
   const hasExtraDetails =
     Boolean(item.email) ||
     Boolean(item.message) ||
     Boolean(communicationPreview) ||
-    Boolean(areaLabel);
+    Boolean(areaLabel) ||
+    Boolean(menuLabel);
 
   return (
     <article
@@ -1077,8 +1093,13 @@ function InquiryCard({
           />
         </div>
 
-        <div className="mt-2 text-xs font-semibold text-slate-400">
-          {eventTypeLabel}
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-400">
+          <span>{eventTypeLabel}</span>
+          {menuLabel ? (
+            <span className="rounded-full border border-amber-400/20 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-100">
+              {menuLabel}
+            </span>
+          ) : null}
         </div>
 
         <div className="mt-3 flex flex-wrap gap-2">

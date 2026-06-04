@@ -8,7 +8,7 @@
 - Ultimo commit Nora pushato noto in continuita: `860473a`
 - Ultimo commit main noto al passaggio: `0eaa3e8`
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
-- Step corrente: `N.events.admin.real-menu-guest-total.1`
+- Step corrente: `N.events.admin.connected-event-menu-flow.1`
 - Stato step: nuovo preventivo evento con menu reali e totale ospiti generato chiuso localmente, da controllare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
@@ -270,7 +270,7 @@ Regola:
 ## Aggiornamento 2026-06-04 - Eventi Admin / Menu Reali E Totale Ospiti
 
 - Stato: chiuso localmente, da controllare.
-- Step corrente: `N.events.admin.real-menu-guest-total.1`.
+- Step chiuso: `N.events.admin.real-menu-guest-total.1`.
 
 Risultato:
 
@@ -285,6 +285,21 @@ Risultato:
 Regola:
 
 - Menu eventi e preventivi devono usare librerie, orari e dati salvati del tenant. `guests_total` e un dato derivato: non va scritto da client, Nora o route. Le chiavi tecniche obbligatorie vanno generate lato server.
+
+## Aggiornamento 2026-06-04 - Eventi Admin / Flusso Menu Collegato
+
+- Step corrente: `N.events.admin.connected-event-menu-flow.1`.
+- Il form nuovo preventivo passa dati menu strutturati a `/api/events/manage`, non solo testo nel messaggio.
+- La route salva `event_inquiries.meta.event_menu` e, se il menu esiste, crea il menu della singola richiesta in `event_menus`.
+- La scheda evento legge `event_menus` come fonte primaria e usa `meta.event_menu` come fallback per richieste gia create o casi senza riga operativa.
+- Agenda Eventi e Mobile Eventi mostrano il menu collegato/snapshot per evitare che richiesta, preventivo, scheda e mobile risultino moduli separati.
+- La scheda evento recupera l'ordine di servizio collegato da `ops_service_orders`; non deve piu perdere `service_order_id` alla GET.
+- La conferma deve preparare/collegare l'ordine di servizio oppure esporre errore operativo. Non va nascosto un fallimento del servizio.
+- La PATCH stato richiesta evento usa il tenant risolto dalla riga `event_inquiries`, non il valore client-side.
+- L'hub Eventi e stato ricondotto al percorso unico: registrazione richiesta/preventivo, completamento dati, conferma, scheda evento, ordine di servizio.
+- Eventi Mobile legge oggi/domani/data specifica, filtra il tenant server-side e mostra aree/orari/persone per aiutare a piazzare feste.
+- Oggi Mobile usa la data selezionata, mostra riepilogo aree/orari/coperti e permette di aprire gli eventi dello stesso giorno.
+- Nota prodotto: `restaurant_event_menus` resta la libreria del ristorante; `event_menus` e il menu operativo della singola scheda. La selezione nel preventivo deve collegare le due cose senza cambiare tenant e senza invii automatici.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

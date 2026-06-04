@@ -102,6 +102,33 @@ function formatDate(value: string) {
   }).format(date);
 }
 
+function getRomeDateIso(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const year = parts.find((part) => part.type === "year")?.value || "";
+  const month = parts.find((part) => part.type === "month")?.value || "";
+  const day = parts.find((part) => part.type === "day")?.value || "";
+
+  return `${year}-${month}-${day}`;
+}
+
+function addDaysIso(dateIso: string, days: number) {
+  const base = /^\d{4}-\d{2}-\d{2}$/.test(dateIso)
+    ? new Date(`${dateIso}T12:00:00`)
+    : new Date();
+  base.setDate(base.getDate() + days);
+  return getRomeDateIso(base);
+}
+
+function isDateIso(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
 function normalizeForSearch(value: string) {
   return value.trim().toLowerCase();
 }
@@ -153,6 +180,40 @@ function buildNoraPrompt(item: TodayReservation) {
   return `${pieces.join(", ")}. Dimmi cosa manca e qual e la prossima azione prudente.`;
 }
 
+function buildDayPlanPrompt(input: {
+  dateIso: string;
+  reservations: TodayReservation[];
+  waitingList: WaitingListItem[];
+}) {
+  const rows = input.reservations.map((item) =>
+    [
+      item.time || "orario mancante",
+      item.name,
+      `${item.pax} coperti`,
+      item.areaName || "area non indicata",
+      item.tableNumber ? `tavolo ${item.tableNumber}` : "senza tavolo",
+      item.notes || item.specialRequests ? "note presenti" : "",
+    ]
+      .filter(Boolean)
+      .join(" - "),
+  );
+
+  return [
+    `Devo organizzare il servizio del ${input.dateIso}.`,
+    `Prenotazioni: ${input.reservations.length}. Coperti: ${input.reservations.reduce(
+      (sum, item) => sum + item.pax,
+      0,
+    )}.`,
+    input.waitingList.length
+      ? `Lista attesa: ${input.waitingList.length}.`
+      : "",
+    rows.length ? `Dettaglio:\n${rows.join("\n")}` : "Nessuna prenotazione.",
+    "Raggruppa per orario e area, dimmi cosa controllare e come distribuirle senza creare o modificare prenotazioni.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 function NoraLink({ item }: { item: TodayReservation }) {
   return (
     <NoraMobilePromptLink
@@ -172,7 +233,8 @@ export default function MobileTodayPage() {
   const [reservations, setReservations] = useState<TodayReservation[]>([]);
   const [waitingList, setWaitingList] = useState<WaitingListItem[]>([]);
   const [summary, setSummary] = useState<TodayResponse["summary"] | null>(null);
-  const [dateIso, setDateIso] = useState("");
+  const [selectedDateIso, setSelectedDateIso] = useState(() => getRomeDateIso());
+  const [dateIso, setDateIso] = useState(() => getRomeDateIso());
   const [issues, setIssues] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -192,13 +254,16 @@ export default function MobileTodayPage() {
     setError(null);
 
     try {
-      const response = await fetch("/api/admin/mobile/today", {
+      const params = new URLSearchParams();
+      params.set("date", selectedDateIso);
+
+      const response = await fetch(`/api/admin/mobile/today?${params.toString()}`, {
         cache: "no-store",
       });
       const data = (await response.json()) as TodayResponse;
 
       if (!response.ok || !data.ok) {
-        throw new Error(data.error || "Prenotazioni di oggi non disponibili.");
+        throw new Error(data.error || "Prenotazioni del giorno non disponibili.");
       }
 
       setDateIso(data.dateIso || "");
@@ -222,12 +287,12 @@ export default function MobileTodayPage() {
       setError(
         err instanceof Error
           ? err.message
-          : "Prenotazioni di oggi non disponibili.",
+          : "Prenotazioni del giorno non disponibili.",
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedDateIso]);
 
   useEffect(() => {
     void loadToday();
@@ -236,6 +301,8 @@ export default function MobileTodayPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setFocusReservationId(params.get("reservation") || "");
+    const date = params.get("date") || "";
+    if (isDateIso(date)) setSelectedDateIso(date);
   }, []);
 
   useEffect(() => {
@@ -343,6 +410,29 @@ export default function MobileTodayPage() {
     });
   }, [filter, reservations, search]);
 
+  const areaGroups = useMemo(() => {
+    const groups = new Map<string, { area: string; count: number; pax: number; times: string[] }>();
+
+    for (const item of reservations) {
+      const area = item.areaName || "Area non indicata";
+      const current = groups.get(area) || {
+        area,
+        count: 0,
+        pax: 0,
+        times: [],
+      };
+      current.count += 1;
+      current.pax += item.pax;
+      if (item.time) current.times.push(item.time);
+      groups.set(area, current);
+    }
+
+    return Array.from(groups.values()).sort((a, b) => b.pax - a.pax);
+  }, [reservations]);
+
+  const todayIso = getRomeDateIso();
+  const tomorrowIso = addDaysIso(todayIso, 1);
+
   const quickStats = summary || {
     reservations: reservations.length,
     guests: reservations.reduce((sum, item) => sum + item.pax, 0),
@@ -418,6 +508,84 @@ export default function MobileTodayPage() {
       </section>
 
       <section className="space-y-3 bg-[#F6F8F7] px-4 py-4">
+        <div className="grid grid-cols-[1fr_1fr_minmax(9rem,1.2fr)] gap-2">
+          {[
+            ["Oggi", todayIso],
+            ["Domani", tomorrowIso],
+          ].map(([label, value]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setSelectedDateIso(value)}
+              className={`min-h-11 rounded-2xl border px-3 text-sm font-black ${
+                selectedDateIso === value
+                  ? "border-[#155E63] bg-[#155E63] text-white"
+                  : "border-[#DDE5E1] bg-white text-[#52615B]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          <input
+            type="date"
+            value={selectedDateIso}
+            onChange={(event) => setSelectedDateIso(event.target.value)}
+            className="min-h-11 min-w-0 rounded-2xl border border-[#DDE5E1] bg-white px-3 text-sm font-bold text-[#172026]"
+            aria-label="Scegli data prenotazioni"
+          />
+        </div>
+
+        {areaGroups.length ? (
+          <div className="rounded-3xl border border-[#DDE5E1] bg-white p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-sm font-black uppercase tracking-[0.14em] text-[#66736E]">
+                Aree e orari
+              </h2>
+              <NoraMobilePromptLink
+                prompt={buildDayPlanPrompt({
+                  dateIso,
+                  reservations,
+                  waitingList,
+                })}
+                source="mobile-today-day-plan"
+                className="inline-flex min-h-9 items-center justify-center gap-2 rounded-2xl bg-[#155E63] px-3 text-xs font-black text-white"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Organizza
+              </NoraMobilePromptLink>
+            </div>
+
+            <div className="space-y-2">
+              {areaGroups.map((group) => (
+                <div
+                  key={group.area}
+                  className="rounded-2xl bg-[#F6F8F7] px-3 py-2"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate text-sm font-black text-[#172026]">
+                      {group.area}
+                    </span>
+                    <span className="shrink-0 text-sm font-black text-[#155E63]">
+                      {group.pax} coperti
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate text-xs font-semibold text-[#66736E]">
+                    {group.count} prenotazioni · {group.times.slice(0, 6).join(", ") || "orari mancanti"}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <Link
+              href={`/admin/mobile/events?date=${encodeURIComponent(selectedDateIso)}`}
+              className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-2xl border border-[#DDE5E1] bg-white px-3 text-sm font-black text-[#155E63]"
+            >
+              <CalendarDays className="h-4 w-4" />
+              Vedi feste dello stesso giorno
+            </Link>
+          </div>
+        ) : null}
+
         <label className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#DDE5E1] bg-white px-3 shadow-sm">
           <Search className="h-5 w-5 text-[#7A8882]" />
           <span className="sr-only">Cerca prenotazioni di oggi</span>
@@ -462,7 +630,7 @@ export default function MobileTodayPage() {
       <section className="flex-1 space-y-3 overflow-y-auto px-4 pb-28">
         {loading ? (
           <div className="rounded-3xl border border-[#DDE5E1] bg-white px-4 py-8 text-center text-sm font-semibold text-[#66736E]">
-            Carico le prenotazioni di oggi...
+            Carico le prenotazioni del giorno...
           </div>
         ) : filteredReservations.length ? (
           filteredReservations.map((item) => (

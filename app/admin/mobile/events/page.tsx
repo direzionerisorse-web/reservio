@@ -39,6 +39,10 @@ type MobileEventInquiry = {
   eventLabel: string;
   areaLabel: string;
   budget: string;
+  menuName: string;
+  menuAdultPrice: number;
+  menuChildPrice: number;
+  quoteTotal: number;
   createdAt: string;
   updatedAt: string;
   missing: string[];
@@ -79,6 +83,41 @@ function formatDate(value: string) {
     day: "2-digit",
     month: "short",
   }).format(date);
+}
+
+function getRomeDateIso(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const year = parts.find((part) => part.type === "year")?.value || "";
+  const month = parts.find((part) => part.type === "month")?.value || "";
+  const day = parts.find((part) => part.type === "day")?.value || "";
+
+  return `${year}-${month}-${day}`;
+}
+
+function addDaysIso(dateIso: string, days: number) {
+  const base = /^\d{4}-\d{2}-\d{2}$/.test(dateIso)
+    ? new Date(`${dateIso}T12:00:00`)
+    : new Date();
+  base.setDate(base.getDate() + days);
+  return getRomeDateIso(base);
+}
+
+function isDateIso(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function formatEuro(value: number) {
+  return new Intl.NumberFormat("it-IT", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  }).format(Number.isFinite(value) ? value : 0);
 }
 
 function phoneHref(phone: string) {
@@ -125,11 +164,41 @@ function buildNoraPrompt(item: MobileEventInquiry) {
     item.preferredDate ? `Data: ${item.preferredDate}.` : "Data mancante.",
     item.preferredTime ? `Ora: ${item.preferredTime}.` : "Ora mancante.",
     item.pax ? `Persone: ${item.pax}.` : "Persone mancanti.",
+    item.menuName ? `Menu: ${item.menuName}.` : "Menu non collegato.",
+    item.quoteTotal ? `Totale indicativo: ${formatEuro(item.quoteTotal)}.` : "",
     item.missing.length ? `Manca: ${item.missing.join(", ")}.` : "",
     "Dimmi la prossima mossa prudente senza creare o inviare nulla.",
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+function buildEventDayPlanPrompt(input: {
+  dateIso: string;
+  items: MobileEventInquiry[];
+}) {
+  const rows = input.items.map((item) =>
+    [
+      item.preferredTime || "orario mancante",
+      item.fullName,
+      `${item.pax || 0} persone`,
+      item.areaLabel || "area non indicata",
+      item.menuName || "menu non indicato",
+      item.message ? "note presenti" : "",
+    ]
+      .filter(Boolean)
+      .join(" - "),
+  );
+
+  return [
+    `Devo organizzare gli eventi/feste del ${input.dateIso}.`,
+    `Richieste evento: ${input.items.length}. Persone totali: ${input.items.reduce(
+      (sum, item) => sum + (item.pax || 0),
+      0,
+    )}.`,
+    rows.length ? `Dettaglio:\n${rows.join("\n")}` : "Nessun evento salvato.",
+    "Raggruppa per orario e area, dimmi dove ci sono sovrapposizioni e cosa controllare. Non creare, non salvare e non inviare nulla.",
+  ].join("\n");
 }
 
 function isSafeFocusParam(value: string) {
@@ -143,6 +212,7 @@ export default function MobileEventsPage() {
   const [summary, setSummary] = useState<EventsResponse["summary"] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedDateIso, setSelectedDateIso] = useState(() => getRomeDateIso());
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<MobileEventInquiry | null>(null);
@@ -154,6 +224,7 @@ export default function MobileEventsPage() {
 
     try {
       const params = new URLSearchParams();
+      params.set("date", selectedDateIso);
       if (filter !== "all") params.set("status", filter);
       if (search.trim()) params.set("search", search.trim());
 
@@ -179,7 +250,7 @@ export default function MobileEventsPage() {
     } finally {
       setLoading(false);
     }
-  }, [filter, search]);
+  }, [filter, search, selectedDateIso]);
 
   useEffect(() => {
     void loadEvents();
@@ -189,6 +260,8 @@ export default function MobileEventsPage() {
     const params = new URLSearchParams(window.location.search);
     const inquiry = params.get("inquiry") || "";
     if (isSafeFocusParam(inquiry)) setFocusInquiryId(inquiry);
+    const date = params.get("date") || "";
+    if (isDateIso(date)) setSelectedDateIso(date);
   }, []);
 
   useEffect(() => {
@@ -214,6 +287,27 @@ export default function MobileEventsPage() {
   };
 
   const visibleItems = useMemo(() => items, [items]);
+  const areaGroups = useMemo(() => {
+    const groups = new Map<string, { area: string; count: number; pax: number; times: string[] }>();
+
+    for (const item of visibleItems) {
+      const area = item.areaLabel || "Area non indicata";
+      const current = groups.get(area) || {
+        area,
+        count: 0,
+        pax: 0,
+        times: [],
+      };
+      current.count += 1;
+      current.pax += item.pax || 0;
+      if (item.preferredTime) current.times.push(item.preferredTime);
+      groups.set(area, current);
+    }
+
+    return Array.from(groups.values()).sort((a, b) => b.pax - a.pax);
+  }, [visibleItems]);
+  const todayIso = getRomeDateIso();
+  const tomorrowIso = addDaysIso(todayIso, 1);
 
   return (
     <main className="mx-auto flex min-h-[100dvh] w-full max-w-3xl flex-col bg-[#F6F8F7] text-[#172026]">
@@ -246,7 +340,7 @@ export default function MobileEventsPage() {
 
         <div className="mt-4 flex items-center gap-2 rounded-2xl bg-white/[0.08] px-3 py-2 text-sm text-white/78">
           <PartyPopper className="h-4 w-4 text-[#8DE7D7]" />
-          <span>Richieste e preventivi, senza invii automatici</span>
+          <span>{formatDate(selectedDateIso)} · richieste e feste</span>
         </div>
       </header>
 
@@ -278,6 +372,83 @@ export default function MobileEventsPage() {
       </section>
 
       <section className="space-y-3 bg-[#F6F8F7] px-4 py-4">
+        <div className="grid grid-cols-[1fr_1fr_minmax(9rem,1.2fr)] gap-2">
+          {[
+            ["Oggi", todayIso],
+            ["Domani", tomorrowIso],
+          ].map(([label, value]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setSelectedDateIso(value)}
+              className={`min-h-11 rounded-2xl border px-3 text-sm font-black ${
+                selectedDateIso === value
+                  ? "border-[#155E63] bg-[#155E63] text-white"
+                  : "border-[#DDE5E1] bg-white text-[#52615B]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          <input
+            type="date"
+            value={selectedDateIso}
+            onChange={(event) => setSelectedDateIso(event.target.value)}
+            className="min-h-11 min-w-0 rounded-2xl border border-[#DDE5E1] bg-white px-3 text-sm font-bold text-[#172026]"
+            aria-label="Scegli data eventi"
+          />
+        </div>
+
+        {areaGroups.length ? (
+          <div className="rounded-3xl border border-[#DDE5E1] bg-white p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-sm font-black uppercase tracking-[0.14em] text-[#66736E]">
+                Aree e orari
+              </h2>
+              <NoraMobilePromptLink
+                prompt={buildEventDayPlanPrompt({
+                  dateIso: selectedDateIso,
+                  items: visibleItems,
+                })}
+                source="mobile-events-day-plan"
+                className="inline-flex min-h-9 items-center justify-center gap-2 rounded-2xl bg-[#155E63] px-3 text-xs font-black text-white"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Organizza
+              </NoraMobilePromptLink>
+            </div>
+
+            <div className="space-y-2">
+              {areaGroups.map((group) => (
+                <div
+                  key={group.area}
+                  className="rounded-2xl bg-[#F6F8F7] px-3 py-2"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate text-sm font-black text-[#172026]">
+                      {group.area}
+                    </span>
+                    <span className="shrink-0 text-sm font-black text-[#155E63]">
+                      {group.pax} persone
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate text-xs font-semibold text-[#66736E]">
+                    {group.count} feste · {group.times.slice(0, 6).join(", ") || "orari mancanti"}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <Link
+              href={`/admin/mobile/today?date=${encodeURIComponent(selectedDateIso)}`}
+              className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-2xl border border-[#DDE5E1] bg-white px-3 text-sm font-black text-[#155E63]"
+            >
+              <CalendarDays className="h-4 w-4" />
+              Vedi prenotazioni dello stesso giorno
+            </Link>
+          </div>
+        ) : null}
+
         <label className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#DDE5E1] bg-white px-3 shadow-sm">
           <Search className="h-5 w-5 text-[#7A8882]" />
           <span className="sr-only">Cerca richieste evento</span>
@@ -356,6 +527,11 @@ export default function MobileEventsPage() {
                     {item.areaLabel ? (
                       <span className="rounded-full bg-[#F0F2F5] px-2.5 py-1 text-[#52615B]">
                         {item.areaLabel}
+                      </span>
+                    ) : null}
+                    {item.menuName ? (
+                      <span className="rounded-full bg-[#FFF7E8] px-2.5 py-1 text-[#7A4E00]">
+                        {item.menuName}
                       </span>
                     ) : null}
                   </div>
@@ -455,6 +631,19 @@ export default function MobileEventsPage() {
                     ["Tipo", selected.eventLabel],
                     ["Ora", selected.preferredTime || "Non indicata"],
                     ["Area", selected.areaLabel || "Non indicata"],
+                    ["Menu", selected.menuName || "Non collegato"],
+                    [
+                      "Prezzi",
+                      selected.menuAdultPrice || selected.menuChildPrice
+                        ? `${formatEuro(selected.menuAdultPrice)} adulti · ${formatEuro(
+                            selected.menuChildPrice,
+                          )} bimbi`
+                        : "Non indicati",
+                    ],
+                    [
+                      "Totale indicativo",
+                      selected.quoteTotal ? formatEuro(selected.quoteTotal) : "Non indicato",
+                    ],
                     ["Budget", selected.budget || "Non indicato"],
                     ["Telefono", selected.phone || "Non indicato"],
                     ["Email", selected.email || "Non indicata"],

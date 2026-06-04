@@ -319,11 +319,13 @@ Route:
 
 Obiettivo:
 
-permettere al ristoratore di aprire da telefono le prenotazioni di oggi senza comprimere la pagina desktop.
+permettere al ristoratore di aprire da telefono le prenotazioni del giorno scelto senza comprimere la pagina desktop.
 
 Cosa mostra:
 
 - riepilogo prenotazioni, coperti, conferme mancanti, prenotazioni senza tavolo e lista attesa;
+- selezione giorno rapida: oggi, domani o data specifica;
+- riepilogo per aree e orari, con numero prenotazioni e coperti;
 - ricerca per nome, telefono, area, note e stato;
 - filtri rapidi: tutte, da confermare, prossime, senza tavolo, con note;
 - card leggibili con orario, cliente, telefono, coperti, tavolo, area e problema principale;
@@ -334,6 +336,8 @@ Regole:
 - la pagina legge una API admin server-side dedicata;
 - il client non invia `restaurant_id`;
 - il tenant viene risolto dalla sessione e dal ristorante attivo;
+- la data scelta viene passata alla API, che filtra server-side le prenotazioni del tenant;
+- il link agli eventi dello stesso giorno apre `/admin/mobile/events?date=...`, senza passare tenant dal client;
 - `Segna arrivata` registra solo `checked_in_at` dopo conferma esplicita;
 - il check-in mobile non cambia stato, non crea clienti, non assegna tavoli e non invia messaggi;
 - le altre azioni rapide restano prudenti: chiamata telefonica e passaggio a Nora Mobile con prompt operativo;
@@ -417,16 +421,21 @@ permettere al ristoratore di controllare da telefono le richieste evento e preve
 Cosa mostra:
 
 - riepilogo richieste totali, da richiamare, in lavorazione, confermate e passate da chiudere;
+- selezione giorno rapida: oggi, domani o data specifica;
 - ricerca per cliente, telefono, email, tipo evento e messaggio;
 - filtri rapidi: tutte, da richiamare, in lavorazione, confermate, passate;
-- card richiesta con cliente, tipo evento, data, ora, persone, stato e prossima azione;
-- dettaglio bottom sheet con sintesi Nora, dati richiesta, dati mancanti, messaggio cliente e contatti rapidi.
+- riepilogo del giorno per aree e orari, con totale persone;
+- card richiesta con cliente, tipo evento, data, ora, persone, stato, menu collegato quando presente e prossima azione;
+- dettaglio bottom sheet con sintesi Nora, dati richiesta, menu/preventivo indicativo quando presente, dati mancanti, messaggio cliente e contatti rapidi.
 
 Regole:
 
 - la pagina legge una API admin server-side dedicata;
 - il client non invia `restaurant_id`;
 - il tenant viene risolto dalla sessione e dal ristorante attivo;
+- menu e preventivo indicativo arrivano da `event_inquiries.meta`/dati collegati del tenant, non da testo inventato nel client;
+- il filtro data viene applicato server-side sulla richiesta evento del tenant;
+- il link alle prenotazioni dello stesso giorno apre `/admin/mobile/today?date=...`, senza passare tenant dal client;
 - la V1 non cambia stato, non crea eventi, non prepara preventivi salvati e non invia messaggi;
 - le azioni rapide restano prudenti: chiamata, WhatsApp, email o passaggio a Nora Mobile con prompt operativo;
 - le schede evento e i preventivi restano governati dal modulo desktop/Event Quote finche non esiste un tool mobile confermato.
