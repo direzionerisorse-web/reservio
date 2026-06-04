@@ -989,7 +989,7 @@ export default function AdminEventsNewPage() {
           menu_child_price: menuChildPrice,
           menu_notes: form.menuNotes,
           menu_items: selectedMenuPreset?.items || [],
-          quote_total: quoteTotal,
+          quote_total: menuQuoteTotal,
           quote_adults: quoteAdults,
           quote_children: quoteChildren,
           message: finalMessage,
