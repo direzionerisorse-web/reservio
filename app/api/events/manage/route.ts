@@ -1,5 +1,6 @@
 // app/api/events/manage/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -409,6 +410,8 @@ export async function POST(req: NextRequest) {
       .from("event_inquiries")
       .insert({
         restaurant_id: restaurantId,
+        dedupe_key: `admin:${randomUUID()}`,
+        source: "admin",
         full_name: fullName,
         phone: phone || null,
         email: email || null,

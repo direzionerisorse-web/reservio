@@ -244,14 +244,17 @@ Risultato:
 
 - Il salvataggio `Nuovo preventivo` non scrive piu `guests_total` su `event_inquiries`.
 - `guests_total` resta colonna generata dal database da `adults + children`, coerente con la migration eventi.
+- Il salvataggio admin valorizza `dedupe_key` con chiave tecnica `admin:<uuid>`, obbligatoria nello schema `event_inquiries`.
 - Se il ristoratore compila solo `Persone totali`, il sistema tratta quel numero come adulti per la richiesta e per il calcolo indicativo del menu, evitando totale zero.
 - La route `/api/events/manage` risolve il ristorante attivo server-side e non accetta piu `restaurant_id` dal body per la creazione richiesta evento.
 - Il select `Menu preimpostato` in `/admin/events/new` carica i menu reali salvati in `restaurant_event_menus` tramite la API admin menu eventi.
+- Aggiunta route `/api/events/options`: il campo `Ora` del nuovo preventivo carica slot reali del ristorante per la data scelta, con disponibilita, prenotati/capienza e stato.
+- L'ora evento non e piu input libero con minuti arbitrari; se mancano slot configurati per il giorno, usa le fasce pranzo/cena del ristorante con passo governato.
 - Se non esistono menu evento salvati o la libreria non e leggibile, il form lo mostra chiaramente invece di fingere basi pronte.
 
 Regola:
 
-- Gli eventi devono collegarsi alla libreria reale dei menu evento salvati. I totali ospiti generati dal database non vanno scritti dal client o dalle route: si scrivono adulti e bambini, poi il database calcola `guests_total`.
+- Gli eventi devono collegarsi alla libreria reale dei menu evento salvati e agli orari reali del ristorante. I totali ospiti generati dal database non vanno scritti dal client o dalle route: si scrivono adulti e bambini, poi il database calcola `guests_total`. Le colonne obbligatorie di idempotenza/dedupe vanno sempre valorizzate server-side.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 

@@ -276,13 +276,15 @@ Risultato:
 
 - `/api/events/manage` non scrive piu `guests_total` nella tabella `event_inquiries`.
 - Il totale ospiti resta generato dal database su `adults + children`.
+- La creazione admin valorizza `dedupe_key` server-side, obbligatoria nello schema.
 - Il nuovo preventivo evento usa il totale inserito come adulti quando adulti/bambini non sono compilati, cosi richiesta e calcolo menu restano coerenti.
 - La route eventi gestita risolve il ristorante attivo server-side per lettura e creazione.
 - `/admin/events/new` carica i menu evento reali salvati in `restaurant_event_menus`, invece di proporre basi statiche scollegate.
+- `/admin/events/new` carica anche gli orari reali da `/api/events/options`: slot del giorno quando configurati, altrimenti fasce pranzo/cena governate del ristorante.
 
 Regola:
 
-- Menu eventi e preventivi devono usare librerie e dati salvati del tenant. `guests_total` e un dato derivato: non va scritto da client, Nora o route.
+- Menu eventi e preventivi devono usare librerie, orari e dati salvati del tenant. `guests_total` e un dato derivato: non va scritto da client, Nora o route. Le chiavi tecniche obbligatorie vanno generate lato server.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

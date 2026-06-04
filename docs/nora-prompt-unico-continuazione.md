@@ -157,9 +157,11 @@ Prossimo step prudente:
 - Step chiuso localmente, da controllare: `N.events.admin.real-menu-guest-total.1`.
 - Il salvataggio `Nuovo preventivo` non scrive piu `guests_total` su `event_inquiries`.
 - Il database calcola `guests_total` da `adults + children`.
+- Il salvataggio admin valorizza `dedupe_key` server-side con chiave `admin:<uuid>`.
 - Se il ristoratore compila solo `Persone totali`, quel totale viene trattato come adulti per richiesta e calcolo menu indicativo.
 - `/api/events/manage` risolve il ristorante attivo server-side per lista e creazione richiesta.
 - Il form `/admin/events/new` carica i menu reali salvati in `restaurant_event_menus` tramite la API admin menu eventi.
+- Aggiunta `/api/events/options`: l'ora evento nel nuovo preventivo diventa select basata su slot reali/fasce reali del ristorante per la data scelta, non input libero.
 - Se non ci sono menu salvati o la libreria non e leggibile, il form lo mostra senza usare finte basi.
 
 Prossimo step prudente:

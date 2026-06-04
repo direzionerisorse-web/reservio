@@ -700,6 +700,7 @@ Cosa puo fare il ristoratore:
 - importare file e listini evento;
 - preparare basi menu nel builder;
 - nel nuovo preventivo, scegliere una base dai menu evento realmente salvati nella libreria del ristorante;
+- nel nuovo preventivo, scegliere l'orario da slot o fasce reali configurate nel ristorante, con indicazione di disponibilita;
 - salvare una richiesta evento con persone totali senza errore sul totale ospiti: il sistema registra adulti e bambini e calcola il totale automaticamente;
 - usare un menu evento importato o salvato come partenza per un preventivo;
 - trasformare un menu evento salvato in testo cliente, email, WhatsApp, traccia interna o versione stampabile;
@@ -726,6 +727,7 @@ Regole importanti:
 - un menu evento non e automaticamente una carta pubblica;
 - un preventivo non e automaticamente un menu definitivo;
 - il nuovo preventivo usa i menu evento salvati nel ristorante, non basi finte scollegate;
+- l'ora del nuovo preventivo non e libera a minuti casuali: segue gli orari configurati del ristorante;
 - il totale ospiti della richiesta evento e calcolato dal sistema da adulti e bambini;
 - se il ristoratore continua a parlare di un preventivo, Nora resta su evento, cliente e proposta senza cambiare discorso;
 - Nora deve preparare e spiegare, non inviare o pubblicare senza conferma.

@@ -77,6 +77,23 @@ type EventMenusResponse = {
   error?: string;
 };
 
+type EventTimeOption = {
+  time: string;
+  label: string;
+  available: number;
+  capacity: number;
+  booked: number;
+  disabled: boolean;
+  tone: string;
+};
+
+type EventOptionsResponse = {
+  ok?: boolean;
+  timeOptions?: EventTimeOption[];
+  warning?: string;
+  error?: string;
+};
+
 type CopiedCustomer = {
   id?: string;
   name?: string;
@@ -467,6 +484,9 @@ export default function AdminEventsNewPage() {
   const [menuPresets, setMenuPresets] = useState<MenuPreset[]>([]);
   const [menuPresetsLoading, setMenuPresetsLoading] = useState(false);
   const [menuPresetsError, setMenuPresetsError] = useState<string | null>(null);
+  const [eventTimes, setEventTimes] = useState<EventTimeOption[]>([]);
+  const [eventTimesLoading, setEventTimesLoading] = useState(false);
+  const [eventTimesMessage, setEventTimesMessage] = useState<string | null>(null);
   const [copiedCustomer, setCopiedCustomer] = useState<CopiedCustomer | null>(null);
   const [customerOptions, setCustomerOptions] = useState<CustomerOption[]>([]);
   const [customersLoading, setCustomersLoading] = useState(false);
@@ -553,6 +573,11 @@ export default function AdminEventsNewPage() {
     return getPresetById(form.menuTemplateId, menuPresets);
   }, [form.menuTemplateId, menuPresets]);
 
+  const selectedEventTime = useMemo(() => {
+    if (!form.preferredTime) return null;
+    return eventTimes.find((slot) => slot.time === form.preferredTime) ?? null;
+  }, [eventTimes, form.preferredTime]);
+
   const selectedArea = useMemo(() => {
     if (!form.preferredAreaId) return null;
     return areas.find((area) => area.id === form.preferredAreaId) ?? null;
@@ -579,6 +604,83 @@ export default function AdminEventsNewPage() {
       form.fullName
     );
   }, [customerOptions, form.customerId, form.fullName]);
+
+  useEffect(() => {
+    let alive = true;
+
+    async function loadEventTimes() {
+      const date = safeText(form.preferredDate, 10);
+
+      if (!rid || !isDateKey(date)) {
+        if (alive) {
+          setEventTimes([]);
+          setEventTimesMessage(
+            date ? "Data evento non valida." : "Scegli una data per caricare gli orari del ristorante.",
+          );
+          setEventTimesLoading(false);
+        }
+        return;
+      }
+
+      setEventTimesLoading(true);
+      setEventTimesMessage(null);
+
+      try {
+        const qs = new URLSearchParams();
+        qs.set("date", date);
+
+        const res = await fetch(`/api/events/options?${qs.toString()}`, {
+          method: "GET",
+          cache: "no-store",
+        });
+
+        const payload = (await res.json().catch(() => null)) as
+          | EventOptionsResponse
+          | null;
+
+        if (!res.ok || payload?.ok === false) {
+          throw new Error(payload?.error || "Orari evento non disponibili.");
+        }
+
+        const nextTimes = Array.isArray(payload?.timeOptions)
+          ? payload.timeOptions.filter((slot) => safeText(slot.time, 5))
+          : [];
+
+        if (alive) {
+          setEventTimes(nextTimes);
+          setEventTimesMessage(
+            payload?.warning ||
+              (nextTimes.length ? null : "Nessun orario disponibile per questa data."),
+          );
+          setForm((old) => {
+            if (!old.preferredTime) return old;
+            const stillExists = nextTimes.some(
+              (slot) => slot.time === old.preferredTime,
+            );
+            return stillExists ? old : { ...old, preferredTime: "" };
+          });
+        }
+      } catch (e) {
+        if (alive) {
+          setEventTimes([]);
+          setEventTimesMessage(
+            e instanceof Error ? e.message : "Orari evento non disponibili.",
+          );
+          setForm((old) =>
+            old.preferredTime ? { ...old, preferredTime: "" } : old,
+          );
+        }
+      } finally {
+        if (alive) setEventTimesLoading(false);
+      }
+    }
+
+    void loadEventTimes();
+
+    return () => {
+      alive = false;
+    };
+  }, [form.preferredDate, rid]);
 
   useEffect(() => {
     let alive = true;
@@ -1195,12 +1297,46 @@ export default function AdminEventsNewPage() {
                   label="Ora"
                   required
                 />
-                <TextInput
+                <select
                   value={form.preferredTime}
-                  onChange={(value) => updateForm("preferredTime", value)}
-                  type="time"
+                  onChange={(e) => updateForm("preferredTime", e.target.value)}
+                  disabled={eventTimesLoading || eventTimes.length === 0}
                   required
-                />
+                  className="w-full rounded-2xl bg-slate-950/55 px-4 py-3 text-sm text-slate-100 outline-none ring-1 ring-white/[0.08] transition focus:ring-cyan-300/45 disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  <option value="">
+                    {eventTimesLoading
+                      ? "Caricamento orari..."
+                      : eventTimes.length > 0
+                        ? "Scegli orario"
+                        : "Nessun orario disponibile"}
+                  </option>
+
+                  {eventTimes.map((slot) => (
+                    <option
+                      key={slot.time}
+                      value={slot.time}
+                      disabled={slot.disabled}
+                    >
+                      {slot.time} · {slot.label} · {slot.available} disp ·{" "}
+                      {slot.booked}/{slot.capacity}
+                    </option>
+                  ))}
+                </select>
+
+                {selectedEventTime ? (
+                  <p className="mt-2 text-xs text-slate-500">
+                    {selectedEventTime.tone}: {selectedEventTime.available}{" "}
+                    disponibili, {selectedEventTime.booked}/
+                    {selectedEventTime.capacity} occupati.
+                  </p>
+                ) : null}
+
+                {eventTimesMessage ? (
+                  <p className="mt-2 text-xs font-semibold text-amber-100">
+                    {eventTimesMessage}
+                  </p>
+                ) : null}
               </div>
 
               <div>
