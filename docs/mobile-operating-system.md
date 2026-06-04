@@ -585,7 +585,7 @@ Regola di navigazione mobile:
 
 ## Nora Mobile / Bozza Prenotazione
 
-Stato: bozza guidata V1 aggiunta localmente.
+Stato: bozza guidata V1 con aree e orari reali aggiunta localmente.
 
 Obiettivo:
 
@@ -594,7 +594,9 @@ permettere al ristoratore di raccogliere una nuova prenotazione da telefono senz
 Cosa mostra:
 
 - pannello `Bozza prenotazione` dentro Nora Mobile;
-- campi per nome cliente, telefono, data, ora, coperti, tavolo/area/preferenza e note;
+- campi per nome cliente, telefono, data, coperti, area, orario, tavolo/preferenza e note;
+- aree selezionabili caricate dalle aree reali del ristorante;
+- orari selezionabili caricati dagli slot reali del giorno, con disponibilita e prenotati/capienza;
 - riepilogo leggibile dei dati raccolti;
 - avviso sui dati essenziali mancanti;
 - azione `Prepara con Nora` per chiedere la prossima mossa;
@@ -603,9 +605,11 @@ Cosa mostra:
 Regole:
 
 - la bozza resta locale nel browser;
-- non legge o scrive DB;
+- legge solo opzioni operative tramite API admin mobile tenant-safe;
+- il client passa solo la data e non passa `restaurant_id`;
+- area e orario non sono testo libero: derivano da dati reali del ristorante;
+- non scrive DB;
 - non chiama API di creazione prenotazione;
-- il client non passa `restaurant_id`;
 - non crea clienti, prenotazioni, messaggi o preventivi;
 - Nora puo indicare cosa manca e dove controllare, ma non deve dichiarare prenotazione creata;
 - il salvataggio futuro richiedera tool mobile reale, tenant server-side, conferma e audit.

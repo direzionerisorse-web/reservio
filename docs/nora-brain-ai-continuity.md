@@ -8,8 +8,8 @@
 - Ultimo commit Nora pushato noto in continuita: `860473a`
 - Ultimo commit main noto al passaggio: `0eaa3e8`
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
-- Step corrente: `N.mobile.nora.command-center-dedupe.1`
-- Stato step: command center Nora Mobile senza duplicazioni chiuso localmente, da controllare
+- Step corrente: `N.mobile.nora.reservation-real-options.1`
+- Stato step: prenotazione guidata mobile con aree e orari reali chiusa localmente, da controllare
 - Protocollo di esecuzione aggiornato:
 - non lavorare piu per micro-step troppo sottili
 - privilegiare step seri, anche grandi, con obiettivo leggibile e chiusura vera
@@ -233,8 +233,9 @@ Regola:
 
 ## Aggiornamento 2026-06-04 - Nora Mobile / Command Center Senza Duplicazioni
 
-- Stato: chiuso localmente, da controllare.
-- Step corrente: `N.mobile.nora.command-center-dedupe.1`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.nora.command-center-dedupe.1`.
+- Commit finale reale: `5fa71b5 feat(mobile): focus nora command center`.
 
 Risultato:
 
@@ -247,6 +248,24 @@ Risultato:
 Regola:
 
 - Nora Mobile non deve sembrare un secondo Hub. Deve essere il posto dove il ristoratore lavora con Nora, mentre la navigazione serve solo a cambiare superficie.
+
+## Aggiornamento 2026-06-04 - Nora Mobile / Prenotazione Guidata Con Opzioni Reali
+
+- Stato: chiuso localmente, da controllare.
+- Step corrente: `N.mobile.nora.reservation-real-options.1`.
+
+Risultato:
+
+- Aggiunta route admin mobile tenant-safe `/api/admin/mobile/reservation-draft`.
+- La route usa `getCurrentMobileAdminContext`, risolve il ristorante attivo server-side e non accetta `restaurant_id` dal client.
+- La bozza prenotazione Nora Mobile carica aree reali del ristorante e slot reali del giorno.
+- Gli orari mostrano disponibilita, prenotati/capienza e stato, calcolati su `time_slots`, `restaurant_settings` e prenotazioni confermate.
+- L'area diventa select governata da `restaurant_areas`, non testo libero.
+- La bozza resta raccolta dati: nessun salvataggio, invio, cliente o prenotazione creati.
+
+Regola:
+
+- Prima di aggiungere salvataggi mobile, la raccolta dati deve usare le stesse sorgenti operative del desktop. Campi liberi solo per preferenze e note, non per scelte governate come area e orario.
 
 ## Aggiornamento 2026-06-02 - Nora Mobile / Prompt Handoff Sicuro
 

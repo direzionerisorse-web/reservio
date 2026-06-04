@@ -42,7 +42,7 @@
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit PWA foundation noto: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora.command-center-dedupe.1`
+- Step corrente: `N.mobile.nora.reservation-real-options.1`
 
 ## Regole Vive
 - Uno step alla volta
@@ -200,8 +200,9 @@ Regola:
 
 ## Aggiornamento 2026-06-04 - Nora Mobile / Command Center Senza Duplicazioni
 
-- Stato: chiuso localmente, da controllare.
-- Step corrente: `N.mobile.nora.command-center-dedupe.1`.
+- Stato: chiuso e pushato.
+- Step chiuso: `N.mobile.nora.command-center-dedupe.1`.
+- Commit finale reale: `5fa71b5 feat(mobile): focus nora command center`.
 
 Risultato:
 
@@ -214,6 +215,25 @@ Risultato:
 Regola:
 
 - Hub, nav e Nora devono avere ruoli diversi: Hub = ingresso, nav = spostamento, Nora = lavoro operativo. Evitare liste duplicate di moduli dentro Nora se non aggiungono una mossa reale.
+
+## Aggiornamento 2026-06-04 - Nora Mobile / Prenotazione Guidata Con Opzioni Reali
+
+- Stato: chiuso localmente, da controllare.
+- Step corrente: `N.mobile.nora.reservation-real-options.1`.
+
+Risultato:
+
+- La bozza `Nuova prenotazione` in Nora Mobile non usa piu orario e area come campi liberi.
+- Aggiunta API admin mobile `/api/admin/mobile/reservation-draft`, tenant-safe: il client passa solo la data, il ristorante viene risolto server-side.
+- La API legge `restaurant_areas`, `restaurant_settings`, `time_slots` e prenotazioni confermate del giorno per il ristorante attivo.
+- Gli orari mobile sono select con disponibilita, prenotati/capienza e stato, coerenti con la logica desktop di slot e overbooking tolerance.
+- Le aree mobile sono select popolate dalle aree reali del ristorante.
+- Se mancano slot configurati per il giorno, la API usa le fasce pranzo/cena di `restaurant_settings` e mostra avviso prudente.
+- La bozza resta non salvata: nessuna creazione prenotazione, nessun cliente creato, nessun messaggio inviato.
+
+Regola:
+
+- Le funzioni guidate mobile non devono essere campi finti. Quando una scelta esiste gia nel desktop come dato governato del ristorante, la versione mobile deve usare lo stesso dato reale, server-side e tenant-safe.
 
 ## Blocco Nora Canon Foundation / Brain Runtime Wiring
 

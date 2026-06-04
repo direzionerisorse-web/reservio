@@ -125,6 +125,7 @@ type ReservationDraft = {
   date: string;
   time: string;
   pax: string;
+  area: string;
   preference: string;
   notes: string;
 };
@@ -135,8 +136,33 @@ const emptyReservationDraft: ReservationDraft = {
   date: "",
   time: "",
   pax: "",
+  area: "",
   preference: "",
   notes: "",
+};
+
+type ReservationDraftArea = {
+  id: string;
+  name: string;
+  maxTables: number;
+};
+
+type ReservationDraftTimeOption = {
+  time: string;
+  label: string;
+  available: number;
+  capacity: number;
+  booked: number;
+  disabled: boolean;
+  tone: string;
+};
+
+type ReservationDraftOptionsResponse = {
+  ok: boolean;
+  areas?: ReservationDraftArea[];
+  timeOptions?: ReservationDraftTimeOption[];
+  warning?: string;
+  error?: string;
 };
 
 type EventDraft = {
@@ -427,13 +453,20 @@ function commandActionClasses(tone: CommandAction["tone"]) {
   return "border-[#DDE5E1] bg-white text-[#172026]";
 }
 
-function buildReservationDraftSummary(draft: ReservationDraft) {
+function buildReservationDraftSummary(
+  draft: ReservationDraft,
+  areas: ReservationDraftArea[] = [],
+) {
+  const areaName =
+    areas.find((area) => area.id === draft.area.trim())?.name ||
+    draft.area.trim();
   const lines = [
     `Cliente: ${draft.name.trim() || "da completare"}`,
     `Telefono: ${draft.phone.trim() || "da completare"}`,
     `Data: ${draft.date.trim() || "da completare"}`,
     `Ora: ${draft.time.trim() || "da completare"}`,
     `Coperti: ${draft.pax.trim() || "da completare"}`,
+    `Area: ${areaName || "da completare"}`,
   ];
 
   if (draft.preference.trim()) {
@@ -447,12 +480,15 @@ function buildReservationDraftSummary(draft: ReservationDraft) {
   return lines.join("\n");
 }
 
-function buildReservationDraftPrompt(draft: ReservationDraft) {
+function buildReservationDraftPrompt(
+  draft: ReservationDraft,
+  areas: ReservationDraftArea[] = [],
+) {
   return [
     "Prepara la prossima mossa per questa nuova prenotazione raccolta da telefono.",
     "Non salvare, non creare record e non inviare messaggi: dimmi cosa manca e quale controllo fare prima.",
     "",
-    buildReservationDraftSummary(draft),
+    buildReservationDraftSummary(draft, areas),
   ].join("\n");
 }
 
@@ -463,7 +499,29 @@ function getReservationDraftMissingFields(draft: ReservationDraft) {
   if (!draft.date.trim()) missing.push("data");
   if (!draft.time.trim()) missing.push("ora");
   if (!draft.pax.trim()) missing.push("coperti");
+  if (!draft.area.trim()) missing.push("area");
   return missing;
+}
+
+function getReservationDraftSelectedSlot(
+  draft: ReservationDraft,
+  slots: ReservationDraftTimeOption[],
+) {
+  return slots.find((slot) => slot.time === draft.time.trim()) || null;
+}
+
+function getTodayDateInputValue() {
+  try {
+    const formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Rome",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    return formatter.format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
 }
 
 function buildEventDraftSummary(draft: EventDraft) {
@@ -613,6 +671,16 @@ export default function AdminMobileNoraPage() {
   const [reservationDraft, setReservationDraft] = useState<ReservationDraft>(
     emptyReservationDraft,
   );
+  const [reservationDraftAreas, setReservationDraftAreas] = useState<
+    ReservationDraftArea[]
+  >([]);
+  const [reservationDraftTimes, setReservationDraftTimes] = useState<
+    ReservationDraftTimeOption[]
+  >([]);
+  const [reservationDraftOptionsLoading, setReservationDraftOptionsLoading] =
+    useState(false);
+  const [reservationDraftOptionsMessage, setReservationDraftOptionsMessage] =
+    useState("");
   const [eventDraftOpen, setEventDraftOpen] = useState(false);
   const [eventDraft, setEventDraft] = useState<EventDraft>(emptyEventDraft);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
@@ -663,6 +731,70 @@ export default function AdminMobileNoraPage() {
       //
     }
   }, [voiceOutputEnabled]);
+
+  useEffect(() => {
+    if (!reservationDraftOpen) return;
+    const date = reservationDraft.date.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setReservationDraftAreas([]);
+      setReservationDraftTimes([]);
+      setReservationDraftOptionsMessage("Scegli una data per caricare aree e orari reali.");
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadReservationDraftOptions() {
+      setReservationDraftOptionsLoading(true);
+      setReservationDraftOptionsMessage("");
+
+      try {
+        const res = await fetch(
+          `/api/admin/mobile/reservation-draft?date=${encodeURIComponent(date)}`,
+          { method: "GET", headers: { "cache-control": "no-store" } },
+        );
+        const data = (await res.json()) as ReservationDraftOptionsResponse;
+
+        if (cancelled) return;
+
+        if (!res.ok || !data?.ok) {
+          throw new Error(data?.error || "Dati non disponibili.");
+        }
+
+        const areas = Array.isArray(data.areas) ? data.areas : [];
+        const times = Array.isArray(data.timeOptions) ? data.timeOptions : [];
+
+        setReservationDraftAreas(areas);
+        setReservationDraftTimes(times);
+        setReservationDraftOptionsMessage(data.warning || "");
+
+        setReservationDraft((current) => {
+          const areaStillValid = areas.some((area) => area.id === current.area);
+          const timeStillValid = times.some((slot) => slot.time === current.time);
+          return {
+            ...current,
+            area: areaStillValid ? current.area : areas[0]?.id || "",
+            time: timeStillValid ? current.time : "",
+          };
+        });
+      } catch {
+        if (cancelled) return;
+        setReservationDraftAreas([]);
+        setReservationDraftTimes([]);
+        setReservationDraftOptionsMessage(
+          "Non riesco a caricare aree e orari del ristorante.",
+        );
+      } finally {
+        if (!cancelled) setReservationDraftOptionsLoading(false);
+      }
+    }
+
+    void loadReservationDraftOptions();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reservationDraft.date, reservationDraftOpen]);
 
     useEffect(() => {
     const handleBeforeInstallPrompt = (event: Event) => {
@@ -979,6 +1111,10 @@ export default function AdminMobileNoraPage() {
   );
 
   const openReservationDraft = useCallback(() => {
+    setReservationDraft((current) => ({
+      ...current,
+      date: current.date || getTodayDateInputValue(),
+    }));
     setReservationDraftOpen(true);
     setEventDraftOpen(false);
     setInstallHelpOpen(false);
@@ -1005,14 +1141,17 @@ export default function AdminMobileNoraPage() {
 
   const prepareReservationDraftWithNora = useCallback(async () => {
     const missing = getReservationDraftMissingFields(reservationDraft);
-    const prompt = buildReservationDraftPrompt(reservationDraft);
+    const prompt = buildReservationDraftPrompt(
+      reservationDraft,
+      reservationDraftAreas,
+    );
 
     if (missing.length > 0) {
       setUiMessage(`Mancano ancora: ${missing.join(", ")}.`);
     }
 
     await sendMessage(prompt, "text", { autoCreateReservations: false });
-  }, [reservationDraft, sendMessage]);
+  }, [reservationDraft, reservationDraftAreas, sendMessage]);
 
   const openEventDraft = useCallback(() => {
     setEventDraftOpen(true);
@@ -1421,14 +1560,64 @@ export default function AdminMobileNoraPage() {
                   <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
                     Ora
                   </span>
-                  <input
-                    type="time"
+                  <select
                     value={reservationDraft.time}
                     onChange={(event) =>
                       updateReservationDraft("time", event.target.value)
                     }
                     className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
-                  />
+                    disabled={reservationDraftOptionsLoading}
+                  >
+                    <option value="">
+                      {reservationDraftOptionsLoading
+                        ? "Carico orari..."
+                        : "Seleziona"}
+                    </option>
+                    {reservationDraftTimes.map((slot) => (
+                      <option
+                        key={slot.time}
+                        value={slot.time}
+                        disabled={slot.disabled}
+                  >
+                    {slot.time} · {slot.label} · {slot.available} disp ·{" "}
+                        {slot.booked}/{slot.capacity}
+                      </option>
+                    ))}
+                  </select>
+                  {getReservationDraftSelectedSlot(
+                    reservationDraft,
+                    reservationDraftTimes,
+                  ) ? (
+                    <p className="mt-1 rounded-lg bg-[#E2FBF4] px-2 py-1 text-[0.72rem] font-semibold leading-4 text-[#155E63]">
+                      {
+                        getReservationDraftSelectedSlot(
+                          reservationDraft,
+                          reservationDraftTimes,
+                        )?.tone
+                      }{" "}
+                      ·{" "}
+                      {
+                        getReservationDraftSelectedSlot(
+                          reservationDraft,
+                          reservationDraftTimes,
+                        )?.available
+                      }{" "}
+                      disponibili ·{" "}
+                      {
+                        getReservationDraftSelectedSlot(
+                          reservationDraft,
+                          reservationDraftTimes,
+                        )?.booked
+                      }
+                      /
+                      {
+                        getReservationDraftSelectedSlot(
+                          reservationDraft,
+                          reservationDraftTimes,
+                        )?.capacity
+                      }
+                    </p>
+                  ) : null}
                 </label>
               </div>
 
@@ -1466,7 +1655,32 @@ export default function AdminMobileNoraPage() {
 
               <label className="block">
                 <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
-                  Tavolo, area o preferenza
+                  Area
+                </span>
+                <select
+                  value={reservationDraft.area}
+                  onChange={(event) =>
+                    updateReservationDraft("area", event.target.value)
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  disabled={reservationDraftOptionsLoading}
+                >
+                  <option value="">
+                    {reservationDraftOptionsLoading
+                      ? "Carico aree..."
+                      : "Seleziona area"}
+                  </option>
+                  {reservationDraftAreas.map((area) => (
+                    <option key={area.id} value={area.id}>
+                      {area.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                  Tavolo o preferenza
                 </span>
                 <input
                   value={reservationDraft.preference}
@@ -1474,9 +1688,15 @@ export default function AdminMobileNoraPage() {
                     updateReservationDraft("preference", event.target.value)
                   }
                   className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
-                  placeholder="Es. esterno, vicino finestra"
+                  placeholder="Es. vicino finestra, esterno se possibile"
                 />
               </label>
+
+              {reservationDraftOptionsMessage ? (
+                <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-950">
+                  {reservationDraftOptionsMessage}
+                </p>
+              ) : null}
 
               <label className="block">
                 <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
@@ -1497,7 +1717,10 @@ export default function AdminMobileNoraPage() {
             <div className="mt-3 rounded-xl bg-[#F7F3EA] px-3 py-3 text-sm leading-6 text-[#172026]">
               <div className="font-black text-[#155E63]">Riepilogo</div>
               <div className="mt-1 whitespace-pre-wrap text-[#5F6E74]">
-                {buildReservationDraftSummary(reservationDraft)}
+                {buildReservationDraftSummary(
+                  reservationDraft,
+                  reservationDraftAreas,
+                )}
               </div>
             </div>
 

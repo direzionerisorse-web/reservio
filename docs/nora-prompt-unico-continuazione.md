@@ -15,7 +15,7 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Ultimo commit reale noto: `0eaa3e8 feat(mobile): focus event and customer details`
 - Ultimo commit reale PWA foundation: `04429f5 feat(mobile): add installable pwa foundation`
 - Ultimo commit mobile noto: `037b1d3 feat(mobile): add nora install instructions`
-- Step corrente: `N.mobile.nora.command-center-dedupe.1`
+- Step corrente: `N.mobile.nora.reservation-real-options.1`
 - Quadro strategico globale aggiornato: `C:\Users\Pc2\Downloads\WEPAX_Quadro_Strategico_Unico_V3_2026-04-21.docx`
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
@@ -127,7 +127,8 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 ### Aggiornamento 2026-06-04 - Nora Mobile / Command Center Senza Duplicazioni
 
-- Step chiuso localmente, da controllare: `N.mobile.nora.command-center-dedupe.1`.
+- Step chiuso e pushato: `N.mobile.nora.command-center-dedupe.1`.
+- Commit finale reale: `5fa71b5 feat(mobile): focus nora command center`.
 - Il Mobile Hub non mostra piu la nav condivisa e non mostra piu la ricerca finta.
 - Il Mobile Hub resta ingresso pulito con Nora in evidenza e aree mobile.
 - Nora Mobile non duplica piu i moduli dentro il blocco comandi.
@@ -136,9 +137,20 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 - Gli accessi ai moduli restano nella nav condivisa/drawer.
 - Nessuna API nuova, nessun DB/schema, nessun nuovo `restaurant_id` client-side.
 
+### Aggiornamento 2026-06-04 - Nora Mobile / Prenotazione Guidata Con Opzioni Reali
+
+- Step chiuso localmente, da controllare: `N.mobile.nora.reservation-real-options.1`.
+- Aggiunta API admin mobile `/api/admin/mobile/reservation-draft`.
+- La API risolve il ristorante attivo server-side e il client passa solo la data.
+- La bozza nuova prenotazione mobile carica aree reali da `restaurant_areas`.
+- Gli orari non sono piu campo libero: sono select con slot reali, disponibilita, prenotati/capienza e stato.
+- La logica legge `restaurant_settings`, `time_slots` e prenotazioni confermate del giorno, con tolleranza coerente al desktop.
+- Se non ci sono slot configurati per quel giorno, usa fasce pranzo/cena come fallback prudente e mostra avviso.
+- Nessuna prenotazione viene salvata, nessun cliente creato e nessun messaggio inviato.
+
 Prossimo step prudente:
 
-- controlli mirati su Nora Mobile e Mobile Hub; poi valutare azione reale confermata su Oggi, Tavoli o Richiami.
+- controlli mirati su Nora Mobile e sulla nuova API; poi decidere se aggiungere salvataggio confermato mobile o completare altri campi desktop mancanti.
 
 ### Aggiornamento 2026-06-03 - Navigazione Mobile / Drawer Operativo
 
