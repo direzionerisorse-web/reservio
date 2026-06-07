@@ -37,6 +37,21 @@ Prossimo step prudente:
 
 - controlli mirati su `day` API/pagina/nav e poi valutare se estendere la stessa logica a un vero writer mobile confermato per nuova prenotazione o nuovo evento.
 
+### Aggiornamento 2026-06-07 - Nora Mobile / Bozza Evento Con Opzioni Reali
+
+- Step chiuso localmente, da controllare: `N.mobile.nora.event-draft-real-options.1`.
+- Nuova API mobile: `/api/admin/mobile/event-draft`.
+- La API e tenant-safe: il ristorante attivo viene risolto server-side e il client passa solo `date`.
+- La bozza `Nuovo evento` in Nora Mobile usa aree reali, orari da slot/fasce reali e menu attivi da `restaurant_event_menus`.
+- Gli orari mostrano disponibilita, capienza e prenotati, considerando prenotazioni confermate e richieste evento gia presenti nella data.
+- Il prompt `Prepara con Nora` include area, menu, prezzi e prime portate quando disponibili.
+- `Apri Eventi` porta alla data scelta su `/admin/mobile/events?date=...`.
+- Nessun salvataggio, nessuna creazione richiesta/preventivo/cliente/messaggio e nessun invio.
+
+Prossimo step prudente:
+
+- decidere se costruire un writer mobile confermato per registrare davvero la richiesta evento, oppure rifinire prima il percorso desktop Eventi per ridurre le schermate scollegate.
+
 - Step chiuso e pushato: `N.mobile.phone-calls.review-actions.1`.
 - Commit finale reale: `8ba82f6 feat(mobile): confirm phone call review actions`.
 - La vista mobile `Richiami` sostituisce prompt/confirm nativi con pannello mobile di conferma.

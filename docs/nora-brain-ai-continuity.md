@@ -40,6 +40,16 @@
 - Nora Mobile puo aprire `Giornata` e ricevere un handoff operativo per organizzare sala e accoglienza usando dati reali.
 - Regola di continuita: quando il ristoratore chiede "domani ho feste/prenotazioni, come le metto?", la risposta mobile corretta parte da `Giornata`, non da moduli separati.
 
+## Aggiornamento 2026-06-07 - Nora Mobile / Bozza Evento Con Opzioni Reali
+
+- Step chiuso localmente, da controllare: `N.mobile.nora.event-draft-real-options.1`.
+- Aggiunta `/api/admin/mobile/event-draft`: API mobile tenant-safe che risolve `restaurant_id` server-side e accetta solo la data dal client.
+- `Nuovo evento` dentro Nora Mobile ora carica aree reali, orari da slot/fasce del ristorante e menu attivi da `restaurant_event_menus`.
+- Gli orari mostrano disponibilita, prenotati e capienza, calcolando prenotazioni confermate e richieste evento della stessa data.
+- Il riepilogo e il prompt verso Nora includono area, menu, prezzi e prime portate quando disponibili.
+- La bozza resta locale: non crea richiesta evento, preventivo, cliente o messaggio e non invia nulla.
+- Regola di continuita: su mobile, nuova richiesta evento deve usare opzioni vere del tenant o dichiarare cosa manca; mai minuti liberi, menu finti o salvataggi impliciti.
+
 ## Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
 
 - Stato: chiuso e pushato.

@@ -993,7 +993,8 @@ Cosa puo fare:
 - scegliere l'orario da slot reali con disponibilita e prenotati/capienza;
 - vedere subito quali dati essenziali mancano nella bozza prenotazione;
 - passare la bozza a Nora per preparare la prossima mossa, senza salvarla;
-- compilare da Nora Mobile una bozza guidata di nuova richiesta evento con cliente, contatto, data, ora, persone, tipo evento, budget e note;
+- compilare da Nora Mobile una bozza guidata di nuova richiesta evento con cliente, contatto, data, area reale, orario disponibile, menu evento salvato, persone, tipo evento, budget e note;
+- scegliere area, orario e menu evento da dati reali del ristorante, senza scrivere `restaurant_id` nel client;
 - vedere subito quali dati essenziali mancano nella bozza evento;
 - passare la bozza evento a Nora per preparare la prossima mossa, senza creare preventivi o invii;
 - aprire il menu mobile completo per vedere tutte le superfici operative pronte da telefono;
@@ -1007,7 +1008,7 @@ Regole importanti:
 - `Giornata` e una vista operativa di lettura: organizza e collega, ma non crea ne modifica prenotazioni, eventi o messaggi;
 - Mobile Hub, menu mobile e Nora Mobile non devono ripetere la stessa lista nello stesso modo: Hub serve a entrare, il menu serve a spostarsi, Nora serve a lavorare;
 - nuova prenotazione da Nora Mobile usa aree e orari reali, ma resta una bozza: non crea prenotazioni, clienti o messaggi;
-- nuovo evento da Nora Mobile e una bozza locale: non crea richieste evento, preventivi, clienti o messaggi;
+- nuovo evento da Nora Mobile usa aree, orari e menu evento reali, ma resta una bozza locale: non crea richieste evento, preventivi, clienti o messaggi;
 - le azioni Nora preparano o avviano flussi operativi, ma salvataggi, invii e modifiche restano vincolati a strumenti reali e conferme;
 - accoglienza/check-in apre Oggi, dove il salvataggio resta nel flusso confermato;
 - non mostra identificativi tecnici del locale;

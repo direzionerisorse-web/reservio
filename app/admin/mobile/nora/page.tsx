@@ -179,6 +179,8 @@ type EventDraft = {
   date: string;
   time: string;
   people: string;
+  area: string;
+  menuId: string;
   eventType: string;
   budget: string;
   notes: string;
@@ -190,9 +192,46 @@ const emptyEventDraft: EventDraft = {
   date: "",
   time: "",
   people: "",
+  area: "",
+  menuId: "",
   eventType: "",
   budget: "",
   notes: "",
+};
+
+type EventDraftArea = {
+  id: string;
+  name: string;
+  maxTables: number;
+};
+
+type EventDraftTimeOption = {
+  time: string;
+  label: string;
+  available: number;
+  capacity: number;
+  booked: number;
+  disabled: boolean;
+  tone: string;
+};
+
+type EventDraftMenu = {
+  id: string;
+  name: string;
+  target: string;
+  adultPrice: number;
+  childPrice: number;
+  notes: string;
+  items: string[];
+};
+
+type EventDraftOptionsResponse = {
+  ok: boolean;
+  areas?: EventDraftArea[];
+  timeOptions?: EventDraftTimeOption[];
+  menus?: EventDraftMenu[];
+  warning?: string;
+  error?: string;
 };
 
 type AssistantResponseMeta = Record<string, unknown> & {
@@ -544,15 +583,36 @@ function getTodayDateInputValue() {
   }
 }
 
-function buildEventDraftSummary(draft: EventDraft) {
+function buildEventDraftSummary(
+  draft: EventDraft,
+  areas: EventDraftArea[] = [],
+  menus: EventDraftMenu[] = [],
+) {
+  const areaName =
+    areas.find((area) => area.id === draft.area.trim())?.name ||
+    draft.area.trim();
+  const menu = menus.find((item) => item.id === draft.menuId.trim()) || null;
   const lines = [
     `Cliente: ${draft.customer.trim() || "da completare"}`,
     `Contatto: ${draft.contact.trim() || "da completare"}`,
     `Data: ${draft.date.trim() || "da completare"}`,
     `Ora: ${draft.time.trim() || "da completare"}`,
     `Persone: ${draft.people.trim() || "da completare"}`,
+    `Area: ${areaName || "da completare"}`,
     `Tipo evento: ${draft.eventType.trim() || "da completare"}`,
+    `Menu: ${menu?.name || "da completare"}`,
   ];
+
+  if (menu) {
+    const prices = [
+      menu.adultPrice ? `adulti ${menu.adultPrice} euro` : "",
+      menu.childPrice ? `bimbi ${menu.childPrice} euro` : "",
+    ].filter(Boolean);
+    if (prices.length) lines.push(`Prezzi menu: ${prices.join(", ")}`);
+    if (menu.items.length) {
+      lines.push(`Portate: ${menu.items.slice(0, 8).join("; ")}`);
+    }
+  }
 
   if (draft.budget.trim()) {
     lines.push(`Budget: ${draft.budget.trim()}`);
@@ -565,12 +625,16 @@ function buildEventDraftSummary(draft: EventDraft) {
   return lines.join("\n");
 }
 
-function buildEventDraftPrompt(draft: EventDraft) {
+function buildEventDraftPrompt(
+  draft: EventDraft,
+  areas: EventDraftArea[] = [],
+  menus: EventDraftMenu[] = [],
+) {
   return [
     "Prepara la prossima mossa per questa nuova richiesta evento raccolta da telefono.",
     "Non salvare, non creare evento, non creare preventivo e non inviare messaggi: dimmi cosa manca e quale controllo fare prima.",
     "",
-    buildEventDraftSummary(draft),
+    buildEventDraftSummary(draft, areas, menus),
   ].join("\n");
 }
 
@@ -579,9 +643,19 @@ function getEventDraftMissingFields(draft: EventDraft) {
   if (!draft.customer.trim()) missing.push("cliente");
   if (!draft.contact.trim()) missing.push("contatto");
   if (!draft.date.trim()) missing.push("data");
+  if (!draft.time.trim()) missing.push("ora");
   if (!draft.people.trim()) missing.push("persone");
+  if (!draft.area.trim()) missing.push("area");
   if (!draft.eventType.trim()) missing.push("tipo evento");
+  if (!draft.menuId.trim()) missing.push("menu");
   return missing;
+}
+
+function getEventDraftSelectedSlot(
+  draft: EventDraft,
+  slots: EventDraftTimeOption[],
+) {
+  return slots.find((slot) => slot.time === draft.time.trim()) || null;
 }
 
 function BackIcon() {
@@ -703,6 +777,15 @@ export default function AdminMobileNoraPage() {
     useState("");
   const [eventDraftOpen, setEventDraftOpen] = useState(false);
   const [eventDraft, setEventDraft] = useState<EventDraft>(emptyEventDraft);
+  const [eventDraftAreas, setEventDraftAreas] = useState<EventDraftArea[]>([]);
+  const [eventDraftTimes, setEventDraftTimes] = useState<
+    EventDraftTimeOption[]
+  >([]);
+  const [eventDraftMenus, setEventDraftMenus] = useState<EventDraftMenu[]>([]);
+  const [eventDraftOptionsLoading, setEventDraftOptionsLoading] =
+    useState(false);
+  const [eventDraftOptionsMessage, setEventDraftOptionsMessage] =
+    useState("");
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: "welcome",
@@ -816,7 +899,87 @@ export default function AdminMobileNoraPage() {
     };
   }, [reservationDraft.date, reservationDraftOpen]);
 
-    useEffect(() => {
+  useEffect(() => {
+    if (!eventDraftOpen) return;
+    const date = eventDraft.date.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setEventDraftAreas([]);
+      setEventDraftTimes([]);
+      setEventDraftMenus([]);
+      setEventDraftOptionsLoading(false);
+      setEventDraftOptionsMessage(
+        "Scegli una data per caricare aree, orari e menu reali.",
+      );
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadEventDraftOptions() {
+      setEventDraftOptionsLoading(true);
+      setEventDraftOptionsMessage("");
+
+      try {
+        const res = await fetch(
+          `/api/admin/mobile/event-draft?date=${encodeURIComponent(date)}`,
+          { method: "GET", headers: { "cache-control": "no-store" } },
+        );
+        const data = (await res.json()) as EventDraftOptionsResponse;
+
+        if (cancelled) return;
+
+        if (!res.ok || !data?.ok) {
+          throw new Error(data?.error || "Dati non disponibili.");
+        }
+
+        const areas = Array.isArray(data.areas) ? data.areas : [];
+        const times = Array.isArray(data.timeOptions) ? data.timeOptions : [];
+        const menus = Array.isArray(data.menus) ? data.menus : [];
+
+        setEventDraftAreas(areas);
+        setEventDraftTimes(times);
+        setEventDraftMenus(menus);
+        setEventDraftOptionsMessage(
+          data.warning ||
+            (menus.length ? "" : "Nessun menu evento attivo nella libreria."),
+        );
+
+        setEventDraft((current) => {
+          const areaStillValid = areas.some((area) => area.id === current.area);
+          const timeStillValid = times.some(
+            (slot) => slot.time === current.time,
+          );
+          const menuStillValid = menus.some(
+            (menu) => menu.id === current.menuId,
+          );
+          return {
+            ...current,
+            area: areaStillValid ? current.area : areas[0]?.id || "",
+            time: timeStillValid ? current.time : "",
+            menuId: menuStillValid ? current.menuId : menus[0]?.id || "",
+          };
+        });
+      } catch {
+        if (cancelled) return;
+        setEventDraftAreas([]);
+        setEventDraftTimes([]);
+        setEventDraftMenus([]);
+        setEventDraftOptionsMessage(
+          "Non riesco a caricare aree, orari e menu evento del ristorante.",
+        );
+      } finally {
+        if (!cancelled) setEventDraftOptionsLoading(false);
+      }
+    }
+
+    void loadEventDraftOptions();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [eventDraft.date, eventDraftOpen]);
+
+  useEffect(() => {
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event as BeforeInstallPromptEvent);
@@ -1174,6 +1337,10 @@ export default function AdminMobileNoraPage() {
   }, [reservationDraft, reservationDraftAreas, sendMessage]);
 
   const openEventDraft = useCallback(() => {
+    setEventDraft((current) => ({
+      ...current,
+      date: current.date || getTodayDateInputValue(),
+    }));
     setEventDraftOpen(true);
     setReservationDraftOpen(false);
     setInstallHelpOpen(false);
@@ -1200,14 +1367,18 @@ export default function AdminMobileNoraPage() {
 
   const prepareEventDraftWithNora = useCallback(async () => {
     const missing = getEventDraftMissingFields(eventDraft);
-    const prompt = buildEventDraftPrompt(eventDraft);
+    const prompt = buildEventDraftPrompt(
+      eventDraft,
+      eventDraftAreas,
+      eventDraftMenus,
+    );
 
     if (missing.length > 0) {
       setUiMessage(`Mancano ancora: ${missing.join(", ")}.`);
     }
 
     await sendMessage(prompt, "text", { autoCreateReservations: false });
-  }, [eventDraft, sendMessage]);
+  }, [eventDraft, eventDraftAreas, eventDraftMenus, sendMessage]);
 
   const handleMicClick = useCallback(async () => {
     if (!voice.listenSupported) {
@@ -1224,6 +1395,10 @@ export default function AdminMobileNoraPage() {
   }, [voice]);
 
   const canSend = !loading && !!input.trim();
+  const selectedEventSlot = getEventDraftSelectedSlot(
+    eventDraft,
+    eventDraftTimes,
+  );
 
   const micClass = voice.isActive
     ? "bg-[#155E63] text-white shadow-[0_10px_22px_rgba(21,94,99,0.24)]"
@@ -1871,16 +2046,37 @@ export default function AdminMobileNoraPage() {
                   <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
                     Ora
                   </span>
-                  <input
-                    type="time"
+                  <select
                     value={eventDraft.time}
                     onChange={(event) =>
                       updateEventDraft("time", event.target.value)
                     }
+                    disabled={eventDraftOptionsLoading}
                     className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
-                  />
+                  >
+                    <option value="">
+                      {eventDraftOptionsLoading ? "Carico..." : "Seleziona"}
+                    </option>
+                    {eventDraftTimes.map((slot) => (
+                      <option
+                        key={slot.time}
+                        value={slot.time}
+                        disabled={slot.disabled}
+                      >
+                        {slot.time} - {slot.label} - {slot.tone}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
+
+              {selectedEventSlot ? (
+                <p className="rounded-xl bg-[#EAF8F4] px-3 py-2 text-xs font-semibold leading-5 text-[#155E63]">
+                  {selectedEventSlot.tone}: {selectedEventSlot.available} posti
+                  disponibili su {selectedEventSlot.capacity}. Gia occupati:{" "}
+                  {selectedEventSlot.booked}.
+                </p>
+              ) : null}
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="block">
@@ -1913,6 +2109,57 @@ export default function AdminMobileNoraPage() {
                 </label>
               </div>
 
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                    Area
+                  </span>
+                  <select
+                    value={eventDraft.area}
+                    onChange={(event) =>
+                      updateEventDraft("area", event.target.value)
+                    }
+                    disabled={eventDraftOptionsLoading}
+                    className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  >
+                    <option value="">
+                      {eventDraftOptionsLoading ? "Carico..." : "Seleziona"}
+                    </option>
+                    {eventDraftAreas.map((area) => (
+                      <option key={area.id} value={area.id}>
+                        {area.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
+                    Menu
+                  </span>
+                  <select
+                    value={eventDraft.menuId}
+                    onChange={(event) =>
+                      updateEventDraft("menuId", event.target.value)
+                    }
+                    disabled={
+                      eventDraftOptionsLoading || !eventDraftMenus.length
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#DDE5E1] bg-[#F8FAF9] px-3 py-2 text-base font-semibold outline-none focus:border-[#155E63] focus:bg-white"
+                  >
+                    <option value="">
+                      {eventDraftOptionsLoading ? "Carico..." : "Seleziona"}
+                    </option>
+                    {eventDraftMenus.map((menu) => (
+                      <option key={menu.id} value={menu.id}>
+                        {menu.name} - adulti {menu.adultPrice} - bimbi{" "}
+                        {menu.childPrice}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
               <label className="block">
                 <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
                   Tipo evento
@@ -1926,6 +2173,12 @@ export default function AdminMobileNoraPage() {
                   placeholder="Compleanno, aziendale, comunione..."
                 />
               </label>
+
+              {eventDraftOptionsMessage ? (
+                <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-950">
+                  {eventDraftOptionsMessage}
+                </p>
+              ) : null}
 
               <label className="block">
                 <span className="text-xs font-black uppercase tracking-[0.12em] text-[#6B7A80]">
@@ -1946,7 +2199,11 @@ export default function AdminMobileNoraPage() {
             <div className="mt-3 rounded-xl bg-[#F7F3EA] px-3 py-3 text-sm leading-6 text-[#172026]">
               <div className="font-black text-[#155E63]">Riepilogo</div>
               <div className="mt-1 whitespace-pre-wrap text-[#5F6E74]">
-                {buildEventDraftSummary(eventDraft)}
+                {buildEventDraftSummary(
+                  eventDraft,
+                  eventDraftAreas,
+                  eventDraftMenus,
+                )}
               </div>
             </div>
 
@@ -1973,7 +2230,13 @@ export default function AdminMobileNoraPage() {
               </button>
 
               <Link
-                href="/admin/mobile/events"
+                href={
+                  eventDraft.date
+                    ? `/admin/mobile/events?date=${encodeURIComponent(
+                        eventDraft.date,
+                      )}`
+                    : "/admin/mobile/events"
+                }
                 className="rounded-full bg-violet-50 px-4 py-3 text-center text-sm font-black text-violet-900 active:bg-violet-100"
               >
                 Apri Eventi

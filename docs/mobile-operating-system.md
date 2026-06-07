@@ -624,7 +624,7 @@ Regola di navigazione mobile:
 - conservare solo query operative validate sulle superfici mobile-ready, per esempio data HACCP/Servizio, filtro HACCP, prenotazione su Oggi, tavolo su Tavoli, richiesta su Eventi o cliente su Clienti;
 - se la superficie mobile non esiste ancora, Nora deve restare nella shell mobile e guidare il ristoratore passo passo;
 - nuova prenotazione da Nora Mobile usa una bozza locale con nome, telefono, data, ora, coperti, preferenze e note, poi Nora prepara il controllo successivo senza salvare;
-- nuovo evento da Nora Mobile usa una bozza locale con cliente, contatto, data, ora, persone, tipo evento, budget e note, poi Nora prepara il controllo successivo senza salvare;
+- nuovo evento da Nora Mobile usa una bozza locale con cliente, contatto, data, ora, persone, area reale, menu evento reale, tipo evento, budget e note, poi Nora prepara il controllo successivo senza salvare;
 - le azioni sensibili restano sempre confermate prima del salvataggio.
 
 ## Nora Mobile / Bozza Prenotazione
@@ -660,7 +660,7 @@ Regole:
 
 ## Nora Mobile / Bozza Evento
 
-Stato: bozza guidata V1 aggiunta localmente.
+Stato: bozza guidata V2 con aree, orari e menu reali aggiunta localmente.
 
 Obiettivo:
 
@@ -669,18 +669,23 @@ permettere al ristoratore di raccogliere una richiesta evento da telefono senza 
 Cosa mostra:
 
 - pannello `Bozza evento` dentro Nora Mobile;
-- campi per cliente, contatto, data, ora, persone, tipo evento, budget se noto e note;
+- campi per cliente, contatto, data, ora, persone, area, menu, tipo evento, budget se noto e note;
+- aree selezionabili caricate dalle aree reali del ristorante;
+- orari selezionabili caricati dagli slot/fasce reali del ristorante, con disponibilita che considera prenotazioni confermate e richieste evento dello stesso giorno;
+- menu selezionabili caricati dalla libreria `restaurant_event_menus` del ristorante;
 - riepilogo leggibile dei dati raccolti;
 - avviso sui dati essenziali mancanti;
 - azione `Prepara con Nora` per chiedere la prossima mossa;
-- azione `Apri Eventi` per controllare il quadro reale delle richieste evento.
+- azione `Apri Eventi` per controllare il quadro reale delle richieste evento nella data scelta.
 
 Regole:
 
 - la bozza resta locale nel browser;
-- non legge o scrive DB;
+- legge solo opzioni operative tramite API admin mobile tenant-safe;
+- il client passa solo la data e non passa `restaurant_id`;
+- area, orario e menu non sono testo libero: derivano da dati reali del ristorante;
+- non scrive DB;
 - non chiama API di creazione evento o preventivo;
-- il client non passa `restaurant_id`;
 - non crea clienti, richieste evento, preventivi o messaggi;
 - Nora puo indicare cosa manca e dove controllare, ma non deve dichiarare evento o preventivo creato;
 - il salvataggio futuro richiedera tool mobile reale, tenant server-side, conferma e audit.

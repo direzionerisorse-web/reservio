@@ -87,6 +87,27 @@ Regola:
 
 - Quando il ristoratore deve piazzare feste e prenotazioni per oggi/domani/data, il telefono deve partire da `Giornata`: una lettura unica per area e orario. I moduli separati restano per il dettaglio e per le azioni governate.
 
+## Aggiornamento 2026-06-07 - Nora Mobile / Bozza Evento Con Opzioni Reali
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.mobile.nora.event-draft-real-options.1`.
+
+Risultato:
+
+- Aggiunta API admin mobile `/api/admin/mobile/event-draft`, tenant-safe e fail-closed.
+- Il client passa solo `date`; `restaurant_id` viene risolto server-side dal contesto mobile admin.
+- La bozza `Nuovo evento` dentro Nora Mobile carica aree reali da `restaurant_areas`.
+- Gli orari non sono input libero: arrivano dagli slot/fasce del ristorante e mostrano disponibilita, prenotati e capienza.
+- La disponibilita evento mobile considera prenotazioni confermate e richieste evento gia presenti nella stessa data.
+- La bozza carica menu reali attivi da `restaurant_event_menus`.
+- Il riepilogo e il prompt verso Nora includono area, menu, prezzi e prime portate quando disponibili.
+- `Apri Eventi` conserva la data scelta verso `/admin/mobile/events?date=...`.
+- Nessuna creazione evento, preventivo, cliente o messaggio; nessun salvataggio automatico.
+
+Regola:
+
+- Nora Mobile puo raccogliere una richiesta evento con dati reali del ristorante, ma finche manca un writer mobile confermato deve restare bozza locale e preparazione della prossima mossa. Non deve chiamare questa azione "evento creato" o "preventivo salvato".
+
 ## Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
 
 - Stato: chiuso e pushato.
