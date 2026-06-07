@@ -67,6 +67,26 @@
 - Non tutto cio che contiene menu deve finire nei menu eventi: un menu a la carte, carta vini, cocktail, aperitivi, buffet, caffetteria o listino del locale deve andare verso il futuro modulo Menu del Locale, non essere forzato in `restaurant_event_menus`
 - Niente `Vai a Eventi` automatico quando il messaggio Nora riguarda import file
 
+## Aggiornamento 2026-06-07 - Mobile / Giornata Operativa Unificata
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.mobile.day.unified-ops.1`.
+
+Risultato:
+
+- Aggiunta superficie mobile-ready `/admin/mobile/day`.
+- Aggiunta API admin mobile `/api/admin/mobile/day`, tenant-safe: il client passa solo la data, il ristorante viene risolto server-side.
+- La vista `Giornata` legge insieme prenotazioni ed eventi/feste della data scelta.
+- Il quadro mostra totale persone, prenotazioni, feste, cose da sistemare, riepilogo per aree, riepilogo per orari e agenda unica ordinata.
+- Ogni riga rimanda alla superficie mobile corretta: `Oggi` per prenotazioni, `Eventi` per richieste/feste.
+- Nora Mobile aggiunge l'azione `Giornata` e puo aprire `/admin/mobile/day` come target mobile sicuro, conservando solo `date` validata.
+- Mobile Hub e drawer condiviso includono `Giornata`.
+- Nessuna scrittura, nessun `restaurant_id` client-side, nessuna creazione prenotazione/evento, nessuna conferma preventivo e nessun invio messaggi.
+
+Regola:
+
+- Quando il ristoratore deve piazzare feste e prenotazioni per oggi/domani/data, il telefono deve partire da `Giornata`: una lettura unica per area e orario. I moduli separati restano per il dettaglio e per le azioni governate.
+
 ## Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
 
 - Stato: chiuso e pushato.

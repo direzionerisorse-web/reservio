@@ -20,6 +20,23 @@ Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perd
 
 ### Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
 
+### Aggiornamento 2026-06-07 - Mobile / Giornata Operativa Unificata
+
+- Step chiuso localmente, da controllare: `N.mobile.day.unified-ops.1`.
+- Nuova route mobile-ready: `/admin/mobile/day`.
+- Nuova API admin mobile tenant-safe: `/api/admin/mobile/day`.
+- La API risolve il ristorante attivo server-side e il client passa solo `date`.
+- `Giornata` mostra prenotazioni ed eventi/feste della stessa data in un quadro unico.
+- Mostra totale persone, prenotazioni, feste, cose da sistemare, riepilogo per aree, riepilogo per orari e agenda ordinata.
+- Ogni riga apre il dettaglio mobile reale: Oggi per prenotazioni, Eventi per richieste/feste.
+- Nora Mobile ha azione `Giornata` e navigazione sicura verso `/admin/mobile/day?date=...`.
+- Mobile Hub e nav mobile includono `Giornata`.
+- Nessuna scrittura, nessun nuovo `restaurant_id` client-side, nessuna creazione prenotazione/evento e nessun invio.
+
+Prossimo step prudente:
+
+- controlli mirati su `day` API/pagina/nav e poi valutare se estendere la stessa logica a un vero writer mobile confermato per nuova prenotazione o nuovo evento.
+
 - Step chiuso e pushato: `N.mobile.phone-calls.review-actions.1`.
 - Commit finale reale: `8ba82f6 feat(mobile): confirm phone call review actions`.
 - La vista mobile `Richiami` sostituisce prompt/confirm nativi con pannello mobile di conferma.

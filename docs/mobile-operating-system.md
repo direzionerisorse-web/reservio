@@ -196,11 +196,11 @@ Deve essere l’ingresso rapido per chi lavora dal telefono.
 
 ## Navigazione Mobile
 
-Stato: shell mobile condivisa V1 con drawer operativo aggiunta.
+Stato: shell mobile condivisa V1 con drawer operativo aggiunta e ingresso `Giornata` per piano giorno.
 
 Obiettivo:
 
-evitare che ogni superficie mobile resti isolata e permettere al ristoratore di passare rapidamente tra Nora, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami senza aprire una sidebar desktop compressa.
+evitare che ogni superficie mobile resti isolata e permettere al ristoratore di passare rapidamente tra Nora, Giornata, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami senza aprire una sidebar desktop compressa.
 
 Forma corretta:
 
@@ -220,7 +220,7 @@ la navigazione mobile e un accesso operativo, non un secondo sistema desktop. Se
 
 Il drawer mobile deve sostituire l'idea di sidebar desktop su telefono:
 
-- apre Hub, Nora, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami;
+- apre Hub, Nora, Giornata, Oggi, Tavoli, Sala, Eventi, Clienti, HACCP, Servizio e Richiami;
 - non legge dati del ristorante;
 - non scrive nulla;
 - non espone route desktop dense;
@@ -283,6 +283,7 @@ Il Mobile Hub V0 deve continuare a fare poche cose e farle bene:
 
 Card operative del primo blocco:
 
+- Giornata;
 - Oggi;
 - Prenotazioni;
 - Tavoli;
@@ -297,6 +298,7 @@ Per il primo blocco le card restano collegamenti rapidi a pagine esistenti o are
 
 Esempi:
 
+- Giornata -> `/admin/mobile/day`;
 - Prenotazioni / Oggi -> `/admin/mobile/today`;
 - Tavoli -> `/admin/mobile/tables`;
 - Cockpit / Sala live -> `/admin/mobile/live`;
@@ -308,6 +310,39 @@ Esempi:
 - Inizio servizio -> `/admin/mobile/service`;
 - Fine servizio -> `/admin/mobile/service`;
 - Nora -> `/admin/mobile/nora`.
+
+## Giornata Mobile / Prenotazioni Ed Eventi Insieme
+
+Stato: superficie mobile-ready V1 aggiunta.
+
+Route:
+
+- `/admin/mobile/day`.
+
+Obiettivo:
+
+permettere al ristoratore di leggere da telefono una data operativa intera, con prenotazioni e feste nello stesso quadro, senza aprire due moduli separati.
+
+Cosa mostra:
+
+- selezione giorno rapida: oggi, domani o data specifica;
+- totale persone, numero prenotazioni, numero feste e cose da sistemare;
+- riepilogo per aree con persone, prenotazioni, feste e orari;
+- riepilogo per orari con persone, aree coinvolte, prenotazioni e feste;
+- agenda unica ordinata per orario con prenotazioni ed eventi;
+- per ogni riga: nome, tipo, orario, area, persone, tavolo o menu quando disponibili, stato e primo controllo;
+- dettaglio mobile che rimanda alla scheda corretta in Oggi o Eventi;
+- azione `Organizza` verso Nora Mobile con handoff sicuro, basata sui dati reali caricati.
+
+Regole:
+
+- la pagina legge una API admin server-side dedicata;
+- il client passa solo la data e non invia `restaurant_id`;
+- il tenant viene risolto dalla sessione e dal ristorante attivo;
+- la API legge prenotazioni ed eventi della stessa data con filtro server-side;
+- la vista non crea prenotazioni, non crea eventi, non conferma preventivi, non assegna tavoli e non invia messaggi;
+- Nora riceve un riepilogo operativo per organizzare sala e accoglienza, ma non deve dichiarare salvataggi;
+- i dettagli restano nelle superfici mobili governate: Oggi per prenotazioni, Eventi per richieste/feste.
 
 ## Oggi Mobile / Prenotazioni Oggi
 

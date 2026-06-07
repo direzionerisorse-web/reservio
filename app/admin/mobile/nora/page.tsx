@@ -43,6 +43,14 @@ type CommandAction = {
 
 const commandActions: CommandAction[] = [
   {
+    id: "day-command",
+    label: "Giornata",
+    description: "Leggi prenotazioni e feste nella stessa vista.",
+    kind: "link",
+    href: "/admin/mobile/day",
+    tone: "primary",
+  },
+  {
     id: "new-reservation",
     label: "Nuova prenotazione",
     description: "Compila una bozza guidata, senza salvare.",
@@ -301,8 +309,15 @@ function parseInternalTarget(target: string) {
 function buildMobileTarget(pathname: string, sourceParams?: URLSearchParams) {
   const params = new URLSearchParams();
 
+  if (pathname === "/admin/mobile/day") {
+    const date = sourceParams?.get("date") || "";
+    if (isSafeDateParam(date)) params.set("date", date);
+  }
+
   if (pathname === "/admin/mobile/today") {
     const reservation = sourceParams?.get("reservation") || "";
+    const date = sourceParams?.get("date") || "";
+    if (isSafeDateParam(date)) params.set("date", date);
     if (isSafeFocusParam(reservation)) params.set("reservation", reservation);
   }
 
@@ -320,6 +335,8 @@ function buildMobileTarget(pathname: string, sourceParams?: URLSearchParams) {
 
   if (pathname === "/admin/mobile/events") {
     const inquiry = sourceParams?.get("inquiry") || "";
+    const date = sourceParams?.get("date") || "";
+    if (isSafeDateParam(date)) params.set("date", date);
     if (isSafeFocusParam(inquiry)) params.set("inquiry", inquiry);
   }
 
@@ -346,6 +363,9 @@ function getMobileSafeNavigateTarget(target: string) {
 
   if (pathname === "/admin/mobile") return pathname;
   if (pathname === "/admin/mobile/nora") return pathname;
+  if (pathname === "/admin/mobile/day") {
+    return buildMobileTarget(pathname, searchParams);
+  }
   if (pathname === "/admin/mobile/today") {
     return buildMobileTarget(pathname, searchParams);
   }
@@ -1472,6 +1492,23 @@ export default function AdminMobileNoraPage() {
           <div className="mt-3 grid grid-cols-2 gap-2">
             {commandActions.map((action) => {
               const className = `min-h-[5.5rem] rounded-2xl border p-3 text-left shadow-sm active:scale-[0.99] ${commandActionClasses(action.tone)}`;
+
+              if (action.kind === "link" && action.href) {
+                return (
+                  <Link
+                    key={action.id}
+                    href={action.href}
+                    className={className}
+                  >
+                    <span className="block text-sm font-black leading-5">
+                      {action.label}
+                    </span>
+                    <span className="mt-1 block text-xs font-semibold leading-4 opacity-75">
+                      {action.description}
+                    </span>
+                  </Link>
+                );
+              }
 
               return (
                 <button

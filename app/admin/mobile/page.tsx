@@ -154,6 +154,14 @@ function CustomersIcon() {
 
 const modules: MobileModule[] = [
   {
+    title: "Giornata",
+    description: "Prenotazioni, feste, aree e orari insieme",
+    href: "/admin/mobile/day",
+    icon: <CalendarIcon />,
+    avatarClassName: "bg-teal-100 text-teal-700",
+    badge: "Piano",
+  },
+  {
     title: "Prenotazioni",
     description: "Oggi, conferme e tavoli da telefono",
     href: "/admin/mobile/today",

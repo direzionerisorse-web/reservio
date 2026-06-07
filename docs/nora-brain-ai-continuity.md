@@ -30,6 +30,16 @@
 - la bozza settimanale puo ora arrivare alla pagina giorno come proposta Nora con staffId/nome/reparto/figura, cosi il planner usa nomi reali e risolve aree/reparti invece di restare solo in chat
 - il fallback "non li compilo automaticamente" e stato sostituito: Nora deve preparare la proposta in Turni e distinguere righe sicure da righe da confermare
 
+## Aggiornamento 2026-06-07 - Mobile / Giornata Operativa Unificata
+
+- Step chiuso localmente, da controllare: `N.mobile.day.unified-ops.1`.
+- Aggiunta `/admin/mobile/day` come quadro unico da telefono per prenotazioni ed eventi/feste della data scelta.
+- Aggiunta `/api/admin/mobile/day`, tenant-safe e fail-closed: `restaurant_id` resta server-side, il client passa solo la data.
+- Il quadro aggrega area, orario, persone, stato, tavolo/menu e prima cosa da sistemare.
+- La vista non salva, non crea, non conferma, non assegna tavoli e non invia messaggi.
+- Nora Mobile puo aprire `Giornata` e ricevere un handoff operativo per organizzare sala e accoglienza usando dati reali.
+- Regola di continuita: quando il ristoratore chiede "domani ho feste/prenotazioni, come le metto?", la risposta mobile corretta parte da `Giornata`, non da moduli separati.
+
 ## Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
 
 - Stato: chiuso e pushato.

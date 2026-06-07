@@ -37,6 +37,13 @@ const mobileNavItems: MobileNavItem[] = [
     icon: Bot,
   },
   {
+    label: "Giornata",
+    href: "/admin/mobile/day",
+    short: "Gi",
+    description: "Prenotazioni e feste per data",
+    icon: CalendarDays,
+  },
+  {
     label: "Oggi",
     href: "/admin/mobile/today",
     short: "Og",
@@ -161,7 +168,7 @@ export function MobileQuickNav({ tone = "light" }: { tone?: "light" | "dark" }) 
             Hub
           </Link>
 
-          {mobileNavItems.slice(0, 5).map((item) => {
+          {mobileNavItems.slice(0, 6).map((item) => {
             const active = isActive(pathname, item.href);
 
             return (

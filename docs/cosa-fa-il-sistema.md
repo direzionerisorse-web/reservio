@@ -61,6 +61,7 @@ Cosa puo chiedere a Nora:
 La gestione prenotazioni serve a controllare richieste, tavoli, clienti, orari e note operative.
 
 Cosa puo fare il ristoratore:
+- da telefono, aprire `Giornata` per vedere nella stessa vista prenotazioni ed eventi/feste di una data;
 - vedere prenotazioni del giorno;
 - da telefono, aprire la vista `Oggi` mobile con prenotazioni, coperti, conferme mancanti, tavoli da assegnare e lista attesa;
 - da telefono, scegliere oggi, domani o una data specifica;
@@ -80,6 +81,8 @@ Cosa puo fare il ristoratore:
 - usare link cliente per gestione o aggiornamenti quando disponibili.
 
 Cosa puo chiedere a Nora:
+- "Nora, apri Giornata da telefono";
+- "Nora, organizziamo domani tra prenotazioni e feste";
 - "Nora, che prenotazioni ho stasera?";
 - "Nora, riassumimi le note importanti di oggi";
 - "Nora, portami sulle prenotazioni di oggi";
@@ -95,6 +98,7 @@ Cosa puo chiedere a Nora:
 
 Regole importanti:
 - Nora non deve confermare al cliente se il sistema non ha salvato davvero;
+- la vista mobile `Giornata` legge insieme prenotazioni ed eventi per data, ma non salva modifiche;
 - la vista mobile `Oggi` puo registrare l'arrivo solo con conferma del ristoratore e scrive solo l'orario di check-in;
 - la vista mobile `Oggi` non crea clienti, non assegna tavoli, non cambia stato e non invia messaggi da sola;
 - le modifiche importanti richiedono controllo;
@@ -981,6 +985,7 @@ ogni funzione operativa deve essere collegata al ristorante giusto.
 La navigazione mobile aiuta il ristoratore a muoversi tra le superfici da telefono senza usare una sidebar desktop compressa.
 
 Cosa puo fare:
+- aprire `Giornata`, che mette insieme prenotazioni e feste della data scelta con aree, orari e persone;
 - passare da Nora a Oggi, Tavoli, Sala live, Eventi, HACCP, Servizio e Richiami;
 - usare azioni Nora in Nora Mobile per nuova prenotazione, nuovo evento, arrivo cliente, priorita servizio, segnale tavolo, briefing, messaggio cliente e nota servizio;
 - compilare da Nora Mobile una bozza guidata di nuova prenotazione con nome, telefono, data, coperti, area reale del ristorante, orario disponibile, preferenze e note;
@@ -999,6 +1004,7 @@ Cosa puo fare:
 
 Regole importanti:
 - la navigazione mobile non salva nulla e non modifica dati;
+- `Giornata` e una vista operativa di lettura: organizza e collega, ma non crea ne modifica prenotazioni, eventi o messaggi;
 - Mobile Hub, menu mobile e Nora Mobile non devono ripetere la stessa lista nello stesso modo: Hub serve a entrare, il menu serve a spostarsi, Nora serve a lavorare;
 - nuova prenotazione da Nora Mobile usa aree e orari reali, ma resta una bozza: non crea prenotazioni, clienti o messaggi;
 - nuovo evento da Nora Mobile e una bozza locale: non crea richieste evento, preventivi, clienti o messaggi;
