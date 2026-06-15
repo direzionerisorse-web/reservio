@@ -613,6 +613,8 @@ Continuita conversazionale:
 - risposte brevi del ristoratore come `ok`, `fallo`, `piu semplice`, `versione cliente` o `continua` devono restare agganciate al tema appena aperto;
 - reset e pulizia della conversazione azzerano anche il filo mobile;
 - il contesto `mobile_nora` e una sorgente reale del runtime, non deve essere trattato come `unknown`.
+- il runtime server puo salvare una traccia breve dei turni recenti utili in `ops_memory_items`, sempre filtrata per ristorante attivo, per riprendere il filo dopo refresh o riapertura PWA;
+- questa traccia non e una regola stabile del locale e Nora non deve dichiararla come salvataggio al ristoratore.
 
 Non deve avere scorciatoie non autorizzate.
 

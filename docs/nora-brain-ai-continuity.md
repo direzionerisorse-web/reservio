@@ -60,6 +60,20 @@
 - Nessun salvataggio DB, nessun provider, nessuna action sensibile.
 - Regola di continuita: la chat mobile deve alimentare gli stessi meccanismi di continuita del widget desktop; altrimenti Nora perde il filo su risposte brevi e correzioni.
 
+## Aggiornamento 2026-06-15 - Nora / Memoria Turni Recenti Server
+
+- Step chiuso localmente, da controllare: `N.nora.server-recent-turn-memory.1`.
+- Aggiunto writer server soft-fail per turni recenti Nora: `assistant_nora_conversation_turn_memory.ts`.
+- Nuovo kind memoria: `nora_recent_conversation_turn`, salvato in `ops_memory_items` con job sorgente in `ops_memory_jobs`.
+- Il salvataggio richiede sempre `restaurant_id`; senza ristorante attivo o Supabase configurato resta spento.
+- Vengono salvati solo turni con segnali operativi: ultimo messaggio, prima traccia della risposta, dominio, contesto UI compatto, recent turn e snapshot operativo quando disponibili.
+- Il reader `assistant_memory_context.ts` include questi turni nella continuita e li ranka come traccia recente, non come regola stabile.
+- Nora non deve dichiarare al ristoratore che questo filo e stato salvato: serve solo a non perdere il contesto tra una domanda e l'altra.
+
+Regola:
+
+- La memoria recente di conversazione pesa quando l'utente continua con frasi brevi, conferme, correzioni o richieste di semplificazione; non deve bloccare un cambio dominio chiaro.
+
 ## Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
 
 - Stato: chiuso e pushato.

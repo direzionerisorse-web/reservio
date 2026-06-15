@@ -66,6 +66,21 @@ Prossimo step prudente:
 
 - fare una seconda passata sulla memoria Nora desktop/server: persistenza reale dei turni conversazionali, ranking recall per app/moduli, e test regression su domande brevi consecutive.
 
+### Aggiornamento 2026-06-15 - Nora / Memoria Turni Recenti Server
+
+- Step chiuso localmente, da controllare: `N.nora.server-recent-turn-memory.1`.
+- Nuovo helper: `app/api/assistant_v7/assistant_nora_conversation_turn_memory.ts`.
+- Nuovo kind memoria: `nora_recent_conversation_turn`.
+- Nuova migration: `supabase/migrations/20260615120000_ops_memory_nora_recent_turn_kind.sql`.
+- A fine risposta ragionata Nora prova a salvare un turno recente solo se ha segnali operativi utili.
+- Il salvataggio passa da `ops_memory_jobs` e poi da `ops_memory_items`, con `restaurant_id` obbligatorio, dedup e soft-fail.
+- `assistant_memory_context.ts` include il nuovo kind nella memoria di continuita e lo ranka come traccia recente di conversazione.
+- Questa memoria serve a riprendere il filo dopo refresh/PWA/server restart; non va presentata al ristoratore come regola salvata.
+
+Prossimo step prudente:
+
+- estendere la stessa disciplina ai rami deterministici principali che escono prima del modello, poi aggiungere casi regression su conferme brevi, correzioni e cambio dominio netto.
+
 - Step chiuso e pushato: `N.mobile.phone-calls.review-actions.1`.
 - Commit finale reale: `8ba82f6 feat(mobile): confirm phone call review actions`.
 - La vista mobile `Richiami` sostituisce prompt/confirm nativi con pannello mobile di conferma.

@@ -404,6 +404,7 @@ const PERSISTENT_OPERATIONAL_MEMORY_KINDS = [
   "shift_closed",
   "debrief",
   "nora_persistent_operational_decision",
+  "nora_recent_conversation_turn",
   "nora_style_preference",
   "nora_local_preference",
   "nora_procedure_preference",
@@ -531,6 +532,8 @@ export function normalizeMemoryKindLabel(kind?: string | null) {
       return "Evento";
     case "nora_persistent_operational_decision":
       return "Decisione Nora";
+    case "nora_recent_conversation_turn":
+      return "Filo Nora";
     case "nora_style_preference":
       return "Stile Nora";
     case "nora_local_preference":
@@ -610,6 +613,7 @@ function isContinuityMemoryKind(kind?: string | null) {
     normalized === "haccp_followup" ||
     normalized === "nora_operational_reminder" ||
     normalized === "nora_persistent_operational_decision" ||
+    normalized === "nora_recent_conversation_turn" ||
     isNoraCorrectionMemoryKind(normalized)
   );
 }
@@ -831,6 +835,11 @@ function memoryRecallScore(args: {
   if (kind === "nora_persistent_operational_decision") {
     score += 24;
     reasons.push("persistent_decision");
+  }
+
+  if (kind === "nora_recent_conversation_turn") {
+    score += 20;
+    reasons.push("recent_conversation_turn");
   }
 
   if (["handover_note", "briefing", "staff_service_order_v2", "nora_operational_reminder"].includes(kind)) {

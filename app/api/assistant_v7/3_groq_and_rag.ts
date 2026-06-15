@@ -210,6 +210,9 @@ import {
   writeLocalOperationalMemory,
 } from "./assistant_local_operational_memory";
 import {
+  writeNoraRecentConversationTurnMemorySoft,
+} from "./assistant_nora_conversation_turn_memory";
+import {
   type AreaFromDB,
   buildReservationHardeningAnswer,
   cleanReservationMergePatch,
@@ -4937,6 +4940,23 @@ export async function processUserMessageWithGroqBrain(
         })
       : activeTaskState,
   });
+
+  const recentConversationTurnMemoryWrite =
+    await writeNoraRecentConversationTurnMemorySoft({
+      restaurantId,
+      sessionId,
+      userMessage: normalizedUserMessage,
+      assistantAnswer: reply.answer,
+      uiContext,
+      recentTurn: effectiveClientRecentTurn,
+      snapshot: effectiveClientOperationalSnapshot,
+    });
+  meta.noraRecentConversationTurnMemoryAttempted =
+    recentConversationTurnMemoryWrite.attempted;
+  meta.noraRecentConversationTurnMemorySaved =
+    recentConversationTurnMemoryWrite.saved;
+  meta.noraRecentConversationTurnMemoryReason =
+    recentConversationTurnMemoryWrite.reason;
 
   await safeLogInteraction(
     normalizedUserMessage,

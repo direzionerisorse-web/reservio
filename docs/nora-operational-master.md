@@ -127,6 +127,25 @@ Regola:
 
 - La memoria di Nora non deve dipendere solo dallo stato volatile server-side. Le superfici chat devono passare un filo conversazionale breve e tenant-safe, cosi una richiesta corta come "ok", "fallo", "piu semplice", "versione cliente" o "continua" resta agganciata al lavoro appena aperto.
 
+## Aggiornamento 2026-06-15 - Nora / Memoria Turni Recenti Server
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.server-recent-turn-memory.1`.
+
+Risultato:
+
+- Aggiunto helper server `assistant_nora_conversation_turn_memory.ts`.
+- Nora salva in `ops_memory_items` solo turni recenti con segnali operativi utili, usando il nuovo kind `nora_recent_conversation_turn`.
+- Il salvataggio e tenant-safe: `restaurant_id` e obbligatorio server-side, `session_id` resta solo evidenza del filo, nessun dato cliente viene usato per azioni esterne.
+- Ogni turno crea prima un job in `ops_memory_jobs`, poi un item deduplicato per ristorante, sessione, dominio, ora e messaggio.
+- Il reader memoria include `nora_recent_conversation_turn` nella continuita operativa e lo pesa nel ranking recall per dominio.
+- La memoria turno serve a riprendere il filo dopo refresh, PWA riaperta o restart server; non e una regola stabile del locale e Nora non deve dire al ristoratore che l'ha salvata.
+- Aggiunta migration `20260615120000_ops_memory_nora_recent_turn_kind.sql` per estendere il constraint dei kind memoria.
+
+Regola:
+
+- Nora puo usare i turni recenti come memoria breve persistente, ma deve considerarli tracce di lavoro aperto, non verita definitive. Se il messaggio corrente cambia davvero dominio, vince il messaggio corrente; se e breve o di conferma, il filo recente aiuta a non ricominciare da capo.
+
 ## Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
 
 - Stato: chiuso e pushato.
