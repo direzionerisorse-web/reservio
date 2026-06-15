@@ -606,6 +606,14 @@ Deve essere una scorciatoia intelligente per:
 
 Nora Mobile deve usare le stesse regole del sistema principale.
 
+Continuita conversazionale:
+
+- Nora Mobile deve inviare al runtime assistant una sessione stabile e un filo conversazionale breve;
+- il filo contiene ultimo messaggio, risposta Nora, intento, priorita e prossima mossa quando disponibili;
+- risposte brevi del ristoratore come `ok`, `fallo`, `piu semplice`, `versione cliente` o `continua` devono restare agganciate al tema appena aperto;
+- reset e pulizia della conversazione azzerano anche il filo mobile;
+- il contesto `mobile_nora` e una sorgente reale del runtime, non deve essere trattato come `unknown`.
+
 Non deve avere scorciatoie non autorizzate.
 
 Non deve mostrare dati tecnici al ristoratore.

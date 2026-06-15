@@ -22,6 +22,8 @@ import { useActiveRestaurantDisplayName } from "../_components/useActiveRestaura
 import { useNoraMobileVoiceRuntime } from "./useNoraMobileVoiceRuntime";
 
 const VOICE_OUTPUT_STORAGE_KEY = "wepax:nora-mobile-voice-output";
+const NORA_MOBILE_SESSION_ID_KEY = "wepax:nora-mobile:session-id:v1";
+const NORA_MOBILE_THREAD_STATE_KEY = "wepax:nora-mobile:thread-state:v1";
 
 const quickReplies = [
   "Fammi un briefing per il servizio",
@@ -235,11 +237,52 @@ type EventDraftOptionsResponse = {
 };
 
 type AssistantResponseMeta = Record<string, unknown> & {
+  parsedIntent?: string;
   flowSuggested?: {
     type?: string;
     step?: number;
     data?: Record<string, unknown>;
   };
+};
+
+type AssistantRecentTurn = {
+  lastUserMessage?: string;
+  lastAssistantLead?: string;
+  lastModuleKey?: string;
+  lastPageKey?: string;
+  currentIntent?: string;
+  currentPriority?: string;
+  lastMicroGoal?: string;
+  lastRecommendedNextStep?: string;
+  updatedAt?: number;
+};
+
+type AssistantOperationalSnapshot = {
+  flowType?: string;
+  agendaKind?: string;
+  agendaTopic?: string;
+  taskKind?: string;
+  taskDomain?: string;
+  motionState?: string;
+  motionTurns?: number;
+  currentStep?: string;
+  nextUsefulAction?: string;
+  primaryPendingQuestion?: string;
+  protectedDomains?: string[];
+  constraintLabels?: string[];
+  timeframe?: string;
+  serviceMoment?: string;
+  reservationFocus?: string;
+  department?: string;
+  setupScope?: string;
+  riskLabel?: string;
+  updatedAt?: number;
+};
+
+type AssistantThreadState = {
+  flowSuggested?: AssistantResponseMeta["flowSuggested"];
+  recentTurn?: AssistantRecentTurn;
+  operationalSnapshot?: AssistantOperationalSnapshot;
 };
 
 type AssistantApiResponse = {
@@ -301,6 +344,275 @@ function getAssistantResponseNavigateTo(data: AssistantApiResponse) {
     typeof data?.reply?.navigateTo === "string" ? data.reply.navigateTo : "";
 
   return direct || reply || "";
+}
+
+function getAssistantResponseMeta(data: AssistantApiResponse) {
+  const direct =
+    data?.meta && typeof data.meta === "object" && !Array.isArray(data.meta)
+      ? data.meta
+      : null;
+  const reply =
+    data?.reply?.meta &&
+    typeof data.reply.meta === "object" &&
+    !Array.isArray(data.reply.meta)
+      ? data.reply.meta
+      : null;
+
+  return direct || reply || null;
+}
+
+function compactThreadCarryText(input: unknown, max = 220) {
+  return String(input || "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function safeThreadStateStorageKey(restaurantId: string) {
+  const rid = String(restaurantId || "").trim() || "no_restaurant";
+  return `${NORA_MOBILE_THREAD_STATE_KEY}:${rid}`;
+}
+
+function getOrCreateNoraMobileSessionId() {
+  try {
+    const existing = window.sessionStorage
+      .getItem(NORA_MOBILE_SESSION_ID_KEY)
+      ?.trim();
+    if (existing) return existing.slice(0, 180);
+
+    const next = `nora_mobile_${generateId()}`;
+    window.sessionStorage.setItem(NORA_MOBILE_SESSION_ID_KEY, next);
+    return next;
+  } catch {
+    return `nora_mobile_${generateId()}`;
+  }
+}
+
+function readStoredNoraMobileThreadState(
+  restaurantId: string,
+): AssistantThreadState {
+  try {
+    const raw = window.sessionStorage.getItem(
+      safeThreadStateStorageKey(restaurantId),
+    );
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as AssistantThreadState;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function persistNoraMobileThreadState(
+  restaurantId: string,
+  state: AssistantThreadState,
+) {
+  try {
+    window.sessionStorage.setItem(
+      safeThreadStateStorageKey(restaurantId),
+      JSON.stringify(state),
+    );
+  } catch {
+    //
+  }
+}
+
+function clearNoraMobileThreadState(restaurantId: string) {
+  try {
+    window.sessionStorage.removeItem(safeThreadStateStorageKey(restaurantId));
+  } catch {
+    //
+  }
+}
+
+function readAssistantIntentLabel(meta?: AssistantResponseMeta | null) {
+  const parsedIntent = compactThreadCarryText(meta?.parsedIntent, 80);
+  if (parsedIntent) return parsedIntent.replace(/[_-]+/g, " ");
+
+  const flowType = compactThreadCarryText(meta?.flowSuggested?.type, 80);
+  if (flowType) return flowType.replace(/[_-]+/g, " ");
+
+  const intent =
+    meta?.intent && typeof meta.intent === "object"
+      ? (meta.intent as Record<string, unknown>)
+      : null;
+  const intentType = compactThreadCarryText(intent?.type, 80);
+  return intentType ? intentType.replace(/[_-]+/g, " ") : "";
+}
+
+function buildMobileRecentTurn(args: {
+  userMessage: string;
+  assistantMessage: string;
+  meta?: AssistantResponseMeta | null;
+  previousTurn?: AssistantRecentTurn | null;
+}): AssistantRecentTurn {
+  const intentLabel =
+    readAssistantIntentLabel(args.meta) ||
+    compactThreadCarryText(args.previousTurn?.currentIntent, 80);
+  const assistantLead =
+    compactThreadCarryText(args.assistantMessage.split("\n")[0], 220) ||
+    compactThreadCarryText(args.assistantMessage, 220);
+
+  return {
+    lastUserMessage: compactThreadCarryText(args.userMessage, 320),
+    lastAssistantLead: assistantLead,
+    lastModuleKey: "mobile",
+    lastPageKey: "mobile_nora",
+    currentIntent: intentLabel,
+    currentPriority:
+      intentLabel || compactThreadCarryText(args.previousTurn?.currentPriority, 160),
+    lastMicroGoal: compactThreadCarryText(args.userMessage, 180),
+    lastRecommendedNextStep:
+      assistantLead ||
+      compactThreadCarryText(args.previousTurn?.lastRecommendedNextStep, 220),
+    updatedAt: Date.now(),
+  };
+}
+
+function textFromObjectField(
+  source: Record<string, unknown> | null,
+  key: string,
+  max = 220,
+) {
+  return compactThreadCarryText(source?.[key], max);
+}
+
+function listFromUnknown(input: unknown, limit = 4, max = 120) {
+  return Array.isArray(input)
+    ? input
+        .map((item) => compactThreadCarryText(item, max))
+        .filter(Boolean)
+        .slice(0, limit)
+    : [];
+}
+
+function buildMobileOperationalSnapshot(args: {
+  meta?: AssistantResponseMeta | null;
+  previousSnapshot?: AssistantOperationalSnapshot | null;
+}): AssistantOperationalSnapshot | undefined {
+  const flowSuggested =
+    args.meta?.flowSuggested && typeof args.meta.flowSuggested === "object"
+      ? args.meta.flowSuggested
+      : null;
+  const flowData =
+    flowSuggested?.data && typeof flowSuggested.data === "object"
+      ? flowSuggested.data
+      : null;
+  const taskAgenda =
+    flowData?.taskAgenda && typeof flowData.taskAgenda === "object"
+      ? (flowData.taskAgenda as Record<string, unknown>)
+      : null;
+  const taskState =
+    flowData?.taskState && typeof flowData.taskState === "object"
+      ? (flowData.taskState as Record<string, unknown>)
+      : null;
+  const entityRef =
+    taskState?.entityRef && typeof taskState.entityRef === "object"
+      ? (taskState.entityRef as Record<string, unknown>)
+      : null;
+  const nextUsefulAction =
+    taskState?.nextUsefulAction && typeof taskState.nextUsefulAction === "object"
+      ? (taskState.nextUsefulAction as Record<string, unknown>)
+      : null;
+  const firstPendingQuestion =
+    Array.isArray(taskState?.pendingQuestions) &&
+    taskState.pendingQuestions.length > 0 &&
+    typeof taskState.pendingQuestions[0] === "object"
+      ? (taskState.pendingQuestions[0] as Record<string, unknown>)
+      : null;
+  const antiCollisionHints =
+    taskState?.antiCollisionHints &&
+    typeof taskState.antiCollisionHints === "object"
+      ? (taskState.antiCollisionHints as Record<string, unknown>)
+      : null;
+  const collectedFacts =
+    taskState?.collectedFacts && typeof taskState.collectedFacts === "object"
+      ? (taskState.collectedFacts as Record<string, unknown>)
+      : null;
+  const previous = args.previousSnapshot || null;
+
+  const taskKind = textFromObjectField(taskState, "taskKind", 80);
+  const taskDomain = textFromObjectField(taskState, "domain", 80);
+  const currentStep = textFromObjectField(taskState, "currentStep", 120);
+  const nextUsefulActionLabel =
+    textFromObjectField(nextUsefulAction, "label", 220) ||
+    compactThreadCarryText(previous?.nextUsefulAction, 220);
+  const primaryPendingQuestion =
+    textFromObjectField(firstPendingQuestion, "question", 220) ||
+    compactThreadCarryText(previous?.primaryPendingQuestion, 220);
+  const sameTask =
+    previous &&
+    taskKind &&
+    taskDomain &&
+    taskKind === compactThreadCarryText(previous.taskKind, 80) &&
+    taskDomain === compactThreadCarryText(previous.taskDomain, 80);
+  const previousMotionTurns =
+    typeof previous?.motionTurns === "number" &&
+    Number.isFinite(previous.motionTurns)
+      ? Math.max(0, previous.motionTurns)
+      : 0;
+  const motionTurns =
+    sameTask &&
+    currentStep === compactThreadCarryText(previous?.currentStep, 120) &&
+    primaryPendingQuestion ===
+      compactThreadCarryText(previous?.primaryPendingQuestion, 220)
+      ? previousMotionTurns + 1
+      : 0;
+
+  const snapshot: AssistantOperationalSnapshot = {
+    flowType: compactThreadCarryText(flowSuggested?.type, 80),
+    agendaKind: textFromObjectField(taskAgenda, "kind", 80),
+    agendaTopic: textFromObjectField(taskAgenda, "topic", 80),
+    taskKind,
+    taskDomain,
+    motionState: !previous ? "fresh" : sameTask ? "holding" : "shifted",
+    motionTurns,
+    currentStep,
+    nextUsefulAction: nextUsefulActionLabel,
+    primaryPendingQuestion,
+    protectedDomains: listFromUnknown(antiCollisionHints?.protectedDomains, 4, 80),
+    constraintLabels: Array.isArray(taskState?.constraints)
+      ? taskState.constraints
+          .map((item) =>
+            item && typeof item === "object"
+              ? compactThreadCarryText(
+                  (item as Record<string, unknown>).value,
+                  160,
+                )
+              : "",
+          )
+          .filter(Boolean)
+          .slice(0, 3)
+      : [],
+    timeframe:
+      textFromObjectField(taskAgenda, "timeframe", 40) ||
+      textFromObjectField(entityRef, "timeframe", 40) ||
+      compactThreadCarryText(previous?.timeframe, 40),
+    serviceMoment:
+      textFromObjectField(taskAgenda, "serviceMoment", 40) ||
+      textFromObjectField(entityRef, "serviceMoment", 40) ||
+      compactThreadCarryText(previous?.serviceMoment, 40),
+    reservationFocus:
+      textFromObjectField(entityRef, "reservationFocus", 60) ||
+      compactThreadCarryText(previous?.reservationFocus, 60),
+    department:
+      textFromObjectField(entityRef, "department", 60) ||
+      compactThreadCarryText(previous?.department, 60),
+    setupScope:
+      textFromObjectField(collectedFacts, "setupScope", 60) ||
+      compactThreadCarryText(previous?.setupScope, 60),
+    riskLabel:
+      textFromObjectField(collectedFacts, "riskLabel", 180) ||
+      compactThreadCarryText(previous?.riskLabel, 180),
+    updatedAt: Date.now(),
+  };
+
+  const hasSignal = Object.entries(snapshot).some(([key, value]) => {
+    if (key === "updatedAt" || key === "motionTurns") return false;
+    if (Array.isArray(value)) return value.length > 0;
+    return Boolean(String(value || "").trim());
+  });
+
+  return hasSignal ? snapshot : previous || undefined;
 }
 
 function readNavigateTarget(action: unknown) {
@@ -719,6 +1031,8 @@ export default function AdminMobileNoraPage() {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const inputOriginRef = useRef<InputOrigin>("text");
   const initialPromptAppliedRef = useRef(false);
+  const sessionIdRef = useRef("");
+  const threadStateRef = useRef<AssistantThreadState>({});
 
   const restaurantStoreSnapshot = useRestaurantStore((state: unknown) =>
     pickStoreSnapshot(state),
@@ -750,6 +1064,12 @@ export default function AdminMobileNoraPage() {
       ""
     );
   }, [restaurantStoreSnapshot.id]);
+
+  useEffect(() => {
+    if (!restaurantId) return;
+    sessionIdRef.current = getOrCreateNoraMobileSessionId();
+    threadStateRef.current = readStoredNoraMobileThreadState(restaurantId);
+  }, [restaurantId]);
 
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -1011,6 +1331,8 @@ export default function AdminMobileNoraPage() {
   }, []);
 
   const resetConversation = useCallback(() => {
+    threadStateRef.current = {};
+    if (restaurantId) clearNoraMobileThreadState(restaurantId);
     setMessages([
       {
         id: "welcome",
@@ -1027,9 +1349,11 @@ export default function AdminMobileNoraPage() {
     setEventDraftOpen(false);
     inputOriginRef.current = "text";
     focusInput();
-  }, [focusInput, restaurantDisplayName]);
+  }, [focusInput, restaurantDisplayName, restaurantId]);
 
   const clearConversation = useCallback(() => {
+    threadStateRef.current = {};
+    if (restaurantId) clearNoraMobileThreadState(restaurantId);
     setMessages([]);
     setInput("");
     setUiMessage("Conversazione pulita. Scrivi a Nora quando vuoi.");
@@ -1039,7 +1363,7 @@ export default function AdminMobileNoraPage() {
     setEventDraftOpen(false);
     inputOriginRef.current = "text";
     focusInput();
-  }, [focusInput]);
+  }, [focusInput, restaurantId]);
 
   const handleVoiceTranscript = useCallback(
     (text: string) => {
@@ -1189,6 +1513,13 @@ export default function AdminMobileNoraPage() {
       setInput("");
 
       try {
+        const sessionId =
+          sessionIdRef.current || getOrCreateNoraMobileSessionId();
+        sessionIdRef.current = sessionId;
+        if (!threadStateRef.current.recentTurn) {
+          threadStateRef.current = readStoredNoraMobileThreadState(restaurantId);
+        }
+
         const context = {
           pathname: "/admin/mobile/nora",
           pageKey: "mobile_nora",
@@ -1203,11 +1534,13 @@ export default function AdminMobileNoraPage() {
             "Content-Type": "application/json",
             "x-restaurant-id": restaurantId,
             "x-tenant-id": restaurantId,
+            "x-session-id": sessionId,
           },
           body: JSON.stringify({
             message: trimmed,
             restaurantId,
             tenantId: restaurantId,
+            sessionId,
             context,
             options: {
               autoCreateReservations:
@@ -1216,6 +1549,8 @@ export default function AdminMobileNoraPage() {
               includeOperationalContext: true,
               restaurantId,
               tenantId: restaurantId,
+              sessionId,
+              clientThreadState: threadStateRef.current,
             },
           }),
         });
@@ -1235,6 +1570,26 @@ export default function AdminMobileNoraPage() {
         const answer =
           getAssistantResponseAnswer(data) ||
           "Ho ricevuto la richiesta, ma non ho una risposta completa. Riprova tra pochi secondi.";
+        const responseMeta = getAssistantResponseMeta(data);
+
+        threadStateRef.current = {
+          flowSuggested:
+            responseMeta?.flowSuggested &&
+            typeof responseMeta.flowSuggested === "object"
+              ? responseMeta.flowSuggested
+              : undefined,
+          recentTurn: buildMobileRecentTurn({
+            userMessage: trimmed,
+            assistantMessage: answer,
+            meta: responseMeta,
+            previousTurn: threadStateRef.current.recentTurn,
+          }),
+          operationalSnapshot: buildMobileOperationalSnapshot({
+            meta: responseMeta,
+            previousSnapshot: threadStateRef.current.operationalSnapshot,
+          }),
+        };
+        persistNoraMobileThreadState(restaurantId, threadStateRef.current);
 
         appendAssistantMessage(answer);
 

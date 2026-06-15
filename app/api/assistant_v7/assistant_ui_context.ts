@@ -11,7 +11,8 @@ export function sanitizeUiContext(
     sourceRaw === "widget" ||
     sourceRaw === "docs" ||
     sourceRaw === "sidebar" ||
-    sourceRaw === "cockpit"
+    sourceRaw === "cockpit" ||
+    sourceRaw === "mobile_nora"
       ? sourceRaw
       : "unknown";
 

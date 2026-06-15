@@ -108,6 +108,25 @@ Regola:
 
 - Nora Mobile puo raccogliere una richiesta evento con dati reali del ristorante, ma finche manca un writer mobile confermato deve restare bozza locale e preparazione della prossima mossa. Non deve chiamare questa azione "evento creato" o "preventivo salvato".
 
+## Aggiornamento 2026-06-15 - Nora / Continuita Conversazionale Mobile
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.mobile-thread-continuity.1`.
+
+Risultato:
+
+- Il contesto `mobile_nora` ora e riconosciuto dal runtime assistant invece di essere degradato a `unknown`.
+- Nora Mobile mantiene un `sessionId` stabile per la sessione browser/PWA.
+- Nora Mobile invia a `/api/assistant_v7` `clientThreadState`, come gia fa il widget desktop.
+- Lo stato inviato contiene ultimo messaggio utente, prima riga utile della risposta Nora, intento corrente, priorita, prossima mossa e snapshot operativo quando presente.
+- Il backend puo quindi usare la continuita gia esistente in `4_operations.ts`, `assistant_conversation_continuity.ts`, `assistant_local_operational_memory.ts` e task state anche da telefono.
+- Reset e pulizia conversazione azzerano anche lo stato thread mobile.
+- Nessun DB/schema, nessun provider nuovo, nessun salvataggio operativo e nessuna action sensibile aggiunta.
+
+Regola:
+
+- La memoria di Nora non deve dipendere solo dallo stato volatile server-side. Le superfici chat devono passare un filo conversazionale breve e tenant-safe, cosi una richiesta corta come "ok", "fallo", "piu semplice", "versione cliente" o "continua" resta agganciata al lavoro appena aperto.
+
 ## Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
 
 - Stato: chiuso e pushato.

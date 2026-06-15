@@ -52,6 +52,20 @@ Prossimo step prudente:
 
 - decidere se costruire un writer mobile confermato per registrare davvero la richiesta evento, oppure rifinire prima il percorso desktop Eventi per ridurre le schermate scollegate.
 
+### Aggiornamento 2026-06-15 - Nora / Continuita Conversazionale Mobile
+
+- Step chiuso localmente, da controllare: `N.nora.mobile-thread-continuity.1`.
+- Il tipo sorgente `mobile_nora` e ora accettato da `assistant_nora_prompt.ts`, `assistant_ui_context.ts`, `route.ts` e `4_operations.ts`.
+- Nora Mobile mantiene un `sessionId` stabile nella sessione PWA.
+- Nora Mobile legge/scrive un `clientThreadState` in `sessionStorage` per ristorante e lo invia a `/api/assistant_v7`.
+- Il thread state mobile contiene ultimo turno, intento, priorita, micro-obiettivo, prossima mossa e snapshot operativo derivato dalla meta assistant.
+- Reset e pulizia chat mobile cancellano anche lo stato thread.
+- Nessun DB/schema, nessun provider, nessuna action sensibile.
+
+Prossimo step prudente:
+
+- fare una seconda passata sulla memoria Nora desktop/server: persistenza reale dei turni conversazionali, ranking recall per app/moduli, e test regression su domande brevi consecutive.
+
 - Step chiuso e pushato: `N.mobile.phone-calls.review-actions.1`.
 - Commit finale reale: `8ba82f6 feat(mobile): confirm phone call review actions`.
 - La vista mobile `Richiami` sostituisce prompt/confirm nativi con pannello mobile di conferma.

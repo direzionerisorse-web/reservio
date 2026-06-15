@@ -20,6 +20,7 @@ Cosa puo fare:
 - restare sul tema operativo chiesto, senza scivolare su spiegazioni generiche;
 - dare piu peso alle memorie piu vicine alla richiesta del momento;
 - riconoscere una correzione sulla risposta appena data, scusarsi in modo breve e ripartire dal lavoro giusto;
+- da Nora Mobile, mantenere il filo della conversazione corrente usando sessione e stato thread del telefono, cosi risposte brevi come "ok", "fallo", "piu semplice" o "versione cliente" restano collegate al lavoro appena aperto;
 - evitare risposte da chatbot quando una memoria o correzione e attiva: meno formule generiche, piu prossima mossa pratica;
 - usare una memoria come regola solo quando e chiara e affidabile; se e vecchia, ambigua o in conflitto, Nora deve chiedere conferma;
 - usare le preferenze del locale come guida, senza trasformarle in regole assolute quando servono dati o conferme.
@@ -31,6 +32,7 @@ Regole importanti:
 - Nora non crea, collega, invia o notifica solo perche ha dato un suggerimento proattivo;
 - prezzi, allergeni, disponibilita, invii esterni, norme, pagamenti e dati sensibili restano da confermare o da trattare con fonti governate;
 - una correzione ambigua vale per la conversazione, non come regola definitiva del locale.
+- cancellare o resettare la conversazione mobile azzera anche il filo operativo corrente.
 
 ## Pagina pubblica del locale
 

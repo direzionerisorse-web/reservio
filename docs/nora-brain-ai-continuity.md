@@ -50,6 +50,16 @@
 - La bozza resta locale: non crea richiesta evento, preventivo, cliente o messaggio e non invia nulla.
 - Regola di continuita: su mobile, nuova richiesta evento deve usare opzioni vere del tenant o dichiarare cosa manca; mai minuti liberi, menu finti o salvataggi impliciti.
 
+## Aggiornamento 2026-06-15 - Nora / Continuita Conversazionale Mobile
+
+- Step chiuso localmente, da controllare: `N.nora.mobile-thread-continuity.1`.
+- Il runtime assistant riconosce `mobile_nora` come sorgente reale del contesto, non piu `unknown`.
+- Nora Mobile genera e riusa un `sessionId` stabile nella sessione PWA.
+- Nora Mobile invia `clientThreadState` a `/api/assistant_v7`: ultimo turno, intento corrente, priorita, prossima mossa e snapshot operativo.
+- Reset e pulizia conversazione cancellano anche il thread state mobile.
+- Nessun salvataggio DB, nessun provider, nessuna action sensibile.
+- Regola di continuita: la chat mobile deve alimentare gli stessi meccanismi di continuita del widget desktop; altrimenti Nora perde il filo su risposte brevi e correzioni.
+
 ## Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
 
 - Stato: chiuso e pushato.

@@ -17,7 +17,13 @@ type AssistantUiContext = {
   pathname: string;
   pageKey: string;
   moduleKey: string;
-  source: "widget" | "docs" | "sidebar" | "cockpit" | "unknown";
+  source:
+    | "widget"
+    | "docs"
+    | "sidebar"
+    | "cockpit"
+    | "mobile_nora"
+    | "unknown";
   inputMode: "text" | "voice";
   doc?: {
     id?: string | number;
@@ -276,7 +282,8 @@ function sanitizeUiContext(input: any): AssistantUiContext | null {
     sourceRaw === "widget" ||
     sourceRaw === "docs" ||
     sourceRaw === "sidebar" ||
-    sourceRaw === "cockpit"
+    sourceRaw === "cockpit" ||
+    sourceRaw === "mobile_nora"
       ? sourceRaw
       : "unknown";
 

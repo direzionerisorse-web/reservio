@@ -30,7 +30,13 @@ export type AssistantUiContext = {
   pathname: string;
   pageKey: string;
   moduleKey: string;
-  source: "widget" | "docs" | "sidebar" | "cockpit" | "unknown";
+  source:
+    | "widget"
+    | "docs"
+    | "sidebar"
+    | "cockpit"
+    | "mobile_nora"
+    | "unknown";
   inputMode: "text" | "voice";
   doc?: {
     id?: string | number;
