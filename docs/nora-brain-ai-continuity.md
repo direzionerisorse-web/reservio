@@ -74,6 +74,18 @@ Regola:
 
 - La memoria recente di conversazione pesa quando l'utente continua con frasi brevi, conferme, correzioni o richieste di semplificazione; non deve bloccare un cambio dominio chiaro.
 
+## Aggiornamento 2026-06-15 - Nora / Memoria Turni Deterministici
+
+- Step chiuso localmente, da controllare: `N.nora.deterministic-turn-memory.1`.
+- `3_groq_and_rag.ts` usa un helper interno per scrivere memoria breve anche sui rami deterministici principali che escono prima della risposta LLM.
+- La memoria conserva lo stesso perimetro dello step server precedente: messaggio utente normalizzato, prima traccia risposta, contesto UI, recent turn client, snapshot operativo, active flow e task state quando presenti.
+- Copre risposte dirette, chiarimenti, recovery, aree, stato giorno, prenotazioni, lavoro/staff e fallback operativo.
+- Nessun cambio schema, provider, action o salvataggio dati di dominio.
+
+Regola:
+
+- La continuita non deve dipendere dal fatto che Nora abbia chiamato o meno il modello: se il ramo diretto ha dato una risposta operativa utile, deve poter aiutare il turno successivo.
+
 ## Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
 
 - Stato: chiuso e pushato.

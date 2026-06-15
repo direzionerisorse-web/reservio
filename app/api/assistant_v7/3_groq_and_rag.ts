@@ -582,6 +582,47 @@ export async function processUserMessageWithGroqBrain(
     parsed = heuristicParsedForSituationalProbe;
   }
 
+  async function rememberDeterministicConversationTurn(args: {
+    reply: ReturnType<typeof buildReply>;
+    reason: string;
+    activeFlowType?: string | null;
+    operationalPriority?: string | null;
+    taskState?: ReturnType<typeof readTaskState> | null;
+  }) {
+    writeLocalOperationalMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      userMessage: normalizedUserMessage,
+      answer: args.reply.answer,
+      activeFlowType: args.activeFlowType ?? activeFlowAtStart?.type ?? null,
+      operationalPriority: args.operationalPriority ?? null,
+      clientRecentTurn: effectiveClientRecentTurn,
+      clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: args.taskState ?? null,
+    });
+
+    const write = await writeNoraRecentConversationTurnMemorySoft({
+      restaurantId,
+      sessionId,
+      userMessage: normalizedUserMessage,
+      assistantAnswer: args.reply.answer,
+      uiContext,
+      recentTurn: effectiveClientRecentTurn,
+      snapshot: effectiveClientOperationalSnapshot,
+    });
+
+    const replyMeta =
+      args.reply.meta && typeof args.reply.meta === "object"
+        ? args.reply.meta
+        : {};
+    args.reply.meta = replyMeta;
+    replyMeta.noraRecentConversationTurnMemoryAttempted = write.attempted;
+    replyMeta.noraRecentConversationTurnMemorySaved = write.saved;
+    replyMeta.noraRecentConversationTurnMemoryReason = write.reason;
+    replyMeta.noraRecentConversationTurnMemoryBranch = args.reason;
+  }
+
   if (
     shouldAnswerNoraCapabilitiesQuestion({
       userMessage: normalizedUserMessage,
@@ -628,6 +669,11 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       activeFlowType: activeFlowAtStart?.type || null,
       adaptation: interlocutorAdaptation,
+    });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "nora_capabilities_direct_map",
+      activeFlowType: activeFlowAtStart?.type || null,
     });
 
     return {
@@ -1048,6 +1094,13 @@ export async function processUserMessageWithGroqBrain(
       clientOperationalSnapshot: effectiveClientOperationalSnapshot,
       taskState: activeTaskState,
     });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "direct_user_command",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
 
     return {
       reply,
@@ -1126,6 +1179,17 @@ export async function processUserMessageWithGroqBrain(
         data: taskAgendaFlowSuggested.data,
       }),
     });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "task_agenda",
+      activeFlowType: taskAgendaFlowSuggested.type,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: readTaskState({
+        type: taskAgendaFlowSuggested.type,
+        step: 1,
+        data: taskAgendaFlowSuggested.data,
+      }),
+    });
 
     return {
       reply,
@@ -1180,6 +1244,13 @@ export async function processUserMessageWithGroqBrain(
         },
         { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
       );
+      await rememberDeterministicConversationTurn({
+        reply,
+        reason: "pending_followup_staff_add",
+        activeFlowType: activeFlowAtStart?.type || "generic_operational_support",
+        operationalPriority: brainDecision.operationalPriority,
+        taskState: activeTaskState,
+      });
 
       return {
         reply,
@@ -1313,6 +1384,13 @@ export async function processUserMessageWithGroqBrain(
         activeFlowType: activeFlowAtStart?.type || null,
         adaptation: interlocutorAdaptation,
       });
+      await rememberDeterministicConversationTurn({
+        reply,
+        reason: `response_strategy_${responseStrategy.kind}`,
+        activeFlowType: activeFlowAtStart?.type || null,
+        operationalPriority: brainDecision.operationalPriority,
+        taskState: activeTaskState,
+      });
 
       return {
         reply,
@@ -1367,6 +1445,13 @@ export async function processUserMessageWithGroqBrain(
       clientOperationalSnapshot: effectiveClientOperationalSnapshot,
       taskState: activeTaskState,
     });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "today_status_overview",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
 
     return {
       reply,
@@ -1414,6 +1499,13 @@ export async function processUserMessageWithGroqBrain(
       operationalPriority: brainDecision.operationalPriority,
       clientRecentTurn: effectiveClientRecentTurn,
       clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: activeTaskState,
+    });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "reservation_operational_check",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
       taskState: activeTaskState,
     });
 
@@ -1573,6 +1665,13 @@ export async function processUserMessageWithGroqBrain(
       clientOperationalSnapshot: effectiveClientOperationalSnapshot,
       taskState: activeTaskState,
     });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "deterministic_reservation_followup",
+      activeFlowType: "create_reservation",
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
 
     return {
       reply,
@@ -1660,6 +1759,13 @@ export async function processUserMessageWithGroqBrain(
       operationalPriority: brainDecision.operationalPriority,
       clientRecentTurn: effectiveClientRecentTurn,
       clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: activeTaskState,
+    });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "nora_operational_direct_answer",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
       taskState: activeTaskState,
     });
 
@@ -1805,6 +1911,13 @@ export async function processUserMessageWithGroqBrain(
       clientOperationalSnapshot: effectiveClientOperationalSnapshot,
       taskState: activeTaskState,
     });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "nora_labor_level_sheet",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
 
     return {
       reply,
@@ -1890,6 +2003,13 @@ export async function processUserMessageWithGroqBrain(
       operationalPriority: brainDecision.operationalPriority,
       clientRecentTurn: effectiveClientRecentTurn,
       clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+      taskState: activeTaskState,
+    });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "nora_labor_contract_rules",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
       taskState: activeTaskState,
     });
 
@@ -2021,6 +2141,13 @@ export async function processUserMessageWithGroqBrain(
       activeFlowType: activeFlowAtStart?.type || null,
       adaptation: interlocutorAdaptation,
     });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "explicit_web_verification",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
 
     return {
       reply,
@@ -2106,6 +2233,13 @@ export async function processUserMessageWithGroqBrain(
       clientOperationalSnapshot: effectiveClientOperationalSnapshot,
       taskState: activeTaskState,
     });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "nora_labor_interview_bands",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
 
     return {
       reply,
@@ -2174,6 +2308,29 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       activeFlowType: activeFlowAtStart?.type || null,
       adaptation: interlocutorAdaptation,
+    });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "task_state_continuation",
+      activeFlowType:
+        taskStateContinuationDecision.flowSuggested?.type ||
+        activeFlowAtStart?.type ||
+        null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState:
+        taskStateContinuationDecision.flowSuggested
+          ? readTaskState({
+              type:
+                String(taskStateContinuationDecision.flowSuggested.type || "").trim() ||
+                "generic_operational_support",
+              step: 1,
+              data:
+                taskStateContinuationDecision.flowSuggested.data &&
+                typeof taskStateContinuationDecision.flowSuggested.data === "object"
+                  ? taskStateContinuationDecision.flowSuggested.data
+                  : {},
+            })
+          : activeTaskState,
     });
 
     return {
@@ -2252,6 +2409,13 @@ export async function processUserMessageWithGroqBrain(
       clientOperationalSnapshot: effectiveClientOperationalSnapshot,
       taskState: activeTaskState,
     });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "client_operational_snapshot_recovery",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
 
     return {
       reply,
@@ -2297,6 +2461,13 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       activeFlowType: activeFlowAtStart?.type || null,
       adaptation: interlocutorAdaptation,
+    });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "meta_capability_guard",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
     });
 
     return {
@@ -2345,6 +2516,13 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       activeFlowType: activeFlowAtStart?.type || null,
       adaptation: interlocutorAdaptation,
+    });
+    await rememberDeterministicConversationTurn({
+      reply: cheapWithContext,
+      reason: "cheap_without_llm",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
     });
 
     return {
@@ -2425,6 +2603,13 @@ export async function processUserMessageWithGroqBrain(
       activeFlowType: activeFlowAtStart?.type || null,
       adaptation: interlocutorAdaptation,
     });
+    await rememberDeterministicConversationTurn({
+      reply: clarificationReply,
+      reason: "targeted_operational_clarification",
+      activeFlowType: targetedOperationalClarification.activeFlowType || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
 
     return {
       reply: clarificationReply,
@@ -2476,6 +2661,13 @@ export async function processUserMessageWithGroqBrain(
         activeFlowType: activeFlowAtStart?.type || null,
         adaptation: interlocutorAdaptation,
       });
+      await rememberDeterministicConversationTurn({
+        reply: operationalFallback,
+        reason: "operational_fallback",
+        activeFlowType: activeFlowAtStart?.type || null,
+        operationalPriority: brainDecision.operationalPriority,
+        taskState: activeTaskState,
+      });
 
       return {
         reply: operationalFallback,
@@ -2506,6 +2698,13 @@ export async function processUserMessageWithGroqBrain(
           interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
         },
       );
+      await rememberDeterministicConversationTurn({
+        reply: r,
+        reason: "area_query_no_customer_areas",
+        activeFlowType: activeFlowAtStart?.type || null,
+        operationalPriority: brainDecision.operationalPriority,
+        taskState: activeTaskState,
+      });
       return { reply: r, parsedIntent: parsed, usedLLM: false };
     }
 
@@ -2520,6 +2719,13 @@ export async function processUserMessageWithGroqBrain(
         interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
       },
     );
+    await rememberDeterministicConversationTurn({
+      reply: r,
+      reason: "area_query",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
     return { reply: r, parsedIntent: parsed, usedLLM: false };
   }
 
@@ -2546,6 +2752,13 @@ export async function processUserMessageWithGroqBrain(
         interlocutor: interlocutorMeta,
         interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
       });
+      await rememberDeterministicConversationTurn({
+        reply: r,
+        reason: "area_status_not_found",
+        activeFlowType: activeFlowAtStart?.type || null,
+        operationalPriority: brainDecision.operationalPriority,
+        taskState: activeTaskState,
+      });
       return { reply: r, parsedIntent: parsed, usedLLM: false };
     }
 
@@ -2554,6 +2767,13 @@ export async function processUserMessageWithGroqBrain(
       uiContext: compactUiContextForMeta(uiContext),
       interlocutor: interlocutorMeta,
       interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
+    });
+    await rememberDeterministicConversationTurn({
+      reply: r,
+      reason: "area_status",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
     });
     return { reply: r, parsedIntent: parsed, usedLLM: false };
   }
@@ -2608,6 +2828,13 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       activeFlowType: activeFlowAtStart?.type || null,
       adaptation: interlocutorAdaptation,
+    });
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "missing_chat_provider",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
     });
 
     return {

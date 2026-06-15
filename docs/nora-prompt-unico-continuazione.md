@@ -81,6 +81,18 @@ Prossimo step prudente:
 
 - estendere la stessa disciplina ai rami deterministici principali che escono prima del modello, poi aggiungere casi regression su conferme brevi, correzioni e cambio dominio netto.
 
+### Aggiornamento 2026-06-15 - Nora / Memoria Turni Deterministici
+
+- Step chiuso localmente, da controllare: `N.nora.deterministic-turn-memory.1`.
+- `3_groq_and_rag.ts` ora chiama la memoria breve recente anche nei principali rami deterministici che rispondono senza LLM.
+- Copertura inclusa: comandi diretti, agenda, follow-up staff, chiarimenti/recovery, stato oggi, prenotazioni, risposte operative dirette, lavoro/staff, verifica web, task state, snapshot recovery, cheap/fallback, aree e provider mancante.
+- Nessuna nuova migration, nessun provider, nessuna action sensibile, nessun nuovo salvataggio operativo.
+- Il meta espone solo audit tecnico; Nora non deve dire al ristoratore che ha salvato una memoria.
+
+Prossimo step prudente:
+
+- aggiungere regression mirate sui turni brevi consecutivi: conferma, correzione, "continua" e cambio dominio netto.
+
 - Step chiuso e pushato: `N.mobile.phone-calls.review-actions.1`.
 - Commit finale reale: `8ba82f6 feat(mobile): confirm phone call review actions`.
 - La vista mobile `Richiami` sostituisce prompt/confirm nativi con pannello mobile di conferma.

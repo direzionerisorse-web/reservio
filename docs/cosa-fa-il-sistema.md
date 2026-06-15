@@ -22,6 +22,7 @@ Cosa puo fare:
 - riconoscere una correzione sulla risposta appena data, scusarsi in modo breve e ripartire dal lavoro giusto;
 - da Nora Mobile, mantenere il filo della conversazione corrente usando sessione e stato thread del telefono, cosi risposte brevi come "ok", "fallo", "piu semplice" o "versione cliente" restano collegate al lavoro appena aperto;
 - mantenere anche lato sistema una traccia breve dei turni recenti utili, cosi Nora puo ritrovare meglio il filo dopo un refresh o quando la conversazione riparte poco dopo;
+- mantenere questa traccia breve anche quando Nora risponde con una risposta diretta del sistema, per esempio chiarimenti, stato del giorno, controlli prenotazione, aree o fallback operativi;
 - evitare risposte da chatbot quando una memoria o correzione e attiva: meno formule generiche, piu prossima mossa pratica;
 - usare una memoria come regola solo quando e chiara e affidabile; se e vecchia, ambigua o in conflitto, Nora deve chiedere conferma;
 - usare le preferenze del locale come guida, senza trasformarle in regole assolute quando servono dati o conferme.

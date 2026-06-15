@@ -146,6 +146,22 @@ Regola:
 
 - Nora puo usare i turni recenti come memoria breve persistente, ma deve considerarli tracce di lavoro aperto, non verita definitive. Se il messaggio corrente cambia davvero dominio, vince il messaggio corrente; se e breve o di conferma, il filo recente aiuta a non ricominciare da capo.
 
+## Aggiornamento 2026-06-15 - Nora / Memoria Turni Deterministici
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.deterministic-turn-memory.1`.
+
+Risultato:
+
+- I principali rami deterministici di `assistant_v7` che rispondono prima del modello alimentano ora la stessa memoria breve dei turni recenti.
+- Copertura: mappa capacita Nora, comandi diretti, agenda task, follow-up staff, chiarimenti/recovery, stato oggi, controlli prenotazione, follow-up prenotazione, risposte operative dirette, lavoro/staff, verifica web esplicita, continuazione task state, snapshot recovery, cheap reply, fallback operativo, aree e provider mancante.
+- La scrittura resta tenant-safe e soft-fail: `restaurant_id` obbligatorio, nessuna action sensibile, nessun salvataggio operativo verso clienti/prenotazioni/eventi, nessuna nuova migration.
+- Il meta di risposta registra solo audit tecnico del tentativo di memoria; Nora non deve dire al ristoratore che ha salvato una regola.
+
+Regola:
+
+- Anche quando Nora risponde da un ramo veloce senza LLM, deve lasciare una traccia breve coerente del turno se ci sono segnali operativi utili. Questo evita che conferme brevi, correzioni o richieste come "continua" ripartano da zero.
+
 ## Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
 
 - Stato: chiuso e pushato.
