@@ -51,9 +51,9 @@ type ShortFollowUpDetection = {
 };
 
 const CONFIRMATION_PATTERNS = [
-  /^(si|sì|ok|okay|va bene|procedi|andiamo|vai)$/,
-  /^(si|sì|ok|okay|va bene)\s+(fai|fallo|falla|prepara|preparala|procedi|vai)$/,
-  /^(fai|fallo|falla|prepara|preparala|procedi|vai|andiamo)$/,
+  /^(si|sì|ok|okay|va bene|procedi|andiamo|vai|continua)$/,
+  /^(si|sì|ok|okay|va bene)\s+(fai|fallo|falla|prepara|preparala|procedi|vai|continua)$/,
+  /^(fai|fallo|falla|prepara|preparala|procedi|vai|andiamo|continua)$/,
 ];
 
 const FORMAT_PATTERNS = [
@@ -156,6 +156,7 @@ const HOSPITALITY_TOPIC_PATTERNS: Array<[RegExp, string]> = [
   [/\brecension[ei]\b|\breputation\b/, "recensioni e reputazione"],
   [/\bwhatsapp\b|\bmessaggio cliente\b|\bcomunicazione cliente\b/, "comunicazione cliente"],
   [/\bstaff\b|\bsquadra\b|\bbriefing\b|\bdebrief\b/, "staff e servizio"],
+  [/\bevent[oi]\b|\bpreventiv[oi]\b|\bfest[ae]\b|\bbanchett[oi]\b/, "eventi e preventivi"],
   [/\ballergen[ei]\b|\bintolleranz[ae]\b|\bglutine\b|\bceliac[ao]\b/, "allergeni e intolleranze"],
   [/\bhaccp\b|\btracciabilita\b|\blott[oi]\b|\bscadenz[ae]\b|\btemperature?\b/, "HACCP e sicurezza alimentare"],
   [/\bccnl\b|\bassunzion[ei]\b|\bcontratt[oi]\b|\bbusta paga\b|\bferie\b|\bmalattia\b/, "lavoro e CCNL"],

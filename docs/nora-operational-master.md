@@ -162,6 +162,24 @@ Regola:
 
 - Anche quando Nora risponde da un ramo veloce senza LLM, deve lasciare una traccia breve coerente del turno se ci sono segnali operativi utili. Questo evita che conferme brevi, correzioni o richieste come "continua" ripartano da zero.
 
+## Aggiornamento 2026-06-15 - Nora / Regression Continuita Turni Brevi
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.short-turn-continuity-regression.1`.
+
+Risultato:
+
+- `assistant_conversation_continuity.ts` riconosce ora `continua` e `ok continua` come conferme brevi, solo quando esiste un tema operativo vivo.
+- `assistant_conversation_continuity_probe.ts` passa a `N.continuity.rehearsal.2`.
+- La probe aggiunge casi su recent turn/snapshot: conferma breve, correzione, versione cliente e cambio dominio esplicito.
+- Il cambio dominio netto, per esempio `apri tavoli`, resta libero di interrompere il tema precedente anche se esiste memoria recente evento/preventivo.
+- Verifica funzionale locale: probe `N.continuity.rehearsal.2` con verdict `pass`, 15 casi passati, 0 warning.
+- Nessun DB/schema, provider, UI, writer, salvataggio operativo o action sensibile.
+
+Regola:
+
+- La memoria recente deve aiutare Nora su frasi corte come `continua`, `ok continua`, correzioni e trasformazioni della risposta; non deve pero diventare un blocco quando il ristoratore chiede chiaramente una nuova pagina o un nuovo dominio.
+
 ## Aggiornamento 2026-06-03 - Sala Live Mobile / Deep Link Operativi
 
 - Stato: chiuso e pushato.

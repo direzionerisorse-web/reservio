@@ -86,6 +86,19 @@ Regola:
 
 - La continuita non deve dipendere dal fatto che Nora abbia chiamato o meno il modello: se il ramo diretto ha dato una risposta operativa utile, deve poter aiutare il turno successivo.
 
+## Aggiornamento 2026-06-15 - Nora / Regression Continuita Turni Brevi
+
+- Step chiuso localmente, da controllare: `N.nora.short-turn-continuity-regression.1`.
+- Il detector di continuita tratta `continua` e `ok continua` come conferme brevi quando c'e un filo operativo reale.
+- La probe `assistant_conversation_continuity_probe.ts` sale a `N.continuity.rehearsal.2`.
+- Nuovi casi coprono recent turn/snapshot: conferma breve, correzione, richiesta `versione cliente` e navigazione esplicita che deve rompere il filo.
+- Probe locale: verdict `pass`, 15 casi passati, 0 warning.
+- Nessun salvataggio o azione viene aggiunto.
+
+Regola:
+
+- La continuita deve essere forte sui turni brevi coerenti e debole davanti a un nuovo comando chiaro.
+
 ## Aggiornamento 2026-06-02 - Richiami Mobile / Azioni Revisione Confermate
 
 - Stato: chiuso e pushato.

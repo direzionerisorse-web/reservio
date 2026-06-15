@@ -93,6 +93,19 @@ Prossimo step prudente:
 
 - aggiungere regression mirate sui turni brevi consecutivi: conferma, correzione, "continua" e cambio dominio netto.
 
+### Aggiornamento 2026-06-15 - Nora / Regression Continuita Turni Brevi
+
+- Step chiuso localmente, da controllare: `N.nora.short-turn-continuity-regression.1`.
+- `assistant_conversation_continuity.ts` ora riconosce `continua` e `ok continua` come seguito breve quando esiste un tema vivo.
+- `assistant_conversation_continuity_probe.ts` passa a `N.continuity.rehearsal.2`.
+- Nuovi casi probe: conferma da recent turn/snapshot, correzione, `versione cliente`, e `apri tavoli` come cambio dominio esplicito che non deve restare agganciato al preventivo/evento precedente.
+- Probe locale eseguita: `N.continuity.rehearsal.2`, verdict `pass`, 15 casi passati, 0 warning.
+- Nessun DB/schema, UI, provider, writer o action sensibile.
+
+Prossimo step prudente:
+
+- dopo verde, valutare se aggiungere test runtime veri su route `/api/assistant_v7` o passare a un blocco operativo mobile/eventi con writer confermato.
+
 - Step chiuso e pushato: `N.mobile.phone-calls.review-actions.1`.
 - Commit finale reale: `8ba82f6 feat(mobile): confirm phone call review actions`.
 - La vista mobile `Richiami` sostituisce prompt/confirm nativi con pannello mobile di conferma.
