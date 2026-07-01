@@ -190,6 +190,16 @@ function mapLogicalTargetToPath(target?: string): string | null {
     case "manuale":
       return "/admin/docs";
 
+    case "knowledge":
+    case "knowledge_page":
+    case "conoscenza":
+    case "conoscenza_locale":
+    case "conoscenza del locale":
+    case "memoria":
+    case "memoria_nora":
+    case "memoria nora":
+      return "/admin/knowledge";
+
     case "haccp":
       return "/admin/haccp";
 
@@ -247,6 +257,7 @@ function deriveModuleKeyFromPath(pathname: string | null | undefined): string {
   if (p.includes("/reservations/manage")) return "reservation_form";
   if (p.includes("/reservations")) return "reservations";
   if (p.includes("/prenotazioni")) return "prenotazioni";
+  if (p.includes("/knowledge")) return "knowledge";
   if (p.includes("/docs")) return "docs";
   if (p.includes("/staff/hub")) return "staff_hub";
   if (p.includes("/staff/schedule")) return "staff_schedule";

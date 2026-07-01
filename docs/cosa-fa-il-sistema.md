@@ -20,10 +20,12 @@ Cosa puo fare:
 - restare sul tema operativo chiesto, senza scivolare su spiegazioni generiche;
 - dare piu peso alle memorie piu vicine alla richiesta del momento;
 - aprire una pagina `Conoscenza del locale` dove il ristoratore vede memorie operative Nora e Manuale interno disponibili per il locale;
+- portare il ristoratore a `Conoscenza del locale` anche da richieste naturali come "apri Conoscenza", "apri memoria Nora" o "fammi vedere cosa sa Nora";
 - riconoscere una correzione sulla risposta appena data, scusarsi in modo breve e ripartire dal lavoro giusto;
 - da Nora Mobile, mantenere il filo della conversazione corrente usando sessione e stato thread del telefono, cosi risposte brevi come "ok", "fallo", "piu semplice" o "versione cliente" restano collegate al lavoro appena aperto;
 - continuare il lavoro appena aperto quando il ristoratore scrive frasi brevi come "continua" o "ok continua", se il tema e ancora chiaro;
 - mantenere anche lato sistema una traccia breve dei turni recenti utili, cosi Nora puo ritrovare meglio il filo dopo un refresh o quando la conversazione riparte poco dopo;
+- recuperare piu rapidamente, nei turni ravvicinati, lo stesso contesto memoria del locale senza ricalcolarlo inutilmente a ogni messaggio;
 - mantenere questa traccia breve anche quando Nora risponde con una risposta diretta del sistema, per esempio chiarimenti, stato del giorno, controlli prenotazione, aree o fallback operativi;
 - evitare risposte da chatbot quando una memoria o correzione e attiva: meno formule generiche, piu prossima mossa pratica;
 - usare una memoria come regola solo quando e chiara e affidabile; se e vecchia, ambigua o in conflitto, Nora deve chiedere conferma;

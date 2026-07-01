@@ -3543,3 +3543,25 @@ Step serio aperto in `N.labor.rules.1`:
 - writer, cancellazioni, regole sensibili, norme, prezzi, allergeni e autonomia restano in superfici governate e confermate.
 - Nota tecnica: V1 non legge ancora tabelle costituzione/standard governati non presenti nei tipi generati; l'aggancio va fatto solo dopo allineamento schema/types.
 - Controlli eseguiti da Codex: lint mirato, `npm run typecheck`, `git diff --check`, `npm run build`.
+
+## Nota Operativa 2026-07-02 - Nora Memory Reactivity Cache V1
+- Step chiuso localmente: `N.nora.memory-reactivity-cache.v1`.
+- Obiettivo: rendere Nora piu veloce e continua nei turni ravvicinati senza cambiare schema, provider o regole di autonomia.
+- File aggiornati:
+- `app/api/assistant_v7/assistant_memory_context.ts`
+- `app/api/assistant_v7/route.ts`
+- Comportamento nuovo:
+- il reader memoria di Nora usa una cache in-process breve, tenant-safe e bounded per `restaurant_id + service_date`;
+- la cache dura 15 secondi, conserva al massimo 80 chiavi e restituisce copie difensive degli item;
+- vengono cacheate solo letture memoria completate dopo il merge di memorie Nora, turni recenti, preferenze e carryover operativo;
+- errori Supabase, mancanza tenant o mancanza service date continuano a fallire spenti e non vengono trasformati in memoria cacheata;
+- richieste consecutive della stessa sessione o PWA evitano riletture ripetute dello stesso contesto memoria e Nora resta piu reattiva quando il ristoratore scrive `ok`, `continua`, corregge o chiede una versione diversa;
+- la route assistant riconosce `Conoscenza`, `Conoscenza del locale`, `memoria` e `memoria Nora` come target sicuri verso `/admin/knowledge`;
+- `/admin/knowledge` viene riconosciuta come modulo `knowledge`, cosi il contesto pagina non ricade su generico admin.
+- Guardrail:
+- nessun `restaurant_id` client-side;
+- nessuna nuova memoria inventata;
+- nessuna action sensibile, invio, salvataggio operativo o conferma cliente;
+- TTL corto per non nascondere a lungo nuove correzioni o memorie appena salvate;
+- la cache accelera la lettura del contesto, non cambia la gerarchia: messaggio corrente e dati reali restano prioritari.
+- Riferimento di prodotto: lo step segue la direzione delle piattaforme AI attuali su cache di contesto stabile e riduzione del lavoro ripetuto, applicata localmente senza introdurre dipendenze o lock-in.

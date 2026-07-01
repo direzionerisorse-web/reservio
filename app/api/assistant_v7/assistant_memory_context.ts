@@ -418,6 +418,62 @@ const NORA_PREFERENCE_MEMORY_KINDS = [
   "nora_forbidden_phrase",
 ];
 
+const MEMORY_CONTEXT_CACHE_TTL_MS = 15_000;
+const MEMORY_CONTEXT_CACHE_MAX_ENTRIES = 80;
+
+type MemoryContextCacheEntry = {
+  expiresAt: number;
+  items: MemoryContextItem[];
+};
+
+function cloneMemoryContextItems(items: MemoryContextItem[]) {
+  return items.map((item) => ({ ...item }));
+}
+
+function getMemoryContextCache() {
+  const globalCache = globalThis as typeof globalThis & {
+    __WEPAX_NORA_MEMORY_CONTEXT_CACHE__?: Map<string, MemoryContextCacheEntry>;
+  };
+
+  if (!globalCache.__WEPAX_NORA_MEMORY_CONTEXT_CACHE__) {
+    globalCache.__WEPAX_NORA_MEMORY_CONTEXT_CACHE__ = new Map();
+  }
+
+  return globalCache.__WEPAX_NORA_MEMORY_CONTEXT_CACHE__;
+}
+
+function buildMemoryContextCacheKey(restaurantId: string, serviceDate: string) {
+  return `${restaurantId}::${serviceDate}`;
+}
+
+function readMemoryContextCache(cacheKey: string) {
+  const cache = getMemoryContextCache();
+  const cached = cache.get(cacheKey);
+  if (!cached) return null;
+
+  if (cached.expiresAt <= Date.now()) {
+    cache.delete(cacheKey);
+    return null;
+  }
+
+  return cloneMemoryContextItems(cached.items);
+}
+
+function writeMemoryContextCache(cacheKey: string, items: MemoryContextItem[]) {
+  const cache = getMemoryContextCache();
+
+  while (cache.size >= MEMORY_CONTEXT_CACHE_MAX_ENTRIES) {
+    const firstKey = cache.keys().next().value;
+    if (!firstKey) break;
+    cache.delete(firstKey);
+  }
+
+  cache.set(cacheKey, {
+    expiresAt: Date.now() + MEMORY_CONTEXT_CACHE_TTL_MS,
+    items: cloneMemoryContextItems(items),
+  });
+}
+
 function sbAdmin() {
   if (!SUPABASE_URL) throw new Error("Missing SUPABASE_URL");
   if (!SUPABASE_SERVICE) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY");
@@ -1079,6 +1135,10 @@ export async function fetchMemoryContextSoft(opts: {
 
   if (!restaurantId || !serviceDate) return [];
 
+  const cacheKey = buildMemoryContextCacheKey(restaurantId, serviceDate);
+  const cached = readMemoryContextCache(cacheKey);
+  if (cached) return cached;
+
   try {
     const sb = sbAdmin();
     const persistentWindow = buildPersistentOperationalMemoryWindow(serviceDate);
@@ -1153,11 +1213,14 @@ export async function fetchMemoryContextSoft(opts: {
       .map(normalizeMemoryRow)
       .filter((row) => row.title || row.summary || row.details);
 
-    return mergeMemoryItems(
+    const mergedItems = mergeMemoryItems(
       noraPreferenceItems,
       mergeMemoryItems(baseItems, carryoverItems),
       36,
     );
+
+    writeMemoryContextCache(cacheKey, mergedItems);
+    return mergedItems;
   } catch (err) {
     console.warn("fetchMemoryContextSoft error (ignored):", err);
     return [];
