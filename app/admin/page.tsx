@@ -184,6 +184,9 @@ function rowToWaitingListUI(raw: unknown): WaitingListItem | null {
   };
 }
 
+function isOperationalReservation(r: Reservation): boolean {
+  return r.status !== "cancelled" && r.status !== "waiting_list";
+}
 export default function DashboardStandalone() {
   const router = useRouter();
 
@@ -353,21 +356,23 @@ export default function DashboardStandalone() {
     () => reservations.filter((r) => r.date === today),
     [reservations, today],
   );
+  const operationalTodays = useMemo(
+    () => todays.filter(isOperationalReservation),
+    [todays],
+  );
 
-  const totalGuests = todays.reduce((s, r) => s + (r.guests || 0), 0);
+  const totalGuests = operationalTodays.reduce((s, r) => s + (r.guests || 0), 0);
   const confirmed = todays.filter((r) => r.status === "confirmed").length;
   const pending = todays.filter((r) => r.status === "pending").length;
   const waitingCount = waitingList.length;
 
   const totalTables = areas.reduce((s, a) => s + (a.max_tables || 0), 0);
-  const usedTables = todays.filter((r) => r.status !== "cancelled").length;
+  const usedTables = operationalTodays.length;
   const freeTables = Math.max(totalTables - usedTables, 0);
 
   // Occupazione per area
   const areaData = areas.map((a) => {
-    const list = todays.filter(
-      (r) => r.area === a.id && r.status !== "cancelled",
-    );
+    const list = operationalTodays.filter((r) => r.area === a.id);
     const guests = list.reduce((s, r) => s + (r.guests || 0), 0);
     const tables = list.length;
 
@@ -381,7 +386,7 @@ export default function DashboardStandalone() {
     return { area: a, guests, guestsPct, tables, tablesPct };
   });
 
-  const slots = Array.from(new Set(todays.map((r) => r.time))).sort();
+  const slots = Array.from(new Set(operationalTodays.map((r) => r.time))).sort();
 
   /* ===============================
      NAVIGAZIONE → /admin/prenotazioni
@@ -691,9 +696,7 @@ export default function DashboardStandalone() {
           </p>
         ) : (
           slots.map((time) => {
-            const list = todays.filter(
-              (r) => r.time === time && r.status !== "cancelled",
-            );
+            const list = operationalTodays.filter((r) => r.time === time);
             if (list.length === 0) return null;
 
             const totPax = list.reduce((s, r) => s + (r.guests || 0), 0);

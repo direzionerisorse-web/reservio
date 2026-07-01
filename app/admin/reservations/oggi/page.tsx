@@ -193,6 +193,9 @@ function normalizeReservation(r: ReservationDB): ReservationUI {
   };
 }
 
+function isOperationalReservation(r: ReservationUI): boolean {
+  return r.status !== "cancelled" && r.status !== "waiting_list";
+}
 async function getAccessToken(): Promise<string | null> {
   try {
     const { data } = await supabase.auth.getSession();
@@ -361,11 +364,19 @@ export default function PrenotazioniOggiPage() {
     }
   };
 
+  const operationalReservations = useMemo(
+    () => reservations.filter(isOperationalReservation),
+    [reservations],
+  );
+  const visibleReservations = useMemo(
+    () => reservations.filter((r) => r.status !== "cancelled"),
+    [reservations],
+  );
   // helpers dashboard (compat: area può essere id O nome)
   const reservationsByArea = useMemo(() => {
     const out: Record<string, ReservationUI[]> = {};
 
-    for (const r of reservations) {
+    for (const r of operationalReservations) {
       if (!r.area) continue;
 
       let key = r.area;
@@ -381,7 +392,7 @@ export default function PrenotazioniOggiPage() {
     }
 
     return out;
-  }, [reservations, areaIdsSet, areaIdByName]);
+  }, [operationalReservations, areaIdsSet, areaIdByName]);
 
   const getAreaOccupancy = (areaId: string) => {
     const area = areas.find((a) => a.id === areaId);
@@ -407,7 +418,7 @@ export default function PrenotazioniOggiPage() {
     return "from-rose-500 to-red-600";
   };
 
-  const totalGuests = reservations.reduce(
+  const totalGuests = operationalReservations.reduce(
     (sum, r) => sum + safeInt(r.pax, 0),
     0,
   );
@@ -418,12 +429,12 @@ export default function PrenotazioniOggiPage() {
   ).length;
 
   const sortedRes = useMemo(() => {
-    return [...reservations].sort((a, b) => {
+    return [...visibleReservations].sort((a, b) => {
       if (a.time !== b.time) return a.time.localeCompare(b.time);
       if (a.area !== b.area) return (a.area ?? "").localeCompare(b.area ?? "");
       return a.name.localeCompare(b.name);
     });
-  }, [reservations]);
+  }, [visibleReservations]);
 
   const handleGoToWaitingList = () => {
     router.push("/admin/prenotazioni?filter=waiting_list");
