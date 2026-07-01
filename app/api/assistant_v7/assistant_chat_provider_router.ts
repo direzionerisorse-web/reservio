@@ -18,6 +18,7 @@ export type NoraChatProviderAttempt = {
   ok: boolean;
   error: string | null;
   latencyMs: number;
+  timeoutMs: number | null;
 };
 
 export type NoraChatProviderPlan = {
@@ -35,8 +36,51 @@ export type NoraChatCompletion = {
   attempts: NoraChatProviderAttempt[];
 };
 
+const DEFAULT_PROVIDER_TIMEOUT_MS = 14_000;
+const MIN_PROVIDER_TIMEOUT_MS = 3_000;
+const MAX_PROVIDER_TIMEOUT_MS = 45_000;
+
 function envText(key: string) {
   return String(process.env[key] || "").trim();
+}
+
+function envNumber(key: string) {
+  const parsed = Number(envText(key));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function getProviderTimeoutMs() {
+  const configured = envNumber("NORA_CHAT_PROVIDER_TIMEOUT_MS");
+  const value = configured ?? DEFAULT_PROVIDER_TIMEOUT_MS;
+  return Math.max(
+    MIN_PROVIDER_TIMEOUT_MS,
+    Math.min(MAX_PROVIDER_TIMEOUT_MS, Math.round(value)),
+  );
+}
+
+function isAbortError(error: unknown) {
+  return (
+    error instanceof DOMException && error.name === "AbortError"
+  ) || (error instanceof Error && error.name === "AbortError");
+}
+
+async function withProviderTimeout<T>(
+  timeoutMs: number,
+  run: (signal: AbortSignal) => Promise<T>,
+) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    return await run(controller.signal);
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw new Error(`provider_timeout_${timeoutMs}ms`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function parseProviderOrder(): NoraChatProviderId[] {
@@ -87,11 +131,13 @@ async function callGroqChatProvider(args: {
   messages: NoraChatMessage[];
   temperature: number;
   model: string;
+  signal?: AbortSignal;
 }) {
   if (!GROQ_API_KEY) throw new Error("missing_groq_api_key");
 
   const res = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
     method: "POST",
+    signal: args.signal,
     headers: {
       Authorization: `Bearer ${GROQ_API_KEY}`,
       "Content-Type": "application/json",
@@ -118,6 +164,7 @@ async function callGeminiChatProvider(args: {
   messages: NoraChatMessage[];
   temperature: number;
   model: string;
+  signal?: AbortSignal;
 }) {
   const apiKey = providerApiKey("gemini");
   if (!apiKey) throw new Error("missing_gemini_api_key");
@@ -138,6 +185,7 @@ async function callGeminiChatProvider(args: {
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(args.model)}:generateContent`,
     {
       method: "POST",
+      signal: args.signal,
       headers: {
         "Content-Type": "application/json",
         "x-goog-api-key": apiKey,
@@ -172,6 +220,7 @@ async function callProvider(args: {
   messages: NoraChatMessage[];
   temperature: number;
   model: string;
+  signal?: AbortSignal;
 }) {
   if (args.provider === "groq") {
     return callGroqChatProvider(args);
@@ -188,6 +237,7 @@ export async function callNoraChat(
 ): Promise<NoraChatCompletion> {
   const plan = getNoraChatProviderPlan();
   const temperature = options?.temperature ?? 0.35;
+  const providerTimeoutMs = getProviderTimeoutMs();
   const attempts: NoraChatProviderAttempt[] = [];
 
   for (const provider of plan.order) {
@@ -202,17 +252,21 @@ export async function callNoraChat(
         ok: false,
         error: `missing_${provider}_api_key`,
         latencyMs: Date.now() - startedAt,
+        timeoutMs: null,
       });
       continue;
     }
 
     try {
-      const result = await callProvider({
-        provider,
-        messages,
-        temperature,
-        model,
-      });
+      const result = await withProviderTimeout(providerTimeoutMs, (signal) =>
+        callProvider({
+          provider,
+          messages,
+          temperature,
+          model,
+          signal,
+        }),
+      );
       attempts.push({
         provider,
         model,
@@ -220,6 +274,7 @@ export async function callNoraChat(
         ok: true,
         error: null,
         latencyMs: Date.now() - startedAt,
+        timeoutMs: providerTimeoutMs,
       });
       return {
         provider,
@@ -236,6 +291,7 @@ export async function callNoraChat(
         ok: false,
         error: errorMessage(error),
         latencyMs: Date.now() - startedAt,
+        timeoutMs: providerTimeoutMs,
       });
     }
   }

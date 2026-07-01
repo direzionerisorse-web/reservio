@@ -28,6 +28,7 @@ Cosa puo fare:
 - recuperare piu rapidamente, nei turni ravvicinati, lo stesso contesto memoria del locale senza ricalcolarlo inutilmente a ogni messaggio;
 - mantenere questa traccia breve anche quando Nora risponde con una risposta diretta del sistema, per esempio chiarimenti, stato del giorno, controlli prenotazione, aree o fallback operativi;
 - evitare risposte da chatbot quando una memoria o correzione e attiva: meno formule generiche, piu prossima mossa pratica;
+- restare piu reattiva quando un motore AI esterno e lento: il sistema prova a non lasciare la conversazione appesa e, se non riesce, torna a una risposta prudente senza inventare azioni fatte;
 - usare una memoria come regola solo quando e chiara e affidabile; se e vecchia, ambigua o in conflitto, Nora deve chiedere conferma;
 - usare le preferenze del locale come guida, senza trasformarle in regole assolute quando servono dati o conferme.
 - aggiungere un solo suggerimento proattivo quando il sistema ha gia un segnale reale utile, per esempio una priorita aperta, un avviso del Centro Direzione o un contesto del locale collegato alla richiesta.

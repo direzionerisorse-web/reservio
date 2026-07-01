@@ -2938,3 +2938,24 @@ Nota Nora Event Quote Follow-up Goal V1 del 2026-05-25:
 - TTL corto per non nascondere a lungo nuove correzioni o memorie appena salvate;
 - la cache accelera la lettura del contesto, non cambia la gerarchia: messaggio corrente e dati reali restano prioritari.
 - Riferimento di prodotto: lo step segue la direzione delle piattaforme AI attuali su cache di contesto stabile e riduzione del lavoro ripetuto, applicata localmente senza introdurre dipendenze o lock-in.
+
+## Nota Operativa 2026-07-02 - Nora Provider Timeout Failover V1
+- Step chiuso localmente: `N.nora.provider-timeout-failover.v1`.
+- Obiettivo: allineare Nora alla postura AI attuale su reattivita e resilienza: un provider lento non deve far sembrare Nora bloccata.
+- File aggiornato:
+- `app/api/assistant_v7/assistant_chat_provider_router.ts`
+- Comportamento nuovo:
+- ogni chiamata chat provider usa un timeout esplicito tramite `AbortController`;
+- timeout default: 14 secondi per provider;
+- il timeout e configurabile con `NORA_CHAT_PROVIDER_TIMEOUT_MS` e viene clampato tra 3 e 45 secondi;
+- se un provider configurato va in timeout o fallisce, il router registra errore, latenza e timeout negli attempts e prova il provider successivo nell'ordine configurato;
+- il failover resta nel router provider, senza cambiare orchestratore, prompt, memoria, tool o UI;
+- se nessun provider risponde, Nora continua a usare il fallback gia esistente del runtime invece di dichiarare azioni non fatte.
+- Guardrail:
+- nessun provider nuovo;
+- nessun cambio modello forzato;
+- nessuna action sensibile;
+- nessun dato tenant nel client;
+- nessun salvataggio operativo;
+- il timeout migliora reattivita e diagnostica, ma non cambia la gerarchia: dati reali, memoria tenant, strumenti reali e conferme restano prioritari.
+- Riferimento di prodotto: le linee moderne su AI operativa privilegiano latenza controllata, streaming/failover, cache del contesto stabile e tool reali; questo step chiude la parte failover senza introdurre dipendenze nuove.
