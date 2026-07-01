@@ -1,0 +1,483 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+type SyncKind = "reservation" | "event";
+type SyncAction = "created" | "updated" | "cancelled";
+
+type SyncBody = {
+  kind?: string;
+  type?: string;
+  source_id?: string;
+  sourceId?: string;
+  action?: string;
+  dryRun?: boolean;
+  dry_run?: boolean;
+  table?: string;
+  record?: Record<string, unknown> | null;
+  old_record?: Record<string, unknown> | null;
+  oldRecord?: Record<string, unknown> | null;
+};
+
+const RESERVATION_TABLE = "prenotazioni";
+const EVENT_TABLE = "eventos";
+const SOURCE_NAME = "solstitium_import";
+
+function jsonNoStore(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "cache-control": "no-store" },
+  });
+}
+
+function notFound() {
+  return jsonNoStore({ ok: false, error: "Not found" }, 404);
+}
+
+function cleanText(value: unknown, max = 500) {
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function toInt(value: unknown, fallback = 0) {
+  if (value === null || value === undefined || value === "") return fallback;
+  const n = Number(String(value).replace(",", "."));
+  return Number.isFinite(n) ? Math.max(0, Math.round(n)) : fallback;
+}
+
+function pick(row: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = row[key];
+    if (value !== null && value !== undefined && cleanText(value)) return value;
+  }
+  return "";
+}
+
+function normalizeDate(value: unknown) {
+  const text = cleanText(value, 40);
+  if (!text) return null;
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const it = text.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
+  if (it) {
+    const year = it[3].length === 2 ? `20${it[3]}` : it[3];
+    return `${year.padStart(4, "0")}-${it[2].padStart(2, "0")}-${it[1].padStart(2, "0")}`;
+  }
+  const parsed = new Date(text);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+}
+
+function normalizeTime(value: unknown, withSeconds = false) {
+  const text = cleanText(value, 20);
+  const match = text.match(/(\d{1,2})[:.](\d{2})/);
+  if (!match) return null;
+  const out = `${Math.min(23, toInt(match[1])).toString().padStart(2, "0")}:${Math.min(59, toInt(match[2])).toString().padStart(2, "0")}`;
+  return withSeconds ? `${out}:00` : out;
+}
+
+function normalizePhone(value: unknown) {
+  const text = cleanText(value, 80);
+  if (!text) return null;
+  const plus = text.startsWith("+") ? "+" : "";
+  const digits = text.replace(/[^\d]/g, "");
+  if (!digits) return null;
+  if (plus) return `+${digits}`;
+  if (digits.startsWith("39") && digits.length >= 11) return `+${digits}`;
+  if (digits.length >= 8) return `+39${digits}`;
+  return digits;
+}
+
+function normalizeArea(value: unknown) {
+  const text = cleanText(value, 80);
+  const low = text.toLowerCase();
+  if (!low) return "";
+  if (low.includes("rist")) return "RISTORANTE";
+  if (low.includes("bimbi") || low === "ab" || low.includes("a.b")) return "AREA BIMBI";
+  if (low.includes("chiosco")) return "CHIOSCO";
+  if (low.includes("bouvette")) return "Bouvette";
+  if (low.includes("fronte bar")) return "FRONTE BAR";
+  if (low.includes("bar")) return "BAR";
+  if (low.includes("piazz")) return "BAR PIAZZA";
+  return text;
+}
+
+function normalizeReservationStatus(value: unknown) {
+  const text = cleanText(value, 80).toLowerCase();
+  if (!text) return "confirmed";
+  if (/(annull|cancel|cancell|no.?show)/.test(text)) return "cancelled";
+  if (/(attesa|wait)/.test(text)) return "waiting_list";
+  if (/(prevent|richiest|pending)/.test(text)) return "pending";
+  if (/(arriv|check|seated)/.test(text)) return "arriving";
+  if (/(complet|closed|finito)/.test(text)) return "completed";
+  if (/(conferm|confirm)/.test(text)) return "confirmed";
+  return "confirmed";
+}
+
+function normalizeInquiryStatus(row: Record<string, unknown>) {
+  const text = cleanText(pick(row, ["stato", "status"]), 80).toLowerCase();
+  if (/(annull|cancel|cancell)/.test(text)) return "cancelled";
+  if (/(conferm|confirm)/.test(text) || row.confermato === true) return "confirmed";
+  if (/(chius|closed|complet)/.test(text)) return "closed";
+  return "new";
+}
+
+function bearerToken(req: NextRequest) {
+  const authorization = req.headers.get("authorization") || req.headers.get("Authorization") || "";
+  return (authorization.match(/^Bearer\s+(.+)$/i)?.[1] || "").trim();
+}
+
+function isAuthorized(req: NextRequest) {
+  const expected = (process.env.SOLSTITIUM_SYNC_SECRET || "").trim();
+  if (!expected) return false;
+  const headerSecret = (req.headers.get("x-solstitium-sync-secret") || "").trim();
+  return bearerToken(req) === expected || headerSecret === expected;
+}
+
+function sourceClient() {
+  const url = (process.env.SOLSTITIUM_SUPABASE_URL || "").trim();
+  const key = (
+    process.env.SOLSTITIUM_SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SOLSTITIUM_SUPABASE_ANON_KEY ||
+    ""
+  ).trim();
+  if (!url || !key) return null;
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function targetRestaurantId() {
+  return (process.env.SOLSTITIUM_WEPAX_RESTAURANT_ID || "").trim();
+}
+
+async function fetchSourceRow(kind: SyncKind, sourceId: string) {
+  const source = sourceClient();
+  if (!source) {
+    return { row: null, error: "source_not_configured" };
+  }
+
+  const table = kind === "event" ? EVENT_TABLE : RESERVATION_TABLE;
+  const { data, error } = await source.from(table).select("*").eq("id", sourceId).maybeSingle();
+  if (error) return { row: null, error: error.message };
+  return { row: (data || null) as Record<string, unknown> | null, error: "" };
+}
+
+async function findAreaId(db: NonNullable<ReturnType<typeof supabaseAdmin>>, restaurantId: string, area: string) {
+  if (!area) return null;
+  const { data } = await db
+    .from("restaurant_areas")
+    .select("id")
+    .eq("restaurant_id", restaurantId)
+    .ilike("name", area)
+    .maybeSingle();
+  return data?.id || null;
+}
+
+async function findImportedRecord(
+  db: NonNullable<ReturnType<typeof supabaseAdmin>>,
+  table: "reservations" | "event_inquiries",
+  restaurantId: string,
+  sourceId: string,
+) {
+  const { data, error } = await db
+    .from(table)
+    .select("id,status,meta")
+    .eq("restaurant_id", restaurantId)
+    .eq("source", SOURCE_NAME)
+    .eq("meta->>source_id", sourceId)
+    .maybeSingle();
+  if (error) throw new Error(`${table}: ${error.message}`);
+  return data as { id: string; status?: string; meta?: Record<string, unknown> } | null;
+}
+
+function mapReservationPayload(
+  row: Record<string, unknown>,
+  restaurantId: string,
+  sourceId: string,
+  action: SyncAction,
+  areaId: string | null,
+) {
+  const adults = toInt(pick(row, ["adulti", "adults", "guests_adults"]));
+  const children = toInt(pick(row, ["bambini", "children", "guests_children"]));
+  const pax =
+    toInt(pick(row, ["pax", "persone", "totale_pax", "totale", "pax_calcolati"])) ||
+    adults + children ||
+    1;
+  const area = normalizeArea(pick(row, ["area", "area_assegnata", "area_evento"]));
+  const menu = cleanText(pick(row, ["menu", "menu_selezionato"]), 300);
+  const seggiolini = toInt(pick(row, ["seggiolini"]), 0);
+  const notes = [
+    pick(row, ["note", "notes"]),
+    pick(row, ["note_operative"]),
+    menu ? `Menu: ${menu}` : "",
+    seggiolini ? `Seggiolini: ${seggiolini}` : "",
+  ].filter(Boolean);
+
+  const status = action === "cancelled" ? "cancelled" : normalizeReservationStatus(pick(row, ["stato", "status"]));
+  return {
+    restaurant_id: restaurantId,
+    date: normalizeDate(pick(row, ["data", "date", "data_prenotazione"])),
+    time: normalizeTime(pick(row, ["ora", "time", "orario", "ora_inizio"])),
+    name: cleanText(pick(row, ["nome", "cliente", "name", "full_name"]), 140) || "Cliente",
+    phone: normalizePhone(pick(row, ["telefono", "phone", "cellulare"])),
+    pax,
+    adults: adults || null,
+    children: children || null,
+    guests_adults: adults || null,
+    guests_children: children || null,
+    area: area || null,
+    area_id: areaId,
+    table_number: toInt(pick(row, ["tavolo", "table_number", "numero_tavolo"]), 0) || null,
+    status,
+    source: SOURCE_NAME,
+    reservation_kind: "service",
+    booking_mode: "service",
+    notes: cleanText(notes.join(" | "), 1000) || null,
+    special_requests: cleanText(pick(row, ["intolleranze", "variazioni_intolleranze"]), 500) || null,
+    qr_url: cleanText(pick(row, ["qr_url"]), 500) || null,
+    qr_image_url: cleanText(pick(row, ["qr_image_url"]), 500) || null,
+    updated_at: new Date().toISOString(),
+    meta: {
+      imported_from: "solstitium",
+      source_table: RESERVATION_TABLE,
+      source_id: sourceId,
+      raw_status: pick(row, ["stato", "status"]) || null,
+      raw_area: pick(row, ["area", "area_assegnata", "area_evento"]) || null,
+      menu: menu || null,
+      seggiolini: seggiolini || null,
+      last_sync_action: action,
+      last_synced_at: new Date().toISOString(),
+    },
+  };
+}
+
+function mapEventPayload(row: Record<string, unknown>, restaurantId: string, sourceId: string, action: SyncAction) {
+  const adults = toInt(pick(row, ["adulti", "adults"]));
+  const children = toInt(pick(row, ["bambini", "children"]));
+  const eventType = cleanText(pick(row, ["tipo_evento", "event_type", "tipo"]), 120);
+  const area = cleanText(pick(row, ["area_assegnata", "area", "area_evento"]), 120);
+  const menu = cleanText(pick(row, ["menu_selezionato", "menu"]), 200);
+  const staff = cleanText(pick(row, ["personale", "staff"]), 200);
+  const notes = cleanText(pick(row, ["note", "notes"]), 700);
+  const intolerances = cleanText(pick(row, ["variazioni_intolleranze", "intolleranze"]), 500);
+  const price = pick(row, ["prezzo_totale"]);
+  const deposit = pick(row, ["acconto"]);
+  const message = [
+    eventType ? `Tipo: ${eventType}` : "",
+    area ? `Area: ${area}` : "",
+    menu ? `Menu: ${menu}` : "",
+    staff ? `Personale: ${staff}` : "",
+    price !== "" ? `Totale: ${price}` : "",
+    deposit !== "" ? `Acconto: ${deposit}` : "",
+    intolerances ? `Intolleranze/variazioni: ${intolerances}` : "",
+    notes ? `Note: ${notes}` : "",
+  ].filter(Boolean).join(" | ");
+
+  return {
+    restaurant_id: restaurantId,
+    full_name: cleanText(pick(row, ["nome", "cliente", "name"]), 140) || "Evento Solstitium",
+    phone: normalizePhone(pick(row, ["telefono", "phone", "cellulare"])),
+    email: cleanText(pick(row, ["email"]), 180) || null,
+    adults,
+    children,
+    preferred_date: normalizeDate(pick(row, ["data", "date", "data_evento"])),
+    preferred_time: normalizeTime(pick(row, ["ora_inizio", "time", "orario"]), true),
+    message: message || null,
+    status: action === "cancelled" ? "cancelled" : normalizeInquiryStatus(row),
+    source: SOURCE_NAME,
+    dedupe_key: `solstitium:eventos:${sourceId}`,
+    updated_at: new Date().toISOString(),
+    meta: {
+      imported_from: "solstitium",
+      source_table: EVENT_TABLE,
+      source_id: sourceId,
+      raw_status: pick(row, ["stato", "status"]) || null,
+      raw_area: area || null,
+      raw_event_type: eventType || null,
+      raw_menu: menu || null,
+      raw_staff: staff || null,
+      raw_price: price === "" ? null : price,
+      raw_deposit: deposit === "" ? null : deposit,
+      last_sync_action: action,
+      last_synced_at: new Date().toISOString(),
+    },
+  };
+}
+
+function validateReservationPayload(payload: Record<string, unknown>) {
+  const missing = [];
+  if (!payload.date) missing.push("date");
+  if (!payload.time) missing.push("time");
+  if (!payload.name || payload.name === "Cliente") missing.push("name");
+  return missing;
+}
+
+function validateEventPayload(payload: Record<string, unknown>) {
+  const missing = [];
+  if (!payload.preferred_date) missing.push("preferred_date");
+  return missing;
+}
+
+async function syncReservation(
+  db: NonNullable<ReturnType<typeof supabaseAdmin>>,
+  restaurantId: string,
+  sourceId: string,
+  action: SyncAction,
+  dryRun: boolean,
+) {
+  const existing = await findImportedRecord(db, "reservations", restaurantId, sourceId);
+  const { row, error } = await fetchSourceRow("reservation", sourceId);
+
+  if (!row && action === "cancelled" && existing) {
+    if (!dryRun) {
+      await db.from("reservations").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", existing.id);
+    }
+    return { operation: "cancelled_existing", existing_id: existing.id, dryRun };
+  }
+  if (!row) return { operation: "skipped", error: error || "source_not_found", dryRun };
+
+  const area = normalizeArea(pick(row, ["area", "area_assegnata", "area_evento"]));
+  const areaId = await findAreaId(db, restaurantId, area);
+  const payload = mapReservationPayload(row, restaurantId, sourceId, action, areaId);
+  const missing = validateReservationPayload(payload);
+  if (missing.length) return { operation: "blocked", missing, dryRun };
+
+  if (dryRun) return { operation: existing ? "would_update" : "would_insert", existing_id: existing?.id || null, payload };
+  if (existing) {
+    const { error: updateError } = await db.from("reservations").update(payload).eq("id", existing.id);
+    if (updateError) throw new Error(`reservations update: ${updateError.message}`);
+    return { operation: "updated", id: existing.id };
+  }
+
+  const { data, error: insertError } = await db.from("reservations").insert(payload).select("id").single();
+  if (insertError) throw new Error(`reservations insert: ${insertError.message}`);
+  return { operation: "inserted", id: data?.id || null };
+}
+
+async function syncEvent(
+  db: NonNullable<ReturnType<typeof supabaseAdmin>>,
+  restaurantId: string,
+  sourceId: string,
+  action: SyncAction,
+  dryRun: boolean,
+) {
+  const existing = await findImportedRecord(db, "event_inquiries", restaurantId, sourceId);
+  const { row, error } = await fetchSourceRow("event", sourceId);
+
+  if (!row && action === "cancelled" && existing) {
+    if (!dryRun) {
+      await db.from("event_inquiries").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", existing.id);
+    }
+    return { operation: "cancelled_existing", existing_id: existing.id, dryRun };
+  }
+  if (!row) return { operation: "skipped", error: error || "source_not_found", dryRun };
+
+  const payload = mapEventPayload(row, restaurantId, sourceId, action);
+  const missing = validateEventPayload(payload);
+  if (missing.length) return { operation: "blocked", missing, dryRun };
+
+  if (dryRun) return { operation: existing ? "would_update" : "would_insert", existing_id: existing?.id || null, payload };
+  if (existing) {
+    const { error: updateError } = await db.from("event_inquiries").update(payload).eq("id", existing.id);
+    if (updateError) throw new Error(`event_inquiries update: ${updateError.message}`);
+    return { operation: "updated", id: existing.id };
+  }
+
+  const { data, error: insertError } = await db.from("event_inquiries").insert(payload).select("id").single();
+  if (insertError) throw new Error(`event_inquiries insert: ${insertError.message}`);
+  return { operation: "inserted", id: data?.id || null };
+}
+
+function normalizeWebhookTable(value: unknown): SyncKind | "" {
+  const table = cleanText(value, 80).toLowerCase();
+  if (table === RESERVATION_TABLE) return "reservation";
+  if (table === EVENT_TABLE) return "event";
+  return "";
+}
+
+function normalizeWebhookAction(body: SyncBody): SyncAction {
+  const actionText = cleanText(body.action || body.type || "updated", 40).toLowerCase();
+  if (actionText === "insert" || actionText === "created") return "created";
+  if (actionText === "delete" || actionText === "deleted" || actionText === "cancelled") return "cancelled";
+  const row = body.record || body.old_record || body.oldRecord || null;
+  const rawStatus = cleanText(row?.stato || row?.status, 80).toLowerCase();
+  if (/(annull|cancel|cancell)/.test(rawStatus)) return "cancelled";
+  return "updated";
+}
+
+function normalizeBody(body: SyncBody) {
+  const webhookKind = normalizeWebhookTable(body.table);
+  const row = body.record || body.old_record || body.oldRecord || null;
+  const kind = (webhookKind || cleanText(body.kind || body.type, 40)) as SyncKind;
+  const sourceId = cleanText(body.source_id || body.sourceId || row?.id, 120);
+  const action = normalizeWebhookAction(body);
+  const dryRun = body.dryRun === true || body.dry_run === true;
+  return { kind, sourceId, action, dryRun };
+}
+
+export async function GET() {
+  return notFound();
+}
+
+export async function POST(req: NextRequest) {
+  if (!isAuthorized(req)) return notFound();
+
+  const db = supabaseAdmin();
+  const restaurantId = targetRestaurantId();
+  const sourceDb = sourceClient();
+  if (!db || !restaurantId || !sourceDb) {
+    return jsonNoStore(
+      {
+        ok: false,
+        error: "sync_not_configured",
+        missing: {
+          targetDb: !db,
+          restaurantId: !restaurantId,
+          sourceDb: !sourceDb,
+        },
+      },
+      503,
+    );
+  }
+
+  let body: SyncBody;
+  try {
+    body = (await req.json()) as SyncBody;
+  } catch {
+    return jsonNoStore({ ok: false, error: "invalid_json" }, 400);
+  }
+
+  const { kind, sourceId, action, dryRun } = normalizeBody(body);
+  if (kind !== "reservation" && kind !== "event") {
+    return jsonNoStore({ ok: false, error: "invalid_kind" }, 400);
+  }
+  if (!sourceId) {
+    return jsonNoStore({ ok: false, error: "missing_source_id" }, 400);
+  }
+
+  try {
+    const result =
+      kind === "event"
+        ? await syncEvent(db, restaurantId, sourceId, action, dryRun)
+        : await syncReservation(db, restaurantId, sourceId, action, dryRun);
+    return jsonNoStore({ ok: true, kind, source_id: sourceId, action, ...result });
+  } catch (error) {
+    return jsonNoStore(
+      {
+        ok: false,
+        kind,
+        source_id: sourceId,
+        action,
+        error: error instanceof Error ? error.message : "sync_failed",
+      },
+      500,
+    );
+  }
+}
+
+
+
