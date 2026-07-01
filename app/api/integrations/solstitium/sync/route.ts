@@ -223,7 +223,7 @@ function mapReservationPayload(
     date: normalizeDate(pick(row, ["data", "date", "data_prenotazione"])),
     time: normalizeTime(pick(row, ["ora", "time", "orario", "ora_inizio"])),
     name: cleanText(pick(row, ["nome", "cliente", "name", "full_name"]), 140) || "Cliente",
-    phone: normalizePhone(pick(row, ["telefono", "phone", "cellulare"])),
+    phone: normalizePhone(pick(row, ["telefono", "phone", "cellulare"])) || "",
     pax,
     adults: adults || null,
     children: children || null,
@@ -280,7 +280,7 @@ function mapEventPayload(row: Record<string, unknown>, restaurantId: string, sou
   return {
     restaurant_id: restaurantId,
     full_name: cleanText(pick(row, ["nome", "cliente", "name"]), 140) || "Evento Solstitium",
-    phone: normalizePhone(pick(row, ["telefono", "phone", "cellulare"])),
+    phone: normalizePhone(pick(row, ["telefono", "phone", "cellulare"])) || "",
     email: cleanText(pick(row, ["email"]), 180) || null,
     adults,
     children,
@@ -478,6 +478,7 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
 
 
 
