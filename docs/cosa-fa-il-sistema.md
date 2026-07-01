@@ -19,6 +19,7 @@ Cosa puo fare:
 - evitare frasi o aperture che il titolare ha corretto;
 - restare sul tema operativo chiesto, senza scivolare su spiegazioni generiche;
 - dare piu peso alle memorie piu vicine alla richiesta del momento;
+- aprire una pagina `Conoscenza del locale` dove il ristoratore vede memorie operative Nora e Manuale interno disponibili per il locale;
 - riconoscere una correzione sulla risposta appena data, scusarsi in modo breve e ripartire dal lavoro giusto;
 - da Nora Mobile, mantenere il filo della conversazione corrente usando sessione e stato thread del telefono, cosi risposte brevi come "ok", "fallo", "piu semplice" o "versione cliente" restano collegate al lavoro appena aperto;
 - continuare il lavoro appena aperto quando il ristoratore scrive frasi brevi come "continua" o "ok continua", se il tema e ancora chiaro;
@@ -35,6 +36,7 @@ Regole importanti:
 - Nora non crea, collega, invia o notifica solo perche ha dato un suggerimento proattivo;
 - prezzi, allergeni, disponibilita, invii esterni, norme, pagamenti e dati sensibili restano da confermare o da trattare con fonti governate;
 - una correzione ambigua vale per la conversazione, non come regola definitiva del locale.
+- la pagina `Conoscenza del locale` e solo lettura: non salva, non cancella e non cambia regole del locale.
 - cancellare o resettare la conversazione mobile azzera anche il filo operativo corrente.
 - la traccia breve dei turni recenti non e una regola stabile del locale: aiuta Nora a continuare il lavoro aperto, ma non deve bloccare una nuova richiesta chiara su un altro tema.
 - se il ristoratore chiede chiaramente un'altra pagina o un altro lavoro, per esempio "apri tavoli", Nora deve seguire la nuova richiesta invece di restare agganciata al tema precedente.
@@ -1048,7 +1050,8 @@ Cosa puo aiutare a fare:
 - recepire correzioni del titolare sul modo di parlare o lavorare, per esempio "non usare termini tecnici", "da noi si fa cosi" o "per le feste prima chiedi questi dati";
 - ritrovare queste preferenze del locale anche quando non appartengono a una singola data di servizio;
 - far pesare queste preferenze nella risposta, senza citarle come dati tecnici;
-- programmare controlli Nora interni, per esempio servizio serale, tavoli critici, riordini, staff, eventi o HACCP.
+- programmare controlli Nora interni, per esempio servizio serale, tavoli critici, riordini, staff, eventi o HACCP;
+- mostrare in `Conoscenza del locale` le memorie operative e il Manuale interno che Nora puo considerare nelle risposte.
 
 Cosa Nora puo fare in autonomia quando e sicuro:
 - aprire la pagina giusta;
@@ -1106,9 +1109,10 @@ Come deve lavorare Nora:
 
 Navigazione operativa:
 - il ristoratore puo chiedere a Nora di aprire le principali aree della sidebar;
-- esempi: "Nora, apri Menu", "Nora, portami sui Riordini", "Nora, apri Clienti", "Nora, vai ai Turni", "Nora, apri il Manuale";
+- esempi: "Nora, apri Menu", "Nora, portami sui Riordini", "Nora, apri Clienti", "Nora, vai ai Turni", "Nora, apri il Manuale", "Nora, apri Conoscenza del locale";
 - Nora porta alla schermata corretta quando e un'azione sicura;
 - nessun dato viene modificato solo perche Nora apre una pagina.
+- aprire `Conoscenza del locale` non modifica memorie, documenti o standard.
 - se una voce sidebar non ha ancora una pagina reale, Nora non deve fingere che sia operativa.
 
 Come arrivarci e dove cliccare:

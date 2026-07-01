@@ -2297,3 +2297,29 @@ Continuity note Nora Current Message Domain Precedence 2026-05-22:
 - se Nora e in HACCP ma l'utente chiede un WhatsApp cliente, il dominio finale deve essere comunicazione cliente salvo tema HACCP esplicito;
 - se Nora e in qualsiasi pagina e l'utente chiede contratto/livello/costo, il dominio finale deve essere lavoro/CCNL prudente.
 - Vincoli: non rompere flow attivi forti, chiarimenti pendenti, prenotazioni in compilazione o azioni sistema confermate; nessuna UI, DB/schema, provider o scrittura dati.
+
+## Nota Operativa 2026-07-02 - Nora Knowledge Page V1
+- Step chiuso localmente: `N.nora.knowledge-page.v1`.
+- Obiettivo: dare al ristoratore una pagina chiara per vedere cosa Nora puo gia usare come conoscenza del locale, senza confonderla con un writer di memoria.
+- File creati:
+- `app/api/admin/knowledge/route.ts`
+- `app/admin/knowledge/page.tsx`
+- File aggiornato:
+- `components/AdminSidebar.tsx`
+- Fonti lette:
+- `ops_memory_items` per memorie operative Nora filtrate sul tenant;
+- `ai_docs` per Manuale interno attivo filtrato sul tenant.
+- Comportamento nuovo:
+- `/admin/knowledge` mostra memorie Nora e Manuale interno in una vista unica, filtrabile per testo, area e tipo;
+- la sidebar admin espone la voce `Conoscenza` accanto al Manuale;
+- `/api/admin/knowledge` risolve il locale attivo server-side tramite membership e ruolo, poi legge solo dati con `restaurant_id` del locale;
+- la pagina espone conteggi, fonte, categoria, data aggiornamento, fiducia/peso quando presenti e note di guardrail;
+- la pagina e solo lettura: non modifica memorie, documenti, standard, costituzione, dati cliente o dati operativi.
+- Guardrail:
+- nessun `restaurant_id` client-side;
+- fail-closed se manca accesso, Supabase admin o lettura DB;
+- nessuna migration e nessun package;
+- Nora non deve dire che una nuova regola e salvata solo perche compare o non compare nella Knowledge Page;
+- writer, cancellazioni, regole sensibili, norme, prezzi, allergeni e autonomia restano in superfici governate e confermate.
+- Nota tecnica: V1 non legge ancora tabelle costituzione/standard governati non presenti nei tipi generati; l'aggancio va fatto solo dopo allineamento schema/types.
+- Controlli eseguiti da Codex: lint mirato, `npm run typecheck`, `git diff --check`, `npm run build`.

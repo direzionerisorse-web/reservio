@@ -205,6 +205,15 @@ const menuItems: MenuItem[] = [
     prefetch: false,
   },
   {
+    label: "Conoscenza",
+    href: "/admin/knowledge",
+    icon: BookOpen,
+    category: "analytics",
+    badge: "AI",
+    badgeTone: "today",
+    prefetch: false,
+  },
+  {
     label: "Impostazioni",
     href: "/admin/settings",
     icon: Settings,
@@ -297,6 +306,8 @@ function isHeavyRoute(href: string) {
     href.startsWith("/admin/ops-audio/") ||
     href === "/admin/docs" ||
     href.startsWith("/admin/docs/") ||
+    href === "/admin/knowledge" ||
+    href.startsWith("/admin/knowledge/") ||
     href === "/admin/events" ||
     href.startsWith("/admin/events/") ||
     href === "/admin/reorders" ||
