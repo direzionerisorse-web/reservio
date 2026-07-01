@@ -49,6 +49,15 @@ function toInt(value: unknown, fallback = 0) {
   return Number.isFinite(n) ? Math.max(0, Math.round(n)) : fallback;
 }
 
+function parsePaxValue(value: unknown) {
+  const text = cleanText(value, 80);
+  if (!text) return 0;
+  if (text.includes("+")) {
+    return text.split("+").reduce((sum, part) => sum + toInt(part, 0), 0);
+  }
+  return toInt(text, 0);
+}
+
 function pick(row: Record<string, unknown>, keys: string[]) {
   for (const key of keys) {
     const value = row[key];
@@ -243,8 +252,9 @@ function mapReservationPayload(
   const adults = toInt(pick(row, ["adulti", "adults", "guests_adults"]));
   const children = toInt(pick(row, ["bambini", "children", "guests_children"]));
   const pax =
-    toInt(pick(row, ["pax", "persone", "totale_pax", "totale", "pax_calcolati"])) ||
+    toInt(pick(row, ["pax_calcolati", "totale_pax", "persone", "totale"])) ||
     adults + children ||
+    parsePaxValue(pick(row, ["pax"])) ||
     1;
   const area = normalizeArea(pick(row, ["area", "area_assegnata", "area_evento"]));
   const menu = cleanText(pick(row, ["menu", "menu_selezionato"]), 300);
@@ -527,6 +537,7 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
 
 
 
