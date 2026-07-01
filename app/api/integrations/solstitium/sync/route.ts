@@ -185,13 +185,52 @@ async function findImportedRecord(
 ) {
   const { data, error } = await db
     .from(table)
-    .select("id,status,meta")
+    .select("id,status,source,meta")
     .eq("restaurant_id", restaurantId)
     .eq("source", SOURCE_NAME)
     .eq("meta->>source_id", sourceId)
     .maybeSingle();
   if (error) throw new Error(`${table}: ${error.message}`);
-  return data as { id: string; status?: string; meta?: Record<string, unknown> } | null;
+  return data as { id: string; status?: string; source?: string; meta?: Record<string, unknown> } | null;
+}
+
+async function findReservationFallbackMatch(
+  db: NonNullable<ReturnType<typeof supabaseAdmin>>,
+  restaurantId: string,
+  payload: Record<string, unknown>,
+) {
+  const date = cleanText(payload.date, 20);
+  const time = cleanText(payload.time, 20);
+  const name = cleanText(payload.name, 140);
+  const pax = toInt(payload.pax, 0);
+  if (!date || !time || !name || !pax) return null;
+
+  const { data, error } = await db
+    .from("reservations")
+    .select("id,status,source,meta")
+    .eq("restaurant_id", restaurantId)
+    .eq("date", date)
+    .eq("time", time)
+    .eq("name", name)
+    .eq("pax", pax)
+    .neq("status", "cancelled")
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`reservations fallback lookup: ${error.message}`);
+  return data as { id: string; status?: string; source?: string; meta?: Record<string, unknown> } | null;
+}
+
+function mergeSyncMeta(payload: Record<string, unknown>, existing: { source?: string; meta?: Record<string, unknown> } | null) {
+  const currentMeta = existing?.meta && typeof existing.meta === "object" ? existing.meta : {};
+  const nextMeta = payload.meta && typeof payload.meta === "object" ? payload.meta as Record<string, unknown> : {};
+  return {
+    ...payload,
+    meta: {
+      ...currentMeta,
+      ...nextMeta,
+      previous_wepax_source: existing?.source && existing.source !== SOURCE_NAME ? existing.source : currentMeta.previous_wepax_source || null,
+    },
+  };
 }
 
 function mapReservationPayload(
@@ -342,15 +381,25 @@ async function syncReservation(
 
   const area = normalizeArea(pick(row, ["area", "area_assegnata", "area_evento"]));
   const areaId = await findAreaId(db, restaurantId, area);
-  const payload = mapReservationPayload(row, restaurantId, sourceId, action, areaId);
-  const missing = validateReservationPayload(payload);
+  const rawPayload = mapReservationPayload(row, restaurantId, sourceId, action, areaId);
+  const missing = validateReservationPayload(rawPayload);
   if (missing.length) return { operation: "blocked", missing, dryRun };
 
-  if (dryRun) return { operation: existing ? "would_update" : "would_insert", existing_id: existing?.id || null, payload };
-  if (existing) {
-    const { error: updateError } = await db.from("reservations").update(payload).eq("id", existing.id);
+  const fallback = existing ? null : await findReservationFallbackMatch(db, restaurantId, rawPayload);
+  const target = existing || fallback;
+  const payload = mergeSyncMeta(rawPayload, target);
+
+  if (dryRun) {
+    return {
+      operation: target ? (fallback ? "would_link_update" : "would_update") : "would_insert",
+      existing_id: target?.id || null,
+      payload,
+    };
+  }
+  if (target) {
+    const { error: updateError } = await db.from("reservations").update(payload).eq("id", target.id);
     if (updateError) throw new Error(`reservations update: ${updateError.message}`);
-    return { operation: "updated", id: existing.id };
+    return { operation: fallback ? "linked_updated" : "updated", id: target.id };
   }
 
   const { data, error: insertError } = await db.from("reservations").insert(payload).select("id").single();
@@ -478,6 +527,7 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
 
 
 
