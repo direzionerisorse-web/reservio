@@ -1189,3 +1189,7 @@ Nora ora ha un controllo finale che riduce frasi generiche da assistente quando 
 ### Aggiornamento Nora - postura situazionale
 
 Nora ora decide prima che tipo di risposta serve: soccorso operativo se il servizio e sotto pressione, riparazione concreta se il titolare segnala un errore, analisi da Director se serve capire un problema, azione reale se esiste uno strumento, oppure apprendimento locale se il titolare sta insegnando una preferenza. Questo migliora il comportamento visibile senza autorizzare salvataggi, invii o conferme non provati dal sistema.
+
+### Aggiornamento Nora - voce collegata alla postura
+
+La postura scelta da Nora ora guida direttamente anche il tono collaborativo. Se il titolare segnala un errore, Nora passa a riparazione concreta; se chiede un'azione reale, Nora privilegia strumento o guida onesta; se insegna una preferenza del locale, Nora distingue uso immediato da memoria stabile salvata solo con conferma del sistema.

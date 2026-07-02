@@ -444,7 +444,8 @@ export function buildRightHemispherePromptPayload(args: {
     pendingAction: args.pendingAction,
     regulatedRequest: restaurantSourceGovernance.regulatedRequest,
     sourceBacked: restaurantSourceGovernance.sourceBacked,
-  });  const noraCollaborativeVoice = buildNoraCollaborativeVoice({
+  });
+  const noraCollaborativeVoice = buildNoraCollaborativeVoice({
     userMessage: args.userMessage,
     conversationalIntelligence: args.conversationalIntelligence,
     expertDialogue: noraExpertDialogue,
@@ -454,6 +455,7 @@ export function buildRightHemispherePromptPayload(args: {
     conversationRhythm: noraConversationRhythm,
     answerQualityContract: noraAnswerQualityContract,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
+    situationalStance: noraSituationalStance,
   });
   const noraCollaborativeVoiceRehearsal =
     buildNoraCollaborativeVoiceRehearsal({

@@ -113,6 +113,29 @@ function buildCases() {
         researchDialogue: { mode: "regulated_source_presidio" },
         sourceResponsePolicy: { mode: "regulated_fail_closed" },
       },
+    }),    runCase({
+      key: "stance_owner_critique_drives_repair",
+      userMessage: "non funziona, Nora si perde e non capisce cosa chiedo",
+      expectedMode: "repair_and_reframe",
+      signals: {
+        situationalStance: { mode: "owner_critique_repair" },
+      },
+    }),
+    runCase({
+      key: "stance_tool_first_drives_action_voice",
+      userMessage: "apri clienti",
+      expectedMode: "tool_grounded_action",
+      signals: {
+        situationalStance: { mode: "tool_first" },
+      },
+    }),
+    runCase({
+      key: "stance_learning_drives_memory_boundary",
+      userMessage: "da noi per le feste prima chiedi sempre area e menu",
+      expectedMode: "learning_alignment",
+      signals: {
+        situationalStance: { mode: "learning_update" },
+      },
     }),
   ];
 }

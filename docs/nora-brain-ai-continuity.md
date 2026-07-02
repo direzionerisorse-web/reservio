@@ -2398,3 +2398,10 @@ Continuity note Nora Current Message Domain Precedence 2026-05-22:
 - Se il titolare segnala che Nora non funziona, Nora deve trattarlo come riparazione operativa: leggere contesto, diagnosticare, proporre correzione, non difendersi.
 - Se il servizio brucia, Nora deve stringere: priorita, rischio, azione minima, controllo dopo.
 - Regression viva: `N.situational_stance.rehearsal.1`.
+
+## Nora Collaborative Voice Stance Binding V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.collaborative-voice-stance-binding.v1`.
+- Il brain non deve lasciare la postura situazionale come nota laterale: la voce collaborativa deve riceverla e cambiare modalita.
+- Critica titolare => riparazione e reframing; servizio sotto pressione => supporto fermo; tool-first => azione reale o guida onesta; learning update => memoria solo se writer conferma; analisi => decisione Director.
+- Temi regolati e fonti governate continuano a vincere sulla postura.
+- Regression viva: `N.collaborative.voice.rehearsal.1` copre 8 casi.

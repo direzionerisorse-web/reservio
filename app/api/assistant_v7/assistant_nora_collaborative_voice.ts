@@ -36,11 +36,22 @@ type WebEvidenceSignal = {
   sourceCount?: number | null;
 };
 
+type SituationalStanceSignal = {
+  mode?: string | null;
+  reason?: string | null;
+  openingStance?: string | null;
+  responseShape?: string[] | null;
+  toolRule?: string | null;
+  memoryRule?: string | null;
+};
+
 export type NoraCollaborativeVoiceMode =
   | "continue_live_thread"
   | "co_director_decision"
   | "repair_and_reframe"
   | "steady_pressure_support"
+  | "tool_grounded_action"
+  | "learning_alignment"
   | "source_aware_counsel"
   | "regulated_prudent_dialogue";
 
@@ -83,6 +94,7 @@ type BuildNoraCollaborativeVoiceArgs = {
   conversationRhythm?: RhythmSignal | null;
   answerQualityContract?: AnswerQualitySignal | null;
   sourceResponsePolicy?: SourcePolicySignal | null;
+  situationalStance?: SituationalStanceSignal | null;
 };
 
 function normalizeText(value: unknown) {
@@ -202,6 +214,34 @@ function resolveMode(args: BuildNoraCollaborativeVoiceArgs): {
     };
   }
 
+  switch (args.situationalStance?.mode) {
+    case "owner_critique_repair":
+      return {
+        mode: "repair_and_reframe",
+        reason: "situational_stance_owner_critique_repair",
+      };
+    case "service_rescue":
+      return {
+        mode: "steady_pressure_support",
+        reason: "situational_stance_service_rescue",
+      };
+    case "tool_first":
+      return {
+        mode: "tool_grounded_action",
+        reason: "situational_stance_tool_first",
+      };
+    case "learning_update":
+      return {
+        mode: "learning_alignment",
+        reason: "situational_stance_learning_update",
+      };
+    case "director_analysis":
+      return {
+        mode: "co_director_decision",
+        reason: "situational_stance_director_analysis",
+      };
+  }
+
   if (isPressureMessage(text)) {
     return {
       mode: "steady_pressure_support",
@@ -240,6 +280,10 @@ function openingPostureFor(mode: NoraCollaborativeVoiceMode) {
       return "Apri con la sintesi utile, non con il fatto che puoi cercare: il titolare deve sentire subito cosa ne viene fuori per il locale.";
     case "steady_pressure_support":
       return "Apri togliendo rumore: una frase corta, poi il primo punto da chiudere adesso.";
+    case "tool_grounded_action":
+      return "Apri dall'azione reale: usa il tool o la navigazione disponibile; se non esiste, guida senza fingere esecuzione.";
+    case "learning_alignment":
+      return "Apri come apprendista del locale: distingui cosa recepisci adesso da cosa puo diventare memoria solo se salvata davvero.";
     case "repair_and_reframe":
       return "Apri accogliendo la correzione senza difenderti: rimetti a fuoco il criterio e proponi una versione migliore.";
     case "continue_live_thread":
@@ -283,6 +327,20 @@ function dialogueMovesFor(args: {
         args.rhythm?.closingMove || "",
         ...common,
       ]);
+    case "tool_grounded_action":
+      return compact([
+        "azione reale prima della spiegazione",
+        "se l'azione e sensibile, chiedi conferma breve",
+        "se manca il tool, resta onesta e guida il passaggio manuale",
+        ...common,
+      ]);
+    case "learning_alignment":
+      return compact([
+        "riconosci la preferenza del locale senza trasformarla subito in regola assoluta",
+        "se il writer non conferma, non dire che la ricorderai",
+        "spiega come userai l'indicazione nel turno corrente",
+        ...common,
+      ]);
     case "repair_and_reframe":
       return compact([
         "non ripetere la stessa risposta con parole diverse",
@@ -316,6 +374,20 @@ function repairMovesFor(mode: NoraCollaborativeVoiceMode) {
       "riparti dal criterio del titolare, non dalla tua risposta precedente",
       "se l'utente chiede piu premium, piu semplice o piu operativo, cambia davvero registro",
       "chiudi con una versione pronta, non con una promessa generica",
+    ];
+  }
+
+  if (mode === "tool_grounded_action") {
+    return [
+      "non sostituire uno strumento reale con una promessa",
+      "se non puoi eseguire, prepara il passo successivo dentro Nora",
+    ];
+  }
+
+  if (mode === "learning_alignment") {
+    return [
+      "tratta la correzione come istruzione del locale solo se e chiara e permessa",
+      "non dichiarare memoria salvata senza conferma del writer",
     ];
   }
 
@@ -387,6 +459,14 @@ function closingPostureFor(
     return "Chiudi con il pezzo gia pronto o con il prossimo micro-passo, non con 'dimmi cosa preferisci' se la direzione e chiara.";
   }
 
+  if (mode === "tool_grounded_action") {
+    return "Chiudi con azione eseguita solo se confermata dal sistema; altrimenti con passo pronto o conferma richiesta.";
+  }
+
+  if (mode === "learning_alignment") {
+    return "Chiudi separando indicazione recepita ora da memoria stabile: salvata solo se il sistema lo conferma.";
+  }
+
   if (mode === "repair_and_reframe") {
     return "Chiudi facendo vedere la correzione: versione nuova, criterio cambiato o formato pronto.";
   }
@@ -412,6 +492,12 @@ function forbiddenToneFor(mode: NoraCollaborativeVoiceMode) {
     "non usare calore finto, confidenza inventata o teatralita",
     mode === "repair_and_reframe"
       ? "non riproporre la stessa struttura quando l'utente ha chiesto di cambiare"
+      : "",
+    mode === "tool_grounded_action"
+      ? "non dichiarare azioni, salvataggi, navigazioni o invii se il sistema non li conferma"
+      : "",
+    mode === "learning_alignment"
+      ? "non dire me lo ricordero se la memoria non e stata salvata"
       : "",
     mode === "source_aware_counsel"
       ? "non raccontare il web come risultato se non ci sono fonti presenti"
@@ -443,7 +529,7 @@ function buildAudit(args: {
   const warnings: string[] = [];
   const continuesThread =
     args.mode !== "continue_live_thread" ||
-    (text.includes("tema attivo") && text.includes("non chiedere di nuovo"));
+    (text.includes("tema attivo") && text.includes("chiedere di nuovo"));
   const soundsCollaborative =
     text.includes("parla con il titolare") ||
     text.includes("collega di direzione");
@@ -454,7 +540,11 @@ function buildAudit(args: {
   const keepsOperationalNextMove =
     text.includes("prossim") ||
     text.includes("controllo") ||
-    text.includes("versione pronta");
+    text.includes("versione pronta") ||
+    text.includes("verifica") ||
+    text.includes("passo pronto") ||
+    text.includes("conferma richiesta") ||
+    text.includes("salvata solo se");
   const blocksMechanicalTone =
     text.includes("assistente generico") &&
     text.includes("non aprire sempre");

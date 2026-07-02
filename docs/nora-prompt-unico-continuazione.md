@@ -3028,3 +3028,24 @@ Nota Nora Event Quote Follow-up Goal V1 del 2026-05-25:
 - una preferenza locale viene distinta da regola stabile e non viene dichiarata salvata senza writer confermato.
 - Regression viva: `N.situational_stance.rehearsal.1`.
 - Vincoli: nessuna UI, DB/schema, provider, writer, invio, salvataggio operativo, action sensibile o dato tenant client-side.
+
+## Nora Collaborative Voice Stance Binding V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.collaborative-voice-stance-binding.v1`.
+- Obiettivo: trasformare `N.nora.situational-stance.v1` in pilastro effettivo della voce finale, non solo in contesto di prompt.
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_collaborative_voice.ts`
+- `app/api/assistant_v7/assistant_nora_collaborative_voice_rehearsal.ts`
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Comportamento nuovo:
+- `buildNoraCollaborativeVoice` riceve `situationalStance` dal runtime;
+- `owner_critique_repair` guida la voce su `repair_and_reframe`;
+- `service_rescue` guida la voce su `steady_pressure_support`;
+- `tool_first` guida la voce su `tool_grounded_action`;
+- `learning_update` guida la voce su `learning_alignment`;
+- `director_analysis` guida la voce su `co_director_decision`;
+- la rehearsal collaborativa copre ora 8 casi, inclusi critica titolare, azione reale e apprendimento locale.
+- Guardrail:
+- regulated/source mode vincono ancora su stance quando ci sono temi sensibili o fonti governate;
+- nessuna azione, memoria, salvataggio, invio o conferma viene dichiarata senza prova di sistema;
+- nessun provider, DB/schema, UI, writer o action sensibile nuovo.
+- Regression viva: `N.collaborative.voice.rehearsal.1` con stance binding.
