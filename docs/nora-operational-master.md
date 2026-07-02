@@ -3586,3 +3586,9 @@ Step serio aperto in `N.labor.rules.1`:
 - nessun salvataggio operativo;
 - il timeout migliora reattivita e diagnostica, ma non cambia la gerarchia: dati reali, memoria tenant, strumenti reali e conferme restano prioritari.
 - Riferimento di prodotto: le linee moderne su AI operativa privilegiano latenza controllata, streaming/failover, cache del contesto stabile e tool reali; questo step chiude la parte failover senza introdurre dipendenze nuove.
+
+## Nora Provider Attempts Preservation V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.provider-attempts-preservation.v1`.
+- Chiusura: il router chat conserva gli attempt anche quando tutti i provider falliscono, tramite `NoraChatProviderError`; `3_groq_and_rag.ts` recupera gli attempt nel catch e li lascia nel meta tecnico del fallback.
+- Vincoli: nessun provider nuovo, nessun modello forzato, nessuna UI, nessun DB/schema, nessun dato tenant client-side, nessuna action sensibile e nessun salvataggio operativo.
+- Regola: la failure provider resta fail-closed e non autorizza Nora a dichiarare azioni fatte; gli attempt sono audit tecnico, non linguaggio esposto al ristoratore.

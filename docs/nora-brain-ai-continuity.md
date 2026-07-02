@@ -2366,3 +2366,8 @@ Continuity note Nora Current Message Domain Precedence 2026-05-22:
 - nessun salvataggio operativo;
 - il timeout migliora reattivita e diagnostica, ma non cambia la gerarchia: dati reali, memoria tenant, strumenti reali e conferme restano prioritari.
 - Riferimento di prodotto: le linee moderne su AI operativa privilegiano latenza controllata, streaming/failover, cache del contesto stabile e tool reali; questo step chiude la parte failover senza introdurre dipendenze nuove.
+
+## Nora Provider Attempts Preservation V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.provider-attempts-preservation.v1`.
+- Il brain deve conservare la catena degli attempt provider anche quando la generazione AI fallisce del tutto, cosi timeout/failover restano verificabili e non scompaiono dal meta del fallback.
+- Nessun cambiamento di verita operativa: dati live, strumenti reali, tenant safety e conferme sensibili restano sopra qualsiasi risposta AI.

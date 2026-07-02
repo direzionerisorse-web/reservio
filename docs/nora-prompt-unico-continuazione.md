@@ -2959,3 +2959,16 @@ Nota Nora Event Quote Follow-up Goal V1 del 2026-05-25:
 - nessun salvataggio operativo;
 - il timeout migliora reattivita e diagnostica, ma non cambia la gerarchia: dati reali, memoria tenant, strumenti reali e conferme restano prioritari.
 - Riferimento di prodotto: le linee moderne su AI operativa privilegiano latenza controllata, streaming/failover, cache del contesto stabile e tool reali; questo step chiude la parte failover senza introdurre dipendenze nuove.
+
+## Nota Operativa 2026-07-02 - Nora Provider Attempts Preservation V1
+- Step chiuso localmente: `N.nora.provider-attempts-preservation.v1`.
+- Obiettivo: quando tutti i provider chat falliscono o vanno in timeout, Nora non deve perdere la diagnostica dei tentativi appena eseguiti.
+- File aggiornati:
+- `app/api/assistant_v7/assistant_chat_provider_router.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- Comportamento nuovo:
+- il router chat lancia un errore tipizzato `NoraChatProviderError` con gli attempt provider allegati;
+- il runtime principale recupera quegli attempt anche nel catch di failure totale;
+- il meta tecnico puo quindi mantenere provider, modello, errore, latenza e timeout anche quando Nora usa il fallback operativo;
+- nessun provider nuovo, nessun cambio modello, nessuna UI, nessun DB/schema, nessuna action sensibile e nessun salvataggio operativo.
+- Regola: la diagnostica dei provider non deve uscire nel testo finale al ristoratore; serve a rendere Nora piu osservabile, reattiva e correggibile senza inventare azioni completate.

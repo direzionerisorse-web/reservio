@@ -179,6 +179,7 @@ import {
 
 import {
   callNoraChat,
+  getNoraChatProviderErrorAttempts,
   getNoraChatProviderPlan,
   hasConfiguredNoraChatProvider,
 } from "./assistant_chat_provider_router";
@@ -3328,6 +3329,7 @@ export async function processUserMessageWithGroqBrain(
     modelContent = completion.content;
     modelJson = safeParseModelReply(modelContent);
   } catch (err: any) {
+    chatProviderAttempts = getNoraChatProviderErrorAttempts(err);
     console.error("processUserMessageWithGroqBrain error:", err);
 
     const routingLogMeta = buildAssistantRoutingLogMeta({
@@ -3677,6 +3679,7 @@ export async function processUserMessageWithGroqBrain(
         knowledgeLane: routingLogMeta.knowledgeLane,
         totalLatencyMs: routingLogMeta.totalLatencyMs,
         laneLatencyMs: routingLogMeta.laneLatencyMs,
+        chatProviderAttempts,
         localDeterministicMode: isReservationIntentNow,
         forcedGroundedOperationalAnswer:
           shouldForceGroundedOperationalAnswer,

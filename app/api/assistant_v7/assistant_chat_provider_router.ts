@@ -36,6 +36,17 @@ export type NoraChatCompletion = {
   attempts: NoraChatProviderAttempt[];
 };
 
+export class NoraChatProviderError extends Error {
+  attempts: NoraChatProviderAttempt[];
+
+  constructor(message: string, attempts: NoraChatProviderAttempt[]) {
+    super(message);
+    this.name = "NoraChatProviderError";
+    Object.setPrototypeOf(this, NoraChatProviderError.prototype);
+    this.attempts = attempts.map((attempt) => ({ ...attempt }));
+  }
+}
+
 const DEFAULT_PROVIDER_TIMEOUT_MS = 14_000;
 const MIN_PROVIDER_TIMEOUT_MS = 3_000;
 const MAX_PROVIDER_TIMEOUT_MS = 45_000;
@@ -125,6 +136,17 @@ export function getNoraChatProviderPlan(): NoraChatProviderPlan {
 
 export function hasConfiguredNoraChatProvider() {
   return getNoraChatProviderPlan().configuredProviders.length > 0;
+}
+
+export function getNoraChatProviderErrorAttempts(error: unknown) {
+  if (error instanceof NoraChatProviderError) {
+    return error.attempts.map((attempt) => ({ ...attempt }));
+  }
+
+  const maybeAttempts = (error as { attempts?: unknown } | null)?.attempts;
+  return Array.isArray(maybeAttempts)
+    ? (maybeAttempts as NoraChatProviderAttempt[]).map((attempt) => ({ ...attempt }))
+    : [];
 }
 
 async function callGroqChatProvider(args: {
@@ -301,5 +323,5 @@ export async function callNoraChat(
       .map((attempt) => attempt.error)
       .filter(Boolean)
       .pop() || "no_chat_provider_available";
-  throw new Error(lastError);
+  throw new NoraChatProviderError(lastError, attempts);
 }
