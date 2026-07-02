@@ -3607,3 +3607,20 @@ Step serio aperto in `N.labor.rules.1`:
 - Target coperti: Giornata, Oggi, Prenotazioni, Tavoli, Sala live, Clienti/Rubrica, Eventi/Preventivi, Staff/Turni, Riordini, Menu, HACCP, Servizio, Richiami/Telefonate, Conoscenza/Memoria, Manuale, Impostazioni, Director, Analytics e Ordini.
 - Regression: `assistant_conversation_continuity_probe.ts` passa a `N.continuity.rehearsal.4` e aggiunge navigazione Clienti e Conoscenza dopo recent turn evento/preventivo.
 - Vincoli: nessuna UI, DB/schema, provider, writer, invio, salvataggio operativo o action sensibile nuova; il bugfix decide solo se continuare il tema o lasciare passare la navigazione corrente.
+
+## Nora Final Presence Gate V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.final-presence-gate.v1`.
+- Obiettivo: rendere la risposta finale di Nora meno da chatbot e piu operativa, senza affidarsi solo al prompt.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_final_presence_gate.ts`
+- `app/api/assistant_v7/assistant_nora_final_presence_gate_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/1_core.ts`
+- Comportamento nuovo:
+- dopo voice guard e truth gate, `buildReply` applica un gate finale di presenza umana;
+- il gate rimuove aperture e chiusure generiche come `Certo`, `Se vuoi posso...`, `Fammi sapere se vuoi...` e `Dimmi pure...` quando la risposta contiene gia contenuto operativo utile;
+- il gate ammorbidisce alcune formule meccaniche come `non sono in grado` e `non ho accesso`, senza cambiare la verita operativa;
+- il gate non aggiunge fatti, non inventa memoria, non dichiara azioni fatte, non salva, non invia e non conferma;
+- le cautele del truth gate, HACCP, allergeni, privacy, CCNL, errori e contenuti critici restano protetti.
+- Regression viva: `N.final.presence_gate.rehearsal.1`.
+- Vincoli: nessuna UI, DB/schema, provider, tool, writer, invio, salvataggio operativo, action sensibile o dato tenant client-side.

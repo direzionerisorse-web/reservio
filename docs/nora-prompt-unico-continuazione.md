@@ -2991,3 +2991,20 @@ Nota Nora Event Quote Follow-up Goal V1 del 2026-05-25:
 - Le richieste `apri/portami/vai/mostrami/fammi vedere` verso moduli reali rompono la continuita del tema precedente e devono lasciare passare la navigazione corrente.
 - Restano follow-up validi frasi come `versione cliente`, `per il cliente`, `messaggio WhatsApp`, `piu semplice`, `stampabile` quando non contengono un verbo di navigazione verso un modulo.
 - Regression viva: `N.continuity.rehearsal.4`.
+
+## Nora Final Presence Gate V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.final-presence-gate.v1`.
+- Obiettivo: rendere la risposta finale di Nora meno da chatbot e piu operativa, senza affidarsi solo al prompt.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_final_presence_gate.ts`
+- `app/api/assistant_v7/assistant_nora_final_presence_gate_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/1_core.ts`
+- Comportamento nuovo:
+- dopo voice guard e truth gate, `buildReply` applica un gate finale di presenza umana;
+- il gate rimuove aperture e chiusure generiche come `Certo`, `Se vuoi posso...`, `Fammi sapere se vuoi...` e `Dimmi pure...` quando la risposta contiene gia contenuto operativo utile;
+- il gate ammorbidisce alcune formule meccaniche come `non sono in grado` e `non ho accesso`, senza cambiare la verita operativa;
+- il gate non aggiunge fatti, non inventa memoria, non dichiara azioni fatte, non salva, non invia e non conferma;
+- le cautele del truth gate, HACCP, allergeni, privacy, CCNL, errori e contenuti critici restano protetti.
+- Regression viva: `N.final.presence_gate.rehearsal.1`.
+- Vincoli: nessuna UI, DB/schema, provider, tool, writer, invio, salvataggio operativo, action sensibile o dato tenant client-side.

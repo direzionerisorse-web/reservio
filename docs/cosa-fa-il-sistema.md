@@ -1181,3 +1181,7 @@ Nora non deve confondere un comando operativo come "segna no show Rossi" con una
 ### Aggiornamento Nora - navigazione e memoria
 
 Quando il ristoratore chiede a Nora di aprire una pagina reale, per esempio `apri clienti`, `apri Conoscenza`, `apri HACCP` o `apri servizio`, Nora deve seguire quella richiesta anche se stava lavorando su un preventivo, un evento o un messaggio cliente. Frasi come `versione cliente` restano invece trasformazioni della risposta appena preparata.
+
+### Aggiornamento Nora - presenza finale della risposta
+
+Nora ora ha un controllo finale che riduce frasi generiche da assistente quando ha gia dato una risposta utile. In pratica evita chiusure come `Se vuoi posso...` o `Fammi sapere se vuoi...` quando il lavoro operativo e gia chiaro. Questo non autorizza Nora a salvare, inviare, confermare o inventare dati: rende solo piu diretta la risposta visibile al ristoratore.

@@ -2382,3 +2382,11 @@ Continuity note Nora Current Message Domain Precedence 2026-05-22:
 - Il brain deve dare precedenza a un comando di navigazione verso moduli reali rispetto alla continuita recente, anche se il modulo contiene parole come `clienti` che altrimenti possono sembrare una trasformazione della risposta precedente.
 - `apri clienti`, `apri Conoscenza`, `apri HACCP`, `apri servizio`, `apri giornata` e target simili sono nuovi intenti; `versione cliente` resta trasformazione del tema vivo.
 - Regression viva: `N.continuity.rehearsal.4`.
+
+## Nora Final Presence Gate V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.final-presence-gate.v1`.
+- Il brain deve passare la risposta finale attraverso un controllo deterministico di presenza dopo voice guard e truth gate.
+- La risposta non deve chiudere con formule vuote da assistente quando ha gia dato una mossa operativa: `Se vuoi posso...`, `Fammi sapere se vuoi...`, `Dimmi pure...` vanno rimossi o neutralizzati.
+- Il gate non puo creare fatti, memoria, salvataggi, invii, conferme o autonomia nuova; puo solo ripulire la forma finale.
+- Truth gate, contenuti regolati e cautele critiche vincono sul tono umano.
+- Regression viva: `N.final.presence_gate.rehearsal.1`.

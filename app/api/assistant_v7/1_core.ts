@@ -2,6 +2,7 @@
 // Core condiviso per WePax AI ULTRA OPERATOR v7
 
 import { createClient } from "@supabase/supabase-js";
+import { applyNoraFinalPresenceGate } from "./assistant_nora_final_presence_gate";
 import { applyNoraFinalVoiceGuard } from "./assistant_nora_final_voice_guard";
 import { applyNoraFinalTruthGate } from "./assistant_nora_final_truth_gate";
 import { readTaskState } from "./assistant_task_state";
@@ -1116,7 +1117,14 @@ export function buildReply(
     answer: finalVoiceGuard.text || rawSafeAnswer,
     meta: safeMeta,
   });
-  const safeAnswer = finalTruthGate.text || finalVoiceGuard.text || rawSafeAnswer;
+  const finalPresenceGate = applyNoraFinalPresenceGate(
+    finalTruthGate.text || finalVoiceGuard.text || rawSafeAnswer,
+  );
+  const safeAnswer =
+    finalPresenceGate.text ||
+    finalTruthGate.text ||
+    finalVoiceGuard.text ||
+    rawSafeAnswer;
 
   safeMeta.noraFinalVoiceGuardVersion = finalVoiceGuard.version;
   safeMeta.noraFinalVoiceGuardChanged = finalVoiceGuard.changed;
@@ -1126,6 +1134,11 @@ export function buildReply(
   safeMeta.noraFinalTruthGateChanged = finalTruthGate.changed;
   safeMeta.noraFinalTruthGateReasons = finalTruthGate.changedReasons;
   safeMeta.noraFinalTruthGateBlockedClaims = finalTruthGate.blockedClaims;
+  safeMeta.noraFinalPresenceGateVersion = finalPresenceGate.version;
+  safeMeta.noraFinalPresenceGateChanged = finalPresenceGate.changed;
+  safeMeta.noraFinalPresenceGateReasons = finalPresenceGate.changedReasons;
+  safeMeta.noraFinalPresenceGateBlockedPhrases =
+    finalPresenceGate.blockedPhrases;
 
   const scope = resolveMetaConversationScope(safeMeta);
 

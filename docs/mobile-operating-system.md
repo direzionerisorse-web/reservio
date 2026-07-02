@@ -1400,3 +1400,9 @@ Regole:
 Blocco futuro consigliato:
 
 `N.mobile.director.cards.1`
+
+## Nora Mobile Final Presence Gate V1 - 2026-07-02
+- Step collegato: `N.nora.final-presence-gate.v1`.
+- Le risposte Nora in mobile ereditano il gate finale di presenza applicato in `buildReply`.
+- Effetto visibile: meno chiusure generiche da assistente quando la risposta contiene gia una mossa operativa utile.
+- Vincoli mobile invariati: nessun salvataggio finto, nessun invio finto, nessun `restaurant_id` client-side, nessuna apertura di funzioni non reali.
