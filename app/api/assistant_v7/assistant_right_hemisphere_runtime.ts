@@ -36,6 +36,7 @@ import { buildNoraSourceDisclosure } from "./assistant_nora_source_disclosure";
 import { buildNoraSourceDisclosureRehearsal } from "./assistant_nora_source_disclosure_rehearsal";
 import { buildNoraSourceHierarchy } from "./assistant_nora_source_hierarchy";
 import { buildNoraSourceHierarchyRehearsal } from "./assistant_nora_source_hierarchy_rehearsal";
+import { buildNoraSituationalStance } from "./assistant_nora_situational_stance";
 import { buildNoraStressPosture } from "./assistant_nora_stress_posture";
 import { buildNoraWebEvidenceState } from "./assistant_nora_web_evidence_state";
 import type { NoraWebContextResult } from "./assistant_nora_web_context";
@@ -432,7 +433,18 @@ export function buildRightHemispherePromptPayload(args: {
     ownerOperatingResponseContract: noraOwnerOperatingResponseContract,
     sourceResponsePolicy: restaurantSourceResponsePolicy,
   });
-  const noraCollaborativeVoice = buildNoraCollaborativeVoice({
+  const noraSituationalStance = buildNoraSituationalStance({
+    userMessage: args.userMessage,
+    interlocutorAdaptation: args.interlocutorAdaptation,
+    stressPosture: noraStressPosture,
+    answerQualityContract: noraAnswerQualityContract,
+    ownerOperatingResponseContract: noraOwnerOperatingResponseContract,
+    isNavigationCommand: args.isNavigationCommand,
+    taskStateActive: args.taskStateActive,
+    pendingAction: args.pendingAction,
+    regulatedRequest: restaurantSourceGovernance.regulatedRequest,
+    sourceBacked: restaurantSourceGovernance.sourceBacked,
+  });  const noraCollaborativeVoice = buildNoraCollaborativeVoice({
     userMessage: args.userMessage,
     conversationalIntelligence: args.conversationalIntelligence,
     expertDialogue: noraExpertDialogue,
@@ -1935,6 +1947,37 @@ export function buildRightHemispherePromptPayload(args: {
     noraAnswerQualityContractProtectsTruth:
       noraAnswerQualityContract.audit.protectsTruth,
     noraAnswerQualityContractSummary: noraAnswerQualityContract.summary,
+    noraSituationalStanceUsed: noraSituationalStance.shouldUse,
+    noraSituationalStanceVersion: noraSituationalStance.version,
+    noraSituationalStanceMode: noraSituationalStance.mode,
+    noraSituationalStanceReason: noraSituationalStance.reason,
+    noraSituationalStanceOpeningStance:
+      noraSituationalStance.openingStance,
+    noraSituationalStanceResponseShape:
+      noraSituationalStance.responseShape,
+    noraSituationalStanceAnticipationRule:
+      noraSituationalStance.anticipationRule,
+    noraSituationalStanceToolRule: noraSituationalStance.toolRule,
+    noraSituationalStanceMemoryRule: noraSituationalStance.memoryRule,
+    noraSituationalStanceForbiddenMoves:
+      noraSituationalStance.forbiddenMoves,
+    noraSituationalStanceAuditVerdict:
+      noraSituationalStance.audit.verdict,
+    noraSituationalStanceAuditWarnings:
+      noraSituationalStance.audit.warnings,
+    noraSituationalStanceAuditCheckedCases:
+      noraSituationalStance.audit.checkedCases,
+    noraSituationalStanceHasOnePrimaryPosture:
+      noraSituationalStance.audit.hasOnePrimaryPosture,
+    noraSituationalStanceAnswerShapeMatchesPressure:
+      noraSituationalStance.audit.answerShapeMatchesPressure,
+    noraSituationalStanceRequiresRealToolsForActions:
+      noraSituationalStance.audit.requiresRealToolsForActions,
+    noraSituationalStanceProtectsTruthAndMemory:
+      noraSituationalStance.audit.protectsTruthAndMemory,
+    noraSituationalStanceAvoidsGenericAssistantMode:
+      noraSituationalStance.audit.avoidsGenericAssistantMode,
+    noraSituationalStanceSummary: noraSituationalStance.summary,
     noraReasoningCompassUsed: noraReasoningCompass.shouldUse,
     noraReasoningCompassVersion: noraReasoningCompass.version,
     noraReasoningCompassMode: noraReasoningCompass.mode,
@@ -2426,6 +2469,7 @@ export function buildRightHemispherePromptPayload(args: {
       noraConversationRhythm.promptBlock,
       noraDirectorResponsePlan.promptBlock,
       noraAnswerQualityContract.promptBlock,
+      noraSituationalStance.promptBlock,
       noraCollaborativeVoice.promptBlock,
       noraCollaborativeVoiceRehearsal.promptBlock,
       noraReasoningCompass.promptBlock,
@@ -3806,6 +3850,37 @@ export function buildRightHemispherePromptPayloadMeta(
       payload.noraAnswerQualityContractProtectsTruth,
     noraAnswerQualityContractSummary:
       payload.noraAnswerQualityContractSummary,
+    noraSituationalStanceUsed: payload.noraSituationalStanceUsed,
+    noraSituationalStanceVersion: payload.noraSituationalStanceVersion,
+    noraSituationalStanceMode: payload.noraSituationalStanceMode,
+    noraSituationalStanceReason: payload.noraSituationalStanceReason,
+    noraSituationalStanceOpeningStance:
+      payload.noraSituationalStanceOpeningStance,
+    noraSituationalStanceResponseShape:
+      payload.noraSituationalStanceResponseShape,
+    noraSituationalStanceAnticipationRule:
+      payload.noraSituationalStanceAnticipationRule,
+    noraSituationalStanceToolRule: payload.noraSituationalStanceToolRule,
+    noraSituationalStanceMemoryRule: payload.noraSituationalStanceMemoryRule,
+    noraSituationalStanceForbiddenMoves:
+      payload.noraSituationalStanceForbiddenMoves,
+    noraSituationalStanceAuditVerdict:
+      payload.noraSituationalStanceAuditVerdict,
+    noraSituationalStanceAuditWarnings:
+      payload.noraSituationalStanceAuditWarnings,
+    noraSituationalStanceAuditCheckedCases:
+      payload.noraSituationalStanceAuditCheckedCases,
+    noraSituationalStanceHasOnePrimaryPosture:
+      payload.noraSituationalStanceHasOnePrimaryPosture,
+    noraSituationalStanceAnswerShapeMatchesPressure:
+      payload.noraSituationalStanceAnswerShapeMatchesPressure,
+    noraSituationalStanceRequiresRealToolsForActions:
+      payload.noraSituationalStanceRequiresRealToolsForActions,
+    noraSituationalStanceProtectsTruthAndMemory:
+      payload.noraSituationalStanceProtectsTruthAndMemory,
+    noraSituationalStanceAvoidsGenericAssistantMode:
+      payload.noraSituationalStanceAvoidsGenericAssistantMode,
+    noraSituationalStanceSummary: payload.noraSituationalStanceSummary,
     noraReasoningCompassUsed: payload.noraReasoningCompassUsed,
     noraReasoningCompassVersion: payload.noraReasoningCompassVersion,
     noraReasoningCompassMode: payload.noraReasoningCompassMode,
@@ -5649,6 +5724,15 @@ export function buildRightHemispherePromptPayloadLogMeta(
       payload.noraAnswerQualityContractProtectsTruth,
     nora_answer_quality_contract_summary:
       payload.noraAnswerQualityContractSummary,
+    nora_situational_stance_used: payload.noraSituationalStanceUsed,
+    nora_situational_stance_version: payload.noraSituationalStanceVersion,
+    nora_situational_stance_mode: payload.noraSituationalStanceMode,
+    nora_situational_stance_reason: payload.noraSituationalStanceReason,
+    nora_situational_stance_audit_verdict:
+      payload.noraSituationalStanceAuditVerdict,
+    nora_situational_stance_audit_warnings:
+      payload.noraSituationalStanceAuditWarnings,
+    nora_situational_stance_summary: payload.noraSituationalStanceSummary,
     nora_reasoning_compass_used:
       payload.noraReasoningCompassUsed,
     nora_reasoning_compass_version:

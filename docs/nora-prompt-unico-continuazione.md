@@ -3008,3 +3008,23 @@ Nota Nora Event Quote Follow-up Goal V1 del 2026-05-25:
 - le cautele del truth gate, HACCP, allergeni, privacy, CCNL, errori e contenuti critici restano protetti.
 - Regression viva: `N.final.presence_gate.rehearsal.1`.
 - Vincoli: nessuna UI, DB/schema, provider, tool, writer, invio, salvataggio operativo, action sensibile o dato tenant client-side.
+
+## Nora Situational Stance V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.situational-stance.v1`.
+- Obiettivo: trasformare i pezzi gia presenti di Nora in un pilastro piu verificabile: prima di scrivere, Nora sceglie la postura del turno corrente.
+- Fonti/prodotto considerate: pratiche moderne per agenti AI operativi basate su tool reali, guardrail, memoria separata, tracing/meta ed eval/rehearsal continue; applicate senza introdurre provider o dipendenze nuove.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_situational_stance.ts`
+- `app/api/assistant_v7/assistant_nora_situational_stance_rehearsal.ts`
+- File aggiornato:
+- `app/api/assistant_v7/assistant_right_hemisphere_runtime.ts`
+- Comportamento nuovo:
+- Nora classifica la postura corrente in `service_rescue`, `owner_critique_repair`, `director_analysis`, `tool_first`, `learning_update` o `steady_operator`;
+- la postura viene inserita nei prompt RAG finali, nei meta e nei log tecnici;
+- una critica del titolare non viene trattata come rumore: Nora deve rispondere con diagnosi concreta e correzione operativa, non con difesa o frase generica;
+- un turno urgente viene trattato come soccorso operativo: priorita, rischio, azione minima e controllo dopo;
+- una richiesta di analisi viene trattata da Director: fatto noto, ipotesi, rischio e verifica;
+- una richiesta di azione usa solo tool/navigazioni reali o guida nella shell senza fingere salvataggi;
+- una preferenza locale viene distinta da regola stabile e non viene dichiarata salvata senza writer confermato.
+- Regression viva: `N.situational_stance.rehearsal.1`.
+- Vincoli: nessuna UI, DB/schema, provider, writer, invio, salvataggio operativo, action sensibile o dato tenant client-side.

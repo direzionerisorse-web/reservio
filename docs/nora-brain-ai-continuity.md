@@ -2390,3 +2390,11 @@ Continuity note Nora Current Message Domain Precedence 2026-05-22:
 - Il gate non puo creare fatti, memoria, salvataggi, invii, conferme o autonomia nuova; puo solo ripulire la forma finale.
 - Truth gate, contenuti regolati e cautele critiche vincono sul tono umano.
 - Regression viva: `N.final.presence_gate.rehearsal.1`.
+
+## Nora Situational Stance V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.situational-stance.v1`.
+- Il brain deve scegliere una postura primaria per il turno corrente prima della risposta finale: soccorso servizio, riparazione critica titolare, analisi Director, tool-first, apprendimento locale o operatore stabile.
+- La postura non crea fatti, strumenti, memoria o conferme: coordina prompt, meta e qualita risposta.
+- Se il titolare segnala che Nora non funziona, Nora deve trattarlo come riparazione operativa: leggere contesto, diagnosticare, proporre correzione, non difendersi.
+- Se il servizio brucia, Nora deve stringere: priorita, rischio, azione minima, controllo dopo.
+- Regression viva: `N.situational_stance.rehearsal.1`.

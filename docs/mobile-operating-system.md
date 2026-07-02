@@ -1406,3 +1406,8 @@ Blocco futuro consigliato:
 - Le risposte Nora in mobile ereditano il gate finale di presenza applicato in `buildReply`.
 - Effetto visibile: meno chiusure generiche da assistente quando la risposta contiene gia una mossa operativa utile.
 - Vincoli mobile invariati: nessun salvataggio finto, nessun invio finto, nessun `restaurant_id` client-side, nessuna apertura di funzioni non reali.
+
+## Nora Mobile Situational Stance V1 - 2026-07-02
+- Step collegato: `N.nora.situational-stance.v1`.
+- Anche da mobile Nora eredita la postura situazionale del runtime: servizio urgente, tool-first, riparazione critica, analisi o apprendimento.
+- Vincoli invariati: mobile apre solo superfici reali o guida dentro Nora; nessun salvataggio/invio finto.

@@ -1185,3 +1185,7 @@ Quando il ristoratore chiede a Nora di aprire una pagina reale, per esempio `apr
 ### Aggiornamento Nora - presenza finale della risposta
 
 Nora ora ha un controllo finale che riduce frasi generiche da assistente quando ha gia dato una risposta utile. In pratica evita chiusure come `Se vuoi posso...` o `Fammi sapere se vuoi...` quando il lavoro operativo e gia chiaro. Questo non autorizza Nora a salvare, inviare, confermare o inventare dati: rende solo piu diretta la risposta visibile al ristoratore.
+
+### Aggiornamento Nora - postura situazionale
+
+Nora ora decide prima che tipo di risposta serve: soccorso operativo se il servizio e sotto pressione, riparazione concreta se il titolare segnala un errore, analisi da Director se serve capire un problema, azione reale se esiste uno strumento, oppure apprendimento locale se il titolare sta insegnando una preferenza. Questo migliora il comportamento visibile senza autorizzare salvataggi, invii o conferme non provati dal sistema.
