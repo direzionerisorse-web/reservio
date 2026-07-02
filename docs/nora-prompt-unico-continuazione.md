@@ -2972,3 +2972,15 @@ Nota Nora Event Quote Follow-up Goal V1 del 2026-05-25:
 - il meta tecnico puo quindi mantenere provider, modello, errore, latenza e timeout anche quando Nora usa il fallback operativo;
 - nessun provider nuovo, nessun cambio modello, nessuna UI, nessun DB/schema, nessuna action sensibile e nessun salvataggio operativo.
 - Regola: la diagnostica dei provider non deve uscire nel testo finale al ristoratore; serve a rendere Nora piu osservabile, reattiva e correggibile senza inventare azioni completate.
+
+## Nota Operativa 2026-07-02 - Nora No-Show Continuity Break V1
+- Step chiuso localmente: `N.nora.no-show-continuity-break.v1`.
+- Obiettivo: evitare che comandi operativi no-show vengano assorbiti come correzioni del turno precedente.
+- File aggiornati:
+- `app/api/assistant_v7/assistant_conversation_continuity.ts`
+- `app/api/assistant_v7/assistant_conversation_continuity_probe.ts`
+- Comportamento nuovo:
+- `segna no show Rossi`, `marca no show ...`, `metti no_show ...`, `chiudi noshow ...` e varianti simili rompono la continuita del tema precedente;
+- questi comandi non generano piu `correction_request` nel detector di continuita;
+- la probe `N.continuity.rehearsal.3` copre il caso con recent turn evento/preventivo attivo.
+- Guardrail: nessun salvataggio no-show automatico aggiunto; Nora deve comunque usare solo strumenti reali e conferme dove il flusso operativo lo richiede.

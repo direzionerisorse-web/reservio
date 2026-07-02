@@ -3592,3 +3592,10 @@ Step serio aperto in `N.labor.rules.1`:
 - Chiusura: il router chat conserva gli attempt anche quando tutti i provider falliscono, tramite `NoraChatProviderError`; `3_groq_and_rag.ts` recupera gli attempt nel catch e li lascia nel meta tecnico del fallback.
 - Vincoli: nessun provider nuovo, nessun modello forzato, nessuna UI, nessun DB/schema, nessun dato tenant client-side, nessuna action sensibile e nessun salvataggio operativo.
 - Regola: la failure provider resta fail-closed e non autorizza Nora a dichiarare azioni fatte; gli attempt sono audit tecnico, non linguaggio esposto al ristoratore.
+
+## Nora No-Show Continuity Break V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.no-show-continuity-break.v1`.
+- Bug verificato: con un tema vivo evento/preventivo, una frase come `segna no show Rossi` veniva trattata come correzione breve perche conteneva `no`, rischiando di restare agganciata al preventivo invece di aprire un nuovo intento operativo prenotazioni/sala.
+- Chiusura: `assistant_conversation_continuity.ts` riconosce i comandi no-show (`segna/marca/metti/chiudi/registra no show`) come nuovo intento operativo e non come correzione di continuita.
+- Regression: `assistant_conversation_continuity_probe.ts` passa a `N.continuity.rehearsal.3` e aggiunge `no_show_command_breaks_topic`.
+- Vincoli: nessuna UI, DB/schema, provider, writer, invio, salvataggio operativo o action sensibile nuova; il bugfix decide solo se continuare il tema o lasciare passare il comando corrente.

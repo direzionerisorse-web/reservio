@@ -1173,3 +1173,7 @@ Esempio di futuro collegamento cassa/POS:
 
 Regola:
 automazione non vuol dire perdita di controllo. Il ristoratore decide il livello di autonomia; WePAX e Nora devono ridurre passaggi, evitare errori e proteggere cliente, sala e cucina.
+
+### Aggiornamento Nora - comandi no-show
+
+Nora non deve confondere un comando operativo come "segna no show Rossi" con una correzione della risposta precedente. Se il ristoratore chiede un no-show, Nora deve trattarlo come nuovo lavoro operativo e non restare agganciata a un preventivo, evento o messaggio appena preparato.

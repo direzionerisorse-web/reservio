@@ -14,6 +14,7 @@ export type NoraConversationContinuityProbeCaseKey =
   | "recent_turn_correction_keeps_topic"
   | "recent_turn_customer_version_keeps_topic"
   | "recent_turn_explicit_navigation_breaks_topic"
+  | "no_show_command_breaks_topic"
   | "sources_followup_keeps_topic"
   | "regulated_sources_followup_keeps_topic"
   | "whatsapp_transform"
@@ -41,7 +42,7 @@ export type NoraConversationContinuityProbeCase = {
 
 export type NoraConversationContinuityProbe = {
   shouldUse: true;
-  version: "N.continuity.rehearsal.2";
+  version: "N.continuity.rehearsal.3";
   verdict: NoraConversationContinuityProbeVerdict;
   checkedCases: NoraConversationContinuityProbeCaseKey[];
   passedCases: number;
@@ -221,6 +222,17 @@ const SCENARIOS: ProbeScenario[] = [
   {
     key: "recent_turn_explicit_navigation_breaks_topic",
     message: "apri tavoli",
+    expectedShouldContinue: false,
+    expectedKind: "off",
+    expectedProtectedFromSetup: false,
+    expectedProtectedFromNavigation: false,
+    expectedTopicPresent: true,
+    uiContext: MOBILE_NORA_UI_CONTEXT,
+    clientRecentTurn: EVENT_RECENT_TURN,
+    clientOperationalSnapshot: EVENT_OPERATIONAL_SNAPSHOT,
+  },  {
+    key: "no_show_command_breaks_topic",
+    message: "segna no show Rossi",
     expectedShouldContinue: false,
     expectedKind: "off",
     expectedProtectedFromSetup: false,
@@ -410,7 +422,7 @@ function buildPromptBlock(probe: Omit<NoraConversationContinuityProbe, "promptBl
     `- checked_cases: ${probe.checkedCases.join(", ")}`,
     `- passed_cases: ${probe.passedCases}`,
     `- warning_cases: ${probe.warningCases}`,
-    "- Scopo: verificare che un seguito breve continui il tema vivo anche da recent turn/snapshot, protegga anagrafica/impostazioni e lasci passare solo navigazione esplicita o nuovi intenti chiari.",
+    "- Scopo: verificare che un seguito breve continui il tema vivo anche da recent turn/snapshot, protegga anagrafica/impostazioni e lasci passare navigazione esplicita, no-show operativi o nuovi intenti chiari.",
     "- Se verdict=warning, resta prudente: continua il tema solo quando il tema e davvero presente; non trattare follow-up brevi come dati impostazioni e non bloccare un cambio dominio netto.",
     "CASI_CONTINUITA:",
     ...probe.cases.map((testCase) =>
@@ -471,7 +483,7 @@ export function buildNoraConversationContinuityProbe(): NoraConversationContinui
       : `conversation_continuity_rehearsal_warning:${warnings.join(",")}`;
   const probeWithoutPrompt = {
     shouldUse: true as const,
-    version: "N.continuity.rehearsal.2" as const,
+    version: "N.continuity.rehearsal.3" as const,
     verdict,
     checkedCases,
     passedCases,

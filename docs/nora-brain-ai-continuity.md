@@ -2371,3 +2371,8 @@ Continuity note Nora Current Message Domain Precedence 2026-05-22:
 - Step chiuso localmente: `N.nora.provider-attempts-preservation.v1`.
 - Il brain deve conservare la catena degli attempt provider anche quando la generazione AI fallisce del tutto, cosi timeout/failover restano verificabili e non scompaiono dal meta del fallback.
 - Nessun cambiamento di verita operativa: dati live, strumenti reali, tenant safety e conferme sensibili restano sopra qualsiasi risposta AI.
+
+## Nora No-Show Continuity Break V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.no-show-continuity-break.v1`.
+- Il brain non deve leggere la parola `no` dentro `no show` come correzione conversazionale: se il ristoratore sta dando un comando no-show, vince il messaggio corrente e la continuita precedente si interrompe.
+- Regression viva: `N.continuity.rehearsal.3`.
