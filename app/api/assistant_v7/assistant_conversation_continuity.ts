@@ -125,6 +125,11 @@ const WHATSAPP_PATTERNS = [
   /\bmessaggio whatsapp\b/,
   /\bmessaggio wa\b/,
 ];
+const NAVIGATION_TARGET_PATTERN =
+  /\b(giornata|oggi|prenotazioni|calendario|calendar|tavoli|sala|sala live|live|clienti|rubrica|eventi|preventivi|staff|turni|riordini|menu|haccp|servizio|richiami|telefonate|conoscenza|memoria|manuale|impostazioni|settings|director|analytics|ordini)\b/;
+
+const NAVIGATION_VERB_PATTERN =
+  /\b(apri|aprimi|vai|portami|entra|fammi vedere|mostrami)\b/;
 
 const OPERATIONAL_NEW_INTENT_PATTERNS = [
   /\b(segna|marca|metti|chiudi|registra)\b.{0,30}\b(no\s+show|no_show|noshow)\b/,
@@ -133,14 +138,14 @@ const OPERATIONAL_NEW_INTENT_PATTERNS = [
 const NEW_INTENT_BREAK_PATTERNS = [
   /\b(ricordami|mi ricordi|mi ricorderesti|me lo ricordi|promemoria|metti un promemoria|fammi ricordare|ricordamelo)\b/,
   /\b(che promemoria|quali promemoria|stato promemoria|annulla promemoria|cancella promemoria)\b/,
-  /\b(apri|aprimi|vai|portami|mostrami|fammi vedere)\b.{0,40}\b(tavoli|prenotazioni|calendario|eventi|staff|riordini|menu|impostazioni)\b/,
+  /\b(apri|aprimi|vai|portami|mostrami|fammi vedere)\b.{0,40}\b(giornata|oggi|prenotazioni|calendario|calendar|tavoli|sala|sala live|live|clienti|rubrica|eventi|preventivi|staff|turni|riordini|menu|haccp|servizio|richiami|telefonate|conoscenza|memoria|manuale|impostazioni|settings|director|analytics|ordini)\b/,
   /\b(nuova prenotazione|nuovo evento|nuovo preventivo|crea una prenotazione|crea un evento)\b/,
   ...OPERATIONAL_NEW_INTENT_PATTERNS,
 ];
 
 const NAVIGATION_PATTERNS = [
-  /\b(apri|aprimi|vai|portami|entra|fammi vedere|mostrami)\b.{0,40}\b(impostazioni|settings|calendario|calendar|prenotazioni|tavoli|staff|director|analytics|eventi|ordini)\b/,
-  /^\/(tavoli|calendario|calendar|prenotazioni|staff|eventi|analytics|director)\b/,
+  /\b(apri|aprimi|vai|portami|entra|fammi vedere|mostrami)\b.{0,40}\b(giornata|oggi|prenotazioni|calendario|calendar|tavoli|sala|sala live|live|clienti|rubrica|eventi|preventivi|staff|turni|riordini|menu|haccp|servizio|richiami|telefonate|conoscenza|memoria|manuale|impostazioni|settings|director|analytics|ordini)\b/,
+  /^\/(giornata|oggi|tavoli|calendario|calendar|prenotazioni|clienti|staff|turni|eventi|haccp|servizio|richiami|conoscenza|manuale|analytics|director|ordini)\b/,
 ];
 
 const SETUP_OR_IDENTITY_TARGET_PATTERNS = [
@@ -201,7 +206,10 @@ function isBriefContinuationText(text: string) {
 
 function hasExplicitNavigationRequest(message: string) {
   const text = normalizeConversationText(message);
-  return hasPattern(text, NAVIGATION_PATTERNS);
+  return (
+    hasPattern(text, NAVIGATION_PATTERNS) ||
+    (NAVIGATION_VERB_PATTERN.test(text) && NAVIGATION_TARGET_PATTERN.test(text))
+  );
 }
 
 function hasExplicitNewIntentRequest(message: string) {
@@ -261,6 +269,14 @@ export function detectShortFollowUpIntent(
 
   if (!text || !isBriefContinuationText(text)) {
     return { detected: false, kind: "unknown", reasons: ["not_brief"] };
+  }
+
+  if (hasExplicitNavigationRequest(message)) {
+    return {
+      detected: false,
+      kind: "unknown",
+      reasons: ["explicit_navigation_request"],
+    };
   }
 
   if (hasOperationalNewIntentRequest(message)) {
@@ -358,6 +374,14 @@ export function detectContinuationTransform(message: string): {
   reasons: string[];
 } {
   const text = normalizeConversationText(message);
+
+  if (hasExplicitNavigationRequest(message)) {
+    return {
+      detected: false,
+      kind: "unknown",
+      reasons: ["explicit_navigation_request"],
+    };
+  }
 
   if (hasPattern(text, WHATSAPP_PATTERNS)) {
     return {

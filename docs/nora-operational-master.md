@@ -3599,3 +3599,11 @@ Step serio aperto in `N.labor.rules.1`:
 - Chiusura: `assistant_conversation_continuity.ts` riconosce i comandi no-show (`segna/marca/metti/chiudi/registra no show`) come nuovo intento operativo e non come correzione di continuita.
 - Regression: `assistant_conversation_continuity_probe.ts` passa a `N.continuity.rehearsal.3` e aggiunge `no_show_command_breaks_topic`.
 - Vincoli: nessuna UI, DB/schema, provider, writer, invio, salvataggio operativo o action sensibile nuova; il bugfix decide solo se continuare il tema o lasciare passare il comando corrente.
+
+## Nora Navigation Continuity Break V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.navigation-continuity-break.v1`.
+- Bug verificato: con un tema vivo evento/preventivo, `apri clienti` poteva essere letto come trasformazione `versione cliente` e restare agganciato alla risposta precedente invece di aprire la rubrica.
+- Chiusura: il detector di continuita riconosce la navigazione verso moduli reali come nuovo intento esplicito anche quando il nome del modulo contiene parole usate nei trasformatori conversazionali.
+- Target coperti: Giornata, Oggi, Prenotazioni, Tavoli, Sala live, Clienti/Rubrica, Eventi/Preventivi, Staff/Turni, Riordini, Menu, HACCP, Servizio, Richiami/Telefonate, Conoscenza/Memoria, Manuale, Impostazioni, Director, Analytics e Ordini.
+- Regression: `assistant_conversation_continuity_probe.ts` passa a `N.continuity.rehearsal.4` e aggiunge navigazione Clienti e Conoscenza dopo recent turn evento/preventivo.
+- Vincoli: nessuna UI, DB/schema, provider, writer, invio, salvataggio operativo o action sensibile nuova; il bugfix decide solo se continuare il tema o lasciare passare la navigazione corrente.

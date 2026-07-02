@@ -1177,3 +1177,7 @@ automazione non vuol dire perdita di controllo. Il ristoratore decide il livello
 ### Aggiornamento Nora - comandi no-show
 
 Nora non deve confondere un comando operativo come "segna no show Rossi" con una correzione della risposta precedente. Se il ristoratore chiede un no-show, Nora deve trattarlo come nuovo lavoro operativo e non restare agganciata a un preventivo, evento o messaggio appena preparato.
+
+### Aggiornamento Nora - navigazione e memoria
+
+Quando il ristoratore chiede a Nora di aprire una pagina reale, per esempio `apri clienti`, `apri Conoscenza`, `apri HACCP` o `apri servizio`, Nora deve seguire quella richiesta anche se stava lavorando su un preventivo, un evento o un messaggio cliente. Frasi come `versione cliente` restano invece trasformazioni della risposta appena preparata.

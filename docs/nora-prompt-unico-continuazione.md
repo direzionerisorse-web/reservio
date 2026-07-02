@@ -2984,3 +2984,10 @@ Nota Nora Event Quote Follow-up Goal V1 del 2026-05-25:
 - questi comandi non generano piu `correction_request` nel detector di continuita;
 - la probe `N.continuity.rehearsal.3` copre il caso con recent turn evento/preventivo attivo.
 - Guardrail: nessun salvataggio no-show automatico aggiunto; Nora deve comunque usare solo strumenti reali e conferme dove il flusso operativo lo richiede.
+
+## Nota Operativa 2026-07-02 - Nora Navigation Continuity Break V1
+- Step chiuso localmente: `N.nora.navigation-continuity-break.v1`.
+- Nora non deve confondere `apri clienti` con `versione cliente` quando esiste un preventivo/evento appena trattato.
+- Le richieste `apri/portami/vai/mostrami/fammi vedere` verso moduli reali rompono la continuita del tema precedente e devono lasciare passare la navigazione corrente.
+- Restano follow-up validi frasi come `versione cliente`, `per il cliente`, `messaggio WhatsApp`, `piu semplice`, `stampabile` quando non contengono un verbo di navigazione verso un modulo.
+- Regression viva: `N.continuity.rehearsal.4`.

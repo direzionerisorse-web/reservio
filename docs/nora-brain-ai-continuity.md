@@ -2376,3 +2376,9 @@ Continuity note Nora Current Message Domain Precedence 2026-05-22:
 - Step chiuso localmente: `N.nora.no-show-continuity-break.v1`.
 - Il brain non deve leggere la parola `no` dentro `no show` come correzione conversazionale: se il ristoratore sta dando un comando no-show, vince il messaggio corrente e la continuita precedente si interrompe.
 - Regression viva: `N.continuity.rehearsal.3`.
+
+## Nora Navigation Continuity Break V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.navigation-continuity-break.v1`.
+- Il brain deve dare precedenza a un comando di navigazione verso moduli reali rispetto alla continuita recente, anche se il modulo contiene parole come `clienti` che altrimenti possono sembrare una trasformazione della risposta precedente.
+- `apri clienti`, `apri Conoscenza`, `apri HACCP`, `apri servizio`, `apri giornata` e target simili sono nuovi intenti; `versione cliente` resta trasformazione del tema vivo.
+- Regression viva: `N.continuity.rehearsal.4`.
