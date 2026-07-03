@@ -78,6 +78,11 @@ function toReservationUI(r: ReservationRow): Reservation {
     (r as any).guests ??
     ((r as any).guests_adults ?? (r as any).adults ?? 0) +
       ((r as any).guests_children ?? (r as any).children ?? 0);
+  const numericPax = Number(pax ?? 0) || 0;
+  const rawChildren = (r as any).guests_children ?? (r as any).children;
+  const children = rawChildren == null ? 0 : Number(rawChildren) || 0;
+  const rawAdults = (r as any).guests_adults ?? (r as any).adults;
+  const adults = rawAdults == null ? Math.max(numericPax - children, 0) : Number(rawAdults) || 0;
 
   return {
     id: String((r as any).id),
@@ -87,11 +92,9 @@ function toReservationUI(r: ReservationRow): Reservation {
     email: (r as any).email ?? undefined,
     date: String((r as any).date ?? ""),
     time: hhmmFromDb((r as any).time),
-    guests_adults:
-      (r as any).guests_adults ?? (r as any).adults ?? undefined,
-    guests_children:
-      (r as any).guests_children ?? (r as any).children ?? undefined,
-    pax: Number(pax ?? 0) || 0,
+    guests_adults: adults,
+    guests_children: children,
+    pax: numericPax,
     area: ((r as any).area_id ?? (r as any).area ?? undefined) as
       | string
       | undefined,

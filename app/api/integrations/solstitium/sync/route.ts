@@ -286,6 +286,8 @@ function mapReservationPayload(
     adults + children ||
     parsePaxValue(pick(row, ["pax"])) ||
     1;
+  const operationalAdults = adults > 0 ? adults : children > 0 ? 0 : pax;
+  const operationalChildren = children > 0 ? children : 0;
   const area = normalizeArea(pick(row, ["area", "area_assegnata", "area_evento"]));
   const menu = cleanText(pick(row, ["menu", "menu_selezionato"]), 300);
   const seggiolini = toInt(pick(row, ["seggiolini"]), 0);
@@ -304,10 +306,10 @@ function mapReservationPayload(
     name: cleanText(pick(row, ["nome", "cliente", "name", "full_name"]), 140) || "Cliente",
     phone: normalizePhone(pick(row, ["telefono", "phone", "cellulare"])) || "",
     pax,
-    adults: adults || null,
-    children: children || null,
-    guests_adults: adults || null,
-    guests_children: children || null,
+    adults: operationalAdults,
+    children: operationalChildren,
+    guests_adults: operationalAdults,
+    guests_children: operationalChildren,
     area: areaMatch?.id || area || null,
     area_id: areaMatch?.id || null,
     table_number: toInt(pick(row, ["tavolo", "table_number", "numero_tavolo"]), 0) || null,

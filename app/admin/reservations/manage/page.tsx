@@ -368,6 +368,11 @@ function normalizeReservation(r: ReservationDB): Reservation {
   const date = String(r.date ?? "").trim();
   const time = hhmm(r.time);
   const status = (isValidStatus(r.status) ? r.status : "confirmed") as ReservationStatus;
+  const pax = computePaxFromRow(r);
+  const rawChildren = r.guests_children ?? (r as any).children;
+  const guestsChildren = rawChildren === null || rawChildren === undefined ? 0 : safeInt(rawChildren, 0);
+  const rawAdults = r.guests_adults ?? (r as any).adults;
+  const guestsAdults = rawAdults === null || rawAdults === undefined ? Math.max(pax - guestsChildren, 0) : safeInt(rawAdults, 0);
 
   return {
     id: String(r.id),
@@ -377,15 +382,9 @@ function normalizeReservation(r: ReservationDB): Reservation {
     phone,
     date,
     time,
-    guests_adults:
-      r.guests_adults === null || r.guests_adults === undefined
-        ? undefined
-        : safeInt(r.guests_adults, 0),
-    guests_children:
-      r.guests_children === null || r.guests_children === undefined
-        ? undefined
-        : safeInt(r.guests_children, 0),
-    pax: computePaxFromRow(r),
+    guests_adults: guestsAdults,
+    guests_children: guestsChildren,
+    pax,
     area: safeText((r as any).area_id) || safeText(r.area),
     status,
     special_requests: safeText(r.special_requests),
@@ -1110,7 +1109,7 @@ function ReservationFormPanel({
     phone: reservation?.phone || "",
     date: reservation?.date || defaultDate,
     time: reservation?.time ? hhmm(reservation.time) : prefill?.time || "",
-    guests_adults: reservation?.guests_adults ?? 1,
+    guests_adults: reservation?.guests_adults ?? Math.max((reservation?.pax || 1) - (reservation?.guests_children || 0), 1),
     guests_children: reservation?.guests_children ?? 0,
     area: resolveAreaValue(reservation?.area, areas) || areas[0]?.id || "",
     status:
@@ -1141,7 +1140,7 @@ function ReservationFormPanel({
         prefill?.date ||
         new Date().toISOString().split("T")[0],
       time: reservation?.time ? hhmm(reservation.time) : prefill?.time || "",
-      guests_adults: reservation?.guests_adults ?? 1,
+      guests_adults: reservation?.guests_adults ?? Math.max((reservation?.pax || 1) - (reservation?.guests_children || 0), 1),
       guests_children: reservation?.guests_children ?? 0,
       area: resolveAreaValue(reservation?.area, areas) || areas[0]?.id || "",
       status:
