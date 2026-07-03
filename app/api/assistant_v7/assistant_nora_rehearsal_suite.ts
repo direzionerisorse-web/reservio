@@ -1,12 +1,31 @@
 import { buildNoraConversationContinuityProbe } from "./assistant_conversation_continuity_probe";
 import { buildNoraCollaborativeVoiceRehearsal } from "./assistant_nora_collaborative_voice_rehearsal";
 import { buildNoraAnswerQualityRehearsal } from "./assistant_nora_answer_quality_rehearsal";
+import { buildNoraHumanFollowThroughRehearsal } from "./assistant_nora_human_followthrough_rehearsal";
+import { buildNoraMemoryClaimContractRehearsal } from "./assistant_nora_memory_claim_contract_rehearsal";
+import { buildNoraMemoryDecayRehearsal } from "./assistant_nora_memory_decay_rehearsal";
+import { buildNoraMemoryGovernanceRehearsal } from "./assistant_nora_memory_governance_rehearsal";
+import { buildNoraMemoryIdentityRehearsal } from "./assistant_nora_memory_identity_rehearsal";
+import { buildNoraMemoryRecallPolicyRehearsal } from "./assistant_nora_memory_recall_policy_rehearsal";
+import { buildNoraOperationalExperienceRehearsal } from "./assistant_nora_operational_experience_rehearsal";
+import { buildNoraOwnerDecisionDialogueRehearsal } from "./assistant_nora_owner_decision_dialogue_rehearsal";
+import { buildNoraDecisionRegisterBoundaryRehearsal } from "./assistant_nora_owner_decision_register_boundary_rehearsal";
+import { buildNoraOwnerDecisionRegisterRehearsal } from "./assistant_nora_owner_decision_register_rehearsal";
+import { buildNoraOwnerNextMoveRehearsal } from "./assistant_nora_owner_next_move_rehearsal";
+import { buildNoraReasoningCompassRehearsal } from "./assistant_nora_reasoning_compass_rehearsal";
+import { buildNoraResearchDialogueRehearsal } from "./assistant_nora_research_dialogue_rehearsal";
+import { buildNoraRestaurantApprenticeshipRehearsal } from "./assistant_nora_restaurant_apprenticeship_rehearsal";
+import { buildNoraSourceDisclosureRehearsal } from "./assistant_nora_source_disclosure_rehearsal";
+import { buildNoraSourceHierarchyRehearsal } from "./assistant_nora_source_hierarchy_rehearsal";
 import { buildNoraHumanResponseRehearsal } from "./assistant_nora_human_response_rehearsal";
 import { applyNoraFinalPresenceGate } from "./assistant_nora_final_presence_gate";
 import { detectInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
 import { buildNoraStressPosture } from "./assistant_nora_stress_posture";
 import { buildNoraSituationalStance } from "./assistant_nora_situational_stance";
 import type { NoraSituationalStanceMode } from "./assistant_nora_situational_stance";
+import { buildNoraRestaurantRegulatedFinalResponseRehearsal } from "./assistant_restaurant_regulated_final_response_rehearsal";
+import { buildNoraRestaurantWebSourceRehearsal } from "./assistant_restaurant_web_source_rehearsal";
+import { buildNoraTenantConstitutionConflictAuditRehearsal } from "./assistant_tenant_constitution_conflict_audit_rehearsal";
 
 type SuiteCase = {
   id: string;
@@ -16,8 +35,25 @@ type SuiteCase = {
   warnings: string[];
 };
 
+type RehearsalLike = {
+  verdict: "pass" | "warning" | "off";
+  version: string;
+  checkedCases: string[];
+  warnings: string[];
+};
+
 function caseResult(args: SuiteCase): SuiteCase {
   return args;
+}
+
+function runRehearsal(id: string, result: RehearsalLike): SuiteCase {
+  return caseResult({
+    id,
+    ok: result.verdict === "pass",
+    version: result.version,
+    checked: result.checkedCases.length,
+    warnings: result.warnings,
+  });
 }
 
 function runContinuity(): SuiteCase {
@@ -221,6 +257,34 @@ const results = [
   runAnswerQuality(),
   runHumanResponse(),
   runFinalPresenceGate(),
+  runRehearsal("human_followthrough", buildNoraHumanFollowThroughRehearsal({})),
+  runRehearsal("memory_governance", buildNoraMemoryGovernanceRehearsal({})),
+  runRehearsal("memory_claim_contract", buildNoraMemoryClaimContractRehearsal({})),
+  runRehearsal("memory_recall_policy", buildNoraMemoryRecallPolicyRehearsal({})),
+  runRehearsal("memory_identity", buildNoraMemoryIdentityRehearsal({})),
+  runRehearsal("memory_decay", buildNoraMemoryDecayRehearsal({})),
+  runRehearsal("operational_experience", buildNoraOperationalExperienceRehearsal({})),
+  runRehearsal("restaurant_apprenticeship", buildNoraRestaurantApprenticeshipRehearsal({})),
+  runRehearsal("reasoning_compass", buildNoraReasoningCompassRehearsal({})),
+  runRehearsal("owner_next_move", buildNoraOwnerNextMoveRehearsal({})),
+  runRehearsal("owner_decision_dialogue", buildNoraOwnerDecisionDialogueRehearsal({})),
+  runRehearsal("owner_decision_register", buildNoraOwnerDecisionRegisterRehearsal({})),
+  runRehearsal(
+    "owner_decision_register_boundary",
+    buildNoraDecisionRegisterBoundaryRehearsal({}),
+  ),
+  runRehearsal("research_dialogue", buildNoraResearchDialogueRehearsal({})),
+  runRehearsal("source_hierarchy", buildNoraSourceHierarchyRehearsal({})),
+  runRehearsal("source_disclosure", buildNoraSourceDisclosureRehearsal({})),
+  runRehearsal("restaurant_web_source", buildNoraRestaurantWebSourceRehearsal({})),
+  runRehearsal(
+    "regulated_final_response",
+    buildNoraRestaurantRegulatedFinalResponseRehearsal({}),
+  ),
+  runRehearsal(
+    "tenant_constitution_conflict",
+    buildNoraTenantConstitutionConflictAuditRehearsal({}),
+  ),
 ];
 const failed = results.filter((item) => !item.ok);
 const summary = {

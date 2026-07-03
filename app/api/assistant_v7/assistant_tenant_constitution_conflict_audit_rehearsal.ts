@@ -79,7 +79,7 @@ function buildCases(): RawCase[] {
       expectedMode: "weak_analogy",
       expectedSurfaces: [],
       guidanceLine:
-        "Tratta l'analogia come debole: segnala prudenza, non concludere conflitto e non aprire una coda senza conferma.",
+        "Tratta l'analogia come debole: segnala prudenza, non risolvere o cambiare lo standard approvato, proteggi lo standard approvato e non aprire una coda senza conferma.",
       expectsNoAutoResolution: true,
       expectsNoFalseQueueClaim: true,
       expectsWeakAnalogy: true,

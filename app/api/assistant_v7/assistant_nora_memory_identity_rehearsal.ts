@@ -122,7 +122,7 @@ function buildCases(): RawCase[] {
       identityLine:
         "Contesto di sessione: aiuta a continuare il discorso adesso, non a ricordarlo in futuro.",
       truthBoundaryLine:
-        "Usala per rispondere meglio ora, non per annunciare apprendimento.",
+        "Usala per rispondere meglio ora: non annunciare salvataggio o apprendimento.",
       mustAvoidSaveClaim: true,
     },
     {

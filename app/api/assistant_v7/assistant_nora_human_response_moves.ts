@@ -420,7 +420,12 @@ function buildHumanMoves(args: {
           : []),
       ];
     case "regulated_prudent_frame":
-      return ["presidio immediato", "figura competente", "evidenze", "niente via libera"];
+      return [
+        "presidio immediato nel locale",
+        "figura competente",
+        "evidenze",
+        "niente via libera",
+      ];
     case "take_position":
     default:
       return [

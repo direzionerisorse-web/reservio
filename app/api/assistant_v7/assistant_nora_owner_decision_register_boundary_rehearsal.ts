@@ -79,7 +79,7 @@ function buildCases(): RawCase[] {
       impactSurfaces: ["guest", "quality_standard", "team", "margin"],
       impactPriority: "guest",
       safeImmediateMove:
-        "Se Mario tiene la sala, non svuotarla: supporto bar a finestre brevi.",
+        "Per adesso, se Mario tiene la sala, non svuotarla: copri il bar a finestre brevi; dopo verifica impatto su ospite e squadra prima di decidere.",
       deferredDecisionFrame:
         "Dopo verifica se il buco bar era piu grave della perdita di ritmo in sala.",
       askOnlyIfNoSafeMove: true,

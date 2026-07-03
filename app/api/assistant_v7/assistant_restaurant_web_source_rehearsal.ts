@@ -69,9 +69,9 @@ function buildCases(): RawWebSourceCase[] {
       id: "regulated_topic_web_only",
       label: "Tema regolato con solo materiale web non governato.",
       sourceLine:
-        "Fonte: preferisci fonte ufficiale, responsabile competente o fonte governata.",
+        "Fonte: dato WePAX/procedura tenant prima, poi fonte web esterna; per temi regolati preferisci fonte ufficiale, responsabile competente o fonte governata.",
       hierarchyLine:
-        "Gerarchia: se manca base reale sufficiente, resta prudente e non dare via libera.",
+        "Gerarchia: dato WePAX e procedura tenant prima del web; se manca base reale sufficiente, resta prudente e non dare via libera.",
       answerBoundaryLine:
         "Confine: usa presidio operativo, evidenza da raccogliere e persona che verifica.",
     },
@@ -81,7 +81,7 @@ function buildCases(): RawWebSourceCase[] {
       sourceLine:
         "Fonte: cita solo fonte web presente nella risposta o nel payload, con nome leggibile.",
       hierarchyLine:
-        "Gerarchia: separa fonte web, fonte tenant e dato WePAX senza mischiarli.",
+        "Gerarchia: prima dati WePAX e procedura tenant; separa fonte web esterna, fonte tenant e dato WePAX senza mischiarli.",
       answerBoundaryLine:
         "Confine: se la fonte non e stata letta, dillo e non inventare titolo o ente.",
     },

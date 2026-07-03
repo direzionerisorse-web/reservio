@@ -75,11 +75,15 @@ function detectIntents(userMessage: string): NoraDataFirstIntent[] {
   if (
     hasAny(msg, [
       /\bplanning staff\b/,
+      /\bplanning\b/,
       /\bpiano staff\b/,
       /\bturn[oi]\b/,
       /\bcopert[io]\b/,
       /\bprenotazion[ie]\b/,
+      /\bmanca\s+un[ao]?\s+(in\s+)?sala\b/,
+      /\bspost\w*\s+il\s+planning\b/,
       /\bsala\/cucina\b/,
+      /\bsala\b/,
       /\bbrigata\b/,
       /\bservizio di (oggi|domani|stasera)\b/,
     ])
@@ -409,7 +413,7 @@ function buildAudit(args: {
     ) || args.forbiddenMoves.some((move) => move.includes("inventare"));
   const planningDoesNotAskKnownBookings =
     !args.intents.includes("staff_planning") ||
-    args.askOnlyIf.some((rule) => rule.includes("solo se non sono nel payload"));
+    args.askOnlyIf.some((rule) => rule.includes("solo se non sono nel payload WePAX"));
   const foodCostInputBound =
     !args.intents.includes("menu_food_cost") ||
     args.forbiddenMoves.some((move) => move.includes("grammature"));

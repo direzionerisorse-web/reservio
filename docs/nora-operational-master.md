@@ -3683,3 +3683,22 @@ Step serio aperto in `N.labor.rules.1`:
 - il classificatore di postura ora riconosce anche queste varianti come critica del titolare e passa a riparazione operativa.
 - Risultato locale: `npm run nora:rehearsal` verde con 47 controlli, 6 pilastri passati e 0 warning.
 - Vincoli: nessuna UI, DB/schema, provider, writer, invio, salvataggio operativo, action sensibile o dato tenant client-side.
+
+## Nora Rehearsal Suite Expanded V1 - 2026-07-03
+- Step chiuso localmente: `N.nora.rehearsal-suite-expanded.v1`.
+- Obiettivo: trasformare la suite Nora da barriera base a controllo strutturale dei pilastri AI proprietari.
+- File aggiornati:
+- `app/api/assistant_v7/assistant_nora_rehearsal_suite.ts`
+- `app/api/assistant_v7/assistant_nora_restaurant_apprenticeship.ts`
+- `app/api/assistant_v7/assistant_nora_data_first_source_contract.ts`
+- `app/api/assistant_v7/assistant_nora_human_response_moves.ts`
+- `app/api/assistant_v7/assistant_restaurant_regulated_topics.ts`
+- rehearsal di memoria, fonti, decisioni titolare, web source, temi regolati e tenant constitution.
+- Comportamento nuovo:
+- `npm run nora:rehearsal` copre ora 25 pilastri e 150 controlli;
+- entrano nella suite memoria governance/claim/identity/recall/decay, follow-through umano, esperienza operativa, apprendistato ristorante, reasoning compass, decisioni titolare, ricerca, gerarchia fonti, disclosure, web source, risposta regolata e conflitti con standard tenant;
+- la suite ha intercettato e chiuso gap reali su staff-planning data-first, HACCP, marketing/privacy senza consenso verificato, gerarchia fonti web, claim di memoria e protezione degli standard approvati;
+- l'apprendistato ristorante blocca piu esplicitamente dati inventati su prenotazioni, coperti, comande, turni, staff, temperature, lotti, schede e procedure;
+- Nora riconosce meglio frasi operative naturali come `mi manca uno in sala, come sposto il planning per domani?` come planning staff data-first.
+- Risultato locale: `npm run nora:rehearsal` verde con 150 controlli, 25 pilastri passati e 0 warning.
+- Vincoli: nessuna UI, DB/schema, provider, writer, invio, salvataggio operativo, action sensibile o dato tenant client-side.

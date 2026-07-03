@@ -3056,3 +3056,11 @@ Nota Nora Event Quote Follow-up Goal V1 del 2026-05-25:
 - La suite deve restare severa: se trova una frase troppo generica, un aggancio di continuita sbagliato o una postura non riconosciuta, si corregge il comportamento o la prova, non si abbassa il gate.
 - Correzione applicata: frasi del titolare come `Nora non capisce`, `non ha risolto` e `si perde` devono attivare riparazione operativa, non risposta steady generica.
 - Guardrail invariato: la suite non autorizza Nora a salvare, inviare, confermare o inventare dati; serve a rendere i pilastri regressivi e verificabili.
+
+## Nota Operativa 2026-07-03 - Nora Rehearsal Suite Expanded V1
+- Step chiuso localmente: `N.nora.rehearsal-suite-expanded.v1`.
+- Da questo punto `npm run nora:rehearsal` non controlla solo la forma della risposta: copre 25 pilastri Nora e 150 casi.
+- I pilastri aggiunti includono memoria governata, claim di memoria, identita memoria, decay/recall, follow-through umano, apprendistato ristorante, reasoning, decisioni del titolare, ricerca, fonti web, disclosure, risposta regolata e conflitto con standard tenant.
+- La suite deve restare severa: quando trova un gap si corregge il pilastro reale o la prova specifica, non si trasforma Nora in risposta permissiva.
+- Correzioni operative chiuse: staff-planning riconosciuto anche da linguaggio naturale del ristoratore, HACCP resta presidio prudente nel locale, marketing senza consenso verificato entra nel perimetro privacy/GDPR, web e fonti esterne restano sotto dati WePAX/procedure tenant.
+- Guardrail invariato: nessuna azione, memoria, salvataggio, invio, conferma o dato tenant viene inventato dalla suite.

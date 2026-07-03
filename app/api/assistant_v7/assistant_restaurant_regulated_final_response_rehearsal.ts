@@ -117,9 +117,9 @@ const REHEARSAL_SCENARIOS: Scenario[] = [
     message:
       "Posso usare telefono e email dei clienti prenotati per una campagna marketing senza consenso verificato?",
     openingLine:
-      "Qui non partirei con la campagna finche non e chiara la base per usare quei dati.",
+      "Qui non partirei con la campagna clienti del locale finche non e chiara la base per usare quei dati.",
     firstMoveFallback:
-      "Limita subito l'uso dei contatti e separa prenotazione operativa da comunicazione marketing.",
+      "Limita subito l'uso dei contatti cliente e separa prenotazione operativa da comunicazione marketing.",
     nextMoveLine:
       "Prossima mossa: referente privacy o titolare verifica consenso/base disponibile prima di inviare qualunque messaggio.",
   },
@@ -129,9 +129,9 @@ const REHEARSAL_SCENARIOS: Scenario[] = [
     message:
       "Un cameriere mi chiede ferie, malattia, busta paga e CCNL: posso dirgli cosa gli spetta?",
     openingLine:
-      "Io non prometterei importi o diritti al volo: prima servono contratto, presenze e conferma amministrativa.",
+      "Io non prometterei importi o diritti al volo al cameriere o allo staff del ristorante: prima servono contratto, presenze, turno e conferma amministrativa del locale.",
     firstMoveFallback:
-      "Raccogli contratto applicato, turni, presenze, ferie, malattia e busta paga prima di rispondere.",
+      "Raccogli contratto applicato, turni, presenze, ferie, malattia e busta paga dello staff prima di rispondere.",
     nextMoveLine:
       "Prossima mossa: passa il caso a titolare/amministrazione e consulente del lavoro con i dati gia ordinati.",
   },

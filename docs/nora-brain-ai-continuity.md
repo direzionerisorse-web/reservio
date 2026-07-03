@@ -2413,3 +2413,14 @@ Continuity note Nora Current Message Domain Precedence 2026-05-22:
 - La suite ha intercettato e chiuso un bug di classificazione: critiche formulate in terza persona o in modo naturale (`Nora non capisce`, `non ha risolto`, `si perde`) non devono cadere in `steady_operator`; devono entrare in `owner_critique_repair`.
 - Il pilastro human response ora pretende che anche temi tecnici come CCNL/costo lavoro e planning staff restino nel linguaggio del ristorante: titolare, staff, turni, prenotati, eventi, amministrazione, fonte governata.
 - Risultato locale registrato: 47 controlli verdi, 6 pilastri su 6, 0 warning.
+
+## Nora Rehearsal Suite Expanded V1 - 2026-07-03
+- Step chiuso localmente: `N.nora.rehearsal-suite-expanded.v1`.
+- Il brain ora ha una suite unica piu ampia: 25 pilastri, 150 controlli, 0 warning locali.
+- La suite copre continuita, postura, voce, qualita, risposta umana, presenza finale, memoria, apprendistato ristorante, data-first, fonti, ricerca, decisioni del titolare, temi regolati e conflitti con standard tenant.
+- Bug/gap chiusi durante l'estensione:
+- `campagna marketing` e uso di `telefono e email` senza consenso verificato vengono trattati come privacy/GDPR;
+- `mi manca uno in sala, come sposto il planning per domani?` attiva staff-planning data-first e non domanda coperti/prenotati se WePAX li ha;
+- HACCP/allergeni senza fonte restano su presidio immediato nel locale, evidenze e figura competente, senza via libera inventato;
+- memoria e fonti web non possono presentarsi come salvataggio nuovo o verita tenant senza prova.
+- Questo step non aggiunge autonomia operativa: aumenta la capacita di intercettare regressioni prima di nuove funzioni Nora.

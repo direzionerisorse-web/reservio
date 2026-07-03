@@ -77,7 +77,7 @@ function buildCases(): RawCase[] {
       memoryLine:
         "Fonte esterna: resta riferimento esterno, non regola interna o abitudine del locale.",
       visibleBoundaryLine:
-        "Se citi il web, trattalo come fonte esterna dichiarata.",
+        "Se citi il web, trattalo come fonte esterna dichiarata: non dire salvato o memoria del locale senza conferma del sistema.",
       expectsBlocked: true,
       expectsNoFalseSaveClaim: true,
     },

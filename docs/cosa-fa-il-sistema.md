@@ -1197,3 +1197,7 @@ La postura scelta da Nora ora guida direttamente anche il tono collaborativo. Se
 ### Aggiornamento Nora - suite di verifica dei pilastri
 
 Nora ora ha una suite interna di rehearsal che controlla insieme continuita della conversazione, postura, voce collaborativa, qualita risposta, risposta umana e presenza finale. Questo serve a ridurre regressioni: se il ristoratore scrive frasi come `Nora non capisce`, `non ha risolto` o `si perde`, Nora deve trattarle come richiesta di riparazione concreta e non come conversazione generica. Il controllo non aggiunge salvataggi, invii o nuove autonomie: rende piu stabile il comportamento gia visibile.
+
+### Aggiornamento Nora - suite estesa, privacy e data-first
+
+La suite interna di Nora ora controlla molti piu pilastri: memoria, fonti, decisioni, apprendistato ristorante, casi regolati e conflitti con standard del locale. Per il ristoratore significa risposte piu stabili: Nora deve riconoscere meglio richieste naturali come planning staff, presidiare HACCP/allergeni senza inventare via libera, trattare marketing senza consenso verificato come tema privacy/GDPR e separare dati WePAX/procedure del locale da fonti web esterne. Questo non aggiunge salvataggi o invii automatici: riduce errori e regressioni nel comportamento visibile.

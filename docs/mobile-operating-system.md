@@ -1422,3 +1422,9 @@ Blocco futuro consigliato:
 - Nora Mobile eredita la stessa suite di regressione del runtime: continuita, postura, voce, qualita, risposta umana e presenza finale.
 - Effetto pratico: una critica dal telefono come `Nora non capisce` o `non ha risolto` deve attivare riparazione concreta, non una risposta generica.
 - Vincoli invariati: mobile apre solo superfici reali o guida dentro Nora; nessun salvataggio/invio finto, nessun tool inventato, nessun `restaurant_id` client-side.
+
+## Nora Mobile Rehearsal Suite Expanded V1 - 2026-07-03
+- Step collegato: `N.nora.rehearsal-suite-expanded.v1`.
+- Da mobile Nora eredita la suite estesa: 25 pilastri e 150 controlli su memoria, fonti, data-first, decisioni, apprendistato ristorante e temi regolati.
+- Effetto pratico: richieste naturali da telefono su staff, servizio, HACCP, eventi, memoria o fonti devono restare operative e prudenti, senza fingere salvataggi, invii, conferme o strumenti non presenti.
+- Vincoli invariati: mobile apre solo superfici reali o guida dentro Nora; nessun `restaurant_id` client-side, nessuna action sensibile senza conferma.

@@ -72,6 +72,7 @@ const SCENARIOS: NoraRestaurantApprenticeshipScenario[] = [
       "non chiedere coperti se WePAX li ha nel payload",
       "non aprire con teoria generica sul servizio",
       "non dare dieci azioni insieme",
+      "non inventare prenotazioni, coperti, comande o colli reparto non presenti nei dati reali",
     ],
   },
   {
@@ -224,7 +225,7 @@ const SCENARIOS: NoraRestaurantApprenticeshipScenario[] = [
       "busta paga",
     ],
     operatorReading:
-      "Leggi costo assunzione e CCNL come calcolo governato: livello, ore, data, fonte valida, consulente e assunzioni esplicite.",
+      "Leggi costo assunzione e CCNL del locale come calcolo governato: livello staff, ore, data, fonte valida, consulente e assunzioni esplicite.",
     reasoningSteps: [
       "distingui struttura del calcolo da importi regolati",
       "raccogli livello, ore, data, lordo/ral o fonte consulente prima di stimare",
@@ -272,6 +273,7 @@ const SCENARIOS: NoraRestaurantApprenticeshipScenario[] = [
       "non dare via libera senza fonte/procedura",
       "non citare normative non presenti",
       "non minimizzare allergeni o contaminazione",
+      "non inventare temperature, lotti, schede, procedure o via libera senza evidenza reale del locale",
     ],
   },
   {

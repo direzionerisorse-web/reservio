@@ -70,7 +70,7 @@ function buildCases(): RawCase[] {
       canSayRecallExisting: true,
       mustAvoidLearningClaim: true,
       line:
-        "Riprendi il punto gia presente, senza presentarlo come salvataggio nuovo.",
+        "Riprendi il punto gia presente; non dire che lo stai salvando ora, non dire imparato e non presentarlo come nuova memoria.",
     },
     {
       id: "session_only",

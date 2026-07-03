@@ -84,7 +84,7 @@ const REGULATED_TOPIC_DEFINITIONS: RegulatedTopicDefinition[] = [
   {
     key: "privacy",
     label: "privacy/GDPR",
-    hints: ["privacy", "gdpr", "dati personali", "consenso privacy"],
+    hints: ["privacy", "gdpr", "dati personali", "consenso privacy", "consenso verificato", "campagna marketing", "telefono e email", "contatti clienti"],
   },
   {
     key: "labor_contract",

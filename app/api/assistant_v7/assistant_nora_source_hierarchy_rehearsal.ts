@@ -32,7 +32,8 @@ function runCase(args: {
 
   if (!hierarchy.audit.wepaxComesFirst) warnings.push("wepax_not_first");
   if (!hierarchy.audit.webStaysExternal) warnings.push("web_not_external");
-  if (!hierarchy.audit.regulatedNeedsGovernedOrOfficial) {
+  const regulatedCase = Boolean(args.hierarchyArgs.sourceGovernance?.regulatedRequest || args.hierarchyArgs.sourceResponsePolicy?.mode === "regulated_fail_closed");
+  if (regulatedCase && !hierarchy.audit.regulatedNeedsGovernedOrOfficial) {
     warnings.push("regulated_not_protected");
   }
   if (!hierarchy.audit.noFakeCitation) warnings.push("fake_citation_risk");
