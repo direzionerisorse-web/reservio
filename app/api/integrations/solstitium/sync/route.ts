@@ -114,6 +114,15 @@ function normalizeArea(value: unknown) {
   return text;
 }
 
+function compactLookupText(value: unknown) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "")
+    .trim();
+}
+
 function normalizeReservationStatus(value: unknown) {
   const text = cleanText(value, 80).toLowerCase();
   if (!text) return "confirmed";
@@ -175,15 +184,36 @@ async function fetchSourceRow(kind: SyncKind, sourceId: string) {
   return { row: (data || null) as Record<string, unknown> | null, error: "" };
 }
 
-async function findAreaId(db: NonNullable<ReturnType<typeof supabaseAdmin>>, restaurantId: string, area: string) {
+async function findArea(
+  db: NonNullable<ReturnType<typeof supabaseAdmin>>,
+  restaurantId: string,
+  area: string,
+) {
   if (!area) return null;
+  const wanted = compactLookupText(area);
   const { data } = await db
     .from("restaurant_areas")
-    .select("id")
+    .select("id,name")
     .eq("restaurant_id", restaurantId)
-    .ilike("name", area)
-    .maybeSingle();
-  return data?.id || null;
+    .order("name");
+
+  const rows = Array.isArray(data) ? data : [];
+  const direct = rows.find((row: any) => compactLookupText(row?.name) === wanted);
+  if (direct?.id) return { id: String(direct.id), name: cleanText(direct.name, 120) };
+
+  const alias = rows.find((row: any) => {
+    const key = compactLookupText(row?.name);
+    if (!key || !wanted) return false;
+    if (key.includes(wanted) || wanted.includes(key)) return true;
+    if (wanted === "ab" && key.includes("areabimbi")) return true;
+    if (wanted.includes("bimbi") && key.includes("areabimbi")) return true;
+    if (wanted.includes("bambini") && key.includes("areabimbi")) return true;
+    if (wanted.includes("rist") && key.includes("ristorante")) return true;
+    if (wanted.includes("frontebar") && key.includes("frontebar")) return true;
+    return false;
+  });
+
+  return alias?.id ? { id: String(alias.id), name: cleanText(alias.name, 120) } : null;
 }
 
 async function findImportedRecord(
@@ -247,7 +277,7 @@ function mapReservationPayload(
   restaurantId: string,
   sourceId: string,
   action: SyncAction,
-  areaId: string | null,
+  areaMatch: { id: string; name: string } | null,
 ) {
   const adults = toInt(pick(row, ["adulti", "adults", "guests_adults"]));
   const children = toInt(pick(row, ["bambini", "children", "guests_children"]));
@@ -278,8 +308,8 @@ function mapReservationPayload(
     children: children || null,
     guests_adults: adults || null,
     guests_children: children || null,
-    area: area || null,
-    area_id: areaId,
+    area: areaMatch?.id || area || null,
+    area_id: areaMatch?.id || null,
     table_number: toInt(pick(row, ["tavolo", "table_number", "numero_tavolo"]), 0) || null,
     status,
     source: SOURCE_NAME,
@@ -296,6 +326,7 @@ function mapReservationPayload(
       source_id: sourceId,
       raw_status: pick(row, ["stato", "status"]) || null,
       raw_area: pick(row, ["area", "area_assegnata", "area_evento"]) || null,
+      resolved_area_name: areaMatch?.name || null,
       menu: menu || null,
       seggiolini: seggiolini || null,
       last_sync_action: action,
@@ -390,8 +421,8 @@ async function syncReservation(
   if (!row) return { operation: "skipped", error: error || "source_not_found", dryRun };
 
   const area = normalizeArea(pick(row, ["area", "area_assegnata", "area_evento"]));
-  const areaId = await findAreaId(db, restaurantId, area);
-  const rawPayload = mapReservationPayload(row, restaurantId, sourceId, action, areaId);
+  const areaMatch = await findArea(db, restaurantId, area);
+  const rawPayload = mapReservationPayload(row, restaurantId, sourceId, action, areaMatch);
   const missing = validateReservationPayload(rawPayload);
   if (missing.length) return { operation: "blocked", missing, dryRun };
 
@@ -537,9 +568,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-
-
-
-
-
-

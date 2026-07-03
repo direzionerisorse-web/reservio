@@ -92,7 +92,7 @@ function toReservationUI(r: ReservationRow): Reservation {
     guests_children:
       (r as any).guests_children ?? (r as any).children ?? undefined,
     pax: Number(pax ?? 0) || 0,
-    area: ((r as any).area ?? (r as any).area_id ?? undefined) as
+    area: ((r as any).area_id ?? (r as any).area ?? undefined) as
       | string
       | undefined,
     status: toReservationStatus((r as any).status),

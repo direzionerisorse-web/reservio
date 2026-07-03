@@ -210,6 +210,35 @@ function stripAccents(s: string): string {
   }
 }
 
+function compactLookupText(value: unknown) {
+  return stripAccents(String(value || ""))
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "")
+    .trim();
+}
+
+function resolveAreaValue(value: unknown, areas: Area[]) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (areas.some((area) => String(area.id) === raw)) return raw;
+
+  const wanted = compactLookupText(raw);
+  const exact = areas.find((area) => compactLookupText(area.name) === wanted);
+  if (exact) return exact.id;
+
+  const alias = areas.find((area) => {
+    const key = compactLookupText(area.name);
+    if (!key || !wanted) return false;
+    if (key.includes(wanted) || wanted.includes(key)) return true;
+    if ((wanted === "ab" || wanted.includes("bimbi") || wanted.includes("bambini")) && key.includes("areabimbi")) return true;
+    if (wanted.includes("rist") && key.includes("ristorante")) return true;
+    if (wanted.includes("frontebar") && key.includes("frontebar")) return true;
+    return false;
+  });
+
+  return alias?.id || "";
+}
+
 function dayVariantsForDate(dateStr: string) {
   const d = new Date(dateStr);
   const dayNum = d.getDay(); // 0..6
@@ -357,7 +386,7 @@ function normalizeReservation(r: ReservationDB): Reservation {
         ? undefined
         : safeInt(r.guests_children, 0),
     pax: computePaxFromRow(r),
-    area: safeText(r.area),
+    area: safeText((r as any).area_id) || safeText(r.area),
     status,
     special_requests: safeText(r.special_requests),
     notes: safeText(r.notes),
@@ -1083,7 +1112,7 @@ function ReservationFormPanel({
     time: reservation?.time ? hhmm(reservation.time) : prefill?.time || "",
     guests_adults: reservation?.guests_adults ?? 1,
     guests_children: reservation?.guests_children ?? 0,
-    area: reservation?.area || areas[0]?.id || "",
+    area: resolveAreaValue(reservation?.area, areas) || areas[0]?.id || "",
     status:
       reservation?.status ||
       prefill?.status ||
@@ -1114,7 +1143,7 @@ function ReservationFormPanel({
       time: reservation?.time ? hhmm(reservation.time) : prefill?.time || "",
       guests_adults: reservation?.guests_adults ?? 1,
       guests_children: reservation?.guests_children ?? 0,
-      area: reservation?.area || areas[0]?.id || "",
+      area: resolveAreaValue(reservation?.area, areas) || areas[0]?.id || "",
       status:
         reservation?.status ||
         prefill?.status ||

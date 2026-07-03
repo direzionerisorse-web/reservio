@@ -481,6 +481,7 @@ export async function POST(req: Request) {
       guests_adults,
       guests_children,
       area: resolvedAreaId ?? null,
+      area_id: resolvedAreaId ?? null,
       status,
       special_requests,
       notes,

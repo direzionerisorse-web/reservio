@@ -104,6 +104,37 @@ function hhmm(v: any): string {
   return s.length >= 5 ? s.slice(0, 5) : s;
 }
 
+function compactLookupText(value: unknown) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "")
+    .trim();
+}
+
+function resolveAreaValue(value: unknown, areas: Area[]) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (areas.some((area) => String(area.id) === raw)) return raw;
+
+  const wanted = compactLookupText(raw);
+  const exact = areas.find((area) => compactLookupText(area.name) === wanted);
+  if (exact) return exact.id;
+
+  const alias = areas.find((area) => {
+    const key = compactLookupText(area.name);
+    if (!key || !wanted) return false;
+    if (key.includes(wanted) || wanted.includes(key)) return true;
+    if ((wanted === "ab" || wanted.includes("bimbi") || wanted.includes("bambini")) && key.includes("areabimbi")) return true;
+    if (wanted.includes("rist") && key.includes("ristorante")) return true;
+    if (wanted.includes("frontebar") && key.includes("frontebar")) return true;
+    return false;
+  });
+
+  return alias?.id || "";
+}
+
 function parseTimeToMin(v: string): number {
   const s = String(v || "").trim();
   if (!s) return 0;
@@ -214,7 +245,7 @@ export default function ReservationModal({
     time: reservation?.time ? hhmm(reservation.time) : "",
     guests_adults: reservation?.guests_adults ?? 1,
     guests_children: reservation?.guests_children ?? 0,
-    area: reservation?.area || "",
+    area: resolveAreaValue(reservation?.area, areas),
     status: (reservation?.status || "pending") as ReservationStatus,
     special_requests: reservation?.special_requests || "",
     notes: reservation?.notes || "",
@@ -229,12 +260,12 @@ export default function ReservationModal({
       time: reservation?.time ? hhmm(reservation.time) : "",
       guests_adults: reservation?.guests_adults ?? 1,
       guests_children: reservation?.guests_children ?? 0,
-      area: reservation?.area || "",
+      area: resolveAreaValue(reservation?.area, areas),
       status: (reservation?.status || "pending") as ReservationStatus,
       special_requests: reservation?.special_requests || "",
       notes: reservation?.notes || "",
     });
-  }, [reservation, isOpen]);
+  }, [reservation, isOpen, areas]);
 
   // ------------------------ VALIDATORS & STYLES ------------------------
   const isFieldFilled = (fieldName: keyof typeof formData): boolean => {
@@ -308,8 +339,13 @@ export default function ReservationModal({
       if (error) throw error;
 
       setAreas((data || []) as Area[]);
-      if (data && data.length > 0 && !formData.area) {
-        setFormData((prev) => ({ ...prev, area: (data as any[])[0].id }));
+      if (data && data.length > 0) {
+        setFormData((prev) => ({
+          ...prev,
+          area:
+            resolveAreaValue(prev.area || reservation?.area, data as Area[]) ||
+            (reservation?.id ? "" : (data as any[])[0].id),
+        }));
       }
     } catch (err) {
       console.error("Errore fetch aree:", err);
