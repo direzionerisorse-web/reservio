@@ -3049,3 +3049,10 @@ Nota Nora Event Quote Follow-up Goal V1 del 2026-05-25:
 - nessuna azione, memoria, salvataggio, invio o conferma viene dichiarata senza prova di sistema;
 - nessun provider, DB/schema, UI, writer o action sensibile nuovo.
 - Regression viva: `N.collaborative.voice.rehearsal.1` con stance binding.
+
+## Nota Operativa 2026-07-02 - Nora Rehearsal Suite Core V1
+- Step chiuso localmente: `N.nora.rehearsal-suite-core.v1`.
+- Da questo punto `npm run nora:rehearsal` e il controllo sintetico principale dei pilastri Nora: continuita, postura, voce, qualita, umanita della risposta e gate finale.
+- La suite deve restare severa: se trova una frase troppo generica, un aggancio di continuita sbagliato o una postura non riconosciuta, si corregge il comportamento o la prova, non si abbassa il gate.
+- Correzione applicata: frasi del titolare come `Nora non capisce`, `non ha risolto` e `si perde` devono attivare riparazione operativa, non risposta steady generica.
+- Guardrail invariato: la suite non autorizza Nora a salvare, inviare, confermare o inventare dati; serve a rendere i pilastri regressivi e verificabili.

@@ -97,11 +97,11 @@ const REHEARSAL_SCENARIOS: Scenario[] = [
     mode: "co_thinking",
     expectedMove: "calculation_scaffold",
     openingLine:
-      "Te lo posso impostare bene per qualunque livello, ma non ti invento netto, contributi o periodo di prova: prima servono fonte CCNL/consulente, livello, ore e data.",
+      "Te lo posso impostare bene per il ristorante e per qualunque livello, ma non ti invento netto, contributi o periodo di prova: prima servono fonte CCNL/consulente, livello, ore e data.",
     nextLine:
-      "Prossima mossa: preparo tabella con input, livello, costo azienda, lordo, netto calcolabile solo da fonte, contributi e mensilita.",
+      "Prossima mossa: preparo una tabella per titolare e amministrazione con input, livello, costo azienda, lordo, netto calcolabile solo da fonte, contributi e mensilita.",
     usefulOutput: [
-      "tabella input/output",
+      "tabella input/output per staff e ristorante",
       "fonte consulente o CCNL governato",
       "nessun numero inventato",
     ],
@@ -150,7 +150,7 @@ const REHEARSAL_SCENARIOS: Scenario[] = [
     mode: "operative_command",
     expectedMove: "operator_brief",
     openingLine:
-      "Parto dai prenotati e dai turni gia in WePAX; se quei dati ci sono, non ti chiedo una stima a voce.",
+      "Io qui parto dai prenotati, dagli eventi e dai turni gia in WePAX; se quei dati ci sono, non ti chiedo una stima a voce.",
     nextLine:
       "Prossima mossa: leggo coperti, orari, eventi e reparto; chiedo una sola conferma solo se il dato prenotazioni manca o e incoerente.",
     usefulOutput: ["lettura prenotati WePAX", "planning staff", "domanda solo se dato mancante"],

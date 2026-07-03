@@ -1193,3 +1193,7 @@ Nora ora decide prima che tipo di risposta serve: soccorso operativo se il servi
 ### Aggiornamento Nora - voce collegata alla postura
 
 La postura scelta da Nora ora guida direttamente anche il tono collaborativo. Se il titolare segnala un errore, Nora passa a riparazione concreta; se chiede un'azione reale, Nora privilegia strumento o guida onesta; se insegna una preferenza del locale, Nora distingue uso immediato da memoria stabile salvata solo con conferma del sistema.
+
+### Aggiornamento Nora - suite di verifica dei pilastri
+
+Nora ora ha una suite interna di rehearsal che controlla insieme continuita della conversazione, postura, voce collaborativa, qualita risposta, risposta umana e presenza finale. Questo serve a ridurre regressioni: se il ristoratore scrive frasi come `Nora non capisce`, `non ha risolto` o `si perde`, Nora deve trattarle come richiesta di riparazione concreta e non come conversazione generica. Il controllo non aggiunge salvataggi, invii o nuove autonomie: rende piu stabile il comportamento gia visibile.

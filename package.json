@@ -13,7 +13,8 @@
     "nora:tts:preprocessor": "tsx tools/nora-tts-lab/nora.tts.preprocessor.test.ts",
     "nora:tts:test": "tsx tools/nora-tts-lab/nora.tts.preprocessor.test.ts && tsx tools/nora-tts-lab/nora.tts.bridge.test.ts",
     "nora:tts:health": "tsx tools/nora-tts-lab/nora.tts.lab.ts health",
-    "nora:tts:speak": "tsx tools/nora-tts-lab/nora.tts.lab.ts speak"
+    "nora:tts:speak": "tsx tools/nora-tts-lab/nora.tts.lab.ts speak",
+    "nora:rehearsal": "tsx app/api/assistant_v7/assistant_nora_rehearsal_suite.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",

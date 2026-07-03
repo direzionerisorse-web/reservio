@@ -3665,3 +3665,21 @@ Step serio aperto in `N.labor.rules.1`:
 - nessuna azione, memoria, salvataggio, invio o conferma viene dichiarata senza prova di sistema;
 - nessun provider, DB/schema, UI, writer o action sensibile nuovo.
 - Regression viva: `N.collaborative.voice.rehearsal.1` con stance binding.
+
+## Nora Rehearsal Suite Core V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.rehearsal-suite-core.v1`.
+- Obiettivo: trasformare i pilastri di Nora in una barriera unica, ripetibile e leggibile prima di proseguire con nuove capacita.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_rehearsal_suite.ts`
+- File aggiornati:
+- `package.json`
+- `app/api/assistant_v7/assistant_nora_human_response_rehearsal.ts`
+- `app/api/assistant_v7/assistant_nora_situational_stance.ts`
+- Comportamento nuovo:
+- nuovo comando `npm run nora:rehearsal`;
+- la suite verifica insieme continuita conversazionale, postura situazionale, voce collaborativa, qualita risposta, risposta umana e gate finale di presenza;
+- la prima esecuzione ha trovato un difetto reale nel pilastro `human_response`: il caso CCNL/costo lavoro non parlava abbastanza da ristoratore e il planning staff non apriva in modo abbastanza umano;
+- il controllo ha poi evidenziato che `owner_critique_repair` non riconosceva bene frasi naturali come `Nora non capisce`, `non ha risolto` e `si perde`;
+- il classificatore di postura ora riconosce anche queste varianti come critica del titolare e passa a riparazione operativa.
+- Risultato locale: `npm run nora:rehearsal` verde con 47 controlli, 6 pilastri passati e 0 warning.
+- Vincoli: nessuna UI, DB/schema, provider, writer, invio, salvataggio operativo, action sensibile o dato tenant client-side.

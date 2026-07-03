@@ -95,8 +95,11 @@ function resolveMode(args: BuildNoraSituationalStanceArgs): {
   const critiqueSignals = [
     /\bnon funziona\b/,
     /\bnon hai risolto\b/,
+    /\bnon ha risolto\b/,
     /\bnon capisci\b/,
+    /\bnon capisce\b/,
     /\bti perdi\b/,
+    /\bsi perde\b/,
     /\bgiocattolo\b/,
     /\bcasino\b/,
     /\bsbagli\w*\b/,

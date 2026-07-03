@@ -2405,3 +2405,11 @@ Continuity note Nora Current Message Domain Precedence 2026-05-22:
 - Critica titolare => riparazione e reframing; servizio sotto pressione => supporto fermo; tool-first => azione reale o guida onesta; learning update => memoria solo se writer conferma; analisi => decisione Director.
 - Temi regolati e fonti governate continuano a vincere sulla postura.
 - Regression viva: `N.collaborative.voice.rehearsal.1` copre 8 casi.
+
+## Nora Rehearsal Suite Core V1 - 2026-07-02
+- Step chiuso localmente: `N.nora.rehearsal-suite-core.v1`.
+- Il brain ora ha una suite unica di rehearsal richiamabile con `npm run nora:rehearsal`.
+- Copertura corrente: continuita conversazionale, stance situazionale, voice stance binding, answer quality, human response, final presence gate.
+- La suite ha intercettato e chiuso un bug di classificazione: critiche formulate in terza persona o in modo naturale (`Nora non capisce`, `non ha risolto`, `si perde`) non devono cadere in `steady_operator`; devono entrare in `owner_critique_repair`.
+- Il pilastro human response ora pretende che anche temi tecnici come CCNL/costo lavoro e planning staff restino nel linguaggio del ristorante: titolare, staff, turni, prenotati, eventi, amministrazione, fonte governata.
+- Risultato locale registrato: 47 controlli verdi, 6 pilastri su 6, 0 warning.
