@@ -259,7 +259,7 @@ export function isMobileStaffPresenceRequest(userMessage: string) {
   if (!msg) return false;
 
   const hasPresenceVerb =
-    /\b(presente|presenza|turno|turni|aggiungi|inserisci|segna|segnami|metti|registra|registrami)\b/.test(
+    /\b(presente|presenza|turno|turni|aggiungi|inserisci|segna|segni|segnami|metti|registra|registrami)\b/.test(
       msg,
     );
   const hasStaffSignal =
@@ -299,14 +299,28 @@ function detectLikelyReservationName(message: string) {
 function detectLikelyStaffName(message: string) {
   const cleaned = compactText(message, 180);
   const match =
-    cleaned.match(/\b(?:aggiungi|inserisci|segna|segnami|metti|registra|registrami)\s+([a-zà-ÿ][a-zà-ÿ' -]{1,40})(?:\s+(?:presente|oggi|domani|dopodomani|turno|in|di|come)\b|$)/i) ||
+    cleaned.match(/\bpresente\s+(?:oggi|domani|dopodomani|\d{1,2}\/\d{1,2})\s+([a-zà-ÿ][a-zà-ÿ' -]{1,40})(?:\s*,|\s+dalle\b|\s+da\b|$)/i) ||
+    cleaned.match(/\b(?:aggiungi|inserisci|segna|segni|segnami|metti|registra|registrami)\s+([a-zà-ÿ][a-zà-ÿ' -]{1,40})(?:\s+(?:presente|oggi|domani|dopodomani|turno|in|di|come)\b|$)/i) ||
     cleaned.match(/\b([a-zà-ÿ][a-zà-ÿ' -]{1,40})\s+(?:presente|in turno)\b/i);
   const value = compactText(match?.[1], 40)
     .replace(/^(mi|me|per favore)\s+/i, "")
-    .replace(/\s+(presente|oggi|domani|dopodomani|turno|in turno|come)\b.*$/i, "")
+    .replace(/\s+(presente|oggi|domani|dopodomani|turno|in turno|come|dalle|da)\b.*$/i, "")
+    .replace(/[,.;:]+$/g, "")
     .trim();
   if (!value || /^(una|un|staff|persona|turno|presente)$/i.test(value)) return "";
   return value.replace(/\b([a-zà-ÿ])/gi, (letter) => letter.toUpperCase());
+}
+
+function detectStaffTimeRange(message: string) {
+  const match = compactText(message, 180).match(
+    /\b(?:dalle|da)\s+(\d{1,2})(?::?(\d{2}))?\s+(?:alle|a)\s+(\d{1,2})(?::?(\d{2}))?/i,
+  );
+  if (!match) return "";
+  const startHour = match[1].padStart(2, "0");
+  const startMinute = match[2] || "00";
+  const endHour = match[3].padStart(2, "0");
+  const endMinute = match[4] || "00";
+  return `${startHour}:${startMinute}-${endHour}:${endMinute}`;
 }
 
 function detectStaffRole(message: string) {
@@ -333,26 +347,34 @@ export function buildMobileStaffPresenceIntakeReply(args: {
       ? "domani"
       : "";
   const role = detectStaffRole(args.userMessage);
+  const timeRange = detectStaffTimeRange(args.userMessage);
 
   const known = [
     staffName ? `nome: ${staffName}` : "",
     date ? `giorno: ${date}` : "",
+    timeRange ? `fascia: ${timeRange}` : "",
     role ? `ruolo: ${role}` : "",
   ].filter(Boolean);
 
   const missing = [
     !date ? "giorno" : "",
     !role ? "ruolo/reparto" : "",
-    "fascia o orario",
+    !timeRange ? "fascia o orario" : "",
   ].filter(Boolean);
+
+  const nextQuestion = !role
+    ? timeRange
+      ? "Mi confermi il ruolo/reparto di questa presenza?"
+      : "Mi confermi ruolo e fascia: per esempio direttore tutto il giorno, pranzo, cena o orario preciso?"
+    : !timeRange
+      ? "Mi confermi la fascia: tutto il giorno, pranzo, cena o orario preciso?"
+      : "Mi confermi che posso prepararla cosi per il controllo turni?";
 
   const answer = [
     "Ho capito: stiamo parlando di presenza staff, non di una prenotazione cliente.",
     known.length ? `Dati gia presi: ${known.join(", ")}.` : "",
     "Da telefono non la salvo al buio: prima va agganciata a un turno o a una fascia reale.",
-    role
-      ? "Mi confermi la fascia: tutto il giorno, pranzo, cena o orario preciso?"
-      : "Mi confermi ruolo e fascia: per esempio direttore tutto il giorno, pranzo, cena o orario preciso?",
+    nextQuestion,
   ]
     .filter(Boolean)
     .join("\n\n");

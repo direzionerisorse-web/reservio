@@ -3068,6 +3068,6 @@ Nota Nora Event Quote Follow-up Goal V1 del 2026-05-25:
 ## Nota Operativa 2026-07-03 - Nora Mobile Intent Domain Guard V1
 - Step chiuso localmente: `N.mobile.nora.intent-domain-guard.v1`.
 - Nora Mobile non deve trattare ogni frase con `aggiungi` come prenotazione: prima deve distinguere dominio staff/presenza, prenotazione, evento o altro lavoro operativo.
-- Caso guida: `mi aggiungi William presente oggi` e presenza staff/turno, non prenotazione cliente. Nora deve prendere William e oggi, chiedere ruolo/fascia se mancano, e non parlare di coperti o telefono.
+- Caso guida: `mi aggiungi William presente oggi` o `mi segni presente oggi William, dalle 17 alle 02` e presenza staff/turno, non prenotazione cliente. Nora deve prendere William, giorno e fascia quando presenti, chiedere solo ruolo/reparto se manca, e non parlare di coperti o telefono.
 - Da mobile, se manca un writer confermato, Nora non salva e non apre il form desktop denso; resta nella shell o guida verso superfici mobile reali.
 - Regression viva dentro `npm run nora:rehearsal`: `N.mobile.intent_domain_guard.rehearsal.1`.

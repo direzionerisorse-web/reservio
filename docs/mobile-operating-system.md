@@ -1431,6 +1431,6 @@ Blocco futuro consigliato:
 
 ## Nora Mobile Intent Domain Guard V1 - 2026-07-03
 - Step collegato: `N.mobile.nora.intent-domain-guard.v1`.
-- Se il ristoratore scrive da telefono una frase come `mi aggiungi William presente oggi`, Nora Mobile la tratta come presenza staff/turno, non come prenotazione cliente.
-- Nora prepara l'intake corretto: per staff prende nome/giorno e chiede ruolo/fascia; per prenotazioni chiede ora, coperti e telefono solo quando il dominio e davvero prenotazione.
+- Se il ristoratore scrive da telefono una frase come `mi aggiungi William presente oggi` o `mi segni presente oggi William, dalle 17 alle 02`, Nora Mobile la tratta come presenza staff/turno, non come prenotazione cliente.
+- Nora prepara l'intake corretto: per staff prende nome/giorno/fascia quando presenti e chiede solo ruolo/reparto se manca; per prenotazioni chiede ora, coperti e telefono solo quando il dominio e davvero prenotazione.
 - Il salvataggio prenotazione da mobile resta bloccato finche non esiste un writer mobile tenant-safe con conferma e audit.

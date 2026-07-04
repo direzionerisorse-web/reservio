@@ -2253,6 +2253,59 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
+  const earlyMobileStaffPresenceReply =
+    uiContext?.source === "mobile_nora" &&
+    isMobileStaffPresenceRequest(normalizedUserMessage)
+      ? buildMobileStaffPresenceIntakeReply({
+          parsed,
+          userMessage: normalizedUserMessage,
+          uiContext,
+        })
+      : null;
+
+  if (earlyMobileStaffPresenceReply) {
+    await safeLogInteraction(
+      normalizedUserMessage,
+      earlyMobileStaffPresenceReply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        restaurantId,
+        sessionId,
+        ui_context: compactUiContextForMeta(uiContext),
+        mobile_intake: true,
+        mobile_intake_kind: "staff_presence",
+        mobile_intake_preempted_continuity: true,
+        interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+    await rememberDeterministicConversationTurn({
+      reply: earlyMobileStaffPresenceReply,
+      reason: "mobile_staff_presence_intake_preempt_continuity",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
+
+    return {
+      reply: earlyMobileStaffPresenceReply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
   const taskStateContinuationDecision =
     conversationContinuationLocalDetourShieldActive
       ? null

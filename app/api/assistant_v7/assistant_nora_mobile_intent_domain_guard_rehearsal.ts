@@ -83,6 +83,23 @@ const STAFF_CASES: Case[] = [
     ],
   },
   {
+    key: "william_present_today_after_date_with_hours",
+    message: "mi segni presente oggi william, dalle 17 alle 02",
+    mustContain: [
+      "presenza staff",
+      "William",
+      "giorno: oggi",
+      "fascia: 17:00-02:00",
+      "ruolo/reparto",
+    ],
+    mustNotContain: [
+      "nuova prenotazione",
+      "coperti",
+      "Mi dai il telefono",
+      "A che ora e per quante persone?",
+    ],
+  },
+  {
     key: "william_director_present_tomorrow",
     message: "segna william direttore presente domani",
     mustContain: [

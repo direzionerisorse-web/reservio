@@ -3705,7 +3705,7 @@ Step serio aperto in `N.labor.rules.1`:
 
 ## Nora Mobile Intent Domain Guard V1 - 2026-07-03
 - Step chiuso localmente: `N.mobile.nora.intent-domain-guard.v1`.
-- Obiettivo: correggere il comportamento visto su Nora Mobile quando il ristoratore scrive una richiesta libera tipo `mi aggiungi William presente oggi`.
+- Obiettivo: correggere il comportamento visto su Nora Mobile quando il ristoratore scrive una richiesta libera tipo `mi aggiungi William presente oggi` o `mi segni presente oggi William, dalle 17 alle 02`.
 - File creati:
 - `app/api/assistant_v7/assistant_nora_mobile_intent_domain_guard_rehearsal.ts`
 - File aggiornati:
@@ -3718,7 +3718,7 @@ Step serio aperto in `N.labor.rules.1`:
 - il fallback prenotazione mobile non risponde piu con placeholder tipo `partiamo subito sulla richiesta`;
 - una richiesta libera di nuova prenotazione da telefono diventa intake guidato solo quando contiene segnali chiari di prenotazione, cliente, tavolo, coperti o contatto; prende nome/data se li capisce, dichiara che non salva al buio e fa una sola domanda utile;
 - da mobile l'action per nuova prenotazione incompleta non apre il form desktop denso `/admin/reservations/manage`;
-- protegge casi naturali come `mi aggiungi william presente oggi`: se il linguaggio e presenza staff, Nora non li trasforma in prenotazioni cliente.
+- protegge casi naturali come `mi aggiungi william presente oggi` o `mi segni presente oggi william, dalle 17 alle 02`: se il linguaggio e presenza staff, Nora non li trasforma in prenotazioni cliente.
 - Regression viva: `N.mobile.intent_domain_guard.rehearsal.1`, agganciata a `npm run nora:rehearsal`.
-- Risultato locale: suite Nora verde con 155 controlli, 26 pilastri passati e 0 warning.
+- Risultato locale: suite Nora verde con 156 controlli, 26 pilastri passati e 0 warning.
 - Vincoli: nessuna API nuova, DB/schema, provider, writer, salvataggio prenotazione, cliente creato, invio messaggio o dato tenant client-side nuovo.
