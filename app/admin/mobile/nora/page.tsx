@@ -1544,7 +1544,7 @@ export default function AdminMobileNoraPage() {
             context,
             options: {
               autoCreateReservations:
-                behavior?.autoCreateReservations ?? true,
+                behavior?.autoCreateReservations ?? false,
               autoSendWhatsApp: false,
               includeOperationalContext: true,
               restaurantId,

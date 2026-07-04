@@ -107,6 +107,18 @@ export function isReservationUiContext(uiContext?: AssistantUiContext | null) {
   );
 }
 
+export function isMobileNoraContext(uiContext?: AssistantUiContext | null) {
+  const pageKey = String(uiContext?.pageKey || "").trim().toLowerCase();
+  const moduleKey = String(uiContext?.moduleKey || "").trim().toLowerCase();
+  const source = String(uiContext?.source || "").trim().toLowerCase();
+  const pathname = normalizeUiPath(uiContext?.pathname);
+
+  return (
+    pageKey === "mobile_nora" ||
+    source === "mobile_nora" ||
+    (moduleKey === "mobile" && pathname.includes("/admin/mobile/nora"))
+  );
+}
 function getLocalISODate(d = new Date()) {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
@@ -229,9 +241,202 @@ export function isReservationIntentForDeterministicRouting(
   return hasCreateVerb && hasReservationBody;
 }
 
+function compactText(value: unknown, max = 80) {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+function readReservationDraftText(parsed: ParsedIntent, key: string) {
+  const draft = (parsed as { reservationDraft?: Record<string, unknown> })
+    .reservationDraft;
+  return compactText(draft?.[key]);
+}
+
+export function isMobileStaffPresenceRequest(userMessage: string) {
+  const msg = compactText(userMessage, 220).toLowerCase();
+  if (!msg) return false;
+
+  const hasPresenceVerb =
+    /\b(presente|presenza|turno|turni|aggiungi|inserisci|segna|segnami|metti|registra|registrami)\b/.test(
+      msg,
+    );
+  const hasStaffSignal =
+    /\b(staff|personale|squadra|turno|turni|direttore|responsabile|manager|capo\s*sala|cameriere|runner|commis|barman|barista|cuoco|cucina|sala|bar|pass|pizzeria)\b/.test(
+      msg,
+    );
+  const hasPresenceDate =
+    /\bpresente\b/.test(msg) &&
+    /\b(oggi|domani|dopodomani|\d{1,2}\/\d{1,2}|\d{4}-\d{2}-\d{2})\b/.test(
+      msg,
+    );
+  const hasReservationSignal =
+    /\b(prenotazione|booking|cliente|tavolo|pax|persone|coperti|posti|a nome|telefono|tel|cellulare|whatsapp)\b/.test(
+      msg,
+    );
+
+  return hasPresenceVerb && (hasStaffSignal || hasPresenceDate) && !hasReservationSignal;
+}
+
+function normalizeReservationDisplayName(value: string) {
+  return compactText(value, 40)
+    .replace(/^(mi|me|per favore)\s+/i, "")
+    .replace(/\s+presente$/i, "")
+    .trim();
+}
+
+function detectLikelyReservationName(message: string) {
+  const cleaned = compactText(message, 180);
+  const match =
+    cleaned.match(/\b(?:aggiungi|inserisci|segna|segnami|metti|prenota|registrami)\s+([a-zà-ÿ][a-zà-ÿ' -]{1,40})(?:\s+(?:presente|oggi|domani|alle|per|a nome|telefono|tel|cell|pax|coperti|persone)\b|$)/i) ||
+    cleaned.match(/\ba nome\s+([a-zà-ÿ][a-zà-ÿ' -]{1,40})/i);
+  const value = normalizeReservationDisplayName(match?.[1] || "");
+  if (!value || /^(una|un|nuova|prenotazione|tavolo)$/i.test(value)) return "";
+  return value;
+}
+
+function detectLikelyStaffName(message: string) {
+  const cleaned = compactText(message, 180);
+  const match =
+    cleaned.match(/\b(?:aggiungi|inserisci|segna|segnami|metti|registra|registrami)\s+([a-zà-ÿ][a-zà-ÿ' -]{1,40})(?:\s+(?:presente|oggi|domani|dopodomani|turno|in|di|come)\b|$)/i) ||
+    cleaned.match(/\b([a-zà-ÿ][a-zà-ÿ' -]{1,40})\s+(?:presente|in turno)\b/i);
+  const value = compactText(match?.[1], 40)
+    .replace(/^(mi|me|per favore)\s+/i, "")
+    .replace(/\s+(presente|oggi|domani|dopodomani|turno|in turno|come)\b.*$/i, "")
+    .trim();
+  if (!value || /^(una|un|staff|persona|turno|presente)$/i.test(value)) return "";
+  return value.replace(/\b([a-zà-ÿ])/gi, (letter) => letter.toUpperCase());
+}
+
+function detectStaffRole(message: string) {
+  const msg = compactText(message, 180).toLowerCase();
+  if (/\bdirettore\b/.test(msg)) return "direttore";
+  if (/\b(responsabile|manager|capo\s*sala)\b/.test(msg)) return "responsabile";
+  if (/\b(cameriere|sala|runner|commis)\b/.test(msg)) return "sala";
+  if (/\b(barman|barista|bar)\b/.test(msg)) return "bar";
+  if (/\b(cuoco|cucina)\b/.test(msg)) return "cucina";
+  if (/\b(pass)\b/.test(msg)) return "pass";
+  if (/\bpizzeria\b/.test(msg)) return "pizzeria";
+  return "";
+}
+
+export function buildMobileStaffPresenceIntakeReply(args: {
+  parsed: ParsedIntent;
+  userMessage: string;
+  uiContext?: AssistantUiContext | null;
+}): AssistantReply {
+  const staffName = detectLikelyStaffName(args.userMessage);
+  const date = /\boggi\b/i.test(args.userMessage)
+    ? "oggi"
+    : /\bdomani\b/i.test(args.userMessage)
+      ? "domani"
+      : "";
+  const role = detectStaffRole(args.userMessage);
+
+  const known = [
+    staffName ? `nome: ${staffName}` : "",
+    date ? `giorno: ${date}` : "",
+    role ? `ruolo: ${role}` : "",
+  ].filter(Boolean);
+
+  const missing = [
+    !date ? "giorno" : "",
+    !role ? "ruolo/reparto" : "",
+    "fascia o orario",
+  ].filter(Boolean);
+
+  const answer = [
+    "Ho capito: stiamo parlando di presenza staff, non di una prenotazione cliente.",
+    known.length ? `Dati gia presi: ${known.join(", ")}.` : "",
+    "Da telefono non la salvo al buio: prima va agganciata a un turno o a una fascia reale.",
+    role
+      ? "Mi confermi la fascia: tutto il giorno, pranzo, cena o orario preciso?"
+      : "Mi confermi ruolo e fascia: per esempio direttore tutto il giorno, pranzo, cena o orario preciso?",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return buildReply(answer, { type: "none" }, {
+    intent: args.parsed,
+    uiContext: compactUiContextForMeta(args.uiContext),
+    mobileStaffPresenceIntake: true,
+    staffPresenceKnown: known,
+    staffPresenceMissing: missing,
+  });
+}
+
+export function buildMobileReservationIntakeReply(args: {
+  parsed: ParsedIntent;
+  userMessage: string;
+  uiContext?: AssistantUiContext | null;
+}): AssistantReply {
+  const draftName =
+    normalizeReservationDisplayName(readReservationDraftText(args.parsed, "name")) ||
+    detectLikelyReservationName(args.userMessage);
+  const date = /\boggi\b/i.test(args.userMessage)
+    ? "oggi"
+    : readReservationDraftText(args.parsed, "date");
+  const time = readReservationDraftText(args.parsed, "time");
+  const pax =
+    readReservationDraftText(args.parsed, "pax") ||
+    readReservationDraftText(args.parsed, "guests") ||
+    readReservationDraftText(args.parsed, "people");
+  const phone = readReservationDraftText(args.parsed, "phone");
+
+  const known = [
+    draftName ? `nome: ${draftName}` : "",
+    date ? `data: ${date}` : "",
+    time ? `ora: ${time}` : "",
+    pax ? `coperti: ${pax}` : "",
+    phone ? `telefono: ${phone}` : "",
+  ].filter(Boolean);
+
+  const missing = [
+    !time ? "orario" : "",
+    !pax ? "coperti" : "",
+    !phone ? "telefono" : "",
+  ].filter(Boolean);
+
+  const nextQuestion =
+    !time && !pax
+      ? "A che ora e per quante persone?"
+      : !time
+        ? "A che ora?"
+        : !pax
+          ? "Per quante persone?"
+          : !phone
+            ? "Mi dai il telefono, cosi la chiudiamo correttamente?"
+            : "Vuoi che la controlliamo in Oggi prima di salvarla?";
+
+  const answer = [
+    draftName
+      ? `Ho capito: stiamo preparando una nuova prenotazione per ${draftName}.`
+      : "Ho capito: stiamo preparando una nuova prenotazione.",
+    known.length ? `Dati gia presi: ${known.join(", ")}.` : "",
+    missing.length
+      ? `Da telefono non la salvo al buio: mi mancano ${missing.join(", ")}.`
+      : "I dati base ci sono: prima di salvarla va controllata nel quadro del giorno.",
+    nextQuestion,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return buildReply(answer, { type: "none" }, {
+    intent: args.parsed,
+    uiContext: compactUiContextForMeta(args.uiContext),
+    mobileReservationIntake: true,
+    reservationDraftKnown: known,
+    reservationDraftMissing: missing,
+  });
+}
 export function buildReservationContextAction(
   uiContext?: AssistantUiContext | null,
 ): AssistantAction {
+  if (isMobileNoraContext(uiContext)) {
+    return { type: "none" };
+  }
+
   if (isReservationUiContext(uiContext)) {
     return { type: "none" };
   }

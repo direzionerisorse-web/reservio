@@ -3702,3 +3702,23 @@ Step serio aperto in `N.labor.rules.1`:
 - Nora riconosce meglio frasi operative naturali come `mi manca uno in sala, come sposto il planning per domani?` come planning staff data-first.
 - Risultato locale: `npm run nora:rehearsal` verde con 150 controlli, 25 pilastri passati e 0 warning.
 - Vincoli: nessuna UI, DB/schema, provider, writer, invio, salvataggio operativo, action sensibile o dato tenant client-side.
+
+## Nora Mobile Intent Domain Guard V1 - 2026-07-03
+- Step chiuso localmente: `N.mobile.nora.intent-domain-guard.v1`.
+- Obiettivo: correggere il comportamento visto su Nora Mobile quando il ristoratore scrive una richiesta libera tipo `mi aggiungi William presente oggi`.
+- File creati:
+- `app/api/assistant_v7/assistant_nora_mobile_intent_domain_guard_rehearsal.ts`
+- File aggiornati:
+- `app/api/assistant_v7/assistant_operational_router.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/assistant_nora_rehearsal_suite.ts`
+- `app/admin/mobile/nora/page.tsx`
+- Comportamento nuovo:
+- Nora Mobile non tenta piu creazione automatica prenotazioni sui messaggi liberi: `autoCreateReservations` default diventa `false` nella shell mobile;
+- il fallback prenotazione mobile non risponde piu con placeholder tipo `partiamo subito sulla richiesta`;
+- una richiesta libera di nuova prenotazione da telefono diventa intake guidato solo quando contiene segnali chiari di prenotazione, cliente, tavolo, coperti o contatto; prende nome/data se li capisce, dichiara che non salva al buio e fa una sola domanda utile;
+- da mobile l'action per nuova prenotazione incompleta non apre il form desktop denso `/admin/reservations/manage`;
+- protegge casi naturali come `mi aggiungi william presente oggi`: se il linguaggio e presenza staff, Nora non li trasforma in prenotazioni cliente.
+- Regression viva: `N.mobile.intent_domain_guard.rehearsal.1`, agganciata a `npm run nora:rehearsal`.
+- Risultato locale: suite Nora verde con 155 controlli, 26 pilastri passati e 0 warning.
+- Vincoli: nessuna API nuova, DB/schema, provider, writer, salvataggio prenotazione, cliente creato, invio messaggio o dato tenant client-side nuovo.

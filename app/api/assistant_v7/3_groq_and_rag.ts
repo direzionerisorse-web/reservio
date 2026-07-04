@@ -136,8 +136,11 @@ import {
 
 import {
   buildOperationalFallbackReply,
+  buildMobileReservationIntakeReply,
+  buildMobileStaffPresenceIntakeReply,
   buildReservationContextAction,
   buildReservationOperationalCheckReply,
+  isMobileStaffPresenceRequest,
   isReservationIntentForDeterministicRouting,
   resolveOperationalNextAction,
 } from "./assistant_operational_router";
@@ -2626,6 +2629,74 @@ export async function processUserMessageWithGroqBrain(
       parsed,
       normalizedUserMessage,
     );
+  const mobileStaffPresenceIntakeReply =
+    uiContext?.source === "mobile_nora" &&
+    isMobileStaffPresenceRequest(normalizedUserMessage)
+      ? buildMobileStaffPresenceIntakeReply({
+          parsed,
+          userMessage: normalizedUserMessage,
+          uiContext,
+        })
+      : null;
+  const mobileReservationIntakeReply =
+    isReservationIntentNow &&
+    uiContext?.source === "mobile_nora" &&
+    !mobileStaffPresenceIntakeReply
+      ? buildMobileReservationIntakeReply({
+          parsed,
+          userMessage: normalizedUserMessage,
+          uiContext,
+        })
+      : null;
+
+  const mobileIntakeReply =
+    mobileStaffPresenceIntakeReply || mobileReservationIntakeReply;
+  if (mobileIntakeReply) {
+    await safeLogInteraction(
+      normalizedUserMessage,
+      mobileIntakeReply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        restaurantId,
+        sessionId,
+        ui_context: compactUiContextForMeta(uiContext),
+        mobile_intake: true,
+        mobile_intake_kind: mobileStaffPresenceIntakeReply
+          ? "staff_presence"
+          : "reservation",
+        interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+    await rememberDeterministicConversationTurn({
+      reply: mobileIntakeReply,
+      reason: mobileStaffPresenceIntakeReply
+        ? "mobile_staff_presence_intake"
+        : "mobile_reservation_intake",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
+
+    return {
+      reply: mobileIntakeReply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
 
   if (
     !isReservationIntentNow &&

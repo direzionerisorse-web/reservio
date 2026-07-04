@@ -1201,3 +1201,7 @@ Nora ora ha una suite interna di rehearsal che controlla insieme continuita dell
 ### Aggiornamento Nora - suite estesa, privacy e data-first
 
 La suite interna di Nora ora controlla molti piu pilastri: memoria, fonti, decisioni, apprendistato ristorante, casi regolati e conflitti con standard del locale. Per il ristoratore significa risposte piu stabili: Nora deve riconoscere meglio richieste naturali come planning staff, presidiare HACCP/allergeni senza inventare via libera, trattare marketing senza consenso verificato come tema privacy/GDPR e separare dati WePAX/procedure del locale da fonti web esterne. Questo non aggiunge salvataggi o invii automatici: riduce errori e regressioni nel comportamento visibile.
+
+### Aggiornamento Nora Mobile - nuova prenotazione da frase libera
+
+Da Nora Mobile, una frase come `mi aggiungi William presente oggi` non viene piu trattata come prenotazione cliente. Nora capisce che e presenza staff/turno: prende nome e giorno, chiede ruolo/fascia se mancano e non parla di coperti o telefono. Le nuove prenotazioni da frase libera restano bozze guidate solo quando ci sono segnali chiari da cliente/tavolo/coperti; da telefono non si aprono form desktop densi e non si creano prenotazioni o clienti finche non esiste un salvataggio mobile confermato.

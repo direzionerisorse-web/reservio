@@ -1428,3 +1428,9 @@ Blocco futuro consigliato:
 - Da mobile Nora eredita la suite estesa: 25 pilastri e 150 controlli su memoria, fonti, data-first, decisioni, apprendistato ristorante e temi regolati.
 - Effetto pratico: richieste naturali da telefono su staff, servizio, HACCP, eventi, memoria o fonti devono restare operative e prudenti, senza fingere salvataggi, invii, conferme o strumenti non presenti.
 - Vincoli invariati: mobile apre solo superfici reali o guida dentro Nora; nessun `restaurant_id` client-side, nessuna action sensibile senza conferma.
+
+## Nora Mobile Intent Domain Guard V1 - 2026-07-03
+- Step collegato: `N.mobile.nora.intent-domain-guard.v1`.
+- Se il ristoratore scrive da telefono una frase come `mi aggiungi William presente oggi`, Nora Mobile la tratta come presenza staff/turno, non come prenotazione cliente.
+- Nora prepara l'intake corretto: per staff prende nome/giorno e chiede ruolo/fascia; per prenotazioni chiede ora, coperti e telefono solo quando il dominio e davvero prenotazione.
+- Il salvataggio prenotazione da mobile resta bloccato finche non esiste un writer mobile tenant-safe con conferma e audit.

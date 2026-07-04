@@ -2424,3 +2424,11 @@ Continuity note Nora Current Message Domain Precedence 2026-05-22:
 - HACCP/allergeni senza fonte restano su presidio immediato nel locale, evidenze e figura competente, senza via libera inventato;
 - memoria e fonti web non possono presentarsi come salvataggio nuovo o verita tenant senza prova.
 - Questo step non aggiunge autonomia operativa: aumenta la capacita di intercettare regressioni prima di nuove funzioni Nora.
+
+## Nora Mobile Intent Domain Guard V1 - 2026-07-03
+- Step chiuso localmente: `N.mobile.nora.intent-domain-guard.v1`.
+- Il brain espone un intake deterministico per richieste mobile di nuova prenotazione.
+- Se la sorgente e `mobile_nora`, una richiesta libera di creazione prenotazione non usa il placeholder generico e non forza navigazione desktop.
+- Nora legge quello che c'e nel messaggio, mostra i dati gia presi in linguaggio naturale e chiede il primo blocco utile senza inventare salvataggi.
+- La shell mobile invia `autoCreateReservations=false` di default; le bozze guidate restano non-writer finche non esiste un tool mobile confermato.
+- Regression viva: 26 pilastri e 155 controlli in `npm run nora:rehearsal`.
