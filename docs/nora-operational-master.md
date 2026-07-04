@@ -3719,6 +3719,6 @@ Step serio aperto in `N.labor.rules.1`:
 - una richiesta libera di nuova prenotazione da telefono diventa intake guidato solo quando contiene segnali chiari di prenotazione, cliente, tavolo, coperti o contatto; prende nome/data se li capisce, dichiara che non salva al buio e fa una sola domanda utile;
 - da mobile l'action per nuova prenotazione incompleta non apre il form desktop denso `/admin/reservations/manage`;
 - protegge casi naturali come `mi aggiungi william presente oggi` o `mi segni presente oggi william, dalle 17 alle 02`: se il linguaggio e presenza staff, Nora non li trasforma in prenotazioni cliente.
-- Regression viva: `N.mobile.intent_domain_guard.rehearsal.1`, agganciata a `npm run nora:rehearsal`.
-- Risultato locale: suite Nora verde con 156 controlli, 26 pilastri passati e 0 warning.
+- Regression viva: `N.mobile.intent_domain_guard.rehearsal.2`, agganciata a `npm run nora:rehearsal`.
+- Risultato locale: suite Nora verde con 157 controlli, 26 pilastri passati e 0 warning.
 - Vincoli: nessuna API nuova, DB/schema, provider, writer, salvataggio prenotazione, cliente creato, invio messaggio o dato tenant client-side nuovo.

@@ -140,6 +140,7 @@ import {
   buildMobileStaffPresenceIntakeReply,
   buildReservationContextAction,
   buildReservationOperationalCheckReply,
+  isMobileNoraContext,
   isMobileStaffPresenceRequest,
   isReservationIntentForDeterministicRouting,
   resolveOperationalNextAction,
@@ -2254,7 +2255,7 @@ export async function processUserMessageWithGroqBrain(
   }
 
   const earlyMobileStaffPresenceReply =
-    uiContext?.source === "mobile_nora" &&
+    isMobileNoraContext(uiContext) &&
     isMobileStaffPresenceRequest(normalizedUserMessage)
       ? buildMobileStaffPresenceIntakeReply({
           parsed,
@@ -2683,7 +2684,7 @@ export async function processUserMessageWithGroqBrain(
       normalizedUserMessage,
     );
   const mobileStaffPresenceIntakeReply =
-    uiContext?.source === "mobile_nora" &&
+    isMobileNoraContext(uiContext) &&
     isMobileStaffPresenceRequest(normalizedUserMessage)
       ? buildMobileStaffPresenceIntakeReply({
           parsed,
@@ -2693,7 +2694,7 @@ export async function processUserMessageWithGroqBrain(
       : null;
   const mobileReservationIntakeReply =
     isReservationIntentNow &&
-    uiContext?.source === "mobile_nora" &&
+    isMobileNoraContext(uiContext) &&
     !mobileStaffPresenceIntakeReply
       ? buildMobileReservationIntakeReply({
           parsed,

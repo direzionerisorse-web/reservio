@@ -2431,4 +2431,4 @@ Continuity note Nora Current Message Domain Precedence 2026-05-22:
 - Se la sorgente e `mobile_nora`, una richiesta libera di creazione prenotazione non usa il placeholder generico e non forza navigazione desktop.
 - Nora legge quello che c'e nel messaggio, mostra i dati gia presi in linguaggio naturale e chiede il primo blocco utile senza inventare salvataggi.
 - La shell mobile invia `autoCreateReservations=false` di default; le bozze guidate restano non-writer finche non esiste un tool mobile confermato.
-- Regression viva: 26 pilastri e 156 controlli in `npm run nora:rehearsal`.
+- Regression viva: 26 pilastri e 157 controlli in `npm run nora:rehearsal`.

@@ -3,6 +3,7 @@ import {
   buildMobileReservationIntakeReply,
   buildMobileStaffPresenceIntakeReply,
   buildReservationContextAction,
+  isMobileNoraContext,
   isMobileStaffPresenceRequest,
 } from "./assistant_operational_router";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
@@ -11,7 +12,7 @@ export type NoraMobileIntentDomainGuardRehearsalVerdict = "pass" | "warning";
 
 export type NoraMobileIntentDomainGuardRehearsal = {
   shouldUse: boolean;
-  version: "N.mobile.intent_domain_guard.rehearsal.1";
+  version: "N.mobile.intent_domain_guard.rehearsal.2";
   verdict: NoraMobileIntentDomainGuardRehearsalVerdict;
   checkedCases: string[];
   warnings: string[];
@@ -31,6 +32,14 @@ const MOBILE_NORA_CONTEXT: AssistantUiContext = {
   pageKey: "mobile_nora",
   moduleKey: "mobile",
   source: "mobile_nora",
+  inputMode: "text",
+};
+
+const MOBILE_NORA_CONTEXT_WITHOUT_SOURCE: AssistantUiContext = {
+  pathname: "/admin/mobile/nora",
+  pageKey: "mobile_nora",
+  moduleKey: "mobile",
+  source: "unknown",
   inputMode: "text",
 };
 
@@ -123,6 +132,10 @@ function normalizeText(value: unknown) {
 export function buildNoraMobileIntentDomainGuardRehearsal(): NoraMobileIntentDomainGuardRehearsal {
   const warnings: string[] = [];
 
+  if (!isMobileNoraContext(MOBILE_NORA_CONTEXT_WITHOUT_SOURCE)) {
+    warnings.push("mobile_nora_context_without_source_not_detected");
+  }
+
   for (const item of CASES) {
     const parsed = parseUserMessageHeuristics(item.message);
     const reply = buildMobileReservationIntakeReply({
@@ -193,18 +206,21 @@ export function buildNoraMobileIntentDomainGuardRehearsal(): NoraMobileIntentDom
 
   return {
     shouldUse: true,
-    version: "N.mobile.intent_domain_guard.rehearsal.1",
+    version: "N.mobile.intent_domain_guard.rehearsal.2",
     verdict,
-    checkedCases: [...CASES, ...STAFF_CASES].map((item) => item.key),
+    checkedCases: [
+      "mobile_nora_context_without_source",
+      ...[...CASES, ...STAFF_CASES].map((item) => item.key),
+    ],
     warnings,
     summary,
     promptBlock: [
       "NORA_MOBILE_INTENT_DOMAIN_GUARD_REHEARSAL",
-      "- version: N.mobile.intent_domain_guard.rehearsal.1",
+      "- version: N.mobile.intent_domain_guard.rehearsal.2",
       "- Scopo: impedire che Nora Mobile confonda presenza staff e prenotazioni libere, o usi placeholder di salvataggio cieco.",
       "- Da mobile Nora deve distinguere dominio staff/prenotazioni, preparare bozza, usare una sola domanda utile e non aprire form desktop densi.",
       `- verdict: ${verdict}`,
-      `- checked_cases: ${[...CASES, ...STAFF_CASES].map((item) => item.key).join(", ")}`,
+      `- checked_cases: ${["mobile_nora_context_without_source", ...[...CASES, ...STAFF_CASES].map((item) => item.key)].join(", ")}`,
       warnings.length ? `WARNINGS: ${warnings.join(",")}` : "WARNINGS: none",
       `SINTESI: ${summary}`,
     ].join("\n"),
