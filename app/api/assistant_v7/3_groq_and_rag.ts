@@ -597,6 +597,48 @@ export async function processUserMessageWithGroqBrain(
     parsed = heuristicParsedForSituationalProbe;
   }
 
+  function inferPreResolverDeterministicTurnDomain(args: {
+    reason: string;
+    activeFlowType?: string | null;
+    operationalPriority?: string | null;
+    taskState?: ReturnType<typeof readTaskState> | null;
+  }) {
+    const reason = String(args.reason || "").trim().toLowerCase();
+    const activeFlowType = String(args.activeFlowType || "").trim().toLowerCase();
+    const operationalPriority = String(args.operationalPriority || "").trim().toLowerCase();
+    const taskDomain = String(args.taskState?.domain || "").trim().toLowerCase();
+    const taskKind = String(args.taskState?.taskKind || "").trim().toLowerCase();
+    const joined = [reason, activeFlowType, operationalPriority, taskDomain, taskKind]
+      .filter(Boolean)
+      .join(" ");
+
+    if (/web|source|research|verifica fonti|fonti online/.test(joined)) {
+      return "research";
+    }
+    if (/staff|labor|presenz|turn|squadra|repart|contratt|colloqui/.test(joined)) {
+      return "staff";
+    }
+    if (/reservation|prenot|checkin|front|area_query|area_status|today_status|tavol|customers/.test(joined)) {
+      return "front_office";
+    }
+    if (/event|festa|preventiv/.test(joined)) {
+      return "events";
+    }
+    if (/menu|food_cost|carta|piatt/.test(joined)) {
+      return "menu";
+    }
+    if (/haccp|temperatur|pulizi/.test(joined)) {
+      return "haccp";
+    }
+    if (/riordin|scort|fornitor|magazz/.test(joined)) {
+      return "reorders";
+    }
+    if (/setup|service_order|ordine|servizio|operation|operational|fallback/.test(joined)) {
+      return "operations";
+    }
+    return "conversation";
+  }
+
   async function rememberDeterministicConversationTurn(args: {
     reply: ReturnType<typeof buildReply>;
     reason: string;
@@ -604,6 +646,13 @@ export async function processUserMessageWithGroqBrain(
     operationalPriority?: string | null;
     taskState?: ReturnType<typeof readTaskState> | null;
   }) {
+    const deterministicTurnDomain = inferPreResolverDeterministicTurnDomain({
+      reason: args.reason,
+      activeFlowType: args.activeFlowType ?? activeFlowAtStart?.type ?? null,
+      operationalPriority: args.operationalPriority ?? null,
+      taskState: args.taskState ?? null,
+    });
+
     writeLocalOperationalMemory({
       restaurantId,
       sessionId,
@@ -615,6 +664,10 @@ export async function processUserMessageWithGroqBrain(
       clientRecentTurn: effectiveClientRecentTurn,
       clientOperationalSnapshot: effectiveClientOperationalSnapshot,
       taskState: args.taskState ?? null,
+      turnIntentDomain: deterministicTurnDomain,
+      turnIntentActionLabel: deterministicTurnDomain
+        ? `deterministic:${args.reason}`
+        : null,
     });
 
     const write = await writeNoraRecentConversationTurnMemorySoft({
@@ -625,6 +678,7 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       recentTurn: effectiveClientRecentTurn,
       snapshot: effectiveClientOperationalSnapshot,
+      turnIntentDomain: deterministicTurnDomain,
     });
 
     const replyMeta =
@@ -636,8 +690,8 @@ export async function processUserMessageWithGroqBrain(
     replyMeta.noraRecentConversationTurnMemorySaved = write.saved;
     replyMeta.noraRecentConversationTurnMemoryReason = write.reason;
     replyMeta.noraRecentConversationTurnMemoryBranch = args.reason;
+    replyMeta.noraDeterministicTurnDomain = deterministicTurnDomain;
   }
-
   if (
     shouldAnswerNoraCapabilitiesQuestion({
       userMessage: normalizedUserMessage,

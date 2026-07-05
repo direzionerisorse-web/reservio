@@ -3902,8 +3902,26 @@ Risultato:
 - Aggiunti `turnIntentDomain` e `turnIntentActionLabel` alla memoria operativa locale: quando `breaksContinuity=true`, il dominio del resolver diventa la priorita della continuita locale e dello snapshot soft del turno.
 - Aggiunto `turnIntentDomain` al writer persistente soft dei recent conversation turn: quando il resolver rompe continuita, il dedup/domain della memoria recente usa il dominio finale del resolver prima di cadere sull'inferenza testuale.
 - Aggiornata `docs/nora-runtime-map.md` con la regola architetturale: ogni consumer del dominio corrente deve leggere il resolver o riallinearsi dopo il resolver; se alimenta memoria/continuita, deve propagare il dominio riallineato al turno successivo.
-- I rami deterministici pre-resolver restano fuori da questa propagazione per ordine di pipeline: continuano a usare inferenza da messaggio/UI finche il resolver non viene eventualmente anticipato in una fase precedente.
+- Nota aggiornata: i rami deterministici pre-resolver restano fuori dal resolver per ordine di pipeline, ma dal passo `N.nora.pre-resolver-deterministic-domain-mapping.v1` non restano piu a sola inferenza messaggio/UI; passano dal mapper centrale pre-resolver o cadono su `conversation`.
 
 Regola:
 
-- `NORA_TURN_INTENT_RESOLVER_V1` non deve vincere solo nel prompt del turno corrente. Quando rompe la continuita, il suo dominio deve propagarsi anche alla memoria locale/persistente usata dal turno successivo, salvo rami esplicitamente pre-resolver.
+- `NORA_TURN_INTENT_RESOLVER_V1` non deve vincere solo nel prompt del turno corrente. Quando rompe la continuita, il suo dominio deve propagarsi anche alla memoria locale/persistente usata dal turno successivo; i rami pre-resolver usano il mapper deterministico centrale per non ereditare domini stantii.
+
+## Aggiornamento 2026-07-05 - Nora / Pre-Resolver Deterministic Domain Mapping
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.pre-resolver-deterministic-domain-mapping.v1`.
+
+Risultato:
+
+- Mappati i rami deterministici che escono prima del modello e usano `rememberDeterministicConversationTurn`: capability, direct command, task agenda, follow-up staff, response strategy, status/aree, reservation follow-up, staff/labor, web verification, mobile intake, task continuation, snapshot recovery, fallback e missing provider.
+- Non sono state aggiunte 27 micro-patch: il punto unico e' il helper `rememberDeterministicConversationTurn`, che ora classifica il dominio pre-resolver da `reason`, `activeFlowType`, `operationalPriority` e `taskState`.
+- I rami con dominio noto propagano ora il dominio alla memoria locale e al writer soft dei recent conversation turn: `staff`, `front_office`, `research`, `events`, `menu`, `haccp`, `reorders`, `operations`.
+- I rami generici o meta non restano appesi al dominio precedente: cadono esplicitamente su `conversation`.
+- Caso reale del secondo tipo trovato e coperto: mobile staff presence (`mobile_staff_presence_intake_preempt_continuity` / `mobile_staff_presence_intake`) preempta la continuita prima del resolver e ora scrive dominio `staff`, evitando di restare su prenotazioni/eventi.
+- Aggiornata `docs/nora-runtime-map.md`: i rami pre-resolver devono dichiarare un dominio deterministico centrale o cadere su `conversation`.
+
+Regola:
+
+- Se un ramo deterministico risponde prima del resolver, non puo lasciare la memoria del turno successivo a inferenza implicita o al dominio precedente. Deve passare dal mapper pre-resolver centrale oppure dichiarare esplicitamente perche resta conversazionale.
