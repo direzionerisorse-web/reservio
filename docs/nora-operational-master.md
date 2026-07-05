@@ -3753,3 +3753,21 @@ Step serio aperto in `N.labor.rules.1`:
 - La suite Nora include `N.memory.model.rehearsal.1`, che controlla contesto di turno, candidato non ancora verificato, memoria salvata richiamabile e riferimento regolato da verificare.
 - Meta/audit nuovi: `noraMemoryModel*` e `nora_memory_model_*` per diagnosi runtime.
 - Vincoli: nessuna tabella, migration, writer, provider, salvataggio, invio, nuova autonomia o dato tenant client-side. `restaurant_id` resta server-side nei writer gia esistenti.
+
+## Nora Trace Evaluation Consolidation V1 - 2026-07-05
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.trace-evaluation-consolidation.v1`.
+- File creati:
+  - `app/api/assistant_v7/assistant_nora_trace_evaluation.ts`
+  - `app/api/assistant_v7/assistant_nora_trace_evaluation_rehearsal.ts`
+- File aggiornati:
+  - `app/api/assistant_v7/3_groq_and_rag.ts`
+  - `app/api/assistant_v7/assistant_nora_rehearsal_suite.ts`
+  - `docs/nora-operating-contract.md`
+  - `docs/nora-runtime-consolidation-audit.md`
+  - `docs/cosa-fa-il-sistema.md`
+- Risultato: identity, governance, recall e decay restano calcolati, ma il prompt modello riceve una sola valutazione consolidata `NORA_TRACE_EVALUATION_V1` piu una rehearsal consolidata, non otto blocchi separati.
+- La suite Nora include `N.trace.evaluation.rehearsal.1`; i vecchi rehearsal restano nella suite per copertura finche il merge completo non rimuove i helper originali.
+- Meta/audit nuovi: `noraTraceEvaluation*` e `nora_trace_evaluation_*`.
+- Vincoli: nessuna tabella, migration, writer, provider, salvataggio, invio, nuova autonomia o dato tenant client-side.

@@ -64,6 +64,8 @@ Modello memoria V1: tutti i moduli memoria devono ricondursi a tre livelli, non 
 - Memoria stabile/governata: memoria tenant verificata, procedura approvata o fonte governata pertinente. Puo guidare la risposta, ma resta dietro dati live, comando corrente e guardrail sensibili.
 
 I sotto-controlli `identity`, `governance`, `recall`, `decay`, `claim`, `use` e `quality` sono parti di questo modello, non sistemi separati.
+
+Trace Evaluation V1: `identity`, `governance`, `recall` e `decay` devono essere esposti al modello come una sola valutazione consolidata (`category`, `freshness`, `eligibility`, `recall_mode`). I sotto-controlli possono restare nel codice finche servono per sicurezza e audit, ma non devono generare autorita prompt concorrenti.
 La memoria e divisa in tre classi:
 
 - Breve: turno/sessione, utile per `continua`, `piu semplice`, correzioni.

@@ -166,3 +166,18 @@ Fatto in questo step:
 Obiettivo prossimo:
 
 - ridurre progressivamente file e prompt block duplicati fondendo i controlli che restano sotto lo stesso tier memoria, senza perdere truth gate e writer verificato.
+
+### Fase 2B - Trace Evaluation V1
+
+Fatto in questo step:
+
+- introdotto `assistant_nora_trace_evaluation.ts` come adattatore reale sopra identity, governance, recall e decay;
+- introdotta `assistant_nora_trace_evaluation_rehearsal.ts` con casi consolidati su memoria salvata, candidato governato, regolati, fonti esterne, numeri e rumore;
+- il prompt runtime non riceve piu i blocchi separati `NORA_MEMORY_IDENTITY`, `NORA_MEMORY_GOVERNANCE`, `NORA_MEMORY_RECALL_POLICY` e `NORA_MEMORY_DECAY` con le relative rehearsal;
+- al loro posto riceve `NORA_TRACE_EVALUATION_V1` e `NORA_TRACE_EVALUATION_REHEARSAL`;
+- i vecchi helper restano calcolati per logica, truth gate e audit fino alla fusione completa.
+
+Riduzione ottenuta:
+
+- da 8 blocchi prompt memoria classificativi a 2 blocchi consolidati;
+- nessun writer, schema, provider, tenant boundary o claim di memoria modificato.

@@ -7,6 +7,7 @@ import { buildNoraMemoryDecayRehearsal } from "./assistant_nora_memory_decay_reh
 import { buildNoraMemoryGovernanceRehearsal } from "./assistant_nora_memory_governance_rehearsal";
 import { buildNoraMemoryIdentityRehearsal } from "./assistant_nora_memory_identity_rehearsal";
 import { buildNoraMemoryModelRehearsal } from "./assistant_nora_memory_model_rehearsal";
+import { buildNoraTraceEvaluationRehearsal } from "./assistant_nora_trace_evaluation_rehearsal";
 import { buildNoraMemoryRecallPolicyRehearsal } from "./assistant_nora_memory_recall_policy_rehearsal";
 import { buildNoraMobileIntentDomainGuardRehearsal } from "./assistant_nora_mobile_intent_domain_guard_rehearsal";
 import { buildNoraOperationalExperienceRehearsal } from "./assistant_nora_operational_experience_rehearsal";
@@ -261,6 +262,7 @@ const results = [
   runFinalPresenceGate(),
   runRehearsal("human_followthrough", buildNoraHumanFollowThroughRehearsal({})),
   runRehearsal("memory_model", buildNoraMemoryModelRehearsal()),
+  runRehearsal("trace_evaluation", buildNoraTraceEvaluationRehearsal()),
   runRehearsal("memory_governance", buildNoraMemoryGovernanceRehearsal({})),
   runRehearsal("memory_claim_contract", buildNoraMemoryClaimContractRehearsal({})),
   runRehearsal("memory_recall_policy", buildNoraMemoryRecallPolicyRehearsal({})),

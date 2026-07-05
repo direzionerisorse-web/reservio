@@ -78,6 +78,8 @@ import {
 } from "./assistant_nora_provider_learning";
 import { buildNoraMemoryGrowthEngine } from "./assistant_nora_memory_growth_engine";
 import { buildNoraMemoryModel } from "./assistant_nora_memory_model";
+import { buildNoraTraceEvaluation } from "./assistant_nora_trace_evaluation";
+import { buildNoraTraceEvaluationRehearsal } from "./assistant_nora_trace_evaluation_rehearsal";
 import { buildNoraMemoryAnswerInfluence } from "./assistant_nora_memory_answer_influence";
 import {
   applyNoraMemoryResponseContractToFinalAnswer,
@@ -3173,6 +3175,13 @@ export async function processUserMessageWithGroqBrain(
     responseContract: noraMemoryResponseContract,
     feedbackLoop: noraFeedbackLoop,
   });
+  const noraTraceEvaluation = buildNoraTraceEvaluation({
+    identity: noraMemoryIdentity,
+    governance: noraMemoryGovernance,
+    recallPolicy: noraMemoryRecallPolicy,
+    decayPolicy: noraMemoryDecayPolicy,
+  });
+  const noraTraceEvaluationRehearsal = buildNoraTraceEvaluationRehearsal();
   const noraMemoryClaimContract = buildNoraMemoryClaimContract({
     identity: noraMemoryIdentity,
     governance: noraMemoryGovernance,
@@ -3391,14 +3400,8 @@ export async function processUserMessageWithGroqBrain(
     noraCorrectionCapture.promptBlock,
     noraFeedbackLoop.promptBlock,
     noraMemoryModel.promptBlock,
-    noraMemoryIdentity.promptBlock,
-    noraMemoryIdentityRehearsal.promptBlock,
-    noraMemoryGovernance.promptBlock,
-    noraMemoryGovernanceRehearsal.promptBlock,
-    noraMemoryRecallPolicy.promptBlock,
-    noraMemoryRecallPolicyRehearsal.promptBlock,
-    noraMemoryDecayPolicy.promptBlock,
-    noraMemoryDecayRehearsal.promptBlock,
+    noraTraceEvaluation.promptBlock,
+    noraTraceEvaluationRehearsal.promptBlock,
     noraMemoryClaimContract.promptBlock,
     noraMemoryClaimContractRehearsal.promptBlock,
     noraHumanFollowThroughPolicy.promptBlock,
@@ -3761,6 +3764,23 @@ export async function processUserMessageWithGroqBrain(
         noraMemoryModelMustVerifyBeforeUse:
           noraMemoryModel.mustVerifyBeforeUse,
         noraMemoryModelSummary: noraMemoryModel.summary,
+        noraTraceEvaluationCategory: noraTraceEvaluation.category,
+        noraTraceEvaluationFreshness: noraTraceEvaluation.freshness,
+        noraTraceEvaluationEligibility: noraTraceEvaluation.eligibility,
+        noraTraceEvaluationRecallMode: noraTraceEvaluation.recallMode,
+        noraTraceEvaluationCanUseInAnswer:
+          noraTraceEvaluation.canUseInAnswer,
+        noraTraceEvaluationCanBecomePersistent:
+          noraTraceEvaluation.canBecomePersistent,
+        noraTraceEvaluationMustVerifyBeforeUse:
+          noraTraceEvaluation.mustVerifyBeforeUse,
+        noraTraceEvaluationSummary: noraTraceEvaluation.summary,
+        noraTraceEvaluationRehearsalVerdict:
+          noraTraceEvaluationRehearsal.verdict,
+        noraTraceEvaluationRehearsalWarnings:
+          noraTraceEvaluationRehearsal.warnings,
+        noraTraceEvaluationRehearsalSummary:
+          noraTraceEvaluationRehearsal.summary,
         noraMemoryClaimContractRehearsalUsed:
           noraMemoryClaimContractRehearsal.shouldUse,
         noraMemoryClaimContractRehearsalVerdict:
@@ -4869,6 +4889,23 @@ export async function processUserMessageWithGroqBrain(
   meta.noraMemoryModelMustVerifyBeforeUse =
     noraMemoryModel.mustVerifyBeforeUse;
   meta.noraMemoryModelSummary = noraMemoryModel.summary;
+  meta.noraTraceEvaluationCategory = noraTraceEvaluation.category;
+  meta.noraTraceEvaluationFreshness = noraTraceEvaluation.freshness;
+  meta.noraTraceEvaluationEligibility = noraTraceEvaluation.eligibility;
+  meta.noraTraceEvaluationRecallMode = noraTraceEvaluation.recallMode;
+  meta.noraTraceEvaluationCanUseInAnswer =
+    noraTraceEvaluation.canUseInAnswer;
+  meta.noraTraceEvaluationCanBecomePersistent =
+    noraTraceEvaluation.canBecomePersistent;
+  meta.noraTraceEvaluationMustVerifyBeforeUse =
+    noraTraceEvaluation.mustVerifyBeforeUse;
+  meta.noraTraceEvaluationSummary = noraTraceEvaluation.summary;
+  meta.noraTraceEvaluationRehearsalVerdict =
+    noraTraceEvaluationRehearsal.verdict;
+  meta.noraTraceEvaluationRehearsalWarnings =
+    noraTraceEvaluationRehearsal.warnings;
+  meta.noraTraceEvaluationRehearsalSummary =
+    noraTraceEvaluationRehearsal.summary;
   meta.noraMemoryClaimContractRehearsalUsed =
     noraMemoryClaimContractRehearsal.shouldUse;
   meta.noraMemoryClaimContractRehearsalVerdict =
@@ -5553,6 +5590,23 @@ export async function processUserMessageWithGroqBrain(
       nora_memory_model_must_verify_before_use:
         noraMemoryModel.mustVerifyBeforeUse,
       nora_memory_model_summary: noraMemoryModel.summary,
+      nora_trace_evaluation_category: noraTraceEvaluation.category,
+      nora_trace_evaluation_freshness: noraTraceEvaluation.freshness,
+      nora_trace_evaluation_eligibility: noraTraceEvaluation.eligibility,
+      nora_trace_evaluation_recall_mode: noraTraceEvaluation.recallMode,
+      nora_trace_evaluation_can_use_in_answer:
+        noraTraceEvaluation.canUseInAnswer,
+      nora_trace_evaluation_can_become_persistent:
+        noraTraceEvaluation.canBecomePersistent,
+      nora_trace_evaluation_must_verify_before_use:
+        noraTraceEvaluation.mustVerifyBeforeUse,
+      nora_trace_evaluation_summary: noraTraceEvaluation.summary,
+      nora_trace_evaluation_rehearsal_verdict:
+        noraTraceEvaluationRehearsal.verdict,
+      nora_trace_evaluation_rehearsal_warnings:
+        noraTraceEvaluationRehearsal.warnings,
+      nora_trace_evaluation_rehearsal_summary:
+        noraTraceEvaluationRehearsal.summary,
       nora_memory_claim_contract_rehearsal_used:
         noraMemoryClaimContractRehearsal.shouldUse,
       nora_memory_claim_contract_rehearsal_verdict:
