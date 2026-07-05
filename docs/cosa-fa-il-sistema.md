@@ -26,6 +26,7 @@ Cosa puo fare:
 - da Nora Mobile, mantenere il filo della conversazione corrente usando sessione e stato thread del telefono, cosi risposte brevi come "ok", "fallo", "piu semplice" o "versione cliente" restano collegate al lavoro appena aperto;
 - continuare il lavoro appena aperto quando il ristoratore scrive frasi brevi come "continua" o "ok continua", se il tema e ancora chiaro;
 - mantenere anche lato sistema una traccia breve dei turni recenti utili, cosi Nora puo ritrovare meglio il filo dopo un refresh o quando la conversazione riparte poco dopo;
+- usare uno stato di lavoro unico del turno, con obiettivo aperto, area operativa, dati mancanti e ultimo snapshot, cosi Nora continua meglio il lavoro quando il messaggio e coerente;
 - recuperare piu rapidamente, nei turni ravvicinati, lo stesso contesto memoria del locale senza ricalcolarlo inutilmente a ogni messaggio;
 - mantenere questa traccia breve anche quando Nora risponde con una risposta diretta del sistema, per esempio chiarimenti, stato del giorno, controlli prenotazione, aree o fallback operativi;
 - evitare risposte da chatbot quando una memoria o correzione e attiva: meno formule generiche, piu prossima mossa pratica;

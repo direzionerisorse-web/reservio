@@ -181,3 +181,18 @@ Riduzione ottenuta:
 
 - da 8 blocchi prompt memoria classificativi a 2 blocchi consolidati;
 - nessun writer, schema, provider, tenant boundary o claim di memoria modificato.
+
+### Fase 2C - Conversation State V1
+
+Fatto in questo step:
+
+- introdotto `assistant_nora_conversation_state.ts` come adapter sopra Intention Core, Domain Working Memory, Intention Memory e Conversation Continuity;
+- introdotta `assistant_nora_conversation_state_rehearsal.ts` con casi su presenza staff che rompe una prenotazione viva, follow-up rubrica e dominio regolato;
+- il prompt runtime non riceve piu i blocchi separati `NORA_DOMAIN_WORKING_MEMORY_V1` e `NORA_INTENTION_MEMORY_V1`;
+- al loro posto riceve `NORA_CONVERSATION_STATE_V1`, con dominio vivo, obiettivo vivo, postura, dati mancanti, snapshot e precedenza del messaggio corrente;
+- i vecchi helper restano calcolati per compatibilita, follow-up specifici, truth gate e audit.
+
+Riduzione ottenuta:
+
+- da 2 blocchi prompt di stato breve a 1 blocco consolidato;
+- nessun writer, schema, provider, tenant boundary o azione sensibile modificata.

@@ -3771,3 +3771,21 @@ Step serio aperto in `N.labor.rules.1`:
 - La suite Nora include `N.trace.evaluation.rehearsal.1`; i vecchi rehearsal restano nella suite per copertura finche il merge completo non rimuove i helper originali.
 - Meta/audit nuovi: `noraTraceEvaluation*` e `nora_trace_evaluation_*`.
 - Vincoli: nessuna tabella, migration, writer, provider, salvataggio, invio, nuova autonomia o dato tenant client-side.
+
+## Aggiornamento 2026-07-05 - Nora / Conversation State Consolidato
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.conversation-state-consolidation.v1`.
+
+Risultato:
+
+- Aggiunto `assistant_nora_conversation_state.ts` come stato di lavoro breve unico di Nora.
+- Lo stato consolida obiettivo vivo, dominio vivo, postura operativa, dati mancanti e ultimo snapshot breve.
+- Il prompt modello riceve `NORA_CONVERSATION_STATE_V1` al posto dei blocchi separati `NORA_DOMAIN_WORKING_MEMORY_V1` e `NORA_INTENTION_MEMORY_V1`.
+- Domain Working Memory e Intention Memory restano calcolati dietro per compatibilita, follow-up rubrica, audit e migrazione prudente.
+- Aggiunta rehearsal `conversation_state` alla suite Nora.
+- Nessun writer, schema, provider, tool esterno, salvataggio operativo o action sensibile modificato.
+
+Regola:
+
+- Lo stato conversazionale e un tavolo di lavoro, non memoria stabile e non fonte di verita. Se il ristoratore chiede un nuovo comando chiaro, per esempio staff/presenza mentre prima si parlava di prenotazioni, il nuovo comando vince.

@@ -78,8 +78,10 @@ import {
 } from "./assistant_nora_provider_learning";
 import { buildNoraMemoryGrowthEngine } from "./assistant_nora_memory_growth_engine";
 import { buildNoraMemoryModel } from "./assistant_nora_memory_model";
+import { buildNoraConversationState } from "./assistant_nora_conversation_state";
 import { buildNoraTraceEvaluation } from "./assistant_nora_trace_evaluation";
 import { buildNoraTraceEvaluationRehearsal } from "./assistant_nora_trace_evaluation_rehearsal";
+import { buildNoraConversationStateRehearsal } from "./assistant_nora_conversation_state_rehearsal";
 import { buildNoraMemoryAnswerInfluence } from "./assistant_nora_memory_answer_influence";
 import {
   applyNoraMemoryResponseContractToFinalAnswer,
@@ -989,6 +991,14 @@ export async function processUserMessageWithGroqBrain(
     sessionId,
     userMessage: normalizedUserMessage,
   });
+  const noraConversationState = buildNoraConversationState({
+    uiContext,
+    intentionCore: noraIntentionCoreDecision,
+    domainWorkingMemory: noraDomainWorkingMemory,
+    intentionMemory: noraIntentionMemoryDecision,
+    conversationContinuation: conversationContinuationDecision,
+  });
+  const noraConversationStateRehearsal = buildNoraConversationStateRehearsal();
   const directUserCommandDecision = buildNoraDirectUserCommandDecision({
     userMessage: normalizedUserMessage,
     previousUserMessage:
@@ -3384,8 +3394,8 @@ export async function processUserMessageWithGroqBrain(
     noraEventQuoteContinuityGuard.promptBlock,
     noraIntentionCoreDecision.promptBlock,
     noraIntentionReplyPlan.promptBlock,
-    noraDomainWorkingMemory.promptBlock,
-    noraIntentionMemoryDecision.promptBlock,
+    noraConversationState.promptBlock,
+    noraConversationStateRehearsal.summary,
     conversationContinuationPromptBlock,
     noraConversationContinuityProbe.promptBlock,
     lightOperationalFollowUpContext?.promptBlock || "",
@@ -3781,6 +3791,23 @@ export async function processUserMessageWithGroqBrain(
           noraTraceEvaluationRehearsal.warnings,
         noraTraceEvaluationRehearsalSummary:
           noraTraceEvaluationRehearsal.summary,
+        noraConversationStateVersion: noraConversationState.version,
+        noraConversationStateShouldUse: noraConversationState.shouldUse,
+        noraConversationStateLiveGoal: noraConversationState.liveGoal,
+        noraConversationStateLiveDomain: noraConversationState.liveDomain,
+        noraConversationStateLivePosture: noraConversationState.livePosture,
+        noraConversationStateMissingData:
+          noraConversationState.missingData,
+        noraConversationStateBreakForCurrentIntent:
+          noraConversationState.shouldBreakForCurrentIntent,
+        noraConversationStateReason: noraConversationState.reason,
+        noraConversationStateSummary: noraConversationState.summary,
+        noraConversationStateRehearsalVerdict:
+          noraConversationStateRehearsal.verdict,
+        noraConversationStateRehearsalWarnings:
+          noraConversationStateRehearsal.warnings,
+        noraConversationStateRehearsalSummary:
+          noraConversationStateRehearsal.summary,
         noraMemoryClaimContractRehearsalUsed:
           noraMemoryClaimContractRehearsal.shouldUse,
         noraMemoryClaimContractRehearsalVerdict:
@@ -4211,6 +4238,22 @@ export async function processUserMessageWithGroqBrain(
     noraDomainWorkingMemoryKind: noraDomainWorkingMemory.active?.kind || null,
     noraDomainWorkingMemoryPosture:
       noraDomainWorkingMemory.active?.posture || null,
+    noraConversationStateVersion: noraConversationState.version,
+    noraConversationStateShouldUse: noraConversationState.shouldUse,
+    noraConversationStateLiveGoal: noraConversationState.liveGoal,
+    noraConversationStateLiveDomain: noraConversationState.liveDomain,
+    noraConversationStateLivePosture: noraConversationState.livePosture,
+    noraConversationStateMissingData: noraConversationState.missingData,
+    noraConversationStateBreakForCurrentIntent:
+      noraConversationState.shouldBreakForCurrentIntent,
+    noraConversationStateReason: noraConversationState.reason,
+    noraConversationStateSummary: noraConversationState.summary,
+    noraConversationStateRehearsalVerdict:
+      noraConversationStateRehearsal.verdict,
+    noraConversationStateRehearsalWarnings:
+      noraConversationStateRehearsal.warnings,
+    noraConversationStateRehearsalSummary:
+      noraConversationStateRehearsal.summary,
     clientOperationalContinuityUsed: !!clientOperationalContinuityPromptBlock,
     clientOperationalContinuityPriority:
       effectiveClientRecentTurn?.currentPriority || null,
@@ -4906,6 +4949,23 @@ export async function processUserMessageWithGroqBrain(
     noraTraceEvaluationRehearsal.warnings;
   meta.noraTraceEvaluationRehearsalSummary =
     noraTraceEvaluationRehearsal.summary;
+  meta.noraConversationStateVersion = noraConversationState.version;
+  meta.noraConversationStateShouldUse = noraConversationState.shouldUse;
+  meta.noraConversationStateLiveGoal = noraConversationState.liveGoal;
+  meta.noraConversationStateLiveDomain = noraConversationState.liveDomain;
+  meta.noraConversationStateLivePosture = noraConversationState.livePosture;
+  meta.noraConversationStateMissingData =
+    noraConversationState.missingData;
+  meta.noraConversationStateBreakForCurrentIntent =
+    noraConversationState.shouldBreakForCurrentIntent;
+  meta.noraConversationStateReason = noraConversationState.reason;
+  meta.noraConversationStateSummary = noraConversationState.summary;
+  meta.noraConversationStateRehearsalVerdict =
+    noraConversationStateRehearsal.verdict;
+  meta.noraConversationStateRehearsalWarnings =
+    noraConversationStateRehearsal.warnings;
+  meta.noraConversationStateRehearsalSummary =
+    noraConversationStateRehearsal.summary;
   meta.noraMemoryClaimContractRehearsalUsed =
     noraMemoryClaimContractRehearsal.shouldUse;
   meta.noraMemoryClaimContractRehearsalVerdict =
@@ -5607,6 +5667,23 @@ export async function processUserMessageWithGroqBrain(
         noraTraceEvaluationRehearsal.warnings,
       nora_trace_evaluation_rehearsal_summary:
         noraTraceEvaluationRehearsal.summary,
+      nora_conversation_state_version: noraConversationState.version,
+      nora_conversation_state_should_use: noraConversationState.shouldUse,
+      nora_conversation_state_live_goal: noraConversationState.liveGoal,
+      nora_conversation_state_live_domain: noraConversationState.liveDomain,
+      nora_conversation_state_live_posture: noraConversationState.livePosture,
+      nora_conversation_state_missing_data:
+        noraConversationState.missingData,
+      nora_conversation_state_break_for_current_intent:
+        noraConversationState.shouldBreakForCurrentIntent,
+      nora_conversation_state_reason: noraConversationState.reason,
+      nora_conversation_state_summary: noraConversationState.summary,
+      nora_conversation_state_rehearsal_verdict:
+        noraConversationStateRehearsal.verdict,
+      nora_conversation_state_rehearsal_warnings:
+        noraConversationStateRehearsal.warnings,
+      nora_conversation_state_rehearsal_summary:
+        noraConversationStateRehearsal.summary,
       nora_memory_claim_contract_rehearsal_used:
         noraMemoryClaimContractRehearsal.shouldUse,
       nora_memory_claim_contract_rehearsal_verdict:

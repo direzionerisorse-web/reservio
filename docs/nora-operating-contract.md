@@ -66,6 +66,8 @@ Modello memoria V1: tutti i moduli memoria devono ricondursi a tre livelli, non 
 I sotto-controlli `identity`, `governance`, `recall`, `decay`, `claim`, `use` e `quality` sono parti di questo modello, non sistemi separati.
 
 Trace Evaluation V1: `identity`, `governance`, `recall` e `decay` devono essere esposti al modello come una sola valutazione consolidata (`category`, `freshness`, `eligibility`, `recall_mode`). I sotto-controlli possono restare nel codice finche servono per sicurezza e audit, ma non devono generare autorita prompt concorrenti.
+
+Conversation State V1: `live_goal`, `live_domain`, `live_posture`, `missing_data` e `last_turn_snapshot` devono essere esposti al modello come un solo stato di lavoro. `Domain Working Memory`, `Intention Memory` e turn snapshot possono restare come fonti interne finche servono per compatibilita e audit, ma non devono produrre blocchi prompt concorrenti. Il messaggio corrente esplicito vince sempre sullo stato conversazionale.
 La memoria e divisa in tre classi:
 
 - Breve: turno/sessione, utile per `continua`, `piu semplice`, correzioni.
