@@ -3827,3 +3827,19 @@ Risultato:
 Regola:
 
 - Se trace evaluation e memory model sembrano in tensione, vincono Memory Model, dati live, truth gate e tool confirmation. Il prossimo consolidamento memoria deve ridurre gli 8 prompt-block diretti della famiglia memoria, non aggiungerne altri.
+
+## Aggiornamento 2026-07-05 - Nora / Runtime Map D1-bis
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.runtime-map-memory-d1-bis.v1`.
+
+Risultato:
+
+- `docs/nora-runtime-map.md` dichiara in apertura della sezione memoria che la memoria non e ancora una fonte unica: 8 blocchi prompt diretti, non 2.
+- Aggiunto debito `D1-bis` sui 6 blocchi applicativi memoria ancora diretti nel prompt: claim contract, answer influence, use policy, response contract, quality gate e growth engine.
+- La condizione di chiusura ora richiede, per ciascuno dei 6 blocchi, una decisione esplicita: assorbibile in Memory Model oppure responsabilita distinta con precedenza scritta.
+- Il fronte Source/Web/Research deve partire con conteggio verificato via `rg` sui call-site reali, non dedotto dai nomi dei moduli.
+
+Regola:
+
+- Da questo punto ogni conteggio di blocchi prompt in mappa deve essere verificato con `rg` prima di essere scritto.

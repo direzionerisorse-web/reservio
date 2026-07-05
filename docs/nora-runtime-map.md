@@ -1,7 +1,7 @@
 # Nora Runtime Map
 
-Stato: mappa attuale, non cronologia  
-Ultimo aggiornamento: 2026-07-05  
+Stato: mappa attuale, non cronologia
+Ultimo aggiornamento: 2026-07-05
 Scopo: descrivere chi decide cosa nel runtime Nora, quali blocchi entrano nel prompt e quali debiti tecnici restano aperti con condizione di chiusura.
 
 ## Regola Di Lettura
@@ -86,59 +86,25 @@ Stato dei vecchi helper:
 
 ### 4. Memoria
 
-Contratto prompt di tier/autorita:
+**Stato reale (corretto 2026-07-05): la memoria NON e ancora una fonte unica.**
+Nel prompt principale entrano oggi **8 blocchi memoria diretti**, divisi in 2 livelli di gerarchia consolidata + 6 blocchi applicativi ancora indipendenti (debito dichiarato, vedi D1-bis sotto).
 
-- `NORA_MEMORY_MODEL_V1`
-- file: `app/api/assistant_v7/assistant_nora_memory_model.ts`
+Livello di gerarchia (consolidato):
 
-Responsabilita:
+- `NORA_MEMORY_MODEL_V1` - file: `app/api/assistant_v7/assistant_nora_memory_model.ts`
+  - decide tier (contesto di turno / candidato governato / memoria tenant verificata), autorita e permessi visibili;
+- `NORA_TRACE_EVALUATION_V1` - file: `app/api/assistant_v7/assistant_nora_trace_evaluation.ts`
+  - classifica la traccia corrente (`category`, `freshness`, `eligibility`, `recall_mode`);
+  - **non autorizza da sola claim, salvataggi, scritture o verita visibile** - quella decisione resta di Memory Model + Claim Contract.
 
-- classifica la memoria in tre livelli: contesto di turno, candidato governato, memoria tenant verificata;
-- decide se la memoria puo guidare risposta, diventare persistente o essere dichiarata al ristoratore.
+Blocchi applicativi ancora diretti nel prompt (debito dichiarato, non ancora sotto-controlli interni):
 
-Confine:
-
-- Memory Model decide tier, autorita e permessi visibili della memoria;
-- se Trace Evaluation e Memory Model sembrano in tensione, il tier/authority del Memory Model e i truth/tool gate vincono su claim, salvataggi e risposta visibile.
-
-Contratto prompt di valutazione traccia:
-
-- `NORA_TRACE_EVALUATION_V1`
-- file: `app/api/assistant_v7/assistant_nora_trace_evaluation.ts`
-
-Responsabilita:
-
-- consolida identity, governance, recall e decay in una valutazione unica;
-- espone `category`, `freshness`, `eligibility`, `recall_mode`;
-- valuta l'evidenza della traccia corrente dentro il tier memoria, senza decidere da sola claim, scrittura o autorita visibile.
-
-Sotto-controlli ancora vivi:
-
-- memory identity;
-- memory governance;
-- recall policy;
-- decay policy;
-- claim contract;
-- use policy;
-- response contract;
-- quality gate;
-- growth engine.
-
-Prompt-block memoria ancora vivi:
-
-- `NORA_MEMORY_MODEL_V1`;
-- `NORA_TRACE_EVALUATION_V1`;
-- `NORA_MEMORY_CLAIM_CONTRACT_V1`;
-- `NORA_MEMORY_ANSWER_INFLUENCE_V1`;
-- `NORA_MEMORY_USE_POLICY_V1`;
-- `NORA_MEMORY_RESPONSE_CONTRACT_V1`;
-- `NORA_MEMORY_QUALITY_GATE_V1`;
-- `NORA_MEMORY_GROWTH_ENGINE_V1`.
-
-Stato reale:
-
-- memory identity, governance, recall e decay non entrano piu come blocchi prompt diretti;
-- claim, answer influence, use policy, response contract, quality gate e growth engine entrano ancora nel prompt principale e sono debito dichiarato, non audit-only.
+- `NORA_MEMORY_CLAIM_CONTRACT_V1`
+- `NORA_MEMORY_ANSWER_INFLUENCE_V1`
+- `NORA_MEMORY_USE_POLICY_V1`
+- `NORA_MEMORY_RESPONSE_CONTRACT_V1`
+- `NORA_MEMORY_QUALITY_GATE_V1`
+- `NORA_MEMORY_GROWTH_ENGINE_V1`
 
 ### 5. Right Hemisphere Runtime
 
@@ -173,31 +139,30 @@ Regola:
 
 ## Conteggio Blocchi Prompt Vivi
 
-Questa sezione va aggiornata a ogni consolidamento futuro.
+Questa sezione va aggiornata a ogni consolidamento futuro. Il numero che conta e' quello verificato con `rg` sul call-site reale, non il numero di concetti nominati nella documentazione.
 
-### Conteggio Attuale 2026-07-05
+### Conteggio Attuale 2026-07-05 (corretto)
 
 Prompt principale in `3_groq_and_rag.ts`:
 
 - blocchi/segmenti diretti prima del right hemisphere: 34 voci candidate, filtrate con `.filter(Boolean)`;
 - include 1 blocco primario per precedenza turno: `NORA_TURN_INTENT_RESOLVER_V1`;
 - include 1 blocco primario per stato conversazionale: `NORA_CONVERSATION_STATE_V1`;
-- include 1 contratto di tier/autorita memoria: `NORA_MEMORY_MODEL_V1`;
-- include 1 contratto di valutazione traccia: `NORA_TRACE_EVALUATION_V1`;
-- include ancora 6 prompt-block memoria applicativi: claim contract, answer influence, use policy, response contract, quality gate e growth engine.
+- include **8 blocchi memoria diretti**: `NORA_MEMORY_MODEL_V1`, `NORA_TRACE_EVALUATION_V1` (gerarchia consolidata) + `CLAIM_CONTRACT`, `ANSWER_INFLUENCE`, `USE_POLICY`, `RESPONSE_CONTRACT`, `QUALITY_GATE`, `GROWTH_ENGINE` (debito dichiarato).
 
 Right hemisphere `promptRagBlocks`:
 
 - circa 63 voci candidate, filtrate a valle;
 - include `NORA_REASONING_CORE`, proactive router, conoscenza ristorativa, source/web stack, regulated stack, voce/postura, owner/dialogue e rehearsal correlate.
 
-Blocchi consolidati da tenere sotto controllo:
+Blocchi consolidati da tenere sotto controllo (fonte prompt primaria unica, verificata):
 
 - Precedenza turno: 1 fonte prompt primaria.
 - Stato conversazionale breve: 1 fonte prompt primaria.
-- Memoria tier/autorita: 1 contratto prompt.
-- Trace evaluation memoria: 1 contratto prompt.
-- Famiglia memoria completa: 8 prompt-block diretti ancora vivi.
+
+Blocchi NON ancora consolidati (piu' di 1 fonte prompt diretta sullo stesso dominio):
+
+- **Memoria: 8 fonti prompt dirette** (obiettivo dichiarato: ridurre a 2, vedi D1-bis).
 
 Blocchi rimossi o non piu consumati nel prompt principale:
 
@@ -223,6 +188,23 @@ Condizione di chiusura:
 - Conversation State copre con rehearsal tutti i casi oggi dipendenti da quei helper, inclusi rubrica/WhatsApp, missing slots, postura dominio, dominio corrente e synthetic previous message;
 - nessun call-site usa piu direttamente `noraDomainWorkingMemory.active` o `noraIntentionMemoryDecision.syntheticPreviousUserMessage` per comportamenti non coperti da Conversation State;
 - a quel punto i due helper possono essere fusi o ridotti a funzioni interne del Conversation State.
+
+### D1-bis - Memoria: 6 Blocchi Applicativi Ancora Diretti Nel Prompt
+
+Stato:
+
+- `NORA_MEMORY_MODEL_V1` e `NORA_TRACE_EVALUATION_V1` formano la gerarchia consolidata (tier + valutazione traccia);
+- `Claim Contract`, `Answer Influence`, `Use Policy`, `Response Contract`, `Quality Gate`, `Growth Engine` restano 6 blocchi prompt diretti separati, non ancora sotto-controlli interni di Memory Model;
+- rischio noto: ognuno dei 6 puo emettere un giudizio autonomo sulla stessa traccia (es. Use Policy dice "usala ora" mentre Quality Gate dice "verificala prima") senza un arbitro esplicito tra loro, la stessa classe di rischio gia' vista su Conversation State e su Turn Intent/Request Arbitrator.
+
+Condizione di chiusura (specifica, non generica):
+
+- per ciascuno dei 6 blocchi, verificato con `rg` il call-site reale in `3_groq_and_rag.ts` e mappato l'input che riceve oggi;
+- deciso per ciascuno se e': (a) un sotto-controllo che Memory Model puo assorbire come funzione interna, oppure (b) una responsabilita' genuinamente distinta che resta come blocco separato con un motivo scritto (come il Claim Contract e' stato tenuto distinto dalla Trace Evaluation);
+- i blocchi classificati (a) vengono fusi dentro `assistant_nora_memory_model.ts` e il loro promptBlock rimosso dal prompt principale, seguendo lo stesso pattern gia' fatto per Identity/Governance/Recall/Decay;
+- i blocchi classificati (b) restano, ma con un ordine di precedenza esplicito scritto una sola volta (non dedotto dall'ordine di chiamata nel codice) su cosa vince in caso di giudizi discordanti sulla stessa traccia;
+- rehearsal aggiunta che verifica specificamente i casi di conflitto tra i blocchi rimasti, non solo il comportamento di ciascuno preso singolarmente;
+- chiuso quando il conteggio "Memoria: fonti prompt dirette" in questa mappa scende da 8 a un numero uguale al numero di blocchi classificati (b) piu 1 (Memory Model).
 
 ### D2 - Request Arbitrator Ancora Influenza Reasoning Core
 
@@ -254,13 +236,15 @@ Condizione di chiusura:
 Stato:
 
 - include source hierarchy, disclosure, web evidence, research dialogue, controlled sources, source governance, regulated response e vari probe;
-- e il prossimo fronte naturale dopo memoria/intento.
+- e il prossimo fronte naturale dopo memoria/intento;
+- **nota da applicare fin dal primo giro, per la lezione di D1-bis**: non presumere il conteggio blocchi dai nomi dei moduli documentati. Verificare con `rg` sul call-site reale in `3_groq_and_rag.ts` e in `assistant_right_hemisphere_runtime.ts` PRIMA di scrivere quanti blocchi diretti esistono oggi, esattamente come fatto per la memoria.
 
 Condizione di chiusura:
 
 - esiste un solo contratto prompt primario per fonti/ricerca con sotto-controlli interni;
 - quota/fallback/provider/cache sono audit e non autorita concorrenti nel prompt;
-- rehearsal copre: richiesta web esplicita, tema regolato, fonte mancante, fonte tenant governata, citazione/disclosure, fallback provider.
+- rehearsal copre: richiesta web esplicita, tema regolato, fonte mancante, fonte tenant governata, citazione/disclosure, fallback provider;
+- il conteggio blocchi diretti verificato con `rg` (non presunto) e' documentato in questa mappa prima e dopo il consolidamento.
 
 ### D5 - Prompt Principale Ancora Largo
 
@@ -273,44 +257,19 @@ Condizione di chiusura:
 
 - conteggio blocchi principali scende o resta stabile dopo ogni consolidamento;
 - nessuna nuova feature Nora aggiunge un blocco prompt se puo essere un sotto-controllo di un contratto esistente;
-- `docs/nora-runtime-map.md` aggiorna il conteggio a ogni step.
-
-### D6 - Famiglia Memoria Applicativa Ancora Prompt-Heavy
-
-Stato:
-
-- `NORA_MEMORY_MODEL_V1` governa il tier e l'autorita memoria;
-- `NORA_TRACE_EVALUATION_V1` valuta la traccia corrente;
-- `NORA_MEMORY_CLAIM_CONTRACT_V1`, `NORA_MEMORY_ANSWER_INFLUENCE_V1`, `NORA_MEMORY_USE_POLICY_V1`, `NORA_MEMORY_RESPONSE_CONTRACT_V1`, `NORA_MEMORY_QUALITY_GATE_V1` e `NORA_MEMORY_GROWTH_ENGINE_V1` entrano ancora direttamente nel prompt principale.
-
-Condizione di chiusura:
-
-- claim, answer influence, use policy, response contract, quality gate e growth engine vengono fusi in un unico contratto memoria runtime oppure resi audit/shadow senza promptBlock diretto;
-- la suite copre conflitti tra tier memoria, trace evaluation, claim visibile, uso risposta, qualita finale e growth candidate;
-- il conteggio prompt passa da 8 blocchi memoria diretti a un contratto primario piu eventuali audit non esposti al modello.
-
-### D7 - Confine Memory Model / Trace Evaluation Da Regressare
-
-Stato:
-
-- il confine e scritto nel codice e in questa mappa;
-- manca una rehearsal mirata sui conflitti tra trace evidence e tier authority.
-
-Condizione di chiusura:
-
-- aggiungere casi rehearsal dove Trace Evaluation suggerisce uso possibile ma Memory Model blocca claim/scrittura, e viceversa;
-- verificare che claim, writer e risposta visibile rispettino sempre Memory Model, truth gate e tool confirmation.
+- `docs/nora-runtime-map.md` aggiorna il conteggio a ogni step, verificato con `rg`, non dedotto dai nomi dei moduli.
 
 ## Prossimo Fronte Consigliato
 
 Prima priorita tecnica non urgente ma coerente:
 
-- consolidare la famiglia Source/Web/Research.
+- chiudere D1-bis (i 6 blocchi memoria applicativi), perche' e' debito appena scoperto sulla stessa famiglia appena toccata;
+- poi consolidare la famiglia Source/Web/Research (D4), applicando fin dal primo giro la verifica `rg` prima di qualunque conteggio dichiarato.
 
-Metodo richiesto:
+Metodo richiesto (invariato, rinforzato dalla lezione D1-bis):
 
-1. mappare call-site e promptBlock reali;
+1. mappare call-site e promptBlock reali con `rg`, prima di scrivere qualunque numero nella mappa;
 2. scegliere un contratto primario;
 3. lasciare i vecchi moduli in shadow/audit;
 4. spostare rehearsal fuori dal prompt quando non serve al modello;
-5. aggiornare questa mappa con nuovo conteggio.
+5. aggiornare questa mappa con nuovo conteggio verificato, non presunto.
