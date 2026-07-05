@@ -3810,3 +3810,20 @@ Risultato:
 Regola:
 
 - Nora deve classificare prima il tipo di turno e solo dopo usare continuita, memoria o pagina. Il vecchio tema non puo vincere su un comando corrente chiaro.
+
+## Aggiornamento 2026-07-05 - Nora / Memory Runtime Boundary Audit
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.memory-runtime-boundary-audit.v1`.
+
+Risultato:
+
+- Verificato con `rg` il prompt runtime reale della famiglia memoria.
+- `NORA_MEMORY_MODEL_V1` resta il contratto che decide tier, autorita e permessi visibili della memoria.
+- `NORA_TRACE_EVALUATION_V1` resta il contratto che classifica la traccia corrente (`category`, `freshness`, `eligibility`, `recall_mode`) e non autorizza da solo claim, scritture o verita visibile.
+- Confermato debito reale: claim contract, answer influence, use policy, response contract, quality gate e growth engine entrano ancora direttamente nel prompt principale.
+- Aggiornati mappa runtime, operating contract e audit per dire che la memoria e consolidata su tier/trace, ma non ancora su tutta la famiglia applicativa.
+
+Regola:
+
+- Se trace evaluation e memory model sembrano in tensione, vincono Memory Model, dati live, truth gate e tool confirmation. Il prossimo consolidamento memoria deve ridurre gli 8 prompt-block diretti della famiglia memoria, non aggiungerne altri.

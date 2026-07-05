@@ -65,9 +65,13 @@ Modello memoria V1: tutti i moduli memoria devono ricondursi a tre livelli, non 
 - Candidato governato: preferenza, correzione o decisione operativa che puo diventare memoria solo se writer, deduplica e verifica confermano davvero.
 - Memoria stabile/governata: memoria tenant verificata, procedura approvata o fonte governata pertinente. Puo guidare la risposta, ma resta dietro dati live, comando corrente e guardrail sensibili.
 
-I sotto-controlli `identity`, `governance`, `recall`, `decay`, `claim`, `use` e `quality` sono parti di questo modello, non sistemi separati.
+I sotto-controlli `identity`, `governance`, `recall`, `decay`, `claim`, `use`, `response`, `quality` e `growth` sono parti di questo modello, non sistemi separati.
 
 Trace Evaluation V1: `identity`, `governance`, `recall` e `decay` devono essere esposti al modello come una sola valutazione consolidata (`category`, `freshness`, `eligibility`, `recall_mode`). I sotto-controlli possono restare nel codice finche servono per sicurezza e audit, ma non devono generare autorita prompt concorrenti.
+
+Confine Memory Model / Trace Evaluation: `NORA_MEMORY_MODEL_V1` decide tier, autorita e permessi visibili della memoria; `NORA_TRACE_EVALUATION_V1` classifica la singola traccia che alimenta quel modello. Trace Evaluation non puo da sola autorizzare claim di memoria, scritture, salvataggi, uso come verita o risposta visibile contro il Memory Model, i dati live o i truth/tool gate.
+
+Stato runtime 2026-07-05: `claim contract`, `answer influence`, `use policy`, `response contract`, `quality gate` e `growth engine` sono ancora prompt-block memoria diretti. Sono debito dichiarato da consolidare, non audit-only.
 
 Conversation State V1: `live_goal`, `live_domain`, `live_posture`, `missing_data` e `last_turn_snapshot` devono essere esposti al modello come un solo stato di lavoro. `Domain Working Memory`, `Intention Memory` e turn snapshot possono restare come fonti interne finche servono per compatibilita e audit, ma non devono produrre blocchi prompt concorrenti. Il messaggio corrente esplicito vince sempre sullo stato conversazionale.
 La memoria e divisa in tre classi:

@@ -183,6 +183,12 @@ Riduzione ottenuta:
 - da 8 blocchi prompt memoria classificativi a 2 blocchi consolidati;
 - nessun writer, schema, provider, tenant boundary o claim di memoria modificato.
 
+Correzione audit 2026-07-05:
+
+- la riduzione riguarda identity, governance, recall e decay;
+- `claim contract`, `answer influence`, `use policy`, `response contract`, `quality gate` e `growth engine` restano prompt-block diretti nel main prompt;
+- quindi la memoria non e ancora una sola fonte prompt completa: e consolidata sul tier e sulla trace evaluation, ma resta da consolidare la famiglia applicativa memoria.
+
 ### Fase 2C - Conversation State V1
 
 Fatto in questo step:
@@ -214,3 +220,16 @@ Riduzione ottenuta:
 - un solo blocco prompt per la precedenza del turno;
 - meno lavoro morto nei due helper di stato breve;
 - nessun writer, schema, provider, tenant boundary o azione sensibile modificata.
+
+### Fase 2D - Memory Runtime Boundary Audit
+
+Fatto in questo step:
+
+- verificato con `rg` che `NORA_MEMORY_MODEL_V1` e `NORA_TRACE_EVALUATION_V1` sono complementari, non equivalenti;
+- scritto il confine: Memory Model decide tier/autorita/permessi visibili, Trace Evaluation classifica l'evidenza della singola traccia;
+- verificato che sei moduli memoria applicativi entrano ancora nel prompt principale: claim contract, answer influence, use policy, response contract, quality gate e growth engine;
+- aggiornato `docs/nora-runtime-map.md` per dichiarare questo come debito reale, non come shadow-mode.
+
+Prossimo obiettivo:
+
+- fondere i sei prompt-block applicativi in un unico contratto memoria runtime o trasformarli in audit/shadow, mantenendo rehearsal su claim, uso, qualita, risposta finale e growth candidate.

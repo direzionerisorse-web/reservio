@@ -3,6 +3,9 @@ import type { NoraMemoryGovernance } from "./assistant_nora_memory_governance";
 import type { NoraMemoryIdentity } from "./assistant_nora_memory_identity";
 import type { NoraMemoryRecallPolicy } from "./assistant_nora_memory_recall_policy";
 
+// Boundary: Trace Evaluation classifies trace evidence; it does not grant
+// memory authority, claims, writes, or visible truth without Memory Model/tool gates.
+
 export type NoraTraceCategory =
   | "ricordo_operativo"
   | "preferenza_locale"

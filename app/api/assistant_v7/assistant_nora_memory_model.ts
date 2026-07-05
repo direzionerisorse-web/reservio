@@ -5,6 +5,9 @@ import type { NoraMemoryIdentity } from "./assistant_nora_memory_identity";
 import type { NoraMemoryRecallPolicy } from "./assistant_nora_memory_recall_policy";
 import type { NoraPersistentOperationalMemoryCandidate } from "./assistant_persistent_operational_memory_candidate";
 
+// Boundary: Memory Model owns tier/authority decisions; Trace Evaluation only
+// labels the current trace evidence that feeds those decisions.
+
 export type NoraMemoryModelTier =
   | "turn_context"
   | "governed_candidate"
