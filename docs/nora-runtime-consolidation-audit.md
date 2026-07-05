@@ -2,6 +2,7 @@
 
 Data: 2026-07-05
 Stato: audit di consolidamento iniziale
+Mappa runtime attuale: `docs/nora-runtime-map.md`.
 
 ## Diagnosi
 

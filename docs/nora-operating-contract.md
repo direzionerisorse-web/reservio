@@ -108,6 +108,7 @@ Regole per aggiungere test:
 
 - `docs/nora-operating-contract.md`: contratti stabili e brevi.
 - `docs/nora-runtime-consolidation-audit.md`: audit, duplicazioni, piano di semplificazione.
+- `docs/nora-runtime-map.md`: mappa attuale del runtime, conteggio blocchi prompt vivi e debiti con condizioni di chiusura.
 - `docs/nora-operational-master.md`: stato operativo e step chiusi, ma con rimando al contratto.
 - `docs/nora-brain-ai-continuity.md` e `docs/nora-prompt-unico-continuazione.md`: archivi di continuita, non sorgenti primarie di comportamento.
 - `docs/cosa-fa-il-sistema.md`: solo comportamento visibile al ristoratore.

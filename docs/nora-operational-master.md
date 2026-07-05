@@ -2,6 +2,7 @@
 
 ## Nora Operational Master
 - File canonico interno da usare come base di continuita per i prossimi step Nora
+- Mappa runtime attuale: `docs/nora-runtime-map.md`
 - Scopo: tenere insieme pipeline, mappa operativa, memoria di lavoro e priorita vive senza rincorrere piu documenti sparsi
 - Regola di mantenimento: dopo ogni step reale chiuso aggiornare questo file e poi allineare gli altri documenti di continuita piu leggeri
 
