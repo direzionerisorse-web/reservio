@@ -3843,3 +3843,18 @@ Risultato:
 Regola:
 
 - Da questo punto ogni conteggio di blocchi prompt in mappa deve essere verificato con `rg` prima di essere scritto.
+## Aggiornamento 2026-07-05 - Nora / Navigation Domain Resolver
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.turn-intent-navigation-domain.v1`.
+
+Risultato:
+
+- Test diagnostico locale sul Turn Intent Resolver ha trovato che `apri clienti` rompeva correttamente la continuita, ma manteneva come dominio il tema precedente (`events`) invece del target navigato (`customers`).
+- Aggiunta mappa `navigationDomain` nel resolver: navigazioni esplicite verso clienti, prenotazioni, eventi, staff, HACCP, menu/food cost, sala/servizio e sistema WePAX ricevono un dominio coerente col target.
+- Rafforzata la rehearsal `turn_intent_resolver`: il caso `navigation_beats_recent_event_thread` ora controlla anche il dominio atteso `customers`, non solo kind e continuity break.
+- Nessun writer, schema, provider, salvataggio, invio o action sensibile modificato.
+
+Regola:
+
+- Quando il ristoratore chiede una navigazione esplicita, il dominio primario deve seguire il target della navigazione, non il tema conversazionale precedente.

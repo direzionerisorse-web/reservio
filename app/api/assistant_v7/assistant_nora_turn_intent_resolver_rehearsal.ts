@@ -94,6 +94,7 @@ const cases: Array<{
   message: string;
   expectedKind: NoraTurnIntentKind;
   expectedBreak: boolean;
+  expectedDomain?: NoraConversationState["liveDomain"];
   parsed?: Partial<ParsedIntent>;
   direct?: Partial<NoraDirectUserCommandDecision>;
   continuation?: Partial<NoraConversationContinuationDecision>;
@@ -120,6 +121,7 @@ const cases: Array<{
     message: "apri clienti",
     expectedKind: "explicit_navigation",
     expectedBreak: true,
+    expectedDomain: "customers",
     parsed: { type: "open_section", targetSection: "customers" } as Partial<ParsedIntent>,
     continuation: { shouldContinue: true, kind: "customer_version" },
   },
@@ -181,6 +183,9 @@ export function buildNoraTurnIntentResolverRehearsal(): RehearsalResult {
     }
     if (result.breaksContinuity !== item.expectedBreak) {
       warnings.push(`${item.id}:break_${result.breaksContinuity}`);
+    }
+    if (item.expectedDomain && result.domain !== item.expectedDomain) {
+      warnings.push(`${item.id}:expected_domain_${item.expectedDomain}_got_${result.domain}`);
     }
   }
 

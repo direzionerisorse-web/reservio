@@ -102,6 +102,24 @@ function isNavigation(parsed: ParsedIntent | null | undefined, text: string) {
   );
 }
 
+function navigationDomain(
+  parsed: ParsedIntent | null | undefined,
+  text: string,
+  fallback: NoraConversationStateDomain,
+): NoraConversationStateDomain {
+  const target = normalizeText(parsed?.targetSection || text);
+
+  if (/\b(clienti|rubrica|customer|customers)\b/u.test(target)) return "customers";
+  if (/\b(prenotazioni|prenotazione|oggi|giornata|calendario|calendar|richiami|telefonate)\b/u.test(target)) return "reservations";
+  if (/\b(eventi|evento|preventivi|preventivo)\b/u.test(target)) return "restaurant_operations";
+  if (/\b(staff|turni|presenze|squadra|personale)\b/u.test(target)) return "staff";
+  if (/\b(haccp|temperature|sicurezza alimentare)\b/u.test(target)) return "haccp_food_safety";
+  if (/\b(menu|food cost|foodcost|riordini|ordini)\b/u.test(target)) return "food_cost_menu";
+  if (/\b(tavoli|sala|live|servizio)\b/u.test(target)) return "hospitality_service";
+  if (/\b(conoscenza|memoria|manuale|impostazioni|settings|director|analytics)\b/u.test(target)) return "wepax_system";
+
+  return fallback;
+}
 function isExplicitCorrection(
   text: string,
   continuation: NoraConversationContinuationDecision,
@@ -240,17 +258,18 @@ export function buildNoraTurnIntentResolver(args: {
   }
 
   if (isNavigation(args.parsed, text)) {
+    const actionLabel = compactText(args.parsed?.targetSection, 100) || "navigation";
     return finish({
       shouldUse: true,
       version: "N.turn_intent.resolver.1",
       kind: "explicit_navigation",
       reason: "navigation_detected_before_continuation",
-      domain: args.conversationState.liveDomain,
+      domain: navigationDomain(args.parsed, text, args.conversationState.liveDomain),
       breaksContinuity: true,
       shouldRespectActiveFlow: false,
       requiresTool: true,
       requiresConfirmation: false,
-      actionLabel: compactText(args.parsed?.targetSection, 100) || "navigation",
+      actionLabel,
     });
   }
 
