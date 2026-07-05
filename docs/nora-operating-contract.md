@@ -57,6 +57,13 @@ La continuita serve a non far ripetere il lavoro, non a imprigionare Nora.
 
 ### 4. Memoria
 
+Modello memoria V1: tutti i moduli memoria devono ricondursi a tre livelli, non creare autorita parallele.
+
+- Contesto di turno: continuita breve/sessione, utile per `ok`, `continua`, correzioni e trasformazioni compatibili. Non e regola del locale e non blocca nuovi domini.
+- Candidato governato: preferenza, correzione o decisione operativa che puo diventare memoria solo se writer, deduplica e verifica confermano davvero.
+- Memoria stabile/governata: memoria tenant verificata, procedura approvata o fonte governata pertinente. Puo guidare la risposta, ma resta dietro dati live, comando corrente e guardrail sensibili.
+
+I sotto-controlli `identity`, `governance`, `recall`, `decay`, `claim`, `use` e `quality` sono parti di questo modello, non sistemi separati.
 La memoria e divisa in tre classi:
 
 - Breve: turno/sessione, utile per `continua`, `piu semplice`, correzioni.

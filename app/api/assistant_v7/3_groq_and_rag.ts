@@ -77,6 +77,7 @@ import {
   buildNoraProviderStyleLearningCandidate,
 } from "./assistant_nora_provider_learning";
 import { buildNoraMemoryGrowthEngine } from "./assistant_nora_memory_growth_engine";
+import { buildNoraMemoryModel } from "./assistant_nora_memory_model";
 import { buildNoraMemoryAnswerInfluence } from "./assistant_nora_memory_answer_influence";
 import {
   applyNoraMemoryResponseContractToFinalAnswer,
@@ -3183,6 +3184,14 @@ export async function processUserMessageWithGroqBrain(
     buildNoraMemoryClaimContractRehearsal({
       restaurantId,
     });
+  const noraMemoryModel = buildNoraMemoryModel({
+    identity: noraMemoryIdentity,
+    governance: noraMemoryGovernance,
+    recallPolicy: noraMemoryRecallPolicy,
+    decayPolicy: noraMemoryDecayPolicy,
+    claimContract: noraMemoryClaimContract,
+    candidate: persistentOperationalMemoryCandidate,
+  });
   const noraHumanFollowThroughPolicy = buildNoraHumanFollowThroughPolicy({
     intention: noraIntentionCoreDecision,
     operationalAnswerGrounding,
@@ -3381,6 +3390,7 @@ export async function processUserMessageWithGroqBrain(
     persistentOperationalDecision.promptBlock,
     noraCorrectionCapture.promptBlock,
     noraFeedbackLoop.promptBlock,
+    noraMemoryModel.promptBlock,
     noraMemoryIdentity.promptBlock,
     noraMemoryIdentityRehearsal.promptBlock,
     noraMemoryGovernance.promptBlock,
@@ -3742,6 +3752,15 @@ export async function processUserMessageWithGroqBrain(
         noraMemoryClaimContractAvoidPermanentPromise:
           noraMemoryClaimContract.mustAvoidPermanentPromise,
         noraMemoryClaimContractSummary: noraMemoryClaimContract.summary,
+        noraMemoryModelTier: noraMemoryModel.tier,
+        noraMemoryModelReason: noraMemoryModel.reason,
+        noraMemoryModelCanDriveAnswer: noraMemoryModel.canDriveAnswer,
+        noraMemoryModelCanWritePersistentMemory:
+          noraMemoryModel.canWritePersistentMemory,
+        noraMemoryModelCanClaimMemory: noraMemoryModel.canClaimMemory,
+        noraMemoryModelMustVerifyBeforeUse:
+          noraMemoryModel.mustVerifyBeforeUse,
+        noraMemoryModelSummary: noraMemoryModel.summary,
         noraMemoryClaimContractRehearsalUsed:
           noraMemoryClaimContractRehearsal.shouldUse,
         noraMemoryClaimContractRehearsalVerdict:
@@ -4841,6 +4860,15 @@ export async function processUserMessageWithGroqBrain(
   meta.noraMemoryClaimContractAvoidPermanentPromise =
     noraMemoryClaimContract.mustAvoidPermanentPromise;
   meta.noraMemoryClaimContractSummary = noraMemoryClaimContract.summary;
+  meta.noraMemoryModelTier = noraMemoryModel.tier;
+  meta.noraMemoryModelReason = noraMemoryModel.reason;
+  meta.noraMemoryModelCanDriveAnswer = noraMemoryModel.canDriveAnswer;
+  meta.noraMemoryModelCanWritePersistentMemory =
+    noraMemoryModel.canWritePersistentMemory;
+  meta.noraMemoryModelCanClaimMemory = noraMemoryModel.canClaimMemory;
+  meta.noraMemoryModelMustVerifyBeforeUse =
+    noraMemoryModel.mustVerifyBeforeUse;
+  meta.noraMemoryModelSummary = noraMemoryModel.summary;
   meta.noraMemoryClaimContractRehearsalUsed =
     noraMemoryClaimContractRehearsal.shouldUse;
   meta.noraMemoryClaimContractRehearsalVerdict =
@@ -5516,6 +5544,15 @@ export async function processUserMessageWithGroqBrain(
       nora_memory_claim_contract_avoid_permanent_promise:
         noraMemoryClaimContract.mustAvoidPermanentPromise,
       nora_memory_claim_contract_summary: noraMemoryClaimContract.summary,
+      nora_memory_model_tier: noraMemoryModel.tier,
+      nora_memory_model_reason: noraMemoryModel.reason,
+      nora_memory_model_can_drive_answer: noraMemoryModel.canDriveAnswer,
+      nora_memory_model_can_write_persistent_memory:
+        noraMemoryModel.canWritePersistentMemory,
+      nora_memory_model_can_claim_memory: noraMemoryModel.canClaimMemory,
+      nora_memory_model_must_verify_before_use:
+        noraMemoryModel.mustVerifyBeforeUse,
+      nora_memory_model_summary: noraMemoryModel.summary,
       nora_memory_claim_contract_rehearsal_used:
         noraMemoryClaimContractRehearsal.shouldUse,
       nora_memory_claim_contract_rehearsal_verdict:

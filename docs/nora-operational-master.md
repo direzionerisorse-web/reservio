@@ -3734,3 +3734,22 @@ Step serio aperto in `N.labor.rules.1`:
 - Il runtime Nora include un contratto compatto di precedenza intento per evitare che pagina, memoria o flow precedente vincano su un nuovo comando chiaro.
 - La rehearsal suite va usata come regressione del contratto, non come motivo per aggiungere eccezioni infinite.
 - Prossimo passo consigliato: diagnosticare 5-10 conversazioni reali fallite e segnare il livello di rottura prima di aggiungere nuove regole.
+
+## Nora Memory Model Consolidation V1 - 2026-07-05
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.memory-model-consolidation.v1`.
+- File creati:
+  - `app/api/assistant_v7/assistant_nora_memory_model.ts`
+  - `app/api/assistant_v7/assistant_nora_memory_model_rehearsal.ts`
+- File aggiornati:
+  - `app/api/assistant_v7/3_groq_and_rag.ts`
+  - `app/api/assistant_v7/assistant_nora_rehearsal_suite.ts`
+  - `docs/nora-operating-contract.md`
+  - `docs/nora-runtime-consolidation-audit.md`
+  - `docs/cosa-fa-il-sistema.md`
+- Risultato: i moduli memoria esistenti vengono ricondotti a un modello unico a tre livelli: `turn_context`, `governed_candidate`, `verified_restaurant_memory`.
+- Il runtime inserisce `NORA_MEMORY_MODEL_V1` prima dei sotto-controlli identity/governance/recall/decay/claim/use/quality/growth, cosi il modello riceve una gerarchia e non una sequenza di autorita concorrenti.
+- La suite Nora include `N.memory.model.rehearsal.1`, che controlla contesto di turno, candidato non ancora verificato, memoria salvata richiamabile e riferimento regolato da verificare.
+- Meta/audit nuovi: `noraMemoryModel*` e `nora_memory_model_*` per diagnosi runtime.
+- Vincoli: nessuna tabella, migration, writer, provider, salvataggio, invio, nuova autonomia o dato tenant client-side. `restaurant_id` resta server-side nei writer gia esistenti.

@@ -153,3 +153,16 @@ Nora migliora quando:
 - la rehearsal cresce lentamente;
 - il prompt operativo resta breve;
 - il ristoratore vede meno domande inutili e piu mosse corrette.
+
+### Fase 2A - Modello Memoria V1
+
+Fatto in questo step:
+
+- introdotto `NORA_MEMORY_MODEL_V1` come contratto runtime sopra i sotto-controlli memoria esistenti;
+- aggiunta rehearsal `N.memory.model.rehearsal.1` per coprire contesto di turno, candidato governato, memoria verificata e riferimento regolato;
+- aggiunto audit `noraMemoryModel*` / `nora_memory_model_*` per leggere nei log quale livello memoria ha governato il turno;
+- chiarito che identity, governance, recall, decay, claim, use, quality e growth sono sotto-controlli dello stesso modello, non sistemi concorrenti.
+
+Obiettivo prossimo:
+
+- ridurre progressivamente file e prompt block duplicati fondendo i controlli che restano sotto lo stesso tier memoria, senza perdere truth gate e writer verificato.
