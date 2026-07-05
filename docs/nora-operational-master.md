@@ -3722,3 +3722,15 @@ Step serio aperto in `N.labor.rules.1`:
 - Regression viva: `N.mobile.intent_domain_guard.rehearsal.2`, agganciata a `npm run nora:rehearsal`.
 - Risultato locale: suite Nora verde con 157 controlli, 26 pilastri passati e 0 warning.
 - Vincoli: nessuna API nuova, DB/schema, provider, writer, salvataggio prenotazione, cliente creato, invio messaggio o dato tenant client-side nuovo.
+
+## Nora Architecture Consolidation V1 - 2026-07-05
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.architecture-consolidation.v1`.
+- Nuovo canonico compatto: `docs/nora-operating-contract.md`.
+- Nuovo audit di semplificazione: `docs/nora-runtime-consolidation-audit.md`.
+- `docs/nora-brain-ai-continuity.md` e `docs/nora-prompt-unico-continuazione.md` restano archivi storici/di ripresa, non sorgenti primarie del comportamento runtime.
+- La gerarchia stabile diventa: comando operativo corrente > azione sensibile > correzione dichiarata > continuazione breve > flow attivo coerente > contesto pagina > memoria recente > formulazione LLM.
+- Il runtime Nora include un contratto compatto di precedenza intento per evitare che pagina, memoria o flow precedente vincano su un nuovo comando chiaro.
+- La rehearsal suite va usata come regressione del contratto, non come motivo per aggiungere eccezioni infinite.
+- Prossimo passo consigliato: diagnosticare 5-10 conversazioni reali fallite e segnare il livello di rottura prima di aggiungere nuove regole.

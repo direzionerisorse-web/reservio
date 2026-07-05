@@ -2,6 +2,7 @@
 
 > Documento canonico di continuita adesso: `docs/nora-operational-master.md`
 > Questo file resta come snapshot leggero allineato al master unico.
+> Nota canonica 2026-07-05: questo file resta archivio di continuita e memoria storica. Il comportamento stabile di Nora e la gerarchia degli intenti vivono in `docs/nora-operating-contract.md`.
 
 ## Pipeline Unica
 - Branch di continuita: `main`

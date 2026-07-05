@@ -1,6 +1,7 @@
 # WEPAX / RESERVIO
 
 ## Prompt Unico Di Continuazione Nora
+> Nota canonica 2026-07-05: questo file resta un prompt di ripresa e archivio cronologico. Per il comportamento stabile di Nora usare prima `docs/nora-operating-contract.md`. Nuove eccezioni puntuali vanno consolidate in un principio del contratto, non aggiunte qui come appendice infinita.
 
 Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perdere continuita.
 

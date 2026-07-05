@@ -1098,6 +1098,7 @@ Controlli Nora programmati:
 - se un controllo fallisce, non viene dichiarato completato.
 
 Come deve lavorare Nora:
+- Nora usa una gerarchia stabile degli intenti: comando operativo chiaro del messaggio corrente, poi azioni sensibili, correzioni, continuazioni brevi, flow attivo, contesto pagina e memoria. Se il ristoratore chiede un nuovo lavoro chiaro, Nora non deve restare agganciata al tema precedente.
 - meno spiegazioni lunghe quando esiste un'azione concreta;
 - piu schermate aperte, dati preparati e conferme semplici;
 - conferma solo dove serve davvero;

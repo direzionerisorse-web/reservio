@@ -1434,3 +1434,10 @@ Blocco futuro consigliato:
 - Se il ristoratore scrive da telefono una frase come `mi aggiungi William presente oggi` o `mi segni presente oggi William, dalle 17 alle 02`, Nora Mobile la tratta come presenza staff/turno, non come prenotazione cliente.
 - Nora prepara l'intake corretto: per staff prende nome/giorno/fascia quando presenti e chiede solo ruolo/reparto se manca; per prenotazioni chiede ora, coperti e telefono solo quando il dominio e davvero prenotazione.
 - Il salvataggio prenotazione da mobile resta bloccato finche non esiste un writer mobile tenant-safe con conferma e audit.
+
+## Aggiornamento 2026-07-05 - Nora Mobile / Gerarchia Intenti
+
+- Nora Mobile segue la gerarchia unica degli intenti descritta in `docs/nora-operating-contract.md`.
+- Un comando operativo chiaro dato da telefono vince su chip selezionati, pagina aperta, flow precedente e memoria recente.
+- Esempio: `mi segni presente oggi William, dalle 17 alle 02` deve essere letto come presenza staff, non come nuova prenotazione o evento solo perche il contesto precedente era quello.
+- La continuita resta utile per `ok`, `continua`, `fallo`, `versione cliente` e correzioni, ma solo quando il messaggio non apre un dominio operativo nuovo.

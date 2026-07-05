@@ -1,0 +1,155 @@
+# Nora Runtime Consolidation Audit
+
+Data: 2026-07-05
+Stato: audit di consolidamento iniziale
+
+## Diagnosi
+
+Il problema non e la mancanza di regole. Il problema e l'accumulo cronologico di regole puntuali.
+
+Sintomi osservati:
+
+- `docs/nora-brain-ai-continuity.md` e `docs/nora-prompt-unico-continuazione.md` sono diventati log storici.
+- Molti bug sono stati corretti come eccezioni locali: no-show, navigazione, presenza staff, final presence, stance, voice binding.
+- Il runtime ha molti stadi deterministici che possono classificare male prima del modello.
+- Verita operativa, memoria, continuita e tono sono spesso descritti nello stesso livello.
+- La rehearsal cresce, ma rischia di mascherare la complessita invece di ridurla.
+
+## Categorie Consolidate
+
+### Verita / Tool / Sicurezza
+
+Include:
+
+- tenant safety;
+- `restaurant_id` server-side;
+- fail-closed;
+- niente salvataggi/invii/conferme finti;
+- action sensibili confermate;
+- dati live sopra memoria e modello.
+
+Da tenere separata dalla voce.
+
+### Intent Routing
+
+Include:
+
+- comando esplicito;
+- navigazione;
+- no-show;
+- staff/presenza;
+- evento/preventivo;
+- prenotazione;
+- correzione;
+- continuazione breve.
+
+Decisione: serve un'unica gerarchia di precedenza. I detector possono restare modulari, ma devono rispondere a quella gerarchia.
+
+### Continuita
+
+Include:
+
+- recent turn;
+- active flow;
+- task state;
+- snapshot mobile/client;
+- conferme brevi.
+
+Decisione: la continuita deve essere subordinata al messaggio corrente quando questo contiene un nuovo dominio operativo.
+
+### Memoria
+
+Include:
+
+- breve conversazionale;
+- preferenze locali;
+- procedure tenant;
+- standard governati;
+- fonti web/governate.
+
+Decisione: separare sempre memoria come supporto, memoria come preferenza e memoria governata.
+
+### Voce / Postura
+
+Include:
+
+- final presence gate;
+- situational stance;
+- collaborative voice;
+- tono da ristoratore;
+- gestione frustrazione.
+
+Decisione: lo stile non deve cambiare la verita operativa. Puo solo rendere la risposta leggibile e umana.
+
+## Duplicazioni Da Eliminare Progressivamente
+
+- No-show break e navigation break sono casi dello stesso principio: comando esplicito vince sulla continuita.
+- Staff presence guard e reservation dominance sono casi dello stesso principio: dominio corrente esplicito vince sul flow precedente.
+- Final presence, collaborative voice e prompt tone dovrebbero condividere un solo contratto voce.
+- Memory claim, memory governance e memory identity dovrebbero puntare allo stesso contratto memoria.
+
+## Piano Tecnico Prudente
+
+### Fase 1 - Contratto Canonico
+
+Fatto in questo step:
+
+- creato `docs/nora-operating-contract.md`;
+- creato questo audit;
+- segnato i documenti cronologici come archivio, non sorgente primaria;
+- aggiunto al prompt runtime un contratto compatto di precedenza intento.
+
+### Fase 2 - Diagnostica Dei 10 Casi Reali
+
+Da fare prima di nuove feature Nora:
+
+- raccogliere 5-10 conversazioni reali dove Nora sbaglia;
+- per ogni caso indicare stadio di rottura:
+  - detector intento;
+  - continuita;
+  - task state;
+  - prompt LLM;
+  - tool mancante;
+  - truth/final gate;
+  - UI/handoff;
+- correggere il livello che rompe, non quello piu comodo.
+
+### Fase 3 - Router Unico Di Precedenza
+
+Obiettivo:
+
+- creare una sola funzione di decisione primaria con output leggibile:
+  - `primaryIntent`;
+  - `domain`;
+  - `shouldBreakContinuity`;
+  - `shouldRespectActiveFlow`;
+  - `requiresTool`;
+  - `requiresConfirmation`;
+  - `reason`.
+
+Vincolo:
+
+- non aggiungere un nuovo stadio sopra gli altri;
+- sostituire gradualmente detector sparsi.
+
+### Fase 4 - Prompt Snello
+
+Obiettivo:
+
+- tenere nel prompt modello solo:
+  - identita;
+  - verita/sicurezza;
+  - gerarchia intenti;
+  - voce;
+  - formato risposta;
+- spostare storia, changelog e pipeline nei documenti archivio.
+
+## Criterio Di Successo
+
+Nora migliora quando:
+
+- un nuovo bug viene spiegato da un principio esistente;
+- il fix riduce rami speciali invece di aumentarli;
+- la rehearsal cresce lentamente;
+- il prompt operativo resta breve;
+- il ristoratore vede meno domande inutili e piu mosse corrette.
