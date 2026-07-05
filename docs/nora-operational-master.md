@@ -3925,3 +3925,21 @@ Risultato:
 Regola:
 
 - Se un ramo deterministico risponde prima del resolver, non puo lasciare la memoria del turno successivo a inferenza implicita o al dominio precedente. Deve passare dal mapper pre-resolver centrale oppure dichiarare esplicitamente perche resta conversazionale.
+
+## Aggiornamento 2026-07-05 - Nora / Pre-Resolver Domain Rehearsal
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.pre-resolver-domain-rehearsal.v1`.
+
+Risultato:
+
+- Verificato che il fix `N.nora.pre-resolver-deterministic-domain-mapping.v1` aveva corretto il runtime ma non aveva ancora una rehearsal dedicata: il conteggio restava 177/30.
+- Estratto il mapper pre-resolver in `assistant_nora_pre_resolver_deterministic_domain.ts`, cosi runtime e rehearsal usano la stessa funzione.
+- Aggiunta `assistant_nora_pre_resolver_deterministic_domain_rehearsal.ts` alla suite Nora.
+- Caso critico protetto: `mobile_staff_presence_intake_preempt_continuity` con flow precedente prenotazione deve produrre dominio `staff`, non `front_office` e non dominio stantio.
+- Altri casi coperti: prenotazione mobile -> `front_office`, verifica web -> `research`, area/status -> `front_office`, capability generica -> `conversation`.
+- Risultato locale: `npm run nora:rehearsal` verde con 182 controlli, 31 pilastri passati e 0 warning.
+
+Regola:
+
+- Ogni fix di dominio/continuita che introduce un nuovo caso reale deve avere una rehearsal che sposti il conteggio o deve dichiarare esplicitamente che il caso e stato assorbito da una rehearsal esistente.

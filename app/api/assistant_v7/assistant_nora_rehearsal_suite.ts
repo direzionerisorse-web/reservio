@@ -12,6 +12,7 @@ import { buildNoraConversationStateRehearsal } from "./assistant_nora_conversati
 import { buildNoraTurnIntentResolverRehearsal } from "./assistant_nora_turn_intent_resolver_rehearsal";
 import { buildNoraMemoryRecallPolicyRehearsal } from "./assistant_nora_memory_recall_policy_rehearsal";
 import { buildNoraMobileIntentDomainGuardRehearsal } from "./assistant_nora_mobile_intent_domain_guard_rehearsal";
+import { buildNoraPreResolverDeterministicDomainRehearsal } from "./assistant_nora_pre_resolver_deterministic_domain_rehearsal";
 import { buildNoraOperationalExperienceRehearsal } from "./assistant_nora_operational_experience_rehearsal";
 import { buildNoraOwnerDecisionDialogueRehearsal } from "./assistant_nora_owner_decision_dialogue_rehearsal";
 import { buildNoraDecisionRegisterBoundaryRehearsal } from "./assistant_nora_owner_decision_register_boundary_rehearsal";
@@ -274,6 +275,7 @@ const results = [
   runRehearsal("memory_decay", buildNoraMemoryDecayRehearsal({})),
   runRehearsal("operational_experience", buildNoraOperationalExperienceRehearsal({})),
   runRehearsal("mobile_intent_domain_guard", buildNoraMobileIntentDomainGuardRehearsal()),
+  runRehearsal("pre_resolver_deterministic_domain", buildNoraPreResolverDeterministicDomainRehearsal()),
   runRehearsal("restaurant_apprenticeship", buildNoraRestaurantApprenticeshipRehearsal({})),
   runRehearsal("reasoning_compass", buildNoraReasoningCompassRehearsal({})),
   runRehearsal("owner_next_move", buildNoraOwnerNextMoveRehearsal({})),
