@@ -42,6 +42,7 @@ import { buildNoraWebEvidenceState } from "./assistant_nora_web_evidence_state";
 import type { NoraWebContextResult } from "./assistant_nora_web_context";
 import type { NoraDomainWorkingMemoryDecision } from "./assistant_nora_domain_working_memory";
 import type { NoraLaborInterviewBandsContext } from "./assistant_nora_labor_interview_bands";
+import type { NoraTurnIntentResolver } from "./assistant_nora_turn_intent_resolver";
 import { buildNoraOwnerOperatingResponseContract } from "./assistant_nora_owner_operating_response_contract";
 import { buildNoraOwnerOperatingResponseContractProbe } from "./assistant_nora_owner_operating_response_contract_probe";
 import { buildNoraRestaurantDecisionContinuity } from "./assistant_nora_restaurant_decision_continuity";
@@ -150,6 +151,7 @@ export function buildRightHemispherePromptPayload(args: {
   docsSources?: DocsAssistSource[] | null;
   noraWebContext?: NoraWebContextResult | null;
   noraDomainWorkingMemory?: NoraDomainWorkingMemoryDecision | null;
+  noraTurnIntentResolver?: NoraTurnIntentResolver | null;
   noraLaborInterviewBands?: NoraLaborInterviewBandsContext | null;
   activeFlowType?: string | null;
   taskStateActive?: boolean;
@@ -163,6 +165,13 @@ export function buildRightHemispherePromptPayload(args: {
   const rightHemisphereMode = resolveRightHemisphereMode({
     interlocutorAdaptation: args.interlocutorAdaptation,
   });
+  const turnIntentDomainOverride =
+    args.noraTurnIntentResolver?.breaksContinuity &&
+    args.noraTurnIntentResolver.domain
+      ? args.noraTurnIntentResolver.domain
+      : null;
+  const effectiveDomainForReasoning =
+    turnIntentDomainOverride || args.noraDomainWorkingMemory?.active?.domain || null;
 
   const rightHemisphereRuntimeBlock = [
     "RIGHT_HEMISPHERE_RUNTIME:",
@@ -579,9 +588,9 @@ export function buildRightHemispherePromptPayload(args: {
     laborTopicDetected: !!noraLaborInterviewBands?.shouldUse,
     whatsappCommandDetected: !!args.whatsappCommandDetected,
     customerMessageDetected: false,
-    domainFromMessage: args.noraDomainWorkingMemory?.active?.domain ?? null,
+    domainFromMessage: effectiveDomainForReasoning,
     domainFromPage: null,
-    domainFinal: args.noraDomainWorkingMemory?.active?.domain ?? null,
+    domainFinal: effectiveDomainForReasoning,
     registryActiveLayerIds: noraPromptLayerRegistry.activeLayerIds,
   };
 
@@ -599,7 +608,7 @@ export function buildRightHemispherePromptPayload(args: {
     temporalHorizonFocus: null,
     persistentPriorityKind: null,
     persistentPriorityLine: null,
-    workingMemoryDomain: args.noraDomainWorkingMemory?.active?.domain ?? null,
+    workingMemoryDomain: effectiveDomainForReasoning,
     workingMemoryPosture: args.noraDomainWorkingMemory?.active?.posture ?? null,
     localPatternDetected: noraRestaurantWorkingMemory.shouldUse,
     localPatternSummary: noraRestaurantWorkingMemory.summary,

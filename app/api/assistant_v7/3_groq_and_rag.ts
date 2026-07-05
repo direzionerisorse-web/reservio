@@ -3368,6 +3368,7 @@ export async function processUserMessageWithGroqBrain(
     docsSources: unified.docsSources,
     noraWebContext,
     noraDomainWorkingMemory,
+    noraTurnIntentResolver,
     noraLaborInterviewBands,
     activeFlowType: activeFlowAtStart?.type || null,
     taskStateActive: !!activeTaskState,

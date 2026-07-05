@@ -3858,3 +3858,19 @@ Risultato:
 Regola:
 
 - Quando il ristoratore chiede una navigazione esplicita, il dominio primario deve seguire il target della navigazione, non il tema conversazionale precedente.
+## Aggiornamento 2026-07-05 - Nora / Turn Intent Downstream Domain
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.turn-intent-downstream-domain.v1`.
+
+Risultato:
+
+- Verificato lo Stadio 1 su comandi operativi espliciti con filo precedente eventi: `segna no show Rossi` e check-in vanno in `reservations`, presenza staff va in `staff` e non ereditano il dominio stantio.
+- Verificato `directUserCommand`: oggi copre solo WhatsApp/rubrica, quindi `domain=customers` e coerente per quel ramo.
+- Verificato il consumo a valle: Conversation State viene calcolato prima del resolver, mentre Right Hemisphere usava ancora Domain Working Memory come dominio di reasoning.
+- Passato `noraTurnIntentResolver` al Right Hemisphere payload e usato come override di `domainFromMessage`, `domainFinal` e `workingMemoryDomain` solo quando il resolver rompe la continuita e ha un dominio esplicito.
+- Nessun writer, schema, provider, salvataggio, invio o action sensibile modificato.
+
+Regola:
+
+- Quando Turn Intent Resolver rompe la continuita, anche il reasoning laterale deve leggere il dominio del turno corrente, non il dominio della memoria di lavoro precedente.
