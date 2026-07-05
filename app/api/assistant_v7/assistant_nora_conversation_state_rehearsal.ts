@@ -3,7 +3,10 @@ import type { NoraConversationContinuationDecision } from "./assistant_conversat
 import type { NoraDomainWorkingMemoryDecision } from "./assistant_nora_domain_working_memory";
 import type { NoraIntentionCoreDecision } from "./assistant_nora_intention_core";
 import type { NoraIntentionMemoryDecision } from "./assistant_nora_intention_memory";
-import { buildNoraConversationState } from "./assistant_nora_conversation_state";
+import {
+  alignNoraConversationStateWithTurnIntent,
+  buildNoraConversationState,
+} from "./assistant_nora_conversation_state";
 
 type RehearsalResult = {
   shouldUse: boolean;
@@ -174,10 +177,58 @@ export function buildNoraConversationStateRehearsal(): RehearsalResult {
     warnings.push("haccp_prompt_sources_missing");
   }
 
+
+  const staleEventState = buildNoraConversationState({
+    uiContext: ui("/admin/events"),
+    intentionCore: core({ sourceUserMessage: "apri clienti" }),
+    domainWorkingMemory: domainMemory({
+      domain: "restaurant_operations",
+      kind: "operational_advice",
+      posture: "system_operator",
+      goalLabels: ["preparare preventivo evento"],
+      sourceSignals: [],
+      missingSlots: [],
+      regulated: false,
+      needsSources: false,
+      answerShape: ["continua evento"],
+      lastUserMessage: "versione cliente",
+      createdAt: now,
+      updatedAt: now,
+      expiresAt: Date.now() + 60000,
+    }),
+    intentionMemory: intentionMemory(null),
+    conversationContinuation: continuation({
+      shouldContinue: true,
+      confidence: "high",
+      kind: "customer_version",
+      activeTopicLabel: "evento e preventivo",
+    }),
+  });
+  const navigationBreakAligned = alignNoraConversationStateWithTurnIntent({
+    state: staleEventState,
+    turnIntent: {
+      kind: "explicit_navigation",
+      domain: "customers",
+      actionLabel: "customers",
+      breaksContinuity: true,
+      summary: "turn_intent:explicit_navigation|domain:customers|action:customers|breaks_continuity",
+    },
+  });
+  if (navigationBreakAligned.liveDomain !== "customers") {
+    warnings.push("navigation_break_domain_not_aligned");
+  }
+  if (!navigationBreakAligned.shouldBreakForCurrentIntent) {
+    warnings.push("navigation_break_precedence_missing");
+  }
+  if (!navigationBreakAligned.promptBlock.includes("Dominio vivo: customers")) {
+    warnings.push("navigation_break_prompt_domain_missing");
+  }
+
   const checkedCases = [
     "staff_presence_breaks_reservation_context",
     "address_book_followup_keeps_live_goal",
     "regulated_domain_keeps_source_boundaries",
+    "navigation_break_aligns_state_to_turn_intent",
   ];
 
   return {

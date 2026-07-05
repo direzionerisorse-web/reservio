@@ -3874,3 +3874,19 @@ Risultato:
 Regola:
 
 - Quando Turn Intent Resolver rompe la continuita, anche il reasoning laterale deve leggere il dominio del turno corrente, non il dominio della memoria di lavoro precedente.
+## Aggiornamento 2026-07-05 - Nora / Conversation State Turn Intent Alignment
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.conversation-state-turn-intent-alignment.v1`.
+
+Risultato:
+
+- Verificato con simulazione locale che, prima di questo fix, lo stesso prompt poteva contenere `NORA_CONVERSATION_STATE_V1` su evento/preventivo e `NORA_TURN_INTENT_RESOLVER_V1` su `customers` per un turno come `apri clienti`.
+- Aggiunto `alignNoraConversationStateWithTurnIntent`: Conversation State viene calcolato prima per dare contesto al resolver, poi viene riallineato se il resolver rompe la continuita e dichiara un dominio corrente.
+- Nel prompt finale, quando il turno corrente vince, `ConversationState` non espone piu il dominio precedente come dominio vivo; conserva il tema precedente solo nello snapshot breve.
+- Rafforzata la rehearsal `conversation_state` con il caso `navigation_break_aligns_state_to_turn_intent`.
+- Nessun writer, schema, provider, salvataggio, invio o action sensibile modificato.
+
+Regola:
+
+- Turn Intent Resolver resta la fonte primaria della precedenza del turno. Conversation State puo dare contesto al resolver, ma prima del prompt finale deve essere coerente col dominio del turno corrente quando la continuita viene rotta.

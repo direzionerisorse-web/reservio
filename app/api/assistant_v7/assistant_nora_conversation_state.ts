@@ -215,3 +215,51 @@ export function buildNoraConversationState(args: {
     promptBlock: buildPromptBlock(stateWithoutPrompt),
   };
 }
+export function alignNoraConversationStateWithTurnIntent(args: {
+  state: NoraConversationState;
+  turnIntent: {
+    kind: string;
+    domain: NoraConversationStateDomain | null;
+    actionLabel: string | null;
+    breaksContinuity: boolean;
+    summary: string;
+  };
+}): NoraConversationState {
+  if (!args.turnIntent.breaksContinuity || !args.turnIntent.domain) {
+    return args.state;
+  }
+
+  const lastTurnSnapshot = unique(
+    [
+      args.state.lastTurnSnapshot,
+      args.state.liveGoal ? `tema precedente sospeso: ${args.state.liveGoal}` : null,
+      `turn intent: ${args.turnIntent.summary}`,
+    ],
+    3,
+  ).join(" | ");
+
+  const stateWithoutPrompt: Omit<NoraConversationState, "promptBlock"> = {
+    ...args.state,
+    shouldUse: true,
+    liveDomain: args.turnIntent.domain,
+    liveGoal: compactText(args.turnIntent.actionLabel, 120) || null,
+    livePosture: null,
+    missingData: [],
+    lastTurnSnapshot: lastTurnSnapshot || null,
+    shouldBreakForCurrentIntent: true,
+    shouldRespectCurrentIntent: true,
+    reason: "turn_intent_resolver_precedence",
+    summary: [
+      args.turnIntent.domain,
+      args.turnIntent.actionLabel ? `action:${args.turnIntent.actionLabel}` : "",
+      "current_intent_wins",
+    ]
+      .filter(Boolean)
+      .join(" | "),
+  };
+
+  return {
+    ...stateWithoutPrompt,
+    promptBlock: buildPromptBlock(stateWithoutPrompt),
+  };
+}

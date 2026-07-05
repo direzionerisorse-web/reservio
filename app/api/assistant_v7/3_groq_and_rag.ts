@@ -78,7 +78,10 @@ import {
 } from "./assistant_nora_provider_learning";
 import { buildNoraMemoryGrowthEngine } from "./assistant_nora_memory_growth_engine";
 import { buildNoraMemoryModel } from "./assistant_nora_memory_model";
-import { buildNoraConversationState } from "./assistant_nora_conversation_state";
+import {
+  alignNoraConversationStateWithTurnIntent,
+  buildNoraConversationState,
+} from "./assistant_nora_conversation_state";
 import { buildNoraTraceEvaluation } from "./assistant_nora_trace_evaluation";
 import { buildNoraTraceEvaluationRehearsal } from "./assistant_nora_trace_evaluation_rehearsal";
 import { buildNoraConversationStateRehearsal } from "./assistant_nora_conversation_state_rehearsal";
@@ -993,7 +996,7 @@ export async function processUserMessageWithGroqBrain(
     sessionId,
     userMessage: normalizedUserMessage,
   });
-  const noraConversationState = buildNoraConversationState({
+  let noraConversationState = buildNoraConversationState({
     uiContext,
     intentionCore: noraIntentionCoreDecision,
     domainWorkingMemory: noraDomainWorkingMemory,
@@ -1015,6 +1018,10 @@ export async function processUserMessageWithGroqBrain(
     conversationState: noraConversationState,
     intentionCore: noraIntentionCoreDecision,
     activeFlowType: activeFlowAtStart?.type || null,
+  });
+  noraConversationState = alignNoraConversationStateWithTurnIntent({
+    state: noraConversationState,
+    turnIntent: noraTurnIntentResolver,
   });
   const noraTurnIntentResolverRehearsal =
     buildNoraTurnIntentResolverRehearsal();
