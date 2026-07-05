@@ -60,6 +60,12 @@ Confine con request arbitrator:
 - serve a postura ragionativa, dominio vincente, segnali proattivi e flow interpretation;
 - non deve ribaltare la precedenza del Turn Intent Resolver.
 
+Regola domini a valle:
+
+- qualunque modulo che mantiene un proprio concetto di dominio corrente deve, dopo `NORA_TURN_INTENT_RESOLVER_V1`, leggere il dominio dal resolver oppure riallinearsi esplicitamente quando `breaksContinuity=true`;
+- nessun dominio calcolato prima del resolver e' definitivo se il resolver rompe continuita;
+- se il dominio riallineato alimenta continuita o memoria del turno, deve essere propagato anche allo snapshot/turn memory usato dal turno successivo.
+
 ### 3. Stato Conversazionale
 
 Fonte primaria prompt:

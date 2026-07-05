@@ -99,7 +99,11 @@ function inferTurnDomain(args: {
   uiContext?: AssistantUiContext | null;
   recentTurn?: NoraLocalOperationalRecentTurn | null;
   snapshot?: NoraLocalOperationalSnapshot | null;
+  turnIntentDomain?: string | null;
 }) {
+  const turnIntentDomain = compactText(args.turnIntentDomain, 120);
+  if (turnIntentDomain) return turnIntentDomain;
+
   const text = normalizeText(
     [
       args.userMessage,
@@ -228,6 +232,7 @@ export async function writeNoraRecentConversationTurnMemorySoft(args: {
   uiContext?: AssistantUiContext | null;
   recentTurn?: NoraLocalOperationalRecentTurn | null;
   snapshot?: NoraLocalOperationalSnapshot | null;
+  turnIntentDomain?: string | null;
 }): Promise<NoraConversationTurnMemoryWriteResult> {
   const restaurantId = compactText(args.restaurantId, 120);
   if (!restaurantId) return emptyWriteResult("missing_restaurant_id");
@@ -253,6 +258,7 @@ export async function writeNoraRecentConversationTurnMemorySoft(args: {
     uiContext,
     recentTurn: args.recentTurn ?? null,
     snapshot: args.snapshot ?? null,
+    turnIntentDomain: args.turnIntentDomain ?? null,
   });
   const dedupKey = buildTurnDedupKey({
     restaurantId,

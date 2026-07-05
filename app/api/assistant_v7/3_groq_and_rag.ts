@@ -5484,6 +5484,12 @@ export async function processUserMessageWithGroqBrain(
     operationalPriority: brainDecision.operationalPriority,
     clientRecentTurn: effectiveClientRecentTurn,
     clientOperationalSnapshot: effectiveClientOperationalSnapshot,
+    turnIntentDomain: noraTurnIntentResolver.breaksContinuity
+      ? noraTurnIntentResolver.domain
+      : null,
+    turnIntentActionLabel: noraTurnIntentResolver.breaksContinuity
+      ? noraTurnIntentResolver.actionLabel
+      : null,
     taskState: taskRuntimeActionPrecision.flowSuggested
       ? readTaskState({
           type:
@@ -5508,6 +5514,9 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       recentTurn: effectiveClientRecentTurn,
       snapshot: effectiveClientOperationalSnapshot,
+      turnIntentDomain: noraTurnIntentResolver.breaksContinuity
+        ? noraTurnIntentResolver.domain
+        : null,
     });
   meta.noraRecentConversationTurnMemoryAttempted =
     recentConversationTurnMemoryWrite.attempted;

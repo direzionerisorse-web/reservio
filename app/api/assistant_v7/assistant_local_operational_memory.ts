@@ -424,6 +424,8 @@ export function writeLocalOperationalMemory(args: {
   clientRecentTurn?: NoraLocalOperationalRecentTurn | null;
   clientOperationalSnapshot?: NoraLocalOperationalSnapshot | null;
   taskState?: NoraTaskStateV1 | null;
+  turnIntentDomain?: string | null;
+  turnIntentActionLabel?: string | null;
 }) {
   const previousMemory = readLocalOperationalMemory(args);
   const taskStateRecentTurn = buildRecentTurnFromTaskState({
@@ -435,11 +437,32 @@ export function writeLocalOperationalMemory(args: {
   });
   const taskStateSnapshot = buildTaskStateSnapshot(args.taskState ?? null);
 
+  const turnIntentDomain = safeText(args.turnIntentDomain, 120);
+  const turnIntentActionLabel = safeText(args.turnIntentActionLabel, 120);
+  const turnIntentRecentTurn = turnIntentDomain
+    ? ({
+        lastUserMessage: safeText(args.userMessage, 240) || undefined,
+        lastAssistantLead: safeText(args.answer, 240) || undefined,
+        currentIntent: turnIntentActionLabel || turnIntentDomain,
+        currentPriority: turnIntentDomain,
+      } satisfies NoraLocalOperationalRecentTurn)
+    : null;
   const recentTurn = mergeRecentTurn(
-    args.clientRecentTurn ?? null,
-    taskStateRecentTurn,
+    turnIntentRecentTurn,
+    mergeRecentTurn(args.clientRecentTurn ?? null, taskStateRecentTurn),
   );
-  const baseSnapshot = mergeSnapshot(args.clientOperationalSnapshot ?? null, taskStateSnapshot);
+  const turnIntentSnapshot = turnIntentDomain
+    ? ({
+        taskKind: turnIntentActionLabel || turnIntentDomain,
+        taskDomain: turnIntentDomain,
+        currentStep: "turn_intent_current_domain",
+        nextUsefulAction: turnIntentActionLabel || undefined,
+      } satisfies NoraLocalOperationalSnapshot)
+    : null;
+  const baseSnapshot = mergeSnapshot(
+    turnIntentSnapshot,
+    mergeSnapshot(args.clientOperationalSnapshot ?? null, taskStateSnapshot),
+  );
   const snapshot = applySnapshotMotion({
     previousSnapshot: previousMemory?.snapshot ?? null,
     nextSnapshot: baseSnapshot

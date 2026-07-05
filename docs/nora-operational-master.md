@@ -3890,3 +3890,20 @@ Risultato:
 Regola:
 
 - Turn Intent Resolver resta la fonte primaria della precedenza del turno. Conversation State puo dare contesto al resolver, ma prima del prompt finale deve essere coerente col dominio del turno corrente quando la continuita viene rotta.
+
+## Aggiornamento 2026-07-05 - Nora / Turn Intent Domain Persistence
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.turn-intent-domain-persistence.v1`.
+
+Risultato:
+
+- Verificato che il riallineamento del prompt corrente non bastava da solo a garantire il turno successivo: `writeLocalOperationalMemory` e `writeNoraRecentConversationTurnMemorySoft` inferivano ancora il dominio da messaggio, UI e snapshot client, senza ricevere il dominio finale del Turn Intent Resolver.
+- Aggiunti `turnIntentDomain` e `turnIntentActionLabel` alla memoria operativa locale: quando `breaksContinuity=true`, il dominio del resolver diventa la priorita della continuita locale e dello snapshot soft del turno.
+- Aggiunto `turnIntentDomain` al writer persistente soft dei recent conversation turn: quando il resolver rompe continuita, il dedup/domain della memoria recente usa il dominio finale del resolver prima di cadere sull'inferenza testuale.
+- Aggiornata `docs/nora-runtime-map.md` con la regola architetturale: ogni consumer del dominio corrente deve leggere il resolver o riallinearsi dopo il resolver; se alimenta memoria/continuita, deve propagare il dominio riallineato al turno successivo.
+- I rami deterministici pre-resolver restano fuori da questa propagazione per ordine di pipeline: continuano a usare inferenza da messaggio/UI finche il resolver non viene eventualmente anticipato in una fase precedente.
+
+Regola:
+
+- `NORA_TURN_INTENT_RESOLVER_V1` non deve vincere solo nel prompt del turno corrente. Quando rompe la continuita, il suo dominio deve propagarsi anche alla memoria locale/persistente usata dal turno successivo, salvo rami esplicitamente pre-resolver.
