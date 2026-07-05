@@ -38,6 +38,7 @@ Ordine di precedenza:
 8. Modello LLM: espressione, ragionamento e sintesi, non autorita finale su tool o dati.
 
 Regola pratica: se il messaggio corrente contiene un verbo operativo e un dominio riconoscibile, vince sul tema precedente.
+Turn Intent Resolver V1: la precedenza del turno deve essere calcolata in un solo punto runtime prima che memoria, pagina, flow o modello influenzino la risposta. Il resolver classifica nell'ordine: comando operativo esplicito, navigazione esplicita, correzione dichiarata, dominio corrente forte, continuazione/trasformazione, flow attivo o nuovo tema non chiaro. I router specialistici possono restare a valle, ma devono rispettare questa decisione primaria.
 
 Esempi:
 

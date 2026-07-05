@@ -96,6 +96,8 @@ import {
   buildNoraMemoryUsePolicy,
 } from "./assistant_nora_memory_use_policy";
 import { buildNoraIntentPriorityLane } from "./assistant_nora_intent_priority_lane";
+import { buildNoraTurnIntentResolver } from "./assistant_nora_turn_intent_resolver";
+import { buildNoraTurnIntentResolverRehearsal } from "./assistant_nora_turn_intent_resolver_rehearsal";
 import {
   applyNoraFeedbackLoopToFinalAnswer,
   buildNoraFeedbackLoop,
@@ -1005,6 +1007,17 @@ export async function processUserMessageWithGroqBrain(
       noraIntentionMemoryDecision.syntheticPreviousUserMessage ||
       previousUserMessage,
   });
+  const noraTurnIntentResolver = buildNoraTurnIntentResolver({
+    userMessage: normalizedUserMessage,
+    parsed,
+    directUserCommand: directUserCommandDecision,
+    conversationContinuation: conversationContinuationDecision,
+    conversationState: noraConversationState,
+    intentionCore: noraIntentionCoreDecision,
+    activeFlowType: activeFlowAtStart?.type || null,
+  });
+  const noraTurnIntentResolverRehearsal =
+    buildNoraTurnIntentResolverRehearsal();
 
   if (directUserCommandDecision.detected) {
     const contactLookup = directUserCommandDecision.needsContactLookup
@@ -1071,6 +1084,10 @@ export async function processUserMessageWithGroqBrain(
         directUserCommandContactLookupReason: contactLookup?.reason || null,
         noraIntentionMemoryActive: !!noraIntentionMemoryDecision.active,
         noraIntentionMemoryReason: noraIntentionMemoryDecision.reason,
+        noraTurnIntentKind: noraTurnIntentResolver.kind,
+        noraTurnIntentReason: noraTurnIntentResolver.reason,
+        noraTurnIntentBreaksContinuity:
+          noraTurnIntentResolver.breaksContinuity,
       },
     );
 
@@ -1092,6 +1109,10 @@ export async function processUserMessageWithGroqBrain(
           contactLookup?.reason || null,
         nora_intention_memory_active: !!noraIntentionMemoryDecision.active,
         nora_intention_memory_reason: noraIntentionMemoryDecision.reason,
+        nora_turn_intent_kind: noraTurnIntentResolver.kind,
+        nora_turn_intent_reason: noraTurnIntentResolver.reason,
+        nora_turn_intent_breaks_continuity:
+          noraTurnIntentResolver.breaksContinuity,
         restaurantId,
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),
@@ -3394,6 +3415,8 @@ export async function processUserMessageWithGroqBrain(
     noraEventQuoteContinuityGuard.promptBlock,
     noraIntentionCoreDecision.promptBlock,
     noraIntentionReplyPlan.promptBlock,
+    noraTurnIntentResolver.promptBlock,
+    noraTurnIntentResolverRehearsal.summary,
     noraConversationState.promptBlock,
     noraConversationStateRehearsal.summary,
     conversationContinuationPromptBlock,
@@ -3417,7 +3440,6 @@ export async function processUserMessageWithGroqBrain(
     noraHumanFollowThroughPolicy.promptBlock,
     noraHumanFollowThroughRehearsal.promptBlock,
     noraWhatsAppPresencePolicy.promptBlock,
-    noraIntentPriorityLane.promptBlock,
     noraMemoryAnswerInfluence.promptBlock,
     noraMemoryUsePolicy.promptBlock,
     noraMemoryResponseContract.promptBlock,
@@ -3791,6 +3813,22 @@ export async function processUserMessageWithGroqBrain(
           noraTraceEvaluationRehearsal.warnings,
         noraTraceEvaluationRehearsalSummary:
           noraTraceEvaluationRehearsal.summary,
+        noraTurnIntentKind: noraTurnIntentResolver.kind,
+        noraTurnIntentReason: noraTurnIntentResolver.reason,
+        noraTurnIntentDomain: noraTurnIntentResolver.domain,
+        noraTurnIntentBreaksContinuity:
+          noraTurnIntentResolver.breaksContinuity,
+        noraTurnIntentRequiresTool: noraTurnIntentResolver.requiresTool,
+        noraTurnIntentRequiresConfirmation:
+          noraTurnIntentResolver.requiresConfirmation,
+        noraTurnIntentActionLabel: noraTurnIntentResolver.actionLabel,
+        noraTurnIntentSummary: noraTurnIntentResolver.summary,
+        noraTurnIntentRehearsalVerdict:
+          noraTurnIntentResolverRehearsal.verdict,
+        noraTurnIntentRehearsalWarnings:
+          noraTurnIntentResolverRehearsal.warnings,
+        noraTurnIntentRehearsalSummary:
+          noraTurnIntentResolverRehearsal.summary,
         noraConversationStateVersion: noraConversationState.version,
         noraConversationStateShouldUse: noraConversationState.shouldUse,
         noraConversationStateLiveGoal: noraConversationState.liveGoal,
@@ -4238,6 +4276,22 @@ export async function processUserMessageWithGroqBrain(
     noraDomainWorkingMemoryKind: noraDomainWorkingMemory.active?.kind || null,
     noraDomainWorkingMemoryPosture:
       noraDomainWorkingMemory.active?.posture || null,
+    noraTurnIntentKind: noraTurnIntentResolver.kind,
+    noraTurnIntentReason: noraTurnIntentResolver.reason,
+    noraTurnIntentDomain: noraTurnIntentResolver.domain,
+    noraTurnIntentBreaksContinuity:
+      noraTurnIntentResolver.breaksContinuity,
+    noraTurnIntentRequiresTool: noraTurnIntentResolver.requiresTool,
+    noraTurnIntentRequiresConfirmation:
+      noraTurnIntentResolver.requiresConfirmation,
+    noraTurnIntentActionLabel: noraTurnIntentResolver.actionLabel,
+    noraTurnIntentSummary: noraTurnIntentResolver.summary,
+    noraTurnIntentRehearsalVerdict:
+      noraTurnIntentResolverRehearsal.verdict,
+    noraTurnIntentRehearsalWarnings:
+      noraTurnIntentResolverRehearsal.warnings,
+    noraTurnIntentRehearsalSummary:
+      noraTurnIntentResolverRehearsal.summary,
     noraConversationStateVersion: noraConversationState.version,
     noraConversationStateShouldUse: noraConversationState.shouldUse,
     noraConversationStateLiveGoal: noraConversationState.liveGoal,
@@ -4949,6 +5003,22 @@ export async function processUserMessageWithGroqBrain(
     noraTraceEvaluationRehearsal.warnings;
   meta.noraTraceEvaluationRehearsalSummary =
     noraTraceEvaluationRehearsal.summary;
+  meta.noraTurnIntentKind = noraTurnIntentResolver.kind;
+  meta.noraTurnIntentReason = noraTurnIntentResolver.reason;
+  meta.noraTurnIntentDomain = noraTurnIntentResolver.domain;
+  meta.noraTurnIntentBreaksContinuity =
+    noraTurnIntentResolver.breaksContinuity;
+  meta.noraTurnIntentRequiresTool = noraTurnIntentResolver.requiresTool;
+  meta.noraTurnIntentRequiresConfirmation =
+    noraTurnIntentResolver.requiresConfirmation;
+  meta.noraTurnIntentActionLabel = noraTurnIntentResolver.actionLabel;
+  meta.noraTurnIntentSummary = noraTurnIntentResolver.summary;
+  meta.noraTurnIntentRehearsalVerdict =
+    noraTurnIntentResolverRehearsal.verdict;
+  meta.noraTurnIntentRehearsalWarnings =
+    noraTurnIntentResolverRehearsal.warnings;
+  meta.noraTurnIntentRehearsalSummary =
+    noraTurnIntentResolverRehearsal.summary;
   meta.noraConversationStateVersion = noraConversationState.version;
   meta.noraConversationStateShouldUse = noraConversationState.shouldUse;
   meta.noraConversationStateLiveGoal = noraConversationState.liveGoal;
@@ -5667,6 +5737,22 @@ export async function processUserMessageWithGroqBrain(
         noraTraceEvaluationRehearsal.warnings,
       nora_trace_evaluation_rehearsal_summary:
         noraTraceEvaluationRehearsal.summary,
+      nora_turn_intent_kind: noraTurnIntentResolver.kind,
+      nora_turn_intent_reason: noraTurnIntentResolver.reason,
+      nora_turn_intent_domain: noraTurnIntentResolver.domain,
+      nora_turn_intent_breaks_continuity:
+        noraTurnIntentResolver.breaksContinuity,
+      nora_turn_intent_requires_tool: noraTurnIntentResolver.requiresTool,
+      nora_turn_intent_requires_confirmation:
+        noraTurnIntentResolver.requiresConfirmation,
+      nora_turn_intent_action_label: noraTurnIntentResolver.actionLabel,
+      nora_turn_intent_summary: noraTurnIntentResolver.summary,
+      nora_turn_intent_rehearsal_verdict:
+        noraTurnIntentResolverRehearsal.verdict,
+      nora_turn_intent_rehearsal_warnings:
+        noraTurnIntentResolverRehearsal.warnings,
+      nora_turn_intent_rehearsal_summary:
+        noraTurnIntentResolverRehearsal.summary,
       nora_conversation_state_version: noraConversationState.version,
       nora_conversation_state_should_use: noraConversationState.shouldUse,
       nora_conversation_state_live_goal: noraConversationState.liveGoal,

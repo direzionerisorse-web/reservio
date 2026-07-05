@@ -196,3 +196,19 @@ Riduzione ottenuta:
 
 - da 2 blocchi prompt di stato breve a 1 blocco consolidato;
 - nessun writer, schema, provider, tenant boundary o azione sensibile modificata.
+
+### Fase 3A - Turn Intent Resolver V1
+
+Fatto in questo step:
+
+- introdotto `assistant_nora_turn_intent_resolver.ts` come resolver unico di precedenza del turno;
+- introdotta `assistant_nora_turn_intent_resolver_rehearsal.ts` con casi su no-show, presenza staff, navigazione clienti, follow-up rubrica/WhatsApp, versione cliente e dominio food cost;
+- il prompt runtime riceve `NORA_TURN_INTENT_RESOLVER_V1` come fonte primaria di gerarchia intento;
+- il vecchio `NORA_INTENT_PRIORITY_LANE_V1` resta calcolato per audit/compatibilita, ma non viene piu inserito nel prompt modello;
+- Domain Working Memory e Intention Memory non costruiscono piu promptBlock non consumati: restano dati interni per Conversation State e follow-up specifici.
+
+Riduzione ottenuta:
+
+- un solo blocco prompt per la precedenza del turno;
+- meno lavoro morto nei due helper di stato breve;
+- nessun writer, schema, provider, tenant boundary o azione sensibile modificata.

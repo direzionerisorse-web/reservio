@@ -118,32 +118,6 @@ function buildSourceSignals(decision: NoraIntentionCoreDecision) {
   return signals;
 }
 
-function buildPromptBlock(item: NoraDomainWorkingMemoryItem) {
-  return [
-    "NORA_DOMAIN_WORKING_MEMORY_V1",
-    `- Area viva: ${item.domain}`,
-    `- Tipo lavoro: ${item.kind}`,
-    `- Postura: ${item.posture}`,
-    item.goalLabels.length
-      ? `- Obiettivi recenti: ${item.goalLabels.join(" | ")}`
-      : "",
-    item.sourceSignals.length
-      ? `- Confini: ${item.sourceSignals.join(" | ")}`
-      : "",
-    item.missingSlots.length
-      ? `- Dati ancora mancanti: ${item.missingSlots.join(", ")}`
-      : "",
-    item.answerShape.length
-      ? `- Forma utile: ${item.answerShape.join(" | ")}`
-      : "",
-    "- Regola: usa questa memoria come tavolo di lavoro della conversazione, non come fonte di verita.",
-    "- Se il seguito e breve o sporco, continua l'area viva prima di chiedere categorie.",
-    "- Se il tema e regolato o numerico, resta prudente e non inventare dati.",
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
-
 export function buildNoraDomainWorkingMemory(args: {
   restaurantId?: string | null;
   sessionId?: string | null;
@@ -160,7 +134,7 @@ export function buildNoraDomainWorkingMemory(args: {
     const shouldUseExisting = !!existing && isLikelyShortFollowUp(args.userMessage);
     return {
       active: shouldUseExisting ? existing : null,
-      promptBlock: shouldUseExisting && existing ? buildPromptBlock(existing) : "",
+      promptBlock: "",
       reason: shouldUseExisting
         ? "existing_domain_working_memory_followup"
         : "no_domain_working_memory",
@@ -199,7 +173,7 @@ export function buildNoraDomainWorkingMemory(args: {
 
   return {
     active: item,
-    promptBlock: buildPromptBlock(item),
+    promptBlock: "",
     reason: existing
       ? "domain_working_memory_updated"
       : "domain_working_memory_created",

@@ -3789,3 +3789,22 @@ Risultato:
 Regola:
 
 - Lo stato conversazionale e un tavolo di lavoro, non memoria stabile e non fonte di verita. Se il ristoratore chiede un nuovo comando chiaro, per esempio staff/presenza mentre prima si parlava di prenotazioni, il nuovo comando vince.
+
+## Aggiornamento 2026-07-05 - Nora / Turn Intent Resolver
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.turn-intent-resolver.v1`.
+
+Risultato:
+
+- Aggiunto `assistant_nora_turn_intent_resolver.ts` come gerarchia unica del turno.
+- Il resolver decide prima di memoria, pagina e modello se il messaggio e comando operativo, navigazione, correzione, dominio forte, continuazione o tema non chiaro.
+- Casi protetti: `segna no show Rossi` resta comando operativo; `apri clienti` resta navigazione; `mi segni presente oggi William` resta staff/presenza; `versione cliente` resta trasformazione solo quando c'e un tema vivo.
+- Il prompt modello riceve `NORA_TURN_INTENT_RESOLVER_V1` e non riceve piu `NORA_INTENT_PRIORITY_LANE_V1`.
+- `assistant_nora_domain_working_memory.ts` e `assistant_nora_intention_memory.ts` non costruiscono piu promptBlock non consumati; restano fonti dati interne per Conversation State e follow-up specifici.
+- Aggiunta rehearsal `turn_intent_resolver` alla suite Nora.
+- Nessun writer, schema, provider, tool esterno, salvataggio operativo o action sensibile modificato.
+
+Regola:
+
+- Nora deve classificare prima il tipo di turno e solo dopo usare continuita, memoria o pagina. Il vecchio tema non puo vincere su un comando corrente chiaro.

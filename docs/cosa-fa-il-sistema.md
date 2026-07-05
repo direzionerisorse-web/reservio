@@ -45,6 +45,7 @@ Regole importanti:
 - cancellare o resettare la conversazione mobile azzera anche il filo operativo corrente.
 - la traccia breve dei turni recenti non e una regola stabile del locale: aiuta Nora a continuare il lavoro aperto, ma non deve bloccare una nuova richiesta chiara su un altro tema.
 - se il ristoratore chiede chiaramente un'altra pagina o un altro lavoro, per esempio "apri tavoli", Nora deve seguire la nuova richiesta invece di restare agganciata al tema precedente.
+- Nora legge prima il tipo di richiesta corrente: comando operativo, navigazione, correzione, nuovo tema o continuazione. Per questo richieste come "segna no show Rossi", "apri clienti" o "mi segni presente oggi William" non devono essere confuse con il discorso precedente.
 
 ## Pagina pubblica del locale
 

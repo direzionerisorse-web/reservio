@@ -104,23 +104,6 @@ function isIntentionFollowUpForAddressBook(message: string) {
   );
 }
 
-function buildPromptBlock(item: NoraIntentionMemoryItem) {
-  return [
-    "NORA_INTENTION_MEMORY_V1",
-    `- Obiettivo vivo: ${item.goalLabel}`,
-    `- Dominio: ${item.domain}`,
-    item.recipientName ? `- Persona/oggetto: ${item.recipientName}` : "",
-    item.missingSlots.length
-      ? `- Dati mancanti: ${item.missingSlots.join(", ")}`
-      : "",
-    `- Prossima mossa: ${item.nextAction}`,
-    "- Regola: prima continua questo obiettivo vivo; non aprire menu generici e non farti guidare dalla pagina se il seguito è coerente.",
-    "- Se l'utente dà il dato mancante o indica dove prenderlo, usa quel dato e procedi.",
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
-
 export function resolveNoraIntentionMemory(args: {
   restaurantId?: string | null;
   sessionId?: string | null;
@@ -149,7 +132,7 @@ export function resolveNoraIntentionMemory(args: {
     syntheticPreviousUserMessage: addressBookFollowUp
       ? active.sourceUserMessage
       : null,
-    promptBlock: buildPromptBlock(active),
+    promptBlock: "",
     reason: addressBookFollowUp
       ? "active_whatsapp_intention_address_book_followup"
       : "active_intention_available",
