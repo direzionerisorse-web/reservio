@@ -198,6 +198,7 @@ import {
   getNoraChatProviderPlan,
   hasConfiguredNoraChatProvider,
 } from "./assistant_chat_provider_router";
+import { buildNoraAiUsageCostMeta } from "./assistant_ai_usage_cost";
 
 import {
   buildGroundedOperationalNaturalAnswer,
@@ -3505,6 +3506,11 @@ export async function processUserMessageWithGroqBrain(
   let modelContent: string;
   let modelJson: ModelPlannedReply;
   let chatProviderAttempts: unknown[];
+  let aiUsageCostMeta = buildNoraAiUsageCostMeta({
+    provider: selectedProvider,
+    model: selectedModel,
+    raw: null,
+  });
 
   try {
     const completion = await callNoraChat(
@@ -3518,6 +3524,11 @@ export async function processUserMessageWithGroqBrain(
     selectedProvider = completion.provider;
     selectedModel = completion.model;
     chatProviderAttempts = completion.attempts;
+    aiUsageCostMeta = buildNoraAiUsageCostMeta({
+      provider: selectedProvider,
+      model: selectedModel,
+      raw: completion.raw,
+    });
     modelContent = completion.content;
     modelJson = safeParseModelReply(modelContent);
   } catch (err: any) {
@@ -3931,6 +3942,12 @@ export async function processUserMessageWithGroqBrain(
         totalLatencyMs: routingLogMeta.totalLatencyMs,
         laneLatencyMs: routingLogMeta.laneLatencyMs,
         chatProviderAttempts,
+        aiUsageCost: aiUsageCostMeta,
+        aiPromptTokens: aiUsageCostMeta.promptTokens,
+        aiCompletionTokens: aiUsageCostMeta.completionTokens,
+        aiTotalTokens: aiUsageCostMeta.totalTokens,
+        aiEstimatedCostUsd: aiUsageCostMeta.totalCostUsd,
+        aiCostSource: aiUsageCostMeta.costSource,
         localDeterministicMode: isReservationIntentNow,
         forcedGroundedOperationalAnswer:
           shouldForceGroundedOperationalAnswer,
@@ -4222,6 +4239,12 @@ export async function processUserMessageWithGroqBrain(
         context_sufficiency_score: routingLogMeta.contextSufficiencyScore,
         selected_provider: routingLogMeta.selectedProvider,
         selected_model: routingLogMeta.selectedModel,
+        ai_usage_cost: aiUsageCostMeta,
+        ai_prompt_tokens: aiUsageCostMeta.promptTokens,
+        ai_completion_tokens: aiUsageCostMeta.completionTokens,
+        ai_total_tokens: aiUsageCostMeta.totalTokens,
+        ai_estimated_cost_usd: aiUsageCostMeta.totalCostUsd,
+        ai_cost_source: aiUsageCostMeta.costSource,
         total_latency_ms: routingLogMeta.totalLatencyMs,
         lane_latency_ms: routingLogMeta.laneLatencyMs,
         latency_ms: routingLogMeta.totalLatencyMs,
@@ -4290,6 +4313,12 @@ export async function processUserMessageWithGroqBrain(
     noraKnowledgeGateReason: noraKnowledgeGateDecision.reason,
     noraKnowledgeGateLane: noraKnowledgeGateDecision.matchedLane,
     chatProviderAttempts,
+    aiUsageCost: aiUsageCostMeta,
+    aiPromptTokens: aiUsageCostMeta.promptTokens,
+    aiCompletionTokens: aiUsageCostMeta.completionTokens,
+    aiTotalTokens: aiUsageCostMeta.totalTokens,
+    aiEstimatedCostUsd: aiUsageCostMeta.totalCostUsd,
+    aiCostSource: aiUsageCostMeta.costSource,
     noraKnowledgeAnswerStyleBlockUsed: !!noraKnowledgeAnswerStyleBlock,
     noraDomainWorkingMemoryActive: !!noraDomainWorkingMemory.active,
     noraDomainWorkingMemoryReason: noraDomainWorkingMemory.reason,
@@ -5982,6 +6011,12 @@ export async function processUserMessageWithGroqBrain(
         routingLogMeta.contextSufficiencyScore,
       selected_provider: routingLogMeta.selectedProvider,
       selected_model: routingLogMeta.selectedModel,
+      ai_usage_cost: aiUsageCostMeta,
+      ai_prompt_tokens: aiUsageCostMeta.promptTokens,
+      ai_completion_tokens: aiUsageCostMeta.completionTokens,
+      ai_total_tokens: aiUsageCostMeta.totalTokens,
+      ai_estimated_cost_usd: aiUsageCostMeta.totalCostUsd,
+      ai_cost_source: aiUsageCostMeta.costSource,
       total_latency_ms: routingLogMeta.totalLatencyMs,
       lane_latency_ms: routingLogMeta.laneLatencyMs,
       latency_ms: routingLogMeta.totalLatencyMs,

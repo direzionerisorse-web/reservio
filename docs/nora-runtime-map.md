@@ -144,6 +144,26 @@ Regola:
 - il modello puo proporre, spiegare, preparare o chiedere conferma;
 - solo writer/tool confermati possono trasformare una proposta in azione fatta.
 
+### 7. Provider Chat E Telemetria AI
+
+File principali:
+
+- `app/api/assistant_v7/assistant_chat_provider_router.ts`
+- `app/api/assistant_v7/assistant_ai_usage_cost.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+
+Responsabilita:
+
+- il router chat sceglie solo provider configurati nell'ordine `NORA_CHAT_PROVIDER_ORDER` e fa failover tra Groq e Gemini quando disponibili;
+- ogni provider ha timeout esplicito e registra gli attempt tecnici;
+- la telemetria AI estrae token usage dal raw provider e stima il costo USD quando esiste un listino noto o configurato via env;
+- `interaction_logs.context` riceve provider, modello, token input/output/totali, costo stimato e sorgente prezzo.
+
+Confine:
+
+- questa telemetria non entra nel prompt, non decide cosa Nora deve dire e non autorizza azioni;
+- i prezzi hardcoded sono solo stime operative per modelli Groq noti, aggiornabili con env override;
+- per provider/modelli senza prezzo noto, Nora registra i token se disponibili ma lascia il costo `null` con sorgente `unknown`.
 ## Conteggio Blocchi Prompt Vivi
 
 Questa sezione va aggiornata a ogni consolidamento futuro. Il numero che conta e' quello verificato con `rg` sul call-site reale, non il numero di concetti nominati nella documentazione.

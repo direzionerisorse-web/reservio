@@ -96,6 +96,23 @@ Ambiti Studio:
 
 Studio non deve avere mani libere sul database operativo del ristorante.
 
+
+## Confine Super Admin / Piattaforma
+
+Il futuro Super Admin WePAX e una console piattaforma separata da Nora Ristorante e da Studio Ufficio.
+
+Ruolo:
+- controllare tenant, piani, rinnovi, pagamenti, entitlements, consumi AI, health tecnica e audit piattaforma;
+- lavorare sopra i ristoranti, non dentro il flusso operativo di un singolo ristorante;
+- usare permessi piattaforma server-side, distinti dai ruoli `owner/admin/manager/staff` del locale.
+
+Non deve:
+- diventare un ruolo del ristorante;
+- esporre dati cliente cross-tenant quando bastano aggregati;
+- permettere a Nora di modificare pagamenti, piani o sospensioni senza tool dedicato, conferma e audit;
+- usare il costo AI stimato come fattura contabile.
+
+Guida canonica: `docs/wepax-super-admin-billing-control-v1.md`.
 ## Separazione Dati E Permessi
 
 ### Confine Nora
