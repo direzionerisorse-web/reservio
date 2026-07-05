@@ -39,6 +39,7 @@ Ordine di precedenza:
 
 Regola pratica: se il messaggio corrente contiene un verbo operativo e un dominio riconoscibile, vince sul tema precedente.
 Turn Intent Resolver V1: la precedenza del turno deve essere calcolata in un solo punto runtime prima che memoria, pagina, flow o modello influenzino la risposta. Il resolver classifica nell'ordine: comando operativo esplicito, navigazione esplicita, correzione dichiarata, dominio corrente forte, continuazione/trasformazione, flow attivo o nuovo tema non chiaro. I router specialistici possono restare a valle, ma devono rispettare questa decisione primaria.
+Confine con Request Arbitrator: `assistant_nora_request_arbitrator.ts` non e il router primario di precedenza del turno. Puo alimentare `NORA_REASONING_CORE` e la postura right-hemisphere a valle, ma non deve ribaltare la decisione primaria del Turn Intent Resolver su comando esplicito, navigazione, correzione o continuazione.
 
 Esempi:
 

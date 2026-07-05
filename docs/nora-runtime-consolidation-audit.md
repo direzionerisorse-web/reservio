@@ -204,6 +204,7 @@ Fatto in questo step:
 - introdotto `assistant_nora_turn_intent_resolver.ts` come resolver unico di precedenza del turno;
 - introdotta `assistant_nora_turn_intent_resolver_rehearsal.ts` con casi su no-show, presenza staff, navigazione clienti, follow-up rubrica/WhatsApp, versione cliente e dominio food cost;
 - il prompt runtime riceve `NORA_TURN_INTENT_RESOLVER_V1` come fonte primaria di gerarchia intento;
+- controllo call-site: `request_arbitrator` non ha un promptBlock proprio nel payload principale; viene usato in `assistant_right_hemisphere_runtime.ts` per alimentare `NORA_REASONING_CORE`, quindi resta posture/reasoning a valle e non fonte primaria concorrente;
 - il vecchio `NORA_INTENT_PRIORITY_LANE_V1` resta calcolato per audit/compatibilita, ma non viene piu inserito nel prompt modello;
 - Domain Working Memory e Intention Memory non costruiscono piu promptBlock non consumati: restano dati interni per Conversation State e follow-up specifici.
 

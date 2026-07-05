@@ -3801,6 +3801,7 @@ Risultato:
 - Il resolver decide prima di memoria, pagina e modello se il messaggio e comando operativo, navigazione, correzione, dominio forte, continuazione o tema non chiaro.
 - Casi protetti: `segna no show Rossi` resta comando operativo; `apri clienti` resta navigazione; `mi segni presente oggi William` resta staff/presenza; `versione cliente` resta trasformazione solo quando c'e un tema vivo.
 - Il prompt modello riceve `NORA_TURN_INTENT_RESOLVER_V1` e non riceve piu `NORA_INTENT_PRIORITY_LANE_V1`.
+- Confine scritto: `request_arbitrator` resta supporto right-hemisphere/Reasoning Core a valle; non ha promptBlock proprio di precedenza e non deve ribaltare il Turn Intent Resolver.
 - `assistant_nora_domain_working_memory.ts` e `assistant_nora_intention_memory.ts` non costruiscono piu promptBlock non consumati; restano fonti dati interne per Conversation State e follow-up specifici.
 - Aggiunta rehearsal `turn_intent_resolver` alla suite Nora.
 - Nessun writer, schema, provider, tool esterno, salvataggio operativo o action sensibile modificato.

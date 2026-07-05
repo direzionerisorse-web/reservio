@@ -16,6 +16,13 @@
  * - non sostituisce i router specialistici: li precede;
  * - predisposto per ricevere il prompt layer registry quando sarà agganciato.
  *
+ * Boundary 2026-07-05:
+ * TurnIntentResolver is now the primary turn-precedence layer exposed to the
+ * main prompt. This arbitrator remains downstream/right-hemisphere support: it
+ * shapes reasoning posture, winning-domain flavor, proactive signals, and flow
+ * interpretation after the live turn has already been classified. It must not
+ * override explicit command/navigation/correction/continuation precedence.
+ *
  * Fonte canonica: docs/nora.canon.md
  */
 

@@ -7,6 +7,16 @@ import type {
 } from "./assistant_nora_conversation_state";
 import type { NoraIntentionCoreDecision } from "./assistant_nora_intention_core";
 
+/**
+ * Boundary with assistant_nora_request_arbitrator:
+ * this resolver is the primary turn-precedence contract for the live message.
+ * It decides whether the current turn breaks continuity before memory, page
+ * context, active flows, right-hemisphere posture, or the LLM can shape the
+ * answer. Request arbitration may still run downstream for reasoning posture,
+ * domain flavor, and proactive/support signals, but it must not reverse this
+ * resolver's explicit command/navigation/correction/continuation decision.
+ */
+
 export type NoraTurnIntentKind =
   | "explicit_operational_command"
   | "explicit_navigation"

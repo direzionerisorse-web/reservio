@@ -586,6 +586,9 @@ export function buildRightHemispherePromptPayload(args: {
   };
 
   const noraArbitration = buildNoraRequestArbitration(noraArbitratorInput);
+  // Boundary: request arbitration feeds the reasoning core and right-hemisphere
+  // posture only. The main prompt's live turn precedence is owned by
+  // NORA_TURN_INTENT_RESOLVER_V1 in 3_groq_and_rag.ts.
   const noraReasoningSignals: NoraReasoningSignals = {
     compassMode: noraReasoningCompass.mode,
     compassPosition: noraReasoningCompass.positionRule,
