@@ -66,7 +66,7 @@ Regola domini a valle:
 - nessun dominio calcolato prima del resolver e' definitivo se il resolver rompe continuita;
 - se il dominio riallineato alimenta continuita o memoria del turno, deve essere propagato anche allo snapshot/turn memory usato dal turno successivo.
 - i rami deterministici pre-resolver non possono leggere `NORA_TURN_INTENT_RESOLVER_V1`: devono dichiarare un dominio deterministico centrale prima di scrivere continuita/memoria, oppure cadere esplicitamente su conversation;
-- task agenda, rubrica e flow prenotazione non possono consumare comandi espliciti del turno corrente come navigazione modulo, no-show o presenza staff; questi comandi devono vincere sul flow aperto.
+- task agenda, rubrica, flow prenotazione e final reservation hardening non possono consumare comandi espliciti del turno corrente come navigazione modulo, no-show o presenza staff; questi comandi devono vincere sul flow aperto e su `isReservationIntentNow`.
 
 ### 3. Stato Conversazionale
 

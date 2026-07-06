@@ -3988,3 +3988,20 @@ Risultato:
 Regola:
 
 - Un comando esplicito del turno corrente vince sui flow aperti, sulla rubrica e sull'agenda. I rami deterministici locali devono rispettare lo stesso confine del Turn Intent Resolver, non aggirarlo.
+
+## Aggiornamento 2026-07-06 - Nora / Explicit Mobile Command Runtime Guard follow-up
+
+- Stato: chiuso localmente, da controllare dopo deploy.
+- Step chiuso localmente: `N.nora.explicit-mobile-command-runtime-guard.v2`.
+
+Risultato:
+
+- Test reale del ristoratore: `mi segni presente oggi William dalle 17 alle 02` veniva ancora riscritto come prenotazione perche il final reservation hardening interpretava `segna + oggi + alle 17` come bozza cliente.
+- Chiusura: `3_groq_and_rag.ts` ora calcola il comando esplicito prima di `isReservationIntentNow`; presenza staff e no-show escludono la corsia prenotazione anche nella fase finale.
+- Test reale del ristoratore: `segna no show Rossi` non finisce piu nel fallback generico `Dimmi il punto...`; Nora porta a Oggi/prenotazioni per scegliere la scheda corretta e confermare il no-show, senza marcare nulla al buio.
+- `assistant_nora_explicit_module_commands.ts` ora restituisce anche answer/action per no-show e presenza staff, non solo una classificazione muta.
+- Rehearsal `explicit_module_commands` estesa: presenza staff William riconosciuta anche senza contesto mobile perfetto, no-show con azione mobile verso `/admin/mobile/today` e senza fallback generico.
+
+Regola:
+
+- Il parser prenotazione puo restare ampio, ma non puo vincere su un comando esplicito gia classificato come staff/no-show. Il comando operativo del turno corrente va calcolato prima di qualunque hardening finale che potrebbe riscrivere la risposta.

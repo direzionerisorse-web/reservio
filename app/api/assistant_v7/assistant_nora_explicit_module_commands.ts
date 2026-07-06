@@ -24,9 +24,13 @@ export type NoraExplicitModuleCommand =
     }
   | {
       kind: "reservation_no_show";
+      answer: string;
+      action: AssistantAction;
     }
   | {
       kind: "staff_presence";
+      answer: string;
+      action: AssistantAction;
     };
 
 function normalizeExplicitCommandText(input: unknown) {
@@ -163,11 +167,29 @@ export function classifyExplicitModuleCommand(args: {
   message: string;
   uiContext?: AssistantUiContext | null;
 }): NoraExplicitModuleCommand | null {
+  const mobile = isMobileContext(args.uiContext);
+
   if (isExplicitNoShowCommand(args.message)) {
-    return { kind: "reservation_no_show" };
+    return {
+      kind: "reservation_no_show",
+      answer:
+        "Ho capito: no-show da gestire. Ti porto su Oggi: scegli la prenotazione giusta e conferma il no-show dalla scheda.",
+      action: {
+        type: "navigate",
+        target: moduleTarget("today", mobile),
+      },
+    };
   }
   if (isExplicitStaffPresenceCommand(args.message)) {
-    return { kind: "staff_presence" };
+    return {
+      kind: "staff_presence",
+      answer:
+        "Ho capito: presenza staff. Ti porto su Staff per agganciarla al turno corretto.",
+      action: {
+        type: "navigate",
+        target: moduleTarget("staff", mobile),
+      },
+    };
   }
   return buildExplicitModuleNavigationCommand(args);
 }

@@ -4301,14 +4301,21 @@ export async function runAssistantOperatorV7(
     message: normalizedUserMessage,
     uiContext: effective.uiContext ?? null,
   });
-  if (explicitModuleCommand?.kind === "navigation") {
+  if (
+    explicitModuleCommand?.kind === "navigation" ||
+    explicitModuleCommand?.kind === "reservation_no_show" ||
+    explicitModuleCommand?.kind === "staff_presence"
+  ) {
     const reply = buildReply(
       explicitModuleCommand.answer,
       explicitModuleCommand.action,
       {
         intent: localParsed,
-        explicitModuleNavigation: true,
-        explicitModuleNavigationTarget: explicitModuleCommand.targetKey,
+        explicitModuleCommand: true,
+        explicitModuleCommandKind: explicitModuleCommand.kind,
+        explicitModuleNavigation: explicitModuleCommand.kind === "navigation",
+        explicitModuleNavigationTarget:
+          explicitModuleCommand.kind === "navigation" ? explicitModuleCommand.targetKey : null,
       },
     );
 
@@ -4326,12 +4333,12 @@ export async function runAssistantOperatorV7(
   const customerDirectoryReply = explicitModuleCommand
     ? null
     : await handleCustomerDirectoryChoice({
-    message: normalizedUserMessage,
-    parsed: localParsed,
-    restaurantId: effective.restaurantId ?? null,
-    activeFlow: currentActiveFlow,
-    previousUserMessage,
-  });
+        message: normalizedUserMessage,
+        parsed: localParsed,
+        restaurantId: effective.restaurantId ?? null,
+        activeFlow: currentActiveFlow,
+        previousUserMessage,
+      });
 
   if (customerDirectoryReply) {
     setActiveFlow(

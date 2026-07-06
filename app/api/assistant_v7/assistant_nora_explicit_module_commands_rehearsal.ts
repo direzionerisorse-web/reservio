@@ -54,6 +54,15 @@ export function buildNoraExplicitModuleCommandsRehearsal(): NoraExplicitModuleCo
     "william_staff_presence_not_classified",
   );
 
+  const staffPresenceWithoutContext = classifyExplicitModuleCommand({
+    message: "mi segni presente oggi William dalle 17 alle 02",
+  });
+  expect(
+    staffPresenceWithoutContext?.kind === "staff_presence",
+    warnings,
+    "william_staff_presence_requires_mobile_context",
+  );
+
   const customersNav = buildExplicitModuleNavigationCommand({
     message: "apri clienti",
     uiContext: MOBILE_NORA_CONTEXT,
@@ -70,7 +79,14 @@ export function buildNoraExplicitModuleCommandsRehearsal(): NoraExplicitModuleCo
     message: "segna no show Rossi",
     uiContext: MOBILE_NORA_CONTEXT,
   });
-  expect(noShow?.kind === "reservation_no_show", warnings, "no_show_not_classified");
+  expect(
+    noShow?.kind === "reservation_no_show" &&
+      noShow.action.type === "navigate" &&
+      noShow.action.target === "/admin/mobile/today" &&
+      !noShow.answer.toLowerCase().includes("dimmi il punto"),
+    warnings,
+    "no_show_not_classified_with_mobile_action",
+  );
 
   const eventsNav = buildExplicitModuleNavigationCommand({
     message: "apri eventi",
@@ -110,6 +126,7 @@ export function buildNoraExplicitModuleCommandsRehearsal(): NoraExplicitModuleCo
     verdict,
     checkedCases: [
       "william_staff_presence",
+      "william_staff_presence_without_mobile_context",
       "apri_clienti_mobile_navigation",
       "no_show_reservation_command",
       "apri_eventi_mobile_navigation",

@@ -103,6 +103,11 @@ import { buildNoraTurnIntentResolver } from "./assistant_nora_turn_intent_resolv
 import { buildNoraTurnIntentResolverRehearsal } from "./assistant_nora_turn_intent_resolver_rehearsal";
 import { inferPreResolverDeterministicTurnDomain } from "./assistant_nora_pre_resolver_deterministic_domain";
 import {
+  classifyExplicitModuleCommand,
+  isExplicitNoShowCommand,
+  isExplicitStaffPresenceCommand,
+} from "./assistant_nora_explicit_module_commands";
+import {
   applyNoraFeedbackLoopToFinalAnswer,
   buildNoraFeedbackLoop,
 } from "./assistant_nora_feedback_loop";
@@ -1599,6 +1604,8 @@ export async function processUserMessageWithGroqBrain(
   const shouldUseDeterministicReservationFollowUp =
     !!activeReservationFlowAtStart &&
     !brainDecision.shouldSuppressReservationDominance &&
+    !isExplicitStaffPresenceCommand(normalizedUserMessage) &&
+    !isExplicitNoShowCommand(normalizedUserMessage) &&
     !(isMobileNoraContext(uiContext) &&
       isMobileStaffPresenceRequest(normalizedUserMessage)) &&
     (hasFollowUpDraftPatch || isReservationCorrectionLikeMessage);
@@ -2735,15 +2742,27 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
+  const explicitModuleCommandForBrain = classifyExplicitModuleCommand({
+    message: normalizedUserMessage,
+    uiContext,
+  });
+  const explicitStaffPresenceCommandForBrain =
+    explicitModuleCommandForBrain?.kind === "staff_presence";
+  const explicitNoShowCommandForBrain =
+    explicitModuleCommandForBrain?.kind === "reservation_no_show";
+
   const isReservationIntentNow =
-    brainDecision.lane === "reservation" ||
-    isReservationIntentForDeterministicRouting(
-      parsed,
-      normalizedUserMessage,
-    );
+    !explicitStaffPresenceCommandForBrain &&
+    !explicitNoShowCommandForBrain &&
+    (brainDecision.lane === "reservation" ||
+      isReservationIntentForDeterministicRouting(
+        parsed,
+        normalizedUserMessage,
+      ));
   const mobileStaffPresenceIntakeReply =
-    isMobileNoraContext(uiContext) &&
-    isMobileStaffPresenceRequest(normalizedUserMessage)
+    explicitStaffPresenceCommandForBrain ||
+    (isMobileNoraContext(uiContext) &&
+      isMobileStaffPresenceRequest(normalizedUserMessage))
       ? buildMobileStaffPresenceIntakeReply({
           parsed,
           userMessage: normalizedUserMessage,
@@ -2804,6 +2823,35 @@ export async function processUserMessageWithGroqBrain(
 
     return {
       reply: mobileIntakeReply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
+
+  if (explicitNoShowCommandForBrain && explicitModuleCommandForBrain?.action) {
+    const reply = buildReply(
+      explicitModuleCommandForBrain.answer,
+      explicitModuleCommandForBrain.action,
+      {
+        intent: parsed,
+        uiContext: compactUiContextForMeta(uiContext),
+        explicitModuleCommand: true,
+        explicitModuleCommandKind: explicitModuleCommandForBrain.kind,
+        noShowRequiresReservationSelection: true,
+      },
+    );
+
+    await rememberDeterministicConversationTurn({
+      reply,
+      reason: "explicit_no_show_command",
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalPriority: brainDecision.operationalPriority,
+      taskState: activeTaskState,
+    });
+
+    return {
+      reply,
       parsedIntent: parsed,
       usedLLM: false,
       rawModelResponse: null,
