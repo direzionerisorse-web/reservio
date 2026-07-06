@@ -1211,14 +1211,10 @@ Prossimo step canonico:
 
 
 ## WePAX Super Admin / Billing Control V1
-- Guida canonica dedicata: `docs/wepax-super-admin-billing-control-v1.md`.
-- Decisione strategica: il controllo SaaS di WePAX deve vivere in una console piattaforma separata dal tenant admin del ristorante. Non e Nora, non e una pagina mobile e non e un modulo operativo del locale.
-- Stato reale verificato: oggi non esistono ruolo super admin, schema billing, integrazione Stripe/provider pagamenti, pagina `/super-admin`, limiti piano o dashboard cross-tenant; esistono invece membership ristorante, log tecnici, router provider AI e telemetria token/costo in `interaction_logs.context`.
-- Ambiti futuri: tenant registry, billing/rinnovi, piani, entitlements, consumi AI, provider/fallback, health piattaforma, audit super admin, alert rinnovi/past due/consumo anomalo.
-- Regola sicurezza: ruoli `owner/admin/manager/staff` restano ruoli del ristorante e non diventano super admin; accesso piattaforma separato, verificato server-side, fail-closed e auditato.
-- Primo step consigliato: `N.platform.super-admin-foundation.1`, solo read-only: schema minimo piattaforma + audit, API lista/dettaglio tenant, snapshot billing/AI usage, UI super admin senza sospensioni, cambi piano, pagamenti reali o writer sensibili.
-- La telemetria AI appena aggiunta e il primo mattone per la tab Consumi AI del super admin: e metrica operativa interna, non fattura e non promessa visibile al ristoratore.
-- `docs/cosa-fa-il-sistema.md` non va aggiornato finche non esiste una funzione visibile al ristoratore; la console super admin resta documentazione interna piattaforma.
+- Fonte viva separata: `docs/wepax-super-admin-billing-control-v1.md`.
+- Questo master Nora mantiene solo il riferimento incrociato: costi AI, provider e consumi servono al futuro controllo piattaforma, ma il super admin/billing non e un fronte Nora e non deve trasformare questo documento in un contenitore generale WePAX.
+- Regola per Nora: il costo AI e metrica interna, non fattura, non promessa visibile al ristoratore e non autorizza azioni su piani, pagamenti o rinnovi.
+
 ## WePAX Guided Operations Layer V1
 - Guida canonica dedicata: `docs/wepax-guided-operations-layer-v1.md`.
 - Scopo: ogni pagina importante deve spiegare al ristoratore dove si trova, cosa puo fare, cosa manca, qual e il prossimo passo e quali azioni richiedono conferma.
@@ -3963,9 +3959,9 @@ Risultato:
 
 - Verificato nel repo reale che il router provider chat esiste gia: `assistant_chat_provider_router.ts` supporta Groq e Gemini configurabili con `NORA_CHAT_PROVIDER_ORDER`, timeout per provider e failover sugli attempt.
 - Aggiunto `assistant_ai_usage_cost.ts`: estrae token usage dai raw provider compatibili OpenAI/Groq e Gemini (`usageMetadata`) e costruisce meta tecnici coerenti.
-- `3_groq_and_rag.ts` registra ora in reply meta e in `interaction_logs.context`: provider, modello, prompt tokens, completion tokens, total tokens, costo stimato USD e sorgente prezzo.
+- `3_groq_and_rag.ts` registra ora in reply meta e in `interaction_logs.context`: provider, modello, prompt tokens, completion tokens, total tokens, prezzo input/output per milione, costo input/output, costo stimato USD e sorgente prezzo.
 - Le stime prezzo note sono limitate ai modelli Groq verificati sul listino ufficiale il 2026-07-06: Llama 3.1 8B Instant, Llama 3.3 70B Versatile, GPT OSS 20B/120B, Llama 4 Scout e Qwen3 32B.
-- Per Gemini e per modelli non riconosciuti, Nora registra i token se presenti ma lascia costo `null` finche non viene configurato un prezzo via env.
+- Per Gemini e per modelli non riconosciuti, Nora registra i token se presenti ma lascia costo `null` finche non viene configurato un prezzo via env. Quando un prezzo viene usato, il valore viene storicizzato nel log del turno per non ricalcolare il passato col listino corrente.
 - Env override supportati: `NORA_AI_PRICE_<PROVIDER>_<MODEL>_INPUT_USD_PER_MILLION`, `NORA_AI_PRICE_<PROVIDER>_<MODEL>_OUTPUT_USD_PER_MILLION`, oppure fallback generico per provider.
 - Nessuna migrazione: la telemetria usa il JSON esistente di `interaction_logs.context` e resta best-effort/fail-soft.
 - Nessuna UI, writer, provider nuovo, salvataggio operativo, invio, prompt authority o action sensibile aggiunta.

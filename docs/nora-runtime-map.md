@@ -157,12 +157,12 @@ Responsabilita:
 - il router chat sceglie solo provider configurati nell'ordine `NORA_CHAT_PROVIDER_ORDER` e fa failover tra Groq e Gemini quando disponibili;
 - ogni provider ha timeout esplicito e registra gli attempt tecnici;
 - la telemetria AI estrae token usage dal raw provider e stima il costo USD quando esiste un listino noto o configurato via env;
-- `interaction_logs.context` riceve provider, modello, token input/output/totali, costo stimato e sorgente prezzo.
+- `interaction_logs.context` riceve provider, modello, token input/output/totali, prezzo input/output per milione, costo input/output, costo stimato totale e sorgente prezzo.
 
 Confine:
 
 - questa telemetria non entra nel prompt, non decide cosa Nora deve dire e non autorizza azioni;
-- i prezzi hardcoded sono solo stime operative per modelli Groq noti, aggiornabili con env override;
+- i prezzi hardcoded sono solo stime operative per modelli Groq noti, aggiornabili con env override; il prezzo usato viene salvato nel log del turno, cosi il costo storico non dipende dal listino corrente;
 - per provider/modelli senza prezzo noto, Nora registra i token se disponibili ma lascia il costo `null` con sorgente `unknown`.
 ## Conteggio Blocchi Prompt Vivi
 

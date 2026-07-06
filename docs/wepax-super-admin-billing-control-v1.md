@@ -101,6 +101,10 @@ Fonti gia disponibili dopo `N.nora.ai-usage-cost-telemetry.v1`:
 - `interaction_logs.context.ai_prompt_tokens`;
 - `interaction_logs.context.ai_completion_tokens`;
 - `interaction_logs.context.ai_total_tokens`;
+- `interaction_logs.context.ai_input_usd_per_million`;
+- `interaction_logs.context.ai_output_usd_per_million`;
+- `interaction_logs.context.ai_input_cost_usd`;
+- `interaction_logs.context.ai_output_cost_usd`;
 - `interaction_logs.context.ai_estimated_cost_usd`;
 - `interaction_logs.context.ai_cost_source`;
 - `interaction_logs.context.chatProviderAttempts`.
@@ -181,14 +185,16 @@ Tabelle candidate:
 - `tenant_billing_events`: eventi provider pagamento e interventi manuali;
 - `tenant_entitlements`: funzioni abilitate per tenant;
 - `platform_audit_logs`: audit super admin;
-- `tenant_ai_usage_daily`: aggregato giornaliero derivato dai log, opzionale per performance.
+- `tenant_ai_usage_daily`: aggregato giornaliero derivato dai log, opzionale per performance, con costo gia storicizzato e non ricalcolato dai prezzi correnti.
 
 Nota: non duplicare dati gia presenti in `restaurants` o `restaurant_members`; collegare tramite `restaurant_id` e usare tabelle piattaforma solo per stato SaaS e controllo cross-tenant.
+
+Nota costo AI storico: salvare sempre prezzo input/output per milione e costo calcolato al momento della chiamata o dell'aggregazione del log. Il costo storico non va ricalcolato usando il listino corrente, perche i prezzi provider possono cambiare nel tempo.
 
 ## Sequenza Operativa Consigliata
 
 1. Mappare schema attuale `restaurants`, `restaurant_members`, `user_settings`, `interaction_logs` e ruoli reali.
-2. Definire ruolo piattaforma fail-closed, separato da membership ristorante.
+2. Definire ruolo piattaforma fail-closed, separato da membership ristorante, con RLS/API dedicate prima di qualsiasi vista cross-tenant.
 3. Creare schema base super admin: account tenant, piano, subscription, entitlement, audit.
 4. API read-only super admin: lista tenant, dettaglio tenant, billing snapshot, AI usage snapshot.
 5. UI `/super-admin`: lista ristoranti, filtri stato, dettaglio tenant, tab Billing, tab Consumi AI, tab Health, tab Audit.
@@ -230,9 +236,12 @@ Perimetro consigliato:
 
 - nessuna integrazione pagamento ancora;
 - schema piattaforma minimo e audit;
+- ruolo `super_admin`/piattaforma separato dai ruoli ristorante, verificato server-side e fail-closed;
+- RLS/API dedicate: nessun utente loggato normale puo interrogare aggregati cross-tenant passando un `restaurant_id` arbitrario;
 - API read-only lista/dettaglio tenant;
-- consumo AI letto dai meta gia presenti in `interaction_logs.context`;
+- consumo AI letto dai meta gia presenti in `interaction_logs.context`, usando prezzo e costo storicizzati nel log;
 - UI super admin read-only con filtri e KPI;
-- nessuna sospensione, nessun cambio piano, nessun writer sensibile.
+- nessuna sospensione, nessun cambio piano, nessun writer sensibile;
+- requisito di chiusura: dimostrare con controllo statico/API che i ruoli tenant owner/admin/manager/staff non accedono alla console piattaforma e non leggono dati cross-tenant.
 
 Obiettivo: vedere il SaaS prima di comandarlo.
