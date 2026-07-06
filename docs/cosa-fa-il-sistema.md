@@ -1209,3 +1209,7 @@ La suite interna di Nora ora controlla molti piu pilastri: memoria, fonti, decis
 ### Aggiornamento Nora Mobile - nuova prenotazione da frase libera
 
 Da Nora Mobile, una frase come `mi aggiungi William presente oggi` o `mi segni presente oggi William, dalle 17 alle 02` non viene piu trattata come prenotazione cliente. Nora capisce che e presenza staff/turno: prende nome, giorno e fascia quando presenti, chiede solo ruolo/reparto se manca e non parla di coperti o telefono. Le nuove prenotazioni da frase libera restano bozze guidate solo quando ci sono segnali chiari da cliente/tavolo/coperti; da telefono non si aprono form desktop densi e non si creano prenotazioni o clienti finche non esiste un salvataggio mobile confermato.
+
+### Aggiornamento Nora Mobile - presenza staff confermata
+
+Da Nora Mobile il ristoratore puo scrivere una presenza staff in linguaggio naturale, per esempio `mi segni presente oggi William dalle 17 alle 02`. Nora non la tratta come prenotazione: cerca la persona nello staff del ristorante attivo, legge giorno e fascia, mostra un riepilogo e chiede conferma. Solo dopo conferma esplicita registra il turno del giorno e la presenza reale nelle tabelle staff. Se manca il nome esatto, la fascia, il giorno o il ristorante attivo, Nora non salva e chiede il dato mancante. Non invia messaggi allo staff e non considera un turno pianificato come presenza reale senza conferma.

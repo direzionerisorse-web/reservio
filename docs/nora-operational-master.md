@@ -4005,3 +4005,20 @@ Risultato:
 Regola:
 
 - Il parser prenotazione puo restare ampio, ma non puo vincere su un comando esplicito gia classificato come staff/no-show. Il comando operativo del turno corrente va calcolato prima di qualunque hardening finale che potrebbe riscrivere la risposta.
+
+## Aggiornamento 2026-07-06 - Nora Mobile / Staff Presence Confirmed Write
+
+- Stato: chiuso localmente, da controllare dopo deploy.
+- Step chiuso localmente: `N.mobile.staff-presence-confirmed-write.v1`.
+
+Risultato:
+
+- Nora Mobile ora ha un tool reale per la presenza staff: quando il ristoratore scrive una frase come `mi segni presente oggi William dalle 17 alle 02`, Nora estrae nome, giorno e fascia, cerca la persona in `staff_people` nel tenant attivo e prepara una conferma.
+- La scrittura avviene solo dopo conferma esplicita (`si, conferma presenza`): crea/recupera il `service_shift` del giorno, crea o aggiorna l'assegnazione in `service_shift_assignments` e registra la presenza in `service_shift_checkins`.
+- Fail-closed: senza `restaurantId`, senza DB admin, senza staff univoco o senza giorno/fascia, Nora non scrive e chiede il dato mancante.
+- Nessun messaggio inviato, nessun dato cross-tenant, nessuna presenza salvata al primo comando non confermato.
+- Aggiunta rehearsal `staff_presence_command`: protegge estrazione `William`, giorno, `17:00-02:00` e blocco su fascia mancante.
+
+Regola:
+
+- Le presenze staff sono azioni operative reali: Nora puo prepararle quando ha dati e tool reali, ma deve chiedere conferma prima della scrittura. Il turno pianificato e la presenza reale restano concetti distinti.

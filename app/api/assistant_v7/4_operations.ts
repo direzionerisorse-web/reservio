@@ -90,6 +90,7 @@ import { handleScheduledReminderReply } from "./assistant_scheduled_reminders";
 import { handleNoraAgenticGoalsReply } from "./assistant_nora_agentic_goals";
 import { buildNoraEventQuoteContinuityGuard } from "./assistant_nora_event_quote_continuity";
 import { handleServiceBriefingCommandCenterReply } from "./assistant_service_briefing_command_center";
+import { handleStaffPresenceCommand } from "./assistant_staff_presence_command";
 import { handleServiceOrderPrepareActionReply } from "./assistant_service_order_prepare_actions";
 import { handleFrontofficeAutonomyReply } from "./assistant_frontoffice_autonomy";
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
@@ -4089,6 +4090,35 @@ export async function runAssistantOperatorV7(
     currentActiveFlow?.data && typeof currentActiveFlow.data === "object"
       ? (currentActiveFlow.data as Record<string, unknown>)
       : null;
+
+  const staffPresenceCommandReply = await handleStaffPresenceCommand({
+    message: normalizedUserMessage,
+    activeFlow: currentActiveFlow,
+    db: getDbClientOrNull(),
+    restaurantId: effective.restaurantId ?? null,
+    parsed: localParsed,
+    uiContext: effective.uiContext ?? null,
+  });
+
+  if (staffPresenceCommandReply) {
+    setActiveFlow(
+      staffPresenceCommandReply.flowToSet ?? null,
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    const reply = staffPresenceCommandReply.reply;
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
 
   const serviceBriefingCommandCenterReply =
     await handleServiceBriefingCommandCenterReply({

@@ -1441,3 +1441,7 @@ Blocco futuro consigliato:
 - Un comando operativo chiaro dato da telefono vince su chip selezionati, pagina aperta, flow precedente e memoria recente.
 - Esempio: `mi segni presente oggi William, dalle 17 alle 02` deve essere letto come presenza staff, non come nuova prenotazione o evento solo perche il contesto precedente era quello.
 - La continuita resta utile per `ok`, `continua`, `fallo`, `versione cliente` e correzioni, ma solo quando il messaggio non apre un dominio operativo nuovo.
+
+## Aggiornamento 2026-07-06 - Presenza staff da Nora Mobile
+
+Nora Mobile puo preparare una presenza staff da comando naturale e salvarla solo dopo conferma esplicita. Il flusso corretto e: comando del ristoratore, riepilogo Nora, conferma, scrittura server-side su turno e presenza reale. Se il comando non ha dati univoci, Nora resta nella shell mobile e chiede il dato mancante invece di aprire pagine desktop dense o fingere salvataggi.
