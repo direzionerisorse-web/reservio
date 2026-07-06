@@ -3969,3 +3969,22 @@ Risultato:
 Regola:
 
 - Nora puo appoggiarsi a provider esterni per linguaggio e ragionamento, ma WePAX deve misurarne uso, costo e affidabilita. Il provider non e la memoria, non e la verita operativa e non autorizza azioni: resta un motore sostituibile dentro una regia tenant-safe.
+## Aggiornamento 2026-07-06 - Nora / Explicit Mobile Command Runtime Guard
+
+- Stato: chiuso localmente, da controllare.
+- Step chiuso localmente: `N.nora.explicit-mobile-command-runtime-guard.v1`.
+
+Risultato:
+
+- Bug reale visto su Nora Mobile: `mi segni presente oggi William dalle 17 alle 02` veniva ancora consumato come prenotazione; `apri clienti` finiva nella ricerca rubrica; `segna no show Rossi` poteva essere catturato dalla rubrica; `apri eventi` restava sul flusso clienti.
+- Causa: rehearsal isolate verdi, ma i rami runtime deterministici pre/post brain (`reservation follow-up`, `task agenda`, `customer directory`) potevano ancora consumare il messaggio prima del comportamento desiderato.
+- Aggiunto `assistant_nora_explicit_module_commands.ts` come guard centrale per comandi espliciti: navigazione moduli, no-show e presenza staff.
+- `assistant_task_agenda.ts` ora non consuma navigazioni esplicite, no-show o presenza staff come continuazione agenda.
+- `4_operations.ts` non lascia piu alla rubrica i comandi espliciti e risponde deterministicamente alle navigazioni modulo, usando target mobile quando Nora e in mobile.
+- `3_groq_and_rag.ts` non lascia piu che un flow attivo di prenotazione consumi una presenza staff mobile come follow-up prenotazione.
+- Aggiunta rehearsal `explicit_module_commands`: copre William presenza staff, `apri clienti`, `segna no show Rossi`, `apri eventi` e agenda clienti precedente che non deve consumare eventi/no-show.
+- Nessun writer, schema, provider, salvataggio, invio o action sensibile aggiunta.
+
+Regola:
+
+- Un comando esplicito del turno corrente vince sui flow aperti, sulla rubrica e sull'agenda. I rami deterministici locali devono rispettare lo stesso confine del Turn Intent Resolver, non aggirarlo.

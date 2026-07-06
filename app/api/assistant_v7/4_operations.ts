@@ -64,6 +64,9 @@ import {
   buildTaskAgendaFlowSuggested,
   detectTaskAgendaDecision,
 } from "./assistant_task_agenda";
+import {
+  classifyExplicitModuleCommand,
+} from "./assistant_nora_explicit_module_commands";
 import { buildThreadLockDecision } from "./assistant_thread_lock";
 import {
   buildAssistantOperatingContext,
@@ -4294,7 +4297,35 @@ export async function runAssistantOperatorV7(
     };
   }
 
-  const customerDirectoryReply = await handleCustomerDirectoryChoice({
+  const explicitModuleCommand = classifyExplicitModuleCommand({
+    message: normalizedUserMessage,
+    uiContext: effective.uiContext ?? null,
+  });
+  if (explicitModuleCommand?.kind === "navigation") {
+    const reply = buildReply(
+      explicitModuleCommand.answer,
+      explicitModuleCommand.action,
+      {
+        intent: localParsed,
+        explicitModuleNavigation: true,
+        explicitModuleNavigationTarget: explicitModuleCommand.targetKey,
+      },
+    );
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+  const customerDirectoryReply = explicitModuleCommand
+    ? null
+    : await handleCustomerDirectoryChoice({
     message: normalizedUserMessage,
     parsed: localParsed,
     restaurantId: effective.restaurantId ?? null,

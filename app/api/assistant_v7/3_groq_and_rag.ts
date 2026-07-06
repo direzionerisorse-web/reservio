@@ -1599,6 +1599,8 @@ export async function processUserMessageWithGroqBrain(
   const shouldUseDeterministicReservationFollowUp =
     !!activeReservationFlowAtStart &&
     !brainDecision.shouldSuppressReservationDominance &&
+    !(isMobileNoraContext(uiContext) &&
+      isMobileStaffPresenceRequest(normalizedUserMessage)) &&
     (hasFollowUpDraftPatch || isReservationCorrectionLikeMessage);
 
   if (shouldUseDeterministicReservationFollowUp) {

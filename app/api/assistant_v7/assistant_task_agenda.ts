@@ -1,6 +1,9 @@
 import type { ActiveFlow, AssistantAction } from "./1_core";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
 import {
+  classifyExplicitModuleCommand,
+} from "./assistant_nora_explicit_module_commands";
+import {
   type SetupIdentityDraft,
   didSetupIdentityDraftProgress,
   extractSetupIdentityDraft,
@@ -1870,6 +1873,20 @@ export function detectTaskAgendaDecision(args: {
   clientOperationalSnapshot?: ClientOperationalSnapshotAgendaSeed;
 }): TaskAgendaDecision {
   const text = normalizeAgendaText(args.userMessage);
+  const explicitModuleCommand = classifyExplicitModuleCommand({
+    message: args.userMessage,
+    uiContext: args.uiContext,
+  });
+  if (explicitModuleCommand) {
+    return {
+      detected: false,
+      agenda: null,
+      answer: null,
+      activeFlowType: null,
+      reason: `explicit_${explicitModuleCommand.kind}_overrides_task_agenda`,
+    };
+  }
+
   const existingTaskState = readTaskState(args.activeFlow);
   const existingAgenda =
     getTaskAgenda(args.activeFlow) ||
