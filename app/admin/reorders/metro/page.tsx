@@ -13,13 +13,6 @@ type Sheet = {
   sections: Section[];
 };
 type RowState = { qty: string; pizzeria: boolean; cucina: boolean };
-type SheetSectionsProps = {
-  sheet: Sheet;
-  sections: Section[];
-  state: Record<string, RowState>;
-  interactive: boolean;
-  onPatch?: (key: string, patch: Partial<RowState>) => void;
-};
 
 const EMPTY_ROW_STATE: RowState = { qty: "", pizzeria: false, cucina: false };
 const r = (name: string, packaging?: string): Row => ({ name, packaging });
@@ -172,35 +165,45 @@ function filterSections(sheet: Sheet, query: string) {
 
 function SheetHeader({ sheet }: { sheet: Sheet }) {
   return (
-    <header className="border-b border-white/10 bg-gradient-to-r from-orange-700 to-orange-500 px-5 py-5 print:border-slate-400 print:bg-orange-600 print:px-3 print:py-3">
+    <header className="border-b border-white/10 bg-gradient-to-r from-orange-700 to-orange-500 px-5 py-5">
       <div className="flex items-start gap-3">
         <ShoppingCart className="mt-0.5 shrink-0" size={26} />
         <div className="min-w-0">
           <div className="text-xs font-bold uppercase tracking-[0.2em] text-orange-100/80">
             Fornitore
           </div>
-          <h1 className="truncate text-2xl font-black tracking-wide print:text-xl">{sheet.title}</h1>
-          <p className="mt-1 text-sm text-orange-50 print:text-xs">{sheet.subtitle}</p>
+          <h1 className="truncate text-2xl font-black tracking-wide">{sheet.title}</h1>
+          <p className="mt-1 text-sm text-orange-50">{sheet.subtitle}</p>
         </div>
       </div>
     </header>
   );
 }
 
-function SheetSections({ sheet, sections, state, interactive, onPatch }: SheetSectionsProps) {
+function InteractiveSections({
+  sheet,
+  sections,
+  state,
+  onPatch,
+}: {
+  sheet: Sheet;
+  sections: Section[];
+  state: Record<string, RowState>;
+  onPatch: (key: string, patch: Partial<RowState>) => void;
+}) {
   return (
-    <div className="grid gap-5 p-4 min-[1500px]:grid-cols-2 print:grid-cols-2 print:gap-3 print:p-0">
+    <div className="grid gap-5 p-4 min-[1800px]:grid-cols-2">
       {sections.map((section) => (
         <section
           key={section.title}
-          className="metro-print-section min-w-0 overflow-hidden rounded-xl border border-white/10 bg-slate-950/60 print:rounded-none print:border-slate-400 print:bg-white"
+          className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-slate-950/60"
         >
-          <h2 className="border-b border-cyan-500/20 bg-cyan-500/10 px-4 py-2 text-sm font-black uppercase tracking-wide text-cyan-200 print:border-slate-400 print:bg-sky-100 print:px-2 print:py-1.5 print:text-xs print:text-black">
+          <h2 className="border-b border-cyan-500/20 bg-cyan-500/10 px-4 py-2 text-sm font-black uppercase tracking-wide text-cyan-200">
             {section.title}
           </h2>
 
-          <div className="overflow-x-auto print:overflow-visible">
-            <table className="w-full min-w-[610px] table-fixed border-collapse text-sm print:min-w-0 print:text-[9px]">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[660px] table-fixed border-collapse text-sm">
               <colgroup>
                 <col className="w-[38%]" />
                 <col className="w-[15%]" />
@@ -209,12 +212,12 @@ function SheetSections({ sheet, sections, state, interactive, onPatch }: SheetSe
                 <col className="w-[12%]" />
               </colgroup>
               <thead>
-                <tr className="border-b border-white/10 bg-slate-900 text-[10px] font-bold uppercase tracking-wide text-slate-400 print:border-slate-400 print:bg-slate-100 print:text-[8px] print:text-black">
-                  <th className="px-3 py-2 text-left print:px-1.5 print:py-1">Articolo</th>
-                  <th className="px-2 py-2 text-left print:px-1 print:py-1">Q.tà</th>
-                  <th className="px-2 py-2 text-left print:px-1 print:py-1">Packaging</th>
-                  <th className="px-1 py-2 text-center print:py-1">Pizzeria</th>
-                  <th className="px-1 py-2 text-center print:py-1">Cucina</th>
+                <tr className="border-b border-white/10 bg-slate-900 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                  <th className="px-3 py-2 text-left">Articolo</th>
+                  <th className="px-2 py-2 text-left">Q.tà</th>
+                  <th className="px-2 py-2 text-left">Packaging</th>
+                  <th className="px-1 py-2 text-center">Pizzeria</th>
+                  <th className="px-1 py-2 text-center">Cucina</th>
                 </tr>
               </thead>
               <tbody>
@@ -223,48 +226,34 @@ function SheetSections({ sheet, sections, state, interactive, onPatch }: SheetSe
                   const rowState = state[rowKey] ?? EMPTY_ROW_STATE;
 
                   return (
-                    <tr key={rowKey} className="border-b border-white/5 last:border-b-0 print:border-slate-300">
-                      <td className="px-3 py-2.5 font-semibold leading-tight print:px-1.5 print:py-1">
-                        {row.name}
+                    <tr key={rowKey} className="border-b border-white/5 last:border-b-0">
+                      <td className="px-3 py-2.5 font-semibold leading-tight">{row.name}</td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          value={rowState.qty}
+                          onChange={(event) => onPatch(rowKey, { qty: event.target.value })}
+                          aria-label={`Quantità ${row.name}`}
+                          className="w-full min-w-0 rounded-md border border-white/10 bg-slate-900 px-2 py-1.5 text-sm outline-none focus:border-cyan-400"
+                        />
                       </td>
-                      <td className="px-2 py-1.5 print:px-1 print:py-0.5">
-                        {interactive ? (
-                          <input
-                            value={rowState.qty}
-                            onChange={(event) => onPatch?.(rowKey, { qty: event.target.value })}
-                            aria-label={`Quantità ${row.name}`}
-                            className="w-full min-w-0 rounded-md border border-white/10 bg-slate-900 px-2 py-1.5 text-sm outline-none focus:border-cyan-400"
-                          />
-                        ) : (
-                          <div className="min-h-5 border-b border-slate-500 px-1 text-[9px] leading-5">
-                            {rowState.qty || "\u00a0"}
-                          </div>
-                        )}
-                      </td>
-                      <td className="break-words px-2 py-2 text-xs leading-tight text-slate-400 print:px-1 print:py-1 print:text-[8px] print:text-slate-700">
+                      <td className="break-words px-2 py-2 text-xs leading-tight text-slate-400">
                         {row.packaging || ""}
                       </td>
                       {(["pizzeria", "cucina"] as const).map((field) => (
-                        <td key={field} className="px-1 py-1.5 text-center print:py-0.5">
-                          {interactive ? (
-                            <button
-                              type="button"
-                              aria-label={`${field} ${row.name}`}
-                              aria-pressed={rowState[field]}
-                              onClick={() => onPatch?.(rowKey, { [field]: !rowState[field] })}
-                              className={`mx-auto flex h-8 w-8 items-center justify-center rounded-md border transition ${
-                                rowState[field]
-                                  ? "border-emerald-400 bg-emerald-500 text-white"
-                                  : "border-amber-400/50 bg-amber-300/15 text-transparent"
-                              }`}
-                            >
-                              <Check size={16} />
-                            </button>
-                          ) : (
-                            <span className="text-sm leading-none text-black">
-                              {rowState[field] ? "☑" : "☐"}
-                            </span>
-                          )}
+                        <td key={field} className="px-1 py-1.5 text-center">
+                          <button
+                            type="button"
+                            aria-label={`${field} ${row.name}`}
+                            aria-pressed={rowState[field]}
+                            onClick={() => onPatch(rowKey, { [field]: !rowState[field] })}
+                            className={`mx-auto flex h-8 w-8 items-center justify-center rounded-md border transition ${
+                              rowState[field]
+                                ? "border-emerald-400 bg-emerald-500 text-white"
+                                : "border-amber-400/50 bg-amber-300/15 text-transparent"
+                            }`}
+                          >
+                            <Check size={16} />
+                          </button>
                         </td>
                       ))}
                     </tr>
@@ -274,6 +263,63 @@ function SheetSections({ sheet, sections, state, interactive, onPatch }: SheetSe
             </table>
           </div>
         </section>
+      ))}
+    </div>
+  );
+}
+
+function PrintableSheets({ state }: { state: Record<string, RowState> }) {
+  return (
+    <div className="metro-print-root hidden print:block">
+      {SHEETS.map((printSheet) => (
+        <article key={printSheet.id} className="metro-print-sheet">
+          <div className="metro-print-header">
+            <div className="metro-print-kicker">Fornitore</div>
+            <div className="metro-print-title">{printSheet.title}</div>
+            <div className="metro-print-subtitle">{printSheet.subtitle}</div>
+          </div>
+
+          <table className="metro-print-table">
+            <colgroup>
+              <col style={{ width: "42%" }} />
+              <col style={{ width: "14%" }} />
+              <col style={{ width: "24%" }} />
+              <col style={{ width: "10%" }} />
+              <col style={{ width: "10%" }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Articolo</th>
+                <th>Q.tà</th>
+                <th>Packaging</th>
+                <th className="center">Pizzeria</th>
+                <th className="center">Cucina</th>
+              </tr>
+            </thead>
+            {printSheet.sections.map((section) => (
+              <tbody key={section.title}>
+                <tr className="metro-print-category">
+                  <th colSpan={5}>{section.title}</th>
+                </tr>
+                {section.rows.map((row) => {
+                  const rowKey = keyFor(printSheet.id, section.title, row);
+                  const rowState = state[rowKey] ?? EMPTY_ROW_STATE;
+                  return (
+                    <tr key={rowKey}>
+                      <td className="article">{row.name}</td>
+                      <td>
+                        <div className="qty-line">{rowState.qty || "\u00a0"}</div>
+                      </td>
+                      <td>{row.packaging || ""}</td>
+                      <td className="center checkbox">{rowState.pizzeria ? "☑" : "☐"}</td>
+                      <td className="center checkbox">{rowState.cucina ? "☑" : "☐"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            ))}
+          </table>
+        </article>
       ))}
     </div>
   );
@@ -303,20 +349,127 @@ export default function MetroReorderSheetsPage() {
             size: A4 landscape;
             margin: 8mm;
           }
+
+          html,
           body {
-            background: white !important;
+            height: auto !important;
+            overflow: visible !important;
+            background: #fff !important;
           }
+
+          .metro-print-root {
+            display: block !important;
+            width: 100% !important;
+          }
+
           .metro-print-sheet {
-            break-after: page;
-            page-break-after: always;
+            display: block !important;
+            width: 100% !important;
           }
-          .metro-print-sheet:last-child {
-            break-after: auto;
-            page-break-after: auto;
+
+          .metro-print-sheet + .metro-print-sheet {
+            break-before: page;
+            page-break-before: always;
           }
-          .metro-print-section {
+
+          .metro-print-header {
+            margin: 0 0 3mm;
+            border: 1px solid #b94d00;
+            background: #f36b0a !important;
+            color: #000;
+            padding: 3mm 4mm;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+
+          .metro-print-kicker {
+            font-size: 7pt;
+            font-weight: 800;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+          }
+
+          .metro-print-title {
+            margin-top: 0.5mm;
+            font-size: 15pt;
+            font-weight: 900;
+          }
+
+          .metro-print-subtitle {
+            margin-top: 0.5mm;
+            font-size: 8pt;
+          }
+
+          .metro-print-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 8pt;
+            color: #000;
+          }
+
+          .metro-print-table thead {
+            display: table-header-group;
+          }
+
+          .metro-print-table tbody {
+            display: table-row-group;
+          }
+
+          .metro-print-table tr {
             break-inside: avoid;
             page-break-inside: avoid;
+          }
+
+          .metro-print-table th,
+          .metro-print-table td {
+            border: 1px solid #9aa7b8;
+            padding: 1.4mm 1.6mm;
+            vertical-align: middle;
+            line-height: 1.15;
+          }
+
+          .metro-print-table thead th {
+            background: #e8edf3 !important;
+            font-size: 7pt;
+            font-weight: 800;
+            text-transform: uppercase;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+
+          .metro-print-category {
+            break-after: avoid;
+            page-break-after: avoid;
+          }
+
+          .metro-print-category th {
+            background: #dff5fb !important;
+            color: #001b27;
+            font-size: 8pt;
+            font-weight: 900;
+            text-align: left;
+            text-transform: uppercase;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+
+          .metro-print-table .article {
+            font-weight: 700;
+          }
+
+          .metro-print-table .center {
+            text-align: center;
+          }
+
+          .metro-print-table .checkbox {
+            font-size: 11pt;
+          }
+
+          .metro-print-table .qty-line {
+            min-height: 4mm;
+            border-bottom: 1px solid #667085;
+            padding: 0 0.5mm;
           }
         }
       `}</style>
@@ -372,29 +525,16 @@ export default function MetroReorderSheetsPage() {
             </label>
           </div>
 
-          <SheetSections
+          <InteractiveSections
             sheet={sheet}
             sections={visibleSections}
             state={state}
-            interactive
             onPatch={patchRow}
           />
         </section>
       </div>
 
-      <div className="hidden print:block">
-        {SHEETS.map((printSheet) => (
-          <article key={printSheet.id} className="metro-print-sheet">
-            <SheetHeader sheet={printSheet} />
-            <SheetSections
-              sheet={printSheet}
-              sections={printSheet.sections}
-              state={state}
-              interactive={false}
-            />
-          </article>
-        ))}
-      </div>
+      <PrintableSheets state={state} />
     </main>
   );
 }
