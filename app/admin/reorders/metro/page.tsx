@@ -13,6 +13,13 @@ type Sheet = {
   sections: Section[];
 };
 type RowState = { qty: string; pizzeria: boolean; cucina: boolean };
+type SheetSectionsProps = {
+  sheet: Sheet;
+  sections: Section[];
+  state: Record<string, RowState>;
+  interactive: boolean;
+  onPatch?: (key: string, patch: Partial<RowState>) => void;
+};
 
 const EMPTY_ROW_STATE: RowState = { qty: "", pizzeria: false, cucina: false };
 const r = (name: string, packaging?: string): Row => ({ name, packaging });
@@ -150,6 +157,128 @@ function keyFor(sheetId: string, section: string, row: Row) {
   return `${sheetId}|${slug(section)}|${slug(row.name)}|${slug(row.packaging || "")}`;
 }
 
+function filterSections(sheet: Sheet, query: string) {
+  return sheet.sections
+    .map((section) => ({
+      ...section,
+      rows: section.rows.filter((row) =>
+        !query
+          ? true
+          : `${row.name} ${row.packaging || ""}`.toLocaleLowerCase("it-IT").includes(query),
+      ),
+    }))
+    .filter((section) => section.rows.length > 0);
+}
+
+function SheetHeader({ sheet }: { sheet: Sheet }) {
+  return (
+    <header className="border-b border-white/10 bg-gradient-to-r from-orange-700 to-orange-500 px-5 py-5 print:border-slate-400 print:bg-orange-600 print:px-3 print:py-3">
+      <div className="flex items-start gap-3">
+        <ShoppingCart className="mt-0.5 shrink-0" size={26} />
+        <div className="min-w-0">
+          <div className="text-xs font-bold uppercase tracking-[0.2em] text-orange-100/80">
+            Fornitore
+          </div>
+          <h1 className="truncate text-2xl font-black tracking-wide print:text-xl">{sheet.title}</h1>
+          <p className="mt-1 text-sm text-orange-50 print:text-xs">{sheet.subtitle}</p>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function SheetSections({ sheet, sections, state, interactive, onPatch }: SheetSectionsProps) {
+  return (
+    <div className="grid gap-5 p-4 min-[1500px]:grid-cols-2 print:grid-cols-2 print:gap-3 print:p-0">
+      {sections.map((section) => (
+        <section
+          key={section.title}
+          className="metro-print-section min-w-0 overflow-hidden rounded-xl border border-white/10 bg-slate-950/60 print:rounded-none print:border-slate-400 print:bg-white"
+        >
+          <h2 className="border-b border-cyan-500/20 bg-cyan-500/10 px-4 py-2 text-sm font-black uppercase tracking-wide text-cyan-200 print:border-slate-400 print:bg-sky-100 print:px-2 print:py-1.5 print:text-xs print:text-black">
+            {section.title}
+          </h2>
+
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[610px] table-fixed border-collapse text-sm print:min-w-0 print:text-[9px]">
+              <colgroup>
+                <col className="w-[38%]" />
+                <col className="w-[15%]" />
+                <col className="w-[23%]" />
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
+              </colgroup>
+              <thead>
+                <tr className="border-b border-white/10 bg-slate-900 text-[10px] font-bold uppercase tracking-wide text-slate-400 print:border-slate-400 print:bg-slate-100 print:text-[8px] print:text-black">
+                  <th className="px-3 py-2 text-left print:px-1.5 print:py-1">Articolo</th>
+                  <th className="px-2 py-2 text-left print:px-1 print:py-1">Q.tà</th>
+                  <th className="px-2 py-2 text-left print:px-1 print:py-1">Packaging</th>
+                  <th className="px-1 py-2 text-center print:py-1">Pizzeria</th>
+                  <th className="px-1 py-2 text-center print:py-1">Cucina</th>
+                </tr>
+              </thead>
+              <tbody>
+                {section.rows.map((row) => {
+                  const rowKey = keyFor(sheet.id, section.title, row);
+                  const rowState = state[rowKey] ?? EMPTY_ROW_STATE;
+
+                  return (
+                    <tr key={rowKey} className="border-b border-white/5 last:border-b-0 print:border-slate-300">
+                      <td className="px-3 py-2.5 font-semibold leading-tight print:px-1.5 print:py-1">
+                        {row.name}
+                      </td>
+                      <td className="px-2 py-1.5 print:px-1 print:py-0.5">
+                        {interactive ? (
+                          <input
+                            value={rowState.qty}
+                            onChange={(event) => onPatch?.(rowKey, { qty: event.target.value })}
+                            aria-label={`Quantità ${row.name}`}
+                            className="w-full min-w-0 rounded-md border border-white/10 bg-slate-900 px-2 py-1.5 text-sm outline-none focus:border-cyan-400"
+                          />
+                        ) : (
+                          <div className="min-h-5 border-b border-slate-500 px-1 text-[9px] leading-5">
+                            {rowState.qty || "\u00a0"}
+                          </div>
+                        )}
+                      </td>
+                      <td className="break-words px-2 py-2 text-xs leading-tight text-slate-400 print:px-1 print:py-1 print:text-[8px] print:text-slate-700">
+                        {row.packaging || ""}
+                      </td>
+                      {(["pizzeria", "cucina"] as const).map((field) => (
+                        <td key={field} className="px-1 py-1.5 text-center print:py-0.5">
+                          {interactive ? (
+                            <button
+                              type="button"
+                              aria-label={`${field} ${row.name}`}
+                              aria-pressed={rowState[field]}
+                              onClick={() => onPatch?.(rowKey, { [field]: !rowState[field] })}
+                              className={`mx-auto flex h-8 w-8 items-center justify-center rounded-md border transition ${
+                                rowState[field]
+                                  ? "border-emerald-400 bg-emerald-500 text-white"
+                                  : "border-amber-400/50 bg-amber-300/15 text-transparent"
+                              }`}
+                            >
+                              <Check size={16} />
+                            </button>
+                          ) : (
+                            <span className="text-sm leading-none text-black">
+                              {rowState[field] ? "☑" : "☐"}
+                            </span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export default function MetroReorderSheetsPage() {
   const [activeSheet, setActiveSheet] = useState<Sheet["id"]>("metro-1");
   const [search, setSearch] = useState("");
@@ -157,21 +286,7 @@ export default function MetroReorderSheetsPage() {
 
   const sheet = SHEETS.find((entry) => entry.id === activeSheet) ?? SHEETS[0];
   const query = search.trim().toLocaleLowerCase("it-IT");
-
-  const visibleSections = useMemo(
-    () =>
-      sheet.sections
-        .map((section) => ({
-          ...section,
-          rows: section.rows.filter((row) =>
-            !query
-              ? true
-              : `${row.name} ${row.packaging || ""}`.toLocaleLowerCase("it-IT").includes(query),
-          ),
-        }))
-        .filter((section) => section.rows.length > 0),
-    [query, sheet],
-  );
+  const visibleSections = useMemo(() => filterSections(sheet, query), [query, sheet]);
 
   function patchRow(key: string, patch: Partial<RowState>) {
     setState((current) => {
@@ -191,11 +306,23 @@ export default function MetroReorderSheetsPage() {
           body {
             background: white !important;
           }
+          .metro-print-sheet {
+            break-after: page;
+            page-break-after: always;
+          }
+          .metro-print-sheet:last-child {
+            break-after: auto;
+            page-break-after: auto;
+          }
+          .metro-print-section {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
         }
       `}</style>
 
-      <div className="mx-auto max-w-[1600px]">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <div className="mx-auto max-w-[1600px] print:hidden">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/admin/reorders"
             className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold hover:bg-white/10"
@@ -209,25 +336,14 @@ export default function MetroReorderSheetsPage() {
             className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-400"
           >
             <Printer size={16} />
-            Stampa A4
+            Stampa tutti i fogli
           </button>
         </div>
 
-        <section className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-2xl print:rounded-none print:border-0 print:bg-white print:shadow-none">
-          <header className="border-b border-white/10 bg-gradient-to-r from-orange-700 to-orange-500 px-5 py-5 print:border-slate-400 print:bg-orange-600 print:px-3 print:py-3">
-            <div className="flex items-start gap-3">
-              <ShoppingCart className="mt-0.5 shrink-0" size={26} />
-              <div className="min-w-0">
-                <div className="text-xs font-bold uppercase tracking-[0.2em] text-orange-100/80">
-                  Fornitore
-                </div>
-                <h1 className="truncate text-2xl font-black tracking-wide">{sheet.title}</h1>
-                <p className="mt-1 text-sm text-orange-50">{sheet.subtitle}</p>
-              </div>
-            </div>
-          </header>
+        <section className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-2xl">
+          <SheetHeader sheet={sheet} />
 
-          <div className="flex flex-col gap-3 border-b border-white/10 p-4 sm:flex-row sm:flex-wrap sm:items-center print:hidden">
+          <div className="flex flex-col gap-3 border-b border-white/10 p-4 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="flex flex-wrap gap-2">
               {SHEETS.map((entry) => (
                 <button
@@ -256,82 +372,28 @@ export default function MetroReorderSheetsPage() {
             </label>
           </div>
 
-          <div className="grid gap-5 p-4 min-[1500px]:grid-cols-2 print:grid print:grid-cols-2 print:gap-3 print:p-0">
-            {visibleSections.map((section) => (
-              <section
-                key={section.title}
-                className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-slate-950/60 print:break-inside-avoid print:rounded-none print:border-slate-400 print:bg-white"
-              >
-                <h2 className="border-b border-cyan-500/20 bg-cyan-500/10 px-4 py-2 text-sm font-black uppercase tracking-wide text-cyan-200 print:border-slate-400 print:bg-sky-100 print:px-2 print:py-1.5 print:text-xs print:text-black">
-                  {section.title}
-                </h2>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[610px] table-fixed border-collapse text-sm print:min-w-0 print:text-[9px]">
-                    <colgroup>
-                      <col className="w-[38%]" />
-                      <col className="w-[15%]" />
-                      <col className="w-[23%]" />
-                      <col className="w-[12%]" />
-                      <col className="w-[12%]" />
-                    </colgroup>
-                    <thead>
-                      <tr className="border-b border-white/10 bg-slate-900 text-[10px] font-bold uppercase tracking-wide text-slate-400 print:border-slate-400 print:bg-slate-100 print:text-[8px] print:text-black">
-                        <th className="px-3 py-2 text-left print:px-1.5 print:py-1">Articolo</th>
-                        <th className="px-2 py-2 text-left print:px-1 print:py-1">Q.tà</th>
-                        <th className="px-2 py-2 text-left print:px-1 print:py-1">Packaging</th>
-                        <th className="px-1 py-2 text-center print:py-1">Pizzeria</th>
-                        <th className="px-1 py-2 text-center print:py-1">Cucina</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {section.rows.map((row) => {
-                        const rowKey = keyFor(sheet.id, section.title, row);
-                        const rowState = state[rowKey] ?? EMPTY_ROW_STATE;
-
-                        return (
-                          <tr key={rowKey} className="border-b border-white/5 last:border-b-0 print:border-slate-300">
-                            <td className="px-3 py-2.5 font-semibold leading-tight print:px-1.5 print:py-1">
-                              {row.name}
-                            </td>
-                            <td className="px-2 py-1.5 print:px-1 print:py-0.5">
-                              <input
-                                value={rowState.qty}
-                                onChange={(event) => patchRow(rowKey, { qty: event.target.value })}
-                                aria-label={`Quantità ${row.name}`}
-                                className="w-full min-w-0 rounded-md border border-white/10 bg-slate-900 px-2 py-1.5 text-sm outline-none focus:border-cyan-400 print:h-5 print:rounded-none print:border-slate-400 print:bg-white print:px-1 print:py-0 print:text-[9px]"
-                              />
-                            </td>
-                            <td className="break-words px-2 py-2 text-xs leading-tight text-slate-400 print:px-1 print:py-1 print:text-[8px] print:text-slate-700">
-                              {row.packaging || ""}
-                            </td>
-                            {(["pizzeria", "cucina"] as const).map((field) => (
-                              <td key={field} className="px-1 py-1.5 text-center print:py-0.5">
-                                <button
-                                  type="button"
-                                  aria-label={`${field} ${row.name}`}
-                                  aria-pressed={rowState[field]}
-                                  onClick={() => patchRow(rowKey, { [field]: !rowState[field] })}
-                                  className={`mx-auto flex h-8 w-8 items-center justify-center rounded-md border transition print:h-5 print:w-5 print:rounded-none ${
-                                    rowState[field]
-                                      ? "border-emerald-400 bg-emerald-500 text-white"
-                                      : "border-amber-400/50 bg-amber-300/15 text-transparent"
-                                  }`}
-                                >
-                                  <Check size={16} className="print:h-3 print:w-3" />
-                                </button>
-                              </td>
-                            ))}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            ))}
-          </div>
+          <SheetSections
+            sheet={sheet}
+            sections={visibleSections}
+            state={state}
+            interactive
+            onPatch={patchRow}
+          />
         </section>
+      </div>
+
+      <div className="hidden print:block">
+        {SHEETS.map((printSheet) => (
+          <article key={printSheet.id} className="metro-print-sheet">
+            <SheetHeader sheet={printSheet} />
+            <SheetSections
+              sheet={printSheet}
+              sections={printSheet.sections}
+              state={state}
+              interactive={false}
+            />
+          </article>
+        ))}
       </div>
     </main>
   );
