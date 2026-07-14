@@ -1,22 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
-  Clock3,
-  CheckCircle2,
-  Phone,
   AlertTriangle,
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  Package2,
+  Phone,
+  Plus,
   RefreshCw,
   Send,
-  User,
-  Package2,
-  Plus,
-  Trash2,
   ShoppingCart,
-  Building2,
-  ChevronDown,
+  Trash2,
+  User,
 } from "lucide-react";
 
 type ReplyItem = {
@@ -57,68 +57,291 @@ type DispatchPayload = {
   saved?: boolean;
 };
 
-type FormItem = {
-  id: string;
+type CatalogItem = {
   label: string;
-  qty: string;
-  category: string;
-  fixed?: boolean;
+  packaging?: string;
 };
 
 type CatalogCategory = {
   id: string;
   title: string;
-  items: string[];
+  items: CatalogItem[];
 };
+
+type FormItem = {
+  id: string;
+  label: string;
+  packaging?: string;
+  qty: string;
+  category: string;
+  fixed: boolean;
+};
+
+const i = (label: string, packaging?: string): CatalogItem => ({ label, packaging });
 
 const REORDER_CATALOG: CatalogCategory[] = [
   {
-    id: "fresh-dairy",
-    title: "Freschi e latticini",
-    items: ["Mozzarella", "Burrata", "Ricotta", "Latte", "Panna", "Burro", "Yogurt"],
+    id: "ortofrutta",
+    title: "Ortofrutta",
+    items: [
+      i("Aglio", "n°"),
+      i("Arance", "n°"),
+      i("Anguria", "n°"),
+      i("Basilico", "casse"),
+      i("Belga", "sacco"),
+      i("Carciofi freschi"),
+      i("Carote"),
+      i("Cipolle bianche", "vaschette"),
+      i("Cipolle Tropea", "sacco"),
+      i("Funghi champignon", "sacco"),
+      i("Funghi carne"),
+      i("Fragole", "casse"),
+      i("Iceberg", "casse"),
+      i("Kiwi", "kg"),
+      i("Lime"),
+      i("Limoni"),
+      i("Melanzane"),
+      i("Mele verdi", "casse"),
+      i("Meloni", "casse"),
+      i("Misticanza", "casse"),
+      i("Origano", "n°"),
+      i("Patate spunta (chips)", "n°"),
+      i("Patate gelo", "casse"),
+      i("Peperoni", "sacco"),
+      i("Pesche"),
+      i("Pomodorini ciliegino", "sacco"),
+      i("Pomodorini datterino", "vaschette"),
+      i("Prezzemolo", "casse"),
+      i("Radicchio", "casse"),
+      i("Rosmarino", "kg"),
+      i("Rucola"),
+      i("Timo"),
+      i("Salvia"),
+      i("Sedano", "casse"),
+      i("Zucchine", "casse"),
+    ],
   },
   {
-    id: "fruit-veg",
-    title: "Frutta e verdura",
-    items: ["Insalata", "Pomodori", "Limoni", "Patate", "Cipolle", "Basilico", "Prezzemolo"],
+    id: "pescheria",
+    title: "Pescheria",
+    items: [
+      i("Arselle"),
+      i("Astice"),
+      i("Bottarga pezzo"),
+      i("Bottarga polvere"),
+      i("Cozze"),
+      i("Granseola"),
+      i("Ricci"),
+      i("Salmone fresco"),
+      i("Tonno 2° decongelato"),
+      i("Tonno gelo"),
+    ],
   },
   {
-    id: "meat",
-    title: "Carni",
-    items: ["Manzo", "Pollo", "Salsiccia", "Prosciutto cotto", "Prosciutto crudo", "Guanciale"],
+    id: "congelati",
+    title: "Banco congelati",
+    items: [
+      i("Cozze mezzo guscio", "scatole"),
+      i("Calamari U3", "buste kg 2,5"),
+      i("Gamberetti frittura"),
+      i("Gamberi argentini"),
+      i("Moscardini"),
+      i("Pasta sfoglia"),
+      i("Pesci paranza"),
+      i("Polpo"),
+      i("Porcini"),
+      i("Salmone gelo"),
+      i("Spinaci"),
+    ],
   },
   {
-    id: "fish",
-    title: "Pesce",
-    items: ["Calamari", "Gamberi", "Salmone", "Tonno", "Vongole", "Cozze"],
+    id: "formaggi",
+    title: "Formaggi e freschi",
+    items: [
+      i("Bufala petali", "casse"),
+      i("Burro", "casse"),
+      i("Gamberetti salamoia", "casse"),
+      i("Grana Padano", "casse"),
+      i("Nero seppia"),
+      i("Mascarpone", "casse"),
+      i("Mozzarella", "casse"),
+      i("Mozzarella A.D.", "kg"),
+      i("Ovinforth"),
+      i("Panna cucina", "kg"),
+      i("Panna dolci"),
+      i("Philadelphia", "vaschette"),
+      i("Pecorino fresco"),
+      i("Pecorino semi stag.", "kg"),
+      i("Prosciutto cotto"),
+      i("Provola"),
+      i("Ricotta", "vaschette"),
+      i("Salmone affumicato", "vaschette"),
+      i("Spada affumicato"),
+      i("Surimi", "confezioni"),
+      i("Tonno affumicato"),
+      i("Trofia pasta fresca"),
+      i("Wurstel"),
+    ],
   },
   {
-    id: "dry",
-    title: "Secchi e dispensa",
-    items: ["Pasta", "Riso", "Farina", "Olio", "Sale", "Zucchero", "Pelati"],
+    id: "carni-salumi",
+    title: "Salumi e carni",
+    items: [
+      i("Bistecche cavallo"),
+      i("Bistecche manzo"),
+      i("Salsiccia fresca", "barattolo"),
+      i("Tagliata manzo (scamone)", "scatole 4×2,5"),
+      i("Tacchino"),
+      i("Lardo", "confezioni"),
+      i("Pancetta"),
+      i("Prosciutto crudo"),
+      i("Salsiccia piccante"),
+      i("Salsiccia secca"),
+      i("Speck"),
+    ],
   },
   {
-    id: "drinks",
-    title: "Bar e bevande",
-    items: ["Acqua naturale", "Acqua frizzante", "Birra", "Vino bianco", "Vino rosso", "Bibite"],
+    id: "dispensa",
+    title: "Etnici e dispensa",
+    items: [
+      i("Acciughe", "875 ml"),
+      i("Aceto bianco", "scatole"),
+      i("Aceto balsamico M.D.", "875 ml"),
+      i("Capperi", "scatole"),
+      i("Cacao amaro"),
+      i("Carciofi sott'olio"),
+      i("Cioccolato fondente"),
+      i("Farina Casillo"),
+      i("Farina integrale", "scatole"),
+      i("Farina multicereali", "latta 25 kg"),
+      i("Fregola media"),
+      i("Granella nocciole"),
+      i("Ketchup dispenser", "scatola 2 kg"),
+      i("Ketchup monodose", "barattoli"),
+      i("Linguine", "barattoli"),
+      i("Maionese dispenser"),
+      i("Maionese monodose", "confezioni"),
+      i("Olio per friggere"),
+      i("Olio EVO", "barattoli"),
+      i("Olio monodose", "confezione"),
+      i("Olive nere denoc."),
+      i("Olive verdi a scabeccio"),
+      i("Pane grattugiato"),
+      i("Pelati"),
+      i("Polpa pizza"),
+      i("Sale fino"),
+      i("Sale grosso"),
+      i("Semi di sesamo"),
+      i("Semola rimacinata"),
+      i("Spaghetti n°5"),
+      i("Tonno olio EVO"),
+    ],
   },
   {
-    id: "supplies",
-    title: "Materiale di consumo",
-    items: ["Tovaglioli", "Carta forno", "Pellicola", "Alluminio", "Detergente", "Sacchi rifiuti"],
+    id: "detergenti",
+    title: "Detergenti",
+    items: [
+      i("Buste umido", "flaconi"),
+      i("Candeggina"),
+      i("Carta forno", "flaconi"),
+      i("Pellicola"),
+      i("Pirottini dolci", "bidone 5 lt"),
+      i("Pulitore bagni", "confezione"),
+      i("Salviette mani fria", "scatole"),
+      i("Sapone pavimenti", "bidone 10 lt"),
+      i("Sapone piatti", "flaconi"),
+      i("Sgrassatore", "flaconi"),
+      i("Spugne bicolori"),
+      i("Tovaglioli 40×40"),
+      i("Trash grandi 70×110"),
+      i("Vetril"),
+    ],
+  },
+  {
+    id: "consumabili",
+    title: "Consumabili (usa e getta)",
+    items: [
+      i("Bicchieri infrangibili"),
+      i("Buste posate"),
+      i("Bicchieri infrangibili 50×300 cc"),
+      i("Carta igienica mini jumbo"),
+      i("Carta paglia"),
+      i("Cartoni pizza", "33 cm"),
+      i("Sacchetti freezer", "cm 18×28"),
+      i("Sacchetti freezer grandi", "cm 23×32"),
+      i("Rotoloni"),
+    ],
+  },
+  {
+    id: "bevande",
+    title: "Bevande",
+    items: [
+      i("Acqua naturale", "confezione"),
+      i("Acqua frizzante", "confezione"),
+      i("Birra Franziskaner", "bott. 0,50 lt"),
+      i("Birra Ichnusa", "bott. 0,33 lt"),
+      i("Birra Ichnusa non filtrata", "bott. 0,50 lt"),
+      i("Birra Ichnusa Lemon", "bott. 0,33 lt"),
+      i("Birra Corona", "bott. 0,50 lt"),
+      i("Birra Peroni rossa", "bott. 0,50 lt"),
+      i("Birra Tourtel analcol", "bott. 0,50 lt"),
+      i("Coca-Cola", "bott. 0,33 lt"),
+      i("Coca-Cola senza caffeina", "bott. 0,50 lt"),
+      i("Coca-Cola Zero", "bott. 0,33 lt"),
+      i("Fanta", "bott. 0,33 lt"),
+      i("Sprite", "bott. 0,33 lt"),
+      i("Tè limone", "bott. 0,33 lt"),
+      i("Tè pesca", "bott. 0,33 lt"),
+    ],
+  },
+  {
+    id: "pasticceria",
+    title: "Pasticceria",
+    items: [
+      i("Biscotti digestive"),
+      i("Colla di pesce"),
+      i("Latte AD"),
+      i("Miele"),
+      i("Noci"),
+      i("Nutella"),
+      i("Pinoli"),
+      i("Savoiardi"),
+      i("Staccante spray"),
+      i("Topping"),
+      i("Uova medie"),
+      i("Vanillina"),
+      i("Zucchero"),
+    ],
   },
 ];
 
 const CATALOG_BY_ID = new Map(REORDER_CATALOG.map((category) => [category.id, category]));
+const DEFAULT_OPEN_CATEGORIES = Object.fromEntries(
+  REORDER_CATALOG.map((category, index) => [category.id, index < 2]),
+) as Record<string, boolean>;
 
-function safeStr(v: unknown) {
-  return typeof v === "string" ? v.trim() : "";
+function safeStr(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
 }
 
-function isPlainObject(v: unknown): v is Record<string, unknown> {
-  if (!v || typeof v !== "object") return false;
-  const proto = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
+function normalize(value: string) {
+  return safeStr(value)
+    .toLocaleLowerCase("it-IT")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function slug(value: string) {
+  return normalize(value).replace(/\s+/g, "-");
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object") return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
 function normalizeReply(meta: Record<string, unknown> | null | undefined): ReplyMeta | null {
@@ -126,18 +349,17 @@ function normalizeReply(meta: Record<string, unknown> | null | undefined): Reply
   const raw = meta.reply;
   if (!isPlainObject(raw)) return null;
 
-  const itemsRaw = Array.isArray(raw.items) ? raw.items : [];
-  const items: ReplyItem[] = itemsRaw
-    .map((item) => {
-      if (!isPlainObject(item)) return null;
-      const label = safeStr(item.label);
-      const qty = safeStr(item.qty);
+  const items = (Array.isArray(raw.items) ? raw.items : [])
+    .map((entry) => {
+      if (!isPlainObject(entry)) return null;
+      const label = safeStr(entry.label);
+      const qty = safeStr(entry.qty);
       if (!label && !qty) return null;
       return {
         label: label || null,
         qty: qty || null,
-        category: safeStr(item.category) || null,
-      };
+        category: safeStr(entry.category) || null,
+      } satisfies ReplyItem;
     })
     .filter(Boolean) as ReplyItem[];
 
@@ -151,11 +373,59 @@ function normalizeReply(meta: Record<string, unknown> | null | undefined): Reply
   };
 }
 
-function fmtDateTime(dateISO?: string | null) {
-  if (!dateISO) return "—";
-  const d = new Date(dateISO);
-  if (Number.isNaN(d.getTime())) return String(dateISO);
-  return d.toLocaleString("it-IT", {
+function categoryIdFromSaved(value?: string | null) {
+  const target = normalize(safeStr(value));
+  if (!target) return "extra";
+  return REORDER_CATALOG.find((category) => normalize(category.title) === target)?.id || "extra";
+}
+
+function buildInitialItems(reply: ReplyMeta | null): FormItem[] {
+  const savedByLabel = new Map<string, ReplyItem>();
+  (reply?.items || []).forEach((entry) => {
+    const label = safeStr(entry.label);
+    if (label) savedByLabel.set(normalize(label), entry);
+  });
+
+  const fixedItems = REORDER_CATALOG.flatMap((category) =>
+    category.items.map((catalogItem) => {
+      const saved = savedByLabel.get(normalize(catalogItem.label));
+      return {
+        id: `catalog-${category.id}-${slug(catalogItem.label)}`,
+        label: catalogItem.label,
+        packaging: catalogItem.packaging,
+        qty: safeStr(saved?.qty),
+        category: category.id,
+        fixed: true,
+      } satisfies FormItem;
+    }),
+  );
+
+  const knownLabels = new Set(fixedItems.map((entry) => normalize(entry.label)));
+  const customItems = (reply?.items || [])
+    .filter((entry) => {
+      const label = safeStr(entry.label);
+      return Boolean(label) && !knownLabels.has(normalize(label));
+    })
+    .map((entry, index) => ({
+      id: `saved-custom-${index}-${slug(safeStr(entry.label))}`,
+      label: safeStr(entry.label),
+      qty: safeStr(entry.qty),
+      category: categoryIdFromSaved(entry.category),
+      fixed: false,
+    }));
+
+  return [
+    ...fixedItems,
+    ...customItems,
+    { id: "extra-initial", label: "", qty: "", category: "extra", fixed: false },
+  ];
+}
+
+function fmtDateTime(value?: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString("it-IT", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -164,94 +434,30 @@ function fmtDateTime(dateISO?: string | null) {
   });
 }
 
-function statusLabel(status?: string | null) {
-  const s = safeStr(status).toLowerCase();
-  if (s === "submitted") return "Compilato";
-  if (s === "opened") return "Aperto";
-  if (s === "sent_manual") return "Inviato";
-  if (s === "failed") return "Da verificare";
+function statusLabel(value?: string | null) {
+  const status = safeStr(value).toLowerCase();
+  if (status === "submitted") return "Compilato";
+  if (status === "opened") return "Aperto";
+  if (status === "sent_manual") return "Inviato";
+  if (status === "failed") return "Da verificare";
   return "Bozza";
 }
 
-function statusClasses(status?: string | null) {
-  const s = safeStr(status).toLowerCase();
-  if (s === "submitted") {
-    return "border-cyan-400/20 bg-cyan-500/10 text-cyan-100";
-  }
-  if (s === "opened") {
-    return "border-emerald-400/20 bg-emerald-500/10 text-emerald-100";
-  }
-  if (s === "sent_manual") {
-    return "border-sky-400/20 bg-sky-500/10 text-sky-100";
-  }
-  if (s === "failed") {
-    return "border-rose-400/20 bg-rose-500/10 text-rose-100";
-  }
+function statusClasses(value?: string | null) {
+  const status = safeStr(value).toLowerCase();
+  if (status === "submitted") return "border-cyan-400/20 bg-cyan-500/10 text-cyan-100";
+  if (status === "opened") return "border-emerald-400/20 bg-emerald-500/10 text-emerald-100";
+  if (status === "sent_manual") return "border-sky-400/20 bg-sky-500/10 text-sky-100";
+  if (status === "failed") return "border-rose-400/20 bg-rose-500/10 text-rose-100";
   return "border-white/10 bg-white/5 text-slate-200";
-}
-
-let itemSeq = 0;
-function makeItemId() {
-  itemSeq += 1;
-  return `reorder-item-${Date.now()}-${itemSeq}`;
-}
-
-function makeFormItem(label = "", qty = "", category = "extra", fixed = false): FormItem {
-  return {
-    id: makeItemId(),
-    label,
-    qty,
-    category,
-    fixed,
-  };
-}
-
-function buildInitialItems(reply: ReplyMeta | null): FormItem[] {
-  const previous = new Map<string, ReplyItem>();
-
-  if (Array.isArray(reply?.items)) {
-    reply.items.forEach((item) => {
-      const label = safeStr(item.label);
-      if (!label) return;
-      previous.set(label.toLowerCase(), item);
-    });
-  }
-
-  const catalogItems = REORDER_CATALOG.flatMap((category) =>
-    category.items.map((label) => {
-      const saved = previous.get(label.toLowerCase());
-      return makeFormItem(label, safeStr(saved?.qty), category.id, true);
-    }),
-  );
-
-  const customItems = Array.isArray(reply?.items)
-    ? reply.items
-        .filter((item) => {
-          const label = safeStr(item.label);
-          if (!label) return false;
-          return !REORDER_CATALOG.some((category) =>
-            category.items.some((catalogItem) => catalogItem.toLowerCase() === label.toLowerCase()),
-          );
-        })
-        .map((item) =>
-          makeFormItem(
-            safeStr(item.label),
-            safeStr(item.qty),
-            safeStr(item.category) || "extra",
-            false,
-          ),
-        )
-    : [];
-
-  return [...catalogItems, ...customItems, makeFormItem("", "", "extra", false)];
 }
 
 export default function PublicReorderDispatchPage() {
   const params = useParams();
   const token = useMemo(() => {
-    const v = (params as { token?: unknown } | null)?.token;
-    if (typeof v === "string") return v.trim();
-    if (Array.isArray(v)) return String(v[0] ?? "").trim();
+    const value = (params as { token?: unknown } | null)?.token;
+    if (typeof value === "string") return value.trim();
+    if (Array.isArray(value)) return String(value[0] ?? "").trim();
     return "";
   }, [params]);
 
@@ -261,47 +467,36 @@ export default function PublicReorderDispatchPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitOk, setSubmitOk] = useState<string | null>(null);
   const [data, setData] = useState<DispatchPayload | null>(null);
-
   const [senderName, setSenderName] = useState("");
   const [summary, setSummary] = useState("");
   const [notes, setNotes] = useState("");
-  const [items, setItems] = useState<FormItem[]>(buildInitialItems(null));
+  const [items, setItems] = useState<FormItem[]>(() => buildInitialItems(null));
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({
-    "fresh-dairy": true,
-    "fruit-veg": true,
-    dry: true,
+    ...DEFAULT_OPEN_CATEGORIES,
     extra: true,
   });
 
   async function load() {
+    setLoading(true);
+    setError(null);
+
+    if (!token) {
+      setLoading(false);
+      setError("Link non valido o scaduto.");
+      return;
+    }
+
     try {
-      setLoading(true);
-      setError(null);
-
-      if (!token) {
+      const response = await fetch(`/api/public/reorder-dispatch/${encodeURIComponent(token)}`, {
+        method: "GET",
+        cache: "no-store",
+      });
+      const json = await response.json().catch(() => null);
+      if (!response.ok || !json?.ok) {
+        setError(safeStr(json?.error) || "Questo link non è disponibile o non è più valido.");
         setLoading(false);
-        setError("Link non valido o scaduto.");
         return;
       }
-
-      const res = await fetch(
-        `/api/public/reorder-dispatch/${encodeURIComponent(token)}`,
-        {
-          method: "GET",
-          cache: "no-store",
-        },
-      );
-
-      const json = await res.json().catch(() => null);
-
-      if (!res.ok || !json?.ok) {
-        setLoading(false);
-        setError(
-          safeStr(json?.error) || "Questo link non è disponibile o non è più valido.",
-        );
-        return;
-      }
-
       setData(json as DispatchPayload);
       setLoading(false);
     } catch {
@@ -319,103 +514,86 @@ export default function PublicReorderDispatchPage() {
 
   useEffect(() => {
     if (!reply) return;
-
     setSenderName(reply.sender_name || "");
     setSummary(reply.summary || "");
     setNotes(reply.notes || "");
-
     setItems(buildInitialItems(reply));
   }, [reply]);
 
+  const audience = safeStr(data?.delivery?.audience_label) || "Reparto";
   const reorderTitle = safeStr(data?.reorder?.title) || "Modulo riordino reparto";
   const reorderMessage =
     safeStr(data?.reorder?.message) ||
-    "Compila qui sotto quello che serve acquistare o reintegrare per il reparto.";
-  const audience = safeStr(data?.delivery?.audience_label) || "Reparto";
+    "Apri le categorie e indica la quantità solo per gli articoli che devono essere riordinati.";
   const recipientName = safeStr(data?.reorder?.recipient_name);
   const deliveryStatus = statusLabel(data?.delivery?.status);
   const deliveryStatusClass = statusClasses(data?.delivery?.status);
   const isSubmitted = safeStr(data?.delivery?.status).toLowerCase() === "submitted";
 
   function updateItem(itemId: string, patch: Partial<FormItem>) {
-    setItems((prev) =>
-      prev.map((item) => (item.id === itemId ? { ...item, ...patch } : item)),
+    setItems((current) =>
+      current.map((entry) => (entry.id === itemId ? { ...entry, ...patch } : entry)),
     );
   }
 
-  function addItemToCategory(categoryId: string) {
-    setItems((prev) => [...prev, makeFormItem("", "", categoryId, false)]);
-    setOpenCategories((prev) => ({ ...prev, [categoryId]: true }));
+  function addItemToCategory(category: string) {
+    setItems((current) => [
+      ...current,
+      {
+        id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        label: "",
+        qty: "",
+        category,
+        fixed: false,
+      },
+    ]);
+    setOpenCategories((current) => ({ ...current, [category]: true }));
   }
 
   function removeItem(itemId: string) {
-    setItems((prev) => {
-      const next = prev.filter((item) => item.id !== itemId || item.fixed);
-      return next.length > 0 ? next : buildInitialItems(null);
-    });
+    setItems((current) => current.filter((entry) => entry.fixed || entry.id !== itemId));
   }
 
-  function toggleCategory(categoryId: string) {
-    setOpenCategories((prev) => ({ ...prev, [categoryId]: !prev[categoryId] }));
+  function toggleCategory(category: string) {
+    setOpenCategories((current) => ({ ...current, [category]: !current[category] }));
   }
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (!token) {
       setSubmitError("Link non valido o scaduto.");
       return;
     }
 
+    const cleanedItems = items
+      .map((entry) => ({
+        label: safeStr(entry.label),
+        qty: safeStr(entry.qty),
+        category:
+          CATALOG_BY_ID.get(entry.category)?.title ||
+          (entry.category === "extra" ? "Aggiunti dal reparto" : safeStr(entry.category)),
+      }))
+      .filter((entry) => entry.label && entry.qty);
+
     setSending(true);
     setSubmitError(null);
     setSubmitOk(null);
 
-    const cleanedItems = items
-      .map((item) => ({
-        label: safeStr(item.label),
-        qty: safeStr(item.qty),
-        category:
-          CATALOG_BY_ID.get(item.category)?.title ||
-          (item.category === "extra" ? "Aggiunti dal reparto" : safeStr(item.category)),
-      }))
-      .filter((item) => item.label && item.qty)
-      .map((item) => ({
-        label: item.label,
-        qty: item.qty,
-        category: item.category,
-      }));
-
     try {
-      const res = await fetch(
-        `/api/public/reorder-dispatch/${encodeURIComponent(token)}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          cache: "no-store",
-          body: JSON.stringify({
-            sender_name: senderName,
-            summary,
-            notes,
-            items: cleanedItems,
-          }),
-        },
-      );
-
-      const json = await res.json().catch(() => null);
-
-      if (!res.ok || !json?.ok) {
+      const response = await fetch(`/api/public/reorder-dispatch/${encodeURIComponent(token)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ sender_name: senderName, summary, notes, items: cleanedItems }),
+      });
+      const json = await response.json().catch(() => null);
+      if (!response.ok || !json?.ok) {
         setSending(false);
-        setSubmitError(
-          safeStr(json?.error) || "Non sono riuscito a salvare la risposta.",
-        );
+        setSubmitError(safeStr(json?.error) || "Non sono riuscito a salvare la risposta.");
         return;
       }
-
       setData(json as DispatchPayload);
-      setSubmitOk("Risposta inviata correttamente al centro di controllo.");
+      setSubmitOk("Riordino inviato correttamente al centro di controllo.");
       setSending(false);
     } catch {
       setSending(false);
@@ -428,23 +606,18 @@ export default function PublicReorderDispatchPage() {
       <div className="mx-auto max-w-3xl px-4 py-6 md:py-10">
         <div className="mb-6 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/5 shadow-[0_0_30px_rgba(56,189,248,0.10)]">
-              <ShoppingCart className="h-5 w-5 text-slate-100" />
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/5">
+              <ShoppingCart className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs uppercase tracking-[0.22em] text-slate-400">
-                WePAX Riordino
-              </div>
-              <div className="truncate text-lg font-black tracking-tight text-slate-50">
-                {audience}
-              </div>
+              <div className="text-xs uppercase tracking-[0.22em] text-slate-400">WePAX Riordino</div>
+              <div className="truncate text-lg font-black">{audience}</div>
             </div>
           </div>
-
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 hover:bg-white/10"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             Aggiorna
@@ -469,15 +642,11 @@ export default function PublicReorderDispatchPage() {
           <div className="space-y-5">
             <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 md:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="text-xs uppercase tracking-[0.22em] text-slate-400">
-                    Richiesta reparto
-                  </div>
-                  <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-50">
-                    {reorderTitle}
-                  </h1>
+                <div>
+                  <div className="text-xs uppercase tracking-[0.22em] text-slate-400">Richiesta reparto</div>
+                  <h1 className="mt-1 text-2xl font-black">{reorderTitle}</h1>
+                  <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">{reorderMessage}</p>
                 </div>
-
                 <div className={`rounded-2xl border px-3 py-2 text-sm ${deliveryStatusClass}`}>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4" />
@@ -486,274 +655,186 @@ export default function PublicReorderDispatchPage() {
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
                   <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
-                    <Building2 className="h-4 w-4" />
-                    Reparto
+                    <Building2 className="h-4 w-4" /> Reparto
                   </div>
-                  <div className="mt-2 text-base font-semibold text-slate-100">
-                    {audience}
-                  </div>
+                  <div className="mt-2 font-semibold">{audience}</div>
                 </div>
-
                 <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
                   <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
-                    <Clock3 className="h-4 w-4" />
-                    Prima apertura
+                    <User className="h-4 w-4" /> Incaricato
                   </div>
-                  <div className="mt-2 text-base font-semibold text-slate-100">
-                    {fmtDateTime(data.delivery.opened_at)}
-                  </div>
+                  <div className="mt-2 font-semibold">{recipientName || "—"}</div>
                 </div>
-
-                <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-slate-400">
-                    Incaricato
-                  </div>
-                  <div className="mt-2 text-base font-semibold text-slate-100">
-                    {recipientName || "—"}
-                  </div>
-                </div>
-
                 <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
                   <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
-                    <Phone className="h-4 w-4" />
-                    Contatto
+                    <Phone className="h-4 w-4" /> Contatto
                   </div>
-                  <div className="mt-2 text-base font-semibold text-slate-100">
-                    {safeStr(data.delivery.phone) || "—"}
-                  </div>
+                  <div className="mt-2 font-semibold">{safeStr(data.delivery.phone) || "—"}</div>
                 </div>
-
-                <div className="rounded-2xl border border-white/10 bg-black/10 p-4 md:col-span-2">
+                <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
                   <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
-                    <Clock3 className="h-4 w-4" />
-                    Scadenza link
+                    <Clock3 className="h-4 w-4" /> Scadenza
                   </div>
-                  <div className="mt-2 text-base font-semibold text-slate-100">
-                    {fmtDateTime(data.delivery.dispatch_token_expires_at)}
-                  </div>
+                  <div className="mt-2 font-semibold">{fmtDateTime(data.delivery.dispatch_token_expires_at)}</div>
                 </div>
               </div>
             </section>
 
-            <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 md:p-6">
-              <div className="text-xs uppercase tracking-[0.22em] text-slate-400">
-                Cosa compilare
-              </div>
-              <div className="mt-3 whitespace-pre-wrap text-[15px] leading-7 text-slate-100">
-                {reorderMessage}
-              </div>
-            </section>
-
-            <section className="rounded-3xl border border-cyan-400/20 bg-cyan-500/10 p-5 md:p-6">
-              <div className="text-sm font-semibold text-cyan-100">
-                Apertura registrata
-              </div>
-              <div className="mt-1 text-sm text-cyan-50/90">
-                Questo link è collegato al centro di controllo. Inserisci qui quello che
-                serve davvero al reparto.
-              </div>
-            </section>
-
-            <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 md:p-6">
-              <div className="flex items-center gap-2 text-slate-100">
-                <Send className="h-4 w-4" />
-                <div className="text-sm font-semibold">
-                  {isSubmitted ? "Riordino inviato" : "Compila il riordino reparto"}
+            <form className="space-y-5" onSubmit={handleSubmit}>
+              <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 md:p-6">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <label>
+                    <span className="mb-2 block text-xs uppercase tracking-[0.18em] text-slate-400">Chi sta compilando</span>
+                    <input
+                      value={senderName}
+                      onChange={(event) => setSenderName(event.target.value)}
+                      placeholder="Es. Marco cucina"
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
+                    />
+                  </label>
+                  <label>
+                    <span className="mb-2 block text-xs uppercase tracking-[0.18em] text-slate-400">Riassunto veloce</span>
+                    <input
+                      value={summary}
+                      onChange={(event) => setSummary(event.target.value)}
+                      placeholder="Es. Riordino pronto per domani"
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
+                    />
+                  </label>
                 </div>
-              </div>
+                <label className="mt-4 block">
+                  <span className="mb-2 block text-xs uppercase tracking-[0.18em] text-slate-400">Note reparto</span>
+                  <textarea
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    rows={4}
+                    placeholder="Scrivi qui eventuali urgenze o indicazioni."
+                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
+                  />
+                </label>
+              </section>
+
+              <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-4 md:p-6">
+                <div className="flex items-center gap-2 font-semibold">
+                  <Package2 className="h-4 w-4" /> Lista articoli completa
+                </div>
+                <p className="mt-1 text-xs text-slate-400">
+                  Gli articoli sono divisi per tipologia. Compila soltanto le quantità che servono.
+                </p>
+
+                <div className="mt-4 space-y-3">
+                  {[...REORDER_CATALOG, { id: "extra", title: "Aggiunti dal reparto", items: [] }].map(
+                    (category) => {
+                      const categoryItems = items.filter((entry) => entry.category === category.id);
+                      const filledCount = categoryItems.filter((entry) => safeStr(entry.qty)).length;
+                      const isOpen = openCategories[category.id] ?? false;
+
+                      return (
+                        <div key={category.id} className="overflow-hidden rounded-2xl border border-white/10 bg-black/10">
+                          <button
+                            type="button"
+                            onClick={() => toggleCategory(category.id)}
+                            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                          >
+                            <div>
+                              <div className="text-sm font-semibold">{category.title}</div>
+                              <div className="mt-0.5 text-xs text-slate-500">
+                                {filledCount > 0
+                                  ? `${filledCount} articoli compilati`
+                                  : `${categoryItems.filter((entry) => entry.fixed).length} articoli disponibili`}
+                              </div>
+                            </div>
+                            <ChevronDown className={`h-4 w-4 transition ${isOpen ? "rotate-180" : ""}`} />
+                          </button>
+
+                          {isOpen ? (
+                            <div className="space-y-2 border-t border-white/10 p-3">
+                              <div className="grid grid-cols-[92px_minmax(0,1fr)_40px] gap-2 px-1 text-[10px] uppercase tracking-[0.14em] text-slate-500 sm:grid-cols-[120px_minmax(0,1fr)_42px]">
+                                <div>Quantità</div>
+                                <div>Articolo</div>
+                                <div />
+                              </div>
+                              {categoryItems.map((entry) => (
+                                <div
+                                  key={entry.id}
+                                  className="grid grid-cols-[92px_minmax(0,1fr)_40px] gap-2 sm:grid-cols-[120px_minmax(0,1fr)_42px]"
+                                >
+                                  <input
+                                    value={entry.qty}
+                                    onChange={(event) => updateItem(entry.id, { qty: event.target.value })}
+                                    placeholder="0"
+                                    className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
+                                  />
+                                  {entry.fixed ? (
+                                    <div className="flex min-h-11 min-w-0 flex-col justify-center rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                                      <span className="truncate text-sm font-medium">{entry.label}</span>
+                                      {entry.packaging ? (
+                                        <span className="mt-0.5 text-[11px] text-cyan-200/70">{entry.packaging}</span>
+                                      ) : null}
+                                    </div>
+                                  ) : (
+                                    <input
+                                      value={entry.label}
+                                      onChange={(event) => updateItem(entry.id, { label: event.target.value })}
+                                      placeholder="Nuovo articolo"
+                                      className="w-full min-w-0 rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
+                                    />
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => removeItem(entry.id)}
+                                    disabled={entry.fixed}
+                                    className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 disabled:cursor-not-allowed disabled:opacity-25"
+                                    title="Rimuovi riga"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </div>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() => addItemToCategory(category.id)}
+                                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold hover:bg-white/10 sm:w-auto"
+                              >
+                                <Plus className="h-4 w-4" /> Aggiungi articolo
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    },
+                  )}
+                </div>
+              </section>
 
               {submitError ? (
-                <div className="mt-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+                <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
                   {submitError}
                 </div>
               ) : null}
-
               {submitOk ? (
-                <div className="mt-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
                   {submitOk}
                 </div>
               ) : null}
-
               {reply?.submitted_at ? (
-                <div className="mt-4 rounded-2xl border border-cyan-400/15 bg-cyan-500/5 px-4 py-3 text-sm text-cyan-100">
-                  Ultimo invio registrato: {fmtDateTime(reply.submitted_at)}
+                <div className="text-center text-xs text-slate-500">
+                  Ultimo invio: {fmtDateTime(reply.submitted_at)}
                 </div>
               ) : null}
 
-              <form className="mt-5 space-y-5" onSubmit={handleSubmit}>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <label className="block">
-                    <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
-                      <User className="h-4 w-4" />
-                      Chi sta compilando
-                    </div>
-                    <input
-                      type="text"
-                      value={senderName}
-                      onChange={(e) => setSenderName(e.target.value)}
-                      placeholder="Es. Marco cucina"
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
-                    />
-                  </label>
-
-                  <label className="block">
-                    <div className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-400">
-                      Riassunto veloce
-                    </div>
-                    <input
-                      type="text"
-                      value={summary}
-                      onChange={(e) => setSummary(e.target.value)}
-                      placeholder="Es. Riordino pronto per domani"
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
-                    />
-                  </label>
-                </div>
-
-                <label className="block">
-                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-400">
-                    Note reparto
-                  </div>
-                  <textarea
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Scrivi qui cosa manca, cosa serve comprare o cosa va reintegrato."
-                    rows={5}
-                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
-                  />
-                </label>
-
-                <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-                        <Package2 className="h-4 w-4" />
-                        Lista articoli
-                      </div>
-                      <div className="mt-1 text-xs text-slate-400">
-                        Scrivi la quantità solo dove serve riordinare.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 space-y-3">
-                    {[...REORDER_CATALOG, { id: "extra", title: "Aggiunti dal reparto", items: [] }].map(
-                      (category) => {
-                        const categoryItems = items.filter((item) => item.category === category.id);
-                        const filledCount = categoryItems.filter((item) => safeStr(item.qty)).length;
-                        const isOpen = openCategories[category.id] ?? false;
-
-                        return (
-                          <div
-                            key={category.id}
-                            className="overflow-hidden rounded-2xl border border-white/10 bg-black/10"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => toggleCategory(category.id)}
-                              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
-                            >
-                              <div>
-                                <div className="text-sm font-semibold text-slate-100">
-                                  {category.title}
-                                </div>
-                                <div className="mt-0.5 text-xs text-slate-500">
-                                  {filledCount > 0
-                                    ? `${filledCount} articoli compilati`
-                                    : "Apri e indica solo le quantità necessarie"}
-                                </div>
-                              </div>
-                              <ChevronDown
-                                className={`h-4 w-4 text-slate-400 transition ${
-                                  isOpen ? "rotate-180" : ""
-                                }`}
-                              />
-                            </button>
-
-                            {isOpen ? (
-                              <div className="space-y-2 border-t border-white/10 p-3">
-                                <div className="grid grid-cols-[120px_1fr_42px] gap-2 px-1 text-[11px] uppercase tracking-[0.16em] text-slate-500">
-                                  <div>Quantità</div>
-                                  <div>Articolo</div>
-                                  <div />
-                                </div>
-                                {categoryItems.map((item) => (
-                                  <div
-                                    key={item.id}
-                                    className="grid grid-cols-[120px_1fr_42px] gap-2"
-                                  >
-                                    <input
-                                      type="text"
-                                      value={item.qty}
-                                      onChange={(e) => updateItem(item.id, { qty: e.target.value })}
-                                      placeholder="0"
-                                      className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
-                                    />
-                                    {item.fixed ? (
-                                      <div className="flex min-h-11 items-center rounded-xl border border-white/10 bg-white/[0.03] px-3 text-sm font-medium text-slate-100">
-                                        {item.label}
-                                      </div>
-                                    ) : (
-                                      <input
-                                        type="text"
-                                        value={item.label}
-                                        onChange={(e) => updateItem(item.id, { label: e.target.value })}
-                                        placeholder="Nuovo articolo"
-                                        className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
-                                      />
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={() => removeItem(item.id)}
-                                      disabled={item.fixed}
-                                      className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30"
-                                      title="Rimuovi riga"
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </button>
-                                  </div>
-                                ))}
-                                <button
-                                  type="button"
-                                  onClick={() => addItemToCategory(category.id)}
-                                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-100 hover:bg-white/10 sm:w-auto"
-                                >
-                                  <Plus className="h-4 w-4" />
-                                  Aggiungi articolo
-                                </button>
-                              </div>
-                            ) : null}
-                          </div>
-                        );
-                      },
-                    )}
-                  </div>
-
-                </div>
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="text-xs text-slate-500">
-                    Il centro di controllo riceverà subito questa risposta.
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={sending}
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 px-5 py-3 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/15 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <Send className={`h-4 w-4 ${sending ? "animate-pulse" : ""}`} />
-                    {sending ? "Invio in corso..." : isSubmitted ? "Aggiorna riordino" : "Invia riordino"}
-                  </button>
-                </div>
-              </form>
-            </section>
-
-            <div className="pt-1 text-center text-xs text-slate-500">
-              Link operativo WePAX
-            </div>
+              <button
+                type="submit"
+                disabled={sending}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 px-5 py-4 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/15 disabled:opacity-60"
+              >
+                <Send className={`h-4 w-4 ${sending ? "animate-pulse" : ""}`} />
+                {sending ? "Invio in corso..." : isSubmitted ? "Aggiorna riordino" : "Invia riordino"}
+              </button>
+            </form>
           </div>
         ) : null}
 
