@@ -78,6 +78,10 @@ supabase/.temp/
 supabase/.branches/
 supabase/.cache/
 supabase/.config/
+tools/local-supabase/supabase/.temp/
+tools/local-supabase/supabase/.branches/
+tools/local-supabase/supabase/.cache/
+tools/local-supabase/supabase/.config/
 
 
 # Local backup files (never commit)

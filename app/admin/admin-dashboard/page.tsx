@@ -7,10 +7,17 @@ import { supabase } from "@/lib/supabaseClient";
 import ReservationModal from "@/components/ReservationModal";
 import ReservationDetailModal from "@/components/ReservationDetailModal";
 import AdminSidebar from "@/components/AdminSidebar";
+import { useRestaurantStore } from "@/lib/store";
+import {
+  dateInTimeZone,
+  isOperationalReservation,
+  normalizeReservationStatus,
+} from "@/lib/reservations/core";
 
 type ReservationStatus =
   | "confirmed"
   | "pending"
+  | "arriving"
   | "completed"
   | "cancelled"
   | "waiting_list";
@@ -53,6 +60,7 @@ interface Reservation {
 const statusLabels: Record<ReservationStatus, string> = {
   confirmed: "Confermata",
   pending: "In Attesa",
+  arriving: "Arrivata",
   completed: "Completata",
   cancelled: "Annullata",
   waiting_list: "Lista Attesa",
@@ -61,6 +69,7 @@ const statusLabels: Record<ReservationStatus, string> = {
 const statusColors: Record<ReservationStatus, string> = {
   confirmed: "bg-green-500 text-white",
   pending: "bg-amber-400 text-white",
+  arriving: "bg-cyan-500 text-white",
   completed: "bg-blue-500 text-white",
   cancelled: "bg-red-500 text-white",
   waiting_list: "bg-neutral-600 text-white",
@@ -101,10 +110,11 @@ function nullToUndef<T>(v: T | null | undefined): T | undefined {
 }
 
 function toReservationStatus(v: unknown): ReservationStatus {
-  const s = typeof v === "string" ? v : String(v ?? "");
+  const s = normalizeReservationStatus(v);
   if (
     s === "confirmed" ||
     s === "pending" ||
+    s === "arriving" ||
     s === "completed" ||
     s === "cancelled" ||
     s === "waiting_list"
@@ -204,8 +214,12 @@ export default function ReservationsPage() {
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [orderBy, setOrderBy] = useState<OrderBy>("orario");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const restaurantId = useRestaurantStore((state: any) =>
+    (state?.restaurantId || state?.restaurant_id || state?.selectedRestaurantId || state?.selectedRestaurant?.id || null) as string | null,
+  );
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = dateInTimeZone();
 
   // Fetch iniziale + realtime
   useEffect(() => {
@@ -213,13 +227,35 @@ export default function ReservationsPage() {
 
     async function fetchAll() {
       setLoading(true);
+      setErrorMessage(null);
+
+      if (!restaurantId) {
+        if (active) {
+          setAreas([]);
+          setReservations([]);
+          setErrorMessage("Seleziona un ristorante per vedere la dashboard.");
+          setLoading(false);
+        }
+        return;
+      }
 
       const [resAreas, resRes] = await Promise.all([
-        supabase.from("restaurant_areas").select("*").order("name"),
-        supabase.from("reservations").select("*").eq("date", today),
+        supabase.from("restaurant_areas").select("*").eq("restaurant_id", restaurantId).order("name"),
+        supabase.from("reservations").select("*").eq("restaurant_id", restaurantId).eq("date", today),
       ]);
 
       if (!active) return;
+      if (resAreas.error || resRes.error) {
+        console.error("admin dashboard query failed", {
+          areas_code: resAreas.error?.code,
+          reservations_code: resRes.error?.code,
+        });
+        setAreas([]);
+        setReservations([]);
+        setErrorMessage("Impossibile caricare le prenotazioni di oggi.");
+        setLoading(false);
+        return;
+      }
 
       const areasUI: Area[] = [];
       for (const item of asArray(resAreas.data)) {
@@ -248,10 +284,10 @@ export default function ReservationsPage() {
 
     // Realtime su reservations (solo oggi)
     const channel = supabase
-      .channel("reservations-today-realtime")
+      .channel(`reservations-today-realtime:${restaurantId || "no-tenant"}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "reservations" },
+        { event: "*", schema: "public", table: "reservations", filter: `restaurant_id=eq.${restaurantId}` },
         (payload) => {
           const rawNew: unknown =
             payload.eventType === "DELETE" ? payload.old : payload.new;
@@ -288,7 +324,7 @@ export default function ReservationsPage() {
       active = false;
       channel.unsubscribe();
     };
-  }, [today]);
+  }, [restaurantId, today]);
 
   // Group reservations per area
   const reservationsByArea: Record<string, Reservation[]> = {};
@@ -300,7 +336,7 @@ export default function ReservationsPage() {
 
   // Stats
   const waitingList = reservations.filter((r) => r.status === "waiting_list");
-  const orderedReservations = reservations.filter((r) => r.status !== "waiting_list");
+  const orderedReservations = reservations.filter((r) => isOperationalReservation(r.status));
 
   if (orderBy === "area-orario") {
     orderedReservations.sort(
@@ -385,6 +421,11 @@ export default function ReservationsPage() {
             </div>
 
             {/* SUMMARY BOXES */}
+            {errorMessage && (
+              <div className="mb-6 rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
+                {errorMessage}
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
               <div className="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-6">
                 <p className="text-white/60 text-sm mb-2">Totale Persone</p>

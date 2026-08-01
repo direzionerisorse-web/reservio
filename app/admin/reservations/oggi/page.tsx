@@ -13,6 +13,7 @@ import ReservationDetailModal from "@/components/ReservationDetailModal";
 type ReservationStatus =
   | "confirmed"
   | "pending"
+  | "arriving"
   | "completed"
   | "cancelled"
   | "waiting_list";
@@ -77,6 +78,7 @@ type AreaUI = {
 const statusLabels: Record<ReservationStatus, string> = {
   confirmed: "Confermata",
   pending: "In Attesa",
+  arriving: "Arrivata",
   completed: "Completata",
   cancelled: "Annullata",
   waiting_list: "Lista Attesa",
@@ -97,6 +99,12 @@ const statusStyles: Record<
     text: "text-amber-300",
     badge:
       "bg-gradient-to-r from-amber-400 to-orange-500 text-black font-bold shadow-lg shadow-amber-500/50",
+  },
+  arriving: {
+    bg: "from-cyan-900/40 to-blue-900/40 border-cyan-500/50",
+    text: "text-cyan-300",
+    badge:
+      "bg-gradient-to-r from-cyan-400 to-blue-500 text-black font-bold shadow-lg shadow-cyan-500/50",
   },
   completed: {
     bg: "from-cyan-900/40 to-blue-900/40 border-cyan-500/50",

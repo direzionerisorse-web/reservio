@@ -1,19 +1,48 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function POST(req: Request) {
+import { authorizeRestaurantRequest } from "@/lib/server/restaurant-request-auth";
+
+export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { history } = body as { history: any[] };
+    const body = await req.json().catch(() => null);
+    const restaurantId = String(body?.restaurant_id || "").trim();
+    if (!restaurantId) {
+      return NextResponse.json({ error: "Ristorante richiesto" }, { status: 400 });
+    }
+
+    const authorization = await authorizeRestaurantRequest(req, restaurantId);
+    if (!authorization.ok) {
+      return NextResponse.json(
+        { error: authorization.error },
+        { status: authorization.status },
+      );
+    }
 
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) {
       return NextResponse.json(
-        { error: "OPENAI_API_KEY mancante" },
-        { status: 500 },
+        { error: "Previsioni non configurate" },
+        { status: 503 },
       );
     }
 
-    const last30 = history.slice(-30);
+    const historyQuery = await authorization.database
+      .from("analytics_daily_summary")
+      .select("date,total_guests,total_reservations,peak_guests,peak_hour")
+      .eq("restaurant_id", restaurantId)
+      .order("date", { ascending: false })
+      .limit(30);
+    if (historyQuery.error) {
+      console.error("analytics predictions history failed", {
+        code: historyQuery.error.code,
+      });
+      return NextResponse.json(
+        { error: "Storico non disponibile" },
+        { status: 502 },
+      );
+    }
+
+    const last30 = [...(historyQuery.data || [])].reverse();
 
     const prompt = `
 Sei un analista per un ristorante.
@@ -53,6 +82,14 @@ Rispondi in italiano, stile operativo, concreto.
       }),
     });
 
+    if (!res.ok) {
+      console.error("analytics predictions provider failed", { status: res.status });
+      return NextResponse.json(
+        { error: "Previsioni non disponibili" },
+        { status: 502 },
+      );
+    }
+
     const json = await res.json();
 
     const content =
@@ -61,6 +98,10 @@ Rispondi in italiano, stile operativo, concreto.
 
     return NextResponse.json({ text: content });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error("analytics predictions failed", { code: err?.code || "unknown" });
+    return NextResponse.json(
+      { error: "Previsioni non disponibili" },
+      { status: 500 },
+    );
   }
 }

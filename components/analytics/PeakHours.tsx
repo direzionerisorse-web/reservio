@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import type { ApexOptions } from "apexcharts";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
+import { dateInTimeZone } from "@/lib/reservations/core";
 
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
-);
 
 interface PeakSlot {
   time: string;
@@ -23,26 +20,29 @@ interface PeakHoursData {
   totalGuests: number;
 }
 
-function getTodayISO() {
-  return new Date().toISOString().split("T")[0];
-}
-
 export default function PeakHours() {
   const [data, setData] = useState<PeakHoursData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const restaurantId = useRestaurantStore((state: any) =>
+    (state?.restaurantId || state?.restaurant_id || state?.selectedRestaurantId || state?.selectedRestaurant?.id || null) as string | null,
+  );
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
+    setErrorMessage(null);
     try {
+      if (!restaurantId) throw new Error("Seleziona un ristorante");
       const { data, error } = await supabase
         .from("reservations")
         .select("time, pax, status, date")
-        .eq("date", getTodayISO())
-        .in("status", ["confirmed", "pending", "completed"]);
+        .eq("restaurant_id", restaurantId)
+        .eq("date", dateInTimeZone())
+        .in("status", ["confirmed", "pending", "arriving"]);
 
       if (error) {
         console.error("PeakHours error:", error.message);
-        setLoading(false);
+        setErrorMessage("Picchi orari non disponibili");
         return;
       }
 
@@ -65,22 +65,29 @@ export default function PeakHours() {
       setData({ slots, top3, totalGuests });
     } catch (e) {
       console.error("PeakHours unexpected:", e);
+      setErrorMessage(e instanceof Error ? e.message : "Picchi orari non disponibili");
     } finally {
       setLoading(false);
     }
-  };
+  }, [restaurantId]);
 
   useEffect(() => {
-    fetchData();
+    void fetchData();
+    if (!restaurantId) return;
 
     const ch = supabase
-      .channel("peak-hours-reservations")
+      .channel(`peak-hours-reservations:${restaurantId}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "reservations" },
+        {
+          event: "*",
+          schema: "public",
+          table: "reservations",
+          filter: `restaurant_id=eq.${restaurantId}`,
+        },
         (payload) => {
           const rec: any = payload.new || payload.old;
-          if (rec?.date === getTodayISO()) fetchData();
+          if (rec?.date === dateInTimeZone()) void fetchData();
         },
       )
       .subscribe();
@@ -88,13 +95,15 @@ export default function PeakHours() {
     return () => {
       supabase.removeChannel(ch);
     };
-  }, []);
+  }, [fetchData, restaurantId]);
 
   if (loading) {
     return (
       <p className="text-xs text-slate-400 mt-2">Caricamento picchi orari…</p>
     );
   }
+
+  if (errorMessage) return <p className="mt-2 text-xs text-red-300">{errorMessage}</p>;
 
   if (!data || !data.slots.length) {
     return <p className="text-xs text-slate-500 mt-2">Nessun dato per oggi.</p>;

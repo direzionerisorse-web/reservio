@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
+import {
+  isOperationalReservation,
+  normalizeReservationStatus,
+  reservationPax,
+} from "@/lib/reservations/core";
 
 type StatsBlock = {
   totalReservations: number;
@@ -13,6 +18,7 @@ type StatsBlock = {
   confirmed: number;
   pending: number;
   completed: number;
+  arriving: number;
 };
 
 type Stats = {
@@ -51,37 +57,29 @@ function emptyBlock(): StatsBlock {
     confirmed: 0,
     pending: 0,
     completed: 0,
+    arriving: 0,
   };
-}
-
-function normalizeStatus(
-  v: any,
-): "confirmed" | "pending" | "completed" | "other" {
-  const s = String(v || "")
-    .toLowerCase()
-    .trim();
-  if (s === "confirmed" || s === "confermata") return "confirmed";
-  if (s === "pending" || s === "in_attesa" || s === "attesa") return "pending";
-  if (s === "completed" || s === "completata") return "completed";
-  return "other";
 }
 
 function computeBlock(rows: any[], areaNameById: Record<string, string>) {
   const block = emptyBlock();
+  const operationalRows = rows.filter((row) =>
+    isOperationalReservation(row?.status),
+  );
 
-  block.totalReservations = rows.length;
-  block.totalGuests = rows.reduce((s, r) => s + (Number(r?.pax ?? 0) || 0), 0);
-  block.adults = rows.reduce(
+  block.totalReservations = operationalRows.length;
+  block.totalGuests = operationalRows.reduce((s, r) => s + reservationPax(r), 0);
+  block.adults = operationalRows.reduce(
     (s, r) => s + (Number(r?.guests_adults ?? 0) || 0),
     0,
   );
-  block.children = rows.reduce(
+  block.children = operationalRows.reduce(
     (s, r) => s + (Number(r?.guests_children ?? 0) || 0),
     0,
   );
 
   const areaSet = new Set<string>();
-  for (const r of rows) {
+  for (const r of operationalRows) {
     const aid = r?.area_id ? String(r.area_id) : "";
     const atxt = r?.area ? String(r.area) : "";
 
@@ -95,11 +93,12 @@ function computeBlock(rows: any[], areaNameById: Record<string, string>) {
   }
   block.uniqueAreas = areaSet.size;
 
-  for (const r of rows) {
-    const st = normalizeStatus(r?.status);
+  for (const r of operationalRows) {
+    const st = normalizeReservationStatus(r?.status);
     if (st === "confirmed") block.confirmed += 1;
     if (st === "pending") block.pending += 1;
     if (st === "completed") block.completed += 1;
+    if (st === "arriving") block.arriving += 1;
   }
 
   return block;
@@ -108,6 +107,7 @@ function computeBlock(rows: any[], areaNameById: Record<string, string>) {
 export default function AnalyticsStatsMini() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [areaNameById, setAreaNameById] = useState<Record<string, string>>({});
 
   const today = useMemo(() => isoDateLocal(new Date()), []);
@@ -129,6 +129,7 @@ export default function AnalyticsStatsMini() {
     const loadAreas = async () => {
       if (!restaurantId) {
         if (alive) setAreaNameById({});
+        if (alive) setErrorMessage("Seleziona un ristorante per caricare le analytics.");
         return;
       }
 
@@ -140,6 +141,7 @@ export default function AnalyticsStatsMini() {
       if (!alive) return;
       if (error) {
         setAreaNameById({});
+        setErrorMessage("Impossibile caricare le aree del ristorante.");
         return;
       }
 
@@ -158,7 +160,13 @@ export default function AnalyticsStatsMini() {
 
   const fetchStats = useCallback(async () => {
     setLoading(true);
+    setErrorMessage(null);
     try {
+      if (!restaurantId) {
+        setStats(null);
+        setErrorMessage("Seleziona un ristorante per caricare le analytics.");
+        return;
+      }
       // NB: unico fetch: oggi..+7, poi split in client
       let q = supabase
         .from("reservations")
@@ -173,6 +181,7 @@ export default function AnalyticsStatsMini() {
       const { data, error } = await q;
       if (error) {
         setStats(null);
+        setErrorMessage("Impossibile caricare le prenotazioni per le analytics.");
         return;
       }
 
@@ -192,6 +201,7 @@ export default function AnalyticsStatsMini() {
       setStats(out);
     } catch {
       setStats(null);
+      setErrorMessage("Errore inatteso durante il calcolo delle analytics.");
     } finally {
       setLoading(false);
     }
@@ -226,8 +236,8 @@ export default function AnalyticsStatsMini() {
 
   if (!stats) {
     return (
-      <div className="text-xs text-slate-500 uppercase">
-        Dati non disponibili
+      <div className="text-xs text-red-300">
+        {errorMessage || "Dati non disponibili"}
       </div>
     );
   }
@@ -281,8 +291,8 @@ export default function AnalyticsStatsMini() {
             cls="text-emerald-200 border-emerald-300/20 bg-emerald-500/10"
           />
           <MiniPill
-            label="Completate"
-            value={t.completed}
+            label="Arrivate"
+            value={t.arriving}
             cls="text-purple-200 border-purple-300/20 bg-purple-500/10"
           />
         </div>
@@ -327,8 +337,8 @@ export default function AnalyticsStatsMini() {
             cls="text-emerald-200 border-emerald-300/20 bg-emerald-500/10"
           />
           <MiniPill
-            label="Completate"
-            value={n.completed}
+            label="Arrivate"
+            value={n.arriving}
             cls="text-purple-200 border-purple-300/20 bg-purple-500/10"
           />
         </div>

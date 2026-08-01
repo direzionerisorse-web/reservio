@@ -3,6 +3,13 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import {
+  dateInTimeZone,
+  isOperationalReservation,
+  normalizeReservationStatus,
+  reservationPax,
+} from "@/lib/reservations/core";
+import { authorizeRestaurantRequest } from "@/lib/server/restaurant-request-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,33 +40,17 @@ function isLikelyUuid(v: string) {
 
 async function calculateLiveSnapshot(
   restaurantId: string,
+  sb: NonNullable<ReturnType<typeof supabaseAdmin>>,
 ): Promise<CockpitSnapshot> {
-  const sb = supabaseAdmin();
   const now = new Date();
-  const today = now.toISOString().split("T")[0];
-  const currentHour = now.getHours();
-
-  if (!sb) {
-    // fail-closed: in server route dobbiamo avere admin client disponibile
-    return {
-      restaurantId,
-      date: today,
-      hour: currentHour,
-      occupancyPercent: 0,
-      inHousePax: 0,
-      avgTimeOccupied: 0,
-      tablesFree: 0,
-      tablesOccupied: 0,
-      tablesBlocked: 0,
-      totalReservations: 0,
-      noShowCount: 0,
-      lateArrivalsCount: 0,
-      serviceQueueItems: 0,
-      serviceQueueCritical: 0,
-      posOpenTickets: 0,
-      posUnpaidAmount: 0,
-    };
-  }
+  const today = dateInTimeZone(now);
+  const currentHour = Number(
+    new Intl.DateTimeFormat("it-IT", {
+      timeZone: "Europe/Rome",
+      hour: "2-digit",
+      hour12: false,
+    }).format(now),
+  );
 
   try {
     // Leggi dati live in parallelo
@@ -70,7 +61,9 @@ async function calculateLiveSnapshot(
         .eq("restaurant_id", restaurantId),
       sb
         .from("reservations")
-        .select("id, pax, status")
+        .select(
+          "id,pax,guests_adults,guests_children,adults,children,status",
+        )
         .eq("restaurant_id", restaurantId)
         .eq("date", today),
       sb
@@ -82,6 +75,11 @@ async function calculateLiveSnapshot(
         .select("has_order, amount, paid")
         .eq("restaurant_id", restaurantId),
     ]);
+
+    const queryError = [tablesRes, reservationsRes, queueRes, posRes].find(
+      (result) => result.error,
+    )?.error;
+    if (queryError) throw queryError;
 
     // Elabora tabelle
     const tables = (tablesRes.data || []) as any[];
@@ -103,12 +101,18 @@ async function calculateLiveSnapshot(
     const totalTables = tables.length || 1;
 
     // Elabora prenotazioni
-    const reservations = (reservationsRes.data || []) as any[];
+    const allReservations = (reservationsRes.data || []) as any[];
+    const reservations = allReservations.filter((reservation) =>
+      isOperationalReservation(reservation.status),
+    );
     const totalReservations = reservations.length;
     const totalPax = reservations.reduce(
-      (s: number, r: any) => s + (r.pax || 0),
+      (s: number, r: any) => s + reservationPax(r),
       0,
     );
+    const noShowCount = allReservations.filter(
+      (reservation) => normalizeReservationStatus(reservation.status) === "no_show",
+    ).length;
 
     // Queue service
     const queue = (queueRes.data || []) as any[];
@@ -140,7 +144,7 @@ async function calculateLiveSnapshot(
       tablesOccupied,
       tablesBlocked,
       totalReservations,
-      noShowCount: 0,
+      noShowCount,
       lateArrivalsCount: 0,
       serviceQueueItems,
       serviceQueueCritical,
@@ -148,32 +152,18 @@ async function calculateLiveSnapshot(
       posUnpaidAmount,
     };
   } catch (err) {
-    console.error("calculateLiveSnapshot error:", err);
-    return {
-      restaurantId,
-      date: today,
-      hour: currentHour,
-      occupancyPercent: 0,
-      inHousePax: 0,
-      avgTimeOccupied: 0,
-      tablesFree: 0,
-      tablesOccupied: 0,
-      tablesBlocked: 0,
-      totalReservations: 0,
-      noShowCount: 0,
-      lateArrivalsCount: 0,
-      serviceQueueItems: 0,
-      serviceQueueCritical: 0,
-      posOpenTickets: 0,
-      posUnpaidAmount: 0,
-    };
+    console.error("calculateLiveSnapshot failed", {
+      code: (err as { code?: string })?.code || "unknown",
+    });
+    throw err;
   }
 }
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const restaurantId = searchParams.get("restaurantId");
+    const restaurantId =
+      searchParams.get("restaurant_id") || searchParams.get("restaurantId");
 
     if (!restaurantId) {
       return NextResponse.json(
@@ -189,8 +179,19 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const authorization = await authorizeRestaurantRequest(req, restaurantId);
+    if (!authorization.ok) {
+      return NextResponse.json(
+        { ok: false, error: authorization.error },
+        { status: authorization.status },
+      );
+    }
+
     // Calcola snapshot in real-time (SOLO OGGI)
-    const liveSnapshot = await calculateLiveSnapshot(restaurantId);
+    const liveSnapshot = await calculateLiveSnapshot(
+      restaurantId,
+      authorization.database,
+    );
 
     // no-store: snapshot “live”, non vogliamo cache di edge/browser
     return NextResponse.json(
@@ -203,9 +204,9 @@ export async function GET(req: NextRequest) {
       },
     );
   } catch (err: any) {
-    console.error("analytics/snapshot error:", err);
+    console.error("analytics/snapshot error", { code: err?.code || "unknown" });
     return NextResponse.json(
-      { ok: false, error: String(err?.message || err) },
+      { ok: false, error: "Snapshot non disponibile" },
       { status: 500 },
     );
   }

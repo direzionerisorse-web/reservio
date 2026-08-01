@@ -62,11 +62,6 @@ export async function ensureReservationQrAssets(args: {
   const traceId = randomUUID();
   const cacheBuster = traceId.slice(0, 8);
 
-  const desiredQrUrl = buildReservationQrUrl(reservationId);
-  if (!desiredQrUrl) {
-    return { qrUrl: null, qrImageUrl: null, qrImagePath: null };
-  }
-
   const currentQrUrl =
     typeof args.currentQrUrl === "string" && args.currentQrUrl.trim()
       ? args.currentQrUrl.trim()
@@ -75,6 +70,15 @@ export async function ensureReservationQrAssets(args: {
     typeof args.currentQrImageUrl === "string" && args.currentQrImageUrl.trim()
       ? args.currentQrImageUrl.trim()
       : null;
+
+  const desiredQrUrl = buildReservationQrUrl(reservationId);
+  if (!desiredQrUrl) {
+    return {
+      qrUrl: currentQrUrl,
+      qrImageUrl: currentQrImageUrl,
+      qrImagePath: null,
+    };
+  }
 
   // Se abbiamo già tutto, non rifacciamo upload.
   if (currentQrUrl && currentQrImageUrl) {
@@ -107,14 +111,17 @@ export async function ensureReservationQrAssets(args: {
     );
   }
 
-  // 3) Public URL (anche se upload fallisce, se bucket è public possiamo comunque costruire l'URL)
-  const { data: pub } = sb.storage.from(bucket).getPublicUrl(qrImagePath);
+  // 3) Pubblica l'URL solo quando il file è stato effettivamente caricato.
+  // In caso di errore conserva l'immagine precedente, se disponibile.
+  const { data: pub } = uploadErr
+    ? { data: null }
+    : sb.storage.from(bucket).getPublicUrl(qrImagePath);
   const basePublicUrl = (pub?.publicUrl as string | undefined) || null;
 
   // cache-buster solo per il consumo client (non cambia il path su storage)
   const qrImageUrl = basePublicUrl
     ? `${basePublicUrl}${basePublicUrl.includes("?") ? "&" : "?"}v=${cacheBuster}`
-    : null;
+    : currentQrImageUrl;
 
   // 4) Update reservation (solo se appartiene al ristorante)
   //    - scrivi qr_url sempre
@@ -148,6 +155,6 @@ export async function ensureReservationQrAssets(args: {
   return {
     qrUrl: desiredQrUrl,
     qrImageUrl,
-    qrImagePath,
+    qrImagePath: uploadErr ? null : qrImagePath,
   };
 }

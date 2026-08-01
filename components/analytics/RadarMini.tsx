@@ -3,15 +3,11 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import type { ApexOptions } from "apexcharts";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
+import { dateInTimeZone } from "@/lib/reservations/core";
 
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
-);
 
 interface RadarMiniProps {
   date?: string; // YYYY-MM-DD
@@ -20,11 +16,6 @@ interface RadarMiniProps {
 interface RadarData {
   labels: string[];
   values: number[];
-}
-
-function getTodayISO() {
-  const d = new Date();
-  return d.toISOString().split("T")[0];
 }
 
 function isUuidLike(v: string) {
@@ -39,8 +30,9 @@ export default function RadarMini({ date }: RadarMiniProps) {
     values: [],
   });
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const selectedDate = date || getTodayISO();
+  const selectedDate = date || dateInTimeZone();
 
   const restaurantId = useRestaurantStore((s: any) => {
     return (
@@ -54,7 +46,9 @@ export default function RadarMini({ date }: RadarMiniProps) {
 
   const fetchRadar = async () => {
     setLoading(true);
+    setErrorMessage(null);
     try {
+      if (!restaurantId) throw new Error("Seleziona un ristorante");
       // 1) Carico mappa aree (id -> name) per tradurre eventuali UUID
       const areaNameById: Record<string, string> = {};
       if (restaurantId) {
@@ -82,7 +76,7 @@ export default function RadarMini({ date }: RadarMiniProps) {
         .from("reservations")
         .select("area, area_id, pax, status, date, restaurant_id")
         .eq("date", selectedDate)
-        .in("status", ["confirmed", "pending", "completed"]);
+        .in("status", ["confirmed", "pending", "arriving"]);
 
       if (restaurantId) q = q.eq("restaurant_id", restaurantId);
 
@@ -90,7 +84,7 @@ export default function RadarMini({ date }: RadarMiniProps) {
 
       if (error) {
         console.error("Errore lettura reservations (radar):", error.message);
-        setLoading(false);
+        setErrorMessage("Radar aree non disponibile");
         return;
       }
 
@@ -139,6 +133,7 @@ export default function RadarMini({ date }: RadarMiniProps) {
       setRadarData({ labels, values });
     } catch (err) {
       console.error("Errore imprevisto radar:", err);
+      setErrorMessage(err instanceof Error ? err.message : "Radar aree non disponibile");
     } finally {
       setLoading(false);
     }
@@ -198,6 +193,9 @@ export default function RadarMini({ date }: RadarMiniProps) {
         Caricamento radar…
       </div>
     );
+
+  if (errorMessage)
+    return <div className="flex h-[260px] items-center justify-center text-xs text-red-300">{errorMessage}</div>;
 
   if (!radarData.labels.length)
     return (

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { runReservationPostInsert } from "@/lib/reservations/post-insert.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,8 @@ type SyncBody = {
   type?: string;
   source_id?: string;
   sourceId?: string;
+  source_ids?: unknown[];
+  sourceIds?: unknown[];
   action?: string;
   dryRun?: boolean;
   dry_run?: boolean;
@@ -27,6 +30,7 @@ type SyncBody = {
 const RESERVATION_TABLE = "prenotazioni";
 const EVENT_TABLE = "eventos";
 const SOURCE_NAME = "solstitium_import";
+const MAX_BATCH_SOURCE_IDS = 25;
 
 function jsonNoStore(body: unknown, status = 200) {
   return NextResponse.json(body, {
@@ -299,6 +303,9 @@ function mapReservationPayload(
   ].filter(Boolean);
 
   const status = action === "cancelled" ? "cancelled" : normalizeReservationStatus(pick(row, ["stato", "status"]));
+  const importedQrUrl = cleanText(pick(row, ["qr_url"]), 500);
+  const importedQrImageUrl = cleanText(pick(row, ["qr_image_url"]), 500);
+
   return {
     restaurant_id: restaurantId,
     date: normalizeDate(pick(row, ["data", "date", "data_prenotazione"])),
@@ -319,8 +326,8 @@ function mapReservationPayload(
     booking_mode: "service",
     notes: cleanText(notes.join(" | "), 1000) || null,
     special_requests: cleanText(pick(row, ["intolleranze", "variazioni_intolleranze"]), 500) || null,
-    qr_url: cleanText(pick(row, ["qr_url"]), 500) || null,
-    qr_image_url: cleanText(pick(row, ["qr_image_url"]), 500) || null,
+    ...(importedQrUrl ? { qr_url: importedQrUrl } : {}),
+    ...(importedQrImageUrl ? { qr_image_url: importedQrImageUrl } : {}),
     updated_at: new Date().toISOString(),
     meta: {
       imported_from: "solstitium",
@@ -416,7 +423,11 @@ async function syncReservation(
 
   if (!row && action === "cancelled" && existing) {
     if (!dryRun) {
-      await db.from("reservations").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", existing.id);
+      await db
+        .from("reservations")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("id", existing.id)
+        .eq("restaurant_id", restaurantId);
     }
     return { operation: "cancelled_existing", existing_id: existing.id, dryRun };
   }
@@ -440,13 +451,29 @@ async function syncReservation(
     };
   }
   if (target) {
-    const { error: updateError } = await db.from("reservations").update(payload).eq("id", target.id);
+    const { error: updateError } = await db
+      .from("reservations")
+      .update(payload)
+      .eq("id", target.id)
+      .eq("restaurant_id", restaurantId);
     if (updateError) throw new Error(`reservations update: ${updateError.message}`);
+    await runReservationPostInsert({
+      sb: db,
+      reservationId: target.id,
+      restaurantId,
+    });
     return { operation: fallback ? "linked_updated" : "updated", id: target.id };
   }
 
   const { data, error: insertError } = await db.from("reservations").insert(payload).select("id").single();
   if (insertError) throw new Error(`reservations insert: ${insertError.message}`);
+  if (data?.id) {
+    await runReservationPostInsert({
+      sb: db,
+      reservationId: String(data.id),
+      restaurantId,
+    });
+  }
   return { operation: "inserted", id: data?.id || null };
 }
 
@@ -462,7 +489,11 @@ async function syncEvent(
 
   if (!row && action === "cancelled" && existing) {
     if (!dryRun) {
-      await db.from("event_inquiries").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", existing.id);
+      await db
+        .from("event_inquiries")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("id", existing.id)
+        .eq("restaurant_id", restaurantId);
     }
     return { operation: "cancelled_existing", existing_id: existing.id, dryRun };
   }
@@ -474,7 +505,11 @@ async function syncEvent(
 
   if (dryRun) return { operation: existing ? "would_update" : "would_insert", existing_id: existing?.id || null, payload };
   if (existing) {
-    const { error: updateError } = await db.from("event_inquiries").update(payload).eq("id", existing.id);
+    const { error: updateError } = await db
+      .from("event_inquiries")
+      .update(payload)
+      .eq("id", existing.id)
+      .eq("restaurant_id", restaurantId);
     if (updateError) throw new Error(`event_inquiries update: ${updateError.message}`);
     return { operation: "updated", id: existing.id };
   }
@@ -506,9 +541,29 @@ function normalizeBody(body: SyncBody) {
   const row = body.record || body.old_record || body.oldRecord || null;
   const kind = (webhookKind || cleanText(body.kind || body.type, 40)) as SyncKind;
   const sourceId = cleanText(body.source_id || body.sourceId || row?.id, 120);
+  const rawSourceIds = body.source_ids ?? body.sourceIds;
+  const sourceIdsInvalid =
+    rawSourceIds !== undefined && !Array.isArray(rawSourceIds);
+  const sourceIdsTooMany =
+    Array.isArray(rawSourceIds) && rawSourceIds.length > MAX_BATCH_SOURCE_IDS;
+  const sourceIds = Array.from(
+    new Set(
+      (Array.isArray(rawSourceIds) ? rawSourceIds : [])
+        .map((value) => cleanText(value, 120))
+        .filter(Boolean),
+    ),
+  );
   const action = normalizeWebhookAction(body);
   const dryRun = body.dryRun === true || body.dry_run === true;
-  return { kind, sourceId, action, dryRun };
+  return {
+    kind,
+    sourceId,
+    sourceIds,
+    sourceIdsInvalid,
+    sourceIdsTooMany,
+    action,
+    dryRun,
+  };
 }
 
 export async function GET() {
@@ -538,20 +593,91 @@ export async function POST(req: NextRequest) {
 
   let body: SyncBody;
   try {
-    body = (await req.json()) as SyncBody;
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return jsonNoStore({ ok: false, error: "invalid_json_body" }, 400);
+    }
+    body = parsed as SyncBody;
   } catch {
     return jsonNoStore({ ok: false, error: "invalid_json" }, 400);
   }
 
-  const { kind, sourceId, action, dryRun } = normalizeBody(body);
+  const {
+    kind,
+    sourceId,
+    sourceIds,
+    sourceIdsInvalid,
+    sourceIdsTooMany,
+    action,
+    dryRun,
+  } = normalizeBody(body);
   if (kind !== "reservation" && kind !== "event") {
     return jsonNoStore({ ok: false, error: "invalid_kind" }, 400);
   }
-  if (!sourceId) {
+  if (sourceIdsInvalid) {
+    return jsonNoStore({ ok: false, error: "source_ids_must_be_array" }, 400);
+  }
+  if (sourceIdsTooMany) {
+    return jsonNoStore(
+      {
+        ok: false,
+        error: "source_ids_batch_too_large",
+        max_source_ids: MAX_BATCH_SOURCE_IDS,
+      },
+      413,
+    );
+  }
+  if (!sourceId && !sourceIds.length) {
     return jsonNoStore({ ok: false, error: "missing_source_id" }, 400);
   }
 
   try {
+    if (sourceIds.length) {
+      const results: Array<Record<string, unknown>> = [];
+      for (const id of sourceIds) {
+        try {
+          const result =
+            kind === "event"
+              ? await syncEvent(db, restaurantId, id, action, dryRun)
+              : await syncReservation(db, restaurantId, id, action, dryRun);
+          results.push({ source_id: id, ok: true, ...result });
+        } catch (error) {
+          results.push({
+            source_id: id,
+            ok: false,
+            operation: "failed",
+            error: error instanceof Error ? error.message : "sync_failed",
+          });
+        }
+      }
+
+      const count = (operations: string[]) =>
+        results.filter((result) => operations.includes(String(result.operation))).length;
+      const summary = {
+        inserted: count(["inserted", "would_insert"]),
+        already_present: count([
+          "updated",
+          "linked_updated",
+          "would_update",
+          "would_link_update",
+        ]),
+        skipped: count(["skipped", "blocked"]),
+        failed: results.filter((result) => result.ok === false).length,
+      };
+
+      return jsonNoStore(
+        {
+          ok: summary.failed === 0,
+          kind,
+          action,
+          dry_run: dryRun,
+          summary,
+          results,
+        },
+        summary.failed === 0 ? 200 : 207,
+      );
+    }
+
     const result =
       kind === "event"
         ? await syncEvent(db, restaurantId, sourceId, action, dryRun)

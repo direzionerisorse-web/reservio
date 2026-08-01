@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -14,12 +16,21 @@ export default function AreaBreakdownChart() {
   const [data, setData] = useState<AreaRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const restaurantId = useRestaurantStore((state: any) =>
+    (state?.restaurantId || state?.restaurant_id || state?.selectedRestaurantId || state?.selectedRestaurant?.id || null) as string | null,
+  );
 
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch("/api/analytics/areas-distribution", {
+        if (!restaurantId) throw new Error("Seleziona un ristorante");
+        const { data: auth } = await supabase.auth.getSession();
+        const token = auth.session?.access_token;
+        if (!token) throw new Error("Sessione scaduta");
+        const params = new URLSearchParams({ restaurant_id: restaurantId });
+        const res = await fetch(`/api/analytics/areas-distribution?${params}`, {
           cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
         });
         const json = await res.json();
 
@@ -36,7 +47,7 @@ export default function AreaBreakdownChart() {
     };
 
     load();
-  }, []);
+  }, [restaurantId]);
 
   if (loading) {
     return (

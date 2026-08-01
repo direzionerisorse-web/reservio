@@ -282,19 +282,17 @@ export default function LoginInner({
     }
   };
 
-  const getAccessToken = async () => {
-    const { data: sessData } = await supabase.auth.getSession();
-    return sessData?.session?.access_token || "";
-  };
-
   const continueInviteFlow = async (
     authUserId: string,
     authEmail: string | null,
+    accessToken: string,
   ) => {
-    const accessToken = await getAccessToken();
+    if (!accessToken) {
+      throw new Error("Authenticated session unavailable");
+    }
 
     setCookies({
-      authToken: accessToken || authUserId,
+      authToken: accessToken,
       role: "customer",
     });
 
@@ -312,9 +310,13 @@ export default function LoginInner({
     router.refresh();
   };
 
-  const afterAuth = async (authUserId: string, authEmail: string | null) => {
+  const afterAuth = async (
+    authUserId: string,
+    authEmail: string | null,
+    accessToken: string,
+  ) => {
     if (isInviteRedirect) {
-      await continueInviteFlow(authUserId, authEmail);
+      await continueInviteFlow(authUserId, authEmail, accessToken);
       return;
     }
 
@@ -334,10 +336,12 @@ export default function LoginInner({
 
       await setActiveRestaurant(authUserId, r.id);
 
-      const accessToken = await getAccessToken();
+      if (!accessToken) {
+        throw new Error("Authenticated session unavailable");
+      }
 
       setCookies({
-        authToken: accessToken || authUserId,
+        authToken: accessToken,
         role: appRole,
         restaurantId: r.id,
       });
@@ -383,6 +387,7 @@ export default function LoginInner({
       }
 
       let authUser: { id: string; email?: string | null } | null = null;
+      let authAccessToken = "";
 
       if (isLogin) {
         const { data, error: signErr } = await supabase.auth.signInWithPassword(
@@ -391,6 +396,7 @@ export default function LoginInner({
         if (signErr) throw signErr;
 
         authUser = data?.user ?? data?.session?.user ?? null;
+        authAccessToken = data?.session?.access_token || "";
       } else {
         const { data, error: signUpErr } = await supabase.auth.signUp({
           email,
@@ -399,6 +405,7 @@ export default function LoginInner({
         if (signUpErr) throw signUpErr;
 
         authUser = data?.user ?? data?.session?.user ?? null;
+        authAccessToken = data?.session?.access_token || "";
 
         if (!data?.session && !authUser?.id) {
           setError(t.signupCheckEmail);
@@ -410,13 +417,14 @@ export default function LoginInner({
         const { data: s } = await supabase.auth.getSession();
         const u = s?.session?.user;
         if (u?.id) authUser = { id: u.id, email: u.email };
+        authAccessToken = s?.session?.access_token || "";
       }
 
       if (!authUser?.id) {
         throw new Error("Auth user not available (no session/user returned)");
       }
 
-      await afterAuth(authUser.id, authUser.email || null);
+      await afterAuth(authUser.id, authUser.email || null, authAccessToken);
     } catch (err: any) {
       const msg = extractAuthErrorMessage(err);
       console.error("AUTH ERROR:", msg, err);

@@ -15,7 +15,7 @@ interface ScannedReservation {
   area?: string | null;
   table_number?: number | null;
   status?: string | null;
-  check_in_at?: string | null;
+  checked_in_at?: string | null;
   pax?: number | null;
   restaurant_id?: string | null;
 }
@@ -102,13 +102,13 @@ export default function QRScanner() {
 
   // -------- TIMER PERMANENZA --------
   useEffect(() => {
-    if (!reservation?.check_in_at) {
+    if (!reservation?.checked_in_at) {
       setElapsedSeconds(0);
       setOverstay(false);
       return;
     }
 
-    const start = new Date(reservation.check_in_at).getTime();
+    const start = new Date(reservation.checked_in_at).getTime();
 
     const updateElapsed = () => {
       const diff = Math.floor((Date.now() - start) / 1000);
@@ -119,7 +119,7 @@ export default function QRScanner() {
     updateElapsed();
     const interval = window.setInterval(updateElapsed, 1000);
     return () => window.clearInterval(interval);
-  }, [reservation?.check_in_at]);
+  }, [reservation?.checked_in_at]);
 
   // -------- WEB WORKER (creato una sola volta) --------
   useEffect(() => {
@@ -471,7 +471,7 @@ export default function QRScanner() {
               Permanenza al tavolo
             </p>
             <p className="text-lg font-mono font-bold text-slate-50">
-              {reservation?.check_in_at
+              {reservation?.checked_in_at
                 ? formatDuration(elapsedSeconds)
                 : "--:--:--"}
             </p>

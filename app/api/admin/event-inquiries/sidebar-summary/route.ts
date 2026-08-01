@@ -62,6 +62,9 @@ function extractBearerToken(req: NextRequest): string {
 }
 
 function readRestaurantId(req: NextRequest): string {
+  const byHeader = safeStr(req.headers.get("x-restaurant-id"), 80);
+  if (byHeader) return byHeader;
+
   const cookies = parseCookieHeader(req);
 
   const byCookie =
@@ -120,9 +123,9 @@ export async function GET(req: NextRequest) {
 
     const { data: membership, error: membershipErr } = await sb
       .from("restaurant_members")
-      .select("user_id,restaurant_id,role")
-      .eq("user_id", user.id)
+      .select("restaurant_id,role")
       .eq("restaurant_id", restaurantId)
+      .or(`auth_user_id.eq.${user.id},user_id.eq.${user.id}`)
       .limit(1)
       .maybeSingle();
 

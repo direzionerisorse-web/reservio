@@ -26,13 +26,16 @@ import { it } from "date-fns/locale";
 import { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
+import { normalizeReservationStatus } from "@/lib/reservations/core";
 
 type ReservationStatus =
   | "pending"
   | "confirmed"
   | "completed"
   | "cancelled"
-  | "waiting_list";
+  | "waiting_list"
+  | "arriving"
+  | "no_show";
 
 /** -----------------------------
  *  DB RAW: può contenere null
@@ -170,6 +173,8 @@ const slotTimes = Array.from({ length: 24 * 4 }, (_, i) => {
 const statusColor: Record<ReservationStatus, string> = {
   confirmed: "bg-green-600 text-white",
   pending: "bg-yellow-400 text-black",
+  arriving: "bg-orange-500 text-white",
+  no_show: "bg-gray-500 text-white",
   completed: "bg-blue-500 text-white",
   cancelled: "bg-red-500 text-white",
   waiting_list: "bg-orange-500 text-white",
@@ -269,6 +274,7 @@ function computePax(r: ReservationDB): number {
 function normalizeReservation(r: ReservationDB): ReservationUI {
   const adults = r.guests_adults ?? r.adults;
   const children = r.guests_children ?? r.children;
+  const normalizedStatus = normalizeReservationStatus(r.status);
 
   const areaKey = safeText(r.area_id ?? r.area);
 
@@ -288,7 +294,9 @@ function normalizeReservation(r: ReservationDB): ReservationUI {
         ? undefined
         : safeInt(children, 0),
     area: areaKey,
-    status: (r.status ?? "confirmed") as ReservationStatus,
+    status: normalizedStatus === "unknown"
+      ? "confirmed"
+      : normalizedStatus,
     special_requests: safeText(r.special_requests),
     notes: safeText(r.notes),
   };
@@ -318,7 +326,7 @@ function normalizePositiveInt(v: any): number | null {
 }
 
 function isOperationalReservationStatus(status: ReservationStatus): boolean {
-  return status === "confirmed" || status === "pending";
+  return status === "confirmed" || status === "pending" || status === "arriving";
 }
 
 function getCapacityTone(
