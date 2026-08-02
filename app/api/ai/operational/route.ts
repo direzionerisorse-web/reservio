@@ -25,6 +25,7 @@ type LiveNow = {
     reservations: number;
     occupiedTables?: number;
     totalTables?: number;
+    signal?: "alta" | "media" | "monitorare";
   }>;
 };
 
@@ -156,6 +157,12 @@ function safeLower(v: any) {
   return String(v || "").toLowerCase();
 }
 
+function isUuidLike(value: unknown): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    String(value || ""),
+  );
+}
+
 async function tryQuery<T>(
   primary: () => Promise<{ data: T[] | null; error: any }>,
 ): Promise<T[]> {
@@ -227,7 +234,7 @@ export async function GET(req: Request) {
         sb
           .from("reservations")
           .select(
-            "id,date,time,pax,adults,children,guests_adults,guests_children,status,area,notes,special_requests,restaurant_id",
+            "id,date,time,pax,adults,children,guests_adults,guests_children,status,area,area_id,notes,special_requests,restaurant_id",
           )
           .eq("date", today)
           .eq("restaurant_id", tenantId),
@@ -259,6 +266,21 @@ export async function GET(req: Request) {
       const st = safeLower(o.status);
       return st === "occupied" || st === "seated" || st === "busy";
     }).length;
+
+    const areaTableCounts = new Map<
+      string,
+      { total: number; occupied: number }
+    >();
+    for (const table of occupancy) {
+      const area = String(table.area_id || "").trim();
+      if (!area) continue;
+      const current = areaTableCounts.get(area) || { total: 0, occupied: 0 };
+      current.total += 1;
+      if (["occupied", "seated", "busy"].includes(safeLower(table.status))) {
+        current.occupied += 1;
+      }
+      areaTableCounts.set(area, current);
+    }
 
     // ---------
     // LIVE: waiting_list (con retry tenant)
@@ -330,24 +352,69 @@ export async function GET(req: Request) {
     // ---------
     // Hot areas (oggi) - solo da reservations (senza storico)
     // ---------
-    const areaMap = new Map<string, { guests: number; reservations: number }>();
+    const areaNameById = new Map<string, string>();
+    const areaConfigById = new Map<string, { maxTables: number }>();
+    const areaRows = await tryOptionalQuery<any>(
+      async () =>
+        sb
+          .from("restaurant_areas")
+          .select("id,name,max_tables,restaurant_id")
+          .eq("restaurant_id", tenantId),
+    );
+    for (const area of areaRows) {
+      const id = String(area.id || "").trim();
+      if (!id) continue;
+      const name = String(area.name || "").trim();
+      if (name) areaNameById.set(id, name);
+      const maxTables = Number(area.max_tables);
+      areaConfigById.set(id, {
+        maxTables: Number.isFinite(maxTables) && maxTables > 0 ? maxTables : 0,
+      });
+    }
+
+    const areaMap = new Map<
+      string,
+      {
+        guests: number;
+        reservations: number;
+        occupiedTables: number;
+        loadPercent: number;
+      }
+    >();
     for (const r of reservationsValid) {
-      const area = String(r.area || "N/A").trim() || "N/A";
-      const cur = areaMap.get(area) || { guests: 0, reservations: 0 };
+      const area = String(r.area_id || r.area || "N/A").trim() || "N/A";
+      const cur =
+        areaMap.get(area) || {
+          guests: 0,
+          reservations: 0,
+          occupiedTables: areaTableCounts.get(area)?.occupied || 0,
+          loadPercent: 0,
+        };
       cur.guests += getReservationGuests(r);
       cur.reservations += 1;
+      const maxTables =
+        areaConfigById.get(area)?.maxTables || areaTableCounts.get(area)?.total || 0;
+      const guestLoad = (cur.guests / DEFAULT_SLOT_CAPACITY) * 100;
+      const tableLoad = maxTables ? (cur.occupiedTables / maxTables) * 100 : 0;
+      cur.loadPercent = Math.max(guestLoad, tableLoad);
       areaMap.set(area, cur);
     }
 
     const hotAreas = Array.from(areaMap.entries())
       .map(([area, v]) => ({
-        area,
+        area: areaNameById.get(area) || (isUuidLike(area) ? "Area non configurata" : area),
         guests: v.guests,
         reservations: v.reservations,
-        loadPercent: Math.min(
-          100,
-          Math.round((v.guests / DEFAULT_SLOT_CAPACITY) * 100),
-        ), // euristica: capacity globale
+        loadPercent: Math.min(100, Math.round(v.loadPercent)),
+        occupiedTables: v.occupiedTables,
+        totalTables:
+          areaConfigById.get(area)?.maxTables || areaTableCounts.get(area)?.total || undefined,
+        signal:
+          v.loadPercent >= 80
+            ? ("alta" as const)
+            : v.loadPercent >= 50
+              ? ("media" as const)
+              : ("monitorare" as const),
       }))
       .sort((a, b) => b.loadPercent - a.loadPercent)
       .slice(0, 6);

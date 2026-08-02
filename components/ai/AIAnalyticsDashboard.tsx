@@ -48,6 +48,7 @@ type LiveNow = {
     reservations: number;
     occupiedTables?: number;
     totalTables?: number;
+    signal?: "alta" | "media" | "monitorare";
   }>;
 };
 
@@ -485,6 +486,16 @@ export default function AIAnalyticsDashboard() {
   const overload = forecast?.risk?.overloadRisk ?? null;
   const overloadPct = overload === null ? null : Math.round(overload * 100);
 
+  const areaSignalLabel = (signal: NonNullable<(typeof hotAreas)[number]["signal"]>) =>
+    signal === "alta" ? "Intervento" : signal === "media" ? "Presidio" : "Monitorare";
+
+  const areaSignalClass = (signal: NonNullable<(typeof hotAreas)[number]["signal"]>) =>
+    signal === "alta"
+      ? "border-rose-300/30 bg-rose-400/10 text-rose-100"
+      : signal === "media"
+        ? "border-amber-300/30 bg-amber-400/10 text-amber-100"
+        : "border-emerald-300/30 bg-emerald-400/10 text-emerald-100";
+
   const freshnessLabel = formatFreshnessLabel(lastOkAt);
   const stale = isStale(lastOkAt, staleAfterMs);
 
@@ -638,8 +649,11 @@ export default function AIAnalyticsDashboard() {
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border border-cyan-500/12 bg-slate-950/52 p-4">
             <div className="mb-2 text-xs font-semibold text-cyan-100/90">
-              Aree sotto pressione
+              Priorità operative per area
             </div>
+            <p className="mb-3 text-[11px] text-cyan-100/60">
+              Carico di oggi confrontato con i tavoli configurati per ogni area.
+            </p>
 
             {hotAreas.length === 0 ? (
               <p className="text-sm text-cyan-100/70">
@@ -647,18 +661,30 @@ export default function AIAnalyticsDashboard() {
               </p>
             ) : (
               <div className="space-y-2">
-                {hotAreas.map((a) => (
+                {hotAreas.map((a, index) => (
                   <div
-                    key={a.area}
-                    className="flex items-center justify-between rounded-xl border border-cyan-500/10 bg-slate-900/30 px-3 py-2"
+                    key={`${a.area}-${index}`}
+                    className="rounded-xl border border-cyan-500/10 bg-slate-900/30 px-3 py-2"
                   >
-                    <div className="min-w-0">
-                      <div className="truncate text-sm text-cyan-50">
-                        {a.area}
-                        <span className="ml-2 text-[11px] text-cyan-200/70">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-cyan-50">
+                          {a.area}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-cyan-200/70">
                           {a.guests} pax • {a.reservations} pren.
-                        </span>
+                          {a.totalTables
+                            ? ` • ${a.occupiedTables || 0}/${a.totalTables} tavoli`
+                            : ""}
+                        </div>
                       </div>
+                      <span
+                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${areaSignalClass(a.signal || "monitorare")}`}
+                      >
+                        {areaSignalLabel(a.signal || "monitorare")}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center gap-3">
                       <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-900/70">
                         <div
                           className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400"
@@ -667,9 +693,9 @@ export default function AIAnalyticsDashboard() {
                           }}
                         />
                       </div>
-                    </div>
-                    <div className="ml-3 text-xs font-semibold text-cyan-100">
-                      {clamp(a.loadPercent ?? 0, 0, 100)}%
+                      <div className="shrink-0 text-xs font-semibold text-cyan-100">
+                        {clamp(a.loadPercent ?? 0, 0, 100)}%
+                      </div>
                     </div>
                   </div>
                 ))}
