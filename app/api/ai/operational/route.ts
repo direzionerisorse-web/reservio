@@ -172,18 +172,10 @@ async function tryOptionalQuery<T>(
 
   // Learning tables are additive. A tenant that has not enabled that layer
   // must still receive the live operational snapshot.
-  if (
-    a.error?.code === "42P01" ||
-    a.error?.code === "42703" ||
-    a.error?.code === "PGRST205"
-  ) {
-    console.warn("AI operational optional learning data unavailable", {
-      code: a.error.code,
-    });
-    return [];
-  }
-
-  throw a.error;
+  console.warn("AI operational optional learning data unavailable", {
+    code: a.error?.code || "unknown",
+  });
+  return [];
 }
 
 export async function GET(req: Request) {
