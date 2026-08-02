@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/memory-daily",
       "schedule": "15 4 * * *"
+    },
+    {
+      "path": "/api/cron/analytics-daily",
+      "schedule": "10 3 * * *"
     }
   ]
 }

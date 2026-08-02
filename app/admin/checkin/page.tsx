@@ -9,6 +9,8 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
+import { dateInTimeZone, isOperationalReservation } from "@/lib/reservations/core";
 import QRScanner from "@/components/QRScanner";
 
 interface Reservation {
@@ -21,10 +23,6 @@ interface Reservation {
   checked_in_at?: string;
   pax?: number;
   status?: string;
-}
-
-function todayISO(): string {
-  return new Date().toISOString().split("T")[0];
 }
 
 /**
@@ -41,6 +39,7 @@ type ReservationDBRaw = {
   checked_in_at: string | null;
   pax: number | null;
   status: string | null;
+  restaurant_id: string | null;
 };
 
 function asStringOrEmpty(v: unknown): string {
@@ -69,15 +68,32 @@ function rowToReservation(raw: unknown): Reservation | null {
 }
 
 export default function CheckInPage() {
-  const [todayCheckins, setTodayCheckins] = useState<Reservation[]>([]);
+  const [todayReservations, setTodayReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [checkingInId, setCheckingInId] = useState<string | null>(null);
+
+  const restaurantId = useRestaurantStore((state: any) =>
+    (state?.restaurantId ||
+      state?.restaurant_id ||
+      state?.selectedRestaurantId ||
+      state?.selectedRestaurant?.id ||
+      null) as string | null,
+  );
 
   const aliveRef = useRef(true);
   const debounceTimerRef = useRef<number | null>(null);
   const inFlightRef = useRef<Promise<void> | null>(null);
 
-  const today = useMemo(() => todayISO(), []);
+  const today = useMemo(() => dateInTimeZone(), []);
+  const todayCheckins = useMemo(
+    () => todayReservations.filter((reservation) => reservation.checked_in_at),
+    [todayReservations],
+  );
+  const expectedArrivals = useMemo(
+    () => todayReservations.filter((reservation) => !reservation.checked_in_at),
+    [todayReservations],
+  );
   const checkinGuideLine =
     todayCheckins.length > 0
       ? `${todayCheckins.length} check-in registrati: controlla tavolo e area prima di accompagnare il cliente.`
@@ -91,14 +107,17 @@ export default function CheckInPage() {
       setError(null);
 
       try {
+        if (!restaurantId) {
+          throw new Error("Seleziona un ristorante per vedere gli arrivi di oggi.");
+        }
         const { data, error: queryError } = await supabase
           .from("reservations")
           .select(
-            "id, name, time, date, area, table_number, checked_in_at, pax, status"
+            "id, name, time, date, area, table_number, checked_in_at, pax, status, restaurant_id"
           )
+          .eq("restaurant_id", restaurantId)
           .eq("date", today)
-          .not("checked_in_at", "is", null)
-          .order("checked_in_at", { ascending: false });
+          .order("time", { ascending: true });
 
         if (queryError) throw queryError;
 
@@ -106,9 +125,10 @@ export default function CheckInPage() {
 
         const normalized: Reservation[] = rows
           .map(rowToReservation)
-          .filter((x): x is Reservation => Boolean(x));
+          .filter((x): x is Reservation => Boolean(x))
+          .filter((reservation) => isOperationalReservation(reservation.status));
 
-        if (aliveRef.current) setTodayCheckins(normalized);
+        if (aliveRef.current) setTodayReservations(normalized);
       } catch (err: unknown) {
         console.error("Errore caricamento check-in:", err);
         if (aliveRef.current) {
@@ -130,21 +150,53 @@ export default function CheckInPage() {
     return inFlightRef.current;
   };
 
+  const checkInReservation = async (reservationId: string) => {
+    setCheckingInId(reservationId);
+    setError(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Sessione scaduta. Effettua di nuovo il login.");
+
+      const response = await fetch("/api/checkin", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ reservationId }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.message || "Check-in non riuscito.");
+      }
+      await fetchTodayCheckins();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Check-in non riuscito.");
+    } finally {
+      setCheckingInId(null);
+    }
+  };
+
   useEffect(() => {
     aliveRef.current = true;
     void fetchTodayCheckins();
 
+    if (!restaurantId) return;
+
     const channel = supabase
-      .channel("checkin-realtime")
+      .channel(`checkin-realtime:${restaurantId}`)
       .on(
         "postgres_changes",
         {
           event: "*",
           schema: "public",
           table: "reservations",
-          filter: `date=eq.${today}`,
+          filter: `restaurant_id=eq.${restaurantId}`,
         },
-        () => {
+        (payload) => {
+          const changed = (payload.new || payload.old) as { date?: string };
+          if (changed?.date !== today) return;
           if (debounceTimerRef.current) {
             window.clearTimeout(debounceTimerRef.current);
           }
@@ -164,7 +216,7 @@ export default function CheckInPage() {
       supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [today]);
+  }, [today, restaurantId]);
 
   return (
     <div className="p-6 lg:p-10 space-y-10">
@@ -209,6 +261,35 @@ export default function CheckInPage() {
       </section>
 
       <QRScanner />
+
+      <section className="border border-white/10 rounded-2xl p-6 bg-gradient-to-br from-neutral-900 to-neutral-950">
+        <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold text-white">
+          <UsersRound className="h-5 w-5 text-secondary-400" />
+          Arrivi attesi oggi
+        </h2>
+        {!loading && expectedArrivals.length === 0 ? (
+          <p className="text-sm text-white/60">Nessun arrivo in attesa.</p>
+        ) : (
+          <div className="space-y-3">
+            {expectedArrivals.map((reservation) => (
+              <div key={reservation.id} className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/5 p-4">
+                <div>
+                  <p className="font-semibold text-white">{reservation.time} · {reservation.name}</p>
+                  <p className="text-xs text-white/60">{reservation.pax ?? 0} ospiti · {reservation.area || "Area non assegnata"}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void checkInReservation(reservation.id)}
+                  disabled={checkingInId === reservation.id}
+                  className="rounded-lg bg-green-500 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
+                >
+                  {checkingInId === reservation.id ? "Registro…" : "Segna arrivato"}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="border border-white/10 rounded-2xl p-6 bg-gradient-to-br from-neutral-900 to-neutral-950">
         <div className="flex items-center justify-between mb-6">

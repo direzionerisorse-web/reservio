@@ -41,6 +41,8 @@ export const viewport: Viewport = {
   themeColor: "#155E63",
 };
 
+const analyticsEnabled = process.env.NEXT_PUBLIC_VERCEL_ANALYTICS === "true";
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
@@ -50,7 +52,7 @@ export default function RootLayout({
         className={`${noraUiSans.variable} ${noraUiSerif.variable} bg-dark text-white`}
       >
         <AppShell>{children}</AppShell>
-        <Analytics />
+        {analyticsEnabled ? <Analytics /> : null}
       </body>
     </html>
   );

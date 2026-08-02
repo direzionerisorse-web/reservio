@@ -136,7 +136,7 @@ async function isRestaurantAdmin(sb: any, restaurantId: string, uid: string) {
  * - verifica membership (SaaS vera)
  * - opzionale: solo admin/owner
  * - se già check-in -> success=true, alreadyChecked=true
- * - altrimenti set checked_in_at timestamp (status rimane 'confirmed')
+ * - altrimenti set checked_in_at e stato operativo 'arriving'
  */
 export async function POST(req: Request) {
   try {
@@ -151,8 +151,15 @@ export async function POST(req: Request) {
     if (authRes) return authRes;
 
     const body = await req.json().catch(() => ({}) as any);
+    const explicitReservationId = String(body?.reservationId || "").trim();
     const qrData = String(body?.qrData || "").trim();
-    if (!qrData)
+    if (explicitReservationId && !isUuid(explicitReservationId)) {
+      return NextResponse.json(
+        { success: false, message: "reservationId non valido" },
+        { status: 400 },
+      );
+    }
+    if (!qrData && !explicitReservationId)
       return NextResponse.json(
         { success: false, message: "QR mancante o non valido" },
         { status: 400 },
@@ -160,7 +167,7 @@ export async function POST(req: Request) {
 
     let reservationId: string;
     try {
-      reservationId = parseReservationIdFromQR(qrData);
+      reservationId = explicitReservationId || parseReservationIdFromQR(qrData);
     } catch (e: any) {
       return NextResponse.json(
         { success: false, message: e?.message || "QR non valido" },
@@ -226,10 +233,10 @@ export async function POST(req: Request) {
       );
     }
 
-    if (resv.status === "cancelled") {
+    if (["cancelled", "completed", "no_show"].includes(resv.status)) {
       return NextResponse.json(
-        { success: false, message: "Prenotazione annullata" },
-        { status: 400 },
+        { success: false, message: "Prenotazione non modificabile" },
+        { status: 409 },
       );
     }
 
@@ -252,9 +259,11 @@ export async function POST(req: Request) {
       .from("reservations")
       .update({
         checked_in_at: nowIso,
-        // status rimane 'confirmed' - non lo tocchiamo
+        status: "arriving",
+        updated_at: nowIso,
       })
       .eq("id", reservationId)
+      .eq("restaurant_id", resv.restaurant_id)
       .select(
         "id, name, date, time, pax, area, table_number, status, checked_in_at, restaurant_id",
       )
@@ -262,7 +271,7 @@ export async function POST(req: Request) {
 
     if (updateErr) throw updateErr;
 
-    console.log("[POST /api/checkin] SUCCESS", {
+    console.info("[POST /api/checkin] SUCCESS", {
       reservation_id: reservationId,
       restaurant_id: resv.restaurant_id,
       user_id: user!.id,
@@ -276,12 +285,13 @@ export async function POST(req: Request) {
       reservation: updated,
     });
   } catch (err: any) {
-    console.error("[POST /api/checkin] ERROR:", err);
+    console.error("[POST /api/checkin] ERROR", {
+      code: err?.code || "unknown",
+    });
     return NextResponse.json(
       {
         success: false,
         message: "Errore server",
-        detail: err?.message || String(err),
       },
       { status: 500 },
     );

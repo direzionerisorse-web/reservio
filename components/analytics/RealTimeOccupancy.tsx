@@ -1,21 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
-);
+import { dateInTimeZone } from "@/lib/reservations/core";
 
 interface AreaData {
   area: string;
   total: number;
-}
-
-function getTodayISO() {
-  return new Date().toISOString().split("T")[0];
 }
 
 function isUuidLike(v: string) {
@@ -27,9 +19,10 @@ function isUuidLike(v: string) {
 export default function RealTimeOccupancy() {
   const [areas, setAreas] = useState<AreaData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [areaNameById, setAreaNameById] = useState<Record<string, string>>({});
 
-  const today = useMemo(() => getTodayISO(), []);
+  const today = useMemo(() => dateInTimeZone(), []);
 
   const restaurantId = useRestaurantStore((s: any) => {
     return (
@@ -85,12 +78,14 @@ export default function RealTimeOccupancy() {
   // 2) Fetch prenotazioni e aggrego per areaLabel (mai UUID)
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setErrorMessage(null);
     try {
+      if (!restaurantId) throw new Error("Seleziona un ristorante");
       let q = supabase
         .from("reservations")
         .select("area, area_id, pax, status, date, restaurant_id")
         .eq("date", today)
-        .in("status", ["confirmed", "pending", "completed"]);
+        .in("status", ["confirmed", "pending", "arriving"]);
 
       if (restaurantId) q = q.eq("restaurant_id", restaurantId);
 
@@ -102,6 +97,7 @@ export default function RealTimeOccupancy() {
           error.message,
         );
         setAreas([]);
+        setErrorMessage("Occupazione live non disponibile");
         return;
       }
 
@@ -136,6 +132,7 @@ export default function RealTimeOccupancy() {
     } catch (err) {
       console.error("RealTimeOccupancy: errore imprevisto:", err);
       setAreas([]);
+      setErrorMessage(err instanceof Error ? err.message : "Occupazione live non disponibile");
     } finally {
       setLoading(false);
     }
@@ -167,6 +164,8 @@ export default function RealTimeOccupancy() {
     return (
       <div className="text-xs text-slate-500 uppercase">Caricamento live…</div>
     );
+
+  if (errorMessage) return <div className="text-xs text-red-300">{errorMessage}</div>;
 
   return (
     <div className="space-y-2">

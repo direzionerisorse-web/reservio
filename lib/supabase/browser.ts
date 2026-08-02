@@ -117,11 +117,12 @@ export function supabaseBrowser(): SupabaseClient<Database> {
   }
 
   // Small in-memory cache to dedupe stormy auth endpoints (dev/HMR + multi-mount safe)
-  if (!g.__wpxFetchAuthCache) {
+  if (!g.__wpxFetchAuthCache || g.__wpxFetchAuthCache.version !== 2) {
     g.__wpxFetchAuthCache = {
+      version: 2,
       inflight: new Map<string, Promise<BufferedResponse>>(),
       cache: new Map<string, { at: number; buf: BufferedResponse }>(),
-      lastToken: null as string | null,
+      lastAuthorization: null as string | null,
     };
   }
 
@@ -134,9 +135,10 @@ export function supabaseBrowser(): SupabaseClient<Database> {
     };
   }
   const AUTH_CACHE: {
+    version: number;
     inflight: Map<string, Promise<BufferedResponse>>;
     cache: Map<string, { at: number; buf: BufferedResponse }>;
-    lastToken: string | null;
+    lastAuthorization: string | null;
   } = g.__wpxFetchAuthCache;
 
   const AUTH_TTL_MS = 15_000; // abbastanza lungo da spegnere raffiche, abbastanza corto da restare "fresh"
@@ -174,9 +176,14 @@ export function supabaseBrowser(): SupabaseClient<Database> {
 
     nextInit.headers = h;
 
-    // Se token cambia, invalida cache/inflight per evitare risposte “incrociate”
-    if (AUTH_CACHE.lastToken !== token) {
-      AUTH_CACHE.lastToken = token || null;
+    // La cache deve distinguere l'Authorization realmente inviata. Usare il
+    // solo cookie può riutilizzare un 401 anonimo per una richiesta Bearer.
+    const effectiveAuthorization = h.get("Authorization") || "";
+    const authIdentity = effectiveAuthorization || null;
+
+    // Se l'identità effettiva cambia, invalida cache/inflight.
+    if (AUTH_CACHE.lastAuthorization !== authIdentity) {
+      AUTH_CACHE.lastAuthorization = authIdentity;
       AUTH_CACHE.inflight.clear();
       AUTH_CACHE.cache.clear();
     }
@@ -201,7 +208,7 @@ export function supabaseBrowser(): SupabaseClient<Database> {
     }
 
     // Key includes method + url + auth token (token change must break cache)
-    const key = `${method}|${reqUrl}|t=${token || ""}`;
+    const key = `${method}|${reqUrl}|authorization=${effectiveAuthorization}`;
 
     // 1) fresh cache hit
     const cached = AUTH_CACHE.cache.get(key);
@@ -234,8 +241,11 @@ export function supabaseBrowser(): SupabaseClient<Database> {
           body: bodyBytes,
         };
 
-        // Cache (anche 401/403: aiuta comunque a spegnere storm in DEV)
-        AUTH_CACHE.cache.set(key, { at: Date.now(), buf });
+        // Gli errori auth non vanno mai memorizzati: una sessione appena
+        // sincronizzata deve poter ritentare immediatamente.
+        if (res.ok) {
+          AUTH_CACHE.cache.set(key, { at: Date.now(), buf });
+        }
 
         // cap size (simple eviction FIFO)
         if (AUTH_CACHE.cache.size > MAX_CACHE_ENTRIES) {

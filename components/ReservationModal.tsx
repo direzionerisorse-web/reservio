@@ -29,6 +29,7 @@ interface Area {
 type ReservationStatus =
   | "pending"
   | "confirmed"
+  | "arriving"
   | "completed"
   | "cancelled"
   | "waiting_list";
@@ -486,22 +487,6 @@ export default function ReservationModal({
     } as any;
   };
 
-  const verifyInsertedExists = async (payload: any) => {
-    if (!restaurantId) return null;
-    const { data, error } = await supabase
-      .from("reservations")
-      .select("*")
-      .eq("restaurant_id", restaurantId)
-      .eq("date", payload.date)
-      .eq("time", payload.time)
-      .eq("phone", payload.phone)
-      .order("created_at", { ascending: false })
-      .limit(1);
-
-    if (error) return null;
-    return (data && data[0]) || null;
-  };
-
   const saveReservation = async (status: ReservationStatus) => {
     try {
       if (!restaurantId) {
@@ -538,47 +523,22 @@ export default function ReservationModal({
 
         alert("✅ Prenotazione aggiornata!");
       } else {
-        let inserted: any = null;
+        const authHeaders = await getAuthHeaders();
+        const res = await fetch("/api/reservations/create", {
+          method: "POST",
+          headers: { "content-type": "application/json", ...authHeaders },
+          body: JSON.stringify({
+            ...payloadFull,
+            pax,
+            send_whatsapp: status === "confirmed",
+          }),
+        });
 
-        const ins1 = await supabase
-          .from("reservations")
-          .insert(payloadFull)
-          .select("*")
-          .maybeSingle();
-        if (!ins1.error) inserted = ins1.data;
-        else {
-          const ins2 = await supabase
-            .from("reservations")
-            .insert(payloadMin)
-            .select("*")
-            .maybeSingle();
-          if (!ins2.error) inserted = ins2.data;
-        }
-
-        if (!inserted) {
-          const authHeaders = await getAuthHeaders();
-          const res = await fetch("/api/reservations/create", {
-            method: "POST",
-            headers: { "content-type": "application/json", ...authHeaders },
-            body: JSON.stringify({
-              ...payloadMin,
-              pax,
-              send_whatsapp: status === "confirmed",
-            }),
-          });
-
-          const json = await res.json().catch(() => ({}));
-          if (!res.ok || !json?.ok)
-            throw new Error(
-              json?.error || "Errore creazione prenotazione (API)",
-            );
-
-          inserted = await verifyInsertedExists({ ...payloadMin, pax });
-          if (!inserted) {
-            throw new Error(
-              "La API ha risposto OK ma non trovo la riga in DB. Verifica /api/reservations/create, tenant e RLS.",
-            );
-          }
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json?.ok || !json?.reservation?.id) {
+          throw new Error(
+            json?.error || "Errore creazione prenotazione (API)",
+          );
         }
 
         const statusMsg: Record<string, string> = {
@@ -990,6 +950,9 @@ export default function ReservationModal({
                 </option>
                 <option value="confirmed" className="bg-neutral-950 text-white">
                   Confermata
+                </option>
+                <option value="arriving" className="bg-neutral-950 text-white">
+                  Arrivata
                 </option>
                 <option value="completed" className="bg-neutral-950 text-white">
                   Completata

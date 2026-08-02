@@ -11,6 +11,7 @@ import type { Database } from "@/lib/supabase/database.types";
 type ReservationStatus =
   | "confirmed"
   | "pending"
+  | "arriving"
   | "completed"
   | "cancelled"
   | "waiting_list";
@@ -48,6 +49,7 @@ function toReservationStatus(v: unknown): ReservationStatus {
   if (
     s === "confirmed" ||
     s === "pending" ||
+    s === "arriving" ||
     s === "completed" ||
     s === "cancelled" ||
     s === "waiting_list"
@@ -108,6 +110,7 @@ function toReservationUI(r: ReservationRow): Reservation {
 const statusLabels: Record<ReservationStatus, string> = {
   confirmed: "Confermata",
   pending: "In Attesa",
+  arriving: "Arrivata",
   completed: "Completata",
   cancelled: "Annullata",
   waiting_list: "Lista Attesa",
@@ -129,6 +132,12 @@ const statusStyles: Record<
     badge: "bg-amber-500/20 text-amber-200 border border-amber-500/30",
     text: "text-amber-200",
     border: "border-amber-500/20",
+  },
+  arriving: {
+    bg: "from-cyan-900/40 to-cyan-950/60",
+    badge: "bg-cyan-500/20 text-cyan-200 border border-cyan-500/30",
+    text: "text-cyan-200",
+    border: "border-cyan-500/20",
   },
   completed: {
     bg: "from-cyan-900/40 to-cyan-950/60",

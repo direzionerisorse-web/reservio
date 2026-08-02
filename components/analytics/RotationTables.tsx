@@ -3,15 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { ApexOptions } from "apexcharts";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
+import { dateInTimeZone } from "@/lib/reservations/core";
 
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
-);
 
 interface RotationData {
   avgDuration: number;
@@ -29,8 +25,9 @@ function diffMinutes(a: Date, b: Date) {
 export default function RotationTables() {
   const [data, setData] = useState<RotationData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const today = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const today = useMemo(() => dateInTimeZone(), []);
 
   const restaurantId = useRestaurantStore((s: any) => {
     return (
@@ -44,14 +41,16 @@ export default function RotationTables() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setErrorMessage(null);
     try {
+      if (!restaurantId) throw new Error("Seleziona un ristorante");
       let q = supabase
         .from("reservations")
         .select(
           "table_number, pax, check_in_at, check_out_at, date, status, restaurant_id",
         )
         .eq("date", today)
-        .in("status", ["confirmed", "pending", "completed"]);
+        .in("status", ["confirmed", "pending", "arriving"]);
 
       if (restaurantId) q = q.eq("restaurant_id", restaurantId);
 
@@ -60,6 +59,7 @@ export default function RotationTables() {
       if (error) {
         console.error("RotationTables error:", error.message);
         setData(null);
+        setErrorMessage("Rotazione tavoli non disponibile");
         return;
       }
 
@@ -126,6 +126,7 @@ export default function RotationTables() {
     } catch (e) {
       console.error("RotationTables unexpected:", e);
       setData(null);
+      setErrorMessage(e instanceof Error ? e.message : "Rotazione tavoli non disponibile");
     } finally {
       setLoading(false);
     }
@@ -157,13 +158,13 @@ export default function RotationTables() {
     return (
       <p className="text-xs text-slate-400 mt-2">Calcolo rotazione tavoli…</p>
     );
+  if (errorMessage) return <p className="mt-2 text-xs text-red-300">{errorMessage}</p>;
   if (!data)
     return (
       <p className="text-xs text-slate-500 mt-2">
         Nessun dato di rotazione per oggi.
       </p>
     );
-
   const options: ApexOptions = {
     chart: {
       type: "radialBar",

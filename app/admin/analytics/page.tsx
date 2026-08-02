@@ -9,6 +9,9 @@ import RadarMini from "@/components/analytics/RadarMini";
 import HeatmapMini from "@/components/analytics/Heatmap24hModern";
 import RunAnalyticsButton from "@/components/RunAnalyticsButton";
 import DocsSyncButton from "@/components/DocsSyncButton";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
+import { dateInTimeZone } from "@/lib/reservations/core";
 
 // nuovi componenti insights PRO
 import PeakHours from "@/components/analytics/PeakHours";
@@ -28,6 +31,10 @@ interface PrintableSections {
 
 export default function AnalyticsPage() {
   const [globalLoad, setGlobalLoad] = useState(0);
+  const [globalLoadError, setGlobalLoadError] = useState<string | null>(null);
+  const restaurantId = useRestaurantStore((state: any) =>
+    (state?.restaurantId || state?.restaurant_id || state?.selectedRestaurantId || state?.selectedRestaurant?.id || null) as string | null,
+  );
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [printLayout, setPrintLayout] = useState<PrintLayout>("normal");
 
@@ -54,20 +61,30 @@ export default function AnalyticsPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const r = await fetch("/api/analytics/global-status", {
-          cache: "no-store",
+        if (!restaurantId) throw new Error("Seleziona un ristorante.");
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) throw new Error("Sessione scaduta.");
+        const params = new URLSearchParams({
+          restaurant_id: restaurantId,
+          date: dateInTimeZone(),
         });
-        if (!r.ok) return;
-        const d = await r.json();
+        const r = await fetch(`/api/analytics/global-status?${params}`, {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const d = await r.json().catch(() => null);
+        if (!r.ok || !d?.ok) throw new Error(d?.error || "Carico globale non disponibile.");
         setGlobalLoad(d.globalLoad ?? 0);
-      } catch {
-        // se l'API non esiste ancora, nessun blocco della pagina
+        setGlobalLoadError(null);
+      } catch (error) {
+        setGlobalLoadError(error instanceof Error ? error.message : "Carico globale non disponibile.");
       }
     };
     load();
     const t = setInterval(load, 15000);
     return () => clearInterval(t);
-  }, []);
+  }, [restaurantId]);
 
   // ===========================
   // GESTIONE CHECKBOX / RADIO
@@ -220,6 +237,7 @@ export default function AnalyticsPage() {
                 <span className="text-3xl font-bold text-teal-300">
                   {globalLoad}%
                 </span>
+                {globalLoadError && <p className="mt-2 text-xs text-red-300">{globalLoadError}</p>}
                 <p className="text-[11px] text-slate-500 mt-1">
                   Basato su prenotazioni attive e capacità configurata.
                 </p>

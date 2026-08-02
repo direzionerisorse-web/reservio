@@ -18,6 +18,7 @@ import {
 type ReservationStatus =
   | "confirmed"
   | "pending"
+  | "arriving"
   | "completed"
   | "cancelled"
   | "waiting_list";
@@ -56,6 +57,11 @@ const statusMap: Record<
     label: "In Attesa",
     pill: "bg-amber-500/12 border-amber-500/22 text-amber-200",
     dot: "bg-amber-400",
+  },
+  arriving: {
+    label: "Arrivata",
+    pill: "bg-cyan-500/12 border-cyan-500/22 text-cyan-200",
+    dot: "bg-cyan-400",
   },
   completed: {
     label: "Completata",

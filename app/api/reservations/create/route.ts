@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { normalizeReservationDate } from "@/lib/reservations/core";
+import { runReservationPostInsert } from "@/lib/reservations/post-insert.server";
 
 export const dynamic = "force-dynamic";
 
@@ -27,31 +29,6 @@ function normalizeTime(v: any): string | null {
   // basic check
   if (!/^\d{2}:\d{2}$/.test(t)) return null;
   return t;
-}
-
-function normalizeDate(v: any): string | null {
-  const s = asString(v);
-  if (!s) return null;
-
-  // ISO: YYYY-MM-DD
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-
-  // IT: DD/MM/YYYY -> YYYY-MM-DD
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) {
-    const [dd, mm, yyyy] = s.split("/");
-    return `${yyyy}-${mm}-${dd}`;
-  }
-
-  // fallback: prova a parse (evito disastri, ma almeno non butto tutto)
-  const d = new Date(s);
-  if (!isNaN(d.getTime())) {
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd}`;
-  }
-
-  return null;
 }
 
 function normalizeLookupText(input: unknown): string {
@@ -202,7 +179,7 @@ async function resolveAreaForRestaurant(args: {
     return {
       ok: false,
       code: "areas_unavailable",
-      message: error.message || "Errore caricamento aree del ristorante",
+      message: "Errore caricamento aree del ristorante",
     };
   }
 
@@ -322,6 +299,7 @@ async function resolveAreaForRestaurant(args: {
 const ALLOWED_STATUS = new Set([
   "pending",
   "confirmed",
+  "arriving",
   "completed",
   "cancelled",
   "waiting_list",
@@ -360,7 +338,7 @@ export async function POST(req: Request) {
     const name = asString(body.name);
     const phoneRaw = asString(body.phone);
     const phone = phoneRaw ? normPhone(phoneRaw) : null;
-    const date = normalizeDate(body.date);
+    const date = normalizeReservationDate(body.date);
     const time = normalizeTime(body.time);
 
     const email = asString(body.email);
@@ -409,20 +387,21 @@ export async function POST(req: Request) {
       }
     }
 
-    // ✅ tenant safety: membership (se tabella esiste)
-    try {
-      const mem = await sb
-        .from("restaurant_members")
-        .select("role")
-        .eq("auth_user_id", authUserId)
-        .eq("restaurant_id", restaurant_id)
-        .maybeSingle();
+    const membership = await sb
+      .from("restaurant_members")
+      .select("role")
+      .eq("restaurant_id", restaurant_id)
+      .or(`auth_user_id.eq.${authUserId},user_id.eq.${authUserId}`)
+      .maybeSingle();
 
-      if (!mem.error && !mem.data) {
-        return jsonError("Forbidden: no membership for this restaurant", 403);
-      }
-    } catch {
-      // se tabella non esiste/non accessibile, non blocco
+    if (membership.error) {
+      console.error("POST /api/reservations/create membership lookup failed", {
+        code: membership.error.code,
+      });
+      return jsonError("Impossibile verificare l'accesso al ristorante", 500);
+    }
+    if (!membership.data) {
+      return jsonError("Forbidden: no membership for this restaurant", 403);
     }
 
     let resolvedAreaId: string | null = null;
@@ -437,7 +416,7 @@ export async function POST(req: Request) {
         areaInput,
       });
 
-      if (!areaResolved.ok) {
+      if (areaResolved.ok === false) {
         return jsonError(areaResolved.message, 400, {
           code: areaResolved.code,
           availableAreas: areaResolved.availableAreas ?? [],
@@ -487,8 +466,24 @@ export async function POST(req: Request) {
       .single();
 
     if (insErr) {
-      return jsonError(insErr.message || "Errore insert reservations", 500, {
-        code: insErr.code,
+      console.error("POST /api/reservations/create insert failed", {
+        code: insErr.code || "unknown",
+      });
+      return jsonError("Errore creazione prenotazione", 500);
+    }
+
+    const postInsert = await runReservationPostInsert({
+      sb,
+      reservationId: String(created.id),
+      restaurantId: restaurant_id,
+      sendWhatsApp: body.send_whatsapp === true,
+    });
+
+    if (!postInsert.ok) {
+      console.warn("POST /api/reservations/create post-insert incomplete", {
+        reservation_id: created.id,
+        restaurant_id,
+        error: postInsert.error || "unknown",
       });
     }
 
@@ -496,23 +491,17 @@ export async function POST(req: Request) {
       {
         ok: true,
         reservation: created,
-        debug: {
-          restaurant_id,
-          authUserId,
-          date,
-          time,
-          status,
-          pax,
-          area_input: areaInput,
-          area_resolved_id: resolvedAreaId,
-          area_resolved_name: resolvedAreaName,
-          area_matched_by: areaMatchedBy,
+        post_insert: {
+          ok: postInsert.ok,
+          qr_ready: postInsert.qrReady,
         },
       },
       { status: 200 },
     );
   } catch (err: any) {
-    console.error("POST /api/reservations/create error:", err);
-    return jsonError(err?.message || "Server error", 500);
+    console.error("POST /api/reservations/create failed", {
+      code: err?.code || "unknown",
+    });
+    return jsonError("Errore creazione prenotazione", 500);
   }
 }

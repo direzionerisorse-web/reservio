@@ -386,14 +386,18 @@ export default function AdminSidebar() {
     const directorController = new AbortController();
     const eventsController = new AbortController();
 
-    async function loadDirectorBadge() {
+    async function loadDirectorBadge(accessToken: string, restaurantId: string) {
       try {
         const res = await fetch(DIRECTOR_BADGE_ENDPOINT, {
           method: "GET",
           credentials: "include",
           cache: "no-store",
           signal: directorController.signal,
-          headers: { "x-client": "admin-sidebar" },
+          headers: {
+            "x-client": "admin-sidebar",
+            Authorization: `Bearer ${accessToken}`,
+            ...(restaurantId ? { "x-restaurant-id": restaurantId } : {}),
+          },
         });
 
         if (!alive) return;
@@ -428,19 +432,8 @@ export default function AdminSidebar() {
       }
     }
 
-    async function loadEventsBadge() {
+    async function loadEventsBadge(accessToken: string, restaurantId: string) {
       try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        const accessToken = session?.access_token;
-
-        if (!accessToken) {
-          if (alive) setEventsBadge(null);
-          return;
-        }
-
         const res = await fetch(EVENTS_BADGE_ENDPOINT, {
           method: "GET",
           credentials: "include",
@@ -449,6 +442,7 @@ export default function AdminSidebar() {
           headers: {
             "x-client": "admin-sidebar",
             Authorization: `Bearer ${accessToken}`,
+            ...(restaurantId ? { "x-restaurant-id": restaurantId } : {}),
           },
         });
 
@@ -497,7 +491,80 @@ export default function AdminSidebar() {
     }
 
     async function loadAllBadges() {
-      await Promise.allSettled([loadDirectorBadge(), loadEventsBadge()]);
+      try {
+        const cookieMap = Object.fromEntries(
+          document.cookie
+            .split(";")
+            .map((part) => {
+              const value = part.trim();
+              const separator = value.indexOf("=");
+              return separator < 0
+                ? [value, ""]
+                : [value.slice(0, separator), value.slice(separator + 1)];
+            })
+            .filter(([key]) => Boolean(key)),
+        );
+        let cookieToken = "";
+        try {
+          cookieToken = decodeURIComponent(cookieMap["auth-token"] || "");
+        } catch {
+          cookieToken = "";
+        }
+        const tokenLooksLikeJwt = cookieToken.split(".").length === 3;
+        let cookieTokenIsFresh = false;
+        if (tokenLooksLikeJwt) {
+          try {
+            const encodedPayload = cookieToken.split(".")[1] || "";
+            const normalizedPayload = encodedPayload
+              .replace(/-/g, "+")
+              .replace(/_/g, "/");
+            const paddedPayload = normalizedPayload.padEnd(
+              normalizedPayload.length + ((4 - (normalizedPayload.length % 4)) % 4),
+              "=",
+            );
+            const payload = JSON.parse(atob(paddedPayload));
+            cookieTokenIsFresh =
+              Number.isFinite(Number(payload?.exp)) &&
+              Number(payload.exp) * 1000 > Date.now() + 30_000;
+          } catch {
+            cookieTokenIsFresh = false;
+          }
+        }
+
+        let accessToken = cookieTokenIsFresh ? cookieToken : "";
+        if (!accessToken) {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          accessToken = session?.access_token || "";
+        }
+
+        if (!alive) return;
+
+        if (!accessToken) {
+          setDirectorBadge(null);
+          setEventsBadge(null);
+          return;
+        }
+
+        let restaurantId = "";
+        try {
+          restaurantId = decodeURIComponent(
+            cookieMap["active-restaurant-id"] || cookieMap.restaurant_id || "",
+          );
+        } catch {
+          restaurantId = "";
+        }
+
+        await Promise.allSettled([
+          loadDirectorBadge(accessToken, restaurantId),
+          loadEventsBadge(accessToken, restaurantId),
+        ]);
+      } catch {
+        if (!alive) return;
+        setDirectorBadge(null);
+        setEventsBadge(null);
+      }
     }
 
     loadAllBadges();

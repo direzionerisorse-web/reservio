@@ -2,6 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
+import { dateInTimeZone } from "@/lib/reservations/core";
 
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -10,16 +13,24 @@ export default function TrendWeek() {
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const restaurantId = useRestaurantStore((state: any) =>
+    (state?.restaurantId || state?.restaurant_id || state?.selectedRestaurantId || state?.selectedRestaurant?.id || null) as string | null,
+  );
 
   useEffect(() => {
     const load = async () => {
       try {
-        const r = await fetch("/api/analytics/trend-week", {
+        if (!restaurantId) throw new Error("Seleziona un ristorante");
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) throw new Error("Sessione scaduta");
+        const params = new URLSearchParams({ restaurant_id: restaurantId, to: dateInTimeZone() });
+        const r = await fetch(`/api/analytics/trend-week?${params}`, {
           cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
         });
-        if (!r.ok) throw new Error("Errore API");
-
         const d = await r.json();
+        if (!r.ok) throw new Error(d?.error || "Trend non disponibile");
 
         setSeries([
           {
@@ -37,7 +48,7 @@ export default function TrendWeek() {
     };
 
     load();
-  }, []);
+  }, [restaurantId]);
 
   if (loading) {
     return (

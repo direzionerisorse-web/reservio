@@ -150,7 +150,11 @@ function SelectRestaurantInner() {
       const appRole = mapRoleToAppRole(r.role);
       const ttl = 7 * 24 * 60 * 60;
 
-      setCookie("auth-token", u.id, ttl); // Nota: qui è solo “segnaposto”, l’autentico auth è Supabase session
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token || "";
+      if (!accessToken) throw new Error("No authenticated session");
+
+      setCookie("auth-token", accessToken, ttl);
       setCookie("user-role", appRole, ttl);
       setCookie("active-restaurant-id", r.id, ttl);
 

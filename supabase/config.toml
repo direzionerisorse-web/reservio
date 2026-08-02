@@ -1,6 +1,6 @@
 [functions.generate_daily_analytics]
-enabled = true
-verify_jwt = false
+enabled = false
+verify_jwt = true
 import_map = "./functions/generate_daily_analytics/deno.json"
 entrypoint = "./functions/generate_daily_analytics/index.ts"
 

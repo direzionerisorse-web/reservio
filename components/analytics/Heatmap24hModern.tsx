@@ -3,15 +3,11 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import type { ApexOptions } from "apexcharts";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
+import { dateInTimeZone } from "@/lib/reservations/core";
 
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
-);
 
 interface Heatmap24hModernProps {
   date?: string;
@@ -31,10 +27,6 @@ const HOURS = Array.from({ length: 24 }).map(
   (_, i) => `${String(i).padStart(2, "0")}:00`,
 );
 
-function getTodayISO() {
-  return new Date().toISOString().split("T")[0];
-}
-
 function isUuidLike(v: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     v,
@@ -44,8 +36,9 @@ function isUuidLike(v: string) {
 export default function Heatmap24hModern({ date }: Heatmap24hModernProps) {
   const [series, setSeries] = useState<HeatmapSeries[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const selectedDate = date || getTodayISO();
+  const selectedDate = date || dateInTimeZone();
 
   const restaurantId = useRestaurantStore((s: any) => {
     return (
@@ -59,7 +52,9 @@ export default function Heatmap24hModern({ date }: Heatmap24hModernProps) {
 
   const fetchData = async () => {
     setLoading(true);
+    setErrorMessage(null);
     try {
+      if (!restaurantId) throw new Error("Seleziona un ristorante");
       // 1) mappa aree
       const areaNameById: Record<string, string> = {};
       if (restaurantId) {
@@ -84,7 +79,7 @@ export default function Heatmap24hModern({ date }: Heatmap24hModernProps) {
         .from("reservations")
         .select("area, area_id, pax, time, status, date, restaurant_id")
         .eq("date", selectedDate)
-        .in("status", ["confirmed", "pending", "completed"]);
+        .in("status", ["confirmed", "pending", "arriving"]);
 
       if (restaurantId) q = q.eq("restaurant_id", restaurantId);
 
@@ -92,7 +87,7 @@ export default function Heatmap24hModern({ date }: Heatmap24hModernProps) {
 
       if (error) {
         console.error("Errore lettura reservations (heatmap):", error.message);
-        setLoading(false);
+        setErrorMessage("Heatmap aree non disponibile");
         return;
       }
 
@@ -144,6 +139,7 @@ export default function Heatmap24hModern({ date }: Heatmap24hModernProps) {
       setSeries(finalSeries);
     } catch (e) {
       console.error("Errore imprevisto heatmap:", e);
+      setErrorMessage(e instanceof Error ? e.message : "Heatmap aree non disponibile");
     } finally {
       setLoading(false);
     }
@@ -207,6 +203,9 @@ export default function Heatmap24hModern({ date }: Heatmap24hModernProps) {
         Caricamento heatmap…
       </div>
     );
+
+  if (errorMessage)
+    return <div className="h-[260px] flex items-center justify-center text-xs text-red-300">{errorMessage}</div>;
 
   if (!series.length)
     return (

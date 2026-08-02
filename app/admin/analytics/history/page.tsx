@@ -5,6 +5,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import AreaBreakdownChart from "@/components/analytics/history/AreaBreakdownChart";
 import { useRestaurantStore } from "@/lib/store";
+import { supabase } from "@/lib/supabaseClient";
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -60,10 +61,14 @@ export default function HistoryPage() {
           return;
         }
 
-        const res = await fetch(`/api/analytics/history`, {
+        const { data: auth } = await supabase.auth.getSession();
+        const token = auth.session?.access_token;
+        if (!token) throw new Error("Sessione scaduta");
+        const params = new URLSearchParams({ restaurant_id: restaurantId });
+        const res = await fetch(`/api/analytics/history?${params}`, {
           cache: "no-store",
           headers: {
-            "x-tenant-id": restaurantId,
+            Authorization: `Bearer ${token}`,
           },
         });
 
@@ -188,10 +193,18 @@ export default function HistoryPage() {
     setAiText(null);
 
     try {
+      if (!restaurantId) throw new Error("Ristorante richiesto");
+      const { data: auth } = await supabase.auth.getSession();
+      const token = auth.session?.access_token;
+      if (!token) throw new Error("Sessione scaduta");
+
       const res = await fetch("/api/analytics/predictions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ history: historyAll }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ restaurant_id: restaurantId }),
       });
       const json = await res.json();
       if (json?.error) setAiError("Previsioni non disponibili.");

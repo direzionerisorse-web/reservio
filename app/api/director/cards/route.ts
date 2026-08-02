@@ -29,6 +29,8 @@ async function pickRestaurantId(req: Request): Promise<string> {
   if (hdr) return hdr;
 
   const ck = await getCookieStore();
+  const active = ck.get("active-restaurant-id")?.value || "";
+  if (active) return active;
   const c1 = ck.get("restaurant_id")?.value || "";
   if (c1) return c1;
   const c2 = ck.get("wepax_restaurant_id")?.value || "";
@@ -37,15 +39,26 @@ async function pickRestaurantId(req: Request): Promise<string> {
   return "";
 }
 
-function createSupabaseServer() {
+function extractBearerToken(req: Request): string {
+  const value = req.headers.get("authorization") || "";
+  const match = value.match(/^Bearer\s+(.+)$/i);
+  return match?.[1]?.trim() || "";
+}
+
+function createSupabaseServer(req: Request) {
   const cookieStorePromise = cookies();
+  const bearerToken = extractBearerToken(req);
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: bearerToken
+        ? { headers: { Authorization: `Bearer ${bearerToken}` } }
+        : undefined,
       cookies: {
         get: async (name: string) => {
+          if (bearerToken) return undefined;
           const ck = await cookieStorePromise;
           return ck.get(name)?.value;
         },
@@ -112,12 +125,15 @@ function isUndefinedColumnError(e: any): boolean {
 
 export async function GET(req: Request) {
   try {
-    const supabase = createSupabaseServer();
+    const bearerToken = extractBearerToken(req);
+    const supabase = createSupabaseServer(req);
 
     const {
       data: { user },
       error: userErr,
-    } = await supabase.auth.getUser();
+    } = bearerToken
+      ? await supabase.auth.getUser(bearerToken)
+      : await supabase.auth.getUser();
 
     if (userErr || !user?.id) {
       return NextResponse.json({ ok: false, error: "UNAUTHENTICATED" }, { status: 401 });

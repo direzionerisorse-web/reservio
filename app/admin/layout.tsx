@@ -188,6 +188,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   // Dedupe/TTL per evitare raffiche in DEV (StrictMode/HMR) o loop indiretti
   const authInflightRef = useRef<Promise<void> | null>(null);
   const lastAuthCheckAtRef = useRef<number>(0);
+  const lastAuthResultRef = useRef<boolean | null>(null);
 
   // AUTH CHECK (ma niente redirect “aggressivo” se hai già cookie auth)
   useEffect(() => {
@@ -204,8 +205,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     const run = async () => {
       // 1) TTL: se per qualsiasi motivo questo effect viene richiamato di nuovo a breve, non risparare
       const now = Date.now();
-      if (now - lastAuthCheckAtRef.current < 10_000) {
-        if (mounted) setReady(true);
+      if (
+        now - lastAuthCheckAtRef.current < 10_000 &&
+        lastAuthResultRef.current !== null
+      ) {
+        if (mounted) {
+          setIsAuthenticated(lastAuthResultRef.current);
+          setReady(true);
+        }
         return;
       }
 
@@ -214,7 +221,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         try {
           await authInflightRef.current;
         } finally {
-          if (mounted) setReady(true);
+          if (mounted) {
+            setIsAuthenticated(lastAuthResultRef.current === true);
+            setReady(true);
+          }
         }
         return;
       }
@@ -235,6 +245,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           const session: Session | null = sessData?.session ?? null;
 
           const authed = !!authedUser?.id || hasCookieAuth;
+          lastAuthResultRef.current = authed;
 
           if (!mounted) return;
           setIsAuthenticated(authed);
@@ -287,10 +298,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           setReady(true);
         } catch (e) {
           console.error("AdminLayout auth check error:", e);
-          if (!mounted) return;
 
           // stesso criterio: redirect SOLO se non ho cookie auth
           const hasCookieAuth = hasAnyAuthCookie();
+          lastAuthResultRef.current = hasCookieAuth;
+
+          if (!mounted) return;
           setIsAuthenticated(hasCookieAuth);
 
           if (!hasCookieAuth) {

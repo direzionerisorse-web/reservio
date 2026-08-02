@@ -14,13 +14,16 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import { normalizeReservationStatus } from "@/lib/reservations/core";
 
 type ReservationStatus =
   | "confirmed"
   | "pending"
   | "completed"
   | "cancelled"
-  | "waiting_list";
+  | "waiting_list"
+  | "arriving"
+  | "no_show";
 
 interface Reservation {
   id: string;
@@ -89,16 +92,8 @@ function asNumber(x: unknown): number | null {
 }
 
 function toReservationStatus(v: unknown): ReservationStatus {
-  const s = typeof v === "string" ? v : String(v ?? "");
-  if (
-    s === "confirmed" ||
-    s === "pending" ||
-    s === "completed" ||
-    s === "cancelled" ||
-    s === "waiting_list"
-  ) {
-    return s;
-  }
+  const normalized = normalizeReservationStatus(v);
+  if (normalized !== "unknown") return normalized;
   // fail-closed: se arriva qualcosa di nuovo dal DB, lo tratto come pending
   return "pending";
 }
@@ -185,7 +180,11 @@ function rowToWaitingListUI(raw: unknown): WaitingListItem | null {
 }
 
 function isOperationalReservation(r: Reservation): boolean {
-  return r.status !== "cancelled" && r.status !== "waiting_list";
+  return (
+    r.status !== "cancelled" &&
+    r.status !== "waiting_list" &&
+    r.status !== "no_show"
+  );
 }
 export default function DashboardStandalone() {
   const router = useRouter();
