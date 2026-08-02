@@ -417,13 +417,12 @@ function buildTelegramCaption(payload: NotificationPayload): string {
   return lines.join("\n");
 }
 
-function buildStaffTelegramCaption(payload: NotificationPayload): string {
+export function buildStaffTelegramCaption(payload: NotificationPayload): string {
   const restaurantName = escapeHtml(
     safeOneLine(payload.restaurantName) || "il locale",
   );
   const customerName = escapeHtml(safeOneLine(payload.customerName) || "Cliente");
   const customerPhone = escapeHtml(safeOneLine(payload.customerPhone));
-  const customerEmail = escapeHtml(safeOneLine(payload.customerEmail));
   const date = escapeHtml(formatDateForUser(payload.date));
   const time = escapeHtml(formatTimeForUser(payload.time));
   const pax = Number(payload.pax) > 0 ? Number(payload.pax) : 1;
@@ -448,7 +447,6 @@ function buildStaffTelegramCaption(payload: NotificationPayload): string {
     `👤 <b>Nome:</b> ${customerName}`,
     `👥 <b>Pax:</b> ${pax}`,
     customerPhone ? `📞 <b>Telefono:</b> ${customerPhone}` : "",
-    customerEmail ? `✉️ <b>Email:</b> ${customerEmail}` : "",
     notes ? `📝 <b>Note:</b> ${notes}` : "",
     specialRequests ? `⭐ <b>Richieste:</b> ${specialRequests}` : "",
     ``,

@@ -445,9 +445,9 @@ async function sendStaffTelegramReservationNotificationIfPossible(args: {
   created: any;
   restaurantId: string;
   restaurantName: string;
+  telegramRecipientId: string | null;
   name: string;
   phone: string | null;
-  email: string | null;
   date: string;
   time: string;
   pax: number;
@@ -456,11 +456,7 @@ async function sendStaffTelegramReservationNotificationIfPossible(args: {
   specialRequests: string;
   reservationKind: "service" | "event";
 }) {
-  const recipientId = safeOneLine(
-    process.env.TELEGRAM_RESTAURANT_CHAT_ID ||
-      process.env.TELEGRAM_STAFF_CHAT_ID ||
-      process.env.TELEGRAM_CHAT_ID,
-  );
+  const recipientId = safeOneLine(args.telegramRecipientId);
 
   if (!recipientId) {
     console.warn("[notify][telegram][staff] skipped: chat id mancante");
@@ -468,7 +464,38 @@ async function sendStaffTelegramReservationNotificationIfPossible(args: {
       ok: false,
       method: "telegram" as const,
       error:
-        "Chat ID Telegram staff mancante. Configura TELEGRAM_RESTAURANT_CHAT_ID.",
+        "Chat ID Telegram staff mancante per questo ristorante.",
+    };
+  }
+
+  // Idempotenza best-effort: un retry sullo stesso record non deve ripetere
+  // l'avviso. Il doppio filtro mantiene la verifica confinata al tenant.
+  const { data: existingNotification, error: existingNotificationError } =
+    await args.sb
+      .from("notification_logs")
+      .select("id")
+      .eq("restaurant_id", args.restaurantId)
+      .eq("reservation_id", String(args.created?.id))
+      .eq("notification_method", "telegram")
+      .eq("status", "sent")
+      .eq("message_type", "text")
+      .limit(1)
+      .maybeSingle();
+
+  if (existingNotificationError) {
+    console.warn(
+      "[notify][telegram][staff] dedupe check failed:",
+      existingNotificationError.message,
+    );
+  } else if (existingNotification) {
+    console.info("[notify][telegram][staff] duplicate skipped", {
+      restaurantId: args.restaurantId,
+      reservationId: String(args.created?.id),
+    });
+    return {
+      ok: true,
+      method: "telegram" as const,
+      skipped: "duplicate" as const,
     };
   }
 
@@ -481,7 +508,6 @@ async function sendStaffTelegramReservationNotificationIfPossible(args: {
     reservationKind: args.reservationKind,
     customerName: args.name,
     customerPhone: args.phone,
-    customerEmail: args.email,
     date: args.date,
     time: args.time,
     pax: args.pax,
@@ -659,7 +685,7 @@ export async function POST(req: Request) {
     const { data: r, error: rErr } = await sb
       .from("restaurants")
       .select(
-        "id, name, slug, owner_email, email, phone, logo_url, public_enabled, timezone, capacity_per_slot, operating_hours, closed_weekdays",
+        "id, name, slug, owner_email, email, phone, logo_url, telegram_user_id, public_enabled, timezone, capacity_per_slot, operating_hours, closed_weekdays",
       )
       .eq("slug", slug)
       .maybeSingle();
@@ -688,6 +714,7 @@ export async function POST(req: Request) {
       safeOneLine((r as any).email) || safeOneLine((r as any).owner_email);
     const restaurantLogoUrl = safeOneLine((r as any).logo_url);
     const restaurantPhone = safeOneLine((r as any).phone);
+    const telegramRecipientId = safeOneLine((r as any).telegram_user_id) || null;
 
     const timezone = String((r as any).timezone || "Europe/Rome");
     const globalCap = safeInt((r as any).capacity_per_slot, 200, 1, 5000);
@@ -916,7 +943,6 @@ export async function POST(req: Request) {
       sb,
       reservationId: String((created as any).id),
       restaurantId,
-      sendWhatsApp: true,
       publicBaseUrl,
     });
 
@@ -943,9 +969,9 @@ export async function POST(req: Request) {
         created,
         restaurantId,
         restaurantName,
+        telegramRecipientId,
         name,
         phone,
-        email,
         date,
         time,
         pax,

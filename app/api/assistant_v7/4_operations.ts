@@ -6,7 +6,6 @@
 // - genera report "situazione oggi" con dati reali (prenotazioni + tavoli)
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { runReservationPostInsert } from "@/lib/reservations/post-insert.server";
 
 import {
   AssistantReply,
@@ -6249,7 +6248,7 @@ export async function runAssistantOperatorV7(
   const reservationId = createResult.id!;
   operations.createdReservationId = reservationId;
 
-  let postInsertMeta: {
+  const postInsertMeta: {
     whatsappUrl: string | null;
     whatsappText: string | null;
     customerPhone: string | null;
@@ -6258,47 +6257,18 @@ export async function runAssistantOperatorV7(
     notificationMethod?: string;
     notificationSent?: boolean;
   } = {
-    whatsappUrl: null,
-    whatsappText: null,
-    customerPhone: null,
-    qrUrl: null,
-    qrImageUrl: null,
-    notificationMethod: undefined,
-    notificationSent: undefined,
+    whatsappUrl: createResult.whatsappUrl ?? null,
+    whatsappText: createResult.whatsappText ?? null,
+    customerPhone: createResult.customerPhone ?? null,
+    qrUrl: createResult.qrUrl ?? null,
+    qrImageUrl: createResult.qrImageUrl ?? null,
+    notificationMethod: createResult.notificationMethod ?? undefined,
+    notificationSent: createResult.notificationSent,
   };
 
-  try {
-    if (!effective.restaurantId) throw new Error("restaurantId mancante");
-    const sb = getDbClientOrThrow();
-
-    const post = await runReservationPostInsert({
-      sb,
-      reservationId,
-      restaurantId: effective.restaurantId,
-      sendWhatsApp: !!effective.autoSendWhatsApp,
-    });
-
-    operations.whatsappMessageId = post.whatsappMessageId ?? null;
-
-    postInsertMeta = {
-      whatsappUrl: post.whatsappUrl ?? null,
-      whatsappText: post.whatsappText ?? null,
-      customerPhone: post.customerPhone ?? null,
-      qrUrl: post.qrUrl ?? null,
-      qrImageUrl: post.qrImageUrl ?? null,
-      notificationMethod: post.notificationMethod,
-      notificationSent: post.notificationSent,
-    };
-
-    if (post.error) operations.errors.push(post.error);
-  } catch (err: any) {
-    operations.errors.push(String(err?.message || err));
-    notificationManager.addAlert(
-      "info",
-      "Post-insert non completato",
-      String(err?.message || err),
-    );
-  }
+  // createReservationFromDraft ha gia eseguito il post-insert. Riutilizzare
+  // il risultato evita QR, log e notifiche duplicati sulla stessa prenotazione.
+  operations.whatsappMessageId = createResult.whatsappMessageId ?? null;
 
   const createdReservation = buildCreatedReservationLite({
     reservationId,

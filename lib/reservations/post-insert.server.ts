@@ -9,6 +9,7 @@
 import { randomBytes } from "crypto";
 
 import { ensureReservationQrAssets } from "@/lib/qr/reservation-qr.server";
+import { resolveProviderNotificationIntent } from "@/lib/reservations/notification-intent";
 import {
   sendReservationNotification,
   logNotificationToDb,
@@ -458,9 +459,16 @@ export async function runReservationPostInsert(args: {
     const status = String(resRow.status || "").trim();
     const reservationMeta = parseReservationMeta(resRow.meta);
 
-    const methodToUse = (resRow.notification_method ||
-      explicitNotificationMethod ||
-      null) as NotificationMethod | null;
+    // Il default DB storico (`notification_method = telegram`) descrive il
+    // canale preferito, ma non costituisce consenso a un invio. L'intento deve
+    // arrivare dal chiamante, altrimenti ogni post-insert invia al locale il
+    // template cliente con QR.
+    const providerIntent = resolveProviderNotificationIntent({
+      notificationMethod: explicitNotificationMethod,
+      sendWhatsApp,
+      forceResendWhatsApp,
+    });
+    const methodToUse = providerIntent.method;
 
     // 2) Settings ristorante per Telegram user ID + nome locale + slug
     let telegramUserId: string | null = null;
@@ -531,15 +539,8 @@ export async function runReservationPostInsert(args: {
     let whatsappMessageId: string | null = null;
     let notificationStage: ProviderNotificationStage = "not_requested";
 
-    const providerSendRequested = Boolean(
-      forceResendWhatsApp ||
-        sendWhatsApp ||
-        explicitNotificationMethod ||
-        resRow.notification_method,
-    );
-
     const canSendProviderNotification = Boolean(
-      providerSendRequested && methodToUse,
+      providerIntent.requested && methodToUse,
     );
 
     if (!canSendProviderNotification) {
