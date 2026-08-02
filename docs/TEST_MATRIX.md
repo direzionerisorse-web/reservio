@@ -1,6 +1,6 @@
 # Matrice test
 
-Verificata il 2026-07-19 senza rieseguire suite applicative.
+Verificata il 2026-08-02 per PR #6.
 
 | Area | Comando/gate | Ultimo risultato verificabile | Stato |
 |---|---|---|---|
@@ -12,6 +12,10 @@ Verificata il 2026-07-19 senza rieseguire suite applicative.
 | Nora TTS | `npm run nora:tts:test` | Script presente nel manifest | Da eseguire se coinvolto |
 | Nora rehearsal | `npm run nora:rehearsal` | Script presente nel manifest | Da eseguire se coinvolto |
 | Documenti canonici | scansione pattern token sui cinque file | `0` corrispondenze il 2026-07-19 | PASS |
+| AI operational | browser locale owner tenant A | HTTP 200, dati live, polling/realtime attivi | PASS |
+| Console browser | Chrome DevTools sulla pagina AI Analytics | Nessun errore Console dopo login e caricamento | PASS |
+| Core booking | `npm run test:core-booking` | 9/9 | PASS |
+| Build locale | `npm run build` | processo Next senza avanzamento dopo diversi minuti; interrotto | Bloccato ambiente |
 
 Regola di promozione: una futura PR deve riportare comando, esito, SHA e link CI. Il commit
 documentale locale richiede la propria verifica dopo il push.

@@ -8,3 +8,6 @@
 | Gli asset applicativi importabili risiedono in `public` | La CI respinge import locali di immagini da TS/TSX |
 | Le modifiche Nora richiedono verifiche mirate | Le suite specifiche si aggiungono alla CI, non la sostituiscono |
 | Le operazioni produzione richiedono autorizzazione esplicita | Review e sviluppo locale non implicano deploy o accesso dati reali |
+| Le route AI operative devono autorizzare utente e tenant prima delle query | Nessun fallback non filtrato; le query usano sempre `restaurant_id` |
+| Le tabelle learning sono additive rispetto al pannello live | `42P01`, `42703` e `PGRST205` producono learning vuoto, non dati live simulati |
+| AI Analytics usa superfici chiare e card leggibili | Il redesign resta confinato alla pagina e non modifica il sidebar globale |
