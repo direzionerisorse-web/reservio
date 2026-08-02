@@ -31,6 +31,7 @@ export async function authorizeRestaurantRequest(
     .select("role")
     .eq("restaurant_id", restaurantId)
     .or(`auth_user_id.eq.${auth.user.id},user_id.eq.${auth.user.id}`)
+    .limit(1)
     .maybeSingle();
   if (membership.error) {
     console.error("restaurant request membership failed", { code: membership.error.code });
