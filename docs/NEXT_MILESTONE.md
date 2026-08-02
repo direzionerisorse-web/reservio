@@ -1,15 +1,15 @@
 # Prossima milestone
 
-## Chiusura PR #6 — AI Analytics operativo
+## Baseline post-merge di `main`
 
-Obiettivo unico: completare la review della PR #6 dopo il gate remoto di build e CI.
+Obiettivo unico: mantenere la baseline post-merge riproducibile e verde.
 
 Done when:
 
-1. CI remota della PR #6 verde sul commit `935d983`;
-2. build remoto completato oppure causa del blocco locale documentata;
-3. nessun thread review irrisolto;
-4. secret scan e working tree verificati senza `.agents/` in stage;
-5. nessun deploy, DNS o accesso produzione.
+1. `npm run lint`, `npm run typecheck` e `npm run build` verdi;
+2. test core pertinenti verdi;
+3. secret scan e working tree verificati senza `.agents/` in stage;
+4. rischi o dipendenze esterne residue registrati senza valori sensibili;
+5. nessuna nuova modifica prodotto fuori scope.
 
 Fuori ambito: nuove feature, deploy, migrazioni produzione e modifiche agli altri repository.

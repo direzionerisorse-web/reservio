@@ -15,7 +15,8 @@ Verificata il 2026-08-02 per PR #6.
 | AI operational | browser locale owner tenant A | HTTP 200, dati live, polling/realtime attivi | PASS |
 | Console browser | Chrome DevTools sulla pagina AI Analytics | Nessun errore Console dopo login e caricamento | PASS |
 | Core booking | `npm run test:core-booking` | 9/9 | PASS |
-| Build locale | `npm run build` | processo Next senza avanzamento dopo diversi minuti; interrotto | Bloccato ambiente |
+| Build locale | `npm run build` | 138 pagine generate, exit code 0 | PASS |
+| CI post-merge | workflow `CI` su PR #6 | build PASS | PASS |
 
 Regola di promozione: una futura PR deve riportare comando, esito, SHA e link CI. Il commit
 documentale locale richiede la propria verifica dopo il push.
