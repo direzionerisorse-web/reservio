@@ -1,7 +1,7 @@
 // app/api/ai/analytics/route.ts
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { authorizeRestaurantRequest } from "@/lib/server/restaurant-request-auth";
 
 type InteractionLog = {
   id: string;
@@ -20,13 +20,6 @@ type AIDoc = {
   tags: string[] | null;
   created_at: string;
 };
-
-const SUPABASE_URL =
-  process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
-const SUPABASE_SERVICE =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.SUPABASE_SERVICE_ROLE ||
-  "";
 
 function normalizeDate(date: Date) {
   return date.toISOString().slice(0, 10);
@@ -103,21 +96,7 @@ function isUnclear(log: InteractionLog): boolean {
   return feedbackBad || respBad || msgTooShort;
 }
 
-function supabaseAdmin() {
-  if (!SUPABASE_URL) throw new Error("Missing SUPABASE URL");
-  if (!SUPABASE_SERVICE) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY");
-
-  // Service role: bypass RLS, NO JWT user needed (perfetto per API server-side)
-  return createClient(SUPABASE_URL, SUPABASE_SERVICE, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  });
-}
-
-export async function GET() {
+export async function GET(req: Request) {
   try {
     // --- Auth gate: resti coerente col tuo sistema cookie-based ---
     const jar = await cookies(); // 👈 FIX: cookies() è Promise in Next 15
@@ -129,7 +108,26 @@ export async function GET() {
     if (role && role !== "admin")
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    const supabase = supabaseAdmin();
+    const tenantId =
+      req.headers.get("x-tenant-id") || req.headers.get("x-restaurant-id");
+    if (!tenantId) {
+      return NextResponse.json({ error: "Missing tenant" }, { status: 400 });
+    }
+
+    const authorization = await authorizeRestaurantRequest(
+      new Request(req.url, {
+        headers: { authorization: `Bearer ${token}` },
+      }),
+      tenantId,
+    );
+    if (!authorization.ok) {
+      return NextResponse.json(
+        { error: authorization.error },
+        { status: authorization.status },
+      );
+    }
+
+    const supabase = authorization.database;
 
     const now = new Date();
     const msDay = 24 * 60 * 60 * 1000;
@@ -140,7 +138,10 @@ export async function GET() {
     // 1) Logs ultimi 30 giorni
     const { data: logs30, error: logsErr } = await supabase
       .from("interaction_logs")
-      .select("id,user_message,ai_response,user_feedback,created_at,context")
+      .select(
+        "id,restaurant_id,user_message,ai_response,user_feedback,created_at,context",
+      )
+      .eq("restaurant_id", tenantId)
       .gte("created_at", from30.toISOString())
       .order("created_at", { ascending: true });
 

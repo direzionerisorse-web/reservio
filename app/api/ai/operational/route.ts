@@ -1,7 +1,7 @@
 // app/api/ai/operational/route.ts
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { authorizeRestaurantRequest } from "@/lib/server/restaurant-request-auth";
 
 type LiveNow = {
   dateIso: string;
@@ -158,27 +158,32 @@ function safeLower(v: any) {
 
 async function tryQuery<T>(
   primary: () => Promise<{ data: T[] | null; error: any }>,
-  fallback?: () => Promise<{ data: T[] | null; error: any }>,
 ): Promise<T[]> {
   const a = await primary();
   if (!a.error) return (a.data || []) as T[];
-  if (!fallback) throw a.error;
-  const b = await fallback();
-  if (b.error) throw b.error;
-  return (b.data || []) as T[];
+  throw a.error;
 }
 
-/**
- * ✅ Fix TS18047: supabaseAdmin() può essere null (env mancanti, ecc.)
- * Qui lo “stabilizziamo” con guard esplicita.
- */
-function getSbOrThrow() {
-  const sb = supabaseAdmin();
-  if (!sb) {
-    // errore “di config”, non dell’utente
-    throw new Error("SUPABASE_ADMIN_NOT_AVAILABLE");
+async function tryOptionalQuery<T>(
+  primary: () => Promise<{ data: T[] | null; error: any }>,
+): Promise<T[]> {
+  const a = await primary();
+  if (!a.error) return (a.data || []) as T[];
+
+  // Learning tables are additive. A tenant that has not enabled that layer
+  // must still receive the live operational snapshot.
+  if (
+    a.error?.code === "42P01" ||
+    a.error?.code === "42703" ||
+    a.error?.code === "PGRST205"
+  ) {
+    console.warn("AI operational optional learning data unavailable", {
+      code: a.error.code,
+    });
+    return [];
   }
-  return sb;
+
+  throw a.error;
 }
 
 export async function GET(req: Request) {
@@ -204,7 +209,20 @@ export async function GET(req: Request) {
       );
     }
 
-    const sb = getSbOrThrow(); // ✅ non-null da qui in poi
+    const authorization = await authorizeRestaurantRequest(
+      new Request(req.url, {
+        headers: { authorization: `Bearer ${token}` },
+      }),
+      tenantId,
+    );
+    if (!authorization.ok) {
+      return NextResponse.json(
+        { error: authorization.error },
+        { status: authorization.status },
+      );
+    }
+
+    const sb = authorization.database;
 
     const today = getLocalISODate();
     const nowHHMM = getLocalHHMM();
@@ -221,24 +239,11 @@ export async function GET(req: Request) {
           )
           .eq("date", today)
           .eq("restaurant_id", tenantId),
-      // fallback se restaurant_id non esiste: carica e filtra in memoria
-      async () =>
-        sb
-          .from("reservations")
-          .select(
-            "id,date,time,pax,adults,children,guests_adults,guests_children,status,area,notes,special_requests",
-          )
-          .eq("date", today),
     );
 
-    const reservationsValid = reservations
-      .filter((r) => !isCancelledStatus(r.status))
-      .filter((r) => {
-        // se fallback: prova a capire tenant dal meta, altrimenti passa tutto
-        const rid = (r as any).restaurant_id;
-        if (rid && tenantId) return String(rid) === tenantId;
-        return true;
-      });
+    const reservationsValid = reservations.filter(
+      (r) => !isCancelledStatus(r.status),
+    );
 
     const totalGuestsToday = reservationsValid.reduce(
       (sum, r) => sum + getReservationGuests(r),
@@ -255,7 +260,6 @@ export async function GET(req: Request) {
           .from("table_occupancy")
           .select("id,status,area_id,restaurant_id")
           .eq("restaurant_id", tenantId),
-      async () => sb.from("table_occupancy").select("id,status,area_id"),
     );
 
     const totalTables = occupancy.length;
@@ -271,29 +275,19 @@ export async function GET(req: Request) {
       async () =>
         sb
           .from("waiting_list")
-          .select("id,party_size,status,reservation_date,restaurant_id")
+          .select("id,pax,status,reservation_date,restaurant_id")
           .eq("reservation_date", today)
           .eq("restaurant_id", tenantId),
-      async () =>
-        sb
-          .from("waiting_list")
-          .select("id,party_size,status,reservation_date")
-          .eq("reservation_date", today),
     );
 
     const waitingValid = waiting
-      .filter((w) => !["cancelled", "canceled"].includes(safeLower(w.status)))
-      .filter((w) => {
-        const rid = (w as any).restaurant_id;
-        if (rid && tenantId) return String(rid) === tenantId;
-        return true;
-      });
+      .filter((w) => !["cancelled", "canceled"].includes(safeLower(w.status)));
 
     const waitingCount = waitingValid.length;
     const waitingGuests = waitingValid.reduce((sum, w) => {
       const n =
-        typeof w.party_size === "number" && !Number.isNaN(w.party_size)
-          ? w.party_size
+        typeof w.pax === "number" && !Number.isNaN(w.pax)
+          ? w.pax
           : 0;
       return sum + n;
     }, 0);
@@ -461,25 +455,16 @@ export async function GET(req: Request) {
     const msDay = 24 * 60 * 60 * 1000;
     const from7 = new Date(Date.now() - 7 * msDay).toISOString();
 
-    const feedbackRows = await tryQuery<any>(
+    const feedbackRows = await tryOptionalQuery<any>(
       async () =>
         sb
           .from("ops_ai_feedback")
           .select("id,restaurant_id,rating,created_at,channel,context_key")
           .eq("restaurant_id", tenantId)
           .gte("created_at", from7),
-      async () =>
-        sb
-          .from("ops_ai_feedback")
-          .select("id,rating,created_at,channel,context_key")
-          .gte("created_at", from7),
     );
 
-    const fbFiltered = feedbackRows.filter((r) => {
-      const rid = (r as any).restaurant_id;
-      if (rid && tenantId) return String(rid) === tenantId;
-      return true;
-    });
+    const fbFiltered = feedbackRows;
 
     let up = 0,
       down = 0,
@@ -491,49 +476,39 @@ export async function GET(req: Request) {
       else neutral += 1;
     }
 
-    const patternsRows = await tryQuery<any>(
+    const patternsRows = await tryOptionalQuery<any>(
       async () =>
         sb
           .from("ops_director_patterns")
           .select(
-            "id,restaurant_id,title,insight,confidence,seen_count,last_seen_at,scope,suggested_actions",
+            "id,restaurant_id,pattern_key,summary,count_seen,last_seen_at,last_recommendations,meta",
           )
           .eq("restaurant_id", tenantId)
-          .order("last_seen_at", { ascending: false })
-          .limit(8),
-      async () =>
-        sb
-          .from("ops_director_patterns")
-          .select(
-            "id,title,insight,confidence,seen_count,last_seen_at,scope,suggested_actions",
-          )
           .order("last_seen_at", { ascending: false })
           .limit(8),
     );
 
     const patterns = patternsRows
-      .filter((p) => {
-        const rid = (p as any).restaurant_id;
-        if (rid && tenantId) return String(rid) === tenantId;
-        return true;
-      })
       .map((p) => ({
         id: String(p.id),
-        title: String(p.title || "Pattern"),
-        insight: String(p.insight || ""),
-        confidence: typeof p.confidence === "number" ? p.confidence : 0.5,
-        seenCount: typeof p.seen_count === "number" ? p.seen_count : 0,
+        title: String(p.pattern_key || "Pattern"),
+        insight: String(p.summary || ""),
+        confidence:
+          typeof (p.meta as any)?.confidence === "number"
+            ? (p.meta as any).confidence
+            : 0.5,
+        seenCount: typeof p.count_seen === "number" ? p.count_seen : 0,
         lastSeenAt: p.last_seen_at ? String(p.last_seen_at) : null,
         scope:
-          p.scope && typeof p.scope === "object"
+          (p.meta as any)?.scope && typeof (p.meta as any).scope === "object"
             ? {
-                area: (p.scope as any).area ?? null,
-                daypart: (p.scope as any).daypart ?? null,
-                channel: (p.scope as any).channel ?? null,
+                area: (p.meta as any).scope.area ?? null,
+                daypart: (p.meta as any).scope.daypart ?? null,
+                channel: (p.meta as any).scope.channel ?? null,
               }
             : undefined,
-        suggestedActions: Array.isArray(p.suggested_actions)
-          ? (p.suggested_actions as any[]).slice(0, 4).map((a) => ({
+        suggestedActions: Array.isArray(p.last_recommendations)
+          ? (p.last_recommendations as any[]).slice(0, 4).map((a) => ({
               title: String(a?.title || "Azione"),
               action:
                 a?.action && typeof a.action === "object"
@@ -558,23 +533,10 @@ export async function GET(req: Request) {
 
     return NextResponse.json(resp);
   } catch (err: any) {
-    // Config error “pulito”
-    if (String(err?.message || err) === "SUPABASE_ADMIN_NOT_AVAILABLE") {
-      return NextResponse.json(
-        {
-          error: "Server misconfigured",
-          details:
-            "supabaseAdmin() non disponibile: controlla env SUPABASE_URL / SERVICE_ROLE_KEY",
-        },
-        { status: 500 },
-      );
-    }
-
     console.error("AI operational route error:", err);
     return NextResponse.json(
       {
         error: "Errore interno operational",
-        details: String(err?.message || err),
       },
       { status: 500 },
     );
