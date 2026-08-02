@@ -267,7 +267,7 @@ export async function GET(req: Request) {
       async () =>
         sb
           .from("waiting_list")
-          .select("id,pax,status,reservation_date,restaurant_id")
+          .select("id,party_size,status,reservation_date,restaurant_id")
           .eq("reservation_date", today)
           .eq("restaurant_id", tenantId),
     );
@@ -278,8 +278,8 @@ export async function GET(req: Request) {
     const waitingCount = waitingValid.length;
     const waitingGuests = waitingValid.reduce((sum, w) => {
       const n =
-        typeof w.pax === "number" && !Number.isNaN(w.pax)
-          ? w.pax
+        typeof w.party_size === "number" && !Number.isNaN(w.party_size)
+          ? w.party_size
           : 0;
       return sum + n;
     }, 0);
