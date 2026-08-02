@@ -7,13 +7,12 @@ export const metadata = {
 
 export default function AIAnalyticsPage() {
   return (
-    <main className="min-h-screen bg-slate-950 px-4 py-6 md:px-8 md:py-8">
-      <div className="max-w-6xl mx-auto space-y-4">
-        {/* Breadcrumb semplice */}
-        <nav className="text-xs text-slate-400">
-          <span className="hover:text-slate-200 cursor-pointer">Admin</span>
+    <main className="min-h-screen bg-slate-100 px-4 py-6 md:px-8 md:py-8">
+      <div className="mx-auto max-w-7xl space-y-5">
+        <nav className="flex items-center gap-2 text-xs font-medium text-slate-500">
+          <span className="hover:text-slate-900">Admin</span>
           <span className="mx-1">/</span>
-          <span className="text-cyan-200">AI Analytics</span>
+          <span className="text-slate-900">AI Analytics</span>
         </nav>
 
         <AIAnalyticsDashboard />

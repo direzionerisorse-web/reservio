@@ -1,17 +1,15 @@
 # Prossima milestone
 
-## Baseline verificabile di `main`
+## Chiusura PR #6 — AI Analytics operativo
 
-Obiettivo unico: rendere lo SHA corrente di `main` una baseline riproducibile e verde prima
-di altre modifiche prodotto.
+Obiettivo unico: completare la review della PR #6 dopo il gate remoto di build e CI.
 
 Done when:
 
-1. installazione pulita con la versione Node usata in CI;
-2. `npm run lint`, `npm run typecheck` e `npm run build` verdi;
-3. test Nora pertinenti alle aree modificate verdi;
-4. secret scan e controllo degli artefatti locali completati;
-5. workflow GitHub verde sullo stesso SHA locale;
-6. rischi o dipendenze esterne residue registrati senza valori sensibili.
+1. CI remota della PR #6 verde sul commit `935d983`;
+2. build remoto completato oppure causa del blocco locale documentata;
+3. nessun thread review irrisolto;
+4. secret scan e working tree verificati senza `.agents/` in stage;
+5. nessun deploy, DNS o accesso produzione.
 
 Fuori ambito: nuove feature, deploy, migrazioni produzione e modifiche agli altri repository.

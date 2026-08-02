@@ -305,3 +305,39 @@ body.wepax-export-mode [title*="Nora"] {
   border-radius: 9999px;
   background: linear-gradient(90deg, #06b6d4, #10b981);
 }
+
+/* AI Analytics: surface the operational data with the same quiet, modern
+   admin language used by the rest of the dashboard. */
+.ai-analytics-modern {
+  color: #0f172a;
+}
+
+.ai-analytics-modern [class*="bg-slate-950"],
+.ai-analytics-modern [class*="bg-slate-900"],
+.ai-analytics-modern [class*="bg-cyan-500"],
+.ai-analytics-modern [class*="bg-emerald-900"],
+.ai-analytics-modern [class*="bg-violet-900"] {
+  background-color: #ffffff !important;
+  background-image: none !important;
+}
+
+.ai-analytics-modern [class*="bg-gradient-to-b"] {
+  background-color: #ffffff !important;
+  background-image: none !important;
+}
+
+.ai-analytics-modern [class*="border-cyan-"],
+.ai-analytics-modern [class*="border-emerald-"],
+.ai-analytics-modern [class*="border-violet-"] {
+  border-color: #e2e8f0 !important;
+}
+
+.ai-analytics-modern [class*="text-cyan-"],
+.ai-analytics-modern [class*="text-emerald-"],
+.ai-analytics-modern [class*="text-violet-"] {
+  color: #475569 !important;
+}
+
+.ai-analytics-modern [class*="shadow-[0_0_"] {
+  box-shadow: 0 10px 30px rgb(15 23 42 / 0.06) !important;
+}

@@ -107,7 +107,6 @@ type OperationalResponse = {
   live: LiveNow;
   forecast?: ForecastNextHours | null;
   learning?: LearningSnapshot | null;
-  insights?: string[];
 };
 
 // =====================
@@ -214,7 +213,6 @@ function severityFromErrors(n: number) {
 
 export default function AIAnalyticsDashboard() {
   const [data, setData] = useState<OperationalResponse | null>(null);
-  const [fallbackMode, setFallbackMode] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -306,7 +304,6 @@ export default function AIAnalyticsDashboard() {
         if (op.ok) {
           const json = (await op.json()) as OperationalResponse;
           setData(json);
-          setFallbackMode(false);
 
           setLastOkAt(Date.now());
           setConsecutiveErrors(0);
@@ -315,48 +312,14 @@ export default function AIAnalyticsDashboard() {
           return;
         }
 
-        // 2) fallback legacy
-        const fb = await fetch("/api/ai/analytics", {
-          headers: { "x-tenant-id": tenantId },
-          signal: ac.signal,
-        });
-
-        if (!fb.ok) {
-          throw new Error("Dati non disponibili al momento. Riprova tra poco.");
+        let reason = `Servizio operativo non disponibile (HTTP ${op.status}).`;
+        try {
+          const details = (await op.json()) as { error?: string };
+          if (details.error) reason = details.error;
+        } catch {
+          // Keep the status-based message when the response is not JSON.
         }
-
-        const legacy = await fb.json();
-        const now = new Date();
-        const nowIso = now.toISOString().slice(0, 10);
-        const timeLabel = now.toTimeString().slice(0, 5);
-
-        const shim: OperationalResponse = {
-          live: {
-            dateIso: nowIso,
-            timeLabel,
-            totalGuestsToday: 0,
-            totalReservationsToday: 0,
-            totalTables: undefined,
-            occupiedTables: undefined,
-            waitingCount: undefined,
-            waitingGuests: undefined,
-            specialNotes: [],
-            hotAreas: [],
-          },
-          forecast: null,
-          learning: {
-            feedback7d: { up: 0, down: 0, neutral: 0 },
-            patterns: [],
-          },
-          insights: Array.isArray(legacy?.insights) ? legacy.insights : [],
-        };
-
-        setData(shim);
-        setFallbackMode(true);
-
-        setLastOkAt(Date.now());
-        setConsecutiveErrors(0);
-        scheduleNext(computeNextInterval(0));
+        throw new Error(reason);
       } catch (err: any) {
         if (err?.name === "AbortError") return;
 
@@ -469,23 +432,37 @@ export default function AIAnalyticsDashboard() {
 
   if (loading) {
     return (
-      <div className="p-6 text-cyan-100/85">Caricamento analisi operativa…</div>
+      <div className="rounded-3xl border border-slate-200 bg-white p-8 text-slate-600 shadow-sm">
+        Caricamento dati operativi…
+      </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="p-6">
-        <div className="rounded-2xl border border-amber-400/30 bg-amber-500/8 px-6 py-4 text-amber-50">
-          <div className="flex items-center gap-3">
+      <div className="rounded-3xl border border-rose-200 bg-white p-8 shadow-sm">
+        <div className="flex items-start gap-4">
+          <div className="rounded-2xl bg-rose-50 p-3 text-rose-600">
             <AlertTriangle className="h-5 w-5" />
-            <div>
-              <p className="font-semibold">Analisi non disponibile</p>
-              <p className="text-sm opacity-85">{error}</p>
-            </div>
           </div>
-          <div className="mt-3 text-xs text-amber-100/70">
-            Seleziona un ristorante dal menu e ricarica la pagina.
+          <div className="min-w-0">
+            <p className="font-semibold text-slate-950">
+              Dati operativi non disponibili
+            </p>
+            <p className="mt-1 text-sm text-slate-600">
+              {error || "Seleziona un ristorante per iniziare."}
+            </p>
+            <p className="mt-3 text-xs text-slate-500">
+              Nessun valore viene simulato: riprova dopo aver verificato il
+              ristorante attivo o la connessione.
+            </p>
+            <button
+              type="button"
+              onClick={() => void refreshNow("manual")}
+              className="mt-5 inline-flex items-center rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+            >
+              Riprova ora
+            </button>
           </div>
         </div>
       </div>
@@ -535,7 +512,7 @@ export default function AIAnalyticsDashboard() {
           };
 
   return (
-    <div className="space-y-6 p-6 text-slate-100 md:p-8">
+    <div className="ai-analytics-modern space-y-6 text-slate-900">
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div>
@@ -548,7 +525,7 @@ export default function AIAnalyticsDashboard() {
                 AI Operational Intelligence
               </h1>
               <p className="mt-1 text-sm text-cyan-100/70">
-                Presente, previsione e apprendimento continuo.
+                Dati operativi, previsioni e apprendimento del team.
               </p>
             </div>
           </div>
@@ -576,17 +553,10 @@ export default function AIAnalyticsDashboard() {
         </div>
 
         <div className="flex flex-col items-end gap-2">
-          {fallbackMode ? (
-            <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-500/8 px-3 py-1 text-xs text-amber-100">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              Modalità semplificata
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/8 px-3 py-1 text-xs text-emerald-100">
-              <Sparkles className="h-3.5 w-3.5" />
-              Operativo attivo
-            </span>
-          )}
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+            <Sparkles className="h-3.5 w-3.5" />
+            Dati live
+          </span>
 
           <div className="flex items-center gap-2 text-[11px] text-cyan-200/70">
             <span className={stale ? "text-amber-100/85" : ""}>
@@ -894,25 +864,6 @@ export default function AIAnalyticsDashboard() {
               </div>
             )}
 
-            {fallbackMode &&
-              Array.isArray(data.insights) &&
-              data.insights.length > 0 && (
-                <div className="mt-4">
-                  <div className="mb-2 text-xs font-semibold text-violet-50">
-                    Suggerimenti
-                  </div>
-                  <div className="space-y-2">
-                    {data.insights.slice(0, 3).map((t, i) => (
-                      <div
-                        key={i}
-                        className="rounded-2xl border border-violet-400/12 bg-violet-900/8 px-3 py-2 text-sm text-violet-50"
-                      >
-                        {t}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
           </div>
 
           <div className="rounded-2xl border border-violet-400/12 bg-slate-950/52 p-4">
