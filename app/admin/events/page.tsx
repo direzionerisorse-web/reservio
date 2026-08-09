@@ -700,16 +700,16 @@ export default function AdminEventsHubPage() {
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 text-sm text-slate-400">
               <CalendarRange className="h-3.5 w-3.5" />
-              Eventi e preventivi
+              Eventi, menu e preventivi
             </div>
 
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white md:text-4xl">
-              Richieste evento, preventivi e schede
+              Eventi: dal cliente al servizio
             </h1>
 
             <p className="mt-2 max-w-2xl text-lg leading-7 text-slate-300">
-              Il giro deve restare unico: registri la richiesta, completi i dati,
-              confermi e lavori dalla scheda evento con ordine di servizio.
+              Parti dal cliente, scegli data, aree e menu, poi conferma tutto
+              nella stessa scheda operativa.
             </p>
 
             {locked ? (
@@ -727,7 +727,7 @@ export default function AdminEventsHubPage() {
 
             <PrimaryButton href={newInquiryHref} locked={locked}>
               <Plus className="h-4 w-4" />
-              Nuovo preventivo evento
+              Crea evento
             </PrimaryButton>
           </div>
         </div>
@@ -874,7 +874,7 @@ export default function AdminEventsHubPage() {
 
             <QuickLink
               title="Menu eventi"
-              desc="Libreria menu del ristorante da usare nei preventivi."
+              desc="Basi riutilizzabili da inserire nel percorso guidato."
               href="/admin/events/menus"
               icon={<UtensilsCrossed className="h-5 w-5" />}
               locked={locked}
@@ -882,30 +882,12 @@ export default function AdminEventsHubPage() {
             />
 
             <QuickLink
-              title="Nuovo preventivo evento"
-              desc="Inserisci e salva la richiesta con dati cliente, evento, area e menu."
-              href={newInquiryHref}
-              icon={<FileText className="h-5 w-5" />}
-              locked={locked}
-              tone="amber"
-            />
-
-            <QuickLink
-              title="Eventi confermati"
-              desc="Schede confermate con ordine di servizio da controllare."
-              href={agendaHref}
+              title="Clienti"
+              desc="Apri una scheda cliente e avvia da lì un nuovo evento."
+              href="/admin/customers"
               icon={<Users2 className="h-5 w-5" />}
               locked={locked}
-              tone="emerald"
-            />
-
-            <QuickLink
-              title="Agenda operativa"
-              desc="Richiamare, pianificare, eseguire."
-              href={agendaHref}
-              icon={<LayoutList className="h-5 w-5" />}
-              locked={locked}
-              tone={counts.pastOpen > 0 ? "rose" : "slate"}
+              tone="amber"
             />
           </div>
         </SectionCard>

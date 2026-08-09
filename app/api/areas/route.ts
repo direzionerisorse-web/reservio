@@ -77,21 +77,10 @@ async function verifyUserAndTenant(token: string, restaurantId: string) {
   if (ue || !u?.user)
     return { ok: false, status: 401 as const, error: "Unauthorized" as const };
 
-  const user = u.user;
-
-  // Check 1: metadata nel JWT
-  const metaRid =
-    (user.user_metadata as any)?.restaurant_id ||
-    (user.app_metadata as any)?.restaurant_id ||
-    null;
-
-  if (metaRid && String(metaRid) === String(restaurantId)) {
-    return { ok: true, userId: user.id };
-  }
-
   const adminKey = SUPABASE_SERVICE || SUPABASE_ANON;
 
-  // Se manca la SERVICE_ROLE_KEY: usiamo JWT utente per passare RLS
+  // La membership DB e l'unica fonte autorevole per tenant e ruolo.
+  // Se manca la service role usiamo il JWT utente e lasciamo operare RLS.
   const admin = createClient(SUPABASE_URL, adminKey, {
     global: !SUPABASE_SERVICE
       ? { headers: { Authorization: `Bearer ${token}` } }
@@ -99,63 +88,19 @@ async function verifyUserAndTenant(token: string, restaurantId: string) {
     auth: { persistSession: false },
   });
 
-  const tryTable = async (fn: () => any) => {
-    try {
-      return await fn();
-    } catch {
-      return { data: null, error: null };
-    }
-  };
+  const { data: membership, error: membershipError } = await admin
+    .from("restaurant_members")
+    .select("role")
+    .eq("restaurant_id", restaurantId)
+    .or(`auth_user_id.eq.${u.user.id},user_id.eq.${u.user.id}`)
+    .maybeSingle();
 
-  // Check 2: profiles.restaurant_id
-  const p = await tryTable(() =>
-    admin
-      .from("profiles")
-      .select("restaurant_id")
-      .eq("id", user.id)
-      .maybeSingle(),
-  );
-  if (
-    p?.data?.restaurant_id &&
-    String(p.data.restaurant_id) === String(restaurantId)
-  ) {
-    return { ok: true, userId: user.id };
-  }
-
-  // helper membership: auth_user_id OR user_id
-  const memberCheck = async (table: string) =>
-    tryTable(() =>
-      admin
-        .from(table)
-        .select("id")
-        .eq("restaurant_id", restaurantId)
-        .or(`auth_user_id.eq.${user.id},user_id.eq.${user.id}`)
-        .maybeSingle(),
-    );
-
-  // Check 3-5: varie tabelle membership (se esistono)
-  for (const t of [
-    "restaurant_staff",
-    "user_restaurants",
-    "restaurant_members",
-  ]) {
-    const r = await memberCheck(t);
-    if (r?.data?.id) return { ok: true, userId: user.id };
-  }
-
-  // Check 6: restaurants owner_email / owner_id
-  const s3 = await tryTable(() =>
-    admin
-      .from("restaurants")
-      .select("id,owner_email,owner_id")
-      .eq("id", restaurantId)
-      .maybeSingle(),
-  );
-  if (s3?.data?.id) {
-    const okByEmail =
-      s3.data.owner_email && user.email && s3.data.owner_email === user.email;
-    const okById = s3.data.owner_id && s3.data.owner_id === user.id;
-    if (okByEmail || okById) return { ok: true, userId: user.id };
+  if (!membershipError && membership) {
+    return {
+      ok: true,
+      userId: u.user.id,
+      role: String(membership.role || "").trim().toLowerCase(),
+    };
   }
 
   return {
@@ -163,6 +108,20 @@ async function verifyUserAndTenant(token: string, restaurantId: string) {
     status: 403 as const,
     error: "Forbidden: no membership for this restaurant" as const,
   };
+}
+
+const AREA_WRITE_ROLES = new Set(["owner", "admin", "manager"]);
+
+function canWriteAreas(role: unknown) {
+  return AREA_WRITE_ROLES.has(String(role || "").trim().toLowerCase());
+}
+
+function rejectAreaWriteForRole(role: unknown) {
+  if (canWriteAreas(role)) return null;
+  return NextResponse.json(
+    { ok: false, error: "Forbidden: insufficient role" },
+    { status: 403 },
+  );
 }
 
 async function detectFirstWorkingTable(
@@ -555,6 +514,8 @@ export async function POST(req: Request) {
         { status: (access as any).status || 403 },
       );
     }
+    const roleError = rejectAreaWriteForRole(access.role);
+    if (roleError) return roleError;
 
     const name = String(body?.name || "").trim();
     if (!name) {
@@ -644,6 +605,8 @@ export async function PUT(req: Request) {
         { status: (access as any).status || 403 },
       );
     }
+    const roleError = rejectAreaWriteForRole(access.role);
+    if (roleError) return roleError;
 
     const name = body?.name != null ? String(body.name).trim() : null;
     if (name !== null && !name) {
@@ -749,6 +712,8 @@ export async function DELETE(req: Request) {
         { status: (access as any).status || 403 },
       );
     }
+    const roleError = rejectAreaWriteForRole(access.role);
+    if (roleError) return roleError;
 
     const db = await getDbClient(token);
 

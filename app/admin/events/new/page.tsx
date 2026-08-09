@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -44,7 +44,9 @@ type FormState = {
   children: string;
   eventType: string;
   preferredAreaId: string;
+  preferredAreaIds: string[];
   menuTemplateId: string;
+  menuItems: string[];
   menuName: string;
   menuAdultPrice: string;
   menuChildPrice: string;
@@ -96,6 +98,7 @@ type EventOptionsResponse = {
 
 type CopiedCustomer = {
   id?: string;
+  restaurantId?: string;
   name?: string;
   phone?: string;
   email?: string;
@@ -124,7 +127,9 @@ const INITIAL_FORM: FormState = {
   children: "",
   eventType: "",
   preferredAreaId: "",
+  preferredAreaIds: [],
   menuTemplateId: "",
+  menuItems: [],
   menuName: "",
   menuAdultPrice: "",
   menuChildPrice: "",
@@ -222,11 +227,13 @@ function normalizeCopiedCustomer(value: unknown): CopiedCustomer | null {
   const phone = safeText(source.phone);
   const email = safeText(source.email);
   const id = safeText(source.id);
+  const restaurantId = safeText(source.restaurantId ?? source.restaurant_id);
 
   if (!id && !name && !phone && !email) return null;
 
   return {
     id,
+    restaurantId,
     name,
     phone,
     email,
@@ -272,6 +279,24 @@ function isDateKey(value: string) {
 
 function getPresetById(id: string, presets: MenuPreset[]) {
   return presets.find((preset) => preset.id === id) || null;
+}
+
+function parseMenuItemsParam(value: string) {
+  if (!value) return [];
+
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (Array.isArray(parsed)) {
+      return parsed.map((item) => safeText(item, 220)).filter(Boolean);
+    }
+  } catch {
+    // I link esistenti inviano le portate separate da righe.
+  }
+
+  return value
+    .split(/\r?\n/)
+    .map((item) => safeText(item.replace(/^[-•]\s*/, ""), 220))
+    .filter(Boolean);
 }
 
 function normalizeEventMenuPreset(value: unknown): MenuPreset | null {
@@ -324,7 +349,9 @@ function buildMenuBlock(input: {
   const childTotal = input.children * childPrice;
   const quoteTotal = adultTotal + childTotal;
 
-  const presetItems = input.selectedPreset?.items || [];
+  const presetItems = input.form.menuItems.length
+    ? input.form.menuItems
+    : input.selectedPreset?.items || [];
 
   return [
     "Menu indicativo",
@@ -439,10 +466,28 @@ export default function AdminEventsNewPage() {
   const searchParams = useSearchParams();
   const requestedDate = safeText(searchParams.get("date"));
   const requestedDateIsValid = isDateKey(requestedDate);
+  const requestedMenuId = safeText(
+    searchParams.get("menuId") ||
+      searchParams.get("menuTemplateId") ||
+      searchParams.get("template"),
+  );
   const requestedMenuName = safeText(searchParams.get("menuName"));
-  const requestedMenuAdultPrice = safeText(searchParams.get("menuAdultPrice"));
-  const requestedMenuChildPrice = safeText(searchParams.get("menuChildPrice"));
+  const requestedMenuAdultPrice = safeText(
+    searchParams.get("menuAdultPrice") || searchParams.get("adultPrice"),
+  );
+  const requestedMenuChildPrice = safeText(
+    searchParams.get("menuChildPrice") || searchParams.get("childPrice"),
+  );
   const requestedMenuNotes = safeText(searchParams.get("menuNotes"), 2_000);
+  const requestedMenuItems = useMemo(
+    () => parseMenuItemsParam(safeText(searchParams.get("items"), 8_000)),
+    [searchParams],
+  );
+  const requestedAdults = safeText(searchParams.get("adults"));
+  const requestedChildren = safeText(searchParams.get("children"));
+  const requestedGuests = safeText(
+    searchParams.get("guests") || searchParams.get("guestsTotal"),
+  );
   const requestedCustomerId = safeText(
     searchParams.get("customerId") || searchParams.get("customer_id"),
   );
@@ -490,6 +535,7 @@ export default function AdminEventsNewPage() {
   const [copiedCustomer, setCopiedCustomer] = useState<CopiedCustomer | null>(null);
   const [customerOptions, setCustomerOptions] = useState<CustomerOption[]>([]);
   const [customersLoading, setCustomersLoading] = useState(false);
+  const requestIdRef = useRef("");
 
   useEffect(() => {
     if (!requestedDateIsValid) return;
@@ -500,13 +546,28 @@ export default function AdminEventsNewPage() {
   }, [requestedDate, requestedDateIsValid]);
 
   useEffect(() => {
+    if (!requestedAdults && !requestedChildren && !requestedGuests) return;
+    setForm((old) => ({
+      ...old,
+      adults: requestedAdults || old.adults,
+      children: requestedChildren || old.children,
+      guestsTotal: requestedGuests || old.guestsTotal,
+    }));
+  }, [requestedAdults, requestedChildren, requestedGuests]);
+
+  useEffect(() => {
     try {
       const raw = window.localStorage.getItem(EVENT_QUOTE_CUSTOMER_CLIPBOARD_KEY);
-      setCopiedCustomer(raw ? normalizeCopiedCustomer(JSON.parse(raw)) : null);
+      const candidate = raw ? normalizeCopiedCustomer(JSON.parse(raw)) : null;
+      setCopiedCustomer(
+        candidate?.restaurantId && candidate.restaurantId !== rid
+          ? null
+          : candidate,
+      );
     } catch {
       setCopiedCustomer(null);
     }
-  }, []);
+  }, [rid]);
 
   useEffect(() => {
     if (
@@ -534,27 +595,34 @@ export default function AdminEventsNewPage() {
 
   useEffect(() => {
     if (
+      !requestedMenuId &&
       !requestedMenuName &&
       !requestedMenuAdultPrice &&
       !requestedMenuChildPrice &&
-      !requestedMenuNotes
+      !requestedMenuNotes &&
+      requestedMenuItems.length === 0
     ) {
       return;
     }
 
     setForm((old) => ({
       ...old,
-      menuTemplateId: "",
+      menuTemplateId: requestedMenuId || old.menuTemplateId,
+      menuItems: requestedMenuItems.length
+        ? requestedMenuItems
+        : old.menuItems,
       menuName: requestedMenuName || old.menuName,
       menuAdultPrice: requestedMenuAdultPrice || old.menuAdultPrice,
       menuChildPrice: requestedMenuChildPrice || old.menuChildPrice,
       menuNotes: requestedMenuNotes || old.menuNotes,
     }));
   }, [
+    requestedMenuId,
     requestedMenuName,
     requestedMenuAdultPrice,
     requestedMenuChildPrice,
     requestedMenuNotes,
+    requestedMenuItems,
   ]);
 
   const adults = numberFromText(form.adults);
@@ -578,10 +646,18 @@ export default function AdminEventsNewPage() {
     return eventTimes.find((slot) => slot.time === form.preferredTime) ?? null;
   }, [eventTimes, form.preferredTime]);
 
-  const selectedArea = useMemo(() => {
-    if (!form.preferredAreaId) return null;
-    return areas.find((area) => area.id === form.preferredAreaId) ?? null;
-  }, [areas, form.preferredAreaId]);
+  const selectedAreas = useMemo(() => {
+    const selectedIds = form.preferredAreaIds.length
+      ? form.preferredAreaIds
+      : form.preferredAreaId
+        ? [form.preferredAreaId]
+        : [];
+    return selectedIds
+      .map((id) => areas.find((area) => area.id === id) ?? null)
+      .filter((area): area is RestaurantArea => area !== null);
+  }, [areas, form.preferredAreaId, form.preferredAreaIds]);
+
+  const selectedArea = selectedAreas[0] ?? null;
 
   const customerMatches = useMemo(() => {
     const query = normalizeSearch([form.fullName, form.phone, form.email].join(" "));
@@ -843,11 +919,28 @@ export default function AdminEventsNewPage() {
         if (alive) {
           setAreas(nextAreas);
           setForm((old) => {
-            if (!old.preferredAreaId) return old;
-            const stillExists = nextAreas.some(
-              (area) => area.id === old.preferredAreaId,
+            const nextAreaIds = old.preferredAreaIds.filter((id) =>
+              nextAreas.some((area) => area.id === id),
             );
-            return stillExists ? old : { ...old, preferredAreaId: "" };
+            const fallbackAreaId = nextAreas.some(
+              (area) => area.id === old.preferredAreaId,
+            )
+              ? old.preferredAreaId
+              : "";
+            const preferredAreaId = nextAreaIds[0] || fallbackAreaId;
+
+            if (
+              preferredAreaId === old.preferredAreaId &&
+              nextAreaIds.length === old.preferredAreaIds.length
+            ) {
+              return old;
+            }
+
+            return {
+              ...old,
+              preferredAreaId,
+              preferredAreaIds: nextAreaIds,
+            };
           });
         }
       } catch (e) {
@@ -878,6 +971,30 @@ export default function AdminEventsNewPage() {
     if (calculatedGuests <= 0) return false;
     return true;
   }, [locked, form, calculatedGuests]);
+
+  const workflowSteps = useMemo(
+    () => [
+      {
+        label: "Cliente",
+        complete:
+          Boolean(safeText(form.fullName)) &&
+          Boolean(safeText(form.phone) || safeText(form.email)),
+      },
+      {
+        label: "Data e persone",
+        complete:
+          Boolean(form.preferredDate && form.preferredTime) &&
+          calculatedGuests > 0,
+      },
+      { label: "Aree", complete: selectedAreas.length > 0 },
+      {
+        label: "Menu",
+        complete: Boolean(form.menuTemplateId || safeText(form.menuName)),
+      },
+      { label: "Riepilogo", complete: canSave },
+    ],
+    [calculatedGuests, canSave, form, selectedAreas.length],
+  );
 
   const updateForm = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((old) => ({
@@ -927,6 +1044,7 @@ export default function AdminEventsNewPage() {
       setForm((old) => ({
         ...old,
         menuTemplateId: "",
+        menuItems: [],
         menuName: "",
         menuAdultPrice: "",
         menuChildPrice: "",
@@ -938,11 +1056,29 @@ export default function AdminEventsNewPage() {
     setForm((old) => ({
       ...old,
       menuTemplateId: preset.id,
+      menuItems: preset.items,
       menuName: preset.name,
       menuAdultPrice: preset.adultPrice > 0 ? String(preset.adultPrice) : "",
       menuChildPrice: preset.childPrice > 0 ? String(preset.childPrice) : "",
       menuNotes: preset.notes,
     }));
+  };
+
+  const togglePreferredArea = (areaId: string) => {
+    setForm((old) => {
+      const isSelected = old.preferredAreaIds.includes(areaId);
+      const preferredAreaIds = isSelected
+        ? old.preferredAreaIds.filter((id) => id !== areaId)
+        : [...old.preferredAreaIds, areaId];
+
+      return {
+        ...old,
+        preferredAreaIds,
+        preferredAreaId: preferredAreaIds[0] || "",
+      };
+    });
+    setSavedName(null);
+    setError(null);
   };
 
   const submit = async (mode: SaveMode) => {
@@ -965,9 +1101,18 @@ export default function AdminEventsNewPage() {
         .filter(Boolean)
         .join("\n\n");
 
+      if (!requestIdRef.current) {
+        requestIdRef.current =
+          globalThis.crypto?.randomUUID?.() ||
+          `event-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      }
+
       const res = await fetch("/api/events/manage", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": requestIdRef.current,
+        },
         cache: "no-store",
         body: JSON.stringify({
           full_name: form.fullName,
@@ -980,6 +1125,7 @@ export default function AdminEventsNewPage() {
           event_type: form.eventType,
           preferred_area: selectedArea?.name || "",
           preferred_area_id: selectedArea?.id || "",
+          preferred_area_ids: selectedAreas.map((area) => area.id),
           customer_id: form.customerId,
           menu_template_id: form.menuTemplateId,
           menu_name:
@@ -988,7 +1134,9 @@ export default function AdminEventsNewPage() {
           menu_adult_price: menuAdultPrice,
           menu_child_price: menuChildPrice,
           menu_notes: form.menuNotes,
-          menu_items: selectedMenuPreset?.items || [],
+          menu_items: form.menuItems.length
+            ? form.menuItems
+            : selectedMenuPreset?.items || [],
           quote_total: menuQuoteTotal,
           quote_adults: quoteAdults,
           quote_children: quoteChildren,
@@ -996,6 +1144,7 @@ export default function AdminEventsNewPage() {
           customer_notes: form.message,
           privacy_consent: form.privacyConsent,
           marketing_consent: form.marketingConsent,
+          request_id: requestIdRef.current,
         }),
       });
 
@@ -1019,6 +1168,7 @@ export default function AdminEventsNewPage() {
       const name = safeText(payload?.inquiry?.full_name) || safeText(form.fullName);
       const createdId = safeText(payload?.inquiry?.id);
       setSavedName(name);
+      requestIdRef.current = "";
       setForm({
         ...INITIAL_FORM,
         preferredDate: requestedDateIsValid ? requestedDate : "",
@@ -1093,15 +1243,6 @@ export default function AdminEventsNewPage() {
 
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/admin/events/inquiries"
-            prefetch={false}
-            className="inline-flex items-center gap-2 rounded-2xl bg-amber-300/10 px-4 py-3 text-sm font-black text-amber-100 ring-1 ring-amber-300/20 transition hover:bg-amber-300/16"
-          >
-            <Mail className="h-4 w-4" />
-            Richieste clienti
-          </Link>
-
-          <Link
             href="/admin/events/manage"
             prefetch={false}
             className="inline-flex items-center gap-2 rounded-2xl bg-cyan-300/10 px-4 py-3 text-sm font-black text-cyan-100 ring-1 ring-cyan-300/20 transition hover:bg-cyan-300/16"
@@ -1121,6 +1262,30 @@ export default function AdminEventsNewPage() {
           }}
           className="rounded-2xl border border-white/10 bg-white/[0.035] p-5"
         >
+          <ol className="mb-6 grid gap-2 sm:grid-cols-2 xl:grid-cols-5" aria-label="Passaggi nuovo evento">
+            {workflowSteps.map((step, index) => (
+              <li
+                key={step.label}
+                className={`flex items-center gap-3 rounded-2xl px-3 py-3 ring-1 ${
+                  step.complete
+                    ? "bg-emerald-300/[0.08] text-emerald-100 ring-emerald-300/20"
+                    : "bg-slate-950/35 text-slate-400 ring-white/[0.06]"
+                }`}
+              >
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black ${
+                    step.complete
+                      ? "bg-emerald-300/20 text-emerald-50"
+                      : "bg-white/[0.06] text-slate-400"
+                  }`}
+                >
+                  {step.complete ? <CheckCircle2 className="h-4 w-4" /> : index + 1}
+                </span>
+                <span className="text-xs font-black">{step.label}</span>
+              </li>
+            ))}
+          </ol>
+
           <section className="mb-6 rounded-2xl border border-cyan-300/18 bg-cyan-300/[0.055] p-4">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0">
@@ -1130,7 +1295,7 @@ export default function AdminEventsNewPage() {
                 </div>
 
                 <h2 className="mt-3 text-xl font-black text-slate-50">
-                  Parti dal cliente giusto
+                  1. Parti dal cliente giusto
                 </h2>
 
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
@@ -1215,7 +1380,7 @@ export default function AdminEventsNewPage() {
               </div>
 
               <div>
-                <h2 className="text-lg font-black text-slate-50">Cliente</h2>
+                <h2 className="text-lg font-black text-slate-50">1. Cliente</h2>
                 <p className="text-sm text-slate-500">
                   Servono nome e almeno un contatto.
                 </p>
@@ -1281,7 +1446,7 @@ export default function AdminEventsNewPage() {
               </div>
 
               <div>
-                <h2 className="text-lg font-black text-slate-50">Evento</h2>
+                <h2 className="text-lg font-black text-slate-50">2. Data e persone</h2>
                 <p className="text-sm text-slate-500">
                   Data, ora, persone e prime indicazioni.
                 </p>
@@ -1407,32 +1572,51 @@ export default function AdminEventsNewPage() {
                 />
               </div>
 
-              <div>
+              <div className="md:col-span-2 rounded-2xl border border-cyan-300/15 bg-cyan-300/[0.035] p-4">
                 <FieldLabel
                   icon={<MapPin className="h-3.5 w-3.5" />}
-                  label="Area preferita"
+                  label="3. Una o più aree"
                 />
 
-                <select
-                  value={form.preferredAreaId}
-                  onChange={(e) => updateForm("preferredAreaId", e.target.value)}
-                  disabled={areasLoading || areas.length === 0}
-                  className="w-full rounded-2xl bg-slate-950/55 px-4 py-3 text-sm text-slate-100 outline-none ring-1 ring-white/[0.08] transition focus:ring-cyan-300/45 disabled:cursor-not-allowed disabled:opacity-55"
-                >
-                  <option value="">
-                    {areasLoading
-                      ? "Caricamento aree…"
-                      : areas.length > 0
-                        ? "Scegli area"
-                        : "Nessuna area abilitata per eventi"}
-                  </option>
+                <p className="mb-3 text-sm text-slate-400">
+                  Se l&apos;evento usa più spazi, selezionali tutti. La prima area
+                  scelta resta quella principale.
+                </p>
 
-                  {areas.map((area) => (
-                    <option key={area.id} value={area.id}>
-                      {area.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {areasLoading ? (
+                    <div className="rounded-xl bg-slate-950/40 px-3 py-3 text-sm text-slate-400 ring-1 ring-white/[0.06]">
+                      Caricamento aree…
+                    </div>
+                  ) : null}
+
+                  {areas.map((area) => {
+                    const checked = form.preferredAreaIds.includes(area.id);
+                    return (
+                      <label
+                        key={area.id}
+                        className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold ring-1 transition ${
+                          checked
+                            ? "bg-cyan-300/10 text-cyan-50 ring-cyan-300/30"
+                            : "bg-slate-950/40 text-slate-300 ring-white/[0.06] hover:bg-white/[0.05]"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => togglePreferredArea(area.id)}
+                          className="h-4 w-4 rounded border-white/20 bg-slate-950 text-cyan-300"
+                        />
+                        <span>{area.name}</span>
+                        {checked && form.preferredAreaIds[0] === area.id ? (
+                          <span className="ml-auto rounded-full bg-cyan-300/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-cyan-100">
+                            Principale
+                          </span>
+                        ) : null}
+                      </label>
+                    );
+                  })}
+                </div>
 
                 {areasError ? (
                   <p className="mt-2 text-xs font-semibold text-amber-100">
@@ -1455,7 +1639,7 @@ export default function AdminEventsNewPage() {
 
                   <div>
                     <h3 className="text-base font-black text-slate-50">
-                      Menu indicativo
+                      4. Menu indicativo
                     </h3>
                     <p className="mt-1 text-sm leading-5 text-slate-500">
                       Scegli una base da proporre al cliente. Potrai modificarla
@@ -1729,7 +1913,7 @@ export default function AdminEventsNewPage() {
             </div>
 
             <h2 className="mt-3 text-xl font-black text-slate-50">
-              Controllo rapido
+              5. Controllo rapido
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-slate-400">
@@ -1743,7 +1927,10 @@ export default function AdminEventsNewPage() {
               <SummaryItem label="Ora" value={form.preferredTime} />
               <SummaryItem label="Persone" value={calculatedGuests || "—"} />
               <SummaryItem label="Evento" value={form.eventType} />
-              <SummaryItem label="Area" value={selectedArea?.name || ""} />
+              <SummaryItem
+                label="Aree"
+                value={selectedAreas.map((area) => area.name).join(", ")}
+              />
               <SummaryItem
                 label="Menu"
                 value={form.menuName || selectedMenuPreset?.name || ""}

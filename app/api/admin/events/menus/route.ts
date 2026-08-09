@@ -214,7 +214,15 @@ function menuErrorResponse(
 function normalizeItems(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value
-      .map((item) => safeText(item, 220))
+      .map((item) => {
+        if (typeof item === "string") return safeText(item, 220);
+        if (!item || typeof item !== "object" || Array.isArray(item)) return "";
+        const row = item as Record<string, unknown>;
+        return safeText(
+          row.name ?? row.title ?? row.label ?? row.text ?? row.description,
+          220,
+        );
+      })
       .filter(Boolean)
       .slice(0, 80);
   }

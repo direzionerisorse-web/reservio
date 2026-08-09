@@ -7,37 +7,23 @@ export const dynamic = "force-dynamic";
 type AreaRow = {
   id: string;
   name: string;
-  max_tables?: number | null;
-  public_visible?: boolean | null;
-  event_visible?: boolean | null;
 };
 
 type PublicArea = {
   id: string;
   name: string;
-  max_tables: number | null;
-  max_capacity: number | null;
-  public_visible: boolean;
-  event_visible: boolean;
 };
-
-function safeInt(v: any, fallback = 0) {
-  const n = Number(v);
-  return Number.isFinite(n) ? Math.trunc(n) : fallback;
-}
-
-function isTrueFlag(value: unknown) {
-  return value === true || value === "true" || value === 1 || value === "1";
-}
 
 async function fetchAreasSafe(
   sb: any,
   restaurantId: string,
+  visibility: "public_visible" | "event_visible",
 ): Promise<AreaRow[]> {
   const q1 = await sb
     .from("restaurant_areas")
-    .select("id,name,max_tables,public_visible,event_visible")
+    .select("id,name")
     .eq("restaurant_id", restaurantId)
+    .eq(visibility, true)
     .order("name");
 
   if (!q1.error) return (q1.data || []) as AreaRow[];
@@ -52,35 +38,6 @@ async function fetchAreasSafe(
   }
 
   throw q1.error;
-}
-
-async function fetchAreaCapacitiesSafe(
-  sb: any,
-  restaurantId: string,
-): Promise<Map<string, number>> {
-  try {
-    const { data, error } = await sb
-      .from("table_occupancy")
-      .select("area_id,capacity")
-      .eq("restaurant_id", restaurantId);
-
-    if (error) throw error;
-
-    const map = new Map<string, number>();
-
-    for (const row of data || []) {
-      const areaId = String((row as any).area_id || "");
-      if (!areaId) continue;
-
-      const cap = safeInt((row as any).capacity, 0);
-      map.set(areaId, (map.get(areaId) || 0) + cap);
-    }
-
-    return map;
-  } catch (e) {
-    console.warn("public/areas: capacity calc skipped:", e);
-    return new Map<string, number>();
-  }
 }
 
 export async function GET(req: Request) {
@@ -136,26 +93,21 @@ export async function GET(req: Request) {
       );
     }
 
-    const areas = await fetchAreasSafe(sb, restaurant.id);
-    const capMap = await fetchAreaCapacitiesSafe(sb, restaurant.id);
-
-    const out: PublicArea[] = (areas || []).map((area) => {
-      const id = String(area.id);
-      const maxTablesDb = area.max_tables ?? null;
-      const maxCapacity = capMap.has(id) ? safeInt(capMap.get(id), 0) : null;
-
-      return {
-        id,
-        name: area.name,
-        max_tables: maxTablesDb,
-        max_capacity: maxCapacity,
-        public_visible: isTrueFlag(area.public_visible),
-        event_visible: isTrueFlag(area.event_visible),
-      };
-    });
+    const [areas, eventAreas] = await Promise.all([
+      fetchAreasSafe(sb, restaurant.id, "public_visible"),
+      fetchAreasSafe(sb, restaurant.id, "event_visible"),
+    ]);
+    const out: PublicArea[] = (areas || []).map((area) => ({
+      id: String(area.id),
+      name: area.name,
+    }));
+    const eventOut: PublicArea[] = (eventAreas || []).map((area) => ({
+      id: String(area.id),
+      name: area.name,
+    }));
 
     return NextResponse.json(
-      { ok: true, areas: out },
+      { ok: true, areas: out, eventAreas: eventOut },
       {
         status: 200,
         headers: {

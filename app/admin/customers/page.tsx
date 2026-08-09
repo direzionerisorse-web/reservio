@@ -1329,6 +1329,27 @@ export default function AdminCustomersPage() {
                     </ModernButton>
 
                     <ModernButton
+                      href={
+                        selectedCustomer
+                          ? `/admin/events/new?${new URLSearchParams({
+                              customerId: selectedCustomer.id,
+                              customerName:
+                                selectedName === "Cliente" ? "" : selectedName,
+                              customerPhone:
+                                selectedCustomer.phone || selectedPhone || "",
+                              customerEmail: selectedEmail || "",
+                            }).toString()}`
+                          : undefined
+                      }
+                      disabled={!selectedCustomer}
+                      variant="primary"
+                      title="Crea evento per questo cliente"
+                    >
+                      <CalendarDays className="w-4 h-4" />
+                      Crea evento
+                    </ModernButton>
+
+                    <ModernButton
                       onClick={async () => {
                         if (!selectedCustomer) return;
                         try {
@@ -1336,6 +1357,7 @@ export default function AdminCustomersPage() {
                             EVENT_QUOTE_CUSTOMER_CLIPBOARD_KEY,
                             JSON.stringify({
                               id: selectedCustomer.id,
+                              restaurantId: restaurantId || "",
                               name: selectedName === "Cliente" ? "" : selectedName,
                               phone: selectedCustomer.phone || selectedPhone || "",
                               email: selectedEmail || "",

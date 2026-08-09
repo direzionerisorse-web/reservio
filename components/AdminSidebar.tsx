@@ -122,9 +122,16 @@ const menuItems: MenuItem[] = [
     category: "reservations",
   },
   {
-    label: "Eventi & Preventivi",
+    label: "Eventi, menu & preventivi",
     href: "/admin/events",
     icon: Ticket,
+    category: "reservations",
+    prefetch: false,
+  },
+  {
+    label: "Crea evento",
+    href: "/admin/events/new",
+    icon: ClipboardList,
     category: "reservations",
     prefetch: false,
   },

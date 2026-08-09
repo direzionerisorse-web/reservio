@@ -569,11 +569,61 @@ export async function GET(
       requestId: safeStr((data as any)?.request_id, 140) || null,
     });
 
+    const { data: areaLinks } = await admin
+      .from("event_inquiry_areas")
+      .select("area_id")
+      .eq("restaurant_id", restaurantId)
+      .eq("inquiry_id", inquiryId);
+
+    const areaIds = Array.from(
+      new Set(
+        ((areaLinks ?? []) as Array<{ area_id?: unknown }>)
+          .map((link) => safeStr(link.area_id, 120))
+          .filter(Boolean),
+      ),
+    );
+
+    let areas: Array<{ id: string; name: string; is_primary: boolean }> = [];
+    if (areaIds.length) {
+      const { data: areaRows } = await admin
+        .from("restaurant_areas")
+        .select("id,name")
+        .eq("restaurant_id", restaurantId)
+        .in("id", areaIds);
+
+      const areaNameById = new Map(
+        ((areaRows ?? []) as Array<{ id?: unknown; name?: unknown }>).map(
+          (area) => [safeStr(area.id, 120), safeStr(area.name, 180)],
+        ),
+      );
+
+      const inquiryMeta =
+        (data as any)?.meta && typeof (data as any).meta === "object"
+          ? ((data as any).meta as Record<string, unknown>)
+          : {};
+      const primaryAreaId = safeStr(inquiryMeta.preferred_area_id, 120);
+
+      areas = ((areaLinks ?? []) as Array<{ area_id?: unknown }>)
+        .map((link) => {
+          const id = safeStr(link.area_id, 120);
+          const name = areaNameById.get(id);
+          return id && name
+            ? { id, name, is_primary: id === primaryAreaId }
+            : null;
+        })
+        .filter(
+          (area): area is { id: string; name: string; is_primary: boolean } =>
+            area !== null,
+        )
+        .sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
+    }
+
     return NextResponse.json({
       ok: true,
       item: {
         ...(data as any),
         service_order_id: serviceOrderId,
+        areas,
       },
     });
   } catch {

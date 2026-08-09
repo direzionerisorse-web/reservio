@@ -26,6 +26,13 @@ function csvEscape(v: any) {
   return s;
 }
 
+const CUSTOMER_EXPORT_ROLES = new Set([
+  "owner",
+  "admin",
+  "manager",
+  "marketing",
+]);
+
 export async function GET(req: Request) {
   try {
     const token = getBearer(req);
@@ -64,13 +71,11 @@ export async function GET(req: Request) {
       .from("restaurant_members")
       .select("role")
       .eq("restaurant_id", restaurantId)
-      .eq("user_id", userId)
+      .or(`auth_user_id.eq.${userId},user_id.eq.${userId}`)
       .maybeSingle();
 
-    if (memberErr) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    if (!member) {
+    const memberRole = String(member?.role || "").trim().toLowerCase();
+    if (memberErr || !member || !CUSTOMER_EXPORT_ROLES.has(memberRole)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

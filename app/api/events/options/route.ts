@@ -174,6 +174,50 @@ function normalizeSlot(row: TimeSlotRow): TimeSlotRow {
   };
 }
 
+function isMissingMaxCapacityColumn(error: unknown) {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as { code?: unknown; message?: unknown };
+  const message = String(candidate.message ?? "").toLowerCase();
+  return (
+    String(candidate.code ?? "") === "42703" &&
+    message.includes("max_capacity")
+  );
+}
+
+async function fetchTimeSlots(admin: any, restaurantId: string) {
+  const withCapacity = await admin
+    .from("time_slots")
+    .select("id,start_time,end_time,max_capacity,day_of_week")
+    .eq("restaurant_id", restaurantId)
+    .order("start_time", { ascending: true });
+
+  if (!withCapacity.error) {
+    return {
+      data: (withCapacity.data ?? []) as TimeSlotRow[],
+      error: null,
+    };
+  }
+
+  // Installazioni precedenti possono avere time_slots senza max_capacity.
+  // In quel caso usiamo la capienza globale invece di bloccare il preventivo.
+  if (!isMissingMaxCapacityColumn(withCapacity.error)) {
+    return { data: [] as TimeSlotRow[], error: withCapacity.error };
+  }
+
+  const legacy = await admin
+    .from("time_slots")
+    .select("id,start_time,end_time,day_of_week")
+    .eq("restaurant_id", restaurantId)
+    .order("start_time", { ascending: true });
+
+  return {
+    data: ((legacy.data ?? []) as Omit<TimeSlotRow, "max_capacity">[]).map(
+      (slot) => ({ ...slot, max_capacity: null }),
+    ),
+    error: legacy.error,
+  };
+}
+
 function makeSupabaseAdmin() {
   const url =
     process.env.SUPABASE_URL ||
@@ -271,11 +315,7 @@ export async function GET(req: NextRequest) {
           )
           .eq("restaurant_id", restaurantId)
           .maybeSingle(),
-        admin
-          .from("time_slots")
-          .select("id,start_time,end_time,max_capacity,day_of_week")
-          .eq("restaurant_id", restaurantId)
-          .order("start_time", { ascending: true }),
+        fetchTimeSlots(admin, restaurantId),
       ]);
 
     if (slotError) throw slotError;

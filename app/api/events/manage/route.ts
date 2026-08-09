@@ -2,7 +2,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { createClient } from "@supabase/supabase-js";
-import type { Database, Json } from "@/lib/supabase/database.types";
+import type { Json } from "@/lib/supabase/database.types";
+import {
+  normalizeIdempotencyKey,
+  normalizeUuid,
+  normalizeUuidList,
+} from "@/lib/events/manage-input";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -128,7 +133,7 @@ function makeSupabaseAdmin() {
     throw new Error("missing_supabase_admin_config");
   }
 
-  return createClient<Database>(url, key, {
+  return createClient(url, key, {
     auth: { persistSession: false },
     global: {
       headers: {
@@ -355,17 +360,33 @@ export async function POST(req: NextRequest) {
       body.area || body.preferred_area || body.preferredArea,
       120,
     );
-    const preferredAreaId = safeText(
+    const preferredAreaIdRaw = safeText(
       body.preferred_area_id || body.preferredAreaId,
       120,
     );
-    const customerId = safeText(body.customer_id || body.customerId, 120);
+    const preferredAreaId = normalizeUuid(preferredAreaIdRaw);
+    const preferredAreaIdsInput =
+      body.preferred_area_ids || body.preferredAreaIds;
+    const preferredAreaIds = normalizeUuidList(
+      preferredAreaIdsInput,
+      preferredAreaId,
+    );
+    const rawAreaIds = Array.isArray(preferredAreaIdsInput)
+      ? preferredAreaIdsInput
+      : preferredAreaIdsInput == null || preferredAreaIdsInput === ""
+        ? preferredAreaIdRaw
+          ? [preferredAreaIdRaw]
+          : []
+        : [preferredAreaIdsInput];
+    const customerIdRaw = safeText(body.customer_id || body.customerId, 120);
+    const customerId = normalizeUuid(customerIdRaw);
     const message = safeText(body.message || body.notes, 5000);
     const customerNotes = safeText(body.customer_notes || body.customerNotes, 3000);
-    const menuTemplateId = safeText(
+    const menuTemplateIdRaw = safeText(
       body.menu_template_id || body.menuTemplateId || body.selected_menu_id,
       120,
     );
+    const menuTemplateId = normalizeUuid(menuTemplateIdRaw);
     const menuName = safeText(body.menu_name || body.menuName, 180);
     const menuTarget = safeText(body.menu_target || body.menuTarget, 220);
     const menuAdultPrice = safeMoney(
@@ -384,6 +405,13 @@ export async function POST(req: NextRequest) {
     );
     const privacyConsent = body.privacy_consent === true;
     const marketingConsent = body.marketing_consent === true;
+    const rawIdempotencyKey =
+      body.request_id ||
+      body.requestId ||
+      req.headers.get("idempotency-key") ||
+      "";
+    const idempotencyKey =
+      normalizeIdempotencyKey(rawIdempotencyKey) || randomUUID();
 
     if (!fullName) {
       return NextResponse.json(
@@ -435,9 +463,111 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (customerIdRaw && !customerId) {
+      return NextResponse.json(
+        { ok: false, reason: "Riferimento cliente non valido." },
+        { status: 400 },
+      );
+    }
+
+    if (menuTemplateIdRaw && !menuTemplateId) {
+      return NextResponse.json(
+        { ok: false, reason: "Riferimento menu non valido." },
+        { status: 400 },
+      );
+    }
+
+    if (
+      rawAreaIds.some(
+        (areaId) => safeText(areaId, 120) && !normalizeUuid(areaId),
+      )
+    ) {
+      return NextResponse.json(
+        { ok: false, reason: "Riferimento area non valido." },
+        { status: 400 },
+      );
+    }
+
+    if (rawIdempotencyKey && !normalizeIdempotencyKey(rawIdempotencyKey)) {
+      return NextResponse.json(
+        { ok: false, reason: "Identificativo richiesta non valido." },
+        { status: 400 },
+      );
+    }
+
     const finalAdults =
       adults + children > 0 ? adults : guestsTotal > 0 ? guestsTotal : 0;
     const finalChildren = adults + children > 0 ? children : 0;
+
+    const supabase = makeSupabaseAdmin();
+    const [customerReference, menuReference, areaReferences] =
+      await Promise.all([
+        customerId
+          ? supabase
+              .from("customers")
+              .select("id")
+              .eq("id", customerId)
+              .eq("restaurant_id", restaurantId)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        menuTemplateId
+          ? supabase
+              .from("restaurant_event_menus")
+              .select("id")
+              .eq("id", menuTemplateId)
+              .eq("restaurant_id", restaurantId)
+              .eq("status", "active")
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        preferredAreaIds.length
+          ? supabase
+              .from("restaurant_areas")
+              .select("id")
+              .eq("restaurant_id", restaurantId)
+              .eq("event_visible", true)
+              .in("id", preferredAreaIds)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+
+    if (
+      customerReference.error ||
+      menuReference.error ||
+      areaReferences.error
+    ) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: "Verifica dei collegamenti evento non riuscita.",
+        },
+        { status: 500 },
+      );
+    }
+
+    if (customerId && !customerReference.data) {
+      return NextResponse.json(
+        { ok: false, reason: "Cliente non disponibile per questo ristorante." },
+        { status: 400 },
+      );
+    }
+
+    if (menuTemplateId && !menuReference.data) {
+      return NextResponse.json(
+        { ok: false, reason: "Menu non disponibile per questo ristorante." },
+        { status: 400 },
+      );
+    }
+
+    const verifiedAreaIds = Array.isArray(areaReferences.data)
+      ? areaReferences.data
+          .map((row) => normalizeUuid(row?.id))
+          .filter((areaId): areaId is string => Boolean(areaId))
+      : [];
+    if (verifiedAreaIds.length !== preferredAreaIds.length) {
+      return NextResponse.json(
+        { ok: false, reason: "Una o più aree non sono disponibili." },
+        { status: 400 },
+      );
+    }
 
     const meta: Json = {
       source: "admin_event_new",
@@ -445,7 +575,8 @@ export async function POST(req: NextRequest) {
       event_type_label: eventType || null,
       preferred_area: preferredArea || null,
       area_label: preferredArea || null,
-      preferred_area_id: preferredAreaId || null,
+      preferred_area_id: preferredAreaIds[0] || null,
+      preferred_area_ids: preferredAreaIds,
       customer_id: customerId || null,
       customer_notes: customerNotes || null,
       adults: finalAdults,
@@ -478,35 +609,77 @@ export async function POST(req: NextRequest) {
       quote_total: quoteTotal || null,
     };
 
-    const supabase = makeSupabaseAdmin();
+    const { data: creationResult, error: creationError } = await supabase.rpc(
+      "create_admin_event_inquiry_v1",
+      {
+        p_restaurant_id: restaurantId,
+        p_dedupe_key: `admin:${idempotencyKey}`,
+        p_full_name: fullName,
+        p_preferred_date: preferredDate,
+        p_preferred_time: preferredTime,
+        p_adults: finalAdults,
+        p_children: finalChildren,
+        p_phone: phone || null,
+        p_email: email || null,
+        p_message: message || null,
+        p_meta: meta,
+        p_customer_id: customerId,
+        p_menu_template_id: menuTemplateId,
+        p_preferred_area_ids: preferredAreaIds,
+        p_menu_name: menuName || null,
+        p_menu_notes: menuNotes || null,
+        p_menu_items: menuItems,
+      },
+    );
+
+    if (creationError) {
+      const invalidReference = [
+        "invalid_customer_reference",
+        "invalid_menu_template_reference",
+        "invalid_area_reference",
+      ].some((reason) => creationError.message?.includes(reason));
+
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: invalidReference
+            ? "I collegamenti selezionati non sono più disponibili."
+            : "Creazione richiesta evento non riuscita.",
+        },
+        { status: invalidReference ? 400 : 500 },
+      );
+    }
+
+    const creationRow = Array.isArray(creationResult)
+      ? creationResult[0]
+      : creationResult;
+    const inquiryId = normalizeUuid(creationRow?.inquiry_id);
+    const created = creationRow?.created === true;
+
+    if (!inquiryId) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: "Richiesta creata ma identificativo non disponibile.",
+        },
+        { status: 500 },
+      );
+    }
 
     const { data, error } = await supabase
       .from("event_inquiries")
-      .insert({
-        restaurant_id: restaurantId,
-        dedupe_key: `admin:${randomUUID()}`,
-        source: "admin",
-        full_name: fullName,
-        phone: phone || null,
-        email: email || null,
-        adults: finalAdults,
-        children: finalChildren,
-        preferred_date: preferredDate,
-        preferred_time: preferredTime,
-        status: "new",
-        message: message || null,
-        meta,
-      })
       .select(
         "id,full_name,phone,email,guests_total,preferred_date,preferred_time,status,message,event_id,created_at,updated_at,meta",
       )
+      .eq("id", inquiryId)
+      .eq("restaurant_id", restaurantId)
       .single();
 
     if (error) {
       return NextResponse.json(
         {
           ok: false,
-          reason: error.message || "Creazione richiesta evento non riuscita.",
+          reason: error.message || "Richiesta creata ma non rileggibile.",
         },
         { status: 500 },
       );
@@ -524,32 +697,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (menuName) {
-      const { error: menuError } = await supabase.from("event_menus").insert({
-        restaurant_id: restaurantId,
-        inquiry_id: inquiry.id,
-        name: menuName,
-        notes: menuNotes || null,
-        items: menuItems,
-        template_id: menuTemplateId || null,
-      });
-
-      if (menuError) {
-        return NextResponse.json(
-          {
-            ok: false,
-            reason:
-              menuError.message ||
-              "Richiesta creata, ma menu evento non collegato.",
-          },
-          { status: 500 },
-        );
-      }
-    }
-
     return NextResponse.json({
       ok: true,
       inquiry,
+      created,
     });
   } catch (error) {
     if (isEventsAccessError(error)) {

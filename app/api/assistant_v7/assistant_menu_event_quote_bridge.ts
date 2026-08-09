@@ -127,9 +127,8 @@ function itemLabel(row: Record<string, unknown>) {
   return [name, category, price].filter(Boolean).join(" - ");
 }
 
-function builderTarget(items: Record<string, unknown>[], hint: string) {
+function eventFlowTarget(items: Record<string, unknown>[], hint: string) {
   const qp = new URLSearchParams();
-  qp.set("mode", "custom");
   qp.set("menuName", hint ? `Proposta evento da ${hint}` : "Proposta evento da Archivio piatti");
   qp.set(
     "menuNotes",
@@ -140,7 +139,7 @@ function builderTarget(items: Record<string, unknown>[], hint: string) {
     ].join(" "),
   );
   qp.set("items", items.map(itemLabel).join("\n"));
-  return `/admin/events/menus/builder?${qp.toString()}`;
+  return `/admin/events/new?${qp.toString()}`;
 }
 
 export async function handleMenuEventQuoteBridgeReply(args: {
@@ -242,7 +241,7 @@ export async function handleMenuEventQuoteBridgeReply(args: {
       };
     }
 
-    const target = builderTarget(rows, hint);
+    const target = eventFlowTarget(rows, hint);
     const preview = rows.slice(0, 8).map((row) => `- ${itemLabel(row)}`);
 
     return {
@@ -252,7 +251,7 @@ export async function handleMenuEventQuoteBridgeReply(args: {
         ...preview,
         rows.length > preview.length ? `- altre ${rows.length - preview.length} voci da controllare nel builder` : "",
         "",
-        "La apro nel builder Eventi come bozza da lavorare: non ho salvato nulla nei Menu Eventi, non ho creato preventivi e non ho collegato live la carta del locale.",
+        "La apro nel percorso guidato Eventi come bozza da completare: non ho salvato nulla nei Menu Eventi e non ho creato o inviato preventivi.",
       ]
         .filter(Boolean)
         .join("\n"),

@@ -750,8 +750,6 @@ const T: Record<Lang, Record<string, string>> = {
 type PublicArea = {
   id: string;
   name: string;
-  public_visible?: boolean | null;
-  event_visible?: boolean | null;
 };
 
 type RestaurantPublic = {
@@ -800,6 +798,7 @@ type AvailabilityResponse = {
 type PublicAreasResponse = {
   ok?: boolean;
   areas?: PublicArea[];
+  eventAreas?: PublicArea[];
   error?: string;
 };
 
@@ -1106,14 +1105,6 @@ function glassCardClass(extra?: string) {
     "rounded-[1.2rem] border border-white/10 bg-[#081019]/82 shadow-[0_12px_34px_rgba(0,0,0,0.28)]",
     extra,
   );
-}
-
-function isPublicArea(area: PublicArea) {
-  return area.public_visible === true;
-}
-
-function isEventArea(area: PublicArea) {
-  return area.event_visible === true;
 }
 
 function CounterControl({
@@ -1547,7 +1538,8 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [restaurant, setRestaurant] = useState<RestaurantPublic | null>(null);
   const [, setLoadingRestaurant] = useState(true);
 
-  const [allAreas, setAllAreas] = useState<PublicArea[]>([]);
+  const [tableAreas, setTableAreas] = useState<PublicArea[]>([]);
+  const [eventAreas, setEventAreas] = useState<PublicArea[]>([]);
   const [loadingAreas, setLoadingAreas] = useState(false);
   const [areaId, setAreaId] = useState("");
 
@@ -1733,14 +1725,6 @@ const termsUrl = useMemo(() => {
     return splitOpeningHoursRows(openingHoursText);
   }, [openingHoursText]);
 
-  const tableAreas = useMemo(() => {
-    return allAreas.filter(isPublicArea);
-  }, [allAreas]);
-
-  const eventAreas = useMemo(() => {
-    return allAreas.filter(isEventArea);
-  }, [allAreas]);
-
   const selectableAreas = useMemo(() => {
     return bookingMode === "event" ? eventAreas : tableAreas;
   }, [bookingMode, eventAreas, tableAreas]);
@@ -1751,8 +1735,8 @@ const termsUrl = useMemo(() => {
   );
 
   const areaName = useMemo(
-    () => allAreas.find((a) => a.id === areaId)?.name || "",
-    [allAreas, areaId],
+    () => selectableAreas.find((a) => a.id === areaId)?.name || "",
+    [selectableAreas, areaId],
   );
 
     useEffect(() => {
@@ -1811,14 +1795,17 @@ const termsUrl = useMemo(() => {
         );
         const j = (await readJsonSafe(res)) as PublicAreasResponse | null;
         if (!res.ok) throw new Error((j as any)?.error || "Areas error");
-        const list = Array.isArray(j?.areas) ? j.areas : [];
+        const tableList = Array.isArray(j?.areas) ? j.areas : [];
+        const eventList = Array.isArray(j?.eventAreas) ? j.eventAreas : [];
 
         if (!alive) return;
-        setAllAreas(list);
+        setTableAreas(tableList);
+        setEventAreas(eventList);
       } catch (e: any) {
         console.error("fetch areas error", e);
         if (!alive) return;
-        setAllAreas([]);
+        setTableAreas([]);
+        setEventAreas([]);
         setAreaId("");
       } finally {
         if (!alive) return;

@@ -1,20 +1,21 @@
 # Stato progetto
 
-Verificato il 2026-08-02.
+Verificato il 2026-08-09.
 
 | Voce | Stato |
 |---|---|
 | Repository | `MasterPro-73/reservio` |
-| Branch locale | `main` |
-| Baseline applicativa | `c975f53fa7a835497c9f8d6f87dfc5f5de74197e` |
-| Baseline remota `origin/main` | `c975f53fa7a835497c9f8d6f87dfc5f5de74197e` |
+| Branch locale | `codex/simplify-event-menu-flow` |
+| Baseline applicativa | `624501da22a3c5c4d8a234365560d5203f618835` |
+| Baseline remota `origin/main` | da verificare alla creazione PR |
 | Stack | Next.js 15, React 18, TypeScript, Supabase |
 | CI definita | lint, typecheck e build su push/PR |
 | Ultima CI remota verde osservata | PR #6, 2026-08-02 |
 | Copertura baseline applicativa | CI remota verde sullo stesso SHA |
-| Ultima PR | #6 `fix/modernize-ai-analytics`, squash merge `c975f53` |
-| AI Analytics | Route operational tenant-safe e layout moderno verificati in locale e CI |
+| Lavoro corrente | flusso unico cliente → evento → aree → menu → scheda |
+| Sicurezza corrente | membership DB autorevole, dati pubblici minimizzati, tenant verificato |
+| Collaudo locale | creazione idempotente, multi-area e menu collegato verificati nel browser |
 
-Il prodotto contiene funzioni operative di ristorazione e l'assistente Nora. Il repository
-usa Supabase e servizi esterni configurati tramite ambiente; i valori locali restano esclusi
-dal controllo versione.
+Il flusso Eventi parte ora da sidebar, cliente o menu e converge sullo stesso wizard. La
+migrazione di integrita resta locale finche la PR non viene approvata: nessuna migration
+remota o distribuzione e stata eseguita.

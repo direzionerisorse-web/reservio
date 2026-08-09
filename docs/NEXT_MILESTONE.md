@@ -1,15 +1,16 @@
 # Prossima milestone
 
-## Baseline post-merge di `main`
+## Rendere riproducibile il reset Supabase da zero
 
-Obiettivo unico: mantenere la baseline post-merge riproducibile e verde.
+Obiettivo unico: correggere l'ordinamento e le dipendenze delle migrazioni storiche senza
+alterare i dati o le policy approvate del flusso Eventi.
 
 Done when:
 
-1. `npm run lint`, `npm run typecheck` e `npm run build` verdi;
-2. test core pertinenti verdi;
-3. secret scan e working tree verificati senza `.agents/` in stage;
-4. rischi o dipendenze esterne residue registrati senza valori sensibili;
-5. nessuna nuova modifica prodotto fuori scope.
+1. `supabase db reset` locale completa tutte le migrazioni in ordine;
+2. dipendenze Service Orders, AI docs, HACCP, telefono ed Eventi hanno prerequisiti espliciti;
+3. la migrazione Eventi `202630012058` si applica senza interventi manuali;
+4. pgTAP contiene almeno una suite reale e non termina con `NOTESTS`;
+5. lint, typecheck, test e build restano verdi.
 
-Fuori ambito: nuove feature, deploy, migrazioni produzione e modifiche agli altri repository.
+Fuori ambito: nuove feature UI, deploy, migrazioni produzione e modifiche agli altri repository.

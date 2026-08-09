@@ -39,7 +39,6 @@ type RestaurantPublicRow = {
   public_enabled?: unknown;
   phone?: unknown;
   email?: unknown;
-  owner_email?: unknown;
   logo_url?: unknown;
   cover_url?: unknown;
 };
@@ -139,7 +138,7 @@ function buildPublicRestaurant(row: RestaurantPublicRow) {
     slug,
     name: displayName || name || slug,
     phone: safeNullableText(row.phone, 80),
-    email: safeNullableText(row.email, 160) || safeNullableText(row.owner_email, 160),
+    email: safeNullableText(row.email, 160),
     logoUrl: safeNullableText(row.logo_url, 500_000),
     coverUrl: safeNullableText(row.cover_url, 500_000),
   };
@@ -193,7 +192,7 @@ export async function GET(
     const { data: restaurantRow, error: restaurantError } = await supabase
       .from("restaurants")
       .select(
-        "id,slug,name,public_display_name,public_enabled,phone,email,owner_email,logo_url,cover_url",
+        "id,slug,name,public_display_name,public_enabled,phone,email,logo_url,cover_url",
       )
       .eq("id", restaurantId)
       .maybeSingle();

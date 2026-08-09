@@ -235,7 +235,7 @@ function readGuestUseIntent(message: string): EventMenuLibraryUseIntent {
   };
 }
 
-function buildMenuBuilderTarget(args: {
+function buildMenuEventTarget(args: {
   menu: EventMenuLibraryMenu;
   useIntent?: EventMenuLibraryUseIntent | null;
 }) {
@@ -249,8 +249,7 @@ function buildMenuBuilderTarget(args: {
       ? args.useIntent.children
       : args.menu.sampleChildren;
 
-  qp.set("template", args.menu.id);
-  qp.set("mode", "custom");
+  qp.set("menuId", args.menu.id);
   qp.set("adultPrice", String(args.menu.adultPrice));
   qp.set("childPrice", String(args.menu.childPrice));
   qp.set("adults", String(Math.max(0, adults)));
@@ -259,7 +258,7 @@ function buildMenuBuilderTarget(args: {
   qp.set("menuNotes", args.menu.notes);
   qp.set("items", args.menu.items.join("\n"));
 
-  return `/admin/events/menus/builder?${qp.toString()}`;
+  return `/admin/events/new?${qp.toString()}`;
 }
 
 function buildMenuTargetForMode(args: {
@@ -268,7 +267,7 @@ function buildMenuTargetForMode(args: {
   useIntent?: EventMenuLibraryUseIntent | null;
 }) {
   if (args.mode === "use") {
-    return buildMenuBuilderTarget({
+    return buildMenuEventTarget({
       menu: args.menu,
       useIntent: args.useIntent ?? null,
     });
@@ -777,7 +776,7 @@ function menuToMeta(
     useChildren: children,
     useTotal: total,
     useHasGuestSignal: useIntent?.hasGuestSignal === true,
-    builderTarget: buildMenuBuilderTarget({
+    builderTarget: buildMenuEventTarget({
       menu,
       useIntent: useIntent ?? null,
     }),
@@ -951,7 +950,7 @@ function buildMenuUseAnswer(args: {
           : `Non mi hai diviso adulti e bambini, quindi parto da **${adults} adulti** e **0 bambini**: puoi correggere subito nel preventivo.`,
       ]
     : [
-        "Lo preparo nel builder preventivo con i valori di esempio del menu.",
+        "Lo preparo nel percorso guidato con i valori di esempio del menu.",
         "",
         "Puoi correggere adulti, bambini e prezzi appena si apre la scheda.",
       ];
@@ -961,7 +960,7 @@ function buildMenuUseAnswer(args: {
     "",
     ...guestLine,
     "",
-    "Lo apro come bozza nel builder Eventi: non creo un preventivo ufficiale, non invio nulla al cliente e non considero definitivi prezzo, disponibilita o allergeni finche non li confermi.",
+    "Lo apro come bozza nel nuovo evento: non creo un preventivo ufficiale, non invio nulla al cliente e non considero definitivi prezzo, disponibilita o allergeni finche non li confermi.",
   ].join("\n");
 }
 
@@ -1206,7 +1205,7 @@ export async function handleEventMenuLibraryReply(args: {
             restaurantId,
             kind: "event_menu_used_for_quote",
             title: `Menu usato per bozza preventivo: ${chosen.name}`,
-            summary: `${chosen.name} aperto nel builder Eventi come bozza preventivo.`,
+            summary: `${chosen.name} aperto nel percorso guidato Eventi come bozza preventivo.`,
             details:
               "Prezzo finale, disponibilita, allergeni, menu cliente e invio restano da confermare.",
             entityType: "restaurant_event_menu",
@@ -1382,7 +1381,7 @@ export async function handleEventMenuLibraryReply(args: {
           restaurantId,
           kind: "event_menu_used_for_quote",
           title: `Menu usato per bozza preventivo: ${bestMenu.name}`,
-          summary: `${bestMenu.name} aperto nel builder Eventi come bozza preventivo.`,
+          summary: `${bestMenu.name} aperto nel percorso guidato Eventi come bozza preventivo.`,
           details:
             "Prezzo finale, disponibilita, allergeni, menu cliente e invio restano da confermare.",
           entityType: "restaurant_event_menu",

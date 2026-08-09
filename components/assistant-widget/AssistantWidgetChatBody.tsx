@@ -1052,10 +1052,10 @@ function getEventMenuUseSummary(menu: EventMenuLibraryMenuMeta) {
   };
 }
 
-function getEventMenuBuilderHref(menu: EventMenuLibraryMenuMeta) {
+function getEventMenuFlowHref(menu: EventMenuLibraryMenuMeta) {
   const explicitTarget = compactText(menu.builderTarget);
 
-  if (explicitTarget.startsWith("/admin/events/menus/builder?")) {
+  if (explicitTarget.startsWith("/admin/events/new?")) {
     return explicitTarget;
   }
 
@@ -1078,8 +1078,7 @@ function getEventMenuBuilderHref(menu: EventMenuLibraryMenuMeta) {
 
   const qp = new URLSearchParams();
 
-  if (id) qp.set("template", id);
-  qp.set("mode", "custom");
+  if (id) qp.set("menuId", id);
   qp.set("adultPrice", String(readSafeNumber(menu.adultPrice)));
   qp.set("childPrice", String(readSafeNumber(menu.childPrice)));
   qp.set("adults", String(adults));
@@ -1088,7 +1087,7 @@ function getEventMenuBuilderHref(menu: EventMenuLibraryMenuMeta) {
   if (notes) qp.set("menuNotes", notes);
   if (items) qp.set("items", items);
 
-  return `/admin/events/menus/builder?${qp.toString()}`;
+  return `/admin/events/new?${qp.toString()}`;
 }
 
 function buildEventMenuLibraryCtaActions(args: {
@@ -1867,10 +1866,10 @@ function NoraEventMenuCard({
 
         <button
           type="button"
-          onClick={() => onNavigateAction(getEventMenuBuilderHref(menu.raw))}
+          onClick={() => onNavigateAction(getEventMenuFlowHref(menu.raw))}
           className="rounded-full border border-amber-700/20 bg-amber-100 px-3 py-1.5 text-[12px] font-bold text-amber-900 transition hover:bg-amber-200"
         >
-          Usa per preventivo
+          Usa nel nuovo evento
         </button>
       </div>
     </div>
@@ -1964,7 +1963,7 @@ function NoraEventMenuListCard({
 
               <button
                 type="button"
-                onClick={() => onNavigateAction(getEventMenuBuilderHref(menu.raw))}
+                onClick={() => onNavigateAction(getEventMenuFlowHref(menu.raw))}
                 className="rounded-full border border-amber-700/20 bg-amber-100 px-3 py-1.5 text-[12px] font-bold text-amber-900 transition hover:bg-amber-200"
               >
                 Usa

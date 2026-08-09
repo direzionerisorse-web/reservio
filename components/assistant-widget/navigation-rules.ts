@@ -68,6 +68,36 @@ export const ASSISTANT_NAVIGATION_RULES: readonly AssistantNavigationRule[] = [
   },
   {
     keys: [
+      "vai agli eventi",
+      "apri eventi",
+      "apri gli eventi",
+      "eventi e preventivi",
+      "gestione eventi",
+      "gestione preventivi",
+    ],
+    to: "/admin/events",
+  },
+  {
+    keys: [
+      "nuovo evento",
+      "crea evento",
+      "nuovo preventivo evento",
+      "crea preventivo evento",
+      "prepara evento",
+    ],
+    to: "/admin/events/new",
+  },
+  {
+    keys: [
+      "menu eventi",
+      "menu per eventi",
+      "libreria menu eventi",
+      "basi menu eventi",
+    ],
+    to: "/admin/events/menus",
+  },
+  {
+    keys: [
       "vai a realtime",
       "vai al realtime",
       "apri realtime",

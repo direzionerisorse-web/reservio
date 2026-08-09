@@ -302,8 +302,9 @@ export async function GET(req: Request) {
 
     const baseUrl = detectBaseUrl(req);
 
+    const functionsBaseUrl = `${supabaseUrl.replace(/\/$/, "")}/functions/v1`;
     const fnUrl =
-      `https://xvnfqrknlrwnrelgbuju.functions.supabase.co/ops-director-notifier` +
+      `${functionsBaseUrl}/ops-director-notifier` +
       `?restaurantId=${encodeURIComponent(restaurantId)}` +
       `&limit=${encodeURIComponent(limit)}` +
       (debug ? "&debug=1" : "") +

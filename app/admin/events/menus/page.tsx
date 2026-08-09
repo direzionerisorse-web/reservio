@@ -303,13 +303,12 @@ function normalizeApiMenu(value: unknown): MenuTemplate | null {
 
 function getQuoteHref(menu: MenuTemplate) {
   const qp = new URLSearchParams();
+  qp.set("menuId", menu.id);
   qp.set("menuName", menu.name);
   qp.set("menuAdultPrice", String(menu.adultPrice));
   qp.set("menuChildPrice", String(menu.childPrice));
-  qp.set(
-    "menuNotes",
-    [menu.notes, "", "Portate:", ...menu.items.map((item) => `- ${item}`)].join("\n"),
-  );
+  qp.set("menuNotes", menu.notes);
+  qp.set("items", menu.items.join("\n"));
 
   return `/admin/events/new?${qp.toString()}`;
 }

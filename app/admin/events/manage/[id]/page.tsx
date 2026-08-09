@@ -46,6 +46,11 @@ type InquiryDetail = {
   request_id?: string | null;
   actor_user_id?: string | null;
   service_order_id?: string | null;
+  areas?: Array<{
+    id: string;
+    name: string;
+    is_primary?: boolean;
+  }>;
   meta?: Record<string, unknown> | null;
 };
 
@@ -798,6 +803,14 @@ function nextOperationalStep(row: InquiryDetail | null) {
 function bookingsAreaLabel(row: InquiryDetail | null) {
   if (!row?.event_id) return "Registro presenze non ancora attivo";
   return "Registro presenze evento";
+}
+
+function eventAreasText(row: InquiryDetail | null) {
+  const names = (row?.areas ?? [])
+    .map((area) => safeString(area.name))
+    .filter((name): name is string => Boolean(name));
+  if (names.length) return names.join(", ");
+  return safeString(row?.meta?.preferred_area) || "Da definire";
 }
 
 function bookingsAreaText(row: InquiryDetail | null) {
@@ -1929,6 +1942,7 @@ export default function EventManageDetailPage() {
                   <InfoRow label="Adulti" value={row.adults} tone="violet" />
                   <InfoRow label="Bambini" value={row.children} tone="violet" />
                   <InfoRow label="Totale coperti" value={row.guests_total} tone="violet" />
+                  <InfoRow label="Aree" value={eventAreasText(row)} tone="violet" />
                   <InfoRow
                     label="Servizio operativo"
                     value={

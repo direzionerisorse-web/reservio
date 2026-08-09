@@ -45,6 +45,23 @@ type MenuTemplate = {
   items: string[];
 };
 
+function normalizeSavedMenuTemplate(value: unknown): MenuTemplate | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const id = String(row.id ?? "").trim();
+  const name = String(row.name ?? "").trim();
+  if (!id || !name) return null;
+
+  return {
+    id,
+    name,
+    notes: String(row.notes ?? "").trim(),
+    items: Array.isArray(row.items)
+      ? row.items.map((item) => String(item ?? "").trim()).filter(Boolean)
+      : [],
+  };
+}
+
 type EventInquiryRow = {
   id: string;
   restaurant_id: string;
@@ -1975,7 +1992,7 @@ export default function EventMenuBuilderPage() {
   const sp = useSearchParams();
   const searchParamsSignature = sp.toString();
 
-  const templateId = safeValue(sp.get("template"));
+  const requestedTemplateId = safeValue(sp.get("template") || sp.get("menuId"));
   const mode = safeValue(sp.get("mode")) || "custom";
   const initialEventSheetId = safeValue(sp.get("eventSheetId"));
   const initialClientName = safeValue(sp.get("clientName"));
@@ -2050,9 +2067,11 @@ export default function EventMenuBuilderPage() {
       .trim();
   });
 
+  const [menuTemplates, setMenuTemplates] = useState<MenuTemplate[]>(MENU_TEMPLATES);
+  const [selectedTemplateId, setSelectedTemplateId] = useState(requestedTemplateId);
   const template = useMemo(
-    () => MENU_TEMPLATES.find((x) => x.id === templateId) || null,
-    [templateId],
+    () => menuTemplates.find((x) => x.id === selectedTemplateId) || null,
+    [menuTemplates, selectedTemplateId],
   );
 
   const [linkedEventSheetId, setLinkedEventSheetId] = useState(initialEventSheetId);
@@ -2109,6 +2128,59 @@ export default function EventMenuBuilderPage() {
   const [adultPrice, setAdultPrice] = useState(initialAdultPrice);
   const [childPrice, setChildPrice] = useState(initialChildPrice);
   const [depositAmount, setDepositAmount] = useState("");
+
+  useEffect(() => {
+    setSelectedTemplateId(requestedTemplateId);
+  }, [requestedTemplateId]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadSavedMenuTemplates() {
+      if (!activeRestaurantId) {
+        setMenuTemplates(MENU_TEMPLATES);
+        return;
+      }
+
+      try {
+        const query = new URLSearchParams({ restaurantId: activeRestaurantId });
+        const response = await fetch(`/api/admin/events/menus?${query.toString()}`, {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: { "x-restaurant-id": activeRestaurantId },
+        });
+        const payload = (await response.json().catch(() => null)) as
+          | { ok?: boolean; menus?: unknown[]; error?: string }
+          | null;
+
+        if (!response.ok || payload?.ok === false) {
+          throw new Error(payload?.error || "Menu eventi non disponibili.");
+        }
+
+        const saved = Array.isArray(payload?.menus)
+          ? payload.menus
+              .map((item) => normalizeSavedMenuTemplate(item))
+              .filter((item): item is MenuTemplate => item !== null)
+          : [];
+        if (cancelled) return;
+
+        const savedIds = new Set(saved.map((item) => item.id));
+        setMenuTemplates([
+          ...saved,
+          ...MENU_TEMPLATES.filter((item) => !savedIds.has(item.id)),
+        ]);
+      } catch {
+        if (!cancelled) setMenuTemplates(MENU_TEMPLATES);
+      }
+    }
+
+    void loadSavedMenuTemplates();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeRestaurantId]);
+
   useEffect(() => {
     const nextMenuName =
       initialMenuName ||
@@ -2515,7 +2587,7 @@ export default function EventMenuBuilderPage() {
     }
 
     syncBuilderUrl({
-      templateId,
+      templateId: selectedTemplateId,
       mode,
       eventSheetId: inquiry.id,
       clientName: inquiry.full_name || "",
@@ -2612,7 +2684,7 @@ export default function EventMenuBuilderPage() {
     }
 
     syncBuilderUrl({
-      templateId,
+      templateId: selectedTemplateId,
       mode,
       eventSheetId: data.id,
       clientName: fullName,
@@ -2680,7 +2752,7 @@ export default function EventMenuBuilderPage() {
       name: cleanName,
       notes: `${menuNotes.trim()}${quoteLines ? `\n${quoteLines}` : ""}`.trim() || null,
       items: cleanItems,
-      template_id: templateId || null,
+      template_id: selectedTemplateId || null,
     };
 
     if (existingMenuId) {
@@ -3668,6 +3740,25 @@ export default function EventMenuBuilderPage() {
 
             <div className="grid gap-4">
               <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-300">Parti da un menu salvato</span>
+                <select
+                  value={selectedTemplateId}
+                  onChange={(event) => setSelectedTemplateId(event.target.value)}
+                  className="rounded-lg border border-white/10 bg-[#111827] px-4 py-3 text-sm text-slate-100 outline-none ring-0"
+                >
+                  <option value="">Nessuna base: menu libero</option>
+                  {menuTemplates.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-xs text-slate-500">
+                  La scelta compila nome, note e portate; puoi poi modificarli.
+                </span>
+              </label>
+
+              <label className="flex flex-col gap-2">
                 <span className="text-sm text-slate-300">Nome menu</span>
                 <input
                   value={menuName}
@@ -4050,7 +4141,7 @@ export default function EventMenuBuilderPage() {
 
               {linkedEventSheetId ? (
                 <Link
-                  href={`/admin/events/manage?inquiry=${encodeURIComponent(linkedEventSheetId)}`}
+                  href={`/admin/events/manage/${encodeURIComponent(linkedEventSheetId)}`}
                   className="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/15 sm:col-span-2"
                 >
                   <FileText className="h-4 w-4" />

@@ -75,7 +75,7 @@ function getDefaultActionLabel(args: {
   if (args.kind === "staff") return args.target ? "Apri scheda" : "Scegli";
   if (args.kind === "manager") return args.target ? "Apri scheda" : "Scegli";
   if (args.kind === "event") return args.target ? "Apri evento" : "Scegli";
-  if (args.kind === "menu") return args.target ? "Usa per preventivo" : "Scegli";
+  if (args.kind === "menu") return args.target ? "Usa nel nuovo evento" : "Scegli";
   if (args.kind === "operation") return args.target ? "Apri" : "Scegli";
 
   return args.target ? "Apri" : "Scegli";
@@ -171,6 +171,13 @@ function buildCustomerTarget(customerId?: string | null) {
   if (!id) return "";
 
   return `/admin/customers?customerId=${encodeURIComponent(id)}`;
+}
+
+function buildCustomerEventTarget(customerId?: string | null) {
+  const id = compactText(customerId, 120);
+  if (!id) return "";
+
+  return `/admin/events/new?customerId=${encodeURIComponent(id)}`;
 }
 
 function normalizeTableLabel(args: {
@@ -339,6 +346,8 @@ export function buildCustomerChoiceCard(args: {
         subtitle: [phone, email].filter(Boolean).join(" · ") || undefined,
         badge: compactText(customer.badge, 60) || "Cliente",
         target: target || undefined,
+        secondaryTarget: buildCustomerEventTarget(id) || undefined,
+        secondaryActionLabel: id ? "Crea evento" : undefined,
         quickReply:
           compactText(customer.quickReply, 220) || name || phone || email,
         actionLabel: compactText(customer.actionLabel, 40) || undefined,
