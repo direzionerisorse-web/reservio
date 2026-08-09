@@ -21,6 +21,7 @@ import {
   Users2,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
+import { supabase } from "@/lib/supabaseClient";
 
 type HubEventRow = {
   id: string | null;
@@ -87,6 +88,17 @@ function todayKey() {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function previewAwareAdminPath(href: string) {
+  if (
+    typeof window !== "undefined" &&
+    (window.location.pathname === "/preview" ||
+      window.location.pathname.startsWith("/preview/"))
+  ) {
+    return href.replace(/^\/admin(?=\/|$)/, "/preview");
+  }
+  return href;
 }
 
 function dateKind(dateKey: string | null) {
@@ -488,7 +500,7 @@ function UpcomingEventRow({ item }: { item: HubEventRow }) {
 
   return (
     <Link
-      href={href}
+      href={previewAwareAdminPath(href)}
       prefetch={false}
       className="group flex items-center gap-3 border-b border-white/[0.07] px-1 py-3 last:border-b-0"
     >
@@ -617,9 +629,9 @@ export default function AdminEventsHubPage() {
   const [counts, setCounts] = useState<HubCounts>(EMPTY_COUNTS);
   const [rows, setRows] = useState<HubEventRow[]>([]);
 
-  const newInquiryHref = "/admin/events/new";
-  const agendaHref = "/admin/events/manage";
-  const calendarHref = "/admin/events/manage?view=calendar";
+  const newInquiryHref = previewAwareAdminPath("/admin/events/new");
+  const agendaHref = previewAwareAdminPath("/admin/events/manage");
+  const calendarHref = previewAwareAdminPath("/admin/events/manage?view=calendar");
 
   useEffect(() => {
     let cancelled = false;
@@ -637,21 +649,42 @@ export default function AdminEventsHubPage() {
       setLoadingCounts(true);
 
       try {
-        const qs = new URLSearchParams({ restaurantId: rid });
-        const res = await fetch(`/api/events/manage?${qs.toString()}`, {
-          method: "GET",
-          cache: "no-store",
-          headers: { "x-restaurant-id": rid },
-        });
-
-        const payload = (await res.json().catch(() => null)) as
-          | { rows?: unknown[] }
-          | null;
-        const rows = Array.isArray(payload?.rows)
-          ? payload.rows
-              .map((row) => normalizeHubRow(row))
-              .filter((row): row is HubEventRow => row !== null)
-          : [];
+        let rows: HubEventRow[];
+        if (previewAwareAdminPath("/admin") !== "/admin") {
+          const { data, error } = await supabase
+            .from("events")
+            .select("*")
+            .eq("restaurant_id", rid);
+          if (error) throw error;
+          rows = (Array.isArray(data) ? data : [])
+            .map((row: any) =>
+              normalizeHubRow({
+                id: row.id,
+                full_name: row.title,
+                status: row.status,
+                preferred_date: row.date,
+                preferred_time: row.time,
+                guests_total: row.capacity,
+                meta: {},
+              }),
+            )
+            .filter((row): row is HubEventRow => row !== null);
+        } else {
+          const qs = new URLSearchParams({ restaurantId: rid });
+          const res = await fetch(`/api/events/manage?${qs.toString()}`, {
+            method: "GET",
+            cache: "no-store",
+            headers: { "x-restaurant-id": rid },
+          });
+          const payload = (await res.json().catch(() => null)) as
+            | { rows?: unknown[] }
+            | null;
+          rows = Array.isArray(payload?.rows)
+            ? payload.rows
+                .map((row) => normalizeHubRow(row))
+                .filter((row): row is HubEventRow => row !== null)
+            : [];
+        }
 
         if (!cancelled) {
           setRows(rows);
@@ -875,7 +908,7 @@ export default function AdminEventsHubPage() {
             <QuickLink
               title="Menu eventi"
               desc="Basi riutilizzabili da inserire nel percorso guidato."
-              href="/admin/events/menus"
+              href={previewAwareAdminPath("/admin/events/menus")}
               icon={<UtensilsCrossed className="h-5 w-5" />}
               locked={locked}
               tone="violet"
@@ -884,7 +917,7 @@ export default function AdminEventsHubPage() {
             <QuickLink
               title="Clienti"
               desc="Apri una scheda cliente e avvia da lì un nuovo evento."
-              href="/admin/customers"
+              href={previewAwareAdminPath("/admin/customers")}
               icon={<Users2 className="h-5 w-5" />}
               locked={locked}
               tone="amber"

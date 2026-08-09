@@ -689,25 +689,37 @@ export default function CalendarPage() {
         return;
       }
 
-      const session = await supabase.auth.getSession().catch(() => null);
-      const token = session?.data?.session?.access_token || null;
+      const isPreview =
+        typeof window !== "undefined" &&
+        (window.location.pathname === "/preview" ||
+          window.location.pathname.startsWith("/preview/"));
+      let rows: AreaApiRow[];
 
-      const res = await fetch(
-        `/api/areas?restaurant_id=${encodeURIComponent(restaurantId)}`,
-        {
-          method: "GET",
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-          credentials: "include",
-          cache: "no-store",
-        },
-      );
-
-      const json = await res.json().catch(() => ({} as any));
-      if (!res.ok || !json?.ok) {
-        throw new Error(json?.error || "Errore caricamento aree");
+      if (isPreview) {
+        const { data, error } = await supabase
+          .from("restaurant_areas")
+          .select("*")
+          .eq("restaurant_id", restaurantId);
+        if (error) throw error;
+        rows = (data || []) as AreaApiRow[];
+      } else {
+        const session = await supabase.auth.getSession().catch(() => null);
+        const token = session?.data?.session?.access_token || null;
+        const res = await fetch(
+          `/api/areas?restaurant_id=${encodeURIComponent(restaurantId)}`,
+          {
+            method: "GET",
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+            credentials: "include",
+            cache: "no-store",
+          },
+        );
+        const json = await res.json().catch(() => ({} as any));
+        if (!res.ok || !json?.ok) {
+          throw new Error(json?.error || "Errore caricamento aree");
+        }
+        rows = (json?.areas || []) as AreaApiRow[];
       }
-
-      const rows = (json?.areas || []) as AreaApiRow[];
 
       const nextNameMap = new Map<string, string>();
       const nextCapacityMap = new Map<string, number | null>();

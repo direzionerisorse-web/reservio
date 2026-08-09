@@ -115,6 +115,14 @@ type CustomerOption = {
 const EVENT_QUOTE_CUSTOMER_CLIPBOARD_KEY =
   "wepax:event-quote-customer-clipboard:v1";
 
+function isSolstitiumPreview() {
+  return (
+    typeof window !== "undefined" &&
+    (window.location.pathname === "/preview" ||
+      window.location.pathname.startsWith("/preview/"))
+  );
+}
+
 const INITIAL_FORM: FormState = {
   fullName: "",
   customerId: "",
@@ -702,6 +710,20 @@ export default function AdminEventsNewPage() {
       setEventTimesMessage(null);
 
       try {
+        if (isSolstitiumPreview()) {
+          const previewTimes: EventTimeOption[] = [
+            { time: "19:00", label: "19:00", available: 40, capacity: 60, booked: 20, disabled: false, tone: "green" },
+            { time: "20:00", label: "20:00", available: 28, capacity: 60, booked: 32, disabled: false, tone: "green" },
+            { time: "21:00", label: "21:00", available: 16, capacity: 60, booked: 44, disabled: false, tone: "yellow" },
+          ];
+          if (alive) {
+            setEventTimes(previewTimes);
+            setEventTimesMessage(null);
+            setForm((old) => old.preferredTime ? old : { ...old, preferredTime: previewTimes[0].time });
+          }
+          return;
+        }
+
         const qs = new URLSearchParams();
         qs.set("date", date);
 
@@ -817,6 +839,18 @@ export default function AdminEventsNewPage() {
       setMenuPresetsError(null);
 
       try {
+        if (isSolstitiumPreview()) {
+          const previewMenus: MenuPreset[] = [
+            { id: "menu-preview-degustazione", name: "Degustazione Solstitium", target: "Cena degustazione", adultPrice: 58, childPrice: 28, notes: "Percorso stagionale in 5 portate.", items: ["Benvenuto dello chef", "Antipasto stagionale", "Primo del giorno", "Secondo del giorno", "Dessert"] },
+            { id: "menu-preview-classico", name: "Menu classico", target: "Evento privato", adultPrice: 42, childPrice: 22, notes: "Proposta conviviale per gruppi.", items: ["Antipasto misto", "Primo a scelta", "Secondo con contorno", "Dessert"] },
+          ];
+          if (alive) {
+            setMenuPresets(previewMenus);
+            setMenuPresetsError(null);
+          }
+          return;
+        }
+
         const qs = new URLSearchParams();
         qs.set("restaurantId", rid);
 
@@ -887,34 +921,42 @@ export default function AdminEventsNewPage() {
           return;
         }
 
-        const token = await getAccessToken();
-        const qs = `?restaurant_id=${encodeURIComponent(rid)}`;
-
-        const res = await fetch(`/api/areas${qs}`, {
-          method: "GET",
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-          credentials: "include",
-          cache: "no-store",
-        });
-
-        const payload = (await res.json().catch(() => null)) as
-          | { areas?: unknown[]; error?: string; message?: string }
-          | null;
-
-        if (!res.ok) {
-          throw new Error(
-            payload?.error ||
-              payload?.message ||
-              `Caricamento aree non riuscito (codice ${res.status})`,
-          );
+        let nextAreas: RestaurantArea[];
+        if (isSolstitiumPreview()) {
+          const { data, error } = await supabase
+            .from("restaurant_areas")
+            .select("*")
+            .eq("restaurant_id", rid);
+          if (error) throw error;
+          nextAreas = (Array.isArray(data) ? data : [])
+            .map((item) => normalizeArea({ ...(item as any), event_visible: true }))
+            .filter((item): item is RestaurantArea => item !== null);
+        } else {
+          const token = await getAccessToken();
+          const qs = `?restaurant_id=${encodeURIComponent(rid)}`;
+          const res = await fetch(`/api/areas${qs}`, {
+            method: "GET",
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+            credentials: "include",
+            cache: "no-store",
+          });
+          const payload = (await res.json().catch(() => null)) as
+            | { areas?: unknown[]; error?: string; message?: string }
+            | null;
+          if (!res.ok) {
+            throw new Error(
+              payload?.error ||
+                payload?.message ||
+                `Caricamento aree non riuscito (codice ${res.status})`,
+            );
+          }
+          nextAreas = Array.isArray(payload?.areas)
+            ? payload.areas
+                .map((item) => normalizeArea(item))
+                .filter((item): item is RestaurantArea => item !== null)
+                .filter((area) => area.event_visible === true)
+            : [];
         }
-
-        const nextAreas = Array.isArray(payload?.areas)
-          ? payload.areas
-              .map((item) => normalizeArea(item))
-              .filter((item): item is RestaurantArea => item !== null)
-              .filter((area) => area.event_visible === true)
-          : [];
 
         if (alive) {
           setAreas(nextAreas);

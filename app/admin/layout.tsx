@@ -142,7 +142,16 @@ function AdminShellSkeleton({ message }: { message: string }) {
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const supabase = useMemo(() => supabaseBrowser(), []);
+  const isPreviewRoute =
+    pathname === "/preview" ||
+    pathname.startsWith("/preview/") ||
+    (typeof window !== "undefined" &&
+      (window.location.pathname === "/preview" ||
+        window.location.pathname.startsWith("/preview/")));
+  const supabase = useMemo(
+    () => (isPreviewRoute ? null : supabaseBrowser()),
+    [isPreviewRoute],
+  );
 
   const isMobileShellRoute =
     pathname === "/admin/mobile" || pathname.startsWith("/admin/mobile/");
@@ -203,6 +212,25 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     }, 650);
 
     const run = async () => {
+      if (isPreviewRoute) {
+        const previewRestaurantId = "solstitium-preview";
+        document.cookie = `active-restaurant-id=${previewRestaurantId}; Path=/; SameSite=Lax`;
+        setRestaurantId?.(previewRestaurantId);
+        setUser?.({
+          id: "solstitium-preview-user",
+          email: "preview@solstitium.local",
+          name: "Solstitium preview",
+          restaurant_id: previewRestaurantId,
+          role: "admin",
+        });
+        lastAuthResultRef.current = true;
+        if (mounted) {
+          setIsAuthenticated(true);
+          setReady(true);
+        }
+        return;
+      }
+
       // 1) TTL: se per qualsiasi motivo questo effect viene richiamato di nuovo a breve, non risparare
       const now = Date.now();
       if (
@@ -234,6 +262,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
         try {
           const hasCookieAuth = hasAnyAuthCookie();
+          if (!supabase) throw new Error("Supabase client non disponibile");
           const sb = supabase;
 
           // ✅ Enterprise-safe: identità autentica dal server Supabase Auth
@@ -332,10 +361,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       window.clearInterval(stepTimer);
     };
     // PATCH: rimuovo `user` dalle deps per evitare rerun periodici (es. token sync)
-  }, [router, supabase, setUser, setRestaurantId]);
+  }, [isPreviewRoute, router, supabase, setUser, setRestaurantId]);
 
   // TENANT GATE: vai a select-restaurant solo quando sono “authed” e manca restaurantId
   useEffect(() => {
+    if (isPreviewRoute) return;
     if (!ready) return;
     if (!isAuthenticated) return;
 
@@ -348,7 +378,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       );
       router.replace(`/admin/select-restaurant?redirect=${next}`);
     }
-  }, [ready, isAuthenticated, restaurantId, router]);
+  }, [isPreviewRoute, ready, isAuthenticated, restaurantId, router]);
 
   if (!ready) {
     return <AdminShellSkeleton message={bootMessage} />;
@@ -360,7 +390,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <RestaurantProvider>
       <>
-        <AuthTokenSync />
+        {!isPreviewRoute ? <AuthTokenSync /> : null}
 
         <style>{`
           :root { --admin-sidebar-w: 256px; }

@@ -339,6 +339,13 @@ type EventsBadgeState = SidebarAttentionBadgeState;
 
 export default function AdminSidebar() {
   const pathname = usePathname();
+  const isPreviewRoute =
+    pathname === "/preview" ||
+    pathname.startsWith("/preview/") ||
+    (typeof window !== "undefined" &&
+      (window.location.pathname === "/preview" ||
+        window.location.pathname.startsWith("/preview/")));
+  const navigationBase = isPreviewRoute ? "/preview" : "/admin";
   const { user, setUser } = useRestaurantStore();
   const [isOpen, setIsOpen] = useState(true);
 
@@ -388,6 +395,7 @@ export default function AdminSidebar() {
   }, []);
 
   useEffect(() => {
+    if (isPreviewRoute) return;
     let alive = true;
     let timer: ReturnType<typeof setInterval> | null = null;
     const directorController = new AbortController();
@@ -587,7 +595,7 @@ export default function AdminSidebar() {
       } catch {}
       if (timer) clearInterval(timer);
     };
-  }, [pathname, DIRECTOR_BADGE_ENDPOINT, EVENTS_BADGE_ENDPOINT]);
+  }, [isPreviewRoute, pathname, DIRECTOR_BADGE_ENDPOINT, EVENTS_BADGE_ENDPOINT]);
 
   const shellWClass = isOpen ? "w-64" : "w-[72px]";
   const navGapClass = isOpen ? "space-y-6 px-2" : "space-y-3 px-1";
@@ -752,7 +760,8 @@ export default function AdminSidebar() {
 
                 <div className="space-y-1">
                   {items.map((item) => {
-                    const active = isActivePath(pathname, item.href);
+                    const itemHref = item.href.replace(/^\/admin(?=\/|$)/, navigationBase);
+                    const active = isActivePath(pathname, itemHref);
                     const Icon = item.icon;
                     const itemConfig =
                       categoryConfig[item.category as keyof typeof categoryConfig];
@@ -820,7 +829,7 @@ export default function AdminSidebar() {
                     return (
                       <Link
                         key={item.href}
-                        href={item.href}
+                        href={itemHref}
                         prefetch={computedPrefetch}
                         aria-current={active ? "page" : undefined}
                         title={!isOpen ? item.label : undefined}

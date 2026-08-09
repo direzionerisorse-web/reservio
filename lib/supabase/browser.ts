@@ -85,6 +85,181 @@ function isAuthEndpoint(url: string) {
   return url.includes("/auth/v1/");
 }
 
+const PREVIEW_RESTAURANT_ID = "solstitium-preview";
+const PREVIEW_DB_KEY = "wepax-solstitium-preview-db-v1";
+
+function isPreviewRoute() {
+  return (
+    typeof window !== "undefined" &&
+    (window.location.pathname === "/preview" ||
+      window.location.pathname.startsWith("/preview/"))
+  );
+}
+
+function previewDate(offset = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+function previewSeed() {
+  return {
+    restaurants: [
+      {
+        id: PREVIEW_RESTAURANT_ID,
+        name: "Solstitium",
+        slug: "solstitium",
+        global_capacity: 120,
+        lunch_start_time: "12:00",
+        lunch_end_time: "15:00",
+        evening_start_time: "19:00",
+        evening_end_time: "23:30",
+      },
+    ],
+    restaurant_areas: [
+      { id: "area-sala", restaurant_id: PREVIEW_RESTAURANT_ID, name: "Sala principale", max_tables: 18, max_capacity: 72 },
+      { id: "area-terrazza", restaurant_id: PREVIEW_RESTAURANT_ID, name: "Terrazza", max_tables: 10, max_capacity: 40 },
+      { id: "area-prive", restaurant_id: PREVIEW_RESTAURANT_ID, name: "Privé", max_tables: 3, max_capacity: 12 },
+    ],
+    reservations: [
+      { id: "res-1", restaurant_id: PREVIEW_RESTAURANT_ID, name: "Giulia Bianchi", phone: "+39 333 120 4401", email: "giulia@example.com", date: previewDate(), time: "20:00", pax: 4, guests_adults: 4, guests_children: 0, area: "area-sala", status: "confirmed", notes: "Tavolo tranquillo" },
+      { id: "res-2", restaurant_id: PREVIEW_RESTAURANT_ID, name: "Marco Rossi", phone: "+39 347 220 1030", email: "marco@example.com", date: previewDate(), time: "20:30", pax: 2, guests_adults: 2, guests_children: 0, area: "area-terrazza", status: "pending" },
+      { id: "res-3", restaurant_id: PREVIEW_RESTAURANT_ID, name: "Luca Verdi", phone: "+39 328 449 8870", email: "luca@example.com", date: previewDate(), time: "21:00", pax: 6, guests_adults: 6, guests_children: 0, area: "area-sala", status: "confirmed" },
+      { id: "res-4", restaurant_id: PREVIEW_RESTAURANT_ID, name: "Elena Neri", phone: "+39 329 901 1122", email: "elena@example.com", date: previewDate(1), time: "19:30", pax: 3, guests_adults: 3, guests_children: 0, area: "area-prive", status: "confirmed" },
+      { id: "res-5", restaurant_id: PREVIEW_RESTAURANT_ID, name: "Andrea Conti", phone: "+39 340 772 6633", email: "andrea@example.com", date: previewDate(2), time: "20:00", pax: 8, guests_adults: 8, guests_children: 0, area: "area-sala", status: "pending" },
+    ],
+    time_slots: [
+      { id: "slot-1", restaurant_id: PREVIEW_RESTAURANT_ID, day_of_week: "monday", start_time: "19:00", end_time: "20:00", max_capacity: 36 },
+      { id: "slot-2", restaurant_id: PREVIEW_RESTAURANT_ID, day_of_week: "monday", start_time: "20:00", end_time: "21:00", max_capacity: 48 },
+      { id: "slot-3", restaurant_id: PREVIEW_RESTAURANT_ID, day_of_week: "monday", start_time: "21:00", end_time: "22:00", max_capacity: 48 },
+      { id: "slot-4", restaurant_id: PREVIEW_RESTAURANT_ID, day_of_week: "friday", start_time: "19:00", end_time: "20:00", max_capacity: 48 },
+      { id: "slot-5", restaurant_id: PREVIEW_RESTAURANT_ID, day_of_week: "friday", start_time: "20:00", end_time: "21:00", max_capacity: 60 },
+      { id: "slot-6", restaurant_id: PREVIEW_RESTAURANT_ID, day_of_week: "friday", start_time: "21:00", end_time: "22:30", max_capacity: 60 },
+    ],
+    customers: [
+      { id: "cus-1", restaurant_id: PREVIEW_RESTAURANT_ID, name: "Giulia Bianchi", phone: "+39 333 120 4401", email: "giulia@example.com", marketing_consent: true, created_at: new Date().toISOString() },
+      { id: "cus-2", restaurant_id: PREVIEW_RESTAURANT_ID, name: "Marco Rossi", phone: "+39 347 220 1030", email: "marco@example.com", marketing_consent: true, created_at: new Date().toISOString() },
+      { id: "cus-3", restaurant_id: PREVIEW_RESTAURANT_ID, name: "Luca Verdi", phone: "+39 328 449 8870", email: "luca@example.com", marketing_consent: false, created_at: new Date().toISOString() },
+    ],
+    waiting_list: [],
+    events: [
+      { id: "event-1", restaurant_id: PREVIEW_RESTAURANT_ID, title: "Cena degustazione Solstitium", date: previewDate(4), time: "20:00", status: "published", capacity: 42 },
+      { id: "event-2", restaurant_id: PREVIEW_RESTAURANT_ID, title: "Aperitivo al tramonto", date: previewDate(8), time: "18:30", status: "draft", capacity: 30 },
+    ],
+    restaurant_settings: [
+      { id: "settings-1", restaurant_id: PREVIEW_RESTAURANT_ID, global_capacity: 120, lunch_start_time: "12:00", lunch_end_time: "15:00", evening_start_time: "19:00", evening_end_time: "23:30" },
+    ],
+  } as Record<string, any[]>;
+}
+
+function previewDatabase() {
+  if (typeof window === "undefined") return previewSeed();
+  try {
+    const raw = window.localStorage.getItem(PREVIEW_DB_KEY);
+    if (raw) return JSON.parse(raw) as Record<string, any[]>;
+  } catch {}
+  const fresh = previewSeed();
+  try { window.localStorage.setItem(PREVIEW_DB_KEY, JSON.stringify(fresh)); } catch {}
+  return fresh;
+}
+
+function persistPreviewDatabase(db: Record<string, any[]>) {
+  try { window.localStorage.setItem(PREVIEW_DB_KEY, JSON.stringify(db)); } catch {}
+}
+
+function previewQuery(db: Record<string, any[]>, table: string) {
+  let operation: "select" | "insert" | "update" | "delete" = "select";
+  let payload: any = null;
+  const filters: Array<(row: any) => boolean> = [];
+  const orders: Array<{ column: string; ascending: boolean }> = [];
+  let limit: number | null = null;
+  let range: [number, number] | null = null;
+  let one = false;
+  let maybeOne = false;
+  let returning = false;
+
+  const query: any = {
+    select() { returning = true; return query; },
+    insert(value: any) { operation = "insert"; payload = value; return query; },
+    update(value: any) { operation = "update"; payload = value; return query; },
+    delete() { operation = "delete"; return query; },
+    eq(column: string, value: any) { filters.push((row) => row?.[column] === value); return query; },
+    neq(column: string, value: any) { filters.push((row) => row?.[column] !== value); return query; },
+    gt(column: string, value: any) { filters.push((row) => row?.[column] > value); return query; },
+    gte(column: string, value: any) { filters.push((row) => row?.[column] >= value); return query; },
+    lt(column: string, value: any) { filters.push((row) => row?.[column] < value); return query; },
+    lte(column: string, value: any) { filters.push((row) => row?.[column] <= value); return query; },
+    in(column: string, values: any[]) { filters.push((row) => values.includes(row?.[column])); return query; },
+    is(column: string, value: any) { filters.push((row) => value === null ? row?.[column] == null : row?.[column] === value); return query; },
+    ilike(column: string, value: string) { const needle = String(value).replace(/%/g, "").toLowerCase(); filters.push((row) => String(row?.[column] ?? "").toLowerCase().includes(needle)); return query; },
+    or() { return query; },
+    order(column: string, options?: { ascending?: boolean }) { orders.push({ column, ascending: options?.ascending !== false }); return query; },
+    limit(value: number) { limit = value; return query; },
+    range(from: number, to: number) { range = [from, to]; return query; },
+    single() { one = true; return query; },
+    maybeSingle() { maybeOne = true; return query; },
+    then(resolve: any, reject?: any) { return Promise.resolve(execute()).then(resolve, reject); },
+    catch(reject: any) { return Promise.resolve(execute()).catch(reject); },
+    finally(handler: any) { return Promise.resolve(execute()).finally(handler); },
+  };
+
+  function execute() {
+    const rows = db[table] || (db[table] = []);
+    const matches = () => rows.filter((row) => filters.every((filter) => filter(row)));
+    if (operation === "insert") {
+      const values = Array.isArray(payload) ? payload : [payload];
+      const inserted = values.map((value) => ({ id: value?.id || `${table}-${Date.now()}-${Math.random().toString(16).slice(2)}`, restaurant_id: value?.restaurant_id || PREVIEW_RESTAURANT_ID, ...value }));
+      rows.push(...inserted);
+      persistPreviewDatabase(db);
+      return { data: returning ? inserted : null, error: null };
+    }
+    if (operation === "update") {
+      const updated = matches().map((row) => Object.assign(row, payload || {}));
+      persistPreviewDatabase(db);
+      return { data: returning ? updated : null, error: null };
+    }
+    if (operation === "delete") {
+      const selected = new Set(matches());
+      db[table] = rows.filter((row) => !selected.has(row));
+      persistPreviewDatabase(db);
+      return { data: returning ? matches() : null, error: null };
+    }
+    let result = matches().map((row) => ({ ...row }));
+    for (const sort of orders) result.sort((a, b) => { const av = a?.[sort.column] ?? ""; const bv = b?.[sort.column] ?? ""; return (av < bv ? -1 : av > bv ? 1 : 0) * (sort.ascending ? 1 : -1); });
+    if (range) result = result.slice(range[0], range[1] + 1);
+    if (limit !== null) result = result.slice(0, limit);
+    if (one) return { data: result[0] || null, error: result[0] ? null : { message: "No rows found" } };
+    if (maybeOne) return { data: result[0] || null, error: null };
+    return { data: result, error: null };
+  }
+
+  return query;
+}
+
+function createPreviewClient(): SupabaseClient<Database> {
+  const db = previewDatabase();
+  const authListeners = new Set<(event: string, session: any) => void>();
+  const channel = () => ({
+    on() { return channel(); },
+    subscribe(callback?: (status: string) => void) { callback?.("SUBSCRIBED"); return channel(); },
+    unsubscribe() { return Promise.resolve("ok"); },
+  });
+  const client: any = {
+    from: (table: string) => previewQuery(db, table),
+    rpc: async () => ({ data: null, error: null }),
+    auth: {
+      getUser: async () => ({ data: { user: { id: "solstitium-preview-user", email: "preview@solstitium.local" } }, error: null }),
+      getSession: async () => ({ data: { session: { access_token: "preview-token", user: { id: "solstitium-preview-user", email: "preview@solstitium.local" } } }, error: null }),
+      onAuthStateChange: (callback: (event: string, session: any) => void) => { authListeners.add(callback); return { data: { subscription: { unsubscribe: () => authListeners.delete(callback) } } }; },
+      signOut: async () => ({ error: null }),
+    },
+    channel,
+    removeChannel: () => true,
+    removeAllChannels: () => true,
+  };
+  return client as SupabaseClient<Database>;
+}
+
 function missingEnvClient(message: string): SupabaseClient<Database> {
   // Enterprise: fail-closed ma con errore leggibile.
   // In dev esplode subito; in prod esplode solo quando lo usi.
@@ -108,6 +283,11 @@ export function supabaseBrowser(): SupabaseClient<Database> {
 
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
   const anon = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+
+  if ((!url || !anon) && isPreviewRoute()) {
+    g.__wpxSupabaseBrowser = createPreviewClient();
+    return g.__wpxSupabaseBrowser as SupabaseClient<Database>;
+  }
 
   // Fail-closed: non creare client rotto in silenzio
   if (!url || !anon) {
